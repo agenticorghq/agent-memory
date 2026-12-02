@@ -1,0 +1,618 @@
+{
+  "build_s": 11.345423044,
+  "db_mb": 85.68832,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "isa": [
+      "popcnt",
+      "avx2",
+      "fma",
+      "avx512f",
+      "avx512_vpopcntdq",
+      "avx512_vnni",
+      "amx_int8"
+    ],
+    "popcnt_runtime": true,
+    "vcpus": 4
+  },
+  "quality": {
+    "all/hybrid_design_windowed+sign_k400": {
+      "n": 3452,
+      "ndcg10": 0.6269,
+      "recall10": 0.8712
+    },
+    "all/hybrid_unwindowed+exact": {
+      "n": 3452,
+      "ndcg10": 0.6705,
+      "recall10": 0.8968
+    },
+    "all/hybrid_windowed+cent4000_adc": {
+      "n": 3452,
+      "ndcg10": 0.6273,
+      "recall10": 0.872
+    },
+    "all/lex_budget_1pct": {
+      "n": 3452,
+      "ndcg10": 0.3273,
+      "recall10": 0.4999
+    },
+    "all/lex_budget_2pct": {
+      "n": 3452,
+      "ndcg10": 0.3924,
+      "recall10": 0.5857
+    },
+    "all/lex_budget_5pct": {
+      "n": 3452,
+      "ndcg10": 0.4625,
+      "recall10": 0.6729
+    },
+    "all/lex_complete_2pct_c200": {
+      "n": 3452,
+      "ndcg10": 0.5241,
+      "recall10": 0.734
+    },
+    "all/lex_complete_2pct_c400": {
+      "n": 3452,
+      "ndcg10": 0.5257,
+      "recall10": 0.7377
+    },
+    "all/lex_fix_rarest2": {
+      "n": 3452,
+      "ndcg10": 0.4413,
+      "recall10": 0.6499
+    },
+    "all/lex_rescore_2pct_c1000": {
+      "n": 3452,
+      "ndcg10": 0.5278,
+      "recall10": 0.7413
+    },
+    "all/lex_rescore_2pct_c200": {
+      "n": 3452,
+      "ndcg10": 0.5245,
+      "recall10": 0.7345
+    },
+    "all/lex_unwindowed": {
+      "n": 3452,
+      "ndcg10": 0.5276,
+      "recall10": 0.74
+    },
+    "all/lex_windowed_10pct_w2000": {
+      "n": 3452,
+      "ndcg10": 0.5192,
+      "recall10": 0.7322
+    },
+    "all/lex_windowed_2pct_w10000": {
+      "n": 3452,
+      "ndcg10": 0.4418,
+      "recall10": 0.6505
+    },
+    "all/lex_windowed_2pct_w2000": {
+      "n": 3452,
+      "ndcg10": 0.4412,
+      "recall10": 0.6494
+    },
+    "all/lex_windowed_2pct_w2000_core_rank": {
+      "n": 3452,
+      "ndcg10": 0.4409,
+      "recall10": 0.6491
+    },
+    "all/lex_windowed_5pct_w2000": {
+      "n": 3452,
+      "ndcg10": 0.4979,
+      "recall10": 0.7122
+    },
+    "all/vec_cent4000_adc_k400": {
+      "n": 3452,
+      "ndcg10": 0.7187,
+      "recall10": 0.9324
+    },
+    "all/vec_centred_k400": {
+      "n": 3452,
+      "ndcg10": 0.7186,
+      "recall10": 0.932
+    },
+    "all/vec_exact": {
+      "n": 3452,
+      "ndcg10": 0.7186,
+      "recall10": 0.9321
+    },
+    "all/vec_sign_k400": {
+      "n": 3452,
+      "ndcg10": 0.7188,
+      "recall10": 0.9322
+    },
+    "frequent_only/hybrid_design_windowed+sign_k400": {
+      "n": 29,
+      "ndcg10": 0.4523,
+      "recall10": 0.7184
+    },
+    "frequent_only/hybrid_unwindowed+exact": {
+      "n": 29,
+      "ndcg10": 0.4667,
+      "recall10": 0.7874
+    },
+    "frequent_only/hybrid_windowed+cent4000_adc": {
+      "n": 29,
+      "ndcg10": 0.4493,
+      "recall10": 0.7184
+    },
+    "frequent_only/lex_budget_1pct": {
+      "n": 29,
+      "ndcg10": 0.0,
+      "recall10": 0.0
+    },
+    "frequent_only/lex_budget_2pct": {
+      "n": 29,
+      "ndcg10": 0.0,
+      "recall10": 0.0
+    },
+    "frequent_only/lex_budget_5pct": {
+      "n": 29,
+      "ndcg10": 0.0149,
+      "recall10": 0.0345
+    },
+    "frequent_only/lex_complete_2pct_c200": {
+      "n": 29,
+      "ndcg10": 0.0345,
+      "recall10": 0.0345
+    },
+    "frequent_only/lex_complete_2pct_c400": {
+      "n": 29,
+      "ndcg10": 0.0345,
+      "recall10": 0.0345
+    },
+    "frequent_only/lex_fix_rarest2": {
+      "n": 29,
+      "ndcg10": 0.0489,
+      "recall10": 0.1034
+    },
+    "frequent_only/lex_rescore_2pct_c1000": {
+      "n": 29,
+      "ndcg10": 0.0345,
+      "recall10": 0.0345
+    },
+    "frequent_only/lex_rescore_2pct_c200": {
+      "n": 29,
+      "ndcg10": 0.0345,
+      "recall10": 0.0345
+    },
+    "frequent_only/lex_unwindowed": {
+      "n": 29,
+      "ndcg10": 0.131,
+      "recall10": 0.2414
+    },
+    "frequent_only/lex_windowed_10pct_w2000": {
+      "n": 29,
+      "ndcg10": 0.105,
+      "recall10": 0.2241
+    },
+    "frequent_only/lex_windowed_2pct_w10000": {
+      "n": 29,
+      "ndcg10": 0.1137,
+      "recall10": 0.1724
+    },
+    "frequent_only/lex_windowed_2pct_w2000": {
+      "n": 29,
+      "ndcg10": 0.0345,
+      "recall10": 0.0345
+    },
+    "frequent_only/lex_windowed_2pct_w2000_core_rank": {
+      "n": 29,
+      "ndcg10": 0.0,
+      "recall10": 0.0
+    },
+    "frequent_only/lex_windowed_5pct_w2000": {
+      "n": 29,
+      "ndcg10": 0.0743,
+      "recall10": 0.1552
+    },
+    "frequent_only/vec_cent4000_adc_k400": {
+      "n": 29,
+      "ndcg10": 0.642,
+      "recall10": 0.8563
+    },
+    "frequent_only/vec_centred_k400": {
+      "n": 29,
+      "ndcg10": 0.642,
+      "recall10": 0.8563
+    },
+    "frequent_only/vec_exact": {
+      "n": 29,
+      "ndcg10": 0.642,
+      "recall10": 0.8563
+    },
+    "frequent_only/vec_sign_k400": {
+      "n": 29,
+      "ndcg10": 0.642,
+      "recall10": 0.8563
+    },
+    "high_overlap/hybrid_design_windowed+sign_k400": {
+      "n": 1889,
+      "ndcg10": 0.699,
+      "recall10": 0.9244
+    },
+    "high_overlap/hybrid_unwindowed+exact": {
+      "n": 1889,
+      "ndcg10": 0.731,
+      "recall10": 0.9422
+    },
+    "high_overlap/hybrid_windowed+cent4000_adc": {
+      "n": 1889,
+      "ndcg10": 0.6988,
+      "recall10": 0.9233
+    },
+    "high_overlap/lex_budget_1pct": {
+      "n": 1889,
+      "ndcg10": 0.371,
+      "recall10": 0.5598
+    },
+    "high_overlap/lex_budget_2pct": {
+      "n": 1889,
+      "ndcg10": 0.46,
+      "recall10": 0.6765
+    },
+    "high_overlap/lex_budget_5pct": {
+      "n": 1889,
+      "ndcg10": 0.5449,
+      "recall10": 0.7787
+    },
+    "high_overlap/lex_complete_2pct_c200": {
+      "n": 1889,
+      "ndcg10": 0.6058,
+      "recall10": 0.8356
+    },
+    "high_overlap/lex_complete_2pct_c400": {
+      "n": 1889,
+      "ndcg10": 0.6059,
+      "recall10": 0.8357
+    },
+    "high_overlap/lex_fix_rarest2": {
+      "n": 1889,
+      "ndcg10": 0.5224,
+      "recall10": 0.7578
+    },
+    "high_overlap/lex_rescore_2pct_c1000": {
+      "n": 1889,
+      "ndcg10": 0.6049,
+      "recall10": 0.8353
+    },
+    "high_overlap/lex_rescore_2pct_c200": {
+      "n": 1889,
+      "ndcg10": 0.6054,
+      "recall10": 0.8347
+    },
+    "high_overlap/lex_unwindowed": {
+      "n": 1889,
+      "ndcg10": 0.601,
+      "recall10": 0.8275
+    },
+    "high_overlap/lex_windowed_10pct_w2000": {
+      "n": 1889,
+      "ndcg10": 0.5945,
+      "recall10": 0.819
+    },
+    "high_overlap/lex_windowed_2pct_w10000": {
+      "n": 1889,
+      "ndcg10": 0.5224,
+      "recall10": 0.7578
+    },
+    "high_overlap/lex_windowed_2pct_w2000": {
+      "n": 1889,
+      "ndcg10": 0.5224,
+      "recall10": 0.7578
+    },
+    "high_overlap/lex_windowed_2pct_w2000_core_rank": {
+      "n": 1889,
+      "ndcg10": 0.5224,
+      "recall10": 0.7578
+    },
+    "high_overlap/lex_windowed_5pct_w2000": {
+      "n": 1889,
+      "ndcg10": 0.572,
+      "recall10": 0.7993
+    },
+    "high_overlap/vec_cent4000_adc_k400": {
+      "n": 1889,
+      "ndcg10": 0.7829,
+      "recall10": 0.9757
+    },
+    "high_overlap/vec_centred_k400": {
+      "n": 1889,
+      "ndcg10": 0.7829,
+      "recall10": 0.9759
+    },
+    "high_overlap/vec_exact": {
+      "n": 1889,
+      "ndcg10": 0.7828,
+      "recall10": 0.9757
+    },
+    "high_overlap/vec_sign_k400": {
+      "n": 1889,
+      "ndcg10": 0.7829,
+      "recall10": 0.9757
+    },
+    "low_overlap/hybrid_design_windowed+sign_k400": {
+      "n": 1563,
+      "ndcg10": 0.5397,
+      "recall10": 0.8068
+    },
+    "low_overlap/hybrid_unwindowed+exact": {
+      "n": 1563,
+      "ndcg10": 0.5974,
+      "recall10": 0.8418
+    },
+    "low_overlap/hybrid_windowed+cent4000_adc": {
+      "n": 1563,
+      "ndcg10": 0.5408,
+      "recall10": 0.81
+    },
+    "low_overlap/lex_budget_1pct": {
+      "n": 1563,
+      "ndcg10": 0.2744,
+      "recall10": 0.4274
+    },
+    "low_overlap/lex_budget_2pct": {
+      "n": 1563,
+      "ndcg10": 0.3107,
+      "recall10": 0.4759
+    },
+    "low_overlap/lex_budget_5pct": {
+      "n": 1563,
+      "ndcg10": 0.363,
+      "recall10": 0.5451
+    },
+    "low_overlap/lex_complete_2pct_c200": {
+      "n": 1563,
+      "ndcg10": 0.4254,
+      "recall10": 0.6112
+    },
+    "low_overlap/lex_complete_2pct_c400": {
+      "n": 1563,
+      "ndcg10": 0.4289,
+      "recall10": 0.6192
+    },
+    "low_overlap/lex_fix_rarest2": {
+      "n": 1563,
+      "ndcg10": 0.3432,
+      "recall10": 0.5196
+    },
+    "low_overlap/lex_rescore_2pct_c1000": {
+      "n": 1563,
+      "ndcg10": 0.4346,
+      "recall10": 0.6277
+    },
+    "low_overlap/lex_rescore_2pct_c200": {
+      "n": 1563,
+      "ndcg10": 0.4268,
+      "recall10": 0.6134
+    },
+    "low_overlap/lex_unwindowed": {
+      "n": 1563,
+      "ndcg10": 0.4388,
+      "recall10": 0.6341
+    },
+    "low_overlap/lex_windowed_10pct_w2000": {
+      "n": 1563,
+      "ndcg10": 0.4282,
+      "recall10": 0.6273
+    },
+    "low_overlap/lex_windowed_2pct_w10000": {
+      "n": 1563,
+      "ndcg10": 0.3444,
+      "recall10": 0.5209
+    },
+    "low_overlap/lex_windowed_2pct_w2000": {
+      "n": 1563,
+      "ndcg10": 0.343,
+      "recall10": 0.5183
+    },
+    "low_overlap/lex_windowed_2pct_w2000_core_rank": {
+      "n": 1563,
+      "ndcg10": 0.3423,
+      "recall10": 0.5177
+    },
+    "low_overlap/lex_windowed_5pct_w2000": {
+      "n": 1563,
+      "ndcg10": 0.4082,
+      "recall10": 0.6071
+    },
+    "low_overlap/vec_cent4000_adc_k400": {
+      "n": 1563,
+      "ndcg10": 0.6412,
+      "recall10": 0.88
+    },
+    "low_overlap/vec_centred_k400": {
+      "n": 1563,
+      "ndcg10": 0.6408,
+      "recall10": 0.879
+    },
+    "low_overlap/vec_exact": {
+      "n": 1563,
+      "ndcg10": 0.641,
+      "recall10": 0.8793
+    },
+    "low_overlap/vec_sign_k400": {
+      "n": 1563,
+      "ndcg10": 0.6413,
+      "recall10": 0.8797
+    },
+    "mixed/hybrid_design_windowed+sign_k400": {
+      "n": 3423,
+      "ndcg10": 0.6284,
+      "recall10": 0.8725
+    },
+    "mixed/hybrid_unwindowed+exact": {
+      "n": 3423,
+      "ndcg10": 0.6722,
+      "recall10": 0.8977
+    },
+    "mixed/hybrid_windowed+cent4000_adc": {
+      "n": 3423,
+      "ndcg10": 0.6288,
+      "recall10": 0.8733
+    },
+    "mixed/lex_budget_1pct": {
+      "n": 3423,
+      "ndcg10": 0.33,
+      "recall10": 0.5041
+    },
+    "mixed/lex_budget_2pct": {
+      "n": 3423,
+      "ndcg10": 0.3957,
+      "recall10": 0.5906
+    },
+    "mixed/lex_budget_5pct": {
+      "n": 3423,
+      "ndcg10": 0.4663,
+      "recall10": 0.6784
+    },
+    "mixed/lex_complete_2pct_c200": {
+      "n": 3423,
+      "ndcg10": 0.5282,
+      "recall10": 0.7399
+    },
+    "mixed/lex_complete_2pct_c400": {
+      "n": 3423,
+      "ndcg10": 0.5299,
+      "recall10": 0.7436
+    },
+    "mixed/lex_fix_rarest2": {
+      "n": 3423,
+      "ndcg10": 0.4446,
+      "recall10": 0.6546
+    },
+    "mixed/lex_rescore_2pct_c1000": {
+      "n": 3423,
+      "ndcg10": 0.532,
+      "recall10": 0.7473
+    },
+    "mixed/lex_rescore_2pct_c200": {
+      "n": 3423,
+      "ndcg10": 0.5287,
+      "recall10": 0.7404
+    },
+    "mixed/lex_unwindowed": {
+      "n": 3423,
+      "ndcg10": 0.5309,
+      "recall10": 0.7442
+    },
+    "mixed/lex_windowed_10pct_w2000": {
+      "n": 3423,
+      "ndcg10": 0.5227,
+      "recall10": 0.7365
+    },
+    "mixed/lex_windowed_2pct_w10000": {
+      "n": 3423,
+      "ndcg10": 0.4446,
+      "recall10": 0.6546
+    },
+    "mixed/lex_windowed_2pct_w2000": {
+      "n": 3423,
+      "ndcg10": 0.4446,
+      "recall10": 0.6546
+    },
+    "mixed/lex_windowed_2pct_w2000_core_rank": {
+      "n": 3423,
+      "ndcg10": 0.4446,
+      "recall10": 0.6546
+    },
+    "mixed/lex_windowed_5pct_w2000": {
+      "n": 3423,
+      "ndcg10": 0.5015,
+      "recall10": 0.717
+    },
+    "mixed/vec_cent4000_adc_k400": {
+      "n": 3423,
+      "ndcg10": 0.7194,
+      "recall10": 0.933
+    },
+    "mixed/vec_centred_k400": {
+      "n": 3423,
+      "ndcg10": 0.7192,
+      "recall10": 0.9327
+    },
+    "mixed/vec_exact": {
+      "n": 3423,
+      "ndcg10": 0.7193,
+      "recall10": 0.9327
+    },
+    "mixed/vec_sign_k400": {
+      "n": 3423,
+      "ndcg10": 0.7194,
+      "recall10": 0.9329
+    }
+  },
+  "quality2": {
+    "complete_t0.5_c200": {
+      "classes": {
+        "frequent_only": 537,
+        "mixed": 2915
+      },
+      "frequent_terms": 1769,
+      "n": 3452,
+      "ndcg10": 0.45796656934949476,
+      "recall10": 0.6336906141367323
+    },
+    "complete_t0.5_c400": {
+      "classes": {
+        "frequent_only": 537,
+        "mixed": 2915
+      },
+      "frequent_terms": 1769,
+      "n": 3452,
+      "ndcg10": 0.4625611355486947,
+      "recall10": 0.6435882580146775
+    },
+    "complete_t1_c200": {
+      "classes": {
+        "frequent_only": 189,
+        "mixed": 3263
+      },
+      "frequent_terms": 990,
+      "n": 3452,
+      "ndcg10": 0.503053435429991,
+      "recall10": 0.6995944380069523
+    },
+    "complete_t1_c400": {
+      "classes": {
+        "frequent_only": 189,
+        "mixed": 3263
+      },
+      "frequent_terms": 990,
+      "n": 3452,
+      "ndcg10": 0.5075383977560197,
+      "recall10": 0.7081884897643876
+    },
+    "complete_t2_c200": {
+      "classes": {
+        "frequent_only": 29,
+        "mixed": 3423
+      },
+      "frequent_terms": 454,
+      "n": 3452,
+      "ndcg10": 0.5240724089279727,
+      "recall10": 0.7340189262263422
+    },
+    "complete_t2_c400": {
+      "classes": {
+        "frequent_only": 29,
+        "mixed": 3423
+      },
+      "frequent_terms": 454,
+      "n": 3452,
+      "ndcg10": 0.5257428736382493,
+      "recall10": 0.7376882966396291
+    }
+  },
+  "quality_classes": {
+    "frequent_only": 29,
+    "mixed": 3423
+  },
+  "rows": 100000,
+  "set": "nq",
+  "term_stats": {
+    "frequent_terms": 454,
+    "rows": 100000,
+    "threshold_docs": 2000
+  }
+}

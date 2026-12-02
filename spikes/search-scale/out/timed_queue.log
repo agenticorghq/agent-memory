@@ -1,0 +1,21 @@
+15:22:03 lex_wiki_100k: not quiet after 3 min (load 1.64); retry in 4 min
+15:22:58 lex_wiki_100k: start (load 1.49)
+15:35:21 lex_wiki_100k: exit 3
+15:41:21 lex_wiki_100k: start (load 1.45)
+Terminated
+15:43:15 lex_wiki_100k: exit 143
+15:48:37 lex_wiki_100k: not quiet after 5 min (load 4.47); retry in 4 min
+15:56:44 lex_wiki_100k: start (load 1.49)
+16:03:24 lex_wiki_100k: exit 3
+16:08:05 lex_wiki_100k: start (load 1.47)
+16:14:54 lex_wiki_100k: exit 3
+16:18:23 lex_wiki_100k: start (load 1.42)
+16:23:40 lex_wiki_100k: exit 0
+16:26:30 lex_wiki_1m: start (load 1.43)
+16:42:04 lex_wiki_1m: exit 3
+17:18:20 lex_wiki_1m: not quiet after 5 min (load 2.77); retry in 1 min
+17:29:30 lex_wiki_1m: start (load 1.41)
+17:37:51 lex_wiki_1m: exit 0
+17:38:06 vec_wiki_1m_tiled: start (load 1.31)
+17:46:51 vec_wiki_1m_tiled: exit 0
+17:47:16 vec_wiki_100k: start (load 1.41)

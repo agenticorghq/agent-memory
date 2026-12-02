@@ -1,0 +1,738 @@
+{
+  "latency": {
+    "frequent_only_derived": {
+      "budget_1pct": {
+        "max_ms": 3.943,
+        "mean_ms": 1.382,
+        "n": 500,
+        "p50_ms": 1.31,
+        "p95_ms": 2.072,
+        "p99_ms": 2.53
+      },
+      "budget_2pct": {
+        "max_ms": 8.233,
+        "mean_ms": 1.617,
+        "n": 500,
+        "p50_ms": 1.458,
+        "p95_ms": 2.6,
+        "p99_ms": 3.281
+      },
+      "complete_c200": {
+        "max_ms": 9.303,
+        "mean_ms": 4.389,
+        "n": 500,
+        "p50_ms": 4.184,
+        "p95_ms": 5.876,
+        "p99_ms": 6.8
+      },
+      "example": [
+        "is on",
+        "many are in",
+        "who us by the"
+      ],
+      "load1": 1.49,
+      "matches_median": 72430,
+      "matches_p95": 82970,
+      "n": 500,
+      "overlap10": 0.03339999999999996,
+      "overlap10_complete": 0.03119999999999994,
+      "overlap50": 0.03211999999999987,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 338.422,
+        "mean_ms": 84.344,
+        "n": 500,
+        "p50_ms": 86.916,
+        "p95_ms": 132.773,
+        "p99_ms": 148.928
+      },
+      "windowed": {
+        "max_ms": 10.919,
+        "mean_ms": 4.34,
+        "n": 500,
+        "p50_ms": 4.278,
+        "p95_ms": 6.394,
+        "p99_ms": 8.015
+      },
+      "windowed_core_rank": {
+        "max_ms": 10.97,
+        "mean_ms": 1.423,
+        "n": 500,
+        "p50_ms": 1.361,
+        "p95_ms": 2.013,
+        "p99_ms": 2.728
+      }
+    },
+    "mixed": {
+      "budget_1pct": {
+        "max_ms": 4.396,
+        "mean_ms": 1.165,
+        "n": 500,
+        "p50_ms": 1.127,
+        "p95_ms": 1.697,
+        "p99_ms": 3.488
+      },
+      "budget_2pct": {
+        "max_ms": 6.681,
+        "mean_ms": 1.968,
+        "n": 500,
+        "p50_ms": 2.012,
+        "p95_ms": 2.848,
+        "p99_ms": 3.302
+      },
+      "complete_c200": {
+        "max_ms": 12.354,
+        "mean_ms": 3.757,
+        "n": 500,
+        "p50_ms": 3.612,
+        "p95_ms": 6.693,
+        "p99_ms": 8.977
+      },
+      "example": [
+        "what is non controlling interest on balance sheet",
+        "how many episodes are in chicago fire season 4",
+        "who sings love will keep us alive by the eagles"
+      ],
+      "load1": 1.47,
+      "matches_median": 72079,
+      "matches_p95": 83088,
+      "n": 500,
+      "overlap10": 0.5983999999999998,
+      "overlap10_complete": 0.894199999999999,
+      "overlap50": 0.5946399999999995,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 217.173,
+        "mean_ms": 89.869,
+        "n": 500,
+        "p50_ms": 94.968,
+        "p95_ms": 137.104,
+        "p99_ms": 160.194
+      },
+      "windowed": {
+        "max_ms": 49.351,
+        "mean_ms": 3.257,
+        "n": 500,
+        "p50_ms": 3.061,
+        "p95_ms": 5.818,
+        "p99_ms": 7.27
+      },
+      "windowed_core_rank": {
+        "max_ms": 13.15,
+        "mean_ms": 3.083,
+        "n": 500,
+        "p50_ms": 2.975,
+        "p95_ms": 5.591,
+        "p99_ms": 8.65
+      }
+    },
+    "rare_only": {
+      "budget_1pct": {
+        "max_ms": 4.87,
+        "mean_ms": 1.587,
+        "n": 300,
+        "p50_ms": 1.569,
+        "p95_ms": 2.33,
+        "p99_ms": 2.891
+      },
+      "budget_2pct": {
+        "max_ms": 6.73,
+        "mean_ms": 2.649,
+        "n": 300,
+        "p50_ms": 2.516,
+        "p95_ms": 4.359,
+        "p99_ms": 5.623
+      },
+      "complete_c200": {
+        "max_ms": 11.574,
+        "mean_ms": 3.65,
+        "n": 300,
+        "p50_ms": 3.388,
+        "p95_ms": 6.389,
+        "p99_ms": 8.057
+      },
+      "example": [
+        "what non controlling interest balance sheet",
+        "how episodes chicago fire season 4",
+        "sings love will keep alive eagles"
+      ],
+      "load1": 1.42,
+      "matches_median": 2211,
+      "matches_p95": 4347,
+      "n": 300,
+      "overlap10": 1.0,
+      "overlap10_complete": 0.9753333333333333,
+      "overlap50": 1.0,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 14.22,
+        "mean_ms": 3.559,
+        "n": 300,
+        "p50_ms": 3.237,
+        "p95_ms": 6.521,
+        "p99_ms": 9.429
+      },
+      "windowed": {
+        "max_ms": 12.572,
+        "mean_ms": 3.059,
+        "n": 300,
+        "p50_ms": 2.802,
+        "p95_ms": 5.764,
+        "p99_ms": 7.307
+      },
+      "windowed_core_rank": {
+        "max_ms": 13.229,
+        "mean_ms": 3.197,
+        "n": 300,
+        "p50_ms": 2.937,
+        "p95_ms": 6.082,
+        "p99_ms": 8.351
+      }
+    },
+    "single_df_10_25pct": {
+      "budget_1pct": {
+        "max_ms": 1.023,
+        "mean_ms": 0.889,
+        "n": 7,
+        "p50_ms": 0.908,
+        "p95_ms": 1.023,
+        "p99_ms": 1.023
+      },
+      "budget_2pct": {
+        "max_ms": 0.926,
+        "mean_ms": 0.809,
+        "n": 7,
+        "p50_ms": 0.811,
+        "p95_ms": 0.926,
+        "p99_ms": 0.926
+      },
+      "complete_c200": {
+        "max_ms": 4.469,
+        "mean_ms": 4.115,
+        "n": 7,
+        "p50_ms": 4.21,
+        "p95_ms": 4.469,
+        "p99_ms": 4.469
+      },
+      "example": [
+        "is",
+        "on",
+        "to"
+      ],
+      "load1": 1.44,
+      "matches_median": 14817,
+      "matches_p95": 24936,
+      "n": 7,
+      "overlap10": 0.042857142857142864,
+      "overlap10_complete": 0.042857142857142864,
+      "overlap50": 0.06857142857142857,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 21.029,
+        "mean_ms": 14.382,
+        "n": 7,
+        "p50_ms": 12.956,
+        "p95_ms": 21.029,
+        "p99_ms": 21.029
+      },
+      "windowed": {
+        "max_ms": 1.979,
+        "mean_ms": 1.851,
+        "n": 7,
+        "p50_ms": 1.899,
+        "p95_ms": 1.979,
+        "p99_ms": 1.979
+      },
+      "windowed_core_rank": {
+        "max_ms": 0.837,
+        "mean_ms": 0.744,
+        "n": 7,
+        "p50_ms": 0.741,
+        "p95_ms": 0.837,
+        "p99_ms": 0.837
+      }
+    },
+    "single_df_2_5pct": {
+      "budget_1pct": {
+        "max_ms": 0.988,
+        "mean_ms": 0.771,
+        "n": 45,
+        "p50_ms": 0.764,
+        "p95_ms": 0.87,
+        "p99_ms": 0.988
+      },
+      "budget_2pct": {
+        "max_ms": 1.134,
+        "mean_ms": 0.687,
+        "n": 45,
+        "p50_ms": 0.662,
+        "p95_ms": 0.793,
+        "p99_ms": 1.134
+      },
+      "complete_c200": {
+        "max_ms": 6.662,
+        "mean_ms": 5.06,
+        "n": 45,
+        "p50_ms": 4.943,
+        "p95_ms": 5.955,
+        "p99_ms": 6.662
+      },
+      "example": [
+        "many",
+        "who",
+        "us"
+      ],
+      "load1": 1.44,
+      "matches_median": 2784,
+      "matches_p95": 4646,
+      "n": 45,
+      "overlap10": 0.6244444444444444,
+      "overlap10_complete": 0.5977777777777776,
+      "overlap50": 0.6066666666666666,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 4.804,
+        "mean_ms": 2.848,
+        "n": 45,
+        "p50_ms": 2.614,
+        "p95_ms": 4.228,
+        "p99_ms": 4.804
+      },
+      "windowed": {
+        "max_ms": 2.072,
+        "mean_ms": 1.661,
+        "n": 45,
+        "p50_ms": 1.648,
+        "p95_ms": 1.918,
+        "p99_ms": 2.072
+      },
+      "windowed_core_rank": {
+        "max_ms": 1.003,
+        "mean_ms": 0.729,
+        "n": 45,
+        "p50_ms": 0.718,
+        "p95_ms": 0.877,
+        "p99_ms": 1.003
+      }
+    },
+    "single_df_5_10pct": {
+      "budget_1pct": {
+        "max_ms": 0.767,
+        "mean_ms": 0.714,
+        "n": 11,
+        "p50_ms": 0.718,
+        "p95_ms": 0.767,
+        "p99_ms": 0.767
+      },
+      "budget_2pct": {
+        "max_ms": 0.732,
+        "mean_ms": 0.689,
+        "n": 11,
+        "p50_ms": 0.681,
+        "p95_ms": 0.732,
+        "p99_ms": 0.732
+      },
+      "complete_c200": {
+        "max_ms": 4.841,
+        "mean_ms": 4.359,
+        "n": 11,
+        "p50_ms": 4.312,
+        "p95_ms": 4.841,
+        "p99_ms": 4.841
+      },
+      "example": [
+        "are",
+        "by",
+        "be"
+      ],
+      "load1": 1.44,
+      "matches_median": 7894,
+      "matches_p95": 9547,
+      "n": 11,
+      "overlap10": 0.21818181818181823,
+      "overlap10_complete": 0.2,
+      "overlap50": 0.2,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 9.025,
+        "mean_ms": 6.872,
+        "n": 11,
+        "p50_ms": 6.702,
+        "p95_ms": 9.025,
+        "p99_ms": 9.025
+      },
+      "windowed": {
+        "max_ms": 2.456,
+        "mean_ms": 2.328,
+        "n": 11,
+        "p50_ms": 2.353,
+        "p95_ms": 2.456,
+        "p99_ms": 2.456
+      },
+      "windowed_core_rank": {
+        "max_ms": 1.372,
+        "mean_ms": 1.272,
+        "n": 11,
+        "p50_ms": 1.271,
+        "p95_ms": 1.372,
+        "p99_ms": 1.372
+      }
+    },
+    "single_df_over_25pct": {
+      "budget_1pct": {
+        "max_ms": 0.83,
+        "mean_ms": 0.771,
+        "n": 5,
+        "p50_ms": 0.764,
+        "p95_ms": 0.83,
+        "p99_ms": 0.83
+      },
+      "budget_2pct": {
+        "max_ms": 1.172,
+        "mean_ms": 0.906,
+        "n": 5,
+        "p50_ms": 0.915,
+        "p95_ms": 1.172,
+        "p99_ms": 1.172
+      },
+      "complete_c200": {
+        "max_ms": 4.003,
+        "mean_ms": 3.834,
+        "n": 5,
+        "p50_ms": 3.804,
+        "p95_ms": 4.003,
+        "p99_ms": 4.003
+      },
+      "example": [
+        "in",
+        "the",
+        "of"
+      ],
+      "load1": 1.44,
+      "matches_median": 37174,
+      "matches_p95": 62297,
+      "n": 5,
+      "overlap10": 0.02,
+      "overlap10_complete": 0.02,
+      "overlap50": 0.032,
+      "results_unwindowed": 50.0,
+      "results_windowed": 50.0,
+      "unwindowed": {
+        "max_ms": 52.767,
+        "mean_ms": 33.848,
+        "n": 5,
+        "p50_ms": 29.65,
+        "p95_ms": 52.767,
+        "p99_ms": 52.767
+      },
+      "windowed": {
+        "max_ms": 3.537,
+        "mean_ms": 2.722,
+        "n": 5,
+        "p50_ms": 2.444,
+        "p95_ms": 3.537,
+        "p99_ms": 3.537
+      },
+      "windowed_core_rank": {
+        "max_ms": 0.831,
+        "mean_ms": 0.764,
+        "n": 5,
+        "p50_ms": 0.755,
+        "p95_ms": 0.831,
+        "p99_ms": 0.831
+      }
+    },
+    "window_parts_frequent_only_derived": {
+      "load1": 1.35,
+      "rowids_bm25": {
+        "max_ms": 36.234,
+        "mean_ms": 5.612,
+        "n": 300,
+        "p50_ms": 4.962,
+        "p95_ms": 10.291,
+        "p99_ms": 12.759
+      },
+      "rowids_only": {
+        "max_ms": 1.512,
+        "mean_ms": 0.536,
+        "n": 300,
+        "p50_ms": 0.501,
+        "p95_ms": 0.871,
+        "p99_ms": 0.964
+      }
+    }
+  },
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "isa": [
+      "popcnt",
+      "avx2",
+      "fma",
+      "avx512f",
+      "avx512_vpopcntdq",
+      "avx512_vnni",
+      "amx_int8"
+    ],
+    "popcnt_runtime": true,
+    "vcpus": 4
+  },
+  "query_classes": {
+    "mixed": 3439,
+    "rare_only": 13
+  },
+  "set": "wiki",
+  "term_stats": {
+    "frequent_terms": 68,
+    "rows": 100000,
+    "threshold_docs": 2000,
+    "top": [
+      [
+        "the",
+        62297
+      ],
+      [
+        "of",
+        39084
+      ],
+      [
+        "in",
+        37174
+      ],
+      [
+        "and",
+        36280
+      ],
+      [
+        "a",
+        30380
+      ],
+      [
+        "is",
+        24936
+      ],
+      [
+        "to",
+        22574
+      ],
+      [
+        "wa",
+        19750
+      ],
+      [
+        "on",
+        14817
+      ],
+      [
+        "it",
+        12677
+      ],
+      [
+        "for",
+        11449
+      ],
+      [
+        "he",
+        10907
+      ],
+      [
+        "as",
+        9547
+      ],
+      [
+        "by",
+        9181
+      ],
+      [
+        "from",
+        8741
+      ],
+      [
+        "s",
+        8186
+      ],
+      [
+        "that",
+        7915
+      ],
+      [
+        "with",
+        7894
+      ],
+      [
+        "at",
+        7043
+      ],
+      [
+        "ar",
+        6913
+      ],
+      [
+        "an",
+        6803
+      ],
+      [
+        "hi",
+        5928
+      ],
+      [
+        "be",
+        5057
+      ],
+      [
+        "or",
+        4904
+      ],
+      [
+        "also",
+        4738
+      ],
+      [
+        "thei",
+        4646
+      ],
+      [
+        "thi",
+        4566
+      ],
+      [
+        "us",
+        4175
+      ],
+      [
+        "ha",
+        4088
+      ],
+      [
+        "were",
+        4085
+      ],
+      [
+        "state",
+        4058
+      ],
+      [
+        "which",
+        3841
+      ],
+      [
+        "american",
+        3819
+      ],
+      [
+        "first",
+        3789
+      ],
+      [
+        "peopl",
+        3664
+      ],
+      [
+        "not",
+        3587
+      ],
+      [
+        "have",
+        3529
+      ],
+      [
+        "she",
+        3520
+      ],
+      [
+        "other",
+        3086
+      ],
+      [
+        "after",
+        3067
+      ],
+      [
+        "unit",
+        2987
+      ],
+      [
+        "but",
+        2954
+      ],
+      [
+        "their",
+        2917
+      ],
+      [
+        "new",
+        2814
+      ],
+      [
+        "born",
+        2792
+      ],
+      [
+        "had",
+        2784
+      ],
+      [
+        "who",
+        2769
+      ],
+      [
+        "year",
+        2728
+      ],
+      [
+        "when",
+        2656
+      ],
+      [
+        "time",
+        2606
+      ],
+      [
+        "known",
+        2602
+      ],
+      [
+        "there",
+        2593
+      ],
+      [
+        "citi",
+        2505
+      ],
+      [
+        "can",
+        2488
+      ],
+      [
+        "mani",
+        2465
+      ],
+      [
+        "call",
+        2424
+      ],
+      [
+        "plai",
+        2387
+      ],
+      [
+        "about",
+        2306
+      ],
+      [
+        "name",
+        2299
+      ],
+      [
+        "her",
+        2260
+      ]
+    ],
+    "vocab_read_ms": 109.545179
+  }
+}

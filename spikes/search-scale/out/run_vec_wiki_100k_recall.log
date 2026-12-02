@@ -1,0 +1,5 @@
+[vec] 100000 rows, 1000 queries, phases ["build", "recall"]
+[gt] 1000 queries in 23.7 s
+[build] load 100000 codes from SQLite in 157 ms (+80.6 MiB RSS)
+[gt] 1000 queries in 16.2 s
+[recall] 161.0 s

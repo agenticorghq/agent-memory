@@ -1,0 +1,4 @@
+[vec] 180000 rows, 1000 queries, phases ["recall"]
+[gt] 1000 queries in 11.5 s
+[gt] 1000 queries in 10.5 s
+[recall] 67.1 s
