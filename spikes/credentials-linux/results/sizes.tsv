@@ -1,0 +1,14 @@
+variant	bytes	crates	linked_crates	new_linked_vs_base	dynamic_libs
+lc-base	1187648	25	17	0	libc,libgcc_s
+lc-file	1203288	25	17	0	libgcc_s,libc
+lc-keyring	1192896	25	17	0	libgcc_s,libc
+lc-keyring-crate	1194008	27	19	2	libgcc_s,libc
+ks-file	537928	6	6	0	libgcc_s,libc
+lc-ss-dbus	1476528	29	20	3	libdbus-1,libgcc_s,libc,libsystemd,libcap,libgcrypt,liblz4,liblzma,libzstd,libgpg-error
+lc-ss-dbus-dh	1546992	51	42	25	libdbus-1,libgcc_s,libc,libsystemd,libcap,libgcrypt,liblz4,liblzma,libzstd,libgpg-error
+lc-ss-zbus	2064896	81	67	50	libgcc_s,libc
+ks-ss-dbus	825936	15	10	3	libdbus-1,libgcc_s,libc,libsystemd,libcap,libgcrypt,liblz4,liblzma,libzstd,libgpg-error
+ks-ss-zbus	1416536	66	57	50	libgcc_s,libc
+lc-tpm	2433856	54	40	23	libtss2-esys,libtss2-tctildr,libtss2-mu,libgcc_s,libc,libcrypto,libtss2-sys
+ks-tpm	1572888	37	27	23	libtss2-esys,libtss2-tctildr,libtss2-mu,libgcc_s,libc,libcrypto,libtss2-sys
+lc-ss-raw	1211936	25	17	0	libgcc_s,libc

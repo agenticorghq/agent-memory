@@ -1,0 +1,186 @@
+# polkit 124, src/polkitbackend/polkitbackendinteractiveauthority.c (LGPL-2.0+), excerpts
+# https://gitlab.freedesktop.org/polkit/polkit/-/raw/124/src/polkitbackend/polkitbackendinteractiveauthority.c
+
+## get_authentication_agent_for_subject (lines 1697-1760)
+get_authentication_agent_for_subject (PolkitBackendInteractiveAuthority *authority,
+                                      PolkitSubject *subject)
+{
+  PolkitBackendInteractiveAuthorityPrivate *priv;
+  PolkitSubject *session_for_subject = NULL;
+  AuthenticationAgent *agent = NULL;
+  AuthenticationAgent *agent_fallback = NULL;
+  gboolean fallback = FALSE;
+
+  priv = POLKIT_BACKEND_INTERACTIVE_AUTHORITY_GET_PRIVATE (authority);
+
+  agent = g_hash_table_lookup (priv->hash_scope_to_authentication_agent, subject);
+
+  if (agent == NULL && POLKIT_IS_SYSTEM_BUS_NAME (subject))
+    {
+      PolkitSubject *process;
+      process = polkit_system_bus_name_get_process_sync (POLKIT_SYSTEM_BUS_NAME (subject),
+                                                         NULL,
+                                                         NULL);
+      if (process != NULL)
+        {
+          agent = g_hash_table_lookup (priv->hash_scope_to_authentication_agent, process);
+          g_object_unref (process);
+        }
+    }
+
+  if (agent != NULL)
+    {
+      /* We have an agent! Now see if we should use this as a fallback only */
+      if (agent->registration_options != NULL &&
+          g_variant_lookup (agent->registration_options, "fallback", "b", &fallback) &&
+          fallback)
+        {
+          agent_fallback = agent;
+          agent = NULL;
+        }
+      else
+        {
+          /* Nope, use it */
+          goto out;
+        }
+    }
+
+  /* Now, we should also cover the case where @subject is a
+   * UnixProcess but the agent is a SystemBusName. However, this can't
+   * happen because we only allow registering agents for UnixProcess
+   * and UnixSession subjects!
+   */
+
+  session_for_subject = polkit_backend_session_monitor_get_session_for_subject (priv->session_monitor,
+                                                                                subject,
+                                                                                NULL);
+  if (session_for_subject == NULL)
+    goto out;
+
+  agent = g_hash_table_lookup (priv->hash_scope_to_authentication_agent, session_for_subject);
+
+  /* use fallback, if available */
+  if (agent == NULL && agent_fallback != NULL)
+    agent = agent_fallback;
+
+ out:
+  if (session_for_subject != NULL)
+    g_object_unref (session_for_subject);
+
+## register_authentication_agent (from line 2500)
+polkit_backend_interactive_authority_register_authentication_agent (PolkitBackendAuthority   *authority,
+                                                                    PolkitSubject            *caller,
+                                                                    PolkitSubject            *subject,
+                                                                    const gchar              *locale,
+                                                                    const gchar              *object_path,
+                                                                    GVariant                 *options,
+                                                                    GError                  **error)
+{
+  PolkitBackendInteractiveAuthority *interactive_authority;
+  PolkitBackendInteractiveAuthorityPrivate *priv;
+  PolkitSubject *session_for_caller;
+  PolkitIdentity *user_of_caller;
+  PolkitIdentity *user_of_subject;
+  gboolean user_of_subject_matches;
+  AuthenticationAgent *agent;
+  gboolean ret;
+  gchar *caller_cmdline;
+  gchar *subject_as_string;
+
+  ret = FALSE;
+
+  session_for_caller = NULL;
+  user_of_caller = NULL;
+  user_of_subject = NULL;
+  subject_as_string = NULL;
+  caller_cmdline = NULL;
+  agent = NULL;
+
+  interactive_authority = POLKIT_BACKEND_INTERACTIVE_AUTHORITY (authority);
+  priv = POLKIT_BACKEND_INTERACTIVE_AUTHORITY_GET_PRIVATE (interactive_authority);
+
+  if (POLKIT_IS_UNIX_SESSION (subject))
+    {
+      session_for_caller = polkit_backend_session_monitor_get_session_for_subject (priv->session_monitor,
+                                                                                   caller,
+                                                                                   NULL);
+      if (session_for_caller == NULL)
+        {
+          g_set_error (error,
+                       POLKIT_ERROR,
+                       POLKIT_ERROR_FAILED,
+                       "Cannot determine session the caller is in");
+          goto out;
+        }
+      if (!polkit_subject_equal (session_for_caller, subject))
+        {
+          g_set_error (error,
+                       POLKIT_ERROR,
+                       POLKIT_ERROR_FAILED,
+                       "Passed session and the session the caller is in differs. They must be equal for now.");
+          goto out;
+        }
+    }
+  else if (POLKIT_IS_UNIX_PROCESS (subject))
+    {
+      /* explicitly OK */
+    }
+  else
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "Only unix-process and unix-session subjects can be used for authentication agents.");
+      goto out;
+    }
+
+  user_of_caller = polkit_backend_session_monitor_get_user_for_subject (priv->session_monitor, caller, NULL, NULL);
+  if (user_of_caller == NULL)
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "Cannot determine user of caller");
+      goto out;
+    }
+  user_of_subject = polkit_backend_session_monitor_get_user_for_subject (priv->session_monitor, subject, &user_of_subject_matches, NULL);
+  if (user_of_subject == NULL)
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "Cannot determine user of subject");
+      goto out;
+    }
+  if (!user_of_subject_matches
+      || !polkit_identity_equal (user_of_caller, user_of_subject))
+    {
+      if (identity_is_root_user (user_of_caller))
+        {
+          /* explicitly allow uid 0 to register for other users */
+        }
+      else
+        {
+          g_set_error (error,
+                       POLKIT_ERROR,
+                       POLKIT_ERROR_FAILED,
+                       "User of caller and user of subject differs.");
+          goto out;
+        }
+    }
+
+  agent = g_hash_table_lookup (priv->hash_scope_to_authentication_agent, subject);
+  if (agent != NULL)
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "An authentication agent already exists for the given subject");
+      goto out;
+    }
+
+  priv->agent_serial++;
+  agent = authentication_agent_new (priv->agent_serial,
+                                    subject,
+                                    user_of_caller,
+                                    polkit_system_bus_name_get_name (POLKIT_SYSTEM_BUS_NAME (caller)),

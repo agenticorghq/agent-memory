@@ -1,0 +1,13 @@
+label	n	p50_ms	p95_ms	p99_ms	mean_ms	failures	load	other_cpu	attempt	phase_p50_us
+floor: lc-base --version	100	1.772	2.580	2.915	1.840	0	1.46->1.42	26.7%	5	end=1636 main=1611
+file: lc-file ks-sign	100	1.848	2.268	2.916	1.900	0	1.46->1.42	26.7%	5	check=39 end=1701 main=1538 parse=54 print=3 read=35 sign=25
+file helper: ks-file ks-sign	100	1.880	2.377	3.238	1.902	0	1.46->1.42	26.7%	5	check=35 end=1726 main=1571 parse=51 print=3 read=24 sign=25
+keyring get: lc-keyring kr-get	100	1.784	2.130	2.736	1.774	0	1.46->1.42	26.7%	5	end=1647 get=33 main=1605
+keyring put: lc-keyring kr-put	100	1.762	2.411	2.788	1.765	0	1.46->1.42	26.7%	5	end=1619 main=1579 put=32
+ss raw: lc-ss-raw ss-sign	100	3.940	6.393	10.603	4.246	100	1.46->1.42	26.7%	5	connect=1432 end=3733 main=1551 search=696
+ss libdbus: lc-ss-dbus ss-sign	100	4.646	6.283	7.524	4.748	100	1.46->1.42	26.7%	5	connect=1296 end=4319 main=2318 search=607
+ss zbus: lc-ss-zbus ss-sign	100	4.050	5.635	5.910	4.099	100	1.46->1.42	26.7%	5	connect=1285 end=3691 main=1613 search=692
+ss zbus helper: ks-ss-zbus ss-sign	100	3.922	5.057	7.002	4.012	100	1.46->1.42	26.7%	5	connect=1250 end=3630 main=1592 search=691
+tpm: lc-tpm tpm-sign (persistent primary)	100	8.479	10.391	11.657	8.477	0	1.46->1.42	26.7%	5	context=2569 end=7873 flush=125 load=1545 main=2597 primary=149 read=84 sign=827
+tpm helper: ks-tpm tpm-sign	100	8.493	10.297	11.916	8.409	0	1.46->1.42	26.7%	5	context=2486 end=7949 flush=130 load=1524 main=2642 primary=145 read=69 sign=812
+tpm helper: ks-tpm tpm-sign-cp (CreatePrimary)	100	9.694	12.880	15.173	9.799	0	1.46->1.42	26.7%	5	context=2428 end=9125 flush=202 load=978 main=2591 primary=2064 read=59 sign=739

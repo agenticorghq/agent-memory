@@ -1,0 +1,53 @@
+$ su amowner -c 'polkit/probe.py tty dev.agent-memory.admin-self-keep right --keep-test'
+[attacker] uid 30033; admin client stand-in pid 8495 start-time 361345
+[attacker] pkttyagent (pid 8496) registered for process 8495 on a pty it drives
+[pty] ==== AUTHENTICATING FOR dev.agent-memory.admin-self-keep ====
+[pty] agent-memory admin (keep): $(operation)
+[pty] Authenticating as: amowner
+[pty] Password:
+[attacker] wrote the right password to the pty
+[pty] 
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 
+[server] pkcheck for the client (subject --process 8495,361345,30033): AUTHORIZED; 'polkit\\56temporary_authorization_id=tmpauthz9\npolkit\\56retains_authorization_after_challenge=true'
+[timing] prompt answered and checked in 0.17 s
+[server] pkcheck again for the SAME client, no agent registered: AUTHORIZED; 'polkit\\56temporary_authorization_id=tmpauthz9'
+[server] pkcheck for ANOTHER process of the same user: NOT AUTHORIZED (exit 2); 'polkit\\56retains_authorization_after_challenge=1\nAuthorization requires authentication but no agent is available.'
+
+$ su amowner -c 'polkit/probe.py tty dev.agent-memory.admin-admin-keep right --keep-test'
+[attacker] uid 30033; admin client stand-in pid 8530 start-time 361378
+[attacker] pkttyagent (pid 8531) registered for process 8530 on a pty it drives
+[pty] ==== AUTHENTICATING FOR dev.agent-memory.admin-admin-keep ====
+[pty] agent-memory admin (auth_admin_keep): $(operation)
+[pty] Multiple identities can be used for authentication:
+[pty]  1.  ubuntu
+[pty]  2.  amowner
+[pty] Choose identity to authenticate as (1-2): 
+[pty] [attacker] chose identity 2 (amowner)
+[pty] 2
+[pty] Password:
+[attacker] wrote the right password to the pty
+[pty] 
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 
+[server] pkcheck for the client (subject --process 8530,361378,30033): AUTHORIZED; 'polkit\\56temporary_authorization_id=tmpauthz10\npolkit\\56retains_authorization_after_challenge=true'
+[timing] prompt answered and checked in 0.18 s
+[server] pkcheck again for the SAME client, no agent registered: AUTHORIZED; 'polkit\\56temporary_authorization_id=tmpauthz10'
+[server] pkcheck for ANOTHER process of the same user: NOT AUTHORIZED (exit 2); 'polkit\\56retains_authorization_after_challenge=1\nAuthorization requires authentication but no agent is available.'
+
+$ su amowner -c 'polkit/probe.py tty dev.agent-memory.admin right --keep-test'
+[attacker] uid 30033; admin client stand-in pid 8565 start-time 361414
+[attacker] pkttyagent (pid 8566) registered for process 8565 on a pty it drives
+[pty] ==== AUTHENTICATING FOR dev.agent-memory.admin ====
+[pty] agent-memory admin: $(operation)
+[pty] Authenticating as: amowner
+[pty] Password:
+[attacker] wrote the right password to the pty
+[pty] 
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 
+[server] pkcheck for the client (subject --process 8565,361414,30033): AUTHORIZED; ''
+[timing] prompt answered and checked in 0.19 s
+[server] pkcheck again for the SAME client, no agent registered: NOT AUTHORIZED (exit 2); 'Authorization requires authentication but no agent is available.'
+[server] pkcheck for ANOTHER process of the same user: NOT AUTHORIZED (exit 2); 'Authorization requires authentication but no agent is available.'
+

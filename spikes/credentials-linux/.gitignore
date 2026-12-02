@@ -1,0 +1,12 @@
+# Build output.
+target/
+# Keys, keystores, TPM state and token caches generated at run time by the scripts. Never commit.
+run/
+*.key
+*.pkcs8
+*.tmp.*
+*.ctx
+*.priv
+*.pub
+tpmstate/
+keyrings/

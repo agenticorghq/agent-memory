@@ -1,0 +1,17 @@
+$ su amowner -c 'polkit/probe.py dbus dev.agent-memory.admin right'
+[attacker] registered its own D-Bus authentication agent for process 8407
+[agent] BeginAuthentication action=dev.agent-memory.admin message='agent-memory admin: $(operation)' details={dbus.String('polkit.caller-pid'): dbus.String('8408'), dbus.String('polkit.subject-pid'): dbus.String('8407')} identities=[('unix-user', {'uid': 30033})]
+[helper] PAM_PROMPT_ECHO_OFF Password: 
+[agent] answered the helper's prompt with the right password
+[helper] SUCCESS
+[server] pkcheck for the client: AUTHORIZED; ''
+
+$ su amowner -c 'polkit/probe.py dbus dev.agent-memory.admin wrong'
+[attacker] registered its own D-Bus authentication agent for process 8424
+[agent] BeginAuthentication action=dev.agent-memory.admin message='agent-memory admin: $(operation)' details={dbus.String('polkit.caller-pid'): dbus.String('8425'), dbus.String('polkit.subject-pid'): dbus.String('8424')} identities=[('unix-user', {'uid': 30033})]
+[helper] PAM_PROMPT_ECHO_OFF Password: 
+[agent] answered the helper's prompt with the wrong password
+[helper] polkit-agent-helper-1: pam_authenticate failed: Authentication failure
+[helper] FAILURE
+[server] pkcheck for the client: NOT AUTHORIZED (exit 1); 'Not authorized.'
+

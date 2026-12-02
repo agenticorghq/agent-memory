@@ -1,0 +1,39 @@
+# scripts/ss-tests.sh, 2026-12-02T14:48:12Z, load at start: 6.59 6.60 4.60 (other agents' jobs running; an earlier run at low load measured 4-8 ms for the failing cases)
+lc-ss-raw: signature valid
+lc-ss-dbus: signature valid
+lc-ss-zbus: signature valid
+secret-tool reads 138 bytes of PKCS#8
+zbus with the DH session: ok
+libdbus with the DH session: ok
+## unlocked
+  lc-ss-raw ss-sign k-lc-ss-raw -> exit 0 in 11 ms: 
+  lc-ss-dbus ss-sign k-lc-ss-dbus -> exit 0 in 8 ms: 
+  lc-ss-zbus ss-sign k-lc-ss-zbus -> exit 0 in 8 ms: 
+## after Secret.Service.Lock of the login collection
+  lc-ss-raw ss-sign k-lc-ss-raw -> exit 4 in 8 ms: agent-memory: ss-sign: keystore locked (Secret Service collection); unlock it in the desktop session 
+default collection locked=true unlocked_items=0 locked_items=1
+  lc-ss-dbus ss-sign k-lc-ss-dbus -> exit 4 in 8 ms: agent-memory: ss-sign: keystore locked (Secret Service collection); unlock it in the desktop session 
+default collection locked=true unlocked_items=0 locked_items=1
+  lc-ss-zbus ss-sign k-lc-ss-zbus -> exit 4 in 11 ms: agent-memory: ss-sign: keystore locked (Secret Service collection); unlock it in the desktop session 
+default collection locked=true unlocked_items=0 locked_items=1
+## secret-tool lookup while locked (asks to unlock; the prompter needs a display)
+  timeout 15 secret-tool lookup application agent-memory key k-lc-ss-raw -> exit 1 in 88 ms: 
+## ss-put while locked
+  timeout 15 lc-ss-raw ss-put k-new-lc-ss-raw -> exit 1 in 24 ms: agent-memory: ss-put: org.freedesktop.Secret.Error.IsLocked: Cannot create an item in a locked collection 
+  timeout 15 lc-ss-dbus ss-put k-new-lc-ss-dbus -> exit 1 in 19 ms: agent-memory: ss-put: Cannot create an item in a locked collection 
+  timeout 15 lc-ss-zbus ss-put k-new-lc-ss-zbus -> exit 1 in 21 ms: agent-memory: ss-put: org.freedesktop.Secret.Error.IsLocked: Cannot create an item in a locked collection 
+## (a) no session bus (DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR unset)
+  env -u DBUS_SESSION_BUS_ADDRESS -u XDG_RUNTIME_DIR lc-ss-raw ss-sign k -> exit 5 in 11 ms: agent-memory: ss-sign: no Secret Service: no session bus address 
+  env -u DBUS_SESSION_BUS_ADDRESS -u XDG_RUNTIME_DIR lc-ss-dbus ss-sign k -> exit 5 in 23 ms: agent-memory: ss-sign: no Secret Service: Unable to autolaunch a dbus-daemon without a $DISPLAY for X11 
+  env -u DBUS_SESSION_BUS_ADDRESS -u XDG_RUNTIME_DIR lc-ss-zbus ss-sign k -> exit 5 in 20 ms: agent-memory: ss-sign: no Secret Service: failed to connect to `unix:path=/run/user/30033/bus`: No such file or directory (os error 2) 
+## (b) a session bus, nothing provides org.freedesktop.secrets, no activation files
+  lc-ss-raw ss-sign k -> exit 5 in 12 ms: agent-memory: ss-sign: no Secret Service: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.secrets was not provided by any .service files 
+  lc-ss-dbus ss-sign k -> exit 5 in 16 ms: agent-memory: ss-sign: no Secret Service: The name org.freedesktop.secrets was not provided by any .service files 
+  lc-ss-zbus ss-sign k -> exit 5 in 17 ms: agent-memory: ss-sign: no Secret Service: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.secrets was not provided by any .service files 
+dbus-daemon[5983]: ## (c) gnome-keyring installed but not running, no login keyring: D-Bus activation starts it
+  timeout 30 lc-ss-raw ss-sign k -> exit 3 in 43 ms: agent-memory: ss-sign: no key k in the Secret Service 
+  timeout 30 lc-ss-raw ss-put k -> exit 1 in 15 ms: agent-memory: ss-put: org.freedesktop.DBus.Error.UnknownMethod: Object does not exist at path “/org/freedesktop/secrets/collection/login” 
+  timeout 30 lc-ss-dbus ss-sign k -> exit 3 in 24 ms: agent-memory: ss-sign: no key k in the Secret Service 
+  timeout 30 lc-ss-dbus ss-put k -> exit 1 in 12 ms: agent-memory: ss-put: Secret Service: no result found 
+  timeout 30 lc-ss-zbus ss-sign k -> exit 3 in 14 ms: agent-memory: ss-sign: no key k in the Secret Service 
+  timeout 30 lc-ss-zbus ss-put k -> exit 1 in 21 ms: agent-memory: ss-put: SS error: result not returned from SS API 

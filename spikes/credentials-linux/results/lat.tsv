@@ -1,0 +1,13 @@
+label	n	p50_ms	p95_ms	p99_ms	mean_ms	failures	load	other_cpu	attempt	phase_p50_us
+floor: lc-base --version	300	1.643	2.121	4.309	1.715	0	1.42->1.91	17.2%	5	
+file: lc-file ks-sign	300	1.679	2.114	3.153	1.738	0	1.42->1.91	17.2%	5	
+file helper: ks-file ks-sign	300	1.608	2.141	2.449	1.677	0	1.42->1.91	17.2%	5	
+keyring get: lc-keyring kr-get	300	1.528	1.982	2.371	1.575	0	1.42->1.91	17.2%	5	
+keyring put: lc-keyring kr-put	300	1.514	1.992	2.606	1.568	0	1.42->1.91	17.2%	5	
+ss raw: lc-ss-raw ss-sign	300	3.662	5.217	6.461	3.850	300	1.42->1.91	17.2%	5	
+ss libdbus: lc-ss-dbus ss-sign	300	4.189	5.401	7.268	4.326	300	1.42->1.91	17.2%	5	
+ss zbus: lc-ss-zbus ss-sign	300	3.686	4.771	7.714	3.814	300	1.42->1.91	17.2%	5	
+ss zbus helper: ks-ss-zbus ss-sign	300	3.557	5.021	7.268	3.712	300	1.42->1.91	17.2%	5	
+tpm: lc-tpm tpm-sign (persistent primary)	300	8.199	10.225	13.409	8.310	0	1.42->1.91	17.2%	5	
+tpm helper: ks-tpm tpm-sign	300	7.802	9.900	15.421	8.136	0	1.42->1.91	17.2%	5	
+tpm helper: ks-tpm tpm-sign-cp (CreatePrimary)	300	8.924	11.430	15.909	9.279	0	1.42->1.91	17.2%	5	

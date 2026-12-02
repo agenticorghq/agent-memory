@@ -1,0 +1,93 @@
+[package]
+name = "lc"
+description = "Spike S-5 (Linux): the S-1 light CLI plus one keystore per binary, and standalone keystore helpers"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# Each binary is built on its own (`cargo build -p lc --bin X --features Y`) so that its dependency
+# closure and size contain only what it uses. See scripts/build.sh.
+[features]
+cli = ["dep:amc"]                                   # link the S-1 light CLI (am-tls) into the binary
+file = ["dep:ring", "dep:libc"]                     # 0600 file keystore, ring P-256
+keyring = ["dep:libc"]                              # kernel keyring token cache, raw syscalls
+keyring-crate = ["dep:linux-keyutils", "dep:libc"]  # the same through the linux-keyutils crate
+# secret-service 6.0.0 refuses to build without a crypto feature, so the zbus build always has the
+# DH/AES session code (SS_DH=1 selects it at run time; plain otherwise).
+ss-zbus = ["dep:secret-service", "secret-service?/rt-default", "secret-service?/crypto-rust", "dep:ring"]
+ss-zbus-dh = ["ss-zbus"]
+ss-dbus = ["dep:dbus-secret-service", "dep:ring"]                                  # Secret Service, libdbus (C)
+ss-dbus-dh = ["ss-dbus", "dbus-secret-service?/crypto-rust"]
+ss-raw = ["dep:ring", "dep:libc"]                   # Secret Service, hand-written D-Bus over std
+tpm = ["dep:tss-esapi"]                             # TPM 2.0 through tss-esapi (libtss2-esys, C)
+
+[dependencies]
+amc = { workspace = true, optional = true }
+ring = { workspace = true, optional = true }
+libc = { workspace = true, optional = true }
+linux-keyutils = { workspace = true, optional = true }
+secret-service = { workspace = true, optional = true }
+dbus-secret-service = { workspace = true, optional = true }
+tss-esapi = { workspace = true, optional = true }
+
+# --- The light CLI with one keystore each (what the agent-memory binary would become) ---
+[[bin]]
+name = "lc-base"          # S-1 am-tls, rebuilt here: the baseline
+path = "src/bin/lc-base.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "lc-file"          # + 0600 file keystore (create, load, sign)
+path = "src/bin/lc-file.rs"
+required-features = ["cli", "file"]
+
+[[bin]]
+name = "lc-keyring"       # + kernel keyring token cache, raw syscalls through libc
+path = "src/bin/lc-keyring.rs"
+required-features = ["cli", "keyring"]
+
+[[bin]]
+name = "lc-keyring-crate" # + kernel keyring token cache through linux-keyutils
+path = "src/bin/lc-keyring-crate.rs"
+required-features = ["cli", "keyring-crate"]
+
+[[bin]]
+name = "lc-ss-zbus"       # + Secret Service through the secret-service crate (zbus)
+path = "src/bin/lc-ss.rs"
+required-features = ["cli", "ss-zbus"]
+
+[[bin]]
+name = "lc-ss-dbus"       # + Secret Service through dbus-secret-service (libdbus)
+path = "src/bin/lc-ss-dbus.rs"
+required-features = ["cli", "ss-dbus"]
+
+[[bin]]
+name = "lc-ss-raw"        # + Secret Service through a hand-written minimal D-Bus client (std only)
+path = "src/bin/lc-ss-raw.rs"
+required-features = ["cli", "ss-raw"]
+
+[[bin]]
+name = "lc-tpm"           # + TPM 2.0 through tss-esapi
+path = "src/bin/lc-tpm.rs"
+required-features = ["cli", "tpm"]
+
+# --- Standalone keystore helpers (what a helper binary would be) ---
+[[bin]]
+name = "ks-file"
+path = "src/bin/ks-file.rs"
+required-features = ["file"]
+
+[[bin]]
+name = "ks-ss-zbus"
+path = "src/bin/ks-ss.rs"
+required-features = ["ss-zbus"]
+
+[[bin]]
+name = "ks-ss-dbus"
+path = "src/bin/ks-ss-dbus.rs"
+required-features = ["ss-dbus"]
+
+[[bin]]
+name = "ks-tpm"
+path = "src/bin/ks-tpm.rs"
+required-features = ["tpm"]

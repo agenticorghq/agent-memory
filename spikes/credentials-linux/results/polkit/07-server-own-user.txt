@@ -1,0 +1,27 @@
+# Server under its own OS user (amsvc) checks the owner's admin client (amowner pid 8786)
+$ su amsvc -c 'pkcheck --action-id dev.agent-memory.admin --process 8786,362377,30033'
+Error checking for authorization dev.agent-memory.admin: GDBus.Error:org.freedesktop.PolicyKit1.Error.NotAuthorized: Only trusted callers (e.g. uid 0 or an action owner) can use CheckAuthorization() for subjects belonging to other identities
+exit=127
+$ su amsvc -c 'pkcheck --action-id dev.agent-memory.admin --process 8786,362377,30033 --detail operation "agent delete backend"'
+Error checking for authorization dev.agent-memory.admin: GDBus.Error:org.freedesktop.PolicyKit1.Error.NotAuthorized: Only trusted callers (e.g. uid 0 or an action owner) can use CheckAuthorization() and pass details
+exit=127
+$ su amsvc -c 'pkcheck --action-id dev.agent-memory.admin-owned --process 8786,362377,30033'
+Authorization requires authentication and -u wasn't passed.
+exit=2
+$ su amsvc -c 'pkcheck --action-id dev.agent-memory.admin-owned --process 8786,362377,30033 --detail operation "agent delete backend"'
+operation=agent\40delete\40backend
+Authorization requires authentication and -u wasn't passed.
+exit=2
+# The owner's own process as server passing details on the owned action (owner is amsvc)
+Error checking for authorization dev.agent-memory.admin-owned: GDBus.Error:org.freedesktop.PolicyKit1.Error.NotAuthorized: Only trusted callers (e.g. uid 0 or an action owner) can use CheckAuthorization() and pass details
+exit=127
+# amsvc's server checks interactively; amowner's pkttyagent on a pty it drives answers
+$ su amsvc -c 'pkcheck --action-id dev.agent-memory.admin-owned --process 8786,362377,30033 --allow-user-interaction --detail operation "agent delete backend"'
+operation=agent\40delete\40backend
+exit=0
+[pty, attacker = amowner] ==== AUTHENTICATING FOR dev.agent-memory.admin-owned ====
+[pty] agent-memory admin: agent delete backend
+[pty] Authenticating as: amowner
+[pty] Password: 
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 

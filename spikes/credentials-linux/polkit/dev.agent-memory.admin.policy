@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Spike S-5 (Linux): one action per setting under test. In this container there is no logind,
+     so no subject is in a session and polkit applies <allow_any> to every check. -->
+<policyconfig>
+  <vendor>agent-memory (spike S-5)</vendor>
+
+  <!-- The access §6.5 action as written: auth_self. $(operation) is filled from the details. -->
+  <action id="dev.agent-memory.admin">
+    <description>agent-memory administration</description>
+    <message>agent-memory admin: $(operation)</message>
+    <defaults><allow_any>auth_self</allow_any><allow_inactive>auth_self</allow_inactive><allow_active>auth_self</allow_active></defaults>
+  </action>
+
+  <action id="dev.agent-memory.admin-self-keep">
+    <description>agent-memory administration (auth_self_keep)</description>
+    <message>agent-memory admin (keep): $(operation)</message>
+    <defaults><allow_any>auth_self_keep</allow_any><allow_inactive>auth_self_keep</allow_inactive><allow_active>auth_self_keep</allow_active></defaults>
+  </action>
+
+  <action id="dev.agent-memory.admin-admin">
+    <description>agent-memory administration (auth_admin)</description>
+    <message>agent-memory admin (auth_admin): $(operation)</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
+
+  <action id="dev.agent-memory.admin-admin-keep">
+    <description>agent-memory administration (auth_admin_keep)</description>
+    <message>agent-memory admin (auth_admin_keep): $(operation)</message>
+    <defaults><allow_any>auth_admin_keep</allow_any><allow_inactive>auth_admin_keep</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+  </action>
+
+  <!-- The recommended defaults: presence only in an active local session; refused elsewhere. -->
+  <action id="dev.agent-memory.admin-recommended">
+    <description>agent-memory administration (recommended defaults)</description>
+    <message>agent-memory admin: $(operation)</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+  </action>
+
+  <!-- Server under its own OS user (amsvc): it may check other users' processes only as the action owner. -->
+  <action id="dev.agent-memory.admin-owned">
+    <description>agent-memory administration (server under its own OS user)</description>
+    <message>agent-memory admin: $(operation)</message>
+    <defaults><allow_any>auth_self</allow_any><allow_inactive>auth_self</allow_inactive><allow_active>auth_self</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:amsvc</annotate>
+  </action>
+
+  <!-- Another (root-installed) action whose authorization implies ours. -->
+  <action id="dev.agent-memory.test-implier">
+    <description>an unrelated action that implies the admin action</description>
+    <message>unrelated</message>
+    <defaults><allow_any>yes</allow_any><allow_inactive>yes</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.imply">dev.agent-memory.admin-admin</annotate>
+  </action>
+</policyconfig>

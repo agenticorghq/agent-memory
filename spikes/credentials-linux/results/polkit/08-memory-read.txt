@@ -1,0 +1,7 @@
+$ memread.py hold    (as amowner), then: memread.py read PID ADDR   (another amowner process)
+read: b'amt_FAKE_ADMIN_TOKEN_0123456789abcdef'
+Terminated
+$ memread.py hold nodump   (as amowner), then: memread.py read PID ADDR   (another amowner process)
+refused: [Errno 13] Permission denied: '/proc/8884/mem'
+Terminated
+yama ptrace_scope: cat: /proc/sys/kernel/yama/ptrace_scope: No such file or directory
