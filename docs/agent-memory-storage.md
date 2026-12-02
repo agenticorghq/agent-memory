@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -12,8 +12,8 @@ backends swapped, and how do lookups stay fast at scale?* Concepts:
 | --- | --- |
 | Unit of storage | The **agent store**: one named agent's memory. Every instance and sub-agent of the agent uses it. There is no shared store of any kind; a small **registry** lists agent stores and server-side indexes |
 | Embedded backend (default) | **SQLite: one database file per agent** (`agents/<dir>/memory.db`) plus `registry.db` (rusqlite with bundled SQLite and FTS5). The server is the only writer of each file: one writer lane per open store, group commit, an LRU of open stores. **Turso later, behind the storage port**: the owner's preferred engine, deferred, not dropped, until it meets the entry criteria of §7.0 (spike S-3) |
-| Vector search | In the core, over **centred binary codes resident in memory** per open store (the sign of the vector minus a fixed per-model mean), 32 candidates per result, then an exact rerank by primary key in SQL; no vector index in the database, no sqlite-vec and no libSQL index (§10.3) |
-| Lexical search | FTS5 with the frequent-term shape: frequent terms are left out of candidate generation but scored in the core (§10.3); a pruning lexical engine is a later option behind the port |
+| Vector search | In the core, over **centred binary codes resident in memory** per open store (the sign of the vector minus a fixed per-model mean), 32 candidates per result, then an exact rerank by primary key in SQL; the codes live in their own small table (`memory_codes`), so building the index on open reads about 60 MB at 1M memories; no vector index in the database, no sqlite-vec and no libSQL index (§10.3) |
+| Lexical search | FTS5 with the frequent-term shape: terms in more than max(2 % of the store, 500 rows) are left out of candidate generation but scored in the core, so small stores run plain BM25; terms that occur in no memory are dropped and reported (§10.3); a pruning lexical engine is a later option behind the port |
 | Postgres (optional) | Two layouts behind the same port: **`schema_per_agent`** (default, up to 1,000 agents per database) and **`shared`** (`agent_rid` on every row, row-level security, optional hash partitioning) for large fleets. Database-per-agent is rejected (§8.1) |
 | Memory backend | In-process reference implementation for conformance tests and ephemeral use |
 | Graph | A **property graph inside each agent store**: entity nodes, claim edges (memories with a subject-predicate-object triple), mention edges (memory to entity), memory links (memory to memory), source anchors. No graph database (§3.1) |
@@ -239,7 +239,7 @@ Internal foreign keys are integer `rid`s; public ids are UUIDv7 with short refs 
 | `memories` | All memories: gist, authority, class, trust, status, stage, tier, triple, validity, appraisal, activation, utility, provenance, source anchor |
 | `memory_fts`, `memory_details`, `detail_fts` | Lexical index of gists; verbatim details and their index |
 | `mentions`, `links` | Mention edges and memory links |
-| `embedding_spaces`, `memory_vectors` | Spaces, canonical vectors and their binary codes (the resident code index is built from them) |
+| `embedding_spaces`, `memory_vectors`, `memory_codes` | Spaces, canonical vectors, and their binary codes with tier and status flags in a table of their own (the resident code index is built from it) |
 | `episodes`, `episode_messages`, `episode_fts` | Captured transcripts with authors |
 | `pipeline_jobs` | Background work queue |
 | `signals`, `self_report_stats` | Appraisal evidence log; self-report calibration |
@@ -935,11 +935,18 @@ CREATE TABLE memory_vectors (                           -- canonical copy: rebui
   space_id   INTEGER NOT NULL REFERENCES embedding_spaces(id),
   memory_rid INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
   vec        BLOB NOT NULL,                             -- f32 little-endian, unit L2 norm
-  code       BLOB NOT NULL,                             -- 1-bit code (dims / 8 bytes = 48 B): sign of each dimension of vec - code_center
   UNIQUE (space_id, memory_rid)
 ) STRICT;
+
+CREATE TABLE memory_codes (                             -- derived: the resident code index's source, read whole on open (§10.3)
+  space_id   INTEGER NOT NULL,                          -- the active space's codes are one contiguous range
+  rid        INTEGER NOT NULL REFERENCES memory_vectors(rid) ON DELETE CASCADE,
+  code       BLOB NOT NULL,                             -- 1-bit code (dims / 8 bytes = 48 B): sign of each dimension of vec - code_center
+  flags      INTEGER NOT NULL,                          -- the memory's tier and status bits that H17 and H32 filter on, mirrored by the writer lane
+  PRIMARY KEY (space_id, rid)
+) STRICT, WITHOUT ROWID;                                -- about 60 B per row: an open reads about 60 MB at 1M, not the 2 GB of memory_vectors
 -- No vector index in the database. The core keeps the active space's codes resident per open store
--- (§10.3): a popcount scan picks k' = 32k candidates, reranked exactly by `rid` (primary key) here.
+-- (§10.3): a popcount scan picks k' = 32k candidates, reranked exactly by `memory_vectors.rid` here.
 
 CREATE TABLE episodes (
   rid           INTEGER PRIMARY KEY,
@@ -1463,8 +1470,8 @@ admin only) with no latency budget.
 | H13 | Salience-ordered (reflect, replay, UI) | `mem_salient (salience DESC, recorded_at DESC)` partial `salience >= 0.3` | btree partial | `limit` |
 | H14 | Time range or timeline by class | `mem_class_time (class, valid_from)` partial | btree partial | page |
 | H15 | As-of by entity | H5/H6 with `valid_from <= t AND (valid_to IS NULL OR valid_to > t)` on index columns | same | ≤ 32 per node |
-| H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by BM25 inside the FTS subquery, then joined and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive. Frequent terms: left out of the `MATCH` and scored in the core (§10.3) | GIN on `tsvector`, same oversampling | Queries with non-frequent terms (mixed or rare-only): their posting lists (median 21k rows for real questions at 1M); frequent-only: ≤ 2,000 |
-| H17 | Vector KNN | Core-resident centred binary codes (popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
+| H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by BM25 inside the FTS subquery, then joined and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive. Frequent terms: left out of the `MATCH` and scored in the core (§10.3) | GIN on `tsvector`, same oversampling | Queries with non-frequent terms (mixed or rare-only): their posting lists (median 21k rows for real questions at 1M); frequent-only: ≤ 2,000; stores below the 500-row floor: every match (plain BM25) |
+| H17 | Vector KNN | Core-resident centred binary codes (built from `memory_codes`; popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
 | H18 | Rules | `mem_rules (rule_scope, status)` partial (and the rules cache) | btree partial | all rules |
 | H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
 | H20 | Memories from a source (or one chunk) | `mem_source (source_rid, source_anchor)` partial | btree partial | page |
@@ -1496,9 +1503,10 @@ embedding. Budgets are targets the bench measures at phase exits.
 | H8/H9 an entity's recent or salient memories | O(log n + limit) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
 | H11-H13 recent, session, salient | O(log n + limit) | ≤ 0.5 ms | ≤ 0.5 ms | ≤ 1 ms |
 | H16 lexical, frequent-only queries | the newest-matches window without `bm25()`, then core scoring of the 2,000 candidates | ≤ 3 ms | ≤ 8 ms | ≤ 25 ms |
-| H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (FTS5 scores every match), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 60 ms** (owner re-budget, round 10: S-6 55.2 ms p95 mixed, 53.2 ms rare-only) |
+| H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (FTS5 scores every match), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 70 ms** (owner re-budget, round 11: S-6 65.7 ms p95 mixed, 68.8 ms rare-only with 300 real questions) |
 | H17 vector KNN (hot) | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
 | H32 `--deep` (cold vectors, binary codes) | the same scan including cold entries + rerank 32k | ≤ 10 ms | ≤ 40 ms | ≤ 150 ms |
+| Code index build after open, cold page cache (the `vector_index_loading` window) | sequential range read of the active space in `memory_codes` (about 60 B per memory) | ≤ 20 ms | ≤ 100 ms | ≤ 1 s |
 | H20 memories from a source | O(log n + page) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
 | `about` cold (§10.2) | ~10 indexed round trips | ≤ 8 ms | ≤ 12 ms | ≤ 20 ms |
 | `about` cached | O(1) | ≤ 1 ms | ≤ 1 ms | ≤ 1 ms |
@@ -1508,7 +1516,7 @@ embedding. Budgets are targets the bench measures at phase exits.
 
 Disk: 1.2-1.5 KB per memory with indexes and mentions (S-7 measured 11.9 MB for a 10k store
 without the outbox and the operation log, 14.8 MB with them; budget 2.5 KB), + 1.6 KB per 384-dim f32 vector,
-+ 48 B per binary code; 1M memories with vectors ≈ 4-5 GB for that agent (S-3 measured a 4.9 GB
++ about 60 B per binary code row in `memory_codes`; 1M memories with vectors ≈ 4-5 GB for that agent (S-3 measured a 4.9 GB
 SQLite file at 1M with its benchmark schema). RAM per open store: its share of the page cache plus
 its caches (§11), including the resident code index (about 57 MB at 1M memories, §10.3).
 
@@ -1537,7 +1545,9 @@ Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached 
 ### 10.3 Search at 1M memories: frequent terms and binary codes (S-3)
 
 Spike S-3 found both misses on synthetic data; spike S-6 measured the fixes on real data (round 10),
-and spike S-8 measured libSQL's vector index against them. The heading keeps its round-5 name.
+and spike S-8 measured libSQL's vector index against them; the follow-up run measured the vectors at
+1M and re-timed lexical search (round 11), and a LongMemEval baseline found two small-store rules.
+The heading keeps its round-5 name.
 
 **Frequent lexical terms.** FTS5 computes BM25 for every match of a term before `LIMIT` applies. At
 1M memories a top-50 query for a frequent term (in about 100k memories) took 122 ms p95 in two round
@@ -1553,9 +1563,25 @@ of candidate generation but kept for scoring.**
    vocabulary table (`fts5vocab`, `row` mode) with `WHERE term = ?` (0.14 ms per term at 1M), cached
    per store and refreshed lazily, with the store's average row length (`sum(cnt)` / rows) for BM25.
    The whole frequent set is never scanned at once (10 s at 1M).
-2. A term is **frequent** when it occurs in more than `search.frequent_term_docs` (default 2 %) of the
-   store's indexed rows.
-3. **Mixed queries** (at least one non-frequent term): candidates come from a `MATCH` over the
+2. A term is **frequent** when its document count exceeds **max(`search.frequent_term_docs` × the
+   store's indexed rows, `search.frequent_term_floor`)**: 2 % and **500 rows** by default. The floor
+   keeps the rule out of small stores, where 2 % is a handful of rows and would call most content
+   words frequent (round 11, from the LongMemEval baseline below). Below about 800 rows no term
+   reaches it (even "the" is in about 62 % of rows), so every query is plain BM25 over all terms;
+   from 25,000 rows the 2 % rule applies unchanged, as S-6 measured it at 100k and 1M. Why 500: S-6's
+   FTS5 cost is about 1-1.9 µs per matched row (unwindowed, 95 / 137 ms p50 / p95 for about 72k
+   matches at 100k; one term with about 2,800 matches 2.6 / 4.2 ms), so a floor of 500 bounds each
+   term kept in the `MATCH` of a 10k store to 500 rows, and a question's 3-5 such terms to about
+   2,500 rows, about the 3 ms budget at 10k; a floor of 2,000 would keep terms in up to 20 % of a
+   10k store, up to about 8,000 rows and 10 ms. The P1a bench at 10k checks it.
+3. **Absent terms are dropped first.** A query term whose document count is 0 is removed before the
+   `MATCH` is built: counted as "non-frequent", it would make the `MATCH` require it and return
+   nothing (the LongMemEval baseline lost 5 questions at turn level and 160 at session level this
+   way). A query whose terms are all absent runs no `MATCH` and gets an empty lexical list. `recall`
+   lists the dropped terms in `unmatched_terms` and its text says that no memory contains them, so
+   an agent sees that its memory has no word for what it asked rather than reading loosely related
+   memories as an answer ([interfaces §8.2](agent-memory-interfaces.md#82-recall)).
+4. **Mixed queries** (at least one non-frequent term): candidates come from a `MATCH` over the
    non-frequent terms only, the top `4 × limit` by FTS5's BM25 (200 for 50 results). The core then
    adds each frequent term's BM25 contribution to every candidate with FTS5's own formula (k1 = 1.2,
    b = 0.75, column weights 1.0 for `text` and 0.6 for `search_extra`, the cached document counts and
@@ -1563,18 +1589,18 @@ of candidate generation but kept for scoring.**
    and order. Among the candidates the ranking equals the unwindowed one (BM25 is a sum over terms);
    only a relevant row that holds no rare term, or ranks below the candidates on the rare terms
    alone, is lost.
-4. **Frequent-only queries**: `... MATCH ? ORDER BY rowid DESC LIMIT search.frequent_term_window`
+5. **Frequent-only queries**: `... MATCH ? ORDER BY rowid DESC LIMIT search.frequent_term_window`
    (default 2,000), **without `rank` or `bm25()`** (which would count every match), scored in the core
-   as in step 3, then filtered; `meta.warnings: ["lexical_window"]` reports the cut. Older matches
+   as in step 4, then filtered; `meta.warnings: ["lexical_window"]` reports the cut. Older matches
    remain reachable through rarer terms, the graph and vectors.
-5. **The core's tokenizer** equals FTS5's `porter unicode61 remove_diacritics 2`: a port of SQLite's
+6. **The core's tokenizer** equals FTS5's `porter unicode61 remove_diacritics 2`: a port of SQLite's
    `unicode61` and `fts5_porter` (public domain, about 600 lines of C), checked by a parity test
    against FTS5's own tokenization on a corpus, like the embedding tokenizer's parity test
    ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
 
 Measured (S-6): **-0.35 points** of NDCG@10 against the unwindowed shape on NQ (-0.19 with 400
 candidates); p95 ≤ 6.7 ms for every query class at 100k (budget 8 ms); at 1M, frequent-only queries
-6.9 ms p95. S-8, on its synthetic store, measured the newest-2,000 window *with* `bm25()` at 3.9-4.4
+6.3 ms p95 (4.4 ms p50, re-timed with 300 questions on a quiet machine). S-8, on its synthetic store, measured the newest-2,000 window *with* `bm25()` at 3.9-4.4
 ms p50 at 1M for a single frequent term in 10 % of rows; S-6's frequent-only queries carry
 several terms, each matching up to 62 % of rows, which is where `bm25()`'s count costs 26 / 47 ms:
 consistent with dropping `bm25()` from the window. NQ passages are about 5× longer than memories
@@ -1583,27 +1609,40 @@ memory-length text, so the NDCG losses measured on NQ overstate what memories wo
 
 **What remains: questions with non-frequent terms at 1M.** Real questions carry 3-5 non-frequent
 terms that each match up to 2 % of rows, and FTS5 has no top-k pruning, so it scores every match (a
-median of 21k rows): **55.2 ms p95 at 1M** (27.7 ms p50) for mixed questions, 53.2 ms for questions
-with no frequent term. Lowering the threshold to 0.5 % meets 25 ms but costs about 7 points of
-NDCG@10. **Decision (owner, round 10): re-budget H16 at 1M to ≤ 60 ms p95 for queries with
-non-frequent terms** (mixed and rare-only; "mixed H16" for short), and `recall` lexical + graph at
-1M accordingly (to ≤ 70 ms, [architecture §8](agent-memory-architecture.md#8-performance-budgets));
-the 8 ms budget at 100k and the 25 ms budget at 1M for frequent-only queries stand (both are met).
+median of 21k rows). Re-timed on a quiet machine with 300 questions per class: **32.4 / 65.7 ms**
+p50 / p95 for mixed questions and 33.3 / 68.8 ms for questions with no frequent term; the cheap
+`MATCH` alone is 58-65 ms of the p95, so the time is FTS5's BM25 over the rare terms' matches, not
+the completion. (The first run's 55.2 ms came from 60 questions, too few for a stable p95.)
+Lowering the threshold to 0.5 % meets 25 ms but costs about 7 points of NDCG@10. **Decision
+(owner, rounds 10 and 11): H16 at 1M ≤ 70 ms p95 for queries with non-frequent terms** (mixed and
+rare-only; "mixed H16" for short), `recall` lexical + graph at 1M ≤ 80 ms and full `recall` at 1M
+≤ 100 ms ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); the 8 ms budget at
+100k and the 25 ms budget at 1M for frequent-only queries stand (both are met). The 70 ms leaves
+little headroom (rare-only 68.8 ms), which is why the pruning engine has a measured trigger.
 **Later option**: a lexical engine with dynamic pruning (block-max WAND: a dedicated index such as
-tantivy, or a BM25 index kept by the core) behind the lexical port. Entry criteria: stores of 1M
-memories become common in deployments, or mixed H16 misses ≤ 60 ms p95 at 1M on the reference
-runner ([implementation plan §4](agent-memory-implementation-plan.md#4-phases)). The owner can fund
-it sooner instead. S-3 found Turso's tantivy-based FTS experimental, so the option means a dedicated
+tantivy, or a BM25 index kept by the core) behind the lexical port, which bounds the work by the top
+k instead of the posting lists. Entry criteria: stores of 1M memories become common in deployments,
+or mixed H16 exceeds 70 ms p95 at 1M on the reference runner (S-6 measured 65.7 ms on a 4-vCPU VM)
+([implementation plan §4](agent-memory-implementation-plan.md#4-phases)). The owner can fund it
+sooner instead. S-3 found Turso's tantivy-based FTS experimental, so the option means a dedicated
 index, not that engine.
+
+**Small stores: the LongMemEval baseline.** A retrieval-only run of this search layer on
+LongMemEval-S (one store per question, 197-305 rows; [evaluation §6](agent-memory-evaluation.md#6-external-datasets))
+found the two rules above missing: with 2 % and no floor, "frequent" meant "in more than 4-6 rows",
+the lexical list shrank to a median of 8 items, and the hybrid lost 7.9 points of `recall_all@5`
+and 3.2 of `recall_all@10` against plain BM25; terms absent from the store emptied the list. With
+the floor, stores of that size run plain BM25, which is that run's "rule off" row.
 
 **Vector search over resident binary codes.** At 1M memories sqlite-vec's exact `vec0` top-50 took
 714 ms p95 against 40 ms (S-3), and keeping 1-bit codes in the core met the latency budget; sqlite-vec
 and its `vec0` tables are dropped. On real embeddings (S-6, the default model) the codes as first
 designed, the sign of each dimension with k' = 8k = 400, **failed the recall gate**: recall@50 0.876
-at 100k, 0.865 at 180k, and about 0.83 estimated at 1M, against ≥ 0.95. The cause is in the model:
+at 100k and **0.848 at 1M** (0.825 for question-shaped queries), against ≥ 0.95. The cause is in the model:
 granite's embeddings are lopsided (the mean vector's norm is 0.83, and 91 of the 384 sign bits are
 set in more than 70 % or fewer than 30 % of memories), so the plain sign code wastes capacity.
-**Decision: centred codes, 32 candidates per result, the popcount instruction picked at run time.**
+**Decision: centred codes, 32 candidates per result, the popcount instruction picked at run time,
+and the codes in a table of their own.**
 
 - **Centred codes**: a memory's code is the sign of each dimension of `v − μ`, where `μ` is the
   embedding space's **code centre**, a fixed mean vector (384 f32, 1.5 KB). Every bit is then balanced
@@ -1617,13 +1656,16 @@ set in more than 70 % or fewer than 30 % of memories), so the plain sign code wa
   centre for the same model is a new space too, built by the `reembed` job, which then copies the
   f32 vectors and recomputes the codes (2.1 s per 1M memories, no model needed) and switches atomically
   like re-embedding. The query's code is the sign of `q − μ` of the same space.
-- **Candidates**: `search.code_candidates` = **32** (k' = 32k = 1,600 for k = 50). Measured recall@50
-  against exact: **0.989 at 100k, 0.986 at 180k, about 0.97-0.98 at 1M (estimated, being confirmed** on
-  real 1M vectors); latency 4.4 / 5.4 ms p50 / p95 at 100k and **17.3 / 22.3 ms at 1M** (budgets 15
-  and 40; at 1M on the real 100k vectors tiled ten times, since scan and rerank costs do not depend
-  on the values). Fallback if the P2 gate at 1M reads below 0.95: k' = 64k (3,200): 0.996 at 180k, about
-  0.99 at 1M, 29.0 ms p95, with no other change. The PK rerank costs about 3.6 ms per 1,000
-  candidates at 1M.
+- **Candidates**: `search.code_candidates` = **32** (k' = 32k = 1,600 for k = 50). Recall@50
+  against exact, **measured on 1M real embeddings** (S-6 follow-up run): **0.977** for held-out
+  sentences and **0.969** for question-shaped queries (NQ questions), with the worst 5 % of queries
+  at 0.86-0.88; 0.989 / 0.985 at 100k. Latency at 1M on the real vectors **18.6 / 22.7 ms** p50 / p95
+  (a 9 ms scan, 3 ms selection, 7 ms rerank); 4.4 / 5.4 ms at 100k (budgets 40 and 15). **Centring
+  is required, not optional**: plain sign codes with the same 1,600 candidates reach 0.958 for
+  sentences but **0.946** for questions at 1M, below the gate. Fallback for larger stores or other
+  models: k' = 64k (3,200): 0.991 / 0.988 at 1M, 22.4 / 28.1 ms, with no other change. The PK rerank
+  costs about 3.6 ms per 1,000 candidates at 1M. The first run's 1M estimates were within ±0.02 of
+  these measurements.
 - **Popcount**: the scan uses the hardware popcount instruction, picked at run time
   (`is_x86_feature_detected!("popcnt")`, or a build for x86-64-v2; Apple Silicon has `cnt`). S-3's
   28 ms scan at 1M was a software popcount; with the instruction it takes 8.5 ms.
@@ -1632,12 +1674,19 @@ set in more than 70 % or fewer than 30 % of memories), so the plain sign code wa
   vector, so **about 57 MB for a 1M-memory agent** (48 MB of it codes, plus 1.5 KB for the centre)
   and about 0.6 MB for a 10k-memory agent. Cold entries stay in the index, flagged: recall skips
   them, `--deep` (H32) includes them.
-- **Built on open, lazily**: on the store's first vector query the index is read sequentially from
-  `memory_vectors.code` (0.92 s at 1M, S-6). While it builds, that store's vector generator is
-  skipped (`meta.degraded: ["vector_index_loading"]`); lexical and graph retrieval work at once, so
-  the first request to a closed store keeps its open-cost budget.
+- **Built on open, lazily, from its own table**: on the store's first vector query the index is
+  read as one sequential range of `memory_codes` (the active space's codes and flags, about 60 B per
+  memory: about 60 MB at 1M). The codes used to share rows with the 1.5 KB f32 vectors, so a build
+  read the whole 2 GB `memory_vectors` table at 1M: 0.92 s with a warm page cache but **4.6-12.7 s
+  cold** (S-6 follow-up run), which is why they have a table of their own. Budget, cold page cache:
+  ≤ 20 ms at 10k, ≤ 100 ms at 100k, ≤ 1 s at 1M (§10.1; S-6's cold read rate on its virtual disk puts
+  60 MB at 0.1-0.4 s). While it builds, that store's vector generator is skipped
+  (`meta.degraded: ["vector_index_loading"]`); lexical and graph retrieval work at once, so the first
+  request to a closed store keeps its open-cost budget.
 - **Maintained by the writer lane** after each commit that adds or removes vectors or changes a tier
-  or status (append, tombstone flag, tier flag); compacted when tombstones pass 10 %. A reader may
+  or status (append, tombstone flag, tier flag); `memory_codes` rows (code and flags) are written in
+  the same transaction as the change they mirror; the resident index is compacted when tombstones
+  pass 10 %. A reader may
   see entries newer than its snapshot: the primary-key rerank runs in the reader's snapshot and drops
   them.
 - **Memory budget and the LRU**: the index counts against the store manager's cache budget
@@ -1647,17 +1696,23 @@ set in more than 70 % or fewer than 30 % of memories), so the plain sign code wa
   keeps many 1M-memory agents open raises the cache budget or lowers `stores.max_open`.
 - **Recall gate on real embeddings**: the S3 suite gates the binary path on embeddings from the
   default model, recall@50 ≥ 0.95 of exact at 100k and at 1M
-  ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)), on a pinned 1M fixture.
+  ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)), on a pinned 1M
+  fixture, for sentence- and question-shaped queries both.
+- **Candidate, not adopted: f16 rerank vectors.** Storing `memory_vectors.vec` as f16 would halve the
+  largest part of a store's disk (1.5 KB → 0.75 KB per memory; about 0.75 GB less at 1M) and of the
+  rerank's reads; S-2 measured f16 compute at a minimum cosine of 0.99999 against f32. Gate before
+  adoption: recall@50 at 1M within 0.002 of the f32 rerank on the S-6 fixture, measured in the P2
+  bench; the export format keeps f32.
 
-Alternatives measured and not adopted (S-6, S-8; recall@50 at 100k unless noted):
+Alternatives measured and not adopted (S-6, S-8; recall@50 at 100k / 1M, held-out sentences):
 
 | Alternative | Result | Why not |
 | --- | --- | --- |
-| More candidates with plain sign codes | 0.977 at k' = 1,600; 0.993 at 3,200 | Passes, with less margin than centred codes at the same cost |
-| Centred Hamming, then an int8 second stage | 0.993 | 441 MB per 1M memories (7.7× the code index) |
-| Centred Hamming, then a 2-bit second stage | 0.991, 16 ms p95 at 1M | 153 MB per 1M; worth it only if the rerank's reads hurt under concurrency |
+| More candidates with plain sign codes | k' = 1,600: 0.977 / 0.958 (0.946 for questions at 1M); k' = 3,200: 0.993 / 0.982 (0.974) | Fails for questions at 1,600; needs twice the rerank at 3,200 for less recall than centred codes at 1,600 |
+| Centred Hamming, then an int8 second stage | 0.993 / 0.982 | 441 MB per 1M memories (7.7× the code index) |
+| Centred Hamming, then a 2-bit second stage | 0.991 / 0.978, 16 ms p95 at 1M | 153 MB per 1M; worth it only if the rerank's reads hurt under concurrency |
 | Full scans with table lookups (1-bit or 2-bit asymmetric distance) | 53 / 122 ms p95 at 1M | Too slow |
-| HNSW (`hnsw_rs`, f32, M = 16) | 0.977 at 4 ms p95 (ef 128) | About 4.4 KB per memory (about 4.4 GB per 1M) and a 99 s build per 100k |
+| HNSW (`hnsw_rs`, f32, M = 16) | 0.977 at 4 ms p95 (ef 128); 1M not measured | About 4.4 KB per memory (about 4.4 GB per 1M) and a 99 s build per 100k |
 | libSQL's DiskANN index (S-8) | `float1bit` 0.773; 0.958 with `search_l = 1000` at 184 ms; `float8` 0.994 | `float8` needs 26.6 KB per row (about 27 GB at 1M) and 8-14 ms per inserted row, which the writer lane's 5 ms slices cannot absorb; the index makes files that stock SQLite cannot check, write or vacuum |
 
 ## 11. Server-side caches
@@ -1674,7 +1729,7 @@ and invalidated by the store's revision and events, never by time alone.
 | Entity profiles (`about`) | (node, sections, budget) → rendered profile and revision | Events touching the node (mention, edge, stats, core change, source change) | ≤ 64 MiB global, TTL 10 min |
 | Context block | (agent, session) → rules, self-model, notes, etag | Rule, core memory or note changes | One per live session |
 | Query embeddings | (agent, blake3(query text), space) → vector, kept per agent store so one agent's queries cannot be timed by another; a hit skips the 30 to 80 ms embedding (server and CLI §11) | Space switch | ≤ 1,000 entries per open store (1.5 KB each) |
-| Binary-code vector index | Active space: per memory with a vector, 48 B centred code + `rid` + tier/status flags, plus the space's 1.5 KB code centre (§10.3) | Updated by the writer lane on commit; dropped first under cache pressure, rebuilt on the next vector query | ~57 B per memory (≈ 57 MB at 1M); counts against the global budget |
+| Binary-code vector index | Active space: per memory with a vector, 48 B centred code + `rid` + tier/status flags, plus the space's 1.5 KB code centre (§10.3) | Updated by the writer lane on commit; dropped first under cache pressure, rebuilt from `memory_codes` on the next vector query | ~57 B per memory (≈ 57 MB at 1M); counts against the global budget |
 
 ### 11.1 Model cache
 
@@ -1744,7 +1799,7 @@ is ever written into another agent's store. Fan-out happens only for the admin:
   memories, about 10 s warm and much more cold at 1M.
 - **Migration style** (to keep steps cheap):
   - **No `ADD COLUMN` on a large table** (one that can exceed 10,000 rows in a store: `memories`,
-    `memory_details`, `mentions`, `mention_spans`, `links`, `memory_vectors`, `signals`,
+    `memory_details`, `mentions`, `mention_spans`, `links`, `memory_vectors`, `memory_codes`, `signals`,
     `episode_messages`, `exposures`, `memory_events`, `ops_log`). New data for such a table goes into a **new table** keyed by the row's
     `rid` (a sparse one-to-one extension holding only the rows that have a value) or into a table
     for the new concept. A new table is empty, so its own `STRICT` types and CHECK constraints cost
@@ -1771,8 +1826,11 @@ is ever written into another agent's store. Fan-out happens only for the admin:
   yielding to foreground work), so thousands of agents do not delay start-up. In Postgres an
   `ADD COLUMN` without a default is metadata-only (S-PG: 2.8-4.8 ms per schema, 23 s for 5,000), but
   the same style applies, so both backends share their migrations' shape.
-- Forward-only; derived indexes (FTS, vector, trigram, `entity_stats`) are rebuilt by `maintain
-  reindex`; every migration ships a fixture store of the previous version and a test that migrates
+- Forward-only; derived indexes (FTS, `memory_codes`, trigram, `entity_stats`) are rebuilt by
+  `maintain reindex`. Splitting the codes out of `memory_vectors` (round 11) is the pattern for such
+  changes after release: a new table, filled by a background step from the existing rows, with the
+  feature that reads it degraded until the step finishes (the store's vector generator skips, as
+  while its index loads); every migration ships a fixture store of the previous version and a test that migrates
   it, serves it before migration where the step allows, and runs the conformance subset.
 
 ## 14. Export and import
@@ -1828,7 +1886,7 @@ both layouts in a separate CI job, and a Turso backend once it meets the entry c
 | Graph | `edges` direction, predicate filter, per-node limit, as-of; `mentions_of` ordering by time and salience; `links` both directions |
 | Entities | Exact, alias, identity, fuzzy (trigram Jaccard ≥ 0.82), ambiguity returns all candidates; merged nodes canonicalized |
 | Sources | Chunk diff marks the right memories stale; `source` filter returns exactly the projected memories; no document text stored |
-| Lexical and vector | Superseded findable as-of, not current; retired never; KNN current and non-cold only (cold with `--deep`); the frequent-term shape scores the frequent terms on its candidates exactly as FTS5's BM25 would (the core tokenizer's parity test against FTS5), and frequent-only queries return the newest matches and report `lexical_window`; the resident code index equals the codes in `memory_vectors` (centred on the space's `code_center`) after crashes and reopen, and the binary path keeps recall@50 ≥ 0.95 of exact on real embeddings (§10.3) |
+| Lexical and vector | Superseded findable as-of, not current; retired never; KNN current and non-cold only (cold with `--deep`); the frequent-term shape scores the frequent terms on its candidates exactly as FTS5's BM25 would (the core tokenizer's parity test against FTS5), and frequent-only queries return the newest matches and report `lexical_window`; below the frequent-term floor the ranking equals plain BM25; terms absent from the store never empty the list and are reported in `unmatched_terms`; the resident code index equals `memory_codes`, whose codes equal those recomputed from `memory_vectors` (centred on the space's `code_center`) and whose flags equal the memories' tier and status, after crashes and reopen, and the binary path keeps recall@50 ≥ 0.95 of exact on real embeddings (§10.3) |
 | Queue | Claim exclusion, expiry reclaim with a new token, stale finish refused, coalesced duplicates, dead jobs |
 | Writer lanes | 16 concurrent writers (instances and sub-agents) on one agent: every acknowledged write present once, per-op savepoint isolation, order preserved per client |
 | Store manager | LRU eviction never closes a store with queued writes; idle close checkpoints; reopen after eviction sees all writes; file-descriptor budget respected with 2,000 agents |

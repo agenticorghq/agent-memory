@@ -3,34 +3,38 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+2. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+   measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
+   lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
+   frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
+3. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-3. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+4. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-4. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+5. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-5. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+6. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-6. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+7. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-7. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+8. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-8. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+9. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-9. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+10. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-10. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+11. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-11. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+12. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -65,7 +69,7 @@ This file is the single decision ledger. Read it top down:
 | Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten. Writes hint entity kinds from P1a (`entity_kinds`); predicates that allow one kind imply it | AM-ADR-29, AM-ADR-54, [recall §5](agent-memory-recall.md#5-about-an-entity) |
 | Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores (readers `max_open / 2`, measured descriptor and memory budgets, warm and cold open costs budgeted separately); one writer lane per agent with group commit and the durability stage; lazy per-agent migrations in a cheap style (no `ADD COLUMN` on large tables; stores served on their old schema where a step allows). **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3). Backend history: sqlite-vec dropped (S-3); libSQL, Turso's C fork, measured and not adopted (S-8: parity at best, an older SQLite without recent WAL and FTS5 fixes, a vector index that loses on recall at equal latency) | AM-ADR-27, AM-ADR-46, AM-ADR-61, AM-ADR-62, AM-ADR-65, AM-ADR-69, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
 | Postgres layout | `schema_per_agent` by default, **at most 1,000 agents per database** (S-PG: 202 relations, 0.68 MiB of catalog and 202 files per agent; hot requests flat at 2.2-2.7 ms), with agent-affinity pooling, recycling after 200 distinct schemas, the lock-table setting and export-stream per-agent backups mandatory; `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) above 1,000 and when agents are created often (240 ms per schema against 0.7 ms); one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream | AM-ADR-28, AM-ADR-63, [storage §8](agent-memory-storage.md#8-postgres-backend) |
-| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. Lexical: terms in more than 2 % of an agent's memories are left out of the FTS5 `MATCH` but scored in the core on its candidates (FTS5's BM25 and an FTS5-compatible tokenizer with a parity test); frequent-only queries take the newest 2,000 matches without `bm25()`; H16 at 1M ≤ 60 ms p95 for questions with non-frequent terms (owner re-budget; S-6 55.2 ms) and ≤ 25 ms for frequent-only, `recall` lexical + graph ≤ 70 ms at 1M; a pruning lexical engine is a later option. Vectors: **centred binary codes** (the sign of `v − μ`, `μ` a fixed per-model centre shipped in the model manifest) resident in the core, about 57 MB per 1M-memory agent, the hardware popcount, 32 candidates per result (64 as the fallback) and a primary-key rerank; recall@50 0.989 at 100k, about 0.97-0.98 at 1M (estimated, being confirmed by the P2 gate on a pinned 1M real-embedding fixture) | AM-ADR-47, AM-ADR-48, AM-ADR-66, AM-ADR-67, AM-ADR-68, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
+| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. Lexical: a term in more than max(2 % of an agent's memories, 500) is left out of the FTS5 `MATCH` but scored in the core on its candidates (FTS5's BM25 and an FTS5-compatible tokenizer with a parity test), so small stores run plain BM25; terms that occur in no memory are dropped and returned as `unmatched_terms`; frequent-only queries take the newest 2,000 matches without `bm25()`; H16 at 1M ≤ 70 ms p95 for questions with non-frequent terms (owner re-budget; S-6 65.7 ms mixed, 68.8 ms rare-only with 300 questions) and ≤ 25 ms for frequent-only; `recall` at 1M lexical + graph ≤ 80 ms, full ≤ 100 ms; a pruning lexical engine is a later option with that measured trigger. Vectors: **centred binary codes** (the sign of `v − μ`, `μ` a fixed per-model centre shipped in the model manifest; centring is required) resident in the core, about 57 MB per 1M-memory agent, the hardware popcount, 32 candidates per result (64 as the fallback) and a primary-key rerank; recall@50 **measured at 1M: 0.977, and 0.969 for questions**, 22.7 ms p95; the codes live in their own table (`memory_codes`), so the index builds within ≤ 1 s after a cold open at 1M; f16 rerank vectors are a gated candidate | AM-ADR-47, AM-ADR-48, AM-ADR-66 to 68, AM-ADR-70 to 72, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
@@ -120,7 +124,8 @@ by the round-4 decisions.
 | RC-53 to RC-56 | Accepted (round 7, below) |
 | RC-57 to RC-59 | Accepted (round 8, below) |
 | RC-60 to RC-64 | Accepted (round 9, below) |
-| RC-65 and RC-66 | Accepted (round 10, below) |
+| RC-65 and RC-66 | Accepted (round 10, below); RC-66 amended by RC-68 (floor, absent terms) and RC-69 (70 ms at 1M) |
+| RC-67 to RC-69 | Accepted (round 11, below) |
 
 ### Decision index (AM-ADR)
 
@@ -146,7 +151,8 @@ by the round-4 decisions.
 | 52-57 | Round 7 | Accepted ([below](#new-decisions-am-adr-52-to-57)): typed read results, settle as an engine control, entity kind hints from P1a (amends 29), the conflict-walk path rule, deterministic rule delivery, link-stage supersession time (amends 06) |
 | 58-60 | Round 8 | Accepted ([below](#new-decisions-am-adr-58-to-60)): the polkit password check, FIDO2 strong presence and the `agent-memory-keys` helper, Linux keystores and the token cache (all amend 40) |
 | 61-65 | Round 9 | Accepted ([below](#new-decisions-am-adr-61-to-65)): durable commits off the CPU threads (amends 19 and 27), cheap migration steps (amends 27), `schema_per_agent` conditions (amends 28), the power-loss test policy, store manager corrections and a cold-open budget (amends 27) |
-| 66-69 | Round 10 | Accepted ([below](#new-decisions-am-adr-66-to-69)): centred binary codes and 32 candidates per result (amends 48), frequent terms scored in the core and H16 re-budgeted at 1M (amends 47), the pruning lexical engine as a later option, libSQL not adopted (confirms 46) |
+| 66-69 | Round 10 | Accepted ([below](#new-decisions-am-adr-66-to-69)): centred binary codes and 32 candidates per result (amends 48), frequent terms scored in the core and H16 re-budgeted at 1M (amends 47), the pruning lexical engine as a later option, libSQL not adopted (confirms 46); in round 11: 66 amended by 70, 67 by 71 and 72, 68 given its measured trigger |
+| 70-72 | Round 11 | Accepted ([below](#new-decisions-am-adr-70-to-72)): binary codes in their own table with a cold-open budget (amends 48 and 66), a floor for frequent terms and absent terms dropped (amends 67), lexical search at 1M budgeted at 70 ms (amends 67) |
 
 ### Spikes and questions that still need the owner
 
@@ -156,10 +162,123 @@ by the round-4 decisions.
 | S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | **Linux half closed** in round 8 ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Whether to make FIDO2 mandatory for admin (`auth.admin_presence = "fido2"`, from P2); when to resume the macOS half |
 | Turso backend (deferred) | When Turso meets the entry criteria of [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) | Whether to schedule it |
 | S-7 fleet, power loss, write concurrency; S-PG Postgres `schema_per_agent` threshold | **Closed** in round 9 ([results](../spikes/fleet-durability/RESULTS.md)) | Nothing further; fsync-bound budgets are re-measured on the reference runner |
-| S-6 search at scale on real data; S-8 libSQL | **Closed** in round 10 ([S-6](../spikes/search-scale/RESULTS.md), [S-8](../spikes/libsql/RESULTS.md)); the 1M vector recall is estimated and **pending confirmation** by the P2 gate on the pinned 1M fixture | Optional: whether to fund the pruning lexical engine before its entry criteria are met ([plan §4](agent-memory-implementation-plan.md#4-phases)) |
+| S-6 search at scale on real data; S-8 libSQL | **Closed** in round 10 ([S-6](../spikes/search-scale/RESULTS.md), [S-8](../spikes/libsql/RESULTS.md)); the 1M vector recall, first estimated, was **measured** by the follow-up run in round 11 (0.977; 0.969 for questions) | Optional: whether to fund the pruning lexical engine before its entry criteria are met ([plan §4](agent-memory-implementation-plan.md#4-phases)) |
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
-| Open questions for the owner | | One optional: the timing of the pruning lexical engine (round 10) |
+| LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); QA pending (the owner asked to spend LLM tokens only once the pipeline is stable) | When to run QA on the real engine (official runner, API key); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
+| Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 11 (2026-12-02): real 1M vector figures and the LongMemEval baseline
+
+Spike S-6's follow-up run ([results](../spikes/search-scale/RESULTS.md), figures marked † there) ran
+on the quiet machine once the other spikes had finished. It embedded all 1M scale-set sentences,
+measured recall and H17 on the real 1M vectors, re-timed lexical search at 1M with 300 questions per
+class, and found what a cold open costs the code index. A LongMemEval-S baseline
+([results](../spikes/lme-baseline/RESULTS.md)) ran the round-10 search layer outside the engine under
+the benchmark's official retrieval protocol (retrieval only, no LLM). This round replaces the 1M
+estimates with measurements and fixes the two design bugs the baseline found.
+
+### Results
+
+| Part | Result |
+| --- | --- |
+| Vector recall@50 at 1M, measured | Centred codes, k' = 1,600: **0.977** for held-out sentences, **0.969** for NQ questions; the worst 5 % of queries 0.86-0.88: **pass**. Plain sign codes, k' = 1,600: 0.958 / **0.946**: fails for question-shaped queries. Centred k' = 3,200: 0.991 / 0.988. The design as first written (sign, k' = 400): 0.848 / 0.825. The first run's estimates were within ±0.02 everywhere |
+| H17 at 1M, real vectors | Centred k' = 1,600: **18.6 / 22.7 ms** p50 / p95 (scan 8.9, selection 2.7, rerank 6.9 ms at p50); k' = 3,200: 22.4 / 28.1 ms. Within 1.8 ms of the tiled-vector timings |
+| Cold open of the code index | The build read the whole `memory_vectors` table (2.07 GB at 1M), because the 48-byte codes shared rows and pages with the 1.5 KB vectors: **4.6-12.7 s** with a cold page cache, 0.92 s warm |
+| Lexical at 1M, re-timed (300 questions per class, quiet machine) | "Complete" shape: mixed questions **32.4 / 65.7 ms**, rare-only 33.3 / 68.8 ms, frequent-only 4.4 / 6.3 ms; the cheap `MATCH` alone is 58-65 ms of the p95 (FTS5's BM25 over the rare terms' matches). The first run's 55.2 ms came from 60 questions, too few for a stable p95. NDCG unchanged (-0.35 points) |
+| LongMemEval-S, the designed hybrid | `recall_all@10`: **0.773** at turn level, **0.842** at session level from turns, **0.945** with one document per session. Official `flat-bm25` on the same data: 0.592 at turn level. The paper's best retriever (Stella V5 1.5B) reaches 0.784 at turn level, but on LongMemEval_M, so only the direction compares |
+| Bug 1: no floor on "frequent" | 2 % of a 197-305-row store is 4-6 rows, so most question words counted as frequent; the lexical list shrank to a median of 8 items, costing the hybrid **7.9 points** of `recall_all@5` and 3.2 of `@10` (session level, from turns) against the rule switched off |
+| Bug 2: absent terms | A term with document count 0 counted as "non-frequent", so the `MATCH` required it and returned nothing: 5 questions at turn level, 160 at session level |
+| Other LongMemEval findings | The hybrid is below vector alone on multi-session questions (0.678 against 0.736 session `@10`; 0.777 with the rule off); granite is weaker than FTS5 BM25 at the top ranks (turn `@5` 0.549 against 0.644); 211 of the 500 S histories are not in date order in the file; the ShareGPT and UltraChat filler sessions' terms are unverified; QA accuracy not run |
+
+### Decisions
+
+| Area | Decision | Where |
+| --- | --- | --- |
+| Codes in their own table | `memory_codes (space_id, rid, code, flags)`, `WITHOUT ROWID`, keyed so the active space is one contiguous range; the flags mirror the memory's tier and status, so an open reads about 60 B per memory (about 60 MB at 1M) and touches neither `memory_vectors` nor `memories`. Derived data: the writer lane writes it in the same transaction as the change it mirrors, and `maintain reindex` rebuilds it. **Cold-open build budget: ≤ 20 ms at 10k, ≤ 100 ms at 100k, ≤ 1 s at 1M.** The vector generator still skips while the index loads (`vector_index_loading`) | storage §1, §6 DDL, H17, §10.1, §10.3, §11, §13, §15; architecture §6; plan P1a, P2, A2-5; evaluation §5 |
+| 1M vector confirmation | **Done**: measured on 1M real vectors. **Centring is required**, not optional: plain codes with the same candidates fail for questions. `code_candidates` stays 32; 64 is the fallback for larger stores or other models | storage §10.3; evaluation §4; plan spikes, P2, risks |
+| Lexical budget at 1M | **H16 ≤ 70 ms p95** for queries with non-frequent terms (mixed and rare-only); frequent-only stays ≤ 25 ms; 100k unchanged. `recall` at 1M: lexical + graph **≤ 80 ms** (from 70); full without the embedding **≤ 100 ms** (from 80, which no longer holds even with the generators in parallel); with a ≤ 16-token embedding **≤ 110 ms** (from 95: its branch is about as long as the lexical one); with a ≤ 64-token embedding ≤ 130 ms holds; `--deep` holds. The P2 bench times at least 300 questions per class | storage §10.1, §10.3; architecture §8; evaluation §5; plan P2, A2-5, option; REQ-01 |
+| Frequent-term floor | A term is frequent only when its document count exceeds **max(2 % of rows, 500)**; below about 800 rows every query is plain BM25, and from 25,000 rows the 2 % rule is unchanged. `search.frequent_term_floor` | storage §1, §10.3, H16; architecture §12; recall §3.1 |
+| Absent terms | Terms with document count 0 are dropped before the `MATCH` is built; a query of absent terms only gets an empty lexical list. `recall` returns them in `unmatched_terms` (new `RecallOutput` field 6, additive) and ends the fence with a `NOT IN MEMORY` line | storage §10.3, §15; interfaces §8.2, §9, §14; recall §3.1 |
+| Tests | Unit tests for the floor and absent terms; two S3 queries for small stores (`lx17`, `lx18`); the P1a bench checks H16 at 10k with the floor | plan §6, A1a-3; evaluation §4, §5; S3 fixture |
+| LongMemEval | Recorded as the first external result; the date-order claim corrected; QA pending: the owner asked to spend LLM tokens only once the pipeline is stable; recommended (not yet decided): run it on the real engine through the official runner with an API key | evaluation §6.1; plan spikes; `longmemeval.md` |
+| f16 rerank vectors | A candidate, not adopted: half the vector disk (1.5 → 0.75 KB per memory); gate: recall@50 at 1M within 0.002 of the f32 rerank on the S-6 fixture, in the P2 bench | storage §10.3; evaluation §5; plan P2 |
+
+### New requirement changes RC-67 to RC-69
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-67 | The resident code index built from `memory_vectors.code`, about 1 s at 1M (warm) | Codes and flags in a table of their own; the index built within ≤ 1 s at 1M (≤ 100 ms at 100k) after a cold open | S-6 cold open |
+| RC-68 | Frequent = more than 2 % of rows; terms absent from the store unspecified | Frequent = more than max(2 % of rows, 500); absent terms dropped and reported to the caller (`unmatched_terms`) | LongMemEval baseline |
+| RC-69 | H16 at 1M ≤ 60 ms for questions with non-frequent terms; `recall` at 1M lexical + graph ≤ 70 ms, full ≤ 80 / 95 / 130 ms | H16 ≤ 70 ms; lexical + graph ≤ 80 ms; full ≤ 100 / 110 / 130 ms; at least 300 questions per class in the bench | S-6 re-time, owner re-budget |
+
+### New decisions AM-ADR-70 to 72
+
+**AM-ADR-70 Binary codes in their own table** (RC-67; amends AM-ADR-48 and AM-ADR-66). *Context*:
+the code index was built from a column of `memory_vectors`, whose 1.5 KB rows put the 48-byte codes
+on 2 GB of pages at 1M; a cold open took 4.6-12.7 s to build it. *Decision*: a derived
+`memory_codes` table keyed by `(space_id, rid)` holds each vector's code and the flags H17 and H32
+filter on; the writer lane keeps it in the same transaction as the change it mirrors; the open reads
+one range of about 60 MB at 1M; build budget ≤ 1 s at 1M after a cold open. *Alternatives*: a
+covering index on `memory_vectors(space_id, rid, code)` (reads about as little, but the flags would
+still need a pass over `memories`); keeping the column and accepting the cold build (the vector
+generator would be off for up to 13 s after a cold open at 1M); persisting the resident array as a
+file (a second durability path). *Consequences*: one more write per vector and per tier or status
+change; about 12 B more disk per memory than a column; the cold-open window of `vector_index_loading`
+stays near a second at 1M.
+
+**AM-ADR-71 A floor for frequent terms, and absent terms dropped** (RC-68; amends AM-ADR-67).
+*Context*: the LongMemEval baseline ran the rule on stores of 197-305 rows, where 2 % is 4-6 rows,
+and lost 7.9 points of `recall_all@5`; absent terms emptied the lexical list for 5 to 160 questions.
+*Decision*: frequent means a document count above max(2 % of rows, 500); terms with count 0 are
+dropped before the `MATCH` and returned as `unmatched_terms`. The floor comes from S-6's cost of
+about 1-1.9 µs per matched row: 500 bounds each term kept in a 10k store's `MATCH` to 500 rows, so a
+question's 3-5 such terms touch about 2,500 rows, about the 3 ms budget at 10k; stores under about
+800 rows run plain BM25, which S-6's numbers show costs under a millisecond there. *Alternatives*: a
+floor of 2,000 (keeps terms in up to 20 % of a 10k store: up to about 8,000 rows, about 10 ms); a
+store-size switch to plain BM25 (a cliff in behaviour at one size); absent terms as an error.
+*Consequences*: LongMemEval-sized stores rank like the baseline's "rule off" row (hybrid session
+`recall_all@10` 0.874 against 0.842); the 10k budget is checked by the P1a bench; an additive field
+in `RecallOutput`.
+
+**AM-ADR-72 Lexical search at 1M budgeted at 70 ms** (RC-69; amends AM-ADR-67's budget). *Context*:
+with 300 questions per class on a quiet machine, mixed questions took 65.7 ms p95 and rare-only ones
+68.8 ms at 1M, almost all of it FTS5's BM25 over the rare terms' matches. *Decision (owner,
+delegated)*: H16 at 1M ≤ 70 ms p95 for queries with non-frequent terms, and the `recall` budgets at
+1M that follow from it (lexical + graph ≤ 80 ms, full ≤ 100 ms without the embedding, ≤ 110 ms with a
+≤ 16-token one). *Alternatives*: keep 60 ms (known to fail); a 0.5 % threshold (meets 25 ms, -7
+points of NDCG@10); the pruning engine now (AM-ADR-68, which the owner can fund sooner).
+*Consequences*: little headroom at 1M (rare-only 68.8 ms), which makes it the pruning engine's
+measured trigger; 10k and 100k budgets unchanged.
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| The floor's value | 500 rows, not the 2,000 suggested as an example | 2,000 would keep terms in up to 20 % of a 10k store, about 10 ms against its 3 ms budget by S-6's per-match cost; 500 fits it and still makes every store under about 800 rows plain BM25. Checked by the P1a bench at 10k |
+| Table or covering index for the codes | A table with the flags | A covering index avoids the vectors but not `memories`, which the tier and status flags would otherwise come from |
+| Key of `memory_codes` | `(space_id, rid)`, `WITHOUT ROWID` | The active space is one contiguous range; during a re-embedding both spaces coexist without the open reading the other one |
+| `recall` with a ≤ 16-token embedding at 1M | ≤ 110 ms, not 100 | Its branch (embedding 45 ms + vector 23 ms) is about as long as lexical + graph, and the p95 of the slower of two near-equal branches is above either p95 |
+| Reporting absent terms | A typed `unmatched_terms` field and a `NOT IN MEMORY` line inside the fence | Typed results carry what the text says (AM-ADR-52); the line stays inside the fence because it reports on memory |
+| S3 fixture | Two generated queries (`lx17`, `lx18`) on the existing 300-memory store | Cheap, and they fail under either bug: `lx17` holds a word no memory has, `lx18` a rare word its answer lacks, and every shared word is in more than 2 % of the store |
+| Bench protocol at 1M | At least 300 questions per query class | With the first 60 questions the p95 ranged 47-64 ms across shapes; 300 gave 65.7 ms, reproduced at 64.9 ms |
+
+### Open questions for the owner
+
+None new. Still optional: the timing of the pruning lexical engine. Pending, gated by the owner (LLM tokens only once the pipeline is stable):
+the LongMemEval QA run (on the real engine, official runner, API key) and the check of the filler
+sessions' terms before any LongMemEval number is published.
+
+### Document changes (round 11)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-storage.md](agent-memory-storage.md) | §1 rows; table list; DDL (`memory_codes`; `code` leaves `memory_vectors`); §13 the new-table pattern and derived tables; H16 and H17 rows; §10.1 H16 ≤ 70 ms, the code-index build row, disk; §10.3 the floor, absent terms, the re-time and 70 ms decision, the LongMemEval paragraph, measured 1M recall and latency, centring required, the codes table and cold-open budget, f16 candidate, alternatives at 1M; §11 cache row; §15 conformance |
+| [agent-memory-architecture.md](agent-memory-architecture.md) | §6 table list; §8 `recall` rows at 1M and how they follow from parallel branches; §12 `frequent_term_floor` |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md), [agent-memory-recall.md](agent-memory-recall.md) | `unmatched_terms` in §8.2, §9 and the IDL (`RecallOutput` field 6); recall §3.1 lexical row |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | S3 row with the measured 1M recall and the small-store cases; §5 lexical at 10k, the 1M bench (300 questions, cold-open build, f16 gate); §6.1 the LongMemEval-S retrieval baseline |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md), [README.md](README.md) | Spike table (S-6 measured, the LongMemEval row), P1a (codes table, floor, absent terms), A1a-3, P2 scope, A2-5, the pruning option's trigger, unit tests, risks (binary-code recall "mitigated, measured at 1M"); RC-67 to RC-69; status |
+| [S3 fixture](../crates/agent-memory-testkit/fixtures/traces/s03_retrieval_p1a.jsonl), its generator and the [fixtures README](../crates/agent-memory-testkit/fixtures/README.md); [longmemeval.md](../crates/agent-memory-testkit/fixtures/external/longmemeval.md) | Queries `lx17` and `lx18` (64 queries); the S histories' date order corrected and the baseline noted |
 
 ## Round 10 (2026-12-02): spikes S-6 (search at scale) and S-8 (libSQL)
 
@@ -226,7 +345,10 @@ but about 4.4 GB per 1M and a 99 s build per 100k); libSQL's DiskANN index (S-8:
 `float1bit`, 0.994 with `float8` at 26.6 KB per memory and 8-14 ms per insert; files stock SQLite
 cannot check). *Consequences*: the same 57 B per memory and the same scan; a rerank of 1,600 rows
 (about 6 ms at 1M); a 1.5 KB centre per space; a release that changes the centre triggers a
-model-free recode, not a re-embedding.
+model-free recode, not a re-embedding. *Round 11*: confirmed on 1M real vectors (0.977, and 0.969
+for questions, the worst 5 % of queries 0.86-0.88; 22.7 ms p95); plain codes with the same 1,600
+candidates fail for questions (0.946), so centring is required; the 1M estimates were within ±0.02.
+The codes moved to a table of their own (AM-ADR-70).
 
 **AM-ADR-67 Frequent terms scored in the core; H16 re-budgeted at 1M** (RC-66; amends AM-ADR-47).
 *Context*: S-6 found the windowed shape losing 8.64 points of NDCG@10 on NQ and frequent-only
@@ -241,7 +363,8 @@ threshold (-0.84 points, but keeps 100k-match terms in the `MATCH`); a posting b
 points); a temporary FTS5 table as the tokenizer (exact but slow); a pruning engine now (AM-ADR-68).
 *Consequences*: -0.35 points against unrestricted ranking on NQ; about 600 lines of ported
 tokenizer kept at parity with the bundled SQLite; the 1M lexical budget is honest rather than
-aspirational.
+aspirational. *Round 11*: amended by AM-ADR-71 (frequent only above max(2 %, 500 rows); absent
+terms dropped and reported) and AM-ADR-72 (≤ 70 ms at 1M after a re-time with 300 questions).
 
 **AM-ADR-68 Pruning lexical engine as a later option**. *Decision*: a lexical engine with dynamic
 pruning (block-max WAND; a dedicated index such as tantivy, or a BM25 index kept by the core) may
@@ -249,7 +372,10 @@ replace FTS5 ranking behind the lexical port when 1M-memory stores become common
 mixed H16 misses ≤ 60 ms p95 at 1M on the reference runner; the owner can fund it sooner. Acceptance
 in [plan §4](agent-memory-implementation-plan.md#4-phases). *Alternatives*: Turso's tantivy-based FTS
 (experimental in S-3); nothing (the re-budget stands). *Consequences*: the lexical port keeps the
-ranking contract (BM25 over all query terms, the S3 and NQ gates) engine-neutral.
+ranking contract (BM25 over all query terms, the S3 and NQ gates) engine-neutral. *Round 11*: the
+trigger is now measured: mixed H16 at 1M 65.7 ms and rare-only 68.8 ms p95 against the 70 ms budget
+(S-6 re-time); the entry criterion is H16 above 70 ms p95 at 1M on the reference runner in the P2
+bench, with at least 300 questions per class.
 
 **AM-ADR-69 libSQL not adopted** (confirms AM-ADR-46). *Decision*: SQLite (rusqlite, bundled) stays
 the only embedded engine; libSQL is recorded in the backend history. *Alternatives*: libSQL as the

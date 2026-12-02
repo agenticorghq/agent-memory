@@ -1,6 +1,6 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 10).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 11).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
@@ -15,7 +15,10 @@
 > loss verified with negative controls, honest fleet budgets, cheap migrations, and the conditions of
 > Postgres `schema_per_agent`. RC-65 and RC-66 (round 10) record spikes S-6 and S-8: vector search
 > over centred binary codes, and frequent lexical terms kept for scoring with mixed queries at 1M
-> re-budgeted; libSQL was measured and not adopted.
+> re-budgeted; libSQL was measured and not adopted. RC-67 to RC-69 (round 11) record the measured
+> 1M vector results and the LongMemEval baseline: binary codes in a table of their own with a
+> cold-open budget, a small-store floor for frequent terms with absent words reported, and lexical
+> search at 1M re-budgeted to 70 ms.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -198,14 +201,16 @@ read `[RC-28]`.
 - **Typed results** `[RC-53]`: every read returns what its text renders as typed data (ranked
   memories with scores, delivered rules, conflicts, evidence), within the same budget, so a host
   that does not render text loses nothing.
-- **Search stays within budget at 1M memories per agent** `[RC-50, RC-65, RC-66]`: every query term
-  counts in lexical ranking; terms too frequent to search are scored on the candidates that the rarer
-  terms find, and queries made only of such terms rank a bounded window of recent matches, with a
-  quality gate against unrestricted ranking on memory-like text and on a public benchmark (BEIR NQ).
-  At 1M memories a question with mid-frequency terms may take up to 60 ms p95 (owner re-budget,
-  round 10). Vector search runs over compact binary codes, centred on a fixed
-  per-model mean and held in memory, with an exact rerank and a recall gate on real embeddings at
-  100k and 1M memories.
+- **Search stays within budget at 1M memories per agent** `[RC-50, RC-65, RC-66, RC-67, RC-68, RC-69]`:
+  every query term counts in lexical ranking; in large stores, terms too frequent to search are
+  scored on the candidates that the rarer terms find, and queries made only of such terms rank a
+  bounded window of recent matches, with a quality gate against unrestricted ranking on memory-like
+  text and on a public benchmark (BEIR NQ); small stores rank with every term; query words that
+  appear in no memory never empty the results and are reported as absent. At 1M memories a question
+  with mid-frequency terms may take up to 70 ms p95 (owner re-budget, rounds 10 and 11). Vector
+  search runs over compact binary codes, centred on a fixed per-model mean and held in memory, with
+  an exact rerank and a recall gate on real embeddings at 100k and 1M memories (measured at 1M:
+  0.977, and 0.969 for questions); after a cold open the codes are loaded within 1 s at 1M.
 - **People are first-class** `[RC-39]`: person and agent nodes linked to external identities;
   personal memories never used as identity evidence; the admin reads about a person across agents
   and can forget (pseudonymise) a person in every agent store that knows them.

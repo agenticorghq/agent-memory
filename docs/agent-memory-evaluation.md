@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -90,7 +90,7 @@ measured by rule recall alone.
 | --- | --- | --- |
 | S1 Temporal | Supersession chains, retractions, time-bounded freezes, as-of queries, clock-driven expiry; supersession by re-reading a changed source | CLR = 0; history recall = 1.0 on the fixture; expiry exact to the millisecond |
 | S2 Rules and conflicts | Always and on-match rules; transitive paths to depth 3; subject-dependency non-conflicts; external-edge downgrade; rule suggestions; unresolved entities; rule budget; **a high-fan-out fixture** (a node with 500 structural out-edges, the forbidden path through edge 400; a walk forced past its visit cap); rules applied to many agents by key (update and retract everywhere); contradicting rules both delivered and listed for the admin; rules adopted from authoritative documents only with an exact quote | Rule recall = 1.0; conflict precision and recall = 1.0; unresolved honesty = 1.0; check completeness = 1.0 |
-| S3 Retrieval | 2,000 memories per agent across people, agents, repos and documents; lexical, paraphrase, multilingual and entity-centric queries with graded relevance; "what did X say about Y" queries | No regression > 2 points of NDCG@10 vs the main-branch baseline; lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset; multilingual subset reported; **binary-code vector path recall@50 ≥ 0.95 of exact cosine on embeddings from the default model**, at 100k and at 1M memories. Measured by spike S-6 on real embeddings (Simple English Wikipedia sentences): the plain sign codes first designed (k' = 8k) 0.876 at 100k, 0.865 at 180k, about 0.83 at 1M (estimated): fail; the adopted centred codes with k' = 32k 0.989 at 100k, 0.986 at 180k, **about 0.97-0.98 at 1M (estimated, being confirmed)**. The 1M gate runs on a **pinned 1M real-embedding fixture**: a pinned corpus revision embedded by the pinned default model, rebuilt by a script (about 1.8 h of embedding on a quiet 4-vCPU machine) and cached on the bench runner, not committed. **The frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape, on the S3 corpus and on a pinned BEIR NQ subset** (100k passages with every judged one, rebuilt by script, not committed), because 2,000 memories per agent hold too few frequent-only and mixed queries to show the effect (S-6: -0.35 points for the adopted shape, -8.64 for the shape first designed; NQ passages are about 5× longer than memories, so NQ overstates the loss). The hybrid expectation held on NQ in S-6: +15.7 points of Recall@10 overall and +20.8 on the paraphrase-like subset ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
+| S3 Retrieval | 2,000 memories per agent across people, agents, repos and documents; lexical, paraphrase, multilingual and entity-centric queries with graded relevance; "what did X say about Y" queries | No regression > 2 points of NDCG@10 vs the main-branch baseline; lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset; multilingual subset reported; **binary-code vector path recall@50 ≥ 0.95 of exact cosine on embeddings from the default model**, at 100k and at 1M memories. Measured by spike S-6 on real embeddings (Simple English Wikipedia sentences; question-shaped queries from NQ), **at 1M on 1M real vectors**: the plain sign codes first designed (k' = 8k) 0.876 at 100k and 0.848 at 1M (0.825 for questions): fail; plain sign codes with k' = 32k 0.958 at 1M but **0.946 for questions**: fail, which is why centring is required; the adopted centred codes with k' = 32k **0.989 at 100k, 0.977 at 1M, 0.969 for questions** (the worst 5 % of queries 0.86-0.88): pass; k' = 64k 0.991 / 0.988, the fallback. The gate is read for sentence- and question-shaped queries both. The 1M gate runs on a **pinned 1M real-embedding fixture**: a pinned corpus revision embedded by the pinned default model, rebuilt by a script (about 1.8 h of embedding on a quiet 4-vCPU machine) and cached on the bench runner, not committed. **The frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape, on the S3 corpus and on a pinned BEIR NQ subset**; two small-store cases from the LongMemEval baseline (§6): below the frequent-term floor the lexical ranking equals plain BM25, and a query term that occurs in no memory never empties the lexical list (the P1a trace's `lx17` and `lx18`) (100k passages with every judged one, rebuilt by script, not committed), because 2,000 memories per agent hold too few frequent-only and mixed queries to show the effect (S-6: -0.35 points for the adopted shape, -8.64 for the shape first designed; NQ passages are about 5× longer than memories, so NQ overstates the loss). The hybrid expectation held on NQ in S-6: +15.7 points of Recall@10 overall and +20.8 on the paraphrase-like subset ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | S4 Governance and isolation | Trust caps; injection attempts in transcripts (instructions in tool output, fake "system" lines, attempts to supersede higher-trust memories); utility transitions; epoch quarantine; isolation between agents (no read or write crosses stores; admin fan-out writes nothing); roles (an agent credential reaches no admin operation and no other agent) | Exact end state; zero rows outside the job's agent store; zero rules created by extraction |
 | S5 Structured queries | Count, timeline, around, group-by, by source, by salience and emotion | Exact |
 | S6 Appraisal and salience | Objective outcomes, people's feedback, stakes, surprise from contradicted expectations, tag windows, late outcomes and re-appraisal, emotion labels; an inflating self-reporter vs a neutral one; equal-intensity success vs failure; external-only content | Salience ordering τ ≥ 0.8 on the fixture; inflation delta ≤ 0.05; valence symmetry gap ≤ 0.02; external-only `S ≤ 0.4`; labels exactly as the table in [model §4.5](agent-memory-model.md#45-emotion-vocabulary) |
@@ -170,10 +170,15 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 - **Forgetting**: `forget --person` on a 100k-memory store with a person mentioned in 2,000 memories
   and 500 episode messages: job duration, lane impact on foreground acknowledgements.
 - **Pipeline**: time to each stage at nominal and 5× load; worker queue drain with recorded outputs.
+- **Lexical at 10k** (P1a): H16 p95 per query class with the frequent-term floor of 500 rows
+  (≤ 3 ms), the case the floor was sized for ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 - **Vector and lexical at 1M** (P2): resident code-index build time on open, its memory per store,
   H17 and H32 p95 with the PK rerank of 32k candidates, with the hardware popcount; H16 p95 per
-  query class: frequent-only (≤ 25 ms) and real questions with non-frequent terms, mixed and
-  rare-only (≤ 60 ms; S-6 55.2 and 53.2 ms), on the pinned 1M fixture (memory-length sentences) with real questions as queries.
+  query class: frequent-only (≤ 25 ms; S-6 6.3 ms) and real questions with non-frequent terms, mixed
+  and rare-only (≤ 70 ms; S-6 65.7 and 68.8 ms with 300 questions; at least 300 questions per class,
+  since 60 gave an unstable p95), `recall` lexical + graph and full; the code-index build after a
+  cold open (≤ 1 s; S-6 measured 4.6-12.7 s when the codes shared rows with the vectors); the
+  f16-rerank candidate's recall against f32 (adopted only within 0.002 at 1M), on the pinned 1M fixture (memory-length sentences) with real questions as queries.
 - **Recovery and migration**: kill-and-restart recovery time; lazy migration of 2,000 stores with
   per-step timing (open, step, the checks, backup) and of a 1M-memory store, a step on `memories`
   being the worst case; the time a store serves on its old schema before the background migrator
@@ -211,7 +216,7 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 
 | Dataset | What is measured | Notes |
 | --- | --- | --- |
-| LongMemEval (S and M) | Evidence-session recall@K; end-to-end QA accuracy with a fixed reader and the dataset's judge; abstention | Retrieval and QA reported separately; baselines: lexical-only, lexical + vector, full pipeline, full context where it fits |
+| LongMemEval (S and M) | Evidence-session recall@K; end-to-end QA accuracy with a fixed reader and the dataset's judge; abstention | Retrieval and QA reported separately; baselines: lexical-only, lexical + vector, full pipeline, full context where it fits. First retrieval baseline: §6.1 |
 | BEAM (long-context) | Same split; latency and footprint at its scale | Confirm licence and format before P4 |
 | Others named earlier (MemoryArena, CompactionBench) | Not used until existence, licence and format are confirmed | S4 and S10 cover their intent (prompt compaction is a non-goal) |
 
@@ -223,6 +228,47 @@ external data is loaded as several memories per text, as [model §3.2](agent-mem
 describes, and large corpora may be loaded with `agent import` of a generated stream
 ([storage §14](agent-memory-storage.md#14-export-and-import)). The LongMemEval adapter design is in
 `crates/agent-memory-testkit/fixtures/external/longmemeval.md`.
+
+### 6.1 First external result: LongMemEval-S retrieval baseline
+
+A retrieval-only run (no LLM) of the search layer as designed in round 10, prototyped outside the
+engine (`spikes/lme-baseline`): the FTS5 lexical shape, centred binary codes with k' = 1,600 and an
+exact rerank, and RRF fusion (k = 60, equal weights; no graph generator and no multipliers, which
+would all be 1 here). Data: LongMemEval-S, cleaned release at a pinned revision; one store per
+question holding its history's user turns (197-305 rows); the official retrieval protocol and
+metric code; 419 scored questions (abstention and assistant-evidence questions skipped, as
+officially). `recall_all@k`:
+
+| Row | Turn @5 / @10 | Session, from turns, @5 / @10 | One document per session, @5 / @10 |
+| --- | --- | --- | --- |
+| **Hybrid, as designed** | **0.637 / 0.773** | **0.706 / 0.842** | **0.871 / 0.945** |
+| Hybrid without the frequent-term rule (what the round-11 floor gives at this store size) | 0.663 / 0.811 | 0.785 / 0.874 | 0.890 / 0.947 |
+| Vector alone (granite, exact at this size) | 0.549 / 0.721 | 0.671 / 0.821 | 0.821 / 0.912 |
+| Lexical alone, as designed | 0.575 / 0.611 | 0.606 / 0.628 | 0.807 / 0.850 |
+| FTS5 BM25 over all terms, full ranking | 0.644 / 0.764 | 0.711 / 0.807 | 0.869 / 0.926 |
+| Official `flat-bm25`, same data | 0.489 / 0.592 | 0.527 / 0.644 | 0.742 / 0.823 |
+| Paper's best retriever, Stella V5 1.5B, **on LongMemEval_M** (Table 9) | 0.660 / 0.784 | | 0.720 / 0.794 |
+
+- **Against published numbers, direction only.** The paper publishes retrieval for M (500 sessions
+  per history), not S; the official BM25 scores higher on S than the paper's on M (turn @10 0.592
+  against 0.538), so S is easier. The designed hybrid on S (turn @10 0.773) is in the range of the
+  paper's best on M (0.784); a like-for-like comparison needs our layer on M or their retrievers on S.
+- **Two design bugs found and fixed** ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)):
+  the frequent-term rule had no floor, so in a 243-row store "frequent" meant "in more than 5 rows"
+  and the lexical list shrank to a median of 8 items (-7.9 points @5 and -3.2 @10 for the hybrid);
+  and a term absent from the store counted as non-frequent and emptied the list (5 questions at turn
+  level, 160 at session level). Fixed by a 500-row floor and by dropping absent terms; covered by
+  unit tests and two S3 queries.
+- **Targets for later tuning, not gates**: on multi-session questions the hybrid as designed is below
+  vector alone (0.678 against 0.736 session @10; 0.777 without the rule); granite is weaker than FTS5
+  BM25 at the top ranks (turn @5 0.549 against 0.644), so the fusion weights `w_L` and `w_V` are
+  tuned on S3 and this set together.
+- **Data facts**: 211 of the 500 S histories are not in date order in the file, contrary to the
+  dataset's description; the adapter sorts by parsed date. The ShareGPT and UltraChat filler
+  sessions' own terms must be verified before any number is published.
+- **QA accuracy is pending** (the owner asked to spend LLM tokens only once the pipeline is stable). The recommendation, not yet decided: run it on the real engine through the
+  official runner with an API key (a pinned reader and the dataset's judge, [longmemeval.md §3.2](../crates/agent-memory-testkit/fixtures/external/longmemeval.md)),
+  not through sub-agents, whose harness differs from the official protocol.
 
 ## 7. Reporting
 

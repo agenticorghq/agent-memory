@@ -36,7 +36,7 @@ Each file is one JSON array of 500 instances (GitHub README):
 | `question_type` | One of the six types above |
 | `question`, `answer` | The question; the expected answer (a rubric for `single-session-preference`) |
 | `question_date` | The date the question is asked |
-| `haystack_session_ids` | Session ids; sorted by time in S and M, **not** sorted in oracle |
+| `haystack_session_ids` | Session ids; described as sorted by time in S and M, but **211 of the 500 S histories (cleaned release) are not in date order** in the file (checked by the LongMemEval baseline, evaluation §6.1), and oracle is not sorted either: the loader always sorts by parsed `haystack_dates`, ties in file order |
 | `haystack_dates` | One timestamp per session, a local-time string such as `2023/05/21 (Sun) 03:53` (seen in sample records; no time zone; the loader must parse and check it) |
 | `haystack_sessions` | One list of turns per session; a turn is `{role: "user" \| "assistant", content}`, and evidence turns carry `has_answer: true` |
 | `answer_session_ids` | The evidence sessions |
@@ -68,7 +68,7 @@ in settle mode, with the per-agent rate limits raised (as the engine-capacity be
 
 ### 2.1 Ingestion, P1a form (direct writes)
 
-For each session `i` in time order (sort the oracle file first):
+For each session `i` in time order (sort every file by parsed `haystack_dates`, ties in file order: oracle is unsorted, and so are 211 of the 500 S histories):
 
 1. `clock` = `haystack_dates[i]` read as UTC, plus `j` seconds for the `j`-th turn, so turns keep
    their order and the clock stays monotonic.
@@ -139,7 +139,10 @@ Baselines, all on the same machine and data revision:
 | Official reference | The repository's `flat-bm25` and `flat-gte` retrievers run unchanged, to anchor our numbers to published ones |
 
 Gate-like target to watch (not a gate): hybrid at least as good as the better of lexical-only and
-vector-only on session `recall_all@10`, mirroring the S3 paraphrase gate.
+vector-only on session `recall_all@10`, mirroring the S3 paraphrase gate. The first retrieval
+baseline of the search layer (outside the engine, evaluation §6.1) met it overall (0.842 against
+0.821 for vector alone) but not on multi-session questions (0.678 against 0.736), and found the
+frequent-term floor and the absent-term rule missing from the design (storage §10.3).
 
 ### 3.2 QA accuracy second
 
