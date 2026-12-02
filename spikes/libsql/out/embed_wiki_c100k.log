@@ -1,0 +1,12 @@
+100000 texts, mean tokens 24.1, pad id 179935
+10240 embedded, 130/s
+20224 embedded, 107/s
+30017 embedded, 98/s
+40202 embedded, 88/s
+50033 embedded, 64/s
+60009 embedded, 72/s
+70106 embedded, 78/s
+80112 embedded, 82/s
+90048 embedded, 82/s
+100000 embedded, 75/s
+wrote data/emb/wiki_c100k.f32 (100000, 384) in 1326 s

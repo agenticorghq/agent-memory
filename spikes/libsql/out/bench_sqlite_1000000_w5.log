@@ -1,0 +1,4 @@
+[open] open + pragmas + schema check + close: p50 0.583 ms, p95 0.751 ms, p99 0.786 ms (n=100)
+[open] open + pragmas + first FTS query (rare term) + close: p50 1.647 ms, p95 1.794 ms, p99 1.879 ms (n=30)
+[open] open + pragmas + first FTS query (frequent term) + close: p50 103.828 ms, p95 141.577 ms, p99 144.384 ms (n=30)
+[open] RSS: +96 KiB after open, +2292 KiB after one frequent-term FTS query (cache_size 2 MiB)

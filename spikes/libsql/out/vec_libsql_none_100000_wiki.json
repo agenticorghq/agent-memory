@@ -1,0 +1,177 @@
+{
+  "build": {
+    "bytes_by_object": [
+      "mv: 205307904",
+      "sqlite_schema: 4096"
+    ],
+    "checkpoint_ms": 4.171023,
+    "db_bytes": 205312000,
+    "load1_before": 3.7,
+    "ms_per_row_curve(rows, ms/row over last step, load1)": [
+      [
+        10000,
+        0.0189293746,
+        3.7
+      ],
+      [
+        20000,
+        0.0207221382,
+        3.7
+      ],
+      [
+        30000,
+        0.0197332914,
+        3.7
+      ],
+      [
+        40000,
+        0.0225864248,
+        3.7
+      ],
+      [
+        50000,
+        0.0214015986,
+        3.7
+      ],
+      [
+        60000,
+        0.0186460403,
+        3.7
+      ],
+      [
+        70000,
+        0.0191221376,
+        3.7
+      ],
+      [
+        80000,
+        0.020002286999999997,
+        3.7
+      ],
+      [
+        90000,
+        0.019253478299999998,
+        3.7
+      ],
+      [
+        100000,
+        0.0196246645,
+        3.7
+      ]
+    ],
+    "rows": 100000,
+    "rows_per_s": 49976.219615515474,
+    "rss_kib_after_build": 262320,
+    "seconds": 2.000951668,
+    "wal_bytes_before_checkpoint": 4173592
+  },
+  "engine": "SQLite 3.47.0, libSQL 0.2.3",
+  "insert": {
+    "bytes_by_object": [
+      "mv: 207077376",
+      "sqlite_schema: 4096"
+    ],
+    "db_bytes": 207286272,
+    "delete_single_row_txn_full": {
+      "max_ms": 3.347615,
+      "mean_ms": 0.5535606500000001,
+      "n": 100,
+      "p50_ms": 0.448328,
+      "p95_ms": 1.197569,
+      "p99_ms": 2.877442
+    },
+    "group64_per_row": {
+      "max_ms": 0.07257700000000002,
+      "mean_ms": 0.007408568749999999,
+      "n": 640,
+      "p50_ms": 0.006176,
+      "p95_ms": 0.013146,
+      "p99_ms": 0.033511
+    },
+    "group64_rows_per_s": 20586.315639105545,
+    "integrity_check": "ok",
+    "load1_before": 2.49,
+    "single_row_txn_full": {
+      "max_ms": 4.734791,
+      "mean_ms": 0.7933972100000001,
+      "n": 300,
+      "p50_ms": 0.67,
+      "p95_ms": 1.5413160000000001,
+      "p99_ms": 2.6850910000000003
+    }
+  },
+  "query": {
+    "core codes popcount top-1600 + exact rerank by PK": {
+      "latency": {
+        "max_ms": 16.683483,
+        "mean_ms": 8.428449500000008,
+        "n": 1000,
+        "p50_ms": 8.196415,
+        "p95_ms": 10.173393,
+        "p99_ms": 11.397076
+      },
+      "load1_before": 3.69,
+      "recall_at_50": 0.9773600000000049,
+      "recall_p05": 0.9,
+      "scan_only": {
+        "max_ms": 4.382764,
+        "mean_ms": 2.1091776020000004,
+        "n": 1000,
+        "p50_ms": 2.074448,
+        "p95_ms": 2.55721,
+        "p99_ms": 2.7529310000000002
+      }
+    },
+    "core codes popcount top-400 + exact rerank by PK": {
+      "latency": {
+        "max_ms": 19.972192,
+        "mean_ms": 2.9169150100000025,
+        "n": 1000,
+        "p50_ms": 2.742766,
+        "p95_ms": 3.671479,
+        "p99_ms": 6.517247
+      },
+      "load1_before": 4.49,
+      "recall_at_50": 0.8760600000000013,
+      "recall_p05": 0.68,
+      "scan_only": {
+        "max_ms": 17.713616000000002,
+        "mean_ms": 1.2529872560000008,
+        "n": 1000,
+        "p50_ms": 1.149035,
+        "p95_ms": 1.686547,
+        "p99_ms": 3.072598
+      }
+    },
+    "core codes popcount top-800 + exact rerank by PK": {
+      "latency": {
+        "max_ms": 15.133848,
+        "mean_ms": 5.177360843000003,
+        "n": 1000,
+        "p50_ms": 5.1517539999999995,
+        "p95_ms": 6.474658000000001,
+        "p99_ms": 9.789506
+      },
+      "load1_before": 4.38,
+      "recall_at_50": 0.9424200000000044,
+      "recall_p05": 0.8,
+      "scan_only": {
+        "max_ms": 9.448306,
+        "mean_ms": 1.7176678220000037,
+        "n": 1000,
+        "p50_ms": 1.692397,
+        "p95_ms": 2.441778,
+        "p99_ms": 2.806732
+      }
+    },
+    "core_codes_bytes": 5600000,
+    "core_codes_load_ms": 119.61479,
+    "rss_kib_process_end": 1101644
+  },
+  "variant": {
+    "column": "F32_BLOB(384)",
+    "index": "none",
+    "name": "none"
+  },
+  "vectors": "real: data/emb/wiki_c100k.f32 (100000 rows used) / queries ../search-scale/data/wiki/queries.f32 (1000 used)"
+}

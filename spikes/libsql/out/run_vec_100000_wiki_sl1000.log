@@ -1,0 +1,3 @@
+== 16:27:41 load 2.86 2.47 2.84 free 12G: sh -c ./target/libsql/release/vecidx --corpus data/emb/wiki_c100k.f32 --queries ../search-scale/data/wiki/queries.f32 --n 100000 --nq 1000 --variant f32_1bit --tag wiki_sl1000 --opts "'search_l=1000'" --rebuild > out/run_vec_f32_1bit_100000_wiki_sl1000.txt 2>&1
+== exit 0
+== done 16:47:47

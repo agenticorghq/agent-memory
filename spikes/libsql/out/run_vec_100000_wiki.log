@@ -1,0 +1,10 @@
+== 15:53:28 load 5.17 5.93 5.55 free 9.8G: sh -c ./target/libsql/release/vecidx --corpus data/emb/wiki_c100k.f32 --queries ../search-scale/data/wiki/queries.f32 --n 100000 --nq 1000 --variant none --tag wiki  --rebuild > out/run_vec_none_100000_wiki.txt 2>&1
+== exit 0
+== 15:55:52 load 2.37 4.71 5.16 free 9.8G: sh -c ./target/libsql/release/vecidx --corpus data/emb/wiki_c100k.f32 --queries ../search-scale/data/wiki/queries.f32 --n 100000 --nq 1000 --variant f32_1bit --tag wiki  --rebuild > out/run_vec_f32_1bit_100000_wiki.txt 2>&1
+== exit 0
+== 16:05:53 load 5.46 3.98 4.29 free 9.7G: sh -c ./target/libsql/release/vecidx --corpus data/emb/wiki_c100k.f32 --queries ../search-scale/data/wiki/queries.f32 --n 100000 --nq 1000 --variant f32_8 --tag wiki  --rebuild > out/run_vec_f32_8_100000_wiki.txt 2>&1
+== exit 0
+== 16:26:54 load 1.58 2.21 2.78 free 12G: sh -c ./target/libsql/release/vecidx --corpus data/emb/wiki_c100k.f32 --queries ../search-scale/data/wiki/queries.f32 --n 100000 --nq 1000 --variant f8_1bit --tag wiki  --rebuild > out/run_vec_f8_1bit_100000_wiki.txt 2>&1
+Terminated
+== exit 143
+== done 16:27:39

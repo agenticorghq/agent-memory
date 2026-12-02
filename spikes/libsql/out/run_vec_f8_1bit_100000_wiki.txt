@@ -1,0 +1,6 @@
+engine: "SQLite 3.47.0, libSQL 0.2.3"
+variant: {"column":"F8_BLOB(384)","index":"libsql_vector_idx(vec, 'metric=cosine', 'compress_neighbors=float1bit')","name":"f8_1bit"}
+vectors: "real: data/emb/wiki_c100k.f32 (100000 rows used) / queries ../search-scale/data/wiki/queries.f32 (1000 used)"
+[vec] loaded 100000 corpus + 1000 query vectors in 1.5 s
+[load] 1-min load 1.58 >= 1.5; waiting before vec_build
+[build] 10000 rows, 28 s, last 10000: 2.821 ms/row, load 2.93

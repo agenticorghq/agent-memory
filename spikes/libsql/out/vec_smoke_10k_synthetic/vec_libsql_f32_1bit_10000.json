@@ -1,0 +1,180 @@
+{
+  "build": {
+    "bytes_by_object": [
+      "mv_idx_shadow: 54652928",
+      "mv: 20529152",
+      "mv_idx_shadow_idx: 118784",
+      "sqlite_schema: 4096",
+      "mv_idx: 4096",
+      "libsql_vector_meta_shadow: 4096"
+    ],
+    "checkpoint_ms": 56.003367,
+    "db_bytes": 75313152,
+    "load1_before": 7.08,
+    "ms_per_row_curve(rows, ms/row over last step, load1)": [
+      [
+        10000,
+        2.9862615735999998,
+        8.26
+      ]
+    ],
+    "rows": 10000,
+    "rows_per_s": 334.8059012004258,
+    "rss_kib_after_build": 124324,
+    "seconds": 29.8680518,
+    "wal_bytes_before_checkpoint": 55999072
+  },
+  "engine": "SQLite 3.47.0, libSQL 0.2.3",
+  "insert": {
+    "bytes_by_object": [
+      "mv_idx_shadow: 59351040",
+      "mv: 22294528",
+      "mv_idx_shadow_idx: 131072",
+      "sqlite_schema: 4096",
+      "mv_idx: 4096",
+      "libsql_vector_meta_shadow: 4096"
+    ],
+    "db_bytes": 82538496,
+    "delete_single_row_txn_full": {
+      "max_ms": 24.004021,
+      "mean_ms": 4.407728560000001,
+      "n": 100,
+      "p50_ms": 3.999988,
+      "p95_ms": 7.9926509999999995,
+      "p99_ms": 8.851491
+    },
+    "group64_per_row": {
+      "max_ms": 13.096148999999999,
+      "mean_ms": 2.5231512890624987,
+      "n": 640,
+      "p50_ms": 1.8197440000000003,
+      "p95_ms": 6.136031999999999,
+      "p99_ms": 7.236921000000001
+    },
+    "group64_rows_per_s": 332.2375174442736,
+    "integrity_check": "ok",
+    "load1_before": 8.16,
+    "single_row_txn_full": {
+      "max_ms": 51.96588,
+      "mean_ms": 10.578245696666666,
+      "n": 300,
+      "p50_ms": 7.9717009999999995,
+      "p95_ms": 28.855893000000002,
+      "p99_ms": 40.824521
+    }
+  },
+  "query": {
+    "core codes popcount top-1600 + exact rerank by PK": {
+      "latency": {
+        "max_ms": 23.795894,
+        "mean_ms": 5.9723176350000005,
+        "n": 200,
+        "p50_ms": 5.018035,
+        "p95_ms": 9.523793,
+        "p99_ms": 12.088605000000001
+      },
+      "load1_before": 8.16,
+      "recall_at_50": 0.9249000000000004,
+      "recall_p05": 0.84,
+      "scan_only": {
+        "max_ms": 5.097009,
+        "mean_ms": 0.20883469000000007,
+        "n": 200,
+        "p50_ms": 0.178,
+        "p95_ms": 0.255065,
+        "p99_ms": 0.5614240000000001
+      }
+    },
+    "core codes popcount top-400 + exact rerank by PK": {
+      "latency": {
+        "max_ms": 5.386068,
+        "mean_ms": 1.3270183150000001,
+        "n": 200,
+        "p50_ms": 1.054541,
+        "p95_ms": 5.1056360000000005,
+        "p99_ms": 5.182945000000001
+      },
+      "load1_before": 8.16,
+      "recall_at_50": 0.7481000000000003,
+      "recall_p05": 0.62,
+      "scan_only": {
+        "max_ms": 0.21199,
+        "mean_ms": 0.11806938000000006,
+        "n": 200,
+        "p50_ms": 0.114625,
+        "p95_ms": 0.14873,
+        "p99_ms": 0.15435899999999997
+      }
+    },
+    "core codes popcount top-800 + exact rerank by PK": {
+      "latency": {
+        "max_ms": 10.901743999999999,
+        "mean_ms": 2.8159535049999995,
+        "n": 200,
+        "p50_ms": 2.0877800000000004,
+        "p95_ms": 6.154008,
+        "p99_ms": 9.193772
+      },
+      "load1_before": 8.16,
+      "recall_at_50": 0.8461,
+      "recall_p05": 0.74,
+      "scan_only": {
+        "max_ms": 4.193976,
+        "mean_ms": 0.153244455,
+        "n": 200,
+        "p50_ms": 0.12366300000000001,
+        "p95_ms": 0.181244,
+        "p99_ms": 0.25483199999999995
+      }
+    },
+    "core_codes_bytes": 560000,
+    "core_codes_load_ms": 6.184551,
+    "rss_kib_after_index_queries": 65568,
+    "rss_kib_process_end": 152680,
+    "vector_top_k(100) + exact rerank by PK": {
+      "latency": {
+        "max_ms": 15.295939999999998,
+        "mean_ms": 6.544634050000001,
+        "n": 200,
+        "p50_ms": 5.489763,
+        "p95_ms": 10.273029,
+        "p99_ms": 12.304013000000001
+      },
+      "load1_before": 8.26,
+      "recall_at_50": 0.6577000000000004,
+      "recall_p05": 0.5
+    },
+    "vector_top_k(200) + exact rerank by PK": {
+      "latency": {
+        "max_ms": 28.840875,
+        "mean_ms": 7.8408251700000005,
+        "n": 200,
+        "p50_ms": 6.568118,
+        "p95_ms": 11.294603,
+        "p99_ms": 11.902428
+      },
+      "load1_before": 8.26,
+      "recall_at_50": 0.6572000000000005,
+      "recall_p05": 0.5
+    },
+    "vector_top_k(50)": {
+      "latency": {
+        "max_ms": 21.106386,
+        "mean_ms": 6.656816074999999,
+        "n": 200,
+        "p50_ms": 5.665965999999999,
+        "p95_ms": 10.136163,
+        "p99_ms": 10.603710999999999
+      },
+      "load1_before": 8.26,
+      "recall_at_50": 0.6576000000000003,
+      "recall_p05": 0.5
+    }
+  },
+  "variant": {
+    "column": "F32_BLOB(384)",
+    "index": "libsql_vector_idx(vec, 'metric=cosine', 'compress_neighbors=float1bit')",
+    "name": "f32_1bit"
+  },
+  "vectors": "SYNTHETIC: S-3 generator, 512 Gaussian centroids, unit norm"
+}

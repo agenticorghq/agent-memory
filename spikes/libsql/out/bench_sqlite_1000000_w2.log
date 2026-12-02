@@ -1,0 +1,6 @@
+[write] raw 4 KiB write + fsync on this disk: p50 0.552 ms, p95 1.106 ms, p99 1.480 ms (n=200)
+[write] single-row durable ack (memory + FTS5 + event, 1 txn, FULL): p50 1.471 ms, p95 3.784 ms, p99 9.169 ms (n=300)
+[write] single-row ack with synchronous = NORMAL: p50 0.435 ms, p95 3.216 ms, p99 14.616 ms (n=300)
+[write] group commit, 64 acks/txn with savepoints: 1373 acks/s; batch p50 45.376 ms, p95 63.485 ms, p99 88.969 ms (n=50)
+[write] pipeline group commit (vector + code row, mentions, UPDATE; 64/txn): 1428 ops/s
+[write] read-after-write: fresh ack found by FTS5 = 1

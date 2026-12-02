@@ -1,0 +1,18 @@
+engine: "SQLite 3.47.0, libSQL 0.2.3"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[load] 1-min load 8.66 >= 1.5; waiting before load
+[load] 1-min load 9.01 >= 1.5; waiting before load
+[load] 1-min load 9.16 >= 1.5; waiting before load
+[load] 1-min load 9.45 >= 1.5; waiting before load
+[load] 1-min load 9.62 >= 1.5; waiting before load
+[load] 1-min load 9.65 >= 1.5; waiting before load
+[load] 1-min load 9.78 >= 1.5; waiting before load
+[load] 1-min load 9.20 >= 1.5; waiting before load
+[load] 1-min load 8.94 >= 1.5; waiting before load
+[load] still 8.64 after 90 s; measuring load anyway (flagged)
+[load] 20000 nodes + aliases (+ trigram name index) in 0.5 s
+[load] 100000 memories, 25 s elapsed (memories+FTS5 7 s, vectors+mentions 5 s)
+[load] 100000 memories in 25.0 s (3993 memories/s incl. FTS5, vector + code row, mentions; 100 memories per INSERT); memory rows+FTS5 7.0 s, vectors+mentions 5.2 s
+[load] 200000 edges in 6.4 s (31408/s)
+load: {"checkpoint_truncate_ms":32.718004,"counts(memories,mentions,edges,nodes,aliases,vectors)":[100000,198995,200000,20000,30042,100000],"db_bytes":330588160,"edges":200000,"edges_s":6.367783047,"memories":100000,"memories_per_s":3993.0780739092997,"memories_s":25.043337032,"memory_rows_lexical_s":7.023828916,"nodes":20000,"nodes_s":0.536143573,"page_size":4096,"total_s":32.222639333,"vectors_mentions_s":5.170426524,"wal_bytes_after":0,"wal_bytes_before_checkpoint":20093272}

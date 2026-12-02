@@ -1,0 +1,34 @@
+{
+  "cores": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "engine": "SQLite 3.54.1",
+  "load1_before_open": 1.38,
+  "open": {
+    "open_first_fts_close": {
+      "max_ms": 2.5172779999999997,
+      "mean_ms": 1.8548627333333332,
+      "n": 30,
+      "p50_ms": 1.8412639999999998,
+      "p95_ms": 2.3607080000000003,
+      "p99_ms": 2.5172779999999997
+    },
+    "open_first_fts_frequent_close": {
+      "max_ms": 139.579498,
+      "mean_ms": 106.00234456666666,
+      "n": 30,
+      "p50_ms": 102.41355,
+      "p95_ms": 138.864688,
+      "p99_ms": 139.579498
+    },
+    "open_pragmas_query_close": {
+      "max_ms": 0.861439,
+      "mean_ms": 0.54891186,
+      "n": 100,
+      "p50_ms": 0.5228,
+      "p95_ms": 0.737515,
+      "p99_ms": 0.8286460000000001
+    },
+    "rss_kib_delta_after_fts": 2292,
+    "rss_kib_delta_open": 96
+  }
+}

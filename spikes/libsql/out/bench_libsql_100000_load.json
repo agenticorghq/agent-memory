@@ -1,0 +1,31 @@
+{
+  "cores": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "engine": "SQLite 3.47.0, libSQL 0.2.3",
+  "load": {
+    "checkpoint_truncate_ms": 32.718004,
+    "counts(memories,mentions,edges,nodes,aliases,vectors)": [
+      100000,
+      198995,
+      200000,
+      20000,
+      30042,
+      100000
+    ],
+    "db_bytes": 330588160,
+    "edges": 200000,
+    "edges_s": 6.367783047,
+    "memories": 100000,
+    "memories_per_s": 3993.0780739092997,
+    "memories_s": 25.043337032,
+    "memory_rows_lexical_s": 7.023828916,
+    "nodes": 20000,
+    "nodes_s": 0.536143573,
+    "page_size": 4096,
+    "total_s": 32.222639333,
+    "vectors_mentions_s": 5.170426524,
+    "wal_bytes_after": 0,
+    "wal_bytes_before_checkpoint": 20093272
+  },
+  "load1_before_load": 8.64
+}

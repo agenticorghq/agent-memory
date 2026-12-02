@@ -1,0 +1,20 @@
+engine: "SQLite 3.54.1"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[load] 1-min load 3.60 >= 1.5; waiting before load
+[load] 1-min load 3.36 >= 1.5; waiting before load
+[load] still 4.35 after 15 s; measuring load anyway (flagged)
+[load] 100000 nodes + aliases (+ trigram name index) in 2.4 s
+[load] 100000 memories, 22 s elapsed (memories+FTS5 6 s, vectors+mentions 4 s)
+[load] 200000 memories, 56 s elapsed (memories+FTS5 12 s, vectors+mentions 9 s)
+[load] 300000 memories, 93 s elapsed (memories+FTS5 19 s, vectors+mentions 15 s)
+[load] 400000 memories, 143 s elapsed (memories+FTS5 27 s, vectors+mentions 22 s)
+[load] 500000 memories, 192 s elapsed (memories+FTS5 34 s, vectors+mentions 29 s)
+[load] 600000 memories, 241 s elapsed (memories+FTS5 41 s, vectors+mentions 41 s)
+[load] 700000 memories, 285 s elapsed (memories+FTS5 49 s, vectors+mentions 48 s)
+[load] 800000 memories, 333 s elapsed (memories+FTS5 57 s, vectors+mentions 56 s)
+[load] 900000 memories, 379 s elapsed (memories+FTS5 65 s, vectors+mentions 65 s)
+[load] 1000000 memories, 427 s elapsed (memories+FTS5 73 s, vectors+mentions 72 s)
+[load] 1000000 memories in 427.4 s (2340 memories/s incl. FTS5, vector + code row, mentions; 100 memories per INSERT); memory rows+FTS5 73.1 s, vectors+mentions 72.5 s
+[load] 2000000 edges in 150.2 s (13316/s)
+load: {"checkpoint_truncate_ms":59.80044,"counts(memories,mentions,edges,nodes,aliases,vectors)":[1000000,1995497,2000000,100000,150101,1000000],"db_bytes":3291508736,"edges":2000000,"edges_s":150.193074528,"memories":1000000,"memories_per_s":2339.6126252608633,"memories_s":427.421184688,"memory_rows_lexical_s":73.0559923,"nodes":100000,"nodes_s":2.374406844,"page_size":4096,"total_s":582.192105783,"vectors_mentions_s":72.491379957,"wal_bytes_after":0,"wal_bytes_before_checkpoint":71696272}

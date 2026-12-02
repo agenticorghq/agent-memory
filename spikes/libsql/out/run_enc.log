@@ -1,0 +1,13 @@
+== 15:36:20 load 8.69 5.96 5.67: sh -c ./target/libsql-mc/release/bench --n 100000 --dir data/enc_plain --rebuild --phases load,query,write,open --tag enc_plain_r1 > out/run_enc_plain_r1.txt 2>&1
+== exit 0
+== 15:39:52 load 5.51 6.75 6.12: sh -c SPIKE_CIPHER=aes256cbc SPIKE_KEY=spike-passphrase ./target/libsql-mc/release/bench --n 100000 --dir data/enc_aes --rebuild --phases load,query,write,open --tag enc_aes256cbc_r1 > out/run_enc_aes_r1.txt 2>&1
+== exit 101
+== 15:39:52 load 5.51 6.75 6.12: sh -c SPIKE_CIPHER=aes256cbc SPIKE_KEY=spike-passphrase ./target/libsql-mc/release/bench --n 100000 --dir data/enc_aes --phases query,write,open --tag enc_aes256cbc_r2 > out/run_enc_aes_r2.txt 2>&1
+== exit 101
+== 15:39:52 load 5.51 6.75 6.12: sh -c ./target/libsql-mc/release/bench --n 100000 --dir data/enc_plain --phases query,write,open --tag enc_plain_r2 > out/run_enc_plain_r2.txt 2>&1
+== exit 0
+== plaintext check
+data/enc_plain: 21571
+data/enc_aes: grep: data/enc_aes/libsql_100000.db: No such file or directory
+Error: in prepare, no such table: memories
+== done 15:42:18

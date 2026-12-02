@@ -1,0 +1,10 @@
+# Spike S-8: large or generated files stay out of git; small summaries live in out/.
+/target/
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.f32
+*.u8
+__pycache__/

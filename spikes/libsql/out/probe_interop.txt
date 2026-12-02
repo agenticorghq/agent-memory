@@ -1,0 +1,86 @@
+made data/interop/made_by_libsql_for_libsql.db with SQLite 3.47.0, libSQL 0.2.3 (schema objects: 115)
+### SQLite 3.47.0, libSQL 0.2.3 opens data/interop/made_by_libsql_for_libsql.db
+- integrity_check: ok
+- application_id, user_version: 1095583053|1
+- count memories: 2
+- FTS5 query (porter): 1,2
+- trigram query: 1
+- insert memory (FTS5 trigger): 3
+- schema of vector objects: table|libsql_vector_meta_shadow; table|memory_vectors; index|sqlite_autoindex_memory_vectors_1; table|vec_lib; index|vec_lib_idx; table|vec_lib_idx_shadow; index|vec_lib_idx_shadow_idx
+- read the vector table: 2|32
+- insert into the vector table (index maintenance): 3
+- update the vector table: 2
+- delete from the vector table: 1
+- vector_top_k: 3,2
+- shadow rows vs table rows: 2|2
+- DROP INDEX vec_lib_idx: 
+- after drop: objects: memory_vectors,sqlite_autoindex_memory_vectors_1,vec_lib,libsql_vector_meta_shadow
+- final integrity_check: ok
+
+made data/interop/made_by_libsql_for_sqlite.db with SQLite 3.47.0, libSQL 0.2.3 (schema objects: 115)
+### SQLite 3.54.1 opens data/interop/made_by_libsql_for_sqlite.db
+- integrity_check: ERROR unknown function: libsql_vector_idx()
+- application_id, user_version: 1095583053|1
+- count memories: 2
+- FTS5 query (porter): 1,2
+- trigram query: 1
+- insert memory (FTS5 trigger): 3
+- schema of vector objects: table|libsql_vector_meta_shadow; table|memory_vectors; index|sqlite_autoindex_memory_vectors_1; table|vec_lib; index|vec_lib_idx; table|vec_lib_idx_shadow; index|vec_lib_idx_shadow_idx
+- read the vector table: 2|32
+- insert into the vector table (index maintenance): ERROR unknown function: libsql_vector_idx() in INSERT INTO vec_lib VALUES (3, ?1) RETURNING rid at offset 36
+- update the vector table: ERROR unknown function: libsql_vector_idx() in UPDATE vec_lib SET e = ?1 WHERE rid = 2 RETURNING rid at offset 36
+- delete from the vector table: ERROR unknown function: libsql_vector_idx() in DELETE FROM vec_lib WHERE rid = 1 RETURNING rid at offset 36
+- vector_top_k: ERROR no such table: vector_top_k
+- shadow rows vs table rows: 2|0
+- DROP INDEX vec_lib_idx: 
+- after drop: objects: memory_vectors,sqlite_autoindex_memory_vectors_1,vec_lib,libsql_vector_meta_shadow,vec_lib_idx_shadow,vec_lib_idx_shadow_idx
+- final integrity_check: ok
+
+made data/interop/made_by_sqlite_for_libsql.db with SQLite 3.54.1 (schema objects: 110)
+### SQLite 3.47.0, libSQL 0.2.3 opens data/interop/made_by_sqlite_for_libsql.db
+- integrity_check: ok
+- application_id, user_version: 1095583053|1
+- count memories: 2
+- FTS5 query (porter): 1,2
+- trigram query: 1
+- insert memory (FTS5 trigger): 3
+- final integrity_check: ok
+
+made data/interop/made_by_sqlite_for_sqlite.db with SQLite 3.54.1 (schema objects: 110)
+### SQLite 3.54.1 opens data/interop/made_by_sqlite_for_sqlite.db
+- integrity_check: ok
+- application_id, user_version: 1095583053|1
+- count memories: 2
+- FTS5 query (porter): 1,2
+- trigram query: 1
+- insert memory (FTS5 trigger): 3
+- final integrity_check: ok
+
+### sqlite3 CLI 3.45.1 2024-01-30 16 opens a libSQL file with a vector index
+- Error: in prepare, unknown function: libsql_vector_idx()
+-   PRAGMA integrity_check; SELECT count(*) FROM memories; SELECT count(*) FROM ve
+-                         error here ---^
+- insert into the vector table:
+  Error: in prepare, unknown function: libsql_vector_idx()
+    INSERT INTO vec_lib VALUES (5, x'0000803f000000000000000000000000');
+                          error here ---^
+- delete from the vector table:
+  Error: in prepare, unknown function: libsql_vector_idx()
+- VACUUM:
+  Error: stepping, no such function: libsql_vector_idx
+- .dump | grep vector:
+    rid            INTEGER PRIMARY KEY,                   -- FTS and vector rowid
+  CREATE TABLE memory_vectors (                           -- canonical copy: rebuilds, rerank, export
+  CREATE TABLE libsql_vector_meta_shadow ( name TEXT PRIMARY KEY, metadata BLOB ) WITHOUT ROWID;
+  INSERT INTO libsql_vector_meta_shadow VALUES('vec_lib_idx',X'0103000000000000000301000000000000000404000000000000000b030000000000000002010000000000000
+  CREATE INDEX vec_lib_idx ON vec_lib(libsql_vector_idx(e, 'compress_neighbors=float1bit'));
+- after DROP INDEX vec_lib_idx (made by libsql), sqlite3 CLI insert:
+### sqlite3 CLI 3.45.1 opens a libSQL file whose vector index was dropped by libSQL (made_by_libsql_for_libsql.db after the check)
+- ok
+- 3
+- 3
+- ok
+### sqlite3 CLI 3.45.1 opens a SQLite 3.54.1 file
+- ok
+- 3
+- 1,2

@@ -1,0 +1,3 @@
+[load] 20000 nodes + aliases (+ trigram name index) in 0.3 s
+[load] 100000 memories in 23.3 s (4293 memories/s incl. FTS5, vector + code row, mentions; 100 memories per INSERT); memory rows+FTS5 6.1 s, vectors+mentions 4.6 s
+[load] 200000 edges in 5.3 s (37783/s)

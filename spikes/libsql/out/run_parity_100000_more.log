@@ -1,0 +1,9 @@
+== 17:30:49 load 11.56 6.34 6.15: sh -c ./target/libsql/release/bench --n 100000 --phases query,write,open --tag r3 > out/run_libsql_100000_r3.txt 2>&1
+== exit 0
+== 17:33:30 load 1.49 4.21 5.39: sh -c ./target/sqlite/release/bench --n 100000 --phases query,write,open --tag r3 > out/run_sqlite_100000_r3.txt 2>&1
+== exit 0
+== 17:34:50 load 1.43 3.55 5.06: sh -c ./target/sqlite/release/bench --n 100000 --phases query,write,open --tag r4 > out/run_sqlite_100000_r4.txt 2>&1
+== exit 0
+== 17:35:32 load 1.49 3.27 4.89: sh -c ./target/libsql/release/bench --n 100000 --phases query,write,open --tag r4 > out/run_libsql_100000_r4.txt 2>&1
+== exit 0
+== done 17:36:26

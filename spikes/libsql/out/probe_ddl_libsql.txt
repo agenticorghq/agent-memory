@@ -1,0 +1,21 @@
+## ddl (SQLite 3.47.0, libSQL 0.2.3)
+
+### SQLite 3.47.0, libSQL 0.2.3: store_v1.sql (S-3 snapshot): 76/76 statements OK
+
+- integrity_check: ok; foreign_key_check rows: 0
+
+### SQLite 3.47.0, libSQL 0.2.3: registry_v1.sql (S-3 snapshot): 6/6 statements OK
+
+- integrity_check: ok; foreign_key_check rows: 0
+
+### SQLite 3.47.0, libSQL 0.2.3: store_current.sql (docs §7.4 today): 81/81 statements OK
+
+- integrity_check: ok; foreign_key_check rows: 0
+
+### SQLite 3.47.0, libSQL 0.2.3: registry_current.sql (docs §7.5 today): 13/13 statements OK
+
+- integrity_check: ok; foreign_key_check rows: 0
+
+### SQLite 3.47.0, libSQL 0.2.3: bench.sql (benchmark schema): 43/43 statements OK
+
+- integrity_check: ok; foreign_key_check rows: 0

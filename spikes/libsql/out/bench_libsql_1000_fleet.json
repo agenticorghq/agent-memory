@@ -1,0 +1,58 @@
+{
+  "cores": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "engine": "SQLite 3.47.0, libSQL 0.2.3",
+  "fleet": {
+    "fds_per_store": 3.0,
+    "file_bytes": 3682304,
+    "first_queries": {
+      "max_ms": 0.886009,
+      "mean_ms": 0.6044648749999995,
+      "n": 256,
+      "p50_ms": 0.594399,
+      "p95_ms": 0.713683,
+      "p99_ms": 0.791641
+    },
+    "memories_per_store": 1000,
+    "open": {
+      "max_ms": 1.459162,
+      "mean_ms": 0.742255703125,
+      "n": 256,
+      "p50_ms": 0.6867960000000001,
+      "p95_ms": 1.089844,
+      "p99_ms": 1.240758
+    },
+    "rss_kib_after_close": 57688,
+    "rss_kib_per_store_after_queries": 3258.125,
+    "rss_kib_per_store_open": 258.203125,
+    "rss_kib_start": 9016,
+    "stores": 256
+  },
+  "load": {
+    "checkpoint_truncate_ms": 5.028971,
+    "counts(memories,mentions,edges,nodes,aliases,vectors)": [
+      1000,
+      1949,
+      2000,
+      500,
+      735,
+      1000
+    ],
+    "db_bytes": 3682304,
+    "edges": 2000,
+    "edges_s": 0.034221797,
+    "memories": 1000,
+    "memories_per_s": 11087.902529530882,
+    "memories_s": 0.090188383,
+    "memory_rows_lexical_s": 0.035973777,
+    "nodes": 500,
+    "nodes_s": 0.009231908,
+    "page_size": 4096,
+    "total_s": 0.183267517,
+    "vectors_mentions_s": 0.033463329,
+    "wal_bytes_after": 0,
+    "wal_bytes_before_checkpoint": 4227152
+  },
+  "load1_before_fleet": 1.6,
+  "load1_before_load": 1.84
+}

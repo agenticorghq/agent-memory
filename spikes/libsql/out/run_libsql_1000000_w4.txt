@@ -1,0 +1,8 @@
+engine: "SQLite 3.47.0, libSQL 0.2.3"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[open] open + pragmas + schema check + close: p50 0.475 ms, p95 0.614 ms, p99 0.767 ms (n=100)
+[open] open + pragmas + first FTS query (rare term) + close: p50 1.657 ms, p95 1.754 ms, p99 1.837 ms (n=30)
+[open] open + pragmas + first FTS query (frequent term) + close: p50 119.118 ms, p95 155.978 ms, p99 159.422 ms (n=30)
+[open] RSS: +96 KiB after open, +2292 KiB after one frequent-term FTS query (cache_size 2 MiB)
+open: {"open_first_fts_close":{"max_ms":1.8370039999999999,"mean_ms":1.658727766666667,"n":30,"p50_ms":1.656525,"p95_ms":1.754112,"p99_ms":1.8370039999999999},"open_first_fts_frequent_close":{"max_ms":159.42185999999998,"mean_ms":119.91651616666668,"n":30,"p50_ms":119.11772,"p95_ms":155.977585,"p99_ms":159.42185999999998},"open_pragmas_query_close":{"max_ms":0.9905440000000001,"mean_ms":0.49967007999999985,"n":100,"p50_ms":0.47532199999999997,"p95_ms":0.6139929999999999,"p99_ms":0.767429},"rss_kib_delta_after_fts":2292,"rss_kib_delta_open":96}

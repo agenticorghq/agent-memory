@@ -1,0 +1,8 @@
+## encryption (SQLite 3.47.0, libSQL 0.2.3)
+- sqlite3mc_version(): SQLite3 Multiple Ciphers 1.9.0
+- aes256cbc: write None; plaintext in WAL before checkpoint: false; plaintext in db file: false; open without key: ERROR file is not a database; wrong key: ERROR file is not a database; right key: ok 1|1; rekey then reopen: ok 1; sqlite3 CLI: Error: in prepare, file is not a database (26)
+- chacha20: key setup ERROR Cipher 'chacha20' unknown.
+- sqlcipher: key setup ERROR Cipher 'sqlcipher' unknown.
+- aes128cbc: key setup ERROR Cipher 'aes128cbc' unknown.
+- ascon128: key setup ERROR Cipher 'ascon128' unknown.
+- aegis: key setup ERROR Cipher 'aegis' unknown.

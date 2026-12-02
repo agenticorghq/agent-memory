@@ -1,0 +1,18 @@
+engine: "SQLite 3.47.0, libSQL 0.2.3"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[load] 1-min load 1.71 >= 1.5; waiting before load
+[load] 1-min load 1.91 >= 1.5; waiting before load
+[load] still 1.84 after 15 s; measuring load anyway (flagged)
+[load] 500 nodes + aliases (+ trigram name index) in 0.0 s
+[load] 1000 memories, 0 s elapsed (memories+FTS5 0 s, vectors+mentions 0 s)
+[load] 1000 memories in 0.1 s (11088 memories/s incl. FTS5, vector + code row, mentions; 100 memories per INSERT); memory rows+FTS5 0.0 s, vectors+mentions 0.0 s
+[load] 2000 edges in 0.0 s (58442/s)
+load: {"checkpoint_truncate_ms":5.028971,"counts(memories,mentions,edges,nodes,aliases,vectors)":[1000,1949,2000,500,735,1000],"db_bytes":3682304,"edges":2000,"edges_s":0.034221797,"memories":1000,"memories_per_s":11087.902529530882,"memories_s":0.090188383,"memory_rows_lexical_s":0.035973777,"nodes":500,"nodes_s":0.009231908,"page_size":4096,"total_s":0.183267517,"vectors_mentions_s":0.033463329,"wal_bytes_after":0,"wal_bytes_before_checkpoint":4227152}
+[load] 1-min load 1.84 >= 1.5; waiting before fleet
+[load] 1-min load 1.71 >= 1.5; waiting before fleet
+[load] still 1.60 after 15 s; measuring fleet anyway (flagged)
+[fleet] 256 stores of 1000 memories (3682304 B each): open p50 0.687 ms, p95 1.090 ms, p99 1.241 ms (n=256); first H1+FTS+vector fetch per store p50 0.594 ms, p95 0.714 ms, p99 0.792 ms (n=256)
+[fleet] RSS per open store: 258 KiB after open, 3258 KiB after one H1 + FTS + vector fetch; fds per store 3.0
+[fleet] RSS after closing all: 57688 KiB (start 9016 KiB)
+fleet: {"fds_per_store":3.0,"file_bytes":3682304,"first_queries":{"max_ms":0.886009,"mean_ms":0.6044648749999995,"n":256,"p50_ms":0.594399,"p95_ms":0.713683,"p99_ms":0.791641},"memories_per_store":1000,"open":{"max_ms":1.459162,"mean_ms":0.742255703125,"n":256,"p50_ms":0.6867960000000001,"p95_ms":1.089844,"p99_ms":1.240758},"rss_kib_after_close":57688,"rss_kib_per_store_after_queries":3258.125,"rss_kib_per_store_open":258.203125,"rss_kib_start":9016,"stores":256}

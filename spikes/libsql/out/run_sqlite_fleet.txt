@@ -1,0 +1,16 @@
+engine: "SQLite 3.54.1"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[load] 1-min load 1.69 >= 1.5; waiting before load
+[load] 1-min load 1.59 >= 1.5; waiting before load
+[load] still 1.50 after 15 s; measuring load anyway (flagged)
+[load] 500 nodes + aliases (+ trigram name index) in 0.0 s
+[load] 1000 memories, 0 s elapsed (memories+FTS5 0 s, vectors+mentions 0 s)
+[load] 1000 memories in 0.1 s (14644 memories/s incl. FTS5, vector + code row, mentions; 100 memories per INSERT); memory rows+FTS5 0.0 s, vectors+mentions 0.0 s
+[load] 2000 edges in 0.0 s (57599/s)
+load: {"checkpoint_truncate_ms":4.714479,"counts(memories,mentions,edges,nodes,aliases,vectors)":[1000,1949,2000,500,735,1000],"db_bytes":3682304,"edges":2000,"edges_s":0.03472268,"memories":1000,"memories_per_s":14644.213631135717,"memories_s":0.068286357,"memory_rows_lexical_s":0.024286884,"nodes":500,"nodes_s":0.010895615,"page_size":4096,"total_s":0.161574592,"vectors_mentions_s":0.024333403,"wal_bytes_after":0,"wal_bytes_before_checkpoint":4227152}
+[load] 1-min load 1.50 >= 1.5; waiting before fleet
+[fleet] 256 stores of 1000 memories (3682304 B each): open p50 0.681 ms, p95 1.141 ms, p99 1.514 ms (n=256); first H1+FTS+vector fetch per store p50 0.710 ms, p95 1.845 ms, p99 2.237 ms (n=256)
+[fleet] RSS per open store: 336 KiB after open, 3338 KiB after one H1 + FTS + vector fetch; fds per store 3.0
+[fleet] RSS after closing all: 78624 KiB (start 9448 KiB)
+fleet: {"fds_per_store":3.0,"file_bytes":3682304,"first_queries":{"max_ms":3.099905,"mean_ms":0.8519337226562498,"n":256,"p50_ms":0.710125,"p95_ms":1.8453320000000002,"p99_ms":2.2369920000000003},"memories_per_store":1000,"open":{"max_ms":2.7711110000000003,"mean_ms":0.7467606328125002,"n":256,"p50_ms":0.681204,"p95_ms":1.141155,"p99_ms":1.514167},"rss_kib_after_close":78624,"rss_kib_per_store_after_queries":3338.21875,"rss_kib_per_store_open":336.28125,"rss_kib_start":9448,"stores":256}
