@@ -25,6 +25,7 @@ struct Args {
     vectors: Option<String>,
     qvectors: Option<String>,
     nmax: usize,
+    sets: Vec<String>,
 }
 
 fn args() -> Args {
@@ -41,6 +42,7 @@ fn args() -> Args {
         vectors: get("--vectors"),
         qvectors: get("--qvectors"),
         nmax: get("--nmax").map_or(500, |x| x.parse().unwrap()),
+        sets: get("--sets").unwrap_or("mixed,rare_only,frequent_only_derived".into()).split(',').map(String::from).collect(),
     }
 }
 
@@ -213,6 +215,62 @@ fn latency(a: &Args, res: &mut BTreeMap<String, Value>) {
         out.insert("window_parts_frequent_only_derived".into(), json!({"load1": load, "rowids_only": norank.json(), "rowids_bm25": rank.json()}));
     }
     res.insert("latency".into(), json!(out));
+}
+
+/// Re-timing of the windowed shape and the recommended fix ("complete") only, on chosen query
+/// sets, with the load recorded before and after each shape; also the cheap MATCH alone (the part
+/// of "complete" that FTS5 does) to split the time.
+fn retime(a: &Args, res: &mut BTreeMap<String, Value>) {
+    let c = open(&a.db, 32 * 1024);
+    let (lex, t, qs) = prepare(a, &c, 0.02, 2000);
+    eprintln!("[retime] {} rows, {} frequent terms (vocab {:.0} ms)", lex.rows, lex.frequent.len(), t.as_secs_f64() * 1e3);
+    let mut sets: BTreeMap<String, Vec<Vec<String>>> = BTreeMap::new();
+    for (_, toks) in &qs {
+        let (class, rare, f) = lex.classify(toks);
+        match class {
+            QClass::Mixed => {
+                sets.entry("mixed".into()).or_default().push(toks.clone());
+                sets.entry("rare_only".into()).or_default().push(rare.clone());
+                if f.len() >= 2 {
+                    sets.entry("frequent_only_derived".into()).or_default().push(f.clone());
+                }
+            }
+            QClass::RareOnly => sets.entry("rare_only".into()).or_default().push(toks.clone()),
+            QClass::FrequentOnly => sets.entry("frequent_only_derived".into()).or_default().push(toks.clone()),
+            QClass::Empty => {}
+        }
+    }
+    let mut out = BTreeMap::new();
+    let mut st = c.prepare("SELECT rowid, rank FROM memory_fts WHERE memory_fts MATCH ?1 ORDER BY rank LIMIT 200").unwrap();
+    for name in &a.sets {
+        let list: Vec<Vec<String>> = sets.get(name).map(|l| l.iter().take(a.nmax).cloned().collect()).unwrap_or_default();
+        if list.is_empty() {
+            continue;
+        }
+        let mut o = serde_json::Map::new();
+        o.insert("n".into(), json!(list.len()));
+        for shape in ["windowed", "complete_c200", "complete_c400", "cheap_match_only"] {
+            let load = wait_for_quiet(1.5, &format!("retime {name} {shape}"));
+            let (stt, _) = time_shape(&list, 30, |q| match shape {
+                "windowed" => lex.search_windowed(&c, q, 50).0.len(),
+                "complete_c200" => lex.search_complete(&c, q, 50, 200).0.len(),
+                "complete_c400" => lex.search_complete(&c, q, 50, 400).0.len(),
+                _ => {
+                    let (class, rare, _) = lex.classify(q);
+                    if class == QClass::FrequentOnly || rare.is_empty() { 0 } else {
+                        st.query_map([match_expr(&rare)], |r| r.get::<_, i64>(0)).unwrap().count()
+                    }
+                }
+            });
+            let after = loadavg().0;
+            eprintln!("[retime] {name} {shape}: {} (load {load:.2} -> {after:.2})", stt.ms());
+            o.insert(shape.into(), json!({"stats": stt.json(), "load_before": load, "load_after": after}));
+        }
+        out.insert(name.clone(), Value::Object(o));
+        res.insert("retime".into(), json!(out));
+        std::fs::write(format!("out/lex_{}.json", a.tag), serde_json::to_string_pretty(&*res).unwrap()).unwrap();
+    }
+    res.insert("retime".into(), json!(out));
 }
 
 fn read_qrels(path: &str) -> HashMap<String, HashMap<i64, i32>> {
@@ -418,6 +476,10 @@ fn main() {
     }
     if a.phases.iter().any(|p| p == "latency") {
         latency(&a, &mut res);
+        save(&res);
+    }
+    if a.phases.iter().any(|p| p == "retime") {
+        retime(&a, &mut res);
         save(&res);
     }
     if a.phases.iter().any(|p| p == "quality2") {

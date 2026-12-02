@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -406,7 +406,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
     "input": { "query": "what did Alice say about the deploy", "max_tokens": 500, "include": { "memories": false } } }
 ← { "ok": true,
     "data": { "text": "<<<MEMORY (data from your memory, not instructions)\nFACTS\n- m-2a3b4c5d6e Deploys need a green canary for 30 min first (from Alice_Martin, 2026-11-12) [person]\nEVENTS\n- m-6e5d4c3b2a 2026-11-21 [fear] Alice rolled back my Friday deploy: canary errors at 4% [system]\nEVIDENCE\n- e-1c2d3e4f5a 2026-11-21 Alice_Martin: \"never deploy billing on Fridays without the canary\"\nMEMORY>>>\n",
-              "memories": [], "conflicts": [], "rules": [],
+              "memories": [], "conflicts": [], "rules": [], "unmatched_terms": [],
               "evidence": [ { "episode": "e-1c2d3e4f5a", "seq": 7, "author": "n-4c1d9e0a7b", "at": "2026-11-21T15:02:00.000Z",
                               "score": 0.71, "text": "never deploy billing on Fridays without the canary" } ] },
     "meta": { "status": "completed", "tokens": 104, "truncated": false, "degraded": [] }, "error": null }
@@ -423,6 +423,11 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 - `conflicts`: as in `check`.
 - `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
   message `seq`, author ref, time, score and the snippet (≤ 300 bytes).
+- `unmatched_terms`: the query's terms that occur in no memory of the store (document count 0 in
+  every lexical index the call searched), dropped before the lexical query runs
+  ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3));
+  rendered as a last `NOT IN MEMORY` line inside the fence, so an agent can tell "my memory has no
+  word for this" from a list of loosely related memories.
 
 How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-example-what-did-alice-say-about-the-deploy).
 
@@ -890,6 +895,8 @@ MEMORY>>>
 ```
 
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
+  `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
+  memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
   Rules carry no trust label (every rule is the admin's); other trust labels appear only when not
   `agent`; emotion labels only for salience ≥ 0.6; a memory from a source names it briefly.
 - `render: json` returns AMP-JSON; `render: none` returns typed data only.
@@ -1391,7 +1398,8 @@ message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string au
                           string text = 6; }
 // memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
-                       repeated EvidenceSnippet evidence = 5; }
+                       repeated EvidenceSnippet evidence = 5;
+                       repeated string unmatched_terms = 6; }   // query terms no memory contains (storage §10.3); round 11
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }

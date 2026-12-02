@@ -4,27 +4,34 @@ Status: results of 2026-12-02. Question: do the two answers storage §10.3 gave 
 (resident binary codes for vectors, AM-ADR-48; the frequent-term lexical shape, AM-ADR-47) hold on
 real text embedded with the default model? Folder `spikes/search-scale/` (standalone Cargo project).
 
+**Update, 2026-12-02 evening (follow-up run on the quiet machine).** The 1M scale set has since
+been embedded in full and every 1M vector figure below is now a measurement on the real 1M vectors;
+numbers that changed are marked **†**, and the extrapolations they replace are kept in §5.5. The
+1M lexical re-time with 300 questions moved the mixed-question p95 from 55 to **65 ms †** (§6.2).
+The vector recommendation holds; the lexical re-budget becomes ≤ 70 ms instead of ≤ 60 ms.
+
 **Verdict: neither holds as designed; both have a measured fix, and lexical search at 1M also needs
 an owner re-budget for real (mixed) questions.**
 
 | Key result (p50 / p95 where timed) | Measured | Gate / budget |
 | --- | --- | --- |
-| Binary codes as designed (sign, k' = 8k), recall@50 vs exact | **0.876** at 100k, 0.865 at 180k, **≈ 0.83 at 1M (estimate)** | ≥ 0.95 at 100k and 1M: **fail** |
-| Same, its latency at 1M (POPCNT dispatched; S-3 used software popcount: 28 ms scan) | 12.4 / 15.3 ms | ≤ 40 ms: pass |
-| **Recommended: centred codes, k' = 32k** (same 57 B per memory) | recall **0.989** at 100k, **0.986** at 180k, ≈ 0.98 at 1M (est.); **4.4 / 5.4 ms** at 100k, **17.3 / 22.3 ms** at 1M | pass / pass (1M recall to be confirmed by the P2 bench) |
+| Binary codes as designed (sign, k' = 8k), recall@50 vs exact | **0.876** at 100k, **0.848 at 1M †** (NQ questions 0.855 / 0.825 †) | ≥ 0.95 at 100k and 1M: **fail** |
+| Same, its latency at 1M (POPCNT dispatched; S-3 used software popcount: 28 ms scan) | 13.5 / 17.1 ms † (real vectors) | ≤ 40 ms: pass |
+| **Recommended: centred codes, k' = 32k** (same 57 B per memory) | recall **0.989** at 100k, **0.977 at 1M †** (NQ questions 0.985 / **0.969 †**); **4.4 / 5.4 ms** at 100k, **18.6 / 22.7 ms at 1M †** (real vectors) | pass / pass |
 | Frequent-term shape as designed, NDCG@10 vs unwindowed (BEIR NQ, 100k passages) | **-8.64 points** (0.441 vs 0.528) | within 1 point: **fail** |
-| Frequent-only H16 at 1M, as designed | 30.5 / **54.0 ms** (`bm25()` counts every match per phrase) | ≤ 25 ms: **fail** |
-| Real questions (mixed) H16 at 1M, as designed / unwindowed | 27.2 / **48.5 ms** / 1,286 / 1,695 ms | ≤ 25 ms: **fail** |
-| **Proposed lexical fix "complete"** (frequent terms dropped from the MATCH, added back to the candidates' score in the core) | **-0.35 points** NDCG@10; ≤ 6.7 ms p95 at 100k; at 1M frequent-only 6.9 ms, **mixed 55.2 ms** | quality pass; 1M mixed needs a re-budget to ≤ 60 ms (or a pruning engine) |
+| Frequent-only H16 at 1M, as designed | 30.5 / **54.0 ms** (re-time †: 29.2 / 51.8 ms; `bm25()` counts every match per phrase) | ≤ 25 ms: **fail** |
+| Real questions (mixed) H16 at 1M, as designed / unwindowed | **35.7 / 67.7 ms †** (300 questions) / 1,286 / 1,695 ms | ≤ 25 ms: **fail** |
+| **Proposed lexical fix "complete"** (frequent terms dropped from the MATCH, added back to the candidates' score in the core) | **-0.35 points** NDCG@10; ≤ 6.7 ms p95 at 100k; at 1M frequent-only 4.4 / 6.3 ms †, **mixed 32.4 / 65.7 ms †** | quality pass; 1M mixed needs a re-budget to ≤ 70 ms † (or a pruning engine) |
 | Hybrid (RRF) vs lexical-only, Recall@10 on NQ | +15.7 points (0.740 → 0.897); +20.8 on the paraphrase-like subset | expectation ≥ +10: holds |
 
 Why the vector design fails: granite's embeddings are strongly anisotropic (mean vector norm 0.83,
 91 of 384 sign bits ≥ 70 % one value), so raw sign codes waste capacity; centring on a per-model mean
-fixes most of it at no memory cost, and 32 candidates per result cover the rest within 22 ms at 1M.
+fixes most of it at no memory cost, and 32 candidates per result cover the rest within 23 ms at 1M.
 Why the lexical design fails: on real text the terms it drops still carry ranking signal (quality),
 and FTS5 pays per match both for the remaining mid-frequency terms and for `bm25()`'s IDF count
-(latency). **Caveat up front: the shared machine did not let the 1M scale set finish embedding; 1M
-recall is extrapolated from 100k and 180k measurements (§2.1, §11).** Spec changes: §10 of this report.
+(latency). The first run could only extrapolate 1M recall (the shared machine did not let the
+embedding finish); the follow-up run measured it, and the extrapolation was within ±0.02 for every
+variant (§5.5). Spec changes: §10 of this report.
 
 ## 1. Method and environment
 
@@ -60,7 +67,7 @@ Downloads are checked by sha256 (`out/sources_sha256.txt`). Query sets used:
 - **Lexical quality** (quality set): all 3,452 NQ test questions with their judgements; classes are
   computed against the quality store (29 questions are frequent-only there, 3,423 mixed).
 
-### 2.1 Embedding time, and why recall stops at 180k
+### 2.1 Embedding time (first run stopped at 180k; the follow-up run completed 1M)
 
 Measured before committing: onnxruntime f32 on this VM gave 161 sentences/s with one process of 4
 threads and 59 sentences/s with one process of 1 thread (batches of 2,048 padded tokens), so four
@@ -79,6 +86,15 @@ lexical numbers are complete (they need no embeddings). The embedding resumes wh
 `shards data/wiki/corpus_rest.jsonl text data/wiki/crest.f32` step of `embed_all.sh` and its final
 merge takes ~65 min on a quiet machine), after which `vec --corpus data/wiki/c1m.f32 --phases
 recall` gives the measured 1M recall.
+
+**Follow-up run †.** Once the other spikes had finished, `resume_1m.sh` resumed the four shards on
+the quiet machine (18:05-19:02): 820,000 rows in 56 min, ~61 sentences/s and ~1,470 tokens/s per
+1-thread process, which confirms the quiet-machine estimate. `after_1m.sh` then measured recall,
+H17 latency and the lexical re-time on the real 1M vectors. Its first attempt was killed by the
+kernel at 10.6 GB RSS while another job's embedders started beside it; the cause was in this
+spike's ground-truth code (`exact_topk` collected its 100 results in place, which kept each query's
+1M-entry scratch buffer, 8 MB, alive: 1,000 queries × 8 MB), plus a second full-size copy when
+loading the vectors. Both were fixed (`src/lib.rs`); the rerun peaked at 2.3 GB.
 
 ## 3. Vector path (H17): method
 
@@ -140,37 +156,35 @@ stems come from FTS5's own tokenizer through a temp FTS5 table, outside the time
 Mean recall@50 over 1,000 queries (5th percentile across queries in brackets). "held-out" = held-out
 scale-set sentences; "NQ" = NQ questions against the same store; the last column is the NQ
 passage store with NQ questions. k' = candidates before the exact rerank (400 = 8k, the design).
-**The 1M column is an estimate, not a measurement**: the scale-set embedding did not finish
-within the time-box (§2.1), so recall was measured at 100k and 180k (the 100k store plus the first
-80,000 other rows) and extrapolated log-linearly in the store size from those two points (the
-decline per decade of size is in `out/vec_wiki_180k.json` vs `out/vec_wiki_100k.json`).
+**The 1M columns † are measured** on the real 1M vectors against an exact brute-force top-100 (the
+first run only had the 100k and 180k points and extrapolated; §5.5 compares).
 
-| Variant | k' | 100k held-out | 100k NQ | 180k held-out | 180k NQ | 1M estimate held-out / NQ | NQ passages 100k |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `sign` (design) | 100 (2k) | 0.623 (0.38) | 0.603 (0.36) | 0.617 (0.36) | 0.599 (0.34) | 0.60 / 0.59 | 0.706 |
-| `sign` (design) | 200 (4k) | 0.768 (0.52) | 0.745 (0.50) | 0.758 (0.52) | 0.738 (0.48) | 0.73 / 0.72 | 0.828 |
-| **`sign` (design)** | 400 (8k) | 0.876 (0.68) | 0.855 (0.64) | 0.865 (0.64) | 0.846 (0.60) | 0.83 / 0.82 | 0.909 |
-| `sign` | 800 (16k) | 0.942 (0.80) | 0.928 (0.78) | 0.934 (0.78) | 0.920 (0.74) | 0.91 / 0.89 | 0.958 |
-| `sign` | 1600 (32k) | 0.977 (0.90) | 0.971 (0.88) | 0.972 (0.88) | 0.963 (0.86) | 0.96 / 0.94 | 0.984 |
-| `sign` | 3200 (64k) | 0.993 (0.96) | 0.990 (0.94) | 0.991 (0.94) | 0.986 (0.94) | 0.98 / 0.98 | 0.995 |
-| `centred` | 400 (8k) | 0.916 (0.76) | 0.897 (0.72) | 0.907 (0.74) | 0.891 (0.70) | 0.88 / 0.87 | 0.937 |
-| `centred` | 800 (16k) | 0.967 (0.88) | 0.956 (0.84) | 0.960 (0.84) | 0.950 (0.82) | 0.94 / 0.93 | 0.975 |
-| **`centred`** | 1600 (32k) | 0.989 (0.94) | 0.985 (0.92) | 0.986 (0.92) | 0.981 (0.92) | 0.98 / 0.97 | 0.992 |
-| **`centred`** | 3200 (64k) | 0.997 (0.98) | 0.996 (0.98) | 0.996 (0.98) | 0.994 (0.96) | 0.99 / 0.99 | 0.998 |
-| `centred_xmean` (mean of the NQ passages) | 800 (16k) | 0.968 (0.86) | 0.956 (0.84) | 0.961 (0.86) | 0.950 (0.82) | 0.94 / 0.93 | - |
-| `centred_xmean` | 1600 (32k) | 0.990 (0.94) | 0.984 (0.92) | 0.987 (0.94) | 0.980 (0.92) | 0.98 / 0.97 | - |
-| `adc1` (full scan) | 400 (8k) | 0.917 (0.78) | 0.906 (0.76) | 0.904 (0.74) | 0.895 (0.72) | 0.87 / 0.87 | 0.947 |
-| `adc1` (full scan) | 800 (16k) | 0.972 (0.90) | 0.964 (0.88) | 0.961 (0.86) | 0.956 (0.84) | 0.93 / 0.93 | 0.981 |
-| `cent4000+adc1` | 400 (8k) | 0.926 (0.80) | 0.917 (0.78) | 0.916 (0.78) | 0.909 (0.76) | 0.89 / 0.89 | 0.952 |
-| `2bit` (full scan) | 200 (4k) | 0.974 (0.90) | 0.969 (0.90) | 0.968 (0.90) | 0.965 (0.88) | 0.95 / 0.95 | 0.985 |
-| `2bit` (full scan) | 400 (8k) | 0.996 (0.98) | 0.995 (0.96) | 0.994 (0.96) | 0.993 (0.96) | 0.99 / 0.99 | 0.998 |
-| `cent2000+2bit` | 200 (4k) | 0.973 (0.90) | 0.967 (0.88) | 0.967 (0.88) | 0.963 (0.86) | 0.95 / 0.95 | 0.984 |
-| `cent2000+2bit` | 400 (8k) | 0.991 (0.96) | 0.987 (0.94) | 0.988 (0.94) | 0.984 (0.92) | 0.98 / 0.98 | 0.994 |
-| `cent4000+2bit` | 400 (8k) | 0.996 (0.98) | 0.994 (0.96) | 0.994 (0.96) | 0.991 (0.96) | 0.99 / 0.98 | 0.997 |
-| `cent1000+int8` | 100 (2k) | 0.977 (0.90) | 0.968 (0.88) | 0.971 (0.88) | 0.962 (0.86) | 0.96 / 0.95 | 0.983 |
-| `cent2000+int8` | 100 (2k) | 0.993 (0.96) | 0.989 (0.94) | 0.990 (0.94) | 0.987 (0.94) | 0.98 / 0.98 | 0.995 |
-| `cent4000+int8` | 100 (2k) | 0.998 (0.98) | 0.997 (0.98) | 0.998 (0.98) | 0.996 (0.98) | 1.00 / 0.99 | 0.999 |
-| `int8full` (int8 order, no f32 rerank) | 50 (1k) | 0.956 (0.92) | 0.957 (0.92) | 0.955 (0.92) | 0.956 (0.92) | 0.95 / 0.95 | 0.965 |
+| Variant | k' | 100k held-out | 100k NQ | 180k held-out | 180k NQ | **1M held-out** † | **1M NQ** † | NQ passages 100k |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `sign` (design) | 100 (2k) | 0.623 (0.38) | 0.603 (0.36) | 0.617 (0.36) | 0.599 (0.34) | **0.612 (0.32)** | **0.590 (0.30)** | 0.706 |
+| `sign` (design) | 200 (4k) | 0.768 (0.52) | 0.745 (0.50) | 0.758 (0.52) | 0.738 (0.48) | **0.745 (0.46)** | **0.721 (0.42)** | 0.828 |
+| **`sign` (design)** | 400 (8k) | 0.876 (0.68) | 0.855 (0.64) | 0.865 (0.64) | 0.846 (0.60) | **0.848 (0.60)** | **0.825 (0.56)** | 0.909 |
+| `sign` | 800 (16k) | 0.942 (0.80) | 0.928 (0.78) | 0.934 (0.78) | 0.920 (0.74) | **0.916 (0.70)** | **0.899 (0.68)** | 0.958 |
+| `sign` | 1600 (32k) | 0.977 (0.90) | 0.971 (0.88) | 0.972 (0.88) | 0.963 (0.86) | **0.958 (0.82)** | **0.946 (0.78)** | 0.984 |
+| `sign` | 3200 (64k) | 0.993 (0.96) | 0.990 (0.94) | 0.991 (0.94) | 0.986 (0.94) | **0.982 (0.90)** | **0.974 (0.88)** | 0.995 |
+| `centred` | 400 (8k) | 0.916 (0.76) | 0.897 (0.72) | 0.907 (0.74) | 0.891 (0.70) | **0.892 (0.66)** | **0.873 (0.64)** | 0.937 |
+| `centred` | 800 (16k) | 0.967 (0.88) | 0.956 (0.84) | 0.960 (0.84) | 0.950 (0.82) | **0.948 (0.78)** | **0.934 (0.76)** | 0.975 |
+| **`centred`** | 1600 (32k) | 0.989 (0.94) | 0.985 (0.92) | 0.986 (0.92) | 0.981 (0.92) | **0.977 (0.88)** | **0.969 (0.86)** | 0.992 |
+| **`centred`** | 3200 (64k) | 0.997 (0.98) | 0.996 (0.98) | 0.996 (0.98) | 0.994 (0.96) | **0.991 (0.94)** | **0.988 (0.94)** | 0.998 |
+| `centred_xmean` (mean of the NQ passages) | 800 (16k) | 0.968 (0.86) | 0.956 (0.84) | 0.961 (0.86) | 0.950 (0.82) | **0.948 (0.80)** | **0.935 (0.76)** | - |
+| `centred_xmean` | 1600 (32k) | 0.990 (0.94) | 0.984 (0.92) | 0.987 (0.94) | 0.980 (0.92) | **0.978 (0.88)** | **0.970 (0.86)** | - |
+| `adc1` (full scan) | 400 (8k) | 0.917 (0.78) | 0.906 (0.76) | 0.904 (0.74) | 0.895 (0.72) | **0.861 (0.64)** | **0.855 (0.64)** | 0.947 |
+| `adc1` (full scan) | 800 (16k) | 0.972 (0.90) | 0.964 (0.88) | 0.961 (0.86) | 0.956 (0.84) | **0.932 (0.78)** | **0.927 (0.76)** | 0.981 |
+| `cent4000+adc1` | 400 (8k) | 0.926 (0.80) | 0.917 (0.78) | 0.916 (0.78) | 0.909 (0.76) | **0.884 (0.70)** | **0.879 (0.70)** | 0.952 |
+| `2bit` (full scan) | 200 (4k) | 0.974 (0.90) | 0.969 (0.90) | 0.968 (0.90) | 0.965 (0.88) | **0.950 (0.84)** | **0.949 (0.84)** | 0.985 |
+| `2bit` (full scan) | 400 (8k) | 0.996 (0.98) | 0.995 (0.96) | 0.994 (0.96) | 0.993 (0.96) | **0.987 (0.94)** | **0.987 (0.94)** | 0.998 |
+| `cent2000+2bit` | 200 (4k) | 0.973 (0.90) | 0.967 (0.88) | 0.967 (0.88) | 0.963 (0.86) | **0.950 (0.84)** | **0.946 (0.82)** | 0.984 |
+| `cent2000+2bit` | 400 (8k) | 0.991 (0.96) | 0.987 (0.94) | 0.988 (0.94) | 0.984 (0.92) | **0.978 (0.90)** | **0.973 (0.88)** | 0.994 |
+| `cent4000+2bit` | 400 (8k) | 0.996 (0.98) | 0.994 (0.96) | 0.994 (0.96) | 0.991 (0.96) | **0.986 (0.92)** | **0.984 (0.92)** | 0.997 |
+| `cent1000+int8` | 100 (2k) | 0.977 (0.90) | 0.968 (0.88) | 0.971 (0.88) | 0.962 (0.86) | **0.960 (0.82)** | **0.949 (0.80)** | 0.983 |
+| `cent2000+int8` | 100 (2k) | 0.993 (0.96) | 0.989 (0.94) | 0.990 (0.94) | 0.987 (0.94) | **0.982 (0.90)** | **0.977 (0.88)** | 0.995 |
+| `cent4000+int8` | 100 (2k) | 0.998 (0.98) | 0.997 (0.98) | 0.998 (0.98) | 0.996 (0.98) | **0.994 (0.96)** | **0.991 (0.94)** | 0.999 |
+| `int8full` (int8 order, no f32 rerank) | 50 (1k) | 0.956 (0.92) | 0.957 (0.92) | 0.955 (0.92) | 0.956 (0.92) | **0.952 (0.90)** | **0.953 (0.90)** | 0.965 |
 
 On the NQ quality set (100,000 real passages, 1,000 NQ questions) the same picture: `sign` k' = 400
 0.909, 800 0.958, 1,600 0.984; `centred` 400 0.937, 800 0.975, 1,600 0.992; `2bit` 200 0.985;
@@ -179,14 +193,16 @@ On the NQ quality set (100,000 real passages, 1,000 NQ questions) the same pictu
 Reading it:
 
 1. **The design fails on real embeddings already at 100k** (0.876, against 1.0 on S-3's synthetic
-   vectors). The cause is visible in the vectors: granite's embeddings are strongly anisotropic.
+   vectors), and more at 1M (0.848 †; 0.825 † for questions). The cause is visible in the vectors: granite's embeddings are strongly anisotropic.
    The mean embedding has norm 0.83, the mean pairwise cosine of two unrelated sentences is 0.70,
    one dimension has mean 0.69, and **91 of the 384 sign bits are set in more than 70 % or fewer
    than 30 % of memories** (some in all or none). Those bits carry little or no information, so
    the 384-bit sign code behaves like a much shorter code.
 2. **Centring fixes most of it for free**: the sign of `v − mean` balances every bit (47-55 % set)
-   and moves recall at k' = 400 from 0.876 to 0.916 and at k' = 800 from 0.942 to 0.967, at the same
-   48 bytes and the same scan. The mean is a property of the model, not of the store: the mean of
+   and moves recall at k' = 400 from 0.876 to 0.916 and at k' = 800 from 0.942 to 0.967 (1M †: 0.848
+   → 0.892 and 0.916 → 0.948), at the same 48 bytes and the same scan. At 1M plain sign codes need
+   k' = 3,200 to pass for both query sets (k' = 1,600: 0.958 / **0.946 †**); centred codes pass at
+   k' = 1,600 (0.977 / 0.969 †). The mean is a property of the model, not of the store: the mean of
    the NQ passages (cosine 0.997 with the sentence mean) gives the same recall (`centred_xmean`),
    so it can be a constant of the embedding space, computed once from a reference corpus.
 3. Asymmetric scoring of the same 1-bit codes (`adc1`) adds almost nothing over centred Hamming
@@ -195,7 +211,7 @@ Reading it:
    (0.974-0.996), and `centred` Hamming top 2,000-4,000 reordered by int8 before the exact rerank of
    100 (0.993-0.998). They cost memory: 105 bytes per memory for 2-bit codes alone (153 with the
    1-bit codes in front as the first stage) and 441 for the int8 stage, instead of 57.
-5. The shortfall is in the tail of the 50: recall@10 of the design is 0.97 at 100k, and on the
+5. The shortfall is in the tail of the 50: recall@10 of the design is 0.97 at 100k (0.959 at 1M †), and on the
    NQ judgements its NDCG@10 equals exact search (§7). The gate is about the 50, which feed fusion.
 
 ### 5.2 Latency (single thread, p50 / p95 ms)
@@ -226,6 +242,20 @@ Reading it:
 | centred top 8000 → int8 | 200 | **14.7 / 17.7** | 10.1 / 12.6 | (incl.) | 3.4 / 4.1 | 1.2 / 1.4 |
 | centred top 8000 → int8 | 400 | **15.7 / 18.9** | 10.1 / 12.7 | (incl.) | 3.4 / 4.1 | 2.1 / 2.5 |
 
+**On the real 1M vectors †** (`latency2` phase, same protocol, 500 queries after 100 warm-up; load
+1.28 at the start, 1.11 at the end), p50 / p95 ms:
+
+| Shape | k' | **Total** | Scan | Select | PK rerank in SQLite | Recall@50 held-out / NQ |
+| --- | --- | --- | --- | --- | --- | --- |
+| sign (design) | 400 | **13.5 / 17.1** | 8.9 / 11.0 | 2.1 / 3.5 | 2.3 / 3.3 | 0.848 / 0.825 |
+| centred | 400 | **13.8 / 16.7** | 9.2 / 10.9 | 2.4 / 3.4 | 2.2 / 2.8 | 0.892 / 0.873 |
+| centred | 800 | **14.3 / 18.5** | 8.4 / 10.9 | 2.3 / 3.3 | 3.6 / 4.7 | 0.948 / 0.934 |
+| **centred (recommended)** | **1,600** | **18.6 / 22.7** | 8.9 / 11.0 | 2.7 / 3.6 | 6.9 / 8.5 | **0.977 / 0.969** |
+| centred | 3,200 | **22.4 / 28.1** | 8.2 / 10.6 | 2.7 / 3.6 | 11.4 / 14.3 | 0.991 / 0.988 |
+
+The real-vector timings match the tiled ones within 1.3 ms at p50 and 1.8 ms at p95, as expected:
+the scan and the rerank do not depend on the values.
+
 - **The POPCNT instruction matters more than anything else in the scan**: the same 1M scan takes
   27.9 / 30.8 ms with the default target's software popcount (S-3's 27.8 ms) and 8.5 / 10.2 ms
   with POPCNT through runtime dispatch. A shipped binary must dispatch (or target x86-64-v2); Apple
@@ -250,13 +280,18 @@ Per memory with a vector, resident in the core (the design target is ~57 B, 57 M
 
 | Option | Resident bytes | Per 1M memories | vs the design | What is stored in SQLite | Building the resident index on open (1M) |
 | --- | --- | --- | --- | --- | --- |
-| Design: sign codes | 57 | 57 MB | — | `code` (48 B) | **0.92 s** measured (sequential `SELECT rid, code`, warm cache; `memory_vectors` at 1M is 2.07 GB, written in 16 s) |
+| Design: sign codes | 57 | 57 MB | — | `code` (48 B) | **0.92 s** warm (sequential `SELECT rid, code`; `memory_vectors` at 1M is 2.07 GB, written in 16 s); **4.6-12.7 s cold †** (real 1M store, page cache not warm) |
 | (a) more candidates | 57 | 57 MB | ±0 | unchanged | unchanged |
 | (c) centred codes | 57 (+1.5 KB per space: the mean) | 57 MB | ±0 | `code` = sign(v − mean); the mean in `embedding_spaces` | unchanged (0.92 s); recomputing codes from the f32 vectors: 2.1 s per 1M in Rust |
 | (c) centred Hamming + 2-bit second stage | 57 + 96 = 153 | 153 MB | +96 B (2.7×) | + a 96 B `code2` column, thresholds and level means per space | ~1.5 s (est. from bytes read); computing 2-bit codes: 2.8 s per 1M |
 | (c) 2-bit full scan | 105 | 105 MB | +48 B | `code2` | as above; too slow to scan (§5.2) |
 | (b) centred Hamming + int8 second stage | 57 + 384 = 441 | 441 MB | +384 B (7.7×) | + a 384 B `code8` column, scales per space | ~4 s (est.); computing int8: 1.8 s per 1M |
 | (d) HNSW (`hnsw_rs`, f32, M = 16) | ≈ 4,400 (RSS +421 MiB for 100k) | ≈ 4.4 GB (est.) | +4.3 KB (≈ 77×) | nothing new (built from `vec`), or its own dump files | 99 s for 100k on 4 threads; ≈ 20-30 min for 1M (est.), unless persisted |
+
+**Cold open †.** Building the resident index reads the whole `memory_vectors` table, not 48 MB: the
+48-byte codes share rows (and pages) with the 1.5 KB f32 vectors, so a cold open reads ~2 GB at 1M.
+Measured 4.6 s and 12.7 s on the real 1M store when its pages were not cached (0.92 s warm). This
+affects the "built on open, lazily, ~1 s at 1M" text of storage §10.3 (§10).
 
 ### 5.4 HNSW (option d)
 
@@ -277,6 +312,39 @@ per-node overhead). HNSW reaches the recall gate at 100k with low latency, but a
 and take tens of minutes to build on open; a persisted graph would need its own durability and
 maintenance path. The 1M build was not attempted in the time-box. Not recommended while the
 centred code index meets the gate.
+
+### 5.5 Superseded estimates (first run)
+
+The first run extrapolated 1M recall log-linearly in the store size from 100k and 180k (the 180k
+set was the 100k store plus the first 80,000 other rows). The real 1M measurement replaces them;
+the estimates were within ±0.02 everywhere, slightly pessimistic for the sign codes:
+
+| Variant | k' | Estimated 1M held-out / NQ (log-linear from 100k and 180k) | Measured 1M held-out / NQ | Error of the estimate (held-out) |
+| --- | --- | --- | --- | --- |
+| `sign` (design) | 100 | 0.60 / 0.59 | 0.612 / 0.590 | +0.015 |
+| `sign` (design) | 200 | 0.73 / 0.72 | 0.745 / 0.721 | +0.018 |
+| **`sign` (design)** | 400 | 0.83 / 0.82 | 0.848 / 0.825 | +0.016 |
+| `sign` | 800 | 0.91 / 0.89 | 0.916 / 0.899 | +0.008 |
+| `sign` | 1600 | 0.96 / 0.94 | 0.958 / 0.946 | +0.000 |
+| `sign` | 3200 | 0.98 / 0.98 | 0.982 / 0.974 | -0.002 |
+| `centred` | 400 | 0.88 / 0.87 | 0.892 / 0.873 | +0.010 |
+| `centred` | 800 | 0.94 / 0.93 | 0.948 / 0.934 | +0.008 |
+| **`centred`** | 1600 | 0.98 / 0.97 | 0.977 / 0.969 | +0.001 |
+| **`centred`** | 3200 | 0.99 / 0.99 | 0.991 / 0.988 | -0.002 |
+| `centred_xmean` (mean of the NQ passages) | 800 | 0.94 / 0.93 | 0.948 / 0.935 | +0.006 |
+| `centred_xmean` | 1600 | 0.98 / 0.97 | 0.978 / 0.970 | -0.001 |
+| `adc1` (full scan) | 400 | 0.87 / 0.87 | 0.861 / 0.855 | -0.004 |
+| `adc1` (full scan) | 800 | 0.93 / 0.93 | 0.932 / 0.927 | +0.002 |
+| `cent4000+adc1` | 400 | 0.89 / 0.89 | 0.884 / 0.879 | -0.004 |
+| `2bit` (full scan) | 200 | 0.95 / 0.95 | 0.950 / 0.949 | -0.000 |
+| `2bit` (full scan) | 400 | 0.99 / 0.99 | 0.987 / 0.987 | -0.003 |
+| `cent2000+2bit` | 200 | 0.95 / 0.95 | 0.950 / 0.946 | -0.001 |
+| `cent2000+2bit` | 400 | 0.98 / 0.98 | 0.978 / 0.973 | -0.001 |
+| `cent4000+2bit` | 400 | 0.99 / 0.98 | 0.986 / 0.984 | -0.004 |
+| `cent1000+int8` | 100 | 0.96 / 0.95 | 0.960 / 0.949 | +0.004 |
+| `cent2000+int8` | 100 | 0.98 / 0.98 | 0.982 / 0.977 | -0.001 |
+| `cent4000+int8` | 100 | 1.00 / 0.99 | 0.994 / 0.991 | -0.002 |
+| `int8full` (int8 order, no f32 rerank) | 50 | 0.95 / 0.95 | 0.952 / 0.953 | -0.001 |
 
 ## 6. Lexical results
 
@@ -324,6 +392,21 @@ The frequent-only window alone (`ORDER BY rowid DESC LIMIT 2000`): rowids only 0
 
 The frequent-only window alone (`ORDER BY rowid DESC LIMIT 2000`): rowids only 0.58 / 0.88 ms; with `rank` (bm25) 26.28 / 47.56 ms.
 
+**Re-time at 1M on the quiet machine †** (`--phases retime`, the first 300 questions of each set
+instead of 60; load 1.02-1.10 throughout; `out/lex_wiki_1m_quiet.json`), p50 / p95 ms:
+
+| Query set (n = 300) | Windowed (design) | **Complete, 200 candidates** | Complete, 400 | The cheap `MATCH` alone (FTS5 top 200 of the rare terms) |
+| --- | --- | --- | --- | --- |
+| Mixed (real questions) | 35.7 / 67.7 | **32.4 / 65.7** | 33.5 / 75.6 | 27.9 / 58.1 |
+| Rare-only | 33.7 / 68.5 | 33.3 / 68.8 | 29.6 / 58.8 | 28.9 / 60.2 |
+| Frequent-only (derived) | 29.2 / 51.8 | **4.4 / 6.3** | 4.4 / 7.4 | — |
+
+The **55 ms p95 of the first run is not confirmed: with 300 questions the mixed-question p95 is
+~65 ms †** (two more runs right after: 64.9 ms with 300 questions; 47-64 ms across shapes with the
+same 60 questions as before, so 60 questions were too few for a stable p95). The time is FTS5's
+BM25 over the rare terms' matches: the cheap `MATCH` alone is 58-65 ms p95, and the completion
+adds a few milliseconds. The frequent-only result (4.4 / 6.3 ms) is confirmed.
+
 Reading it:
 
 1. **Real questions are expensive for the old shape at any size**: the function words of a question
@@ -336,7 +419,7 @@ Reading it:
    phrase's IDF by counting all of its matches (`xQueryPhrase` in `fts5_aux.c`): the window
    returns its 2,000 rowids in 0.6 / 0.9 ms, and `rank` adds 26 / 47 ms. Ranking the window in the
    core instead (rowids only, cached document counts) takes 1.7 / 2.5 ms, and "complete" 4.6 / 6.9 ms.
-   **Mixed questions: 27.2 / 48.5 ms** even after the frequent terms are dropped: the remaining
+   **Mixed questions: 27.2 / 48.5 ms (35.7 / 67.7 ms † with 300 questions)** even after the frequent terms are dropped: the remaining
    "rare" terms each match up to 2 % of the store (20,000 rows), a question has 3-5 of them, and
    BM25 scores every match (median 21k rows). That is the class real traffic is made of.
 4. Only a much lower threshold brings mixed questions under 25 ms at 1M (0.5 %: 8.8 / 16.7 ms;
@@ -344,7 +427,7 @@ Reading it:
    (§6.3: -7.0 points at 0.5 %, -2.4 at 1 %), because more questions become frequent-only and fall
    to the window. FTS5 has no top-k pruning (WAND / block-max), so with BM25 over OR-ed terms the
    work is the posting-list length of the terms that remain; at 1M a question with several mid-
-   frequency terms costs 25-55 ms whatever the shape, unless it gives up quality.
+   frequency terms costs 25-65 ms † whatever the shape, unless it gives up quality.
 
 ### 6.3 Quality on the quality set (NQ subset, 100k passages)
 
@@ -425,13 +508,14 @@ corpus; and the binary path's recall@50 shortfall (§5.1) does not show at the t
 | Gate (evaluation §4 S3, storage §10.1/§10.3) | Result | Verdict |
 | --- | --- | --- |
 | Binary-code recall@50 ≥ 0.95 of exact, **100k**, as designed (sign codes, k' = 8k = 400) | 0.876 (held-out sentences), 0.855 (NQ questions), 0.909 (NQ passages) | **Fail** |
-| Binary-code recall@50 ≥ 0.95 of exact, **1M**, as designed | Not measured at 1M (embedding did not finish, §2.1); 0.865 / 0.846 measured at 180k, **≈ 0.83 / 0.82 estimated at 1M** | **Fail** (already failing at 100k and 180k, and falling) |
-| H17 p95 at 1M ≤ 40 ms | Hamming-first shapes 15.3 ms (k' = 400) to 29.0 ms (k' = 3,200, 64k), POPCNT dispatched; full 1-bit / 2-bit ADC scans 53 / 122 ms | **Pass** for every Hamming-first shape |
-| Frequent-only H16 p95 ≤ 25 ms at 1M, windowed shape as designed | 30.5 / **54.0 ms** (p50 / p95; FTS5's `bm25()` counts every match of each phrase to get its IDF, so the window does not bound the work) | **Fail** |
-| H16 p95 at 1M for real (mixed) questions, windowed shape | 27.2 / **48.5 ms** (rare-only part alone 26.2 / 45.6 ms) | **Fail** |
+| Binary-code recall@50 ≥ 0.95 of exact, **1M**, as designed | **0.848 / 0.825 †** (held-out / NQ questions; measured on the real 1M vectors) | **Fail** |
+| Recommended (centred codes, k' = 1,600), 100k / 1M | 0.989 / **0.977 †** (NQ questions 0.985 / **0.969 †**) | **Pass** |
+| H17 p95 at 1M ≤ 40 ms | Real vectors †: 17.1 ms (design), **22.7 ms (centred, k' = 1,600)**, 28.1 ms (k' = 3,200); tiled: 15.3-29.0 ms; full 1-bit / 2-bit ADC scans 53 / 122 ms | **Pass** for every Hamming-first shape |
+| Frequent-only H16 p95 ≤ 25 ms at 1M, windowed shape as designed | 30.5 / **54.0 ms** (re-time †: 29.2 / 51.8 ms; p50 / p95; FTS5's `bm25()` counts every match of each phrase to get its IDF, so the window does not bound the work) | **Fail** |
+| H16 p95 at 1M for real (mixed) questions, windowed shape | **35.7 / 67.7 ms †** (n = 300; first run 27.2 / 48.5 ms with n = 60) | **Fail** |
 | Frequent-term shape within 1 point NDCG@10 of the unwindowed shape (quality set) | -8.64 points (0.441 vs 0.528) | **Fail** |
 | The proposed lexical fix ("complete"): NDCG@10 | -0.35 points (200 candidates), -0.19 (400) | Pass |
-| The proposed lexical fix: p95 at 100k / 1M | 100k: ≤ 6.7 ms for every class. 1M: frequent-only 6.9 ms; mixed **55.2 ms**, rare-only 53.2 ms | Pass at 100k; **fail at 1M for mixed questions** (re-budget, §9) |
+| The proposed lexical fix: p95 at 100k / 1M | 100k: ≤ 6.7 ms for every class. 1M †: frequent-only 6.3 ms; mixed **65.7 ms**, rare-only 68.8 ms (n = 300) | Pass at 100k; **fail at 1M for mixed questions** (re-budget, §9) |
 | Hybrid ≥ lexical-only + 10 points Recall@10 (not a gate here) | +15.7 overall, +20.8 on the low-overlap subset | Holds |
 
 ## 9. Recommendations
@@ -441,21 +525,22 @@ corpus; and the binary path's recall@50 shortfall (§5.1) does not show at the t
 **Recommended: keep the resident 1-bit code index and the PK rerank, but (1) centre the codes on a
 per-space mean vector and (2) raise `search.code_candidates` from 8 to 32 (k' = 1,600 for k = 50);
 dispatch POPCNT at run time.** It keeps the design's 57 bytes per memory (57 MB per 1M) and its
-build-on-open (0.92 s at 1M), and moves recall@50 from 0.876 to **0.989 at 100k** and from 0.865 to
-**0.986 at 180k** (held-out sentences; NQ questions 0.985 / 0.981; NQ passages 0.992), **≈ 0.97-0.98
-estimated at 1M**, at **17.3 / 22.3 ms p50 / p95 at 1M** (budget 40). The documented next step, if
-the P2 gate at 1M reads below 0.95, is k' = 64 per result (3,200: 0.996 at 180k, ≈ 0.99 at 1M,
-22.5 / 29.0 ms) with no other change.
+build-on-open (0.92 s at 1M), and moves recall@50 from 0.876 to **0.989 at 100k** and from 0.848 to **0.977 at 1M †** (held-out
+sentences; NQ questions 0.985 and **0.969 †**; NQ passages 0.992 at 100k), at **18.6 / 22.7 ms p50 /
+p95 at 1M †** on the real vectors (budget 40). **The follow-up run confirms it.** The margin at 1M
+is 0.019-0.027 above the gate (5th percentile across queries 0.86-0.88), so k' = 64 per result
+(3,200: 0.991 / 0.988 †, 22.4 / 28.1 ms †) stays the documented next step for larger stores or
+other models, with no other change.
 
-| Option (a-d as briefed) | Recall@50 100k / 180k / 1M est. (held-out) | 1M p95 | Memory per 1M | Δ vs 57 B | Build on open, 1M | Verdict |
+| Option (a-d as briefed) | Recall@50 100k / 180k / **1M †** (held-out) | 1M p95 | Memory per 1M | Δ vs 57 B | Build on open, 1M | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| Design: sign, k' = 400 | 0.876 / 0.865 / ≈ 0.83 | 15.3 ms | 57 MB | — | 0.92 s | Fails recall |
-| (a) more candidates, sign, k' = 1,600 / 3,200 | 0.977 / 0.972 / ≈ 0.96; 0.993 / 0.991 / ≈ 0.98 | 22.3 / 29.0 ms | 57 MB | ±0 | 0.92 s | Passes, with less margin than centred |
-| **(c) centred codes, k' = 1,600** (3,200 as fallback) | **0.989 / 0.986 / ≈ 0.98** (0.997 / 0.996 / ≈ 0.99) | **22.3 ms** (29.0) | **57 MB** (+1.5 KB per space) | **±0** | 0.92 s | **Recommended** |
-| (c) centred Hamming 2,000 → 2-bit → 400 | 0.991 / 0.988 / ≈ 0.98 | 16.0 ms | 153 MB | +96 B | ≈ 1.5 s | Passes; worth it only if the PK rerank's reads (1,600 × 1.6 KB per query) hurt under concurrency |
-| (c) 2-bit full scan, k' = 400 | 0.996 / 0.994 / ≈ 0.99 | 122 ms | 105 MB | +48 B | ≈ 1.5 s | Fails latency |
-| (c) 1-bit ADC full scan | 0.917 / 0.904 / ≈ 0.87 (k' 400) | 53 ms | 57 MB | ±0 | 0.92 s | Fails both |
-| (b) centred Hamming 2,000 → int8 → 100 | 0.993 / 0.990 / ≈ 0.98 | 16.7 ms (k' 200) | 441 MB | +384 B (7.7×) | ≈ 4 s | Passes; too much RAM for the 512 MiB cache budget |
+| Design: sign, k' = 400 | 0.876 / 0.865 / 0.848 † | 17.1 ms † | 57 MB | — | 0.92 s | Fails recall |
+| (a) more candidates, sign, k' = 1,600 / 3,200 | 0.977 / 0.972 / 0.958 †; 0.993 / 0.991 / 0.982 † | 22.3 / 29.0 ms | 57 MB | ±0 | 0.92 s | k' = 1,600 fails for questions at 1M (0.946 †); k' = 3,200 passes |
+| **(c) centred codes, k' = 1,600** (3,200 as fallback) | **0.989 / 0.986 / 0.977 †** (0.997 / 0.996 / 0.991 †) | **22.7 ms †** (28.1 †) | **57 MB** (+1.5 KB per space) | **±0** | 0.92 s | **Recommended** |
+| (c) centred Hamming 2,000 → 2-bit → 400 | 0.991 / 0.988 / 0.978 † | 16.0 ms | 153 MB | +96 B | ≈ 1.5 s | Passes; worth it only if the PK rerank's reads (1,600 × 1.6 KB per query) hurt under concurrency |
+| (c) 2-bit full scan, k' = 400 | 0.996 / 0.994 / 0.987 † | 122 ms | 105 MB | +48 B | ≈ 1.5 s | Fails latency |
+| (c) 1-bit ADC full scan | 0.917 / 0.904 / 0.861 † (k' 400) | 53 ms | 57 MB | ±0 | 0.92 s | Fails both |
+| (b) centred Hamming 2,000 → int8 → 100 | 0.993 / 0.990 / 0.982 † | 16.7 ms (k' 200) | 441 MB | +384 B (7.7×) | ≈ 4 s | Passes; too much RAM for the 512 MiB cache budget |
 | (d) HNSW (`hnsw_rs`, f32, M 16) | 100k: 0.977 (ef 128), 0.993 (ef 256); 1M not measured | 100k: 4.0 / 7.6 ms; 1M not measured | ≈ 4.4 GB | +4.3 KB (≈ 77×) | 99 s per 100k (4 threads); ≈ 20-30 min per 1M | Not needed; 77× the memory budget and minutes to build per open |
 
 Why centring is the right first fix and not just more candidates: the sign bits of granite's
@@ -475,12 +560,12 @@ FTS5-compatible Porter tokenizer), then filter and order. Measured: **-0.35 poin
 with 400 candidates) against **-8.64** for the designed shape; p95 ≤ 6.7 ms at 100k; at 1M 6.9 ms
 for frequent-only queries.
 
-**What it does not fix**: at 1M, real questions still cost **27.7 / 55.2 ms** (p50 / p95), because
+**What it does not fix**: at 1M, real questions still cost **32.4 / 65.7 ms †** (p50 / p95, 300 questions; 27.7 / 55.2 ms with the first 60), because
 the non-frequent terms of a question (each in up to 2 % of rows, 3-5 per question) still have to be
 scored over every match (median 21k rows), and FTS5 has no top-k pruning. Lowering the threshold to
-0.5 % meets 25 ms (16.7 ms p95) but costs 7 points NDCG@10 on the quality set. So either:
+0.5 % meets 25 ms (16.7 ms p95 in the first run's 60 questions) but costs 7 points NDCG@10 on the quality set. So either:
 
-- **re-budget H16 at 1M to ≤ 60 ms p95** (and `recall` lexical + graph and full accordingly), keeping
+- **re-budget H16 at 1M to ≤ 70 ms p95 †** (was ≤ 60 ms before the re-time; and `recall` lexical + graph and full accordingly), keeping
   25 ms as the target for frequent-only and rare-term queries (which the shape meets), or
 - plan a lexical engine with top-k pruning for stores above ~300k memories (a core BM25 index with
   block-max WAND, or tantivy, which S-3 measured at 3.6 ms for a frequent-term top-50 at 1M), behind
@@ -505,9 +590,10 @@ The first is enough for P2; the second is a P4 question if 1M-memory agents beco
   measured at 1M), scored in the core as in step 3.
 - Replace "This shape was not measured by S-3 … the P2 bench at 1M gates it" with the S-6 numbers
   above, and the fallback "owner re-budget … with S-3's measured 122 ms p95 as the bound" with
-  "re-budget mixed queries at 1M to ≤ 60 ms p95 (S-6: 55 ms)".
-- §10.1 table, H16 row: 1M p95 ≤ 25 ms for frequent-only and rare-term queries, ≤ 60 ms for mixed
-  queries (owner decision); 100k stays ≤ 8 ms (S-6: ≤ 6.7 ms).
+  "re-budget mixed queries at 1M to ≤ 70 ms p95 (S-6: 65.7 ms with 300 real questions †)".
+- §10.1 table, H16 row: 1M p95 ≤ 25 ms for frequent-only queries, ≤ 70 ms † for mixed and rare-term
+  queries (owner decision; S-6 re-time: 65.7 and 68.8 ms with the fix); 100k stays ≤ 8 ms (S-6:
+  ≤ 6.7 ms).
 - H16 row of the hot-query table: "Rows touched" for mixed queries at 1M is the posting length of
   the non-frequent terms (median 21k with real questions), not 200-3,200.
 
@@ -523,8 +609,13 @@ The first is enough for P2; the second is a P4 question if 1M-memory agents beco
   ms for 1,600".
 - The scan uses the POPCNT instruction through run-time feature detection (x86-64-v2); without it
   the 1M scan is 28 ms instead of 8.5 ms.
-- S-3's "3.7 ms p95 at 100k and 31 ms at 1M" becomes S-6's "15.3 ms (k' = 400) and 22.3 ms (k' =
-  1,600) p95 at 1M on real embeddings" (100k: 1.8 ms for k' = 400, 5.4 ms for k' = 1,600).
+- S-3's "3.7 ms p95 at 100k and 31 ms at 1M" becomes S-6's "17.1 ms (k' = 400) and 22.7 ms (k' =
+  1,600) p95 at 1M on real embeddings †" (100k: 1.8 ms for k' = 400, 5.4 ms for k' = 1,600).
+- "Built on open, lazily … (S-3: about 1 s at 1M)": the 1 s is a warm page cache; a cold open read
+  the whole 2 GB `memory_vectors` table and took 4.6-12.7 s at 1M † because the codes share pages
+  with the f32 vectors. Store the codes apart (a `memory_codes (rid PRIMARY KEY, code)` table, or a
+  covering index on `(rid, code)`) so the open reads ~60 MB; the degraded `vector_index_loading`
+  window then stays near 1 s.
 - Memory per store unchanged (about 57 MB at 1M plus 1.5 KB per space).
 - If option (c)'s 2-bit second stage is ever needed: a `code2 BLOB` column (96 B) and 96 B per entry
   in the resident index (153 MB per 1M).
@@ -532,8 +623,8 @@ The first is enough for P2; the second is a P4 question if 1M-memory agents beco
 **Evaluation §4 (S3)**
 
 - Keep the gate (binary-path recall@50 ≥ 0.95 of exact, 100k and 1M, default model), and add: the
-  measured design value it replaces (S-6: sign codes k' = 8k: 0.876 at 100k, 0.865 at 180k, est.
-  0.83 at 1M; centred codes k' = 32k: 0.989 / 0.986 / est. 0.98).
+  measured design value it replaces (S-6: sign codes k' = 8k: 0.876 at 100k, 0.848 at 1M †;
+  centred codes k' = 32k: 0.989 at 100k, 0.977 at 1M †, 0.969 † for question-shaped queries).
 - The 1M measurement needs ~1M real embeddings: ~1.8 h of embedding on a quiet 4-vCPU machine;
   keep them as a fixture of the P2 bench rather than re-embedding per run.
 - The frequent-term gate stays "within 1 point NDCG@10 of the unwindowed shape", measured on the S3
@@ -544,12 +635,12 @@ The first is enough for P2; the second is a P4 question if 1M-memory agents beco
 
 **Budgets** (architecture §8, storage §10.1)
 
-- H16 at 1M: owner re-budget of mixed queries to ≤ 60 ms p95 (or accept a pruning engine later).
-  Architecture §8's `recall` lexical + graph at 1M (≤ 50 ms) cannot hold with H16 at ~55 ms and
-  would move to ~70 ms; `recall` full at 1M (≤ 80 ms, excluding the query embedding) still fits
-  only because the lexical, graph and vector generators run concurrently (H16 ~55 ms, H17 ~22 ms)
-  and fusion is cheap; run serially it would need ~100 ms.
-- H17 at 1M: no change (22.3 ms p95 with k' = 32k). H17 at 100k: no change (5.4 ms p95 with k' = 32k, budget 15).
+- H16 at 1M: owner re-budget of mixed queries to ≤ 70 ms p95 † (or accept a pruning engine later).
+  Architecture §8's `recall` lexical + graph at 1M (≤ 50 ms) cannot hold with H16 at ~66 ms and
+  would move to ~80 ms; `recall` full at 1M (≤ 80 ms, excluding the query embedding) only holds if
+  the lexical, graph and vector generators run concurrently (H16 ~66 ms, H17 ~23 ms) and is tight
+  even then; raise it to ~100 ms.
+- H17 at 1M: no change (22.7 ms p95 † with k' = 32k on real vectors). H17 at 100k: no change (5.4 ms p95 with k' = 32k, budget 15).
 
 ## 11. Caveats
 
@@ -559,11 +650,12 @@ The first is enough for P2; the second is a P4 question if 1M-memory agents beco
   the JSON), but the load can rise during a section that lasts minutes; the 1M frequent-only set
   (200 queries x 6 shapes) is the most exposed. Read ratios more than absolute numbers; this is a
   4-vCPU VM, not the 8-core reference runner.
-- **Scale set smaller than 1M for recall** (§2.1). The 1M recall is a log-linear extrapolation from 100k and 180k; the 180k set adds the *first* 80,000 of the remaining rows (early page ids), not a uniform sample. The direction is certain (every variant loses recall with size), the size of the 1M drop is not: S-3's synthetic vectors fell from 1.0 to 0.65 between 100k and 1M at k' = 400, far more than the 0.01 per 80k seen here. The recommendation keeps margin for that (k' = 64k as the documented next step) and the P2 bench must measure it.
-- **1M latency on tiled vectors.** The 1M `memory_vectors` table for the timed runs holds the 100k
-  real vectors ten times over (rids 1-1,000,000). Scan, selection and primary-key rerank costs do not
-  depend on the vector values (fixed-length codes, k' random rows), so the latencies transfer; recall
-  is never measured on it.
+- **Scale set.** The first run's 1M recall was an extrapolation; the follow-up run measured it on
+  the real 1M vectors (§2.1, §5.5). The 1M store is one corpus (Simple English Wikipedia sentences);
+  other memory distributions, or another embedding model, may need k' = 64 per result.
+- **1M latency on tiled vectors (first run).** The first run's 1M `memory_vectors` table held the
+  100k real vectors ten times over. The follow-up run re-timed the recommended shapes on the real 1M
+  vectors (§5.2) and found the same numbers within 1.8 ms at p95, as expected.
 - **The quality set is not memory-shaped.** NQ passages are ~5x longer than memories (median 421 vs
   83 bytes), which pushes 454 terms over the 2 % threshold (68 on the sentence store) and makes the
   designed shape look worse than it would on gists. The fix ("complete") is robust to this because
@@ -579,6 +671,9 @@ The first is enough for P2; the second is a P4 question if 1M-memory agents beco
   FTS5-compatible Porter tokenizer (SQLite's `fts5_porter` is ~600 lines of C, public domain).
 - **Slim `memories` table.** The lexical stores carry only the columns H16 touches; the join cost on
   the full 40-column row (S-3) is a little higher.
+- **The follow-up 1M run's first attempt was OOM-killed** (10.6 GB RSS) by a memory bug in this
+  spike's ground-truth code, made fatal when another job's embedders started beside it; fixed, the
+  rerun peaked at 2.3 GB (§2.1).
 - **Shared memory limit.** At 17:29 the kernel's memory cgroup killed the durability spike's `lazyfs` process (3.7 GB); this spike's four embedding processes held ~4 GB at the time and contributed to the pressure.
 - `hnsw_rs` was built with `default-features = false` (no SIMD distance); HNSW numbers are for
   100k only and are an order-of-magnitude reference.
@@ -613,6 +708,13 @@ cargo build --release                      # rusqlite =0.43.0 (SQLite 3.54.1), r
     --xmean data/nq/corpus.f32 --db data/wiki/vec_100k.db --tag wiki_100k --phases build,recall,latency,hnsw --nlat 500
 ./target/release/vec --corpus data/wiki/c100k.f32 --tile 10 --queries data/wiki/queries.f32 \
     --db data/wiki/vec_1m_tiled.db --tag wiki_1m_tiled --phases build,latency --nlat 500
+# real 1M (after the scale-set embedding completed: resume_1m.sh resumes the shards and writes c1m.f32)
+./resume_1m.sh
+./target/release/vec --corpus data/wiki/c1m.f32 --queries data/wiki/queries.f32 --queries2 data/nq/queries.f32 \
+    --xmean data/nq/corpus.f32 --db data/wiki/vec_1m.db --tag wiki_1m --phases build,recall,latency2 --nlat 500
+./target/release/lex --set wiki --corpus data/wiki/corpus.jsonl --db data/wiki/lex_1m.db --tag wiki_1m_quiet \
+    --phases build,retime --sets mixed,rare_only,frequent_only_derived --nmax 300
+# the intermediate 180k point of the first run
 .venv/bin/python -I py/assemble_partial.py data/wiki 0   # 100k store + finished rest shards (S-6: 180k)
 ./target/release/vec --corpus data/wiki/c180k.f32 --queries data/wiki/queries.f32 --queries2 data/nq/queries.f32 \
     --xmean data/nq/corpus.f32 --db data/wiki/vec_180k.db --tag wiki_180k --phases recall
@@ -623,21 +725,21 @@ python3 -I py/tables.py > out/tables.md    # tables from out/*.json
 The 1M lexical sets after the frequent-only one were run with `--nmax 60` (and the 100k ones after
 the first two with 300) to fit the quiet windows of the shared machine; `n` is in every table.
 
-`timed_queue.sh` is how the timed runs were scheduled on the shared machine (it pauses this spike's
+`resume_1m.sh` and `after_1m.sh` are the follow-up run that completed the 1M set on the quiet machine. `timed_queue.sh` is how the first run's timed sections were scheduled on the shared machine (it pauses this spike's
 own embedding while a timed job runs); `after_nq.sh` and `after_wiki.sh` chain the untimed runs
 behind the embeddings.
 
 Files: `src/lib.rs` (codes, scans, selection, SQLite shapes, metrics, load gate), `src/bin/vec.rs`,
 `src/bin/lex.rs`, `py/prep_nq.py`, `py/prep_wiki.py`, `py/embed.py`, `py/merge.py`,
 `py/split_wiki.py`, `py/assemble_partial.py`, `py/others_cpu.py`, `py/tables.py`; results
-`out/vec_*.json`, `out/lex_*.json`, `out/run_*.log`, `out/timed_queue.log`, `out/tables.md`.
+`out/vec_*.json`, `out/lex_*.json`, `out/run_*.log`, `out/timed_queue.log`, `out/tables.md`. Follow-up run: `out/vec_wiki_1m.json` (real-1M recall in `recall` / `recall_q2`, latency in `latency_real`), `out/run_vec_wiki_1m.log` (with `/usr/bin/time -v`), `out/run_vec_wiki_1m_oom.log` (the killed attempt), `out/lex_wiki_1m_quiet*.json` and `out/run_lex_wiki_1m_quiet.log`.
 
-**Data kept for reuse** (git-ignored, ~760 MB, in `spikes/search-scale/data/`): the embeddings
-(granite-embedding-97m-multilingual-r2 f32, row-major N × 384, unit norm) of the NQ subset
-(`nq/corpus.f32`, 100,000 passages in `nq/corpus.jsonl` order; `nq/queries.f32`, 3,452 questions),
-of the 100k scale store (`wiki/c100k.f32`, rows of `wiki/corpus_100k.jsonl`), of the first 80,000
-other scale rows (`wiki/crest.f32.<k>`, shard k holds rows k, k+4, … of `wiki/corpus_rest.jsonl`;
-the embedding resumes from them) and of the 1,000 held-out queries (`wiki/queries.f32`), plus the
-corpora, qrels and exact top-100 ground truths (`*.gt`, u32). Deleted: the raw parquet downloads
-(re-downloadable at pinned revisions), the SQLite stores (lexical 19-184 MB, vectors up to 2.1 GB)
-and the 180k assembly.
+**Data kept for reuse** (git-ignored, ~2.0 GB, in `spikes/search-scale/data/`): the embeddings
+(granite-embedding-97m-multilingual-r2 f32, row-major N × 384, unit norm) of **the full 1M scale
+set (`wiki/c1m.f32`, rows in `wiki/corpus.jsonl` order)**, of the 100k store (`wiki/c100k.f32`, every
+10th row of the 1M, `wiki/corpus_100k.jsonl` order), of the NQ subset (`nq/corpus.f32`, 100,000
+passages in `nq/corpus.jsonl` order; `nq/queries.f32`, 3,452 questions) and of the 1,000 held-out
+queries (`wiki/queries.f32`), plus the corpora, qrels and exact top-100 ground truths (`*.gt`, u32;
+`wiki/vec_1m.db.gt` and `.gt2` for the 1M store). Deleted: the raw parquet downloads (re-downloadable
+at pinned revisions), the SQLite stores (lexical 19-184 MB, vectors up to 2.1 GB), the per-shard and
+merged `crest` files (contained in `c1m.f32`) and the 180k assembly.

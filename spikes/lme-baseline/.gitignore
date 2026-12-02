@@ -1,0 +1,14 @@
+# LongMemEval baseline: no data, embeddings, databases, batches or model outputs in git.
+/data/
+/.venv/
+/batches/
+/answers/
+/judge_batches/
+/judged*/
+/target/
+__pycache__/
+*.f32
+*.db
+*.db-wal
+*.db-shm
+*.tmp

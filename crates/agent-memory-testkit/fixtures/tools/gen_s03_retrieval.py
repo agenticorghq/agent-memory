@@ -398,6 +398,12 @@ Q("lx13", "lexical", "cargo audit vulnerable crate", ["sc02"])
 Q("lx14", "lexical", "TestFlight beta builds", ["mi25"])
 Q("lx15", "lexical", "Which PostgreSQL version does Prod_Postgres run?", ["db02"], superseded=["db01"])
 Q("lx16", "lexical", "Which release of Billing_Service runs in production?", ["bi13"], superseded=["bi12"])
+# lexical, small store (storage §10.3, round 11): every shared term is in more than 2 % of this
+# 300-memory store but under the 500-row floor, so the ranking must be plain BM25. lx17 also holds a
+# term no memory contains ("which"), which must be dropped, not required by the MATCH; lx18 holds a
+# rare term its answer lacks ("does"), which alone must not choose the candidates.
+Q("lx17", "lexical", "Which Rust service uses Prod_Postgres?", ["le02"])
+Q("lx18", "lexical", "Does Ledger_Service run on Prod_Postgres?", ["le02"])
 # paraphrase: little or no lexical overlap with the answers
 Q("pp01", "paraphrase", "why do money calculation checks break on Apple laptops but pass on the build servers?", ["bi02", "ml07", "ag05"])
 Q("pp02", "paraphrase", "how long can someone stay signed in before needing a new credential?", ["au03", "au07"])

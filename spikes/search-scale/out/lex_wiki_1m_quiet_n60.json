@@ -1,0 +1,70 @@
+{
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "isa": [
+      "popcnt",
+      "avx2",
+      "fma",
+      "avx512f",
+      "avx512_vpopcntdq",
+      "avx512_vnni",
+      "amx_int8"
+    ],
+    "popcnt_runtime": true,
+    "vcpus": 4
+  },
+  "retime": {
+    "mixed": {
+      "cheap_match_only": {
+        "load_after": 0.79,
+        "load_before": 0.77,
+        "stats": {
+          "max_ms": 68.207,
+          "mean_ms": 34.234,
+          "n": 60,
+          "p50_ms": 32.18,
+          "p95_ms": 64.54,
+          "p99_ms": 65.803
+        }
+      },
+      "complete_c200": {
+        "load_after": 0.75,
+        "load_before": 0.75,
+        "stats": {
+          "max_ms": 54.662,
+          "mean_ms": 29.77,
+          "n": 60,
+          "p50_ms": 25.913,
+          "p95_ms": 47.338,
+          "p99_ms": 54.647
+        }
+      },
+      "complete_c400": {
+        "load_after": 0.77,
+        "load_before": 0.75,
+        "stats": {
+          "max_ms": 75.596,
+          "mean_ms": 36.584,
+          "n": 60,
+          "p50_ms": 33.945,
+          "p95_ms": 64.417,
+          "p99_ms": 73.301
+        }
+      },
+      "n": 60,
+      "windowed": {
+        "load_after": 0.75,
+        "load_before": 0.73,
+        "stats": {
+          "max_ms": 66.844,
+          "mean_ms": 30.62,
+          "n": 60,
+          "p50_ms": 25.731,
+          "p95_ms": 55.454,
+          "p99_ms": 57.159
+        }
+      }
+    }
+  },
+  "set": "wiki"
+}

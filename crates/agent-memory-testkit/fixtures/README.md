@@ -26,7 +26,7 @@ fixtures/
 | `s01_temporal.jsonl` | S1 | Supersession by `replaces` and at the link stage, retraction and restore, expiry to the millisecond, future validity, back-dating, `revise supersede` at a time, `as_of` around every boundary |
 | `s02_rules_conflicts.jsonl` | S2 | Always and on-match rules, context etags, depth-3 paths, subject dependencies, proposed and external edges, reverse renames, unresolved entities, retraction, limits, the always-rules budget |
 | `s02_high_fanout.jsonl` | S2 | Generated: 500 out-edges with the forbidden path through edge 400; a walk past the 5,000-node cap (never `clear`) |
-| `s03_retrieval_p1a.jsonl` | S3 | Generated: 300 memories of a software team (pt and es included), 62 graded queries: lexical, paraphrase, entity, "what did X say about Y", multilingual |
+| `s03_retrieval_p1a.jsonl` | S3 | Generated: 300 memories of a software team (pt and es included), 64 graded queries (two small-store frequent-term cases): lexical, paraphrase, entity, "what did X say about Y", multilingual |
 | `s04_governance_isolation.jsonl` | S4 | Trust by connection, trust caps, collapse by trust, untrusted filtering, isolation of two agents, every admin operation refused to an agent credential |
 | `s05_structured_queries.jsonl` | S5 | Counts, timelines, around, valid_between, group_by kind, predicate, subject, month, day |
 | `s07_live_pipeline_p1a.jsonl` | S7 | No-settle retrievability at `received`, gist and detail at intake, `meta.pending`, idempotent replay |
