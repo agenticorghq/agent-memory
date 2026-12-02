@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-02, rounds 2 to 9). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-02, rounds 2 to 10). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -312,7 +312,7 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 | `capture` (≤ 10 events) | ≤ 8 ms | ≤ 8 ms | ≤ 10 ms |
 | `context` (cache miss / hit) | ≤ 5 / 1 ms | ≤ 5 / 1 ms | ≤ 8 / 1 ms |
 | `check` (depth 3) | ≤ 5 ms | ≤ 10 ms | ≤ 20 ms |
-| `recall` lexical + graph | ≤ 15 ms | ≤ 25 ms | ≤ 50 ms |
+| `recall` lexical + graph | ≤ 15 ms | ≤ 25 ms | ≤ 70 ms |
 | `recall` full, excluding query embedding | ≤ 25 ms | ≤ 40 ms | ≤ 80 ms |
 | `recall` full, including query embedding of a ≤ 16-token query | ≤ 55 ms | ≤ 65 ms | ≤ 95 ms |
 | `recall` full, including query embedding of a ≤ 64-token query | ≤ 90 ms | ≤ 100 ms | ≤ 130 ms |
@@ -328,10 +328,15 @@ The rows including the query embedding are derived from the parts: `recall` star
 embedding at once and runs the lexical and graph generators while it computes, so the total is the
 embedding's p95 plus the vector generator (storage H17) and fusion. A repeated query text hits the
 per-store query-embedding cache ([storage §11](agent-memory-storage.md#11-server-side-caches)) and
-skips the embedding. Saving a memory never waits for an embedding. The embedding budgets come from
-spike S-2, measured on a shared 4-vCPU VM where `candle` ran its AVX2 kernels; they are expected to
-hold on an AVX2 laptop (an estimate) and are unmeasured on Apple Silicon (an implementation-plan
-check).
+skips the embedding. Saving a memory never waits for an embedding. At 1M memories `recall` lexical +
+graph is ≤ 70 ms (re-budgeted by the owner in round 10 from 50 ms): a real question's rarer terms
+still match a median of 21k rows, which FTS5 scores without pruning (mixed H16 ≤ 60 ms p95, spike
+S-6, [storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
+The full-recall rows at 1M are unchanged: the lexical generator runs while the vector generator
+(22 ms p95 at 1M) and the query embedding compute, so the slowest branch, not the sum, sets the
+total (run serially, about 100 ms). The embedding budgets come from spike S-2, measured on a shared
+4-vCPU VM where `candle` ran its AVX2 kernels; they are expected to hold on an AVX2 laptop (an
+estimate) and are unmeasured on Apple Silicon (an implementation-plan check).
 
 Fleet: 2,000 agent stores of 10k memories on one server with 256 open: the budgets above hold for
 requests to open stores, plus the open cost for closed ones. A fleet larger than RAM (2,000 × 10k
@@ -508,9 +513,9 @@ unload_after_minutes = 15
 vector_wait_ms = 1000
 
 [search]                                    # storage §10.3
-code_candidates = 8                         # binary-code candidates per requested result (k' = 8k), raised if the recall gate fails
-frequent_term_docs = 0.02                   # a query term in more than 2 % of an agent's memories is "frequent" (H16)
-frequent_term_window = 2000                 # frequent-only queries rank the newest matches only
+code_candidates = 32                        # centred binary-code candidates per requested result (k' = 32k); 64 if the 1M recall gate fails
+frequent_term_docs = 0.02                   # a query term in more than 2 % of an agent's memories is "frequent": left out of the MATCH, scored in the core (H16)
+frequent_term_window = 2000                 # frequent-only queries take the newest matches only, without bm25()
 
 [worker]
 extractor = "none"                          # none | command | http

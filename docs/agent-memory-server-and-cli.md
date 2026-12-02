@@ -1,6 +1,6 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the two binaries, the listeners and transports and their framing, deployments, the
 server lifecycle, offline behaviour, the embedding model's download and runtime, and the
 process-level budgets. Roles, agent identity files and credentials are in
@@ -584,7 +584,13 @@ while streaming, an atomic install into a content-addressed cache.
 
   220,192,456 bytes (220.2 MB) in all. Constants, not files: CLS pooling, L2 normalisation, 384
   dimensions, query and document prefixes `""`, CLS `<|startoftext|>` = 179934, SEP `<|return|>` =
-  179938, pad `<|endoftext|>` = 179935, truncation at 512. **The upstream repository has no
+  179938, pad `<|endoftext|>` = 179935, truncation at 512, and the **code centre**: the 384 f32 means
+  (1,536 bytes, with its blake3) that the binary codes of vector search are centred on
+  ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
+  The centre is computed once per model revision, as the mean embedding of a pinned reference
+  corpus, by a release tool whose corpus and revision are recorded with the manifest; it is a
+  property of the model, not of a store (S-6: the means of two unrelated corpora have a cosine of
+  0.997 and give the same recall). **The upstream repository has no
   `LICENSE` or `NOTICE` file** (Apache-2.0 is declared only in the model card), so `LICENSE` (the
   Apache-2.0 text) and `NOTICE` (attribution) ship with `agent-memoryd`, not from the mirror. The
   ONNX files and `model.sig` are not downloaded.
@@ -622,6 +628,12 @@ while streaming, an atomic install into a content-addressed cache.
 3. At 100 % coverage one transaction makes the new space `active` and the old one `retiring`; old
    vectors are dropped by `purge`. Vectors of different spaces are never compared.
 4. `model gc` removes cached weights that no store references.
+5. **Code centres.** A new space takes its code centre from the model's manifest (§9.3) and keeps it:
+   a centre never changes within a space, so codes and queries are always centred alike. A release
+   that ships a new centre for the same model revision does not run the model: the `reembed` job
+   (also `maintain reembed`) creates a `building` space with the same model and the new centre,
+   copies the f32 vectors and recomputes their codes (about 2.1 s per 1M memories, no model needed), and switches it `active`
+   in one transaction like step 3. Until then the store keeps its old centre, which stays correct.
 
 ## 10. Environment (light CLI)
 

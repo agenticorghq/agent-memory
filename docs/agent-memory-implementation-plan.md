@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. No production code exists yet.
@@ -246,6 +246,8 @@ its subset.
 | S-5 | **Linux half closed** ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Credentials and keystores with **unsigned** binaries (folds in the round-3 OS-authentication spike): login-Keychain generic-password items from an unsigned (ad-hoc-signed) CLI, their access list across upgrades and how often the person is prompted (macOS, paused); the `0600` file fallback; TPM 2.0; Secret Service; kernel-keyring token cache; signing latency of each; polkit admin presence from the server. Secure Enclave, Keychain access groups and Touch ID are out of scope until signed builds | Every Linux row of [access §6.2](agent-memory-access.md#62-device-keys) works unsigned or moves (met: file P0, keyring cache P1a, Secret Service P1b after a soak test, TPM P2 in a helper); signing latency ≤ 100 ms (met: p95 2.1 ms file, 10.2 ms TPM on swtpm); the polkit clause, restated as "**polkit presence cannot be answered without the user's password**" (met; "through a pty" failed: a same-user process that knows the password answers through its own agent). Follow-up: report the polkitd 124 crash on a `unix-session` subject upstream (S-5 results §3.5.5) |
 | S-PG | **Closed** by spike S-7 ([results](../spikes/fleet-durability/RESULTS.md)) | Postgres `schema_per_agent` at 100 / 1,000 / 5,000 agents (catalog, backend memory, `pg_dump`, create time, migrations) | Confirmed: 1,000 agents per database is the `schema_per_agent` ceiling, with agent affinity, recycling by schemas touched, the lock-table setting and export-stream backups made mandatory ([storage §8.1](agent-memory-storage.md#81-layout-strategies)); what remains is the P4 regression bench |
 | S-7 | **Closed** ([results](../spikes/fleet-durability/RESULTS.md)) | Power loss, a fleet of 2,000 stores, write concurrency, S-PG | Power loss passes with LazyFS; the fleet holds structurally but cold opens miss the warm budget (now budgeted separately); durable commits must run off the CPU writer threads, many in flight (a `FULL` commit pool by default, the WAL-sync stage if the P1b bench shows a clear gain); lazy migrations need the cheap migration style ([storage §7, §13](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
+| S-6 | **Closed**; 1M vector recall to be confirmed by the P2 gate | Search at scale on real data ([results](../spikes/search-scale/RESULTS.md)): binary-code recall on real embeddings, the frequent-term lexical shape on real text and BEIR NQ, H16 and H17 at 1M | Plain sign codes and the windowed lexical shape both failed. Adopted: centred codes (a per-model centre in the manifest) with 32 candidates per result and the hardware popcount; frequent terms out of the `MATCH` but scored in the core with an FTS5-compatible tokenizer; mixed H16 at 1M re-budgeted to ≤ 60 ms ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
+| S-8 | **Closed** ([results](../spikes/libsql/RESULTS.md)) | libSQL (Turso's C fork) against SQLite: compatibility, parity at 100k and 1M, its DiskANN vector index on real embeddings, durability, encryption | Keep SQLite: parity at best, an older SQLite without recent WAL and FTS5 fixes, and a vector index that loses on recall at equal latency or costs 26.6 KB per memory ([storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3)) |
 
 S-4 (socket activation) is dropped: launchd and socket activation are out of scope (owner decision,
 round 4).
@@ -283,8 +285,9 @@ Scope:
   commit (no collection window) and short background transactions, **durable commits off the CPU
   threads** (design A, `FULL` commits on a commit pool of up to 64, by default; design B, `NORMAL`
   commits and the WAL-sync stage with `PERSIST_WAL`, the directory fsync and the inode check, built
-  for the decision bench and the default only with a clear gain), caches including the resident binary-code vector index (built lazily on open,
-  PK rerank); conformance suite and plan tests for the hot queries P1a uses.
+  for the decision bench and the default only with a clear gain), caches including the resident index of centred binary codes (the centre from the model manifest,
+  the hardware popcount picked at run time, built lazily on open, PK rerank of 32 candidates per
+  result); conformance suite and plan tests for the hot queries P1a uses.
 - Live write path: intake, acknowledgement, stages `encode`, `link` (exact and identity resolution,
   kind hints and predicate-implied kinds, claim and mention edges, **mention spans**, dedupe,
   supersession at the new `valid_from`) and `consolidate` (tier `hot`; the decay sweep that moves
@@ -308,7 +311,8 @@ Scope:
   `token issue` for hosts; revocation; `auth_log` with presence methods; `login`, `logout`.
 - Admin management API: `agent show|delete|export|upload|import|detach|attach`, `agent move`
   (client), `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
-- Reads: `recall` (lexical with oversampling, vector, spreading activation; factors T, C, S, B;
+- Reads: `recall` (lexical with oversampling and the frequent-term shape, the frequent terms scored
+  in the core by a port of FTS5's `porter unicode61` tokenizer with its parity test, vector, spreading activation; factors T, C, S, B;
   typed `rules`, `memories` and `evidence`), `context` (pinned rules and notes, typed rules, the
   primer outside the etag; fenced), `check` (no per-node cap, clean-path-first walk, truncation →
   `unknown`), `about` and `relations` with exact and identity resolution, `list` (the modes, windows
@@ -323,7 +327,7 @@ Scope:
 | --- | --- |
 | A1a-1 | Conformance suite and the P1a plan tests 100 % on memory and the embedded backend, including deletion under the foreign-key actions and concurrent note sessions |
 | A1a-2 | S1, S2 (with the high-fan-out fixture), S5 P1a subsets: rule recall 1.0, CLR 0, conflict precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0 |
-| A1a-3 | S3 P1a subset: lexical + vector ≥ lexical-only + 10 points Recall@10 on paraphrases; S11 P1a subset |
+| A1a-3 | S3 P1a subset: lexical + vector ≥ lexical-only + 10 points Recall@10 on paraphrases; the frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape on the S3 corpus and the pinned BEIR NQ subset; binary-code recall@50 ≥ 0.95 at 100k on real embeddings; S11 P1a subset |
 | A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end within [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) over the Unix socket and loopback TLS |
 | A1a-5 | Export → upload → import memory ↔ embedded identical; `agent move` between two servers keeps the agent id and the identity file works after the `server` update |
 | A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once. The LazyFS power-loss suite with its negative controls ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) passes with each durable-commit design, including the cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation |
@@ -368,8 +372,9 @@ quarantine and auto-restore; `rule confirm`; the `agent-memory-keys` helper with
 and **FIDO2 admin presence** (local and remote over TLS; `admin_presence = "fido2"` to make it
 mandatory; AC-11 TPM part, AC-17), pulled forward from P3b because the helper is built here anyway;
 1M scale: the resident code index
-at 1M with the real-embedding recall gate (raising `search.code_candidates` if needed), cold entries
-for `--deep`, and the frequent-term lexical shape ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
+at 1M with the real-embedding recall gate on the pinned 1M fixture (raising `search.code_candidates`
+from 32 to 64 if it reads below 0.95), cold entries for `--deep`, and the lexical budgets at 1M with
+questions with non-frequent terms re-budgeted to ≤ 60 ms ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 
 | Acceptance | |
 | --- | --- |
@@ -377,7 +382,7 @@ for `--deep`, and the frequent-term lexical shape ([storage §10.3](agent-memory
 | A2-2 | S4 and the S10 P2 subset: no rule from extraction; no active rule from a document without an exact quote of hash-verified text; paraphrased projections stay `agent`; nothing from external messages above `external`; no supersession outside the provided refs |
 | A2-3 | S8 complete (reflection threshold, replay); S1 supersession by re-reading |
 | A2-4 | Entity resolution precision ≥ 0.95 on name variants; persons and agents never merged without a shared identity or the admin |
-| A2-5 | Budgets at 1M memories / 100k entities per agent, including `--deep` and frequent-only H16 (≤ 25 ms p95, or the owner re-budgets with S-3's 122 ms as the bound); binary-code path recall@50 ≥ 0.95 of exact cosine on real embeddings at 1M |
+| A2-5 | Budgets at 1M memories / 100k entities per agent, including `--deep`; H16 ≤ 25 ms p95 for frequent-only queries and ≤ 60 ms for real questions with non-frequent terms, mixed or rare-only (owner re-budget, round 10), `recall` lexical + graph ≤ 70 ms; binary-code path recall@50 ≥ 0.95 of exact cosine on real embeddings at 1M, on the pinned 1M fixture (S-6's 1M figure is an estimate until this gate reads it) |
 | A2-6 | Utility worked example reproduced ([recall §11](agent-memory-recall.md#11-utility-model)), U continuous at the first rating; eviction reversible; epoch bumps leave rules, facts, preferences and core memories untouched; suspect lessons auto-restore on helpful use |
 | A2-7 | AC-11 TPM part and AC-17 (FIDO2 presence, local and over TLS) through the `agent-memory-keys` helper; the light CLI's closure still excludes TPM, FIDO2 and HID libraries; TPM signing latency measured on hardware TPMs |
 
@@ -423,9 +428,23 @@ indexes and foreign keys; an fsync failure reported as an error instead of a pan
 test passed (the S-7 LazyFS harness with the Turso schema, and the block-level test). Work: `agent-memory-store-turso` with the design changes of
 [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3)
 (rowid tables for the `WITHOUT ROWID` ones, FTS indexes `USING fts` and a tantivy query dialect,
+the core's frequent-term scoring matched to that FTS's tokenizer and BM25,
 multi-row group commit, literal partial-index predicates, the fsync-panic catch, the per-store
 memory budget). Acceptance: the conformance and plan suites at 100 % on Turso, the S-3 bench and
 crash harness within the budgets of [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent).
+
+### Option - pruning lexical engine (not scheduled)
+
+FTS5 has no top-k pruning, so a real question at 1M memories scores every match of its rarer terms
+(a median of 21k rows, 55 ms p95 in S-6), which is why mixed H16 at 1M is budgeted at ≤ 60 ms rather
+than 25 ms. A lexical engine with dynamic pruning (block-max WAND: a dedicated index such as tantivy,
+or a BM25 index kept by the core) behind the lexical port would bound that work by the top k.
+**Entry criteria** (any): stores of 1M memories become common in deployments; or mixed H16 misses
+≤ 60 ms p95 at 1M on the reference runner. The owner can fund it sooner instead. Turso's
+tantivy-based FTS is not this option: S-3 found it experimental. Acceptance: the S3 lexical gates
+(NDCG@10 within 1 point of FTS5's unwindowed ranking, on the S3 corpus and BEIR NQ), H16 ≤ 25 ms p95
+at 1M for every query class, crash consistency with the store (the index rebuilt from canonical
+rows, like FTS5), and the store's file and backup story unchanged or documented.
 
 ### Option - `ort` embedding runtime (owner-selectable)
 
@@ -488,7 +507,7 @@ Proposed files (placement subject to the lead):
 
 | Layer | Tests | Runs |
 | --- | --- | --- |
-| Unit | Per module; text utilities; appraisal math; activation; utility (worked example, continuity); lineage weights; trigram Jaccard; glob; token estimator; popcount scan and code-index maintenance; embedding reference vectors (min cosine ≥ 0.999 vs the S-2 fixture) and token-id parity with the Python tokenizer | CI |
+| Unit | Per module; text utilities; appraisal math; activation; utility (worked example, continuity); lineage weights; trigram Jaccard; glob; token estimator; popcount scan (hardware and software paths agree), code centring and code-index maintenance; lexical tokenizer parity (the core's port against FTS5's own tokenization on a corpus, and the core's BM25 against FTS5's `bm25()` on the same rows); embedding reference vectors (min cosine ≥ 0.999 vs the S-2 fixture) and token-id parity with the Python tokenizer | CI |
 | Contract | I-1 to I-17; generated-code diff; compatibility gate; IDL self-consistency; help examples; AMP-JSON goldens | CI |
 | Server and CLI | SC-1 to SC-13 | CI (TLS and the Unix socket on macOS and Linux runners) |
 | Access | AC-1 to AC-17 ([access §10](agent-memory-access.md#10-acceptance-tests)) | CI with unsigned builds on macOS and Linux; a desktop VM (GNOME on Wayland with logind) for the graphical part of AC-10; Docker's default seccomp profile for AC-16; the TPM keystore and a FIDO2 authenticator on a reference Linux machine (P2) |
@@ -525,8 +544,8 @@ Proposed files (placement subject to the lead):
 | Self-reported emotion misused or anthropomorphized | medium | Calibration and caps; derived labels; primer and UI wording |
 | Workers (local LLMs) produce poor or unstable output | high | Validator, recorded goldens, trust caps, quote checks, rule suggestions only, feedback and retraction; workers optional |
 | Pipeline lag under bursts makes fresh memories invisible to graph and vector search | medium | Lexical at ack; priorities; back-pressure; `meta.pending`; S7 |
-| Binary-code vector recall on real embeddings is lower than needed at 1M (S-3 measured only synthetic vectors: 0.65 at 1M) | medium | Recall gate in S3 on real embeddings; raise k' or rerank a larger set in f32; else re-budget H17 at 1M |
-| FTS5 frequent-term queries at 1M (122 ms p95 against 25 ms) | high (measured) | The windowed frequent-term shape (storage §10.3), gated by the P2 bench; else an owner re-budget |
+| Binary-code vector recall on real embeddings is lower than needed at 1M | occurred (S-6); **mitigated by centred codes; 1M confirmation pending** | S-6: plain sign codes failed (0.876 at 100k); centred codes with k' = 32k give 0.989 at 100k, 0.986 at 180k, about 0.97-0.98 at 1M (estimated). The P2 gate measures 1M on the pinned fixture; if it reads below 0.95, k' = 64k (about 0.99, 29 ms p95), then a 2-bit second stage (153 MB per 1M) |
+| FTS5 frequent-term queries at 1M (S-3: 122 ms p95 against 25 ms) | occurred (S-3, S-6); **mitigated; 1M mixed re-budgeted** | S-6: frequent terms out of the `MATCH`, scored in the core (-0.35 points NDCG@10; frequent-only 6.9 ms p95 at 1M); mixed questions at 1M re-budgeted to ≤ 60 ms p95 (55.2 ms measured). Residual: the core tokenizer must stay at parity with FTS5 (parity test); a pruning lexical engine is the later option if 1M stores become common |
 | Postgres `schema_per_agent` catalog costs earlier than expected | certain above ~1,000 agents; medium below (S-PG) | 1,000 agents per database as a ceiling; agent affinity and recycling by schemas touched (1.4 GiB per backend at 5,000 schemas without them); `max_locks_per_transaction` for whole-database dumps; export-stream per-agent backups (`pg_dump -n` took 29 s per agent at 1,000); `shared` when agents are created often (240 ms per `schema_per_agent` creation) and above 1,000 |
 | Agentic Org does not approve shipping `agent-memoryd`, the hooks or the sandbox rule | medium | Out-of-process design; null adapter lets Agentic Org ship without it |
 | Scope creep toward an agent runtime, shared knowledge base or richer access model | medium | Non-goals ([architecture §1.2](agent-memory-architecture.md#12-non-goals)); AM-ADR-26; two roles only (AM-ADR-37) |
