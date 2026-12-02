@@ -1668,6 +1668,8 @@ the agent named in `meta.agent`, as admin unless `act_as = agent`.
 
 ### 14.9 frame.proto
 
+Byte layouts, a decoded example and sequence diagrams: [wire protocol](agent-memory-protocol.md).
+
 ```proto
 syntax = "proto3";
 package agentmemory.v1;

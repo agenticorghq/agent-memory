@@ -83,6 +83,8 @@ frame      := length:u32 big-endian (1 .. 4 MiB)  ‖  Frame (protobuf, `length`
 
 The `Frame` message and its parts (`Hello`, `HelloOk`, `Auth`, `Call`, `Result`, `Event`, `Cancel`,
 `GoAway`) are defined in the full IDL ([interfaces §14.9](agent-memory-interfaces.md#149-frameproto)).
+The [wire protocol document](agent-memory-protocol.md) shows the bytes, a fully decoded call, and
+every flow as a diagram.
 
 - **One round trip per CLI call.** The light CLI writes the preface, `Hello` (with its access token)
   and `Call` in one write, then reads `HelloOk` and `Result`. The server processes frames in order,
