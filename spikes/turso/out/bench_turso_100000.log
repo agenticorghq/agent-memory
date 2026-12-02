@@ -1,0 +1,31 @@
+[load] 20000 nodes + aliases (+ name index) in 1.5 s
+[load] 100000 memories in 30.7 s (3261 memories/s incl. FTS, 3 vector rows, mentions; memories 100 rows per INSERT); memory rows+lexical 14.6 s, vectors+mentions 7.0 s
+[load] 200000 edges in 5.0 s (39827/s)
+[query] fts_design shape on turso, one run, rare: 2602.5 ms
+[query] fts_design shape on turso, one run, frequent: 25073.3 ms
+[query] fts_single frequent: p50 10.806 ms, p95 14.154 ms, p99 16.933 ms (n=300) (hits 50) | rare: p50 0.154 ms, p95 0.213 ms, p99 0.231 ms (n=300)
+[query] fts_two_step frequent: p50 0.828 ms, p95 0.949 ms, p99 1.085 ms (n=300) (hits 50) | rare: p50 0.157 ms, p95 0.226 ms, p99 0.263 ms (n=300)
+[query] vector exact top-50 (hot index: table scan, vector_distance_cos): p50 90.558 ms, p95 114.056 ms, p99 127.866 ms (n=100)
+[query] vector exact top-50 by scanning memory_vectors (same SQL shape both engines): p50 101.634 ms, p95 121.039 ms, p99 131.589 ms (n=50)
+[query] binary scan top-400 + f32 rerank top-50: p50 27.163 ms, p95 39.387 ms, p99 42.663 ms (n=100) (recall@50 vs exact 1.000)
+[query] core-resident binary codes (popcount scan in Rust) top-400 + SQL rerank top-50: p50 2.575 ms, p95 3.663 ms, p99 3.855 ms (n=100) (scan alone p50 1.067 ms, p95 1.438 ms, p99 1.692 ms (n=100); loading 100000 codes 98 ms, 4.8 MB; recall@50 1.000)
+[query] rerank 400 rows by PK: p50 0.958 ms, p95 1.045 ms, p99 1.045 ms (n=10) | by (space_id = 1 AND memory_rid IN list): p50 279.900 ms, p95 280.338 ms, p99 280.338 ms (n=5)
+[query] H1 name_key: p50 0.005 ms, p95 0.006 ms, p99 0.010 ms (n=2000) | H2 alias: p50 0.005 ms, p95 0.006 ms, p99 0.009 ms (n=2000)
+[query] H5 out-edges+predicate: p50 0.008 ms, p95 0.021 ms, p99 0.047 ms (n=2000) | hub nodes: p50 0.019 ms, p95 0.023 ms, p99 0.065 ms (n=500) | H6 in-edges+predicate: p50 0.008 ms, p95 0.021 ms, p99 0.043 ms (n=2000)
+[query] H5 written without the explicit `subject_rid IS NOT NULL`: p50 8.141 ms, p95 8.296 ms, p99 8.437 ms (n=30)
+[query] H7 depth-2 (out+in, ≤64 nodes, IN lists): p50 1.233 ms, p95 2.141 ms, p99 2.453 ms (n=500) (last visits 4057)
+[query] H8 entity recent mentions: p50 0.031 ms, p95 0.040 ms, p99 0.073 ms (n=2000) | H11 recent memories: p50 0.011 ms, p95 0.011 ms, p99 0.026 ms (n=1000)
+[query] fetch 50 memories by rid: p50 0.177 ms, p95 0.244 ms, p99 0.759 ms (n=500)
+[write] raw 4 KiB write + fsync on this disk: p50 0.222 ms, p95 0.275 ms, p99 0.383 ms (n=200)
+[write] single-row durable ack (memory + lexical + event, 1 txn, FULL): p50 4.361 ms, p95 18.523 ms, p99 31.283 ms (n=300)
+[write] single-row ack with synchronous = NORMAL: p50 4.295 ms, p95 23.172 ms, p99 34.494 ms (n=300)
+[write] group commit, 64 acks/txn with savepoints: 173 acks/s; batch p50 368.971 ms, p95 426.107 ms, p99 472.353 ms (n=50)
+[write] group commit, 64 acks as one multi-row INSERT (no savepoints): 2317 acks/s; batch p50 15.614 ms, p95 41.300 ms, p99 486.160 ms (n=50)
+[write] pipeline group commit (3 vector rows + mentions + UPDATE, 64/txn): 2509 ops/s
+[write] read-after-write: fresh ack found by FTS = 1
+[query_after_small_commits] fts_single frequent: p50 10.586 ms, p95 14.884 ms, p99 16.961 ms (n=300) (hits 50) | rare: p50 0.500 ms, p95 0.584 ms, p99 0.716 ms (n=300)
+[query_after_small_commits] fts_two_step frequent: p50 1.174 ms, p95 1.531 ms, p99 1.570 ms (n=300) (hits 50) | rare: p50 0.469 ms, p95 0.568 ms, p99 0.727 ms (n=300)
+[open] open + pragmas + schema check + close: p50 0.944 ms, p95 1.154 ms, p99 1.440 ms (n=100)
+[open] open + pragmas + first FTS query (rare term) + close: p50 22.164 ms, p95 26.434 ms, p99 28.160 ms (n=30)
+[open] open + pragmas + first FTS query (frequent term) + close: p50 35.691 ms, p95 41.593 ms, p99 42.375 ms (n=30)
+[open] RSS: +2048 KiB after open, +2844 KiB after one frequent-term FTS query (cache_size 2 MiB)

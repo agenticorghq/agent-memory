@@ -1,0 +1,27 @@
+// Subset of interfaces §14.3 (memory.proto): what RecallOutput needs.
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+
+message Signal { string channel = 1; float value = 2; optional float valence = 3; repeated string tags = 4;
+                 string source_kind = 5; Trust source_trust = 6; optional string evidence = 7; google.protobuf.Timestamp at = 8; }
+message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
+                    repeated Signal signals = 6; }                                    // signals only from get --signals
+message Mention { string node = 1; MentionRole role = 2; }
+message Memory {
+  string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
+  Trust trust = 6; PrincipalAuth principal_auth = 7; Status status = 8; optional RetiredReason retired_reason = 9;
+  Stage stage = 10; Tier tier = 11; Sensitivity sensitivity = 12;
+  string text = 13; optional string detail = 14; optional Triple triple = 15; float confidence = 16;
+  google.protobuf.Timestamp valid_from = 17; optional google.protobuf.Timestamp valid_to = 18;
+  google.protobuf.Timestamp recorded_at = 19; optional google.protobuf.Timestamp retired_at = 20;
+  Appraisal appraisal = 21; float activation = 22;
+  optional SourceAnchor source = 23; bool stale = 24; optional string supersedes = 25;
+  optional string session = 26; optional string trajectory = 27; repeated Mention mentions = 28;
+  repeated string tags = 29; optional string stack = 30; uint32 epoch = 31; string created_by = 32;
+  optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
+  optional float score = 36;                                                           // recall only
+}
+message Conflict { string rule = 1; Severity severity = 2; string rule_text = 3; repeated string path = 4;
+                   bool via_untrusted = 5; bool via_proposed = 6; bool rule_unverified = 7; }

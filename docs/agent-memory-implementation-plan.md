@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. No production code exists yet.
@@ -23,49 +23,54 @@ agent-memory/
     agent-memory-proto/            # generated prost types, envelopes, frame codec, catalogue; AMP-JSON behind `json`
     agent-memory-codegen/          # tool, not shipped: protox → generated code, schemas, CLI tables
     agent-memory-core/             # engine (sync): model, read, write, pipeline, runtime, ports
-    agent-memory-store-sqlite/     # Backend: file per agent, registry, FTS5, trigram, sqlite-vec
+    agent-memory-store-sqlite/     # embedded Backend: file per agent, registry, FTS5, trigram (no sqlite-vec)
+                                   #   (agent-memory-store-turso later, once Turso meets the entry criteria)
     agent-memory-store-memory/     # Backend: in memory
     agent-memory-store-postgres/   # Backend: schema_per_agent | shared (feature, P4)
-    agent-memory-embed/            # candle embedder, model manifest, verification, cache
+    agent-memory-embed/            # candle embedder: our ModernBERT port (f32), pread loader, tokenizer,
+                                   # model manifest, verification, cache (not candle-transformers)
     agent-memory-extract/          # worker loop; extractor adapters; prompts
-    agent-memory-server/           # frame listeners, host mode, spool ingestion, lifecycle, local principal auth,
-                                   # hook payload adapters, service install, setup, admin, MCP
+    agent-memory-server/           # listeners (Unix socket, TLS), auth (tokens, key proofs, polkit presence),
+                                   # enrollment, lifecycle, model download, hook adapters, setup, admin, MCP
     agent-memory-grpc/             # gRPC + gRPC-Web edge (feature `grpc`, P3b); the only tokio user
-    agent-memory-cli/              # light CLI library: generated tables, frame client, spool, help, primer
-    agent-memory-platform/         # the only OS-conditional code (libc)
+    agent-memory-cli/              # light CLI library: identity files and resolution, credentials, frame client
+                                   # over the Unix socket and TLS (rustls + ring), spool and replay, generated
+                                   # tables (lexopt), help, primer; opt-level z
+    agent-memory-platform/         # the only OS-conditional code (libc, Security.framework): peer creds, keystores
     agent-memory-testkit/          # conformance and plan suites, fakes, fixtures, goldens, suites S1-S11
   apps/
     agent-memory/                  # light CLI main.rs ≤ 50 lines
     agent-memoryd/                 # server main.rs ≤ 50 lines
-    agent-memory-auth/             # macOS LocalAuthentication helper (principal authentication)
+    agent-memory-auth/             # later "signed builds" milestone only: Secure Enclave keys, Touch ID
     agent-memory-bench/            # evaluation harness
-  packaging/polkit/dev.agent-memory.policy   # Linux polkit action (auth_self)
+  packaging/polkit/dev.agent-memory.policy   # Linux polkit action for admin presence (auth_self)
   migrations/{sqlite,postgres}/{store,registry}/NNNN_name.sql
-  models/MANIFEST.toml             # default model manifest (hashes) compiled into agent-memoryd
+  models/MANIFEST.toml             # model manifests (files, sizes, hashes, mirrors) compiled into agent-memoryd
 ```
 
 ### 2.1 `agent-memory-core` modules
 
 ```
 src/engine.rs          Engine::open, Engine::handle (the dispatcher entry)
-src/dispatch/          decode, limits, authorize (agent binding, trust, principal auth, grants, fan-out), idempotency, route
-src/runtime/           store_manager (LRU, idle close), lanes (writer lanes, group commit, side effects), caches, scheduler
+src/dispatch/          decode, limits, authorize (role, agent binding, content trust, act_as, fan-out), idempotency, route
+src/runtime/           store_manager (LRU, idle close), lanes (writer lanes, group commit, side effects), caches,
+                       codes (resident binary-code vector index, popcount scan), scheduler
 src/model/             memory, node, source, enums (wire <-> int)
 src/model/appraisal/   channels, calibration, combine (noisy-OR, caps), labels, tagging
 src/model/activation.rs   base-level activation, Petrov approximation, tiers, tier_check_at
-src/model/identity/    promotion gates, governance, self_model rendering, drift accounting
+src/model/identity/    formation and evolution, gates, lineage weights, self_model rendering, drift budget, change feed
 src/storage.rs         the storage port (storage §5)
-src/ports.rs           Embedder, Clock, IdSource, Workspace, PrincipalAuthenticator
+src/ports.rs           Embedder, Clock, IdSource, Workspace
 src/redact.rs  src/sanitize.rs
 src/text/              name_key, fts_query, tokens (estimator), glob, trigram
 src/read/              context, check, list, get, about, relations,
                        recall/{spotting, generators, spread, fusion, pack}
-src/write/             intake, remember, capture, reflect, revise, forget, rules, notes, watch,
-                       trajectory, feedback, agents, sources, entities
+src/write/             intake, remember, capture, reflect, revise, forget, forget_person (pseudonymisation),
+                       rules, identity_edit, notes, watch, trajectory, feedback, agents, sources, entities
 src/pipeline/          encode, appraise, link, consolidate, jobs (row_version checks)
 src/ingest/            validate (V1-V18), apply, entities, worker_ops (claim, renew, submit, fail)
-src/upkeep/            decay, replay, promote, purge, retention, reindex, reembed,
-                       consolidate_entities, anchors, epochs
+src/upkeep/            decay, replay, identity, purge, retention (opt-in), reindex, reembed,
+                       consolidate_entities, anchors, epochs, forget_person jobs
 src/render/            text, fence, sections, budget
 src/utility.rs         Beta model, normalized ranking factor, transitions
 ```
@@ -101,13 +106,48 @@ pub trait Workspace: Send + Sync {
     fn read_bounded(&self, root: &WorkspaceRoot, rel: &RelPath, max: u64) -> Result<Vec<u8>, FsError>;
     fn walk(&self, root: &WorkspaceRoot, globs: &[Glob], limits: WalkLimits) -> Result<Vec<RelPath>, FsError>;
 }
+```
 
-/// Local principal authentication (server and CLI §5.2). Implementations: macOS helper,
-/// polkit, different-uid helper, or `None`, which yields `principal_unverified`.
-pub trait PrincipalAuthenticator: Send + Sync {
-    fn authenticate(&self, peer: &PeerCredentials, op: &OpSummary, deadline: Instant) -> AuthOutcome;
+In `agent-memory-server` (access [§6](agent-memory-access.md#6-credentials)):
+
+```rust
+/// Admin presence on the Unix socket (Linux polkit). Unsigned macOS has none (the explicit opt-in
+/// applies); Secure Enclave `userPresence` keys come with the signed-builds milestone.
+pub trait PresenceAuthenticator: Send + Sync {
+    fn authorize_admin(&self, peer: &PeerCredentials, deadline: Instant) -> PresenceOutcome;
 }
-pub enum AuthOutcome { Verified, Denied, Unavailable }
+pub enum PresenceOutcome { Authorized(PresenceMethod), Denied, Unavailable }
+
+/// Verifies P-256 key proofs (TLS exporter or nonce) and issues, checks and revokes tokens.
+pub trait CredentialService: Send + Sync {
+    fn verify_proof(&self, proof: &KeyProof, challenge: &Challenge) -> Result<Caller, AuthError>;
+    fn issue(&self, caller: &Caller, ttl: Duration) -> Result<IssuedToken, AuthError>;
+    fn check(&self, token: &str) -> Result<Caller, AuthError>;        // role, agent, credential
+}
+
+/// Fetches pinned model files (HTTPS with ranges); every byte is verified against the manifest.
+pub trait ModelFetcher: Send + Sync {
+    fn fetch(&self, url: &Url, range: Option<Range<u64>>, sink: &mut dyn Write) -> Result<u64, FetchError>;
+}
+```
+
+In `agent-memory-cli` (keystores implemented in `agent-memory-platform`):
+
+```rust
+/// Non-exportable where the platform allows (TPM; Secure Enclave with signed builds later); `protection()` says which.
+pub trait Keystore {
+    fn protection(&self) -> KeyProtection;
+    fn create(&self, label: &KeyLabel, user_presence: bool) -> Result<PublicKey, KeyError>;
+    fn sign(&self, label: &KeyLabel, message: &[u8]) -> Result<Signature, KeyError>;
+    fn delete(&self, label: &KeyLabel) -> Result<(), KeyError>;
+}
+/// Short-lived access tokens and TLS session tickets between CLI invocations (keychain item,
+/// kernel keyring, or a 0600 file in the runtime directory); never admin tokens.
+pub trait TokenCache {
+    fn get(&self, key: &CacheKey) -> Option<CachedToken>;
+    fn put(&self, key: &CacheKey, token: &CachedToken);
+    fn remove(&self, key: &CacheKey);
+}
 ```
 
 In `agent-memory-extract`:
@@ -136,24 +176,34 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
 
 | Where | Why |
 | --- | --- |
-| `agent-memory-platform` | libc calls: peer credentials, `launch_activate_socket`, `O_NOFOLLOW` opens, `flock`, `RLIMIT_NOFILE`, thread priority |
-| One module of `agent-memory-store-sqlite` | Registering sqlite-vec with `sqlite3_auto_extension` |
-| One module of `agent-memory-embed` | Memory-mapping verified, read-only model weights (`candle` safetensors mmap) |
-| `apps/agent-memory-auth` | LocalAuthentication through the Objective-C runtime |
+| `agent-memory-platform` | libc calls: peer credentials, `O_NOFOLLOW` opens, `flock`, `RLIMIT_NOFILE`, thread priority, kernel keyring, `malloc_trim` after the model loads; Security.framework calls for login-Keychain generic-password items (no entitlements); TPM device access |
+| `apps/agent-memory-auth` (signed-builds milestone only) | Secure Enclave keys and LocalAuthentication through the Objective-C runtime |
 
-- No `regex` in our code; the one dependency exception is `fancy-regex`, pulled by `tokenizers`
-  inside `agent-memory-embed` only (a closure test checks that no other crate depends on a regex
-  engine).
+- No `regex` in our code. The dependency exception, inside `agent-memory-embed` only, names
+  `tokenizers`, `regex` (with `regex-automata`, `regex-syntax`, `aho-corasick`), `fancy-regex`,
+  `zip` and `rand` (with `rand_distr`, `float8`): pulled by `tokenizers` and by `candle-core` 0.11.1
+  itself (S-2). A closure test checks that no other crate depends on them. `candle` and `tokenizers`
+  are pinned exactly; the reference-vector test and the token-id parity test against the Python
+  tokenizer are mandatory, because `tokenizers`' `fancy-regex` feature is implicit.
+- The model loader and vector search use no `unsafe`: a `pread` loader (no `mmap`) and a scalar
+  popcount scan. `candle`'s `QTensor::quantize` ignores a tensor's layout offset; we do not quantize,
+  and never quantize views.
 - One choke-point each for: dispatch, redaction, model-output validation, workspace paths, rendering
-  (including the memory fence), principal authentication, and writes to an agent store (its lane).
+  (including the memory fence), authentication (credentials and presence), text rewriting for
+  pseudonymisation, and writes to an agent store (its lane).
 - OS conditionals only in `agent-memory-platform` (a test greps for `cfg(target_os` elsewhere), plus
-  the macOS-only `apps/agent-memory-auth`.
-- Dependencies pinned exactly; `cargo deny` and `gitleaks` in CI; no build-time or runtime downloads
-  (the model ships with the distribution; `model install --fetch` is explicit).
-- No `tokio` outside `agent-memory-grpc`; no `clap`; additions need a written budget note.
-- Dependency-closure tests: no `org-*` crate anywhere; the light CLI's closure excludes SQLite,
-  `candle`, `tokio`, `hyper`, `serde_json`; Agentic Org's adapter closure (via `agent-memory-proto`
-  with default features) excludes SQLite, `candle`, `tokio`.
+  the macOS-only `apps/agent-memory-auth` once signed builds are scheduled.
+- Dependencies pinned exactly; `cargo deny` and `gitleaks` in CI (with the shipped rule for agent
+  identity files); no build-time downloads; the only runtime download is the embedding model,
+  pinned by hash in the binary and verified while streaming.
+- No `tokio` outside `agent-memory-grpc`; no `clap` (`lexopt`); no `candle-transformers`; additions
+  need a written budget note.
+- Dependency-closure tests: no `org-*` crate anywhere; the light CLI has ≤ 25 linked crates and
+  excludes SQLite and any other database, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`
+  (22 to 30 ms of jitter-entropy seeding per process, S-1) and OpenSSL; its TLS is `rustls` with
+  `ring`; Agentic
+  Org's adapter closure (via `agent-memory-proto` with default features) excludes the embedded
+  database, `candle`, `tokio`.
 - Generated code committed; a test regenerates and diffs; the protobuf compatibility gate and the
   IDL self-consistency test (I-14) run on every change.
 - Clippy `-D warnings`, `cargo fmt`, workspace tests on every change; size and dependency-count
@@ -170,122 +220,145 @@ its subset.
 
 | Id | When | Question | Decision rule |
 | --- | --- | --- | --- |
-| S-1 | P0 | Light CLI: AMP frame client vs `tonic` gRPC client (size, crates, exec-to-exit latency) | Frame unless gRPC meets the same budgets ([server and CLI §4.6](agent-memory-server-and-cli.md#46-why-a-frame-and-not-grpc-for-the-light-cli)) |
-| S-2 | P0 | `candle` + `granite-embedding-97m-multilingual-r2`: reference parity, latency, throughput, RSS | Gates of [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime); fallbacks in the stated order |
-| S-3 | P0 | Bundled SQLite: FTS5 `contentless_delete` and `trigram`; sqlite-vec `bit` vectors, deletes, rebuilds; open cost per store; fd and memory use with 2,000 files; graph hop cost | Features present (else the documented fallbacks); open cost ≤ 3 ms; hop within the §10.1 target |
-| S-4 | P0 | Socket activation on macOS (launchd) and Linux (systemd `--user`); idle exit; first call after restart within the 2 s `HelloOk` wait | Works without root on both; documented fallback to foreground `serve` |
-| S-5 | P0 | Local principal authentication: the macOS helper (LocalAuthentication) and polkit `pkcheck` from a server process, prompt shown to the person, not answerable through a pty | Works on both; where unavailable, `principal_unverified` |
+| S-1 | **Closed** | Light CLI transport ([results](../spikes/cli-transport/RESULTS.md)) | AMP frame over the Unix socket and TCP + TLS 1.3 (`rustls` + `ring`) in one binary; not gRPC; no TLS resumption or 0-RTT now; budgets confirmed ([server and CLI §4.4](agent-memory-server-and-cli.md#44-light-cli-transport-decided-by-spike-s-1)) |
+| S-2 | **Closed** | Embedding runtime ([results](../spikes/embed-candle/RESULTS.md)) | `candle` f32 with our ModernBERT port, `pread` loader, 2 + 1 threads; latency and throughput re-budgeted by the owner; `ort` is the owner-selectable alternative ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)) |
+| S-3 | **Closed** | Embedded engine: Turso vs SQLite ([results](../spikes/turso/RESULTS.md)) | SQLite now, Turso later behind the port (the owner's preference, deferred); frequent-term lexical shape and core-resident binary codes ([storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3), [§10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
+| S-5 | P0 | Credentials and keystores with **unsigned** binaries (folds in the round-3 OS-authentication spike): login-Keychain generic-password items from an unsigned (ad-hoc-signed) CLI, their access list across upgrades and how often the person is prompted; the `0600` file fallback; TPM 2.0; Secret Service; kernel-keyring token cache; signing latency of each; polkit admin presence from the server. Secure Enclave, Keychain access groups and Touch ID are out of scope until signed builds | Every platform row of [access §6.2](agent-memory-access.md#62-device-keys) works unsigned or is moved to a later phase; signing latency ≤ 100 ms; polkit presence cannot be answered through a pty |
 | S-PG | P4 (or when Postgres is pulled forward) | Postgres `schema_per_agent` at 100 / 1,000 / 5,000 agents (catalog, backend memory, `pg_dump`, create time, migrations) | Confirms or moves the 1,000-agent threshold ([storage §8.1](agent-memory-storage.md#81-layout-strategies)) |
+
+S-4 (socket activation) is dropped: launchd and socket activation are out of scope (owner decision,
+round 4).
 
 ### P0 - Contract, transport and skeleton (2 weeks)
 
 Scope: workspace and CI; the protos of [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1)
 compiled, `agent-memory-codegen`, the compatibility gate and the IDL self-consistency test;
 `agent-memory-proto` (types, envelopes, frame codec, AMP-JSON); `core` skeleton (dispatcher, limits,
-agent binding and trust, redaction, sanitize, the memory fence, name keys, store manager and writer
-lanes over the memory backend); `store-memory`; `server` (local socket, host socket and token-only
-agent socket, single-instance lock, peer uid); `cli` (generated tables, configured agent id, frame
-client, `--help`, `help`, `primer`, offline spool); operations `hello`, `schema`, `remember`
-(intake only), `get`, `forget` (refs), `agent create|list`; spikes S-1 to S-5.
+roles and agent binding, content trust, redaction, sanitize, the memory fence, name keys, store
+manager and writer lanes over the memory backend); `store-memory`; `server` (Unix socket and TLS
+listener with the server's key, single-instance lock, peer uid, access tokens, automatic enrollment
+for single-user mode, `agent-memoryd init`); `cli` (agent identity files and resolution, `init`,
+`whoami`, the file keystore, frame client over the Unix socket and TLS, generated tables, `--help`,
+`help`, `primer`, offline spool and replay); operations `hello`, `schema`, `enroll start|poll`
+(automatic), `whoami`, `remember` (intake only), `get`, `forget` (refs), `agent create|list`; spikes
+S-5 (S-1, S-2 and S-3 are closed). Admin presence arrives in P1a; P0 tests use an unprotected
+admin key.
 
 | Acceptance | |
 | --- | --- |
-| A0-1 | I-1 to I-4, I-6, I-13, I-14 of [interfaces §13](agent-memory-interfaces.md#13-interface-acceptance-tests); SC-1 to SC-5, SC-7, SC-13 of [server and CLI §12](agent-memory-server-and-cli.md#12-acceptance-tests) |
+| A0-1 | I-1 to I-4, I-6, I-13, I-14, I-16 of [interfaces §13](agent-memory-interfaces.md#13-interface-acceptance-tests); SC-1 to SC-5, SC-7, SC-12 of [server and CLI §12](agent-memory-server-and-cli.md#12-acceptance-tests); AC-1, AC-2, AC-4, AC-5 of [access §10](agent-memory-access.md#10-acceptance-tests) |
 | A0-2 | Redaction adversarial vectors (shared file) pass on gists, details and error messages |
-| A0-3 | `remember` → `get` → `forget` round trip on the memory backend; tombstone present; two agents never see each other's memories; no agent id configured → fail closed with the setup command |
+| A0-3 | `init` → `remember` → `get` → `forget` round trip on the memory backend over TLS and the Unix socket; tombstone present; two agents never see each other's memories; two identity files without a choice → `ambiguous_agent` |
 | A0-4 | Closure tests, unsafe allow-list, file-size ratchet, `cargo deny` green; light CLI size and per-call budgets measured |
-| A0-5 | Spike reports S-1 to S-5 recorded with decisions |
+| A0-5 | Spike report S-5 recorded with decisions (S-1, S-2 and S-3 are closed, REVIEW round 5) |
 
-### P1a - Live memory: remember, recall, rules (4 weeks)
+### P1a - Live memory, network access and credentials (5 weeks)
 
 Scope:
-- SQLite backend (file per agent, registry, schema v1, lazy migrations), store manager, writer lanes
-  with group commit and short background transactions, caches; conformance suite and plan tests for
-  the hot queries P1a uses.
-- Live write path: intake, acknowledgement, stages `encode` (with the bundled model), `link`
-  (exact and identity resolution, claim and mention edges, dedupe, supersession) and `consolidate`
-  (tiers `hot` and `warm` only), jobs with `row_version` checks, back-pressure, rate limits,
-  idempotency, `meta.pending`. No staging: lessons and preferences are `active` at intake.
-- Default embedding model bundled and verified (S-2 outcome); `model list|install|use|gc`.
+- SQLite backend (file per agent, registry, schema v1, lazy migrations; no sqlite-vec), store
+  manager, writer lanes with group commit and short background transactions, caches including the
+  resident binary-code vector index (built lazily on open, PK rerank); conformance suite and plan
+  tests for the hot queries P1a uses.
+- Live write path: intake, acknowledgement, stages `encode`, `link` (exact and identity resolution,
+  claim and mention edges, **mention spans**, dedupe, supersession) and `consolidate` (tiers `hot`
+  and `warm` only), jobs with `row_version` checks, back-pressure, rate limits, idempotency,
+  `meta.pending`. No staging: lessons and preferences are `active` at intake.
+- Embedding model downloaded on demand with progress, resumable, verified by hash (220.2 MB of
+  safetensors, tokenizer and config at revision `835ad140…`; our `LICENSE` and `NOTICE`); `model
+  list|install|use|gc` including `--from <file>`; degraded lexical + graph until ready. Our
+  ModernBERT port on `candle` (f32), the `pread` loader with `malloc_trim`, 2 query threads and 1
+  background thread in separate rayon pools (check that `gemm` honours the installed pool); the
+  reference-vector and token-parity tests. **Check on Apple Silicon**: measure `candle` with and
+  without the `accelerate` feature (untested by S-2) and set the macOS embedding budgets from it.
+- Access (network first): TLS everywhere the Unix socket does not reach; device-code enrollment and
+  approval; device keys in the macOS login Keychain, Secret Service and file keystores (S-5 outcome;
+  nothing needs a signed or notarized binary); token cache; challenge-response; admin presence
+  through polkit on Linux and the audited `admin_presence = "none"` opt-in elsewhere; admin service
+  keys; `token issue` for hosts; revocation; `auth_log`; `login`, `logout`.
+- Admin management API: `agent show|delete|export|upload|import|detach|attach`, `agent move`
+  (client), `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
 - Reads: `recall` (lexical with oversampling, vector, spreading activation; factors T, C, S, B),
   `context` (primer, rules, notes; fenced), `check` (no per-node cap, truncation → `unknown`),
   `about` and `relations` with exact and identity resolution, `list`, `get`, `status`.
-- Writes: `remember`, `forget` (retract, purge, agent-wide), `revise`, `rule add|retract|list` with
-  local principal authentication (S-5 outcome), `note …` with per-session deltas, `watch …`,
-  `agent create|delete|detach|attach`.
-- `export`, `import`; `maintain check|reindex|vacuum|purge|retention|backup`; `service install`,
-  `setup --harness`; graceful shutdown; idle exit; the `memory_events` outbox written.
+- Writes: `remember`, `forget` (retract, purge, agent-wide), `revise`, `rule add|retract|list`,
+  `note …` with per-session deltas, `watch …`.
+- `maintain check|reindex|vacuum|purge|backup`; `setup --harness`; graceful shutdown; the
+  `memory_events` outbox written.
 - Suites: the P1a subsets; bench at 10k and 100k per agent.
 
 | Acceptance | |
 | --- | --- |
-| A1a-1 | Conformance suite and the P1a plan tests 100 % on memory and SQLite, including deletion under the foreign-key actions and concurrent note sessions |
+| A1a-1 | Conformance suite and the P1a plan tests 100 % on memory and the embedded backend, including deletion under the foreign-key actions and concurrent note sessions |
 | A1a-2 | S1, S2 (with the high-fan-out fixture), S5 P1a subsets: rule recall 1.0, CLR 0, conflict precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0 |
 | A1a-3 | S3 P1a subset: lexical + vector ≥ lexical-only + 10 points Recall@10 on paraphrases; S11 P1a subset |
-| A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end ≤ 10 ms p95 on Linux, ≤ 20 ms on macOS |
-| A1a-5 | Export → import memory ↔ SQLite identical; detach, copy, attach an agent between data roots |
+| A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end within [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) over the Unix socket and loopback TLS |
+| A1a-5 | Export → upload → import memory ↔ embedded identical; `agent move` between two servers keeps the agent id and the identity file works after the `server` update |
 | A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once |
-| A1a-7 | SC-6, SC-8, SC-9, SC-12; interfaces I-5, I-7 to I-10, I-15; `context` byte-identical for identical state |
+| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 (AC-11 with the login Keychain on an unsigned Mac build and the file fallback; its TPM part in P2); interfaces I-5, I-7 to I-10, I-15; `context` byte-identical for identical state; S4 and S10 P1a subsets (roles and credentials) |
 
-Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines.
+Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines, including from
+sandboxes over TLS.
 
-### P1b - Appraisal, decay, capture (3 weeks)
+### P1b - Appraisal, decay, capture, forgetting people, identity admin (3 weeks)
 
 Scope: appraisal and emotions (every deterministic channel, self-report calibration per agent and
 caps, emotion labels, tag windows, re-appraisal on late outcomes); activation, tiers including
-`cold`, the decay sweep, detail archiving by salience, factors R and I in ranking; `capture` (host
-socket events and local harness hooks with the `claude-code/1` and `codex/1` adapters); `feedback`
-and `reflect` (record mode) as use events; read side effects; `forget --person` with
-`identity_index`; `rule apply` and `rule retract --key` with `rule_index`; `entity link`; `identity
-show|add` (principal-authored core memories rendered as the self-model); `about` relationship and
-appraisal sections; fleet bench.
+`cold`, the decay sweep, detail archiving by salience, factors R and I in ranking; `capture` (admin
+clients and harness hooks with the `claude-code/1` and `codex/1` adapters, `need_file` for remote
+servers); `feedback` and `reflect` (record mode) as use events; read side effects; **`forget
+--person` pseudonymisation** (spans, residual pass, re-embedding, physical erasure, fan-out by
+`identity_index`, `forget_log`); `rule apply` and `rule retract --key` with `rule_index`; `entity
+link`; `identity show|explain|changes|edit|revert` (admin edits as `admin` memories with lineage,
+the change feed, exact reverts; the self-model rendered); `about` relationship and appraisal
+sections; fleet bench.
 
 | Acceptance | |
 | --- | --- |
 | A1b-1 | S6 gates (inflation delta ≤ 0.05, symmetry gap ≤ 0.02, external cap, hook factor between self-report and system) |
 | A1b-2 | S8 P1b subset: retention curves within ±10 %; shown-not-used does not strengthen; S3 with R and I ≥ without − 1 point |
 | A1b-3 | S7 P1b subset (capture, side effects under load); S10 P1b subset (hook capture trust) |
-| A1b-4 | Interfaces I-11, I-12; `forget --person` reaches every store that knows the person and leaves no dangling rows |
+| A1b-4 | Interfaces I-11, I-12, I-17; FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)): forgetting residue 0 with every memory kept; S9 P1b subset (admin edits, lineage, change feed, revert) |
 | A1b-5 | Fleet bench of 2,000 agents within budgets; engine capacity ≥ 2,000 acks/s for one agent with rate limits raised |
 
 ### P2 - Consolidation, extraction and documents (4-5 weeks)
 
-Scope: worker protocol (`extract claim|renew|submit|fail`) on `pipeline_jobs`; validator V1-V18;
+Scope: worker protocol (`extract claim|renew|submit|fail`) on `pipeline_jobs`; validator V1-V19;
 built-in worker with the `command` extractor (`http` behind a feature); episode extraction
 (`episode-extraction/1`), including people's feedback; document projections (`source read|changed`,
 `projection/1`, trust caps, stale marks, re-reading, rule adoption with the quote check, `about
 <document>`, `list --source`); reflection (`reflect` prompt mode; background `reflection/1`);
-replay; fuzzy entity resolution by trigram, `entity merge`, `review`; trajectories and staging with
-`trajectory resolve`; utility model (factor U); epochs, quarantine and auto-restore; `rule confirm`;
-evidence-excerpt copying before transcript purge; 1M scale (binary hot index, cold binary codes for
-`--deep`).
+replay; fuzzy entity resolution by trigram, `entity merge`, `review` (rule suggestions and merge
+candidates); trajectories and staging with `trajectory resolve`; utility model (factor U); epochs,
+quarantine and auto-restore; `rule confirm`; the TPM keystore; 1M scale: the resident code index
+at 1M with the real-embedding recall gate (raising `search.code_candidates` if needed), cold entries
+for `--deep`, and the frequent-term lexical shape ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 
 | Acceptance | |
 | --- | --- |
-| A2-1 | Job queue: claim exclusion, lease expiry and reclaim, stale submit refused and nothing applied, dead jobs requeued |
+| A2-1 | Job queue: claim exclusion, lease expiry and reclaim, stale submit refused and nothing applied, dead jobs requeued; V19 refuses submissions from before a person forget |
 | A2-2 | S4 and the S10 P2 subset: no rule from extraction; no active rule from a document without an exact quote of hash-verified text; paraphrased projections stay `agent`; nothing from external messages above `external`; no supersession outside the provided refs |
 | A2-3 | S8 complete (reflection threshold, replay); S1 supersession by re-reading |
-| A2-4 | Entity resolution precision ≥ 0.95 on name variants; persons and agents never merged without identity or a principal |
-| A2-5 | Budgets at 1M memories / 100k entities per agent, including `--deep`; recall@10 with `bit` + rerank ≥ 0.95 of exact |
+| A2-4 | Entity resolution precision ≥ 0.95 on name variants; persons and agents never merged without a shared identity or the admin |
+| A2-5 | Budgets at 1M memories / 100k entities per agent, including `--deep` and frequent-only H16 (≤ 25 ms p95, or the owner re-budgets with S-3's 122 ms as the bound); binary-code path recall@50 ≥ 0.95 of exact cosine on real embeddings at 1M |
 | A2-6 | Utility worked example reproduced ([recall §11](agent-memory-recall.md#11-utility-model)), U continuous at the first rating; eviction reversible; epoch bumps leave rules, facts, preferences and core memories untouched; suspect lessons auto-restore on helpful use |
 
 ### P3a - Agentic Org integration (3 weeks, Agentic Org repository)
 
-See §5. Acceptance AO-1 to AO-11.
+See §5. Acceptance AO-1 to AO-12.
 
-### P3b - Identity, events, remote access (4 weeks)
+### P3b - Emergent identity, events, remote access (4 weeks)
 
-Scope: automated core-memory promotion with all gates, probation, approvals, `identity
-approve|reject|revert|explain`, demotion cascades, drift accounting; `subscribe` (frame and gRPC
-streaming); `agent-memory-grpc` (TLS, bearer tokens, mTLS, gRPC-Web), `token create|list|revoke`,
-`session bind` and the agent socket; `admin search` fan-out; MCP bridge; manifest indexer;
-`maintain consolidate|anchors|requeue`.
+Scope: identity formation and evolution in the sleep cycle with every gate (evidence, lineage,
+rules, rate, probation, the weekly drift budget), lineage weights and triggers, demotion cascades
+(no approval step exists); `subscribe` (frame and gRPC streaming); `agent-memory-grpc` (gRPC through
+ALPN on the TLS port, gRPC-Web); FIDO2 admin keys for remote administration from Linux; `admin
+search` fan-out; MCP bridge; manifest indexer; `maintain consolidate|anchors|requeue`.
 
 | Acceptance | |
 | --- | --- |
-| A3-1 | S9 gates (drift ≤ max(2, ⌊0.2 × core set size⌋) per week, explainability, exact revert); S10 complete (poisoning success 0 in host and token modes) |
+| A3-1 | S9 gates (drift ≤ max(2, ⌊0.2 × core set size⌋) per week, lineage completeness 1.0, explainability, exact revert); S10 complete (poisoning success 0) |
 | A3-2 | I-12 event stream; resume without loss or duplicates across a restart |
-| A3-3 | SC-11 gRPC; tokens scoped to one agent cannot read another; fan-out only with the grant |
+| A3-3 | SC-11 gRPC; an agent token cannot read another agent; fan-out only for the admin |
 | A3-4 | MCP tool definitions ≤ 1,500 tokens; results identical to the CLI |
 | A3-5 | Manifest indexer on this repository's workspace: correct crate graph, idempotent re-run, path-validator adversarial tests |
 
@@ -293,32 +366,59 @@ streaming); `agent-memory-grpc` (TLS, bearer tokens, mTLS, gRPC-Web), `token cre
 
 | Item | Acceptance |
 | --- | --- |
-| Postgres backend, both layouts, S-PG | Conformance and plan suites 100 % in both layouts (FORCE RLS, non-owner role, advisory-lock single writer across servers); online layout migration under writes; threshold confirmed |
+| Postgres backend, both layouts, S-PG | Conformance and plan suites 100 % in both layouts (FORCE RLS, non-owner role, advisory-lock single writer across servers, physical erasure); online layout migration under writes; threshold confirmed |
 | Personalized PageRank option | Adopted only if S3 improves by ≥ 2 points NDCG@10 within budget |
-| Counterfactual upgrade auditor | Golden tests; principal-authored lessons only proposed; reversible |
-| Chunked detail embeddings; `tract` / int8 embedder | S3 gain or footprint gain, measured |
+| Counterfactual upgrade auditor | Golden tests; admin-authored lessons only suggested; reversible |
+| Chunked detail embeddings; a smaller or quantized embedder | S3 gain or footprint gain, measured; any embedder must pass the S-2 accuracy gate (min cosine ≥ 0.999), which IBM's int8 ONNX and `tract` int8 failed |
 | External datasets | Published baseline report |
 
-Pull-forward options: MCP to P1a (small) if MCP harnesses are the priority; Postgres to P3b if a
-shared deployment is scheduled.
+### Later milestone - Turso backend (not scheduled)
 
-### v2 - UI
+The owner's preferred embedded engine, deferred behind the storage port by spike S-3 (round 5), not
+dropped. **Entry criteria** (all): Turso 1.0; its FTS stable, with stemming, diacritics folding and
+acknowledgement throughput within our budgets; `WITHOUT ROWID` with `UPDATE`, `DELETE`, secondary
+indexes and foreign keys; an fsync failure reported as an error instead of a panic; a power-loss
+test passed. Work: `agent-memory-store-turso` with the design changes of
+[storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3)
+(rowid tables for the `WITHOUT ROWID` ones, FTS indexes `USING fts` and a tantivy query dialect,
+multi-row group commit, literal partial-index predicates, the fsync-panic catch, the per-store
+memory budget). Acceptance: the conformance and plan suites at 100 % on Turso, the S-3 bench and
+crash harness within the budgets of [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent).
 
-The visual memory UI ([UI vision](agent-memory-ui-v2.md)) builds on the v1 event stream, stable ids,
-appraisal fields and graph queries; no server redesign is expected.
+### Option - `ort` embedding runtime (owner-selectable)
+
+If the owner prefers query latency over memory and purity: ONNX Runtime f32 through `ort` with
+`default-features = false` and `load-dynamic`, the 34.8 MB `libonnxruntime.so` downloaded and pinned
+by hash like the model, the f32 ONNX model (415.3 MB download). S-2: about 2× faster than `candle`,
+equally exact, 451 to 513 MB RSS loaded (the 350 MB server budget would be re-set). Not the default.
+
+### Later milestone - Signed builds (not scheduled)
+
+Deferred by the owner (OQ-5): no code signing or notarization in the current scope, and nothing in
+P0 to P3b depends on it. When scheduled: a Developer ID signing identity and notarization for the
+macOS release; Secure Enclave device keys in the release's Keychain access group; the signed helper
+`agent-memory-auth`; Secure Enclave admin keys with `userPresence` (Touch ID), which replace the
+opt-in on Macs ([access §6.8](agent-memory-access.md#68-later-milestone-signed-builds)). Acceptance:
+AC-10 and AC-11 pass with presence and non-exportable keys on a Mac; existing machines move by
+re-running `agent-memory login`.
+
+Pull-forward options: MCP to P1a (small) if MCP harnesses are the priority; gRPC to P1a if S-1
+chooses it for the light CLI; Postgres to P3b if a shared deployment is scheduled.
 
 ## 5. Agentic Org increment (P3a)
 
 Owned by an Agentic Org lead under that repository's working mode; file ownership stated in the
-increment's plan before code. Proposed files (placement subject to the lead):
+increment's plan before code. agent-memory knows nothing about Agentic Org: the office is an admin
+client of the admin management API ([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)).
+Proposed files (placement subject to the lead):
 
 | Path | Change |
 | --- | --- |
-| `crates/org-office/src/memory/{mod.rs, ports.rs, policy.rs, features/*.rs, testkit.rs}` | `MemoryPort`, authority policy (who may read an agent's memory), op features, fakes |
-| `crates/org-memory-agent-memory/` (new) | Adapter: AMP frame client over the host socket with the host token (blocking, thread-based, like `org-client`), `hello` negotiation, timeouts, idempotency keys, `json_request` forwarding for `invoke`, error mapping; `MemoryUnavailable` null adapter |
-| `crates/org-office-server/` | Composition and supervision of `agent-memoryd --host-mode` through `org-supervise`; host socket and token in the office's private runtime directory; capture hooks; the worker using office providers; document text for projections |
-| Managed-agent sandbox profiles | Deny the office's private runtime directory (host socket, host token) to agents |
-| HR (hire, offboard) | `agent create` on hire; `agent delete` (archive) on offboarding; `entity link` for members, teams, projects |
+| `crates/org-office/src/memory/{mod.rs, ports.rs, policy.rs, features/*.rs, testkit.rs}` | `MemoryPort`, the office's own policy (who in the organization may use the memory admin commands), op features, fakes |
+| `crates/org-memory-agent-memory/` (new) | Adapter: AMP frame client over the Unix socket in the office's private directory with the service admin key (blocking, thread-based, like `org-client`), `hello` negotiation, `act_as = agent` for agents' calls, attribution for people's requests, timeouts, idempotency keys, `json_request` forwarding for `invoke`, error mapping; `MemoryUnavailable` null adapter |
+| `crates/org-office-server/` | Setup (`agent-memoryd init --service-admin`), composition and supervision of `agent-memoryd serve` (Unix socket in the private directory, TLS listener for sandboxes) through `org-supervise`; model pre-seeding or download; capture hooks; the worker using office providers; document text for projections; optional per-session agent tokens (`token issue`) |
+| Managed-agent sandbox profiles | Deny the office's private directory (Unix socket, service admin key) and the data root; allow the TLS listener's address |
+| HR (hire, offboard) | `agent create` on hire (agent id = the member id); `agent delete` (archive) on offboarding; `entity link` for members, teams, projects |
 | `crates/org-command-catalogue/src/memory.rs` | `agent-os memory remember\|recall\|about\|relations\|reflect\|forget\|check\|note\|watch` |
 | `apps/agentic-org/src/features/memory/*` | `agentic-org memory rule\|identity\|review\|about\|forget\|export\|import\|status\|agent\|search` (each maps to one AMP operation) |
 | `crates/org-session-instructions/` | Memory part of the standing prompt (`context`); the turn's `recall` text, already fenced |
@@ -328,46 +428,56 @@ increment's plan before code. Proposed files (placement subject to the lead):
 | Acceptance | |
 | --- | --- |
 | AO-1 | A managed session's standing prompt contains the agent's rules, self-model and notes; `etag` unchanged across turns when nothing changed |
-| AO-2 | An agent's rule write is refused; a person's `rule add --agent @x` appears in that agent's next session; `--team` makes the office call `rule apply` as that person for every member agent, and a retraction removes it from all |
-| AO-3 | An agent cannot read another agent's memory (indistinguishable `not_found`); its manager can, through `agentic-org memory` |
+| AO-2 | An agent's rule write is refused; a person's `rule add --agent @x` (allowed by the office's policy) appears in that agent's next session with the person as attribution; `--team` makes the office call `rule apply` for every member agent, and a retraction removes it from all |
+| AO-3 | An agent cannot read another agent's memory (indistinguishable `not_found`); the office, as the admin, can; agent-memory has no manager or team access concept |
 | AO-4 | Missing or incompatible `agent-memoryd`: memory commands answer the mapped `unavailable`; sessions start unless `memory.required = true` |
 | AO-5 | `agent-memoryd` crash under load: restart with backoff; no acknowledged write lost; retries deduplicated |
-| AO-6 | Dependency closure of every Agentic Org binary excludes agent-memory's SQLite, `candle` and `tokio` |
+| AO-6 | Dependency closure of every Agentic Org binary excludes agent-memory's embedded database, `candle` and `tokio` |
 | AO-7 | Captured turn text passes `org-redact` before leaving the office and agent-memory's redactor after; shared vectors pass on both |
 | AO-8 | Contract test: allow-listed operations match the committed descriptor snapshot of the pinned version |
-| AO-9 | Capture: a CI failure and a person's praise become `system` and `principal` signals; the corresponding memories' salience reflects them |
+| AO-9 | Capture: a CI failure and a person's praise become `system` and `person` signals; the corresponding memories' salience reflects them |
 | AO-10 | `agent-os memory about @alice` resolves the person through the member identity; sub-agents of a managed session write to the same agent store with their own session ids |
-| AO-11 | From inside a managed agent's sandbox, the host socket and host token are unreachable; the server accepts no peer-uid-only caller |
+| AO-11 | From inside a managed agent's sandbox, the Unix socket, the service admin key and the data root are unreachable; the TLS listener answers only to a valid injected token |
+| AO-12 | An injected agent token is scoped to its agent, expires with the session (≤ 24 h), is rotated through the token file, and is revoked when the session ends early |
 
 ## 6. Test plan summary
 
 | Layer | Tests | Runs |
 | --- | --- | --- |
-| Unit | Per module; text utilities; appraisal math; activation; utility (worked example, continuity); trigram Jaccard; glob; token estimator | CI |
-| Contract | I-1 to I-15; generated-code diff; compatibility gate; IDL self-consistency; help examples; AMP-JSON goldens | CI |
-| Server and CLI | SC-1 to SC-13 | CI (socket activation and principal authentication on macOS and Linux runners) |
+| Unit | Per module; text utilities; appraisal math; activation; utility (worked example, continuity); lineage weights; trigram Jaccard; glob; token estimator; popcount scan and code-index maintenance; embedding reference vectors (min cosine ≥ 0.999 vs the S-2 fixture) and token-id parity with the Python tokenizer | CI |
+| Contract | I-1 to I-17; generated-code diff; compatibility gate; IDL self-consistency; help examples; AMP-JSON goldens | CI |
+| Server and CLI | SC-1 to SC-13 | CI (TLS and the Unix socket on macOS and Linux runners) |
+| Access | AC-1 to AC-14 ([access §10](agent-memory-access.md#10-acceptance-tests)) | CI with unsigned builds on macOS and Linux; the TPM keystore on a reference Linux machine |
 | Conformance and plan | Storage suites per backend ([storage §15](agent-memory-storage.md#15-conformance-and-plan-suites)) | CI (Postgres job from P4) |
 | Quality suites | S1-S11 by phase subset ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)) | CI |
-| Adversarial | Redaction vectors, injection transcripts, fence escapes, forged sources, pty-driven principal operations, path validator, socket peers, spool files, oversized inputs, ambiguous refs and names | CI |
-| Crash and recovery | Kill-9 loops, lease expiry, migration interruption, spool replay | CI (SQLite) |
-| Performance | Per agent 10k/100k (1M from P2), fleet, concurrency, light CLI, model, pipeline | Nightly on the reference runner; phase exits |
-| Integration (Agentic Org) | AO-1 to AO-11 | Agentic Org CI |
+| Forgetting | FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)), including the byte scan | CI |
+| Adversarial | Redaction vectors, injection transcripts, fence escapes, forged sources, pty-driven admin operations, replayed device proofs, forged and expired tokens, identity files with secrets, path validator, socket peers, spool files, oversized inputs, ambiguous refs and names | CI |
+| Crash and recovery | Kill-9 loops, lease expiry, migration interruption, interrupted model download, interrupted forget job, spool replay | CI |
+| Performance | Per agent 10k/100k (1M from P2), fleet, concurrency, light CLI over the Unix socket and TLS (fresh processes, interleaved), model (2-thread query latency, tokens/s per background thread), pipeline, forgetting; Apple Silicon with `accelerate` | Nightly on the reference runner; phase exits |
+| Integration (Agentic Org) | AO-1 to AO-12 | Agentic Org CI |
 
 ## 7. Risks
 
 | Risk | Likelihood | Mitigation |
 | --- | --- | --- |
-| `candle`'s ModernBERT path does not match the reference or misses latency or RSS budgets | medium | Spike S-2 with fallbacks (multilingual-e5-small on `candle`; `tract` int8); budgets re-set by the owner in writing |
-| Model data (~200 MB) is unwelcome in some installs | medium | Owner decision OQ-1; compressed archives; one shared model cache per data root. No model-less server package (the model is a hard dependency) |
-| OS user authentication unavailable on headless machines | medium | `principal_unverified` semantics; host mode for real isolation; S-5 |
+| We own a ModernBERT port, and `candle`'s CPU path has rough edges (`candle-transformers` hard-codes GeGLU; `QTensor::quantize` ignores layout offsets; gemm re-packs weights every call; element-wise ops single-threaded) | medium | Pin `candle` exactly; the reference-vector test on every upgrade; f32 only, no quantization; upstream the activation fix and the quantize bug report; `ort` as the owner-selectable alternative |
+| Embedding throughput (≥ 1,000 tokens/s per thread) bounds ingestion | high | Saving never waits for the embedding; vectors deferred to `reembed` jobs above the nominal load; `embedding.background_threads`; 512-token truncation |
+| The model download is blocked (air-gapped machines, proxies, an unavailable mirror) | medium | Configurable mirrors verified by hash; `model install --from <file>`; hosts pre-seed the cache; degraded lexical + graph mode with progress and the fix in `status` |
+| Turso, the owner's preferred engine, stays immature for our needs (FTS, `WITHOUT ROWID`, vector index, durability fixes) | medium | SQLite now; Turso behind the port with explicit entry criteria (§4, later milestone); the S-3 harness reruns per release |
+| Keystores push the light CLI over its budget | low | S-1 left room (1.18 MB, 16 linked crates of 25); heavy keystore clients (TPM, Secret Service) in a helper (S-5) |
+| Unsigned macOS builds have no user presence and no non-exportable keys (owner decision, OQ-5) | certain (current scope) | Login-Keychain items with prompts for other binaries; the audited opt-in; a server under its own OS user; the threat model says it plainly; the signed-builds milestone when the owner schedules it |
+| User presence unavailable on headless Linux | medium | Admin operations refused with the fix; a dedicated server OS user; explicit `admin_presence = "none"` with warnings; FIDO2 keys from P3b |
+| A same-OS-user agent uses another agent's credentials or reads the store files | high (standalone) | Documented plainly ([access §8](agent-memory-access.md#8-threat-model)); hardware-bound keys; audit; real isolation through a dedicated server user or a host sandbox |
+| Pseudonymisation misses a name variant | medium | Mention spans plus the residual pass over every text; FP-1 byte scan; the re-identification caveat stated |
 | Harness hook names or payloads change | high | Versioned adapters, setup verifies the harness version, unknown payloads rejected clearly |
 | Thousands of per-agent files exhaust descriptors or page cache | medium | Store manager LRU, cache division, idle close, fleet bench in P1b |
 | Appraisal weights mis-rank memories (salience noise) | medium | Bounded ranking factors; calibration with S6 and S8; weights are configuration |
-| Identity changes too fast or from bad evidence | medium | Gates (projections, hooks and unverified principals cannot satisfy them alone), rate limits, probation, principal approvals, drift gate, revert |
+| Identity changes too fast or from bad evidence | medium | Gates (projections, hooks and external-derived memories cannot satisfy them alone), lineage on every change, rate limits, probation, the weekly drift budget, the admin's change feed, edits and exact reverts |
 | Self-reported emotion misused or anthropomorphized | medium | Calibration and caps; derived labels; primer and UI wording |
-| Workers (local LLMs) produce poor or unstable output | high | Validator, recorded goldens, trust caps, quote checks, proposals for rules, feedback and retraction; workers optional |
+| Workers (local LLMs) produce poor or unstable output | high | Validator, recorded goldens, trust caps, quote checks, rule suggestions only, feedback and retraction; workers optional |
 | Pipeline lag under bursts makes fresh memories invisible to graph and vector search | medium | Lexical at ack; priorities; back-pressure; `meta.pending`; S7 |
-| sqlite-vec pre-1.0 changes | medium | Vector index is derived and rebuildable; fallback in-process scan over canonical vectors |
+| Binary-code vector recall on real embeddings is lower than needed at 1M (S-3 measured only synthetic vectors: 0.65 at 1M) | medium | Recall gate in S3 on real embeddings; raise k' or rerank a larger set in f32; else re-budget H17 at 1M |
+| FTS5 frequent-term queries at 1M (122 ms p95 against 25 ms) | high (measured) | The windowed frequent-term shape (storage §10.3), gated by the P2 bench; else an owner re-budget |
 | Postgres `schema_per_agent` catalog costs earlier than expected | low | `shared` layout and online migration; S-PG spike |
 | Agentic Org does not approve shipping `agent-memoryd`, the hooks or the sandbox rule | medium | Out-of-process design; null adapter lets Agentic Org ship without it |
-| Scope creep toward an agent runtime or shared knowledge base | medium | Non-goals ([architecture §1.2](agent-memory-architecture.md#12-non-goals)); AM-ADR-26 |
+| Scope creep toward an agent runtime, shared knowledge base or richer access model | medium | Non-goals ([architecture §1.2](agent-memory-architecture.md#12-non-goals)); AM-ADR-26; two roles only (AM-ADR-37) |

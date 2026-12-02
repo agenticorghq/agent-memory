@@ -1,0 +1,19 @@
+variant	op	maxrss_kb (5 runs)
+am-uds	recall	2148 2008 2000 2020 1996
+am-uds	remember	1996 2020 2020 2140 2148
+am-uds-clap	recall	2188 2188 2180 2320 2192
+am-uds-clap	remember	2188 2320 2156 2320 2320
+am-tcp	recall	2272 2144 2144 2272 2192
+am-tcp	remember	2272 2144 2144 2144 2272
+am-tls	recall	2936 2848 2916 3016 2840
+am-tls	remember	2800 2968 2928 2796 2848
+am-tls-awslc	recall	3768 3644 3624 3652 3592
+am-tls-awslc	remember	3524 3756 3644 3712 3584
+am-tls-awslc-nojitter	recall	3312 3428 3428 3488 3508
+am-tls-awslc-nojitter	remember	3384 3556 3428 3380 3384
+am-ossl	recall	7724 7544 7412 7428 7468
+am-ossl	remember	7700 7392 7400 7476 7412
+am-ossl-static	recall	6560 6520 6472 6528 6540
+am-ossl-static	remember	6540 6504 6680 6448 6632
+am-grpc	recall	3412 3412 3360 3412 3376
+am-grpc	remember	3316 3304 3408 3488 3380

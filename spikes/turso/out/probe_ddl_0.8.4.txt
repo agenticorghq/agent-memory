@@ -1,0 +1,92 @@
+# probe ddl — turso 0.8.4 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## ddl
+
+
+### baseline SQLite: store_v1.sql: 76/76 statements OK
+
+
+### baseline SQLite: registry_v1.sql: 6/6 statements OK
+
+
+### turso 0.8.4 default flags: store_v1.sql: 37/76 statements OK
+
+- FAIL `CREATE TABLE node_aliases (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX node_aliases_node ON node_aliases(node_rid);` → Parse error: no such table: main.node_aliases
+- FAIL `CREATE TABLE node_identities (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX node_identities_node ON node_identities(node_rid);` → Parse error: no such table: main.node_identities
+- FAIL `CREATE VIRTUAL TABLE node_names USING fts5(names, content = '', contentless_delete = 1,` → Parse error: no such module: fts5
+- FAIL `CREATE TABLE predicates (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE source_chunks (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE memories (` → Parse error: Generated columns require --experimental-generated-columns flag
+- FAIL `CREATE INDEX mem_ref        ON memories(ref);` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_recent     ON memories(recorded_at DESC) WHERE status IN (1,2,3,4);` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_session    ON memories(session_rid, recorded_at DESC);` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_salient    ON memories(salience DESC, recorded_at DESC)` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_class_time ON memories(class, valid_from) WHERE status IN (2,3,4);` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_edges_out  ON memories(subject_rid, predicate, valid_to, valid_from, obje…` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_edges_in   ON memories(object_rid, predicate, valid_to, valid_from, subje…` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_rules      ON memories(rule_scope, status) WHERE authority = 4;` → Parse error: no such table: main.memories
+- FAIL `CREATE UNIQUE INDEX mem_rule_key ON memories(rule_key)` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_staged     ON memories(trajectory_id) WHERE status = 1;` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_pending    ON memories(stage) WHERE stage < 4;` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_tier_check ON memories(tier_check_at) WHERE tier_check_at IS NOT NULL;` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_dedupe     ON memories(text_hash) WHERE status IN (1,2,3,4);` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_valid_to   ON memories(valid_to) WHERE valid_to IS NOT NULL AND status IN…` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_source     ON memories(source_rid, source_anchor) WHERE source_rid IS NOT…` → Parse error: no such table: main.memories
+- FAIL `CREATE INDEX mem_episode    ON memories(source_episode_rid) WHERE source_episode_rid IS NO…` → Parse error: no such table: main.memories
+- FAIL `CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_d…` → Parse error: no such module: fts5
+- FAIL `CREATE TRIGGER memory_fts_ai AFTER INSERT ON memories WHEN new.status <> 5 BEGIN` → Parse error: no such table: main.memories
+- FAIL `CREATE TRIGGER memory_fts_au AFTER UPDATE OF text, search_extra, status ON memories BEGIN` → Parse error: no such table: main.memories
+- FAIL `CREATE TRIGGER memory_fts_ad AFTER DELETE ON memories BEGIN` → Parse error: no such table: main.memories
+- FAIL `CREATE VIRTUAL TABLE detail_fts USING fts5(detail, content = '', contentless_delete = 1,` → Parse error: no such module: fts5
+- FAIL `CREATE TABLE mentions (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);` → Parse error: no such table: main.mentions
+- FAIL `CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);` → Parse error: no such table: main.mentions
+- FAIL `CREATE INDEX mentions_memory  ON mentions(memory_rid);` → Parse error: no such table: main.mentions
+- FAIL `CREATE TABLE links (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX links_in ON links(to_rid, type);` → Parse error: no such table: main.links
+- FAIL `CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,` → Parse error: no such module: fts5
+- FAIL `CREATE TABLE self_report_stats (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE notes (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE exposures (` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+
+### turso 0.8.4 default flags: registry_v1.sql: 3/6 statements OK
+
+- FAIL `CREATE TABLE identity_index (namespace TEXT NOT NULL, external_id TEXT NOT NULL,` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE source_index (uri_hash TEXT NOT NULL,` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE rule_index (rule_key TEXT NOT NULL,` → Parse error: WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+
+### turso 0.8.4 + experimental generated_columns, without_rowid, index_method: store_v1.sql: 57/76 statements OK
+
+- FAIL `CREATE TABLE node_aliases (` → near "STRICT": syntax error
+- FAIL `CREATE INDEX node_aliases_node ON node_aliases(node_rid);` → Parse error: no such table: main.node_aliases
+- FAIL `CREATE TABLE node_identities (` → near "STRICT": syntax error
+- FAIL `CREATE INDEX node_identities_node ON node_identities(node_rid);` → Parse error: no such table: main.node_identities
+- FAIL `CREATE VIRTUAL TABLE node_names USING fts5(names, content = '', contentless_delete = 1,` → Parse error: no such module: fts5
+- FAIL `CREATE TABLE predicates (` → near "STRICT": syntax error
+- FAIL `CREATE TABLE source_chunks (` → near "STRICT": syntax error
+- FAIL `CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_d…` → Parse error: no such module: fts5
+- FAIL `CREATE VIRTUAL TABLE detail_fts USING fts5(detail, content = '', contentless_delete = 1,` → Parse error: no such module: fts5
+- FAIL `CREATE TABLE mentions (` → near "STRICT": syntax error
+- FAIL `CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);` → Parse error: no such table: main.mentions
+- FAIL `CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);` → Parse error: no such table: main.mentions
+- FAIL `CREATE INDEX mentions_memory  ON mentions(memory_rid);` → Parse error: no such table: main.mentions
+- FAIL `CREATE TABLE links (` → near "STRICT": syntax error
+- FAIL `CREATE INDEX links_in ON links(to_rid, type);` → Parse error: no such table: main.links
+- FAIL `CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,` → Parse error: no such module: fts5
+- FAIL `CREATE TABLE self_report_stats (` → near "STRICT": syntax error
+- FAIL `CREATE TABLE notes (` → near "STRICT": syntax error
+- FAIL `CREATE TABLE exposures (` → near "STRICT": syntax error
+
+### turso 0.8.4 + experimental generated_columns, without_rowid, index_method: registry_v1.sql: 3/6 statements OK
+
+- FAIL `CREATE TABLE identity_index (namespace TEXT NOT NULL, external_id TEXT NOT NULL,` → near "STRICT": syntax error
+- FAIL `CREATE TABLE source_index (uri_hash TEXT NOT NULL,` → near "STRICT": syntax error
+- FAIL `CREATE TABLE rule_index (rule_key TEXT NOT NULL,` → near "STRICT": syntax error
+
+### turso 0.8.4 adapted bench schema: bench_turso.sql: 42/42 statements OK
+
+
+### baseline SQLite bench schema: bench_sqlite.sql: 45/45 statements OK
+

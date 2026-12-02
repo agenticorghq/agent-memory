@@ -1,0 +1,25 @@
+# probe runtime — turso 0.8.4 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## runtime
+
+[load] 1-min load 1.76 >= 1.5; waiting before runtime probe
+[load] 1-min load 1.64 >= 1.5; waiting before runtime probe
+[load] 1-min load 1.54 >= 1.5; waiting before runtime probe
+- 1-min load before timing: 1.46
+- executor: pollster::block_on (no tokio in the dependency graph of turso 0.8.4 without the `sync` feature)
+- sync use through pollster works: count = 2
+- one Connection used by 2 threads concurrently: 20 errors of 40 calls (first: `concurrent use forbidden`)
+- turso: 1 thread(s), own connection each, 100000 PK lookups per thread: 496335 lookups/s total
+- turso: 2 thread(s), own connection each, 100000 PK lookups per thread: 653593 lookups/s total
+- turso: 4 thread(s), own connection each, 100000 PK lookups per thread: 785691 lookups/s total
+- sqlite: 1 thread(s), own connection each, 100000 PK lookups per thread: 717093 lookups/s total
+- sqlite: 2 thread(s), own connection each, 100000 PK lookups per thread: 336736 lookups/s total
+- sqlite: 4 thread(s), own connection each, 100000 PK lookups per thread: 1361764 lookups/s total
+- snapshot isolation for a reader during a write: before=2 during=2 after=3
+- second writer while first holds the write lock: Err("database is locked")
+- second Builder::build() on the same path in-process: ok, sees count=4
+- second process opening the same file while open here: child open error: Locking error: Failed locking file 'data/probe/runtime.db'. File is locked by another process
+- 300 small databases created and kept open: RSS +664068 KiB (2214 KiB each), fds +600 (2.0 each)
+- after dropping them: RSS 78528 KiB (was 700616 KiB before), fds 8
+- create small db: p50 1.967 ms, p95 2.695 ms, p99 3.252 ms (n=300)
+- reopen + 1 query + close: p50 0.371 ms, p95 0.470 ms, p99 0.657 ms (n=300)

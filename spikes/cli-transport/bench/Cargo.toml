@@ -1,0 +1,15 @@
+[package]
+name = "bench"
+description = "Spike S-1 harness: fresh-process latency with phase breakdown, parallel load, in-process TLS"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+amc = { path = "../amc", features = ["rustls"] }
+rustls = { workspace = true, features = ["ring"] }
+libc.workspace = true
+
+[[bin]]
+name = "am-bench"
+path = "src/main.rs"

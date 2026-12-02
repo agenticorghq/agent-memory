@@ -1,0 +1,30 @@
+[package]
+name = "amc-grpc"
+description = "Spike S-1: tonic stubs for the IDL subset (client: V3 light CLI; server: the stub server)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+# V3 light CLI: tonic channel on a current_thread tokio runtime, rustls (ring) with the pinned verifier.
+client = ["tonic/channel", "dep:tokio", "dep:tokio-rustls", "dep:hyper-util", "dep:tower", "amc/rustls"]
+server = ["tonic/server", "tonic/router"]
+
+[dependencies]
+amc = { path = "../amc" }
+prost.workspace = true
+tonic = { workspace = true, features = ["codegen"] }
+tonic-prost.workspace = true
+tokio = { workspace = true, optional = true, features = ["rt", "net"] }
+tokio-rustls = { workspace = true, optional = true, features = ["ring"] }
+hyper-util = { workspace = true, optional = true, features = ["tokio"] }
+tower = { workspace = true, optional = true, features = ["util"] }
+
+[build-dependencies]
+tonic-prost-build.workspace = true
+protox.workspace = true
+
+[[bin]]
+name = "am-grpc"   # V3: tonic gRPC client over TLS
+path = "src/bin/am-grpc.rs"
+required-features = ["client"]

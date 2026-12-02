@@ -1,0 +1,12 @@
+engine: "rusqlite 0.43.0, SQLite 3.54.1, sqlite-vec 0.1.9"
+cpu: "Intel(R) Xeon(R) Processor @ 2.30GHz"
+cores: 4
+[load] 500 nodes + aliases (+ name index) in 0.0 s
+[load] 1000 memories, 0 s elapsed (memories+lexical 0 s, vectors+mentions 0 s)
+[load] 1000 memories in 0.1 s (8522 memories/s incl. FTS, 3 vector rows, mentions; memories 100 rows per INSERT); memory rows+lexical 0.0 s, vectors+mentions 0.1 s
+[load] 2000 edges in 0.0 s (128032/s)
+load: {"checkpoint_truncate_ms":4.613772,"counts(memories,mentions,edges,nodes,aliases,vectors)":[1000,1949,2000,500,735,1000],"db_bytes":5402624,"edges":2000,"edges_s":0.015621151,"memories":1000,"memories_per_s":8521.83352122698,"memories_s":0.117345639,"memory_rows_lexical_s":0.020601134,"nodes":500,"nodes_s":0.005470381,"page_size":4096,"total_s":0.163358421,"vectors_mentions_s":0.057765002,"wal_bytes_after":0,"wal_bytes_before_checkpoint":5784512}
+[fleet] 256 stores of 1000 memories (5402624 B each): open p50 0.535 ms, p95 0.784 ms, p99 0.906 ms (n=256); first H1+FTS+vector per store p50 1.102 ms, p95 1.259 ms, p99 1.343 ms (n=256)
+[fleet] RSS per open store: 347 KiB after open, 3063 KiB after one H1 + FTS + vector query; fds per store 3.0
+[fleet] RSS after closing all: 90912 KiB (start 26940 KiB)
+fleet: {"fds_per_store":3.0,"file_bytes":5402624,"first_queries":{"max_ms":2.7824809999999998,"mean_ms":1.1255408320312508,"n":256,"p50_ms":1.101982,"p95_ms":1.258754,"p99_ms":1.342504},"memories_per_store":1000,"open":{"max_ms":1.225576,"mean_ms":0.5617754726562502,"n":256,"p50_ms":0.5350119999999999,"p95_ms":0.784169,"p99_ms":0.9063260000000001},"rss_kib_after_close":90912,"rss_kib_per_store_after_queries":3063.140625,"rss_kib_per_store_open":347.078125,"rss_kib_start":26940,"stores":256}

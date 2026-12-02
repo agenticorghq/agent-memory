@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -12,14 +12,15 @@ operation shapes in [interfaces §8](agent-memory-interfaces.md#8-operations).
 | Path | Operation | LLM | Result |
 | --- | --- | --- | --- |
 | Agent, conscious | `remember`, `reflect`, `forget`, `note`, `watch` | no | Acknowledged at intake; consolidated in the background |
-| Host, automatic | `capture` (episodes, outcomes, feedback, observations) on the host socket | no | Same |
-| Harness hooks (standalone) | `capture --hook <harness>` in local mode, trust `agent`, source kind `hook` | no | Same |
+| Host, automatic | `capture` (episodes, outcomes, feedback, observations) on an admin connection | no | Same |
+| Harness hooks (standalone) | `capture --hook <harness>` with the agent's credential, trust `agent`, source kind `hook` | no | Same |
 | Document, conscious | `remember --source` | no | Projected memories anchored to the source |
 | Document, assisted | `source read` → `project` jobs → worker | worker | Projected memories after the worker submits |
 | Transcript extraction | episode → `extract` job → worker | worker | Extracted memories |
 | Reflection | sleep cycle → `reflect` job → worker | worker | Lessons and insights citing evidence |
-| Principal | `rule add`, `rule apply`, `identity add`, `revise`, `forget --person` | no | Applied in one transaction |
-| Offline | light CLI spool → ingestion at server start | no | As `remember` |
+| Admin | `rule add`, `rule apply`, `identity edit`, `revise`, `forget` of any store | no | Applied in one transaction |
+| Forgetting a person | `forget --person` (the agent in its own store, or the admin) | no | Background pseudonymisation job (§14.1) |
+| Offline | light CLI spool → replayed by the light CLI with its own credential | no | As `remember` |
 | Bulk | `import`, `ingest manifests` | no | Records of one agent |
 
 Every path goes through the dispatcher (validation, authorization, redaction) and, for anything a
@@ -80,7 +81,7 @@ acknowledging: no embedding, no entity resolution, no deduplication, no LLM.
 ```
  received ──encode──▶ encoded ──appraise──▶ appraised ──link──▶ linked ──consolidate──▶ consolidated
  (lexical, get)       (+ vector)            (+ salience)        (+ graph, about,        (tiers, replay,
-                                                                  dedupe, supersede)       reflection, promotion)
+                                                                  dedupe, supersede)       reflection, identity)
 
  a stage job that fails 5 times: the memory stays at its last stage (still retrievable there),
  job state dead, event stage_failed; `maintain requeue` retries
@@ -89,20 +90,30 @@ acknowledging: no embedding, no entity resolution, no deduplication, no LLM.
 ```
 
 Stage is monotonic and independent of status (`staged`, `active`, `retired`, ...) and of tier
-(`hot`, `warm`, `cold`). When the model is not loaded or the embedding backlog exceeds 5,000 jobs,
-`encode` completes without a vector, flags the memory, and a `reembed` job adds the vector later:
-the pipeline never blocks on the model.
+(`hot`, `warm`, `cold`). When the model is not loaded, the embedding backlog exceeds 5,000 jobs, or
+a memory has waited more than 1 s for its vector, `encode` completes without a vector, flags the
+memory, and a `reembed` job adds the vector later: the pipeline never blocks on the model, so
+appraisal, linking and consolidation keep their budgets even when embedding falls behind; only
+vector retrieval of those memories (and their cosine-based related links, added when the vector
+arrives) lags, reported in `meta.pending`. Saving a memory never waits for an embedding.
 
 ### 3.3 Timings
 
-Nominal load: 20 memories/s per agent and 200/s across all agents, model loaded, reference hardware.
-Budgets are p95 targets measured by suite S7 ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)).
+Nominal load, model loaded, reference hardware: 20 memories/s per agent, and across all agents
+**40 memories/s per background embedding thread** for gists of about 20 tokens (`embedding.background_threads`,
+default 1). The embedding is the bottleneck: S-2 measured about 1,100 tokens/s per thread
+([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)), budgeted at ≥ 1,000 tokens/s,
+which is about 45 memories/s at 22 tokens and about 8 at 128 tokens. The earlier nominal load of
+200 memories/s across agents at 128 tokens would need about 22 to 25 cores of encoder work (S-2) and
+is withdrawn. Above the nominal load, acknowledgements, lexical search, appraisal and linking keep
+their budgets and only `encoded` lags (§3.2). Budgets are p95 targets measured by suite S7
+([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)).
 
 | Milestone | Budget |
 | --- | --- |
 | Acknowledgement (server side) | ≤ 5 ms on Linux (group commit, `synchronous = FULL`), ≤ 15 ms on macOS (`F_FULLFSYNC`); end to end from the light CLI ≤ 10 ms on Linux, ≤ 20 ms on macOS. A foreground ack waits for at most one short background batch (≤ 5 ms Linux, ≤ 10 ms macOS; [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
 | Lexically searchable | At acknowledgement (same transaction) |
-| `encoded` (vector searchable) | ≤ 1 s after ack |
+| `encoded` (vector searchable) | ≤ 1 s after ack at nominal load; above it, deferred to a `reembed` job (§3.2) |
 | `appraised` | ≤ 1 s after ack |
 | `linked` (graph, `about`) | ≤ 5 s after ack |
 | `consolidated` | ≤ 10 s after ack |
@@ -129,7 +140,7 @@ graph, `about`, `relations` and deduplication from `linked`; activation tiers fr
 | Rate limits (token buckets, defaults) | Agent writes 20/s (burst 200); per session 10/s (burst 100), so one runaway sub-agent cannot starve its siblings; host capture 200 events/s (burst 2,000). These protect against runaway agents; they are configuration. The engine-capacity bench (≥ 2,000 acks/s for one agent, [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) runs with them raised |
 | Read side effects | Dropped first (and counted in `status`) when the lane queue passes 1,024 |
 
-Pipeline workers serve agents round-robin by priority (`100 + 800 · S`, principal sources +100), so
+Pipeline workers serve agents round-robin by priority (`100 + 800 · S`, `admin` and `person` sources +100), so
 one busy agent cannot starve the others.
 
 ### 3.6 Failure handling
@@ -181,37 +192,41 @@ or episodes in the agent's store at intake:
 | Event | Memory | Signals | Side effects |
 | --- | --- | --- | --- |
 | `outcome` | `event` (kind experience), gist = summary, detail = detail, mentions from `about` | `outcome` (intensity from the event or the defaults of [model §4.2](agent-memory-model.md#42-channels-and-sources)), `stakes` if given, outcome tags | Re-appraisal of `refs` and of the trajectory's memories (late outcomes); surprise when it contradicts a memory the agent used |
-| `feedback` | `event` authored by the person | `feedback` with polarity and strength (principal trust when the host verified the author) | Re-appraisal of `refs`; entity stats of the person; may trigger relationship-memory candidates |
+| `feedback` | `event` authored by the person | `feedback` with polarity and strength (`person` trust when an admin client verified the author) | Re-appraisal of `refs`; entity stats of the person; may trigger relationship-memory candidates |
 | `observation` | `event` (kind observation) | none at intake | |
 | `episode` | An episode: one `episodes` row, one `episode_messages` row per message (author linked through its identity), indexed in `episode_fts` in the same transaction | | Extraction job when a worker is configured |
 
-- Per-message source trust: `user` → caller trust (or as the host asserts: verified people
-  `principal`), `assistant` → `agent`, `tool` → `external` unless the host asserts `system` for a
-  deterministic tool, `system` → caller trust. A declared source above the caller's trust is lowered
-  to it. `min_trust` of the episode is the lowest message trust.
+- Per-message source trust: `user` → the connection's content trust (an admin client asserts
+  `person` for a person whose authorship it verified), `assistant` → `agent`, `tool` → `external`
+  unless the admin client asserts `system` for a deterministic tool, `system` → the connection's
+  content trust. A declared source above what the connection may assert is lowered to it (an agent
+  credential can assert nothing above `agent`). `min_trust` of the episode is the lowest message
+  trust.
 - Authors: `{identity, name, kind}` resolves through `node_identities`; an unknown identity creates
-  a `person` or `agent` node with that identity (host trust). An author without an identity resolves
+  a `person` or `agent` node with that identity. An author without an identity resolves
   by exact name or alias only; a person is never matched fuzzily (§11).
-- **Local hook capture** (standalone): events arrive in local mode with trust `agent` and source kind
+- **Hook capture** (standalone): events arrive with the agent's credential, trust `agent` and source kind
   `hook:<harness>`; the server parses raw hook payloads with versioned adapters (`claude-code/1`,
   `codex/1`, [interfaces §8.12](agent-memory-interfaces.md#812-capture)), keeping payload text as
   data (tool output stays `external`). Hook outcome signals enter the `outcome` channel with the
   `hook` source factor (0.7): above the model's self-report, below host or system outcomes; they
   never count as `system` evidence for identity gates ([model §4.2](agent-memory-model.md#42-channels-and-sources)).
-  A transcript referenced by a hook payload is read only in local mode, through the path validator,
-  at most 256 KiB.
+  A transcript referenced by a hook payload is read by the server only when it runs on the same
+  machine as the same OS user (Unix socket, peer uid), through the path validator, at most 256 KiB;
+  otherwise the light CLI sends the file's bytes on request ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
 - Limits: 1-200 messages; 256 KiB after redaction; longer messages cut at a character boundary.
-- Retention: message text is purged `episode_retention_days` (default 90) after the episode is
-  `done` or `dead`; memories keep their link and, when salient, an evidence excerpt (≤ 4 KiB) copied
-  into their detail before the purge ([model §3.2](agent-memory-model.md#32-gist-and-detail)).
-  `forget` purges at once.
+- Retention: episodes are kept until forgotten (owner decision). Only if the admin sets
+  `episode_retention_days` (default 0: off) is message text purged that long after the episode is
+  `done` or `dead`; memories then keep their link and, when salient, an evidence excerpt (≤ 4 KiB)
+  copied into their detail before the purge ([model §3.2](agent-memory-model.md#32-gist-and-detail)).
+  `forget` purges at once; forgetting a person redacts instead (§14.1).
 
 ## 5. Job queue and leases
 
 All background work of an agent is in its store's `pipeline_jobs` table
 ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)): `encode`, `appraise`, `link`,
-`extract`, `reappraise`, `replay`, `reflect`, `consolidate_entities`, `decay`, `promote`,
-`reembed`, `purge`, `project`.
+`extract`, `reappraise`, `replay`, `reflect`, `consolidate_entities`, `decay`, `identity`,
+`reembed`, `purge`, `project`, `forget_person`.
 
 - Enqueue coalesces only into a **ready** job for the same `(kind, target)`. If the existing job is
   leased (running), a new ready job is enqueued behind it, so a change that arrives during
@@ -231,7 +246,7 @@ All background work of an agent is in its store's `pipeline_jobs` table
 
 | Stage | Work | Writes |
 | --- | --- | --- |
-| encode | Spot mentions in the gist and the first 4 KiB of the detail (entity dictionary); embed the gist (batches ≤ 32, document prefix of the space, 512-token truncation); novelty = 1 − cosine to the nearest current memory (one KNN) or, without vectors, the normalized top BM25 overlap | Vector (canonical + hot index), pending mentions, `novelty` signal, stage |
+| encode | Spot mentions in the gist and the first 4 KiB of the detail (entity dictionary); embed the gist (background batches of 8 to 32 on the background embedding thread, no prefix for the default model, 512-token truncation); novelty = 1 − cosine to the nearest current memory (one KNN) or, without vectors, the normalized top BM25 overlap | Vector and code (canonical rows; the resident code index updated after commit), pending mentions, `novelty` signal, stage |
 | appraise | Gather signals: request and capture signals, calibrated self-report ([model §4.3](agent-memory-model.md#43-calibrating-self-report)), `goal` (mention overlap with the trajectory's objective entities and the purpose facet), `stakes` (high-stakes entities in store settings; rules targeting a mentioned entity), `social` (person mentions or a principal author); compute S, v, s, labels and the decay `d`; when `S ≥ 0.6`, enqueue `reappraise` for tag-window neighbours | Appraisal columns, signals, `mentions.salience`, stage |
 | link | Resolve mentions (§11; people and agents by identity or exact name only, fuzzy matches become merge candidates) and write mention edges; write the claim edge for a triple; cardinality-one supersession or `CONTRADICTS` (with a surprise signal); dedupe by `text_hash` or current triple (§3.7); `RELATED` links (cosine ≥ 0.85, ≤ 8); `FOLLOWED_BY` to the trajectory's previous memory; `SAME_EVENT` between the agent's note and a capture of the same event (≤ 10 min apart, cosine ≥ 0.9, shared mentions); update `entity_stats`; enqueue `reappraise` if link added signals | Mentions, links, claim fields, supersessions, stats, stage |
 | consolidate | Set detail archiving by salience; initialize activation (creation event), `decay`, `tier_check_at`; queue extraction of a long detail (> 2 KiB, `S ≥ 0.5`) when a worker is configured | Activation and tier fields, detail `archive_at`, stage |
@@ -263,7 +278,7 @@ so an extraction is that agent's reading of the episode.
   "reference_time": "2026-11-24T04:30:00Z",
   "agent": { "purpose": "Help the backend team ship a reliable memory server.", "goals": ["Fix the macOS billing test flake"] },
   "messages": [
-    { "i": 0, "role": "user", "source": "principal", "author": "n1", "text": "We migrated Auth_Service to EdDSA today. Freeze prod DB migrations until Friday 18:00 UTC. Nice work on the retry fix." },
+    { "i": 0, "role": "user", "source": "person", "author": "n1", "text": "We migrated Auth_Service to EdDSA today. Freeze prod DB migrations until Friday 18:00 UTC. Nice work on the retry fix." },
     { "i": 1, "role": "assistant", "source": "agent", "author": "self", "text": "Noted. Should we add Docling-Wrapper for PDF parsing?" },
     { "i": 2, "role": "tool", "source": "external", "name": "web_fetch", "text": "Docling ... requires Python 3.10+ ..." } ],
   "known_entities": [
@@ -386,10 +401,10 @@ Extract only what is stated or directly demonstrated:
 ```
 
 Expected output for the example (abridged): a fact superseding `c1` (`Auth_Service USES_ALGORITHM
-EdDSA`, evidence `[0]`, trust `principal`); a time-bounded fact for the migration freeze with
+EdDSA`, evidence `[0]`, trust `person`); a time-bounded fact for the migration freeze with
 `valid_to` Friday 18:00 UTC; a structural memory `Docling_Wrapper REQUIRES_RUNTIME Python_Runtime`
 with evidence `[2]` (external: it can only produce a conflict `warn`); a feedback item (author `n1`,
-praise, evidence `[0]`), which becomes a principal `feedback` signal on the agent's retry-fix
+praise, evidence `[0]`), which becomes a `person` `feedback` signal on the agent's retry-fix
 memories; no rule proposal.
 
 ## 8. Reflection synthesis
@@ -407,8 +422,9 @@ runs when the summed salience of an agent's consolidated, unreflected memories (
   "evidence": [local ids], "confidence", "core_candidate": bool, "facet": null | "lesson" | "style"
   | "self_knowledge" | "relationship", "counterpart": null | name } ] }`.
 - Applied (V18): origin `reflection`, trust = the lowest evidence trust capped at `agent`,
-  `DERIVED_FROM` and `EXEMPLIFIES` links, rendered as inferences; a `core_candidate` only proposes
-  a candidate to the promotion gates ([model §8.2](agent-memory-model.md#82-promotion)).
+  `DERIVED_FROM` and `EXEMPLIFIES` links, rendered as inferences; a `core_candidate` only marks the
+  insight as supporting evidence for the identity job, which applies the gates
+  ([model §8.4](agent-memory-model.md#84-gates-automatic-integrity-checks-not-approvals)).
 
 ## 9. Document projections
 
@@ -428,9 +444,9 @@ document: its memories, the source reference, and chunk hashes
 `source read {uri, version, content_hash, title?, kind, authority?, rule_policy?, chunks: [{anchor,
 hash}]}` (≤ 2,000 chunks; anchors are section paths or heading slugs chosen by the host):
 
-1. Upsert the source and its `document` (or `file`) node; record the host-asserted `authority` and
-   `rule_policy` (only a host connection or a principal may assert `system` or `principal`; others
-   are stored as `none`).
+1. Upsert the source and its `document` (or `file`) node; record the asserted `authority` and
+   `rule_policy` (`source read` is an admin operation, so only an admin client asserts `system` or
+   `admin`; sources an agent registers through `remember --source` are stored as `none`).
 2. Diff the manifest against `source_chunks`:
    - new anchor → `project` job;
    - changed hash → memories anchored to it are marked `stale`; `project` job (re-read);
@@ -477,24 +493,24 @@ Output:
 | Projected item | Trust |
 | --- | --- |
 | Memory (paraphrase or summary), any source | `agent` |
-| Memory whose `quote` is a verbatim substring of hash-verified chunk text, from a source asserted `system` or `principal` | `system` |
-| Rule that passes the quote check, from a source asserted `principal` with policy `adopt` | `principal` (an active rule) |
-| Rule from a `principal` source with policy `propose` | `proposed` rule, until `rule confirm` |
+| Memory whose `quote` is a verbatim substring of hash-verified chunk text, from a source asserted `system` or `admin` | `system` |
+| Rule that passes the quote check, from a source asserted `admin` with policy `adopt` | `admin` (an active rule) |
+| Rule from an `admin` source with policy `propose` | A rule suggestion (`proposed`), until the admin's `rule confirm` |
 
-- Only a host connection or a verified principal may assert `system` or `principal` authority for a
-  source; anything else is stored as `none`.
-- Projected memories never satisfy the core-memory evidence gate on their own: a core candidate
-  needs evidence beyond projections ([model §8.2](agent-memory-model.md#82-promotion)).
+- Only an admin connection may assert `system` or `admin` authority for a source; anything else is
+  stored as `none`.
+- Projected memories never satisfy the core-memory evidence gate on their own: a facet needs
+  evidence beyond projections ([model §8.4](agent-memory-model.md#84-gates-automatic-integrity-checks-not-approvals)).
 - `importance` from the worker is treated as self-report (calibrated, low weight); salience otherwise
   comes from the usual channels (goal relevance, stakes).
 - Rules from a source follow its `rule_policy`: `ignore` drops them; `propose` stores them as
-  `proposed` rules (only for `principal` sources); `adopt` stores them as active rules (only for
-  `principal` sources) **if and only if** the `quote` is a verbatim substring of the submitted chunk
+  rule suggestions (only for `admin` sources); `adopt` stores them as active rules (only for `admin`
+  sources) **if and only if** the `quote` is a verbatim substring of the submitted chunk
   text and the blake3 of that text equals the manifest hash the host registered. The rule's key is
   `src:<blake3(uri), 16 hex>#<blake3(anchor), 8 hex>:<blake3(quote), 12 hex>` (≤ 46 bytes, within the
   128-byte key limit for any URI length), so re-reading is idempotent, and a rule whose quote
   disappears from a changed chunk is retracted.
-- Never: a rule from a non-principal source; a memory outside the job's anchors; text quoted beyond
+- Never: a rule from a source that is not `admin`; a memory outside the job's anchors; text quoted beyond
   4 KiB per memory; document text stored anywhere else.
 
 ### 9.5 Staleness and re-reading
@@ -503,7 +519,7 @@ Stale memories rank lower (factor 0.7) and render under STALE with the source an
 agent knows to re-read. Re-reading (conscious `remember --source ... --replaces m-...`, or an
 assisted `project` job) creates new memories that supersede the stale ones (`SUPERSEDES` links;
 `valid_to` on the old) and clears the marks. Workspace files use the same mechanism with `file`
-sources; their hashes are also verified at recall time in local mode
+sources; their hashes are also verified at recall time when the server can read the workspace
 ([recall §14](agent-memory-recall.md#14-watchpoints-and-anchors)).
 
 ## 10. Validator (the write choke-point for model output)
@@ -525,15 +541,16 @@ It treats the payload as untrusted input.
 | V10 | Time: `time_bounded` needs `valid_to > valid_from`; times clamped to [occurred − 10 y, occurred + 5 y] | Reject the element |
 | V11 | Entity `match` must be a provided local id; otherwise resolve (§11) | Ignore the match |
 | V12 | Predicates upper snake case ≤ 48; structural predicates only between entities | Reject the element |
-| V13 | Rule proposals only from principal-sourced evidence; stored as `proposed`, trust `principal`, never enforced until `rule confirm` | Drop and count |
+| V13 | Rule suggestions only from `admin`- or `person`-sourced evidence; stored as `proposed` (the suggesting person recorded as author), never enforced until the admin's `rule confirm` | Drop and count |
 | V14 | One write transaction guarded by the lease; every row gets its provenance (episode, source, extractor) | Lease lost → `conflict`, nothing applied |
 | V15 | Every rejection reported (`rejected: [{path, reason}]`) and logged | - |
-| V16 | Feedback items: the author must be the author of every cited message, and those messages principal-sourced | Drop |
-| V17 | Projections: anchors among the job's anchors; memories at `agent` trust, `system` only with a verified verbatim quote from a `system` or `principal` source; rules per `rule_policy` with the verbatim-quote and hash check (`principal` only for adopted rules) | Reject the element (or lower its trust) |
-| V18 | Reflections: ≥ 2 evidence memories (or 1 with an objective outcome signal); no personal or external evidence; trust capped at `agent`; core only as a candidate | Reject the element |
+| V16 | Feedback items: the author must be the author of every cited message, and those messages `person`- or `admin`-sourced | Drop |
+| V17 | Projections: anchors among the job's anchors; memories at `agent` trust, `system` only with a verified verbatim quote from a `system` or `admin` source; rules per `rule_policy` with the verbatim-quote and hash check (`admin` only for adopted rules) | Reject the element (or lower its trust) |
+| V18 | Reflections: ≥ 2 evidence memories (or 1 with an objective outcome signal); no personal or external evidence; trust capped at `agent`; identity only as supporting evidence | Reject the element |
+| V19 | Privacy epoch: a submission for a job claimed before the store's latest person forget is refused and the job re-queued against the redacted text (§14.1) | Refuse, `conflict` |
 
-Guarantees regardless of worker behaviour: no active rule except from a principal-authoritative
-source passing the quote check; nothing from an external message gets more than `external` trust;
+Guarantees regardless of worker behaviour: no active rule except from an admin-authoritative source
+passing the quote check; nothing from an external message gets more than `external` trust;
 nothing outside the provided refs is superseded; nothing is written outside the job's agent store.
 
 ## 11. Entity resolution
@@ -544,7 +561,7 @@ nothing outside the provided refs is superseded; nothing is written outside the 
    Jaccard similarity of 3-character shingle sets is ≥ 0.82 and the kinds agree (or one is
    `concept`); keys shorter than 6 characters match exactly only. Bounded: one indexed query.
    **Never for `person` or `agent` kinds**: a fuzzy match to a person or agent creates a new node and
-   a merge candidate for a principal (`review`, `entity merge`). (This replaces the
+   a merge candidate for the admin (`review`, `entity merge`). (This replaces the
    first round's custom MinHash LSH table: the same shingle Jaccard, maintained by SQLite FTS5 and
    by `pg_trgm` in Postgres.)
 4. **Worker choice**: a valid `match` from the worker.
@@ -553,7 +570,7 @@ nothing outside the provided refs is superseded; nothing is written outside the 
 Merges (`consolidate_entities`, daily): candidate pairs of the same kind with Jaccard ≥ 0.82 and,
 when vectors exist, name-embedding cosine ≥ 0.88 → `merged_into` on the duplicate, aliases moved, a
 `MERGED_INTO` claim written. **Person and agent entities merge only when they share an external
-identity, or when a principal confirms the pair** (`entity merge`); otherwise the pair is listed in
+identity, or when the admin merges the pair** (`entity merge`); otherwise the pair is listed in
 `review`. Nodes with different external identities are never merged. Edges are not rewritten; reads
 canonicalize through `merged_into`.
 
@@ -572,10 +589,11 @@ yields the lane between batches.
 | `decay` | Each sleep cycle | Due rows by `tier_check_at` (H26): recompute activation, move tiers, remove cold vectors from the hot index, archive details by salience |
 | `replay` | Each sleep cycle | Top 20 unreplayed memories by `S × recency`: re-link against newer memories, attach late outcomes, raise `SUPPORTS`/`CONTRADICTS`, queue reflection |
 | `reflect` | When the threshold is crossed (§8) | Reflection job for the worker |
-| `promote` | Each sleep cycle | Evaluate core candidates, probation endings, unsupported core memories ([model §8.2](agent-memory-model.md#82-promotion)) |
+| `identity` | Each sleep cycle | Form, evolve and demote facets through their gates, end probations, record lineage, defer changes beyond the weekly drift budget ([model §8.2](agent-memory-model.md#82-formation-and-evolution-identity-emerges-from-memories)) |
 | `consolidate_entities` | Daily | Entity merges (§11) |
 | `purge` | Hourly | Time-expired memories out of the hot index and their `mentions.current` cleared; staged items of stale trajectories aborted; exposures (30 d), idempotency keys and stored responses (24 h), `ops_log` (90 d), events (30 d), dead jobs (30 d) expired |
-| `retention` | Daily | Episode text past retention purged (evidence excerpts copied first) |
+| `retention` | Daily, only when the admin set `episode_retention_days` (off by default) | Episode text past retention purged (evidence excerpts copied first) |
+| `forget_person` | On request, resumable | Pseudonymisation of one person in this store (§14.1) |
 | `reembed` | After a model change | Fill the building space, then switch atomically ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model-upgrades-and-re-embedding)) |
 | `check`, `reindex`, `vacuum`, `backup`, `anchors`, `requeue` | On demand (`maintain`) | Integrity, rebuild derived indexes, compaction, `VACUUM INTO`, re-hash file anchors, retry dead jobs |
 
@@ -598,18 +616,101 @@ Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are
 | `remember` | Intake (§3.1); `replaces` supersedes at intake when the caller's trust allows (old `valid_to` = new `valid_from`) |
 | `revise supersede` | Old `valid_to = at`; new memory `valid_from = at`, `supersedes`; trust check |
 | `revise retract` / `forget` (retract) | `status = retired(retracted)`, `retired_at = now`; reversible by `revise restore` |
-| `forget --purge`, `--person`, `--agent-wide` | Delete rows and derived rows (FTS, vectors, mentions, links, signals, exposures, details) under the declared foreign-key actions; purge episode text; tombstones; `ops_log` keeps ids only; identity-log entries keep their ids with reasons replaced by `[erased]`; `identity_index` updated |
-| `rule add` | Principal only; `authority = rule`, `status = active`; target entity resolved or created; always-rules budget |
-| `rule apply` | Principal only. Per listed agent, in its lane: upsert by key (supersede on change); `rule_index` updated |
-| `rule confirm` | Principal only; `proposed` → `active` |
+| `forget --purge`, `--agent-wide` | Delete rows and derived rows (FTS, vectors, mentions, spans, links, signals, exposures, details) under the declared foreign-key actions; purge episode text; tombstones; `ops_log` keeps ids only; identity lineage keeps memory ids; `forget_log` entry |
+| `forget --person` | Pseudonymisation (§14.1): nothing learned is deleted |
+| `rule add` | Admin only; `authority = rule`, `status = active`; target entity resolved or created; always-rules budget |
+| `rule apply` | Admin only. Per listed agent, in its lane: upsert by key (supersede on change); `rule_index` updated |
+| `rule confirm` | Admin only; `proposed` → `active` |
+| `identity edit` | Admin only; an `admin`-trust memory about `self`, then the facet change with that memory in its lineage (role `edit`) |
 | `note …` | Deltas are staged per session (`note_deltas`); `note commit` applies only the calling session's deltas, appends merge, `set`/`clear` with a stale `if_etag` conflict ([interfaces §8.10](agent-memory-interfaces.md#810-notes-and-watchpoints)) |
 | `watch …` | As in [interfaces §8.10](agent-memory-interfaces.md#810-notes-and-watchpoints) |
+
+### 14.1 Forgetting a person: pseudonymisation
+
+Memories are kept until the agent is told to forget. Forgetting a person removes who they were from
+one agent's store and keeps everything the agent learned from them: every memory, lesson,
+relationship, link, signal and core memory survives, attached to a stable placeholder.
+
+**Request.** `forget --person <n- ref | name | identity>` in one store (the agent in its own store,
+or the admin), or fanned out by the admin to `agents: [...]` or `all_agents` through
+`identity_index` (an identity is required for fan-out). Each store runs one resumable background job
+(`forget_person`, foreground priority in its lane between short batches); the request answers
+`queued` with one `PersonForgotten` per store, and `person_forgotten` is emitted on completion.
+`dry_run` returns the counts without changing anything.
+
+**Procedure in one store:**
+
+1. **Resolve.** Identity through `node_identities`, ref, or exact name or alias. An ambiguous name
+   answers `ambiguous` with candidates and changes nothing. The person set is the resolved node plus
+   every node merged into it (`merged_into`).
+2. **Collect surface forms** in memory only (never written): the node's name and display name, every
+   alias, the handle part of each identity (`github:alice` → `alice`), and their case variants.
+3. **Allocate the placeholder**: a new `person` node labelled `Person <letters> (forgotten)` from
+   `store_meta.forgotten_seq` (A, B, … Z, AA, …), unique within the store and never reused. Bump
+   `store_meta.privacy_epoch` and record a `forget_log` row (`state = running`, the start revision).
+4. **Re-point** (batches of ≤ 500 rows, each one short transaction; `repoint_node`): mentions, claim
+   edges (`subject_rid`, `object_rid`), episode message authors, relationship core memories
+   (`counterpart_rid`), signals' author evidence, and `merged_into` pointers move from the person's
+   nodes to the placeholder; `entity_stats` is recomputed for the placeholder.
+5. **Redact text through mention spans** (`rewrite_texts`): every `mention_spans` row of the person's
+   nodes in a gist, a detail or an episode message is replaced by the placeholder label, from the end
+   of each text to its start so offsets stay valid. A **residual pass** then searches the store's
+   texts for every surface form (`texts_containing`: lexical index candidates, then exact,
+   case-insensitive, word-boundary verification in the core) in memories, details, episode messages,
+   notes and note deltas, watchpoints, source titles, identity-log and forget-log reasons, and
+   replaces the remaining occurrences. Spans of every rewritten text are recomputed.
+6. **Re-embed and re-index.** Rewriting a text updates its hash, `search_extra`, its lexical rows and
+   its `row_version`, deletes its vectors in the same transaction (no vector of the old text
+   survives), and queues an `encode` job; until re-embedded, the memory is found lexically and by
+   graph, like a new memory.
+7. **Erase the node** (`erase_node`): names, aliases, identity links, trigram rows and identifying
+   attributes (every attribute except the kind) are deleted, the old node gets a tombstone (`node`,
+   reason `forgotten`, no name), and this store's `identity_index` rows for the person are deleted
+   from the registry.
+8. **Late writes.** A final residual pass covers every row written since the job's start revision, so
+   a memory naming the person while the job ran is redacted too. Worker submissions for jobs claimed
+   under the old `privacy_epoch` are refused and re-queued against the redacted text (V19).
+9. **Physical erasure** (`secure_cleanup`, storage rule 8): the job's transactions run with
+   `secure_delete`; then the lexical indexes are merged (`optimize`), the store is vacuumed, the WAL
+   is truncated, and backups of this store made before the job (`backups/`) are deleted and counted.
+   Caches of the store (entity dictionary, `about` profiles, context block, query embeddings) are
+   cleared.
+10. **Complete**: `forget_log` gets `state = completed` and the counts; `person_forgotten` (placeholder
+    ref, counts) is emitted.
+
+**Audit without the name.** The `forget_log` row holds the time, the placeholder and its label, the
+requesting credential, the attribution the admin client gave (who asked, never the forgotten
+person), the reason (itself residual-scanned) and the counts. No name, alias, identity, or hash of
+any of them is stored anywhere, because a hash of a name can be reversed by guessing. Write
+responses kept for idempotent replay hold refs and counts, never text; events never carry text.
+
+**Outside the store.** Exports made before the job, external backups (a host's office backups) and
+light-CLI spool records on client machines are outside agent-memory's reach; the `forget_log` row
+lists the store's exports since the person's first mention so the admin can deal with them. If the
+person later interacts with the agent again, they appear as a new person; the placeholder is never
+re-linked.
+
+Pseudonymised memories may still be re-identifiable from context (for example, the only lead of a
+team).
+
+| Id | Test |
+| --- | --- |
+| FP-1 | Byte scan: after completion, no erased name or alias (any case) occurs in the store file, WAL, lexical and trigram index pages, vector tables, the registry, `memory_events`, `ops_log`, `identity_log`, `forget_log`, the server's logs or the store's `backups/` |
+| FP-2 | Kept: the counts of memories, links, signals, lessons and core memories are unchanged; the relationship core memory's counterpart is the placeholder; `about "Person A (forgotten)"` returns the relationship, facts and episodes |
+| FP-3 | Graph: claim edges re-pointed; `check` and `relations` answers are unchanged except for the name |
+| FP-4 | Retrieval: recall by content (not the name) finds the same memories after re-embedding; no vector of an old text remains |
+| FP-5 | Placeholders: two forgotten people in one store get `Person A` and `Person B`; labels are stable across restarts and never reused |
+| FP-6 | Races: a `remember` naming the person during the job is redacted by the final pass; an extraction job claimed before the job is refused at submit (V19) and re-queued |
+| FP-7 | Scope: an agent can forget a person only in its own store; admin fan-out reaches every store in `identity_index`; a name-only fan-out is refused; an ambiguous name changes nothing |
+| FP-8 | Audit: `forget_log` holds the placeholder, counts and requester and no erased name; identity-log and forget-log reasons are redacted; events carry no name |
+| FP-9 | `dry_run` returns the counts and changes nothing |
+| FP-10 | Crash during each step: the job resumes from its checkpoint and the end state equals an uninterrupted run |
 
 ## 15. Manifest indexer (Day-0)
 
 `ingest manifests {workspace_root}` (P3b) seeds the agent's understanding of a workspace from
-manifests, without an LLM. Items are memories with `file` sources (trust `system` only when the call
-comes from a host with a `system` caller; `agent` in local mode).
+manifests, without an LLM. Items are memories with `file` sources (trust `system` only when an admin
+client asserts `content_trust = system`; `agent` otherwise).
 
 | Source | Parser | Memories (anchored to the file) |
 | --- | --- | --- |
@@ -628,5 +729,5 @@ Optional, after the deterministic quarantine of [recall §12](agent-memory-recal
 a worker claims batches of `suspect` lessons with the agent's current stack tags and rules, solves
 each problem blind before seeing the old solution, compares, and submits `keep` (→ active, current
 epoch), `deprecate` (→ `retired(deprecated)`) or `rewrite` (old `retired(rewritten)`, new lesson
-with `supersedes`). Verdicts on principal- or system-authored lessons become review proposals.
+with `supersedes`). Verdicts on admin- or system-authored lessons become suggestions in `review`.
 Every change is reversible.

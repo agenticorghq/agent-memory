@@ -1,0 +1,62 @@
+[package]
+name = "embed-candle-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Spike S-2: granite-embedding-97m-multilingual-r2 on candle (CPU) vs ort vs tract"
+
+# Standalone: not a member of any workspace.
+[workspace]
+
+[features]
+default = []
+# ONNX Runtime, statically linked from the prebuilt binaries ort-sys downloads at build time.
+ort = ["dep:ort"]
+ort-download = ["ort", "ort/download-binaries", "ort/copy-dylibs", "ort/tls-rustls"]
+# ONNX Runtime loaded at run time (dlopen) from ORT_DYLIB_PATH: no build-time download.
+ort-dynamic = ["ort", "ort/load-dynamic"]
+tract = ["dep:tract-onnx", "dep:tract-linalg"]
+
+[dependencies]
+anyhow = "=1.0.105"
+candle-core = "=0.11.1"
+candle-nn = "=0.11.1"
+candle-transformers = "=0.11.1"
+# Spike only: heap statistics (mallinfo2, malloc_trim) for the RSS measurements.
+libc = "=0.2.191"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# No HTTP, no onig: fancy-regex for the pre-tokenizer (it uses a look-ahead).
+tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "api-31"], optional = true }
+tract-onnx = { version = "=0.23.11", optional = true }
+# Direct dependency only to turn on multi-threaded matrix products.
+tract-linalg = { version = "=0.23.11", optional = true, features = ["multithread-mm"] }
+
+[[bin]]
+name = "probe_base"
+path = "src/bin/probe_base.rs"
+
+[[bin]]
+name = "probe_tok"
+path = "src/bin/probe_tok.rs"
+
+[[bin]]
+name = "probe_candle"
+path = "src/bin/probe_candle.rs"
+
+[[bin]]
+name = "probe_ort"
+path = "src/bin/probe_ort.rs"
+required-features = ["ort"]
+
+[[bin]]
+name = "probe_tract"
+path = "src/bin/probe_tract.rs"
+required-features = ["tract"]
+
+[profile.release]
+debug = false
+strip = true
+lto = "thin"
+codegen-units = 16

@@ -1,0 +1,12 @@
+// Subset of interfaces §14.8 (service.proto): three methods, with their OpSpec options.
+syntax = "proto3";
+package agentmemory.v1;
+import "agentmemory/v1/options.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/envelopes.proto";
+
+service AgentMemory {
+  rpc Remember(RememberRequest) returns (RememberResponse) { option (op) = { cli: "remember" primary_field: "text" min_trust: TRUST_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1a" }; }
+  rpc Recall(RecallRequest) returns (RecallResponse) { option (op) = { cli: "recall" primary_field: "query" min_trust: TRUST_EXTERNAL audience: AUDIENCE_AGENT phase: "P1a" }; }
+  rpc Hello(HelloRequest) returns (HelloResponse) { option (op) = { cli: "hello" min_trust: TRUST_EXTERNAL audience: AUDIENCE_HOST phase: "P0" }; }
+}

@@ -1,0 +1,16 @@
+# probe encryption — turso 0.9.0-pre.7 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## encryption (experimental)
+
+- aegis256: create + 2000 rows: Ok(())
+  - plaintext marker visible in db+wal bytes: false
+  - reopen with key: Ok(2000)
+  - reopen without key: Err("file is not a database")
+  - reopen with wrong key: Err("Decryption failed for page=1")
+  - sqlite3 CLI: Error: in prepare, file is not a database (26)
+- aes256gcm: create + 2000 rows: Ok(())
+  - plaintext marker visible in db+wal bytes: false
+  - reopen with key: Ok(2000)
+  - reopen without key: Err("file is not a database")
+  - reopen with wrong key: Err("Decryption failed for page=1")
+  - sqlite3 CLI: Error: in prepare, file is not a database (26)

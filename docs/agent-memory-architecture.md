@@ -1,9 +1,9 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-02, rounds 2 and 3). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-02, rounds 2 to 5). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
-[interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
+[access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
 [recall](agent-memory-recall.md), [ingestion](agent-memory-ingestion.md),
 [evaluation](agent-memory-evaluation.md), [implementation plan](agent-memory-implementation-plan.md),
 [v2 UI vision](agent-memory-ui-v2.md).
@@ -23,10 +23,12 @@ accessibility, keeps what mattered in detail, and slowly forms the agent's ident
 
 It ships as two binaries ([server and CLI](agent-memory-server-and-cli.md)): **`agent-memory`**, a
 light CLI for agents and people (no database, no model), and **`agent-memoryd`**, the server that
-holds storage, the local embedding model and the background pipeline. It works fully standalone.
-Agentic Org consumes it through a consumer-owned port and an out-of-process adapter
-([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)); agent-memory depends on
-no Agentic Org crate.
+holds storage, the local embedding model and the background pipeline. It works fully standalone and
+is reachable over TLS as well as a local socket. Exactly two roles exist: an agent sees and writes
+only its own memory; the admin sees and manages everything ([access](agent-memory-access.md)). Any
+host, Agentic Org included, is an admin client of the admin management API; agent-memory knows
+nothing about Agentic Org and depends on no Agentic Org crate
+([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)).
 
 ### 1.1 Goals (owner priorities, in order)
 
@@ -34,10 +36,10 @@ no Agentic Org crate.
 | --- | --- | --- |
 | Stable | Atomic writes, one writer per agent store, crash-safe queue, forward-only lazy migrations, fail-closed version checks, derived indexes rebuildable | §7, [storage §13](agent-memory-storage.md#13-migrations-and-versioning) |
 | Scalable | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query on a named index | §8, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
-| Local | Default: SQLite files on disk, a bundled local embedding model, no network, no external service at runtime | §11 |
+| Local | Default: one SQLite file per agent (Turso later, behind the storage port; spike S-3), a local embedding model downloaded once on demand and pinned by hash, no external service at runtime | §11 |
 | Efficient | Indexed read paths, no LLM or network on any read path, token-budgeted output, millisecond acknowledgements | §8 |
 | Lightweight | A ≤ 3 MB light CLI; no async runtime in the core; optional heavy features | §11 |
-| Easy for agents | Five verbs (`remember`, `recall`, `about`, `reflect`, `forget`) plus `check` and `context`, self-explanatory `--help`, a 1 KiB primer, compact text output | [interfaces §7, §11](agent-memory-interfaces.md#7-operation-catalogue) |
+| Easy for agents | Five verbs (`remember`, `recall`, `about`, `reflect`, `forget`) plus `check` and `context`, self-explanatory `--help`, a 1 KiB primer, compact text output, an agent identity file per agent in the repository | [interfaces §7, §11](agent-memory-interfaces.md#7-operation-catalogue) |
 
 ### 1.2 Non-goals
 
@@ -58,14 +60,17 @@ no Agentic Org crate.
 
 | Term | Definition |
 | --- | --- |
-| **Agent** | A named, long-lived AI worker with a stable `agent_id` (`agentic-org:member/<uuid>` for an agent hired through Agentic Org HR; `local:<name>` standalone). The unit of memory |
-| **Agent store** | The agent's memory: one SQLite file (or one Postgres schema, or `agent_rid` rows). All of the agent's instances and sub-agents use it |
+| **Agent** | A named, long-lived AI worker with a stable, opaque `agent_id` (generated `agt_<ulid>`, or chosen by the admin, such as a host's member id). The unit of memory |
+| **Agent identity file** | `.agents/agent-memory/<handle>/agent-memory.json`, committed in a repository: handle, agent id, display name, server; no secrets. The same file anywhere means the same agent ([access §3](agent-memory-access.md#3-agent-identity-files)) |
+| **Role** | Who may call what: `agent` (its own store only) or `admin` (everything). Nothing else ([access §2](agent-memory-access.md#2-roles)) |
+| **Admin client** | A host (Agentic Org or any other) that manages agents with the admin credential and hands agent ids and credentials to its agents |
+| **Agent store** | The agent's memory: one embedded-database file (or one Postgres schema, or `agent_rid` rows). All of the agent's instances and sub-agents use it |
 | **Instance, session, sub-agent** | A running copy of the agent (`session`); a sub-agent is a session with a parent. They share long-term memory and differ only in working memory and provenance |
 | **Registry** | The server's catalogue of agent stores and its indexes (identities, sources, rule keys), never memory content |
 | **Memory** | The unit of memory: a gist (≤ 2,000 bytes) with an optional verbatim detail (≤ 64 KiB), a class, authority, kind, trust, status, stage, tier, validity times, appraisal, activation and provenance. (The first round called it "item".) |
 | **Class** | Episodic (events), semantic (facts, preferences), procedural (lessons), rule; derived from authority and kind ([model §3.1](agent-memory-model.md#31-classes)) |
-| **Authority** | What a statement is, by precedence: `rule` > `fact` > `preference` > `heuristic` (a lesson). Rules come only from principals |
-| **Trust** | How much the source is believed: `principal` (authenticated person) > `system` (deterministic oracle: tests, CI, the host) > `agent` > `external` (web pages, unknown tool output). Set by the transport, never by request text. A principal operation in local mode without OS user authentication is recorded `principal_unverified` ([server and CLI §5.2](agent-memory-server-and-cli.md#52-local-principal-authentication)) |
+| **Authority** | What a statement is, by precedence: `rule` > `fact` > `preference` > `heuristic` (a lesson). Rules come only from the admin |
+| **Trust** | How much a memory's source is believed: `admin` (the admin's own statements) > `system` (deterministic oracle: tests, CI, a host's verdicts) > `person` (a person's words, author verified by an admin client) > `agent` > `external` (web pages, unknown tool output). Set by the connection, never by request text. Trust is about content, not access |
 | **Entity (node)** | A named node in the agent's graph: a person, agent, team, project, repo, file, document, service, library, tool, concept, ... ([storage §3.2](agent-memory-storage.md#32-node-kinds)). The agent's own node is `self` |
 | **Claim edge, mention, link** | A memory with a subject-predicate-object triple (an edge between entities); a memory-to-entity edge with a role; a memory-to-memory edge. Together the agent's graph ([storage §3](agent-memory-storage.md#3-the-graph)) |
 | **Source, projection** | A document or file the agent read (URI, version, hashes, host-asserted authority); the agent's memories of it, anchored to chunks |
@@ -75,7 +80,7 @@ no Agentic Org crate.
 | **Stage** | Where a memory is in the live pipeline: `received` → `encoded` → `appraised` → `linked` → `consolidated` |
 | **Appraisal, salience** | How much a memory matters and why: salience, valence, surprise, derived emotion label, signals ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
 | **Activation, tier** | Accessibility from recency and frequency of use (ACT-R base-level, salience-modulated); `hot`, `warm`, `cold` ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) |
-| **Core memory, self-model** | A memory promoted into the agent's identity with a facet (purpose, value, relationship, lesson, style, self-knowledge); the rendered self-model ([model §8](agent-memory-model.md#8-identity-and-core-memories)) |
+| **Core memory, self-model** | A memory that became part of the agent's identity, emerging from its memories with a recorded lineage, with a facet (purpose, value, relationship, lesson, style, self-knowledge); the rendered self-model ([model §8](agent-memory-model.md#8-identity-and-core-memories)) |
 | **Note** | A working-memory section (agent-wide or per session) with a committed text and a staged delta |
 | **Watchpoint** | A deferred obligation that fires when an entity, file glob or tool is touched |
 | **Trajectory** | A unit of work (a task or attempt). Lessons and preferences written under it are `staged` until it resolves |
@@ -124,54 +129,56 @@ Three independent state dimensions, plus bi-temporal validity:
 
 ### 2.2 Trust and authority
 
-Authority says what a statement is; trust says how much its source is believed. Hard rules:
+Authority says what a statement is; trust says how much its source is believed; roles
+([access §2](agent-memory-access.md#2-roles)) say who may call what. Hard rules:
 
-1. Only `principal` callers create, confirm, apply or retract rules. Extraction proposes rules only
-   from principal-sourced evidence; a principal-authoritative document's rules become active only
-   through the host's policy and the verbatim-quote check ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)).
-   A `principal_unverified` rule is delivered but never outranks a verified principal rule.
+1. Only the admin creates, confirms, applies or retracts rules. Extraction only *suggests* rules,
+   from `admin`- or `person`-sourced evidence (the admin confirms a suggestion or it stays a
+   suggestion); an admin-authoritative document's rules become active only through the source's
+   policy and the verbatim-quote check ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)).
 2. A writer may supersede or retract a memory only if its trust is at least the memory's trust.
    `external` writers supersede nothing.
 3. All memory text except rules renders inside one fenced block marked as data, not instructions;
    `external`-trust memories additionally sit in their UNTRUSTED section. External structural edges
    can raise a conflict `warn`, never a `block`; external content cannot raise salience above 0.4
    and never counts as evidence for core memories.
-4. Principal rules outrank everything: they are delivered first, never dropped, never decay, and a
-   core memory that contradicts one is suppressed.
+4. Admin rules outrank everything: they are delivered first, never dropped, never decay, and a core
+   memory that contradicts one is suppressed.
 5. A document projection is the agent's understanding: projected memories carry `agent` trust
    (`system` only for a verified verbatim quote), and never satisfy the core-memory evidence gate
    on their own.
 
-| Writer trust | May write authority | May supersede / retract | Rendering |
-| --- | --- | --- | --- |
-| `principal` | rule, fact, preference, heuristic | anything | rules in RULES, outside the fence; other memories in the fenced block |
-| `system` | fact, preference, heuristic | `system`, `agent`, `external` | fenced block |
-| `agent` | fact, preference, heuristic | `agent`, `external` | fenced block |
-| `external` | fact, preference, heuristic (as data) | nothing | fenced block, UNTRUSTED section |
+| Writer trust | Who writes it | May write authority | May supersede / retract | Rendering |
+| --- | --- | --- | --- | --- |
+| `admin` | The admin (directly or through an admin client) | rule, fact, preference, heuristic | anything | rules in RULES, outside the fence; other memories in the fenced block |
+| `system` | An admin client relaying deterministic results | fact, preference, heuristic | `system`, `person`, `agent`, `external` | fenced block |
+| `person` | An admin client relaying a person's words with a verified author | fact, preference, heuristic | `person`, `agent`, `external` | fenced block |
+| `agent` | The agent (any agent credential), harness hooks | fact, preference, heuristic | `agent`, `external` | fenced block |
+| `external` | Fetched content (marked by the agent or relayed by an admin client) | fact, preference, heuristic (as data) | nothing | fenced block, UNTRUSTED section |
 
 ## 3. System context
 
 ```
- agents (shell, hooks)     MCP harnesses        hosts (Agentic Org office)       people, v2 UI
-   │ agent-memory <verb>     │ agent-memoryd mcp    │ AMP frame (host connection)    │ gRPC / gRPC-Web (P3b)
-   ▼                         ▼                      ▼                                ▼
+ agents (shell, hooks)     MCP harnesses        admin clients (hosts, the owner)   people, v2 UI
+   │ agent-memory <verb>     │ agent-memoryd mcp    │ AMP frame (admin credential)     │ gRPC / gRPC-Web (P3b)
+   ▼                         ▼                      ▼                                  ▼
  ┌──────────── transports (agent-memory-server, agent-memory-grpc) ─────────────────────────────┐
- │ AMP frame over the local, host or agent socket · gRPC over TLS or UDS · MCP bridge             │
+ │ AMP frame over TLS or the Unix socket · gRPC on the TLS port (ALPN) · MCP bridge               │
  └───────────────────────────────────────┬────────────────────────────────────────────────────────┘
                                          ▼  XRequest { meta: { agent, session, caller? }, input }
  ┌──────────────────────── agent-memory-core: the engine (synchronous) ─────────────────────────┐
- │ dispatcher: decode → validate → authorize (agent binding, trust) → redact → route → render   │
+ │ dispatcher: decode → authenticate → authorize (role, agent binding, trust) → redact → route → render │
  │ read:     context · recall · about · relations · check · get · list                         │
  │ write:    intake (remember, capture, reflect, sources) · rules · identity · notes · forget  │
  │ pipeline: encode · appraise · link · consolidate · extract/project/reflect (via workers)    │
- │ sleep:    replay · decay · promote · entity consolidation · re-embed · purge · retention   │
+ │ sleep:    replay · decay · identity · entity consolidation · re-embed · purge · forget jobs │
  │ runtime:  store manager (LRU of open agent stores) · writer lanes (group commit) · caches   │
  └──────┬─────────────────────┬────────────────────┬──────────────────────┬─────────────────────┘
         │ Storage port        │ Embedder port      │ Clock, Ids           │ Workspace FS (anchors, manifests,
         ▼                     ▼                    ▼                      ▼ local sources; one path validator)
-  sqlite (file per agent)  candle (granite-     system | virtual
-  | postgres (schema per    embedding-97m-       (bench, tests)
-  agent or shared) | memory multilingual-r2)
+  sqlite (file per agent; candle + our      system | virtual
+  Turso later) | postgres  ModernBERT port    (bench, tests)
+  | memory                 (granite-97m-r2)
 
  workers (agent-memoryd worker, or the host's): clients of extract claim / submit, running extraction,
  document projection and reflection with the agent's context and the host's model providers
@@ -187,20 +194,20 @@ model-facing text, one writer lane per agent store.
 | --- | --- | --- |
 | `agent-memory-proto` | Generated `prost` types, frame codec, catalogue metadata; AMP-JSON codec behind feature `json`. No I/O | prost (+ serde_json with `json`) |
 | `agent-memory-codegen` | Workspace tool (not shipped): `protox` → Rust types, AMP-JSON codec, CLI tables, JSON Schemas, MCP tools, doc tables | protox, prost-build |
-| `agent-memory-core` | Engine: dispatcher, memory model (appraisal, activation, identity governance), read and write services, pipeline stages, ranking, rendering, redaction, store manager, writer lanes, caches, ports (`Backend`, `Embedder`, `Clock`, `IdSource`, `Workspace`). No SQL, no network, no async runtime | proto, blake3, unicode-normalization |
-| `agent-memory-store-sqlite` | `Backend` for SQLite: file per agent, registry, FTS5, trigram, sqlite-vec | core, rusqlite (bundled), sqlite-vec |
+| `agent-memory-core` | Engine: dispatcher, memory model (appraisal, activation, identity formation and gates), read and write services, pipeline stages, ranking, rendering, redaction, store manager, writer lanes, caches, ports (`Backend`, `Embedder`, `Clock`, `IdSource`, `Workspace`). No SQL, no network, no async runtime | proto, blake3, unicode-normalization |
+| `agent-memory-store-sqlite` | The embedded `Backend`: file per agent, registry, FTS5 lexical and trigram indexes, canonical vectors and binary codes (vector search runs in the core over resident codes; no sqlite-vec). A Turso backend may join later (storage §7.0) | core, rusqlite (bundled) |
 | `agent-memory-store-postgres` | `Backend` for Postgres: `schema_per_agent` and `shared` layouts, pgvector, pg_trgm (feature `postgres`) | core, postgres |
 | `agent-memory-store-memory` | `Backend` in memory: reference semantics, tests | core |
-| `agent-memory-embed` | `Embedder` on `candle`; model manifest, verification, cache | core, candle, tokenizers |
+| `agent-memory-embed` | `Embedder` on `candle` with our own ModernBERT port (f32), safe `pread` loader, tokenizer; model manifest, verification, cache | core, candle-core, candle-nn, tokenizers (not candle-transformers) |
 | `agent-memory-extract` | Worker loop; extractor adapters (`command`, `http`); prompts for extraction, projection, reflection | core, proto |
-| `agent-memory-server` | AMP frame listeners (local socket; host and agent sockets in host mode), spool ingestion (local mode), lifecycle (locks, signals, idle exit, socket activation), local principal authentication, hook payload adapters, service install and setup, admin grammar, MCP bridge | core, proto, platform |
+| `agent-memory-server` | AMP frame listeners (Unix socket and TLS), authentication (tokens, device and admin key proofs, polkit presence), enrollment, lifecycle (locks, signals), model download, hook payload adapters, setup, admin grammar, MCP bridge | core, proto, platform, rustls |
 | `agent-memory-grpc` | gRPC and gRPC-Web edge (feature `grpc`); the only crate with `tokio` | server, tonic |
-| `agent-memory-cli` | Light CLI library: generated command tables, frame client, spool writer, help and primer text | proto (no `json`), platform |
-| `agent-memory-platform` | The only OS-conditional code (`libc`): peer credentials, launchd and systemd socket handoff, `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
+| `agent-memory-cli` | Light CLI library: generated command tables, identity files and resolution, credentials (keystores, tokens), frame client over the Unix socket or TLS, spool writer and replay, help and primer text | proto (no `json`), platform, rustls |
+| `agent-memory-platform` | The only OS-conditional code (`libc`, Security.framework): peer credentials, keystores (login Keychain items, TPM, Secret Service, kernel keyring, files; no signed-build features), `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
 | `agent-memory-testkit` | Conformance and plan suites, fakes (clock, embedder, worker), fixtures, golden outputs, suites S1-S11 | core, proto |
 | `apps/agent-memory` | Light CLI `main.rs` (≤ 50 lines) | cli |
 | `apps/agent-memoryd` | Server `main.rs` (≤ 50 lines) composing server, stores, embed, extract | server, stores, embed, extract |
-| `apps/agent-memory-auth` | macOS helper for local principal authentication (LocalAuthentication) | platform |
+| `apps/agent-memory-auth` | Signed macOS helper for Secure Enclave keys and Touch ID admin presence: **later "signed builds" milestone**, not built in P0-P1b (owner decision, OQ-5) | platform |
 | `apps/agent-memory-bench` | Evaluation harness | testkit, core |
 
 Module layout and port signatures: [implementation plan §2](agent-memory-implementation-plan.md#2-crate-and-module-layout).
@@ -219,7 +226,7 @@ milliseconds. The pipeline then encodes, appraises, links and consolidates it in
 **Automatic capture.** The host sends `capture` events at turn end, on CI and review results,
 merges, reverts, costs and people's feedback; they become event memories and appraisal signals, and
 late outcomes re-appraise earlier memories. Standalone, harness hooks (Claude Code, Codex) send the
-same events in local mode at `agent` trust with source `hook` ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
+same events with the agent's credential at `agent` trust with source `hook` ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
 
 **Before a task step.** `recall`: entity spotting and weak seeds (workspace, session focus) →
 lexical, vector and spreading-activation candidates → weighted RRF → bounded multipliers (trust,
@@ -242,20 +249,26 @@ make anchored memories stale until re-read ([ingestion §9](agent-memory-ingesti
 `trajectory resolve` commits or aborts staged lessons; utility and activation update.
 
 **Sleep.** When idle: replay salient memories, synthesize lessons, sweep decay, merge duplicate
-entities, evaluate core-memory candidates under governance ([model §5](agent-memory-model.md#5-consolidation-sleep)).
+entities, form and evolve identity facets through their gates ([model §5](agent-memory-model.md#5-consolidation-sleep)).
 
-**Forgetting.** Accessibility decays by itself; `forget` retracts (reversible) or purges (tombstone).
+**Forgetting.** Accessibility decays by itself; memories are kept until the agent is told to
+forget: `forget` retracts (reversible) or purges (tombstone); forgetting a person pseudonymises them
+and keeps everything learned ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)).
+
+**Identity.** Facets form and evolve from memories in the sleep cycle, each change with its
+lineage; the admin follows the change feed and can edit or revert ([model §8](agent-memory-model.md#8-identity-and-core-memories)).
 
 ## 6. Data model summary
 
 Per agent store (full DDL: [storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)):
 `store_meta`, `sessions`, `epochs`, `nodes`, `node_aliases`, `node_identities`, `node_names`
 (trigram), `predicates`, `sources`, `source_chunks`, `memories`, `memory_fts`, `memory_details`,
-`detail_fts`, `mentions`, `links`, `embedding_spaces`, `memory_vectors`, `vec_hot_<space>`,
+`detail_fts`, `mentions`, `links`, `embedding_spaces`, `memory_vectors` (with binary codes),
 `episodes`, `episode_messages`, `episode_fts`, `pipeline_jobs`, `signals`, `self_report_stats`,
-`core_memories`, `identity_log`, `entity_stats`, `notes`, `watchpoints`, `exposures`,
-`memory_events`, `ops_log`, `tombstones`. Server registry: `stores`, `identity_index`,
-`source_index`, `rule_index`, `access_tokens`, `registry_log`.
+`core_memories`, `identity_log`, `identity_lineage`, `entity_stats`, `notes`, `watchpoints`,
+`exposures`, `mention_spans`, `forget_log`, `memory_events`, `ops_log`, `tombstones`. Server
+registry: `stores`, `identity_index`, `source_index`, `rule_index`, `devices`, `enrollments`,
+`access_tokens`, `admin_credentials`, `auth_log`, `registry_log`.
 
 ## 7. Concurrency, durability and recovery
 
@@ -265,10 +278,10 @@ Per agent store (full DDL: [storage §7.4](agent-memory-storage.md#74-ddl-store-
 | Writes | All writes of one request are one transaction in the agent's writer lane; lanes group-commit (≤ 64 operations or 2 ms when busy, a savepoint per operation). Background transactions hold the lane ≤ 5 ms (Linux) / 10 ms (macOS) while foreground work waits. No LLM, embedding, network or filesystem walk inside a write transaction |
 | Read side effects | Exposures, use events, `recalled` events and stale anchors from reads go to the lane as fire-and-forget, coalesced, lowest-priority writes, outside read latency, droppable under back-pressure, not in `ops_log` ([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads)) |
 | Single writer per agent | The server is the only writer of each agent store (`store.lock`); one server per data root (`serve.lock`). All instances and sub-agents of an agent are serialized by its lane; different agents commit in parallel |
-| Readers | Each read runs on one snapshot of one agent store (SQLite WAL readers never block on the writer) |
+| Readers | Each read runs on one snapshot of one agent store (WAL readers never block on the writer) |
 | Multi-host | Postgres backend; one writer per agent across servers through `pg_advisory_xact_lock(agent)` (and an optional per-agent lease); job claims with `FOR UPDATE SKIP LOCKED` |
-| Durability | WAL; acknowledgements and principal operations with `synchronous = FULL` (macOS `fullfsync`), background pipeline commits with `NORMAL` (their jobs re-run after a power loss); `normal` for everything is configurable |
-| Crash recovery | Requests are atomic; acknowledged writes are durable; job leases expire and are reclaimed with new tokens; spooled offline writes are ingested exactly once |
+| Durability | WAL; acknowledgements and admin operations with `synchronous = FULL` (macOS `fullfsync`), background pipeline commits with `NORMAL` (their jobs re-run after a power loss); `normal` for everything is configurable |
+| Crash recovery | Requests are atomic; acknowledged writes are durable; job leases expire and are reclaimed with new tokens; spooled offline writes are replayed by the light CLI exactly once |
 | Derived data | FTS, trigram, vector indexes, `entity_stats` and caches are rebuildable from canonical tables (`maintain reindex`) |
 | Idempotency | `idempotency_key` on every write, replayed within 24 h; content duplicates merged at the link stage |
 | Read-after-write | A memory is lexically searchable when its write is acknowledged; vector and graph retrieval follow within seconds (`meta.pending`) |
@@ -290,12 +303,23 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 | `check` (depth 3) | ≤ 5 ms | ≤ 10 ms | ≤ 20 ms |
 | `recall` lexical + graph | ≤ 15 ms | ≤ 25 ms | ≤ 50 ms |
 | `recall` full, excluding query embedding | ≤ 25 ms | ≤ 40 ms | ≤ 80 ms |
+| `recall` full, including query embedding of a ≤ 16-token query | ≤ 55 ms | ≤ 65 ms | ≤ 95 ms |
+| `recall` full, including query embedding of a ≤ 64-token query | ≤ 90 ms | ≤ 100 ms | ≤ 130 ms |
 | `recall --deep` (adds cold memories, binary codes), excluding query embedding | ≤ 40 ms | ≤ 80 ms | ≤ 200 ms |
-| Query embedding (CPU, ≤ 64 tokens) | p50 ≤ 15 ms, p95 ≤ 40 ms | | |
+| Query embedding (CPU, 2 threads), ≤ 16 / ≤ 64 tokens | p50 ≤ 30 / 60 ms, p95 ≤ 45 / 80 ms | (independent of store size) | |
 | `about` (cold / cached) | ≤ 8 / 1 ms | ≤ 12 / 1 ms | ≤ 20 / 1 ms |
 | `relations` depth 2 | ≤ 5 ms | ≤ 6 ms | ≤ 10 ms |
 | `list`, `get` | ≤ 2 ms | ≤ 3 ms | ≤ 5 ms |
 | First request to a closed store (open cost) | + ≤ 5 ms | + ≤ 5 ms | + ≤ 10 ms |
+
+The rows including the query embedding are derived from the parts: `recall` starts the query
+embedding at once and runs the lexical and graph generators while it computes, so the total is the
+embedding's p95 plus the vector generator (storage H17) and fusion. A repeated query text hits the
+per-store query-embedding cache ([storage §11](agent-memory-storage.md#11-server-side-caches)) and
+skips the embedding. Saving a memory never waits for an embedding. The embedding budgets come from
+spike S-2, measured on a shared 4-vCPU VM where `candle` ran its AVX2 kernels; they are expected to
+hold on an AVX2 laptop (an estimate) and are unmeasured on Apple Silicon (an implementation-plan
+check).
 
 Fleet: 2,000 agent stores of 10k memories on one server with 256 open: the budgets above hold for
 requests to open stores, plus the open cost for closed ones. Write throughput: ≥ 2,000 acks/s for
@@ -307,22 +331,25 @@ worker submission; list pages ≤ 200.
 
 ## 9. Security model
 
+The threat model per deployment is in [access §8](agent-memory-access.md#8-threat-model).
+
 | Threat | Mitigation | Spec |
 | --- | --- | --- |
-| Caller self-elevation | Trust from the transport: host token on the host socket, session tokens on the agent socket, mTLS or bearer tokens; in host mode no caller is derived from the peer uid alone. In local mode callers are `agent`; principal operations need OS user authentication (Touch ID or password, polkit, a different-uid helper), else they are recorded `principal_unverified`; a terminal prompt is not accepted as proof (a pty can fake it). **Local mode does not protect against a hostile agent running as the same user** | [server and CLI §5](agent-memory-server-and-cli.md#5-authentication-and-caller-binding) |
-| Host token or host socket reached by an agent | Host socket and token in a directory the host's sandbox denies to agents; agents get only the token-only agent socket (or none) | [server and CLI §4.2](agent-memory-server-and-cli.md#42-host-mode-host-socket-and-agent-socket) |
-| One agent reading another's memory | One store per agent; every call bound to one agent; RLS in Postgres `shared`; cross-agent fan-out only with a grant, results to the caller only | §10, [storage §12.3](agent-memory-storage.md#123-cross-agent-operations) |
+| Caller self-elevation | Two roles from credentials, never from request text: agent credentials are bound to one agent and write at `agent` trust; only admin credentials assert other trust (`act_as`, `content_trust`, `attribution` are refused on agent connections) | [access §2](agent-memory-access.md#2-roles) |
+| Credential theft and reuse | Device keys per (machine, agent), non-exportable where hardware allows (TPM; the Secure Enclave with signed builds later), in the login Keychain on unsigned macOS; challenge-response bound to the TLS session; short-lived, revocable, audited access tokens; no secret in identity files | [access §6](agent-memory-access.md#6-credentials) |
+| Agents performing admin operations | Admin credentials behind user presence where it exists without signed builds (polkit), otherwise refused unless the person opts in (`admin_presence = "none"`, audited as `unprotected`; macOS in the current scope), never cached on disk; a pty cannot answer them; hosts keep their service admin key where their sandbox denies agents. **A same-OS-user agent can use whatever the CLI can use**: standalone, this protects against accidents and content-borne injection, not against a hostile agent running as the same user | [access §6.5](agent-memory-access.md#65-admin-credentials) |
+| One agent reading another's memory | One store per agent; every call bound to one agent by its credential; RLS in Postgres `shared`; fan-out only for the admin; real isolation needs a host sandbox with injected per-agent tokens or a broker | §10, [access §8](agent-memory-access.md#8-threat-model) |
+| Network attackers, wrong server | TLS 1.3 only (`rustls` + `ring`), no plaintext listener, a token on every TCP connection, the server's key pinned (SPKI SHA-256) in identity files, the server id checked on every connection; no session tickets or 0-RTT (no replayable early data) | [server and CLI §4.3](agent-memory-server-and-cli.md#43-tls) |
 | Prompt injection stored in memory, including text an agent copied into its own memories | Per-message source trust; worker output is untrusted input to a validator; every memory except rules rendered inside one fenced data block with a "not instructions" notice; fence tokens neutralized in memory text; sanitization of everything rendered | [interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets) |
 | Poisoned structure (an external page claims `X REQUIRES_RUNTIME Python`) | External-trust edges produce `warn` only; `check` reports provenance and unresolved names | [recall §7](agent-memory-recall.md#7-conflict-check) |
-| Salience inflation by self-report | Per-model calibration, low weight, caps (`S ≤ 0.55` self-only, `≤ 0.4` external-only) | [model §4.3](agent-memory-model.md#43-calibrating-self-report) |
-| Identity poisoning (memory poisoning of core memories) | Lineage gate (no external evidence anywhere), evidence gates that projections, hook observations and unverified principals cannot satisfy alone, rate gates, verified-principal approval for values and purpose, probation, audit log, revert | [model §8](agent-memory-model.md#8-identity-and-core-memories) |
-| Forged authoritative documents or rules | Only a host connection or a verified principal asserts source authority; paraphrased projections stay at `agent` trust; `system` and `principal` only for verbatim quotes of hash-verified chunk text | [ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check) |
-| Secrets and contact details in memory | Redaction choke-point before persistence; retention; `forget` | [ingestion §2](agent-memory-ingestion.md#2-redaction-choke-point) |
-| People's privacy | `personal` sensitivity; subject access and `forget --person` through the identity index; identities hashed where they are contact details | §10.4 |
-| Local socket hijack, spool injection | Socket directory `0700`, socket `0600`, peer uid check; spool files must be regular, owned, `0600`, not symlinks; spooled calls get `agent` trust | [server and CLI §7](agent-memory-server-and-cli.md#7-offline-behaviour) |
-| Network exposure (gRPC) | Off by default; TLS 1.3 only; tokens hashed, scoped, expiring, revocable | [server and CLI §4.3](agent-memory-server-and-cli.md#43-grpc-remote-clients-and-the-v2-ui-p3b) |
-| Resource exhaustion | Size limits, rate limits per agent and per session, lane and pipeline back-pressure, bounded walks, paginated reads | [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits) |
-| Supply chain | Exact-pinned dependencies, `cargo deny`, `gitleaks`, no build-time or runtime downloads; the model pinned by hash in the binary | §11 |
+| Salience inflation by self-report | Per-agent calibration, low weight, caps (`S ≤ 0.55` self-only, `≤ 0.4` external-only) | [model §4.3](agent-memory-model.md#43-calibrating-self-report) |
+| Identity poisoning (memory poisoning of core memories) | Lineage gate (no external content anywhere in a facet's lineage), evidence gates that projections and hook observations cannot satisfy alone, rate and drift gates, probation, lineage on every change, the admin's change feed, edits and exact reverts | [model §8](agent-memory-model.md#8-identity-and-core-memories) |
+| Forged authoritative documents or rules | Only admin connections register sources and assert their authority; paraphrased projections stay at `agent` trust; `system` and `admin` only for verbatim quotes of hash-verified chunk text | [ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check) |
+| Secrets and contact details in memory | Redaction choke-point before persistence; `forget` | [ingestion §2](agent-memory-ingestion.md#2-redaction-choke-point) |
+| People's privacy | `personal` sensitivity; forgetting a person pseudonymises them per agent store (admin fan-out by identity); identities hashed where they are contact details | §10.4 |
+| Local socket hijack, spool tampering | Socket directory `0700`, socket `0600`, peer uid check; the spool holds no credential and is replayed by the client with its own credential; spool files must be regular, owned, `0600`, not symlinks | [server and CLI §7](agent-memory-server-and-cli.md#7-offline-behaviour) |
+| Resource exhaustion | Size limits, rate limits per agent and per session, enrollment limits, lane and pipeline back-pressure, bounded walks, paginated reads | [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits) |
+| Supply chain | Exact-pinned dependencies (`candle` and `tokenizers` exactly, guarded by the reference-vector and token-parity tests), `cargo deny`, `gitleaks`, no build-time downloads (hence not `ort`'s default build); the model is the only runtime download, pinned by hash in the binary and verified while streaming from any mirror; its `LICENSE` and `NOTICE` are ours (the upstream repository has none) | §11 |
 
 ## 10. Tenancy: one store per agent
 
@@ -330,9 +357,10 @@ worker submission; list pages ≤ 200.
 
 - The tenancy boundary of a server is its data root (one Agentic Org office, or one user). Inside
   it, **the agent is the unit of memory**: one store per `agent_id`.
-- Every agent-scoped request names exactly one agent (asserted by the host, bound by a session
-  token, or, in local mode, the agent id configured for the harness; there is no shared default id).
-  A few principal operations fan out across agents explicitly ([interfaces §4](agent-memory-interfaces.md#4-callers-agents-and-trust)). Instances and sub-agents of the agent send different session
+- Every agent-scoped request names exactly one agent: fixed by an agent credential, or named by an
+  admin. The light CLI finds it from the repository's agent identity files or an explicit choice,
+  and fails with `ambiguous_agent` rather than guess ([access §4](agent-memory-access.md#4-identity-resolution)).
+  A few admin operations fan out across agents explicitly ([interfaces §4](agent-memory-interfaces.md#4-roles-agents-and-trust)). Instances and sub-agents of the agent send different session
   ids; working memory (session notes, staged items of their trajectory) and provenance are per
   session; everything else is shared by construction, because there is one store and one writer
   lane.
@@ -353,47 +381,56 @@ speaker's trust and provenance.
   docs) outside agent-memory. Each agent forms its own projection when it reads one; two agents
   reading the same document hold different, independent memories of it
   ([model §3.3](agent-memory-model.md#33-document-projections)).
-- A rule reaches an agent in one of three ways: a principal gives it to that agent directly
-  (`rule add`); a principal applies the same rule to many agents with one stable key (`rule apply`,
-  through the host in Agentic Org; updated and retracted everywhere by key); or it is stated in a
-  document the host marks as authoritative and passes the verbatim-quote check when the agent's
-  projection is formed ([interfaces §8.9](agent-memory-interfaces.md#89-rules)). Principal rules
-  outrank everything.
+- A rule reaches an agent in one of three ways: the admin gives it to that agent directly
+  (`rule add`); the admin applies the same rule to many agents with one stable key (`rule apply`,
+  for example through a host; updated and retracted everywhere by key); or it is stated in a
+  document an admin client marks as authoritative and passes the verbatim-quote check when the
+  agent's projection is formed ([interfaces §8.9](agent-memory-interfaces.md#89-rules)). Admin
+  rules outrank everything.
 
 ### 10.4 People and privacy
 
 | Memory | Who may read it |
 | --- | --- |
-| Any memory in an agent's store | The agent; principals with authority over the agent (in Agentic Org: owner, manager, team lead); admin fan-out with the `cross_agent_read` grant |
-| A `personal` memory about a person | The agent; that person through subject access; principals with `people_admin`. Never evidence for core memories |
-| Memories about a person across all agents | That person (subject access) or `people_admin`, through `identity_index`; returned to the requester only |
+| Any memory in an agent's store, including `personal` memories | The agent and the admin. There is no other reader: no managers, teams or grants (owner decision, OQ-3) |
+| Memories about a person across agents | The admin, through `identity_index` and per-agent reads; results go to the admin only |
 
-`forget --person` erases a person across every agent store that knows them
-([interfaces §8.6](agent-memory-interfaces.md#86-forget)); episode retention (default 90 days) bounds
-how long raw transcripts that mention people are kept.
+- `personal` memories (private matters, performance feedback about a person) are never evidence for
+  core memories.
+- Memories are kept until the agent is told to forget. Forgetting a person is per agent store (the
+  admin can fan out by identity) and **pseudonymises** them: the person becomes a stable placeholder
+  ("Person A (forgotten)"), names, aliases, identity links and identifying attributes are removed,
+  name mentions in memory and episode text are redacted, and every memory, lesson and relationship
+  from the interactions is kept ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)).
+- Pseudonymised data may still be re-identifiable from context.
 
 ## 11. Lightweight and local
 
 | Build | Features | Budget (stripped, measured in CI) |
 | --- | --- | --- |
-| Light CLI `agent-memory` | frame client, generated tables, spool | ≤ 3 MB, ≤ 25 crates |
-| Server, lean | `sqlite` (lexical + graph only). For tests and embedding only: never the default, never distributed as the server | ≤ 15 MB |
-| Server, default | `sqlite`, `vector`, `embed-candle`, `extract-command`, `mcp` | ≤ 45 MB, plus the model data (~200 MB) shipped next to it |
-| Server, optional | `postgres`, `grpc` (with gRPC-Web), `extract-http`, `embed-tract` | Per-feature size reported in CI |
+| Light CLI `agent-memory` | AMP frame client over the Unix socket and TCP + TLS 1.3 (`rustls` + `ring`), keystores, generated tables (`lexopt`), spool; `opt-level = "z"` | ≤ 3 MB (target 2 MB), ≤ 25 linked crates (S-1: 1.18 MB, 16 linked) |
+| Server, lean | embedded backend, lexical + graph only. For tests and embedding only: never the default, never distributed as the server | ≤ 15 MB |
+| Server, default | embedded backend, `vector`, `embed-candle`, `extract-command`, `mcp`, TLS | ≤ 45 MB (the embedding path adds 6.45 MB); the model (220.2 MB) is downloaded on first start into the data directory, not shipped |
+| Server, optional | `postgres`, `grpc` (with gRPC-Web), `extract-http`, `embed-ort` (the owner-selectable alternative runtime, `load-dynamic`) | Per-feature size reported in CI |
 
-The default server needs no external service: the local embedding model is part of the default
-build and a hard dependency of the server package ([server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model));
-nothing is downloaded at build time or first use. Lexical + graph is a degraded fallback (a broken
-install, or while the model loads), flagged in `meta.degraded`. Extraction, projection and
+The default server needs no external service at runtime: the local embedding model is required,
+downloaded on demand from a configurable mirror (or installed offline with `model install --from
+<file>`), pinned by hash in the binary and cached in the data directory
+([server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model)); nothing is downloaded at build
+time. Lexical + graph is the degraded mode while the model downloads or loads, flagged in
+`meta.degraded` with progress in `status`. Extraction, projection and
 reflection need a worker; without one, episodes stay searchable, agents still reflect consciously,
 and documents can be projected by the agent itself.
 
-No `tokio` outside the gRPC edge, no `clap` (the light CLI grammar is generated from the IDL;
-`agent-memoryd`'s small admin grammar is too), no `regex` in our code (redaction and globbing are
-hand-written scanners; the one exception is `tokenizers`' `fancy-regex` inside `agent-memory-embed`),
-one hash (`blake3`) for anchors, etags, exports, text hashes and identity hashing. `unsafe` is
-confined to `agent-memory-platform`, the sqlite-vec registration and the model memory-mapping in
-`agent-memory-embed` ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
+No `tokio` outside the gRPC edge, no `clap` (the light CLI grammar is generated from the IDL and
+parsed with `lexopt`; `agent-memoryd`'s small admin grammar is too), no `regex` in our code
+(redaction and globbing are hand-written scanners; the dependency exception is `tokenizers`,
+`regex`, `fancy-regex`, `zip` and `rand`, pulled in by `tokenizers` and `candle-core` 0.11.1, inside
+`agent-memory-embed` only), one hash (`blake3`) for anchors, etags, exports, text hashes, identity
+hashing and model files; TLS key pins use SHA-256 (SPKI), the form TLS clients and browsers share.
+`unsafe` is confined to `agent-memory-platform` (including the keystore bindings and
+`malloc_trim`), and the macOS helper once signed builds are scheduled; the model loader and the
+vector search need none ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
 
 ## 12. Configuration
 
@@ -401,39 +438,45 @@ confined to `agent-memory-platform`, the sqlite-vec registration and the model m
 # $XDG_CONFIG_HOME/agent-memory/config.toml (or AGENT_MEMORY_CONFIG); every key optional
 [server]
 data_root = "~/.local/share/agent-memory"    # macOS: ~/Library/Application Support/agent-memory
-backend = "sqlite"                          # sqlite | postgres
+backend = "sqlite"                          # sqlite (default; Turso later behind the port, S-3) | postgres
 postgres_url = ""                           # feature postgres
 postgres_layout = "schema_per_agent"        # schema_per_agent | shared
 durability = "full"                         # full | normal
-listen = ["unix:default"]                   # unix:<path>|default, systemd, launchd, grpc+tls://host:port
-host_mode = false                           # host mode: host_socket (+ agent_socket), no local mode, no spool
-host_socket = ""                            # <private dir>/host.sock; host.token is written next to it
-agent_socket = ""                           # optional; session tokens only
-idle_exit_minutes = 30                      # socket-activated mode only
+listen = ["unix:default", "tls://127.0.0.1:7720"]   # unix:<path>|default, tls://<addr>:<port>
+alpn_grpc = false                           # serve gRPC on the TLS port (feature grpc, P3b)
+
+[auth]                                      # access §6
+single_user = true                          # automatic enrollment for the server's OS user on the Unix socket
+admin_presence = "os"                       # os (polkit on Linux; none on unsigned macOS) | none (opt-in: unprotected, audited; status warns)
+agent_token_minutes = 60                    # 5 .. 1440
+admin_token_minutes = 5
+enrollment_minutes = 10
 
 [client]                                    # read by the light CLI and the MCP bridge
-# agent: no default. Set AGENT_MEMORY_AGENT in the harness's configuration, or map harnesses:
-socket = "default"
-
-[client.harness]                            # written by: agent-memoryd setup --harness <name> --agent <id>
-# claude-code = { env = "CLAUDECODE", agent = "local:claude-code" }
-# codex = { env = "<marker of the installed Codex version>", agent = "local:codex" }
-
-[auth]                                      # local principal authentication
-local_principal = "os"                      # os (LocalAuthentication / polkit) | helper | none (records principal_unverified)
-helper = []                                 # argv of a different-uid helper, when local_principal = "helper"
+# The agent comes from the repository's identity files or an explicit choice (access §4); no default.
+keystore = "auto"                           # auto | secure-enclave | keychain | tpm | secret-service | file
 
 [stores]
 max_open = 256
 idle_close_minutes = 10
 page_cache_mib = 256
-cache_budget_mib = 512
+cache_budget_mib = 512                      # includes the resident binary-code vector indexes (~57 MB per 1M-memory agent)
 
 [embedding]
 model = "granite-embedding-97m-multilingual-r2"
-model_dir = ""                              # default: next to the binary, then the data root's cache
+download = "auto"                           # auto | manual (never contacts the network)
+mirrors = []                                # default: the pinned upstream revision; any mirror is verified by hash
+query_threads = 2                           # query embeddings (S-2: 4 add nothing below 256 tokens)
+background_threads = 1                      # background batches; nominal ingestion load scales with it
+batch = 32                                  # background batch size, 8-32
+max_tokens = 512                            # truncation
 unload_after_minutes = 15
 vector_wait_ms = 1000
+
+[search]                                    # storage §10.3
+code_candidates = 8                         # binary-code candidates per requested result (k' = 8k), raised if the recall gate fails
+frequent_term_docs = 0.02                   # a query term in more than 2 % of an agent's memories is "frequent" (H16)
+frequent_term_window = 2000                 # frequent-only queries rank the newest matches only
 
 [worker]
 extractor = "none"                          # none | command | http
@@ -448,18 +491,17 @@ cold_threshold = -2.3
 hot_window_hours = 72
 reflection_threshold = 5.0
 
-[identity]
-approval = { purpose = "principal", value = "principal", relationship = "auto",
-             lesson = "auto", style = "auto", self_knowledge = "auto" }
+[identity]                                  # emergent; no approvals (model §8)
 probation_days = 14
-max_promotions_per_day = 1
+probation_days_value_purpose = 28
+max_changes_per_day = 1
 self_model_max_tokens = 1200
 
 [limits]
 recall_max_tokens = 1000
 rules_always_max_tokens = 600
 notes_max_tokens = 1200
-episode_retention_days = 90
+episode_retention_days = 0                  # 0 = keep until forgotten (owner decision); > 0 purges transcript text
 staging_ttl_hours = 24
 ```
 
@@ -480,3 +522,5 @@ Data root `0700`, files `0600`.
 | Natural-language intent routing | Replaced by structured `list` | Brittle, English-only |
 | Visual UI | v2 ([UI vision](agent-memory-ui-v2.md)); the server exposes what it needs from v1 | |
 | AST-symbol hashing | Out of scope; anchors are file or chunk hashes | Per-language parsers |
+| Windows clients and servers | Out of scope for v1 | Mac first, then Linux (the owner's milestones) |
+| Access concepts beyond `agent` and `admin` (managers, teams, viewers, grants) | Out of scope by decision | Owner decision (OQ-3); a host keeps its own policy for who may use its admin client |

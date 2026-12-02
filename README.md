@@ -8,9 +8,11 @@ background pipeline consolidates, appraises and links memories, lets unused ones
 without losing them, and slowly forms the agent's identity under governance.
 
 Two binaries: `agent-memory`, a light CLI for agents and people, and `agent-memoryd`, the server
-with storage (SQLite by default, one file per agent; Postgres optional), a bundled local embedding
-model and the background pipeline. It runs fully locally and standalone. Agentic Org and other hosts
-use it through its protobuf contract; it depends on no host.
+with storage (SQLite by default, one file per agent; Postgres optional), a local
+embedding model downloaded on demand and pinned by hash, and the background pipeline. It runs fully
+locally and standalone, over TLS or a local socket. Each agent is named by a committed identity
+file in its repository; an agent sees only its own memory and the admin manages everything. Hosts
+such as Agentic Org are admin clients of its protobuf contract; it depends on no host.
 
 Status: design. Start with [docs/README.md](docs/README.md) and the
 [current decisions](docs/REVIEW.md#current-decisions); the build phases are in the

@@ -1,8 +1,12 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 and 3).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 5).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
-> and RC-32 to RC-35 record the fixes of the round-3 independent review.
+> RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
+> decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
+> by RC-45 and RC-44. RC-47 to RC-50 (round 5) record the results of spikes S-1, S-2 and S-3: the
+> light CLI transport, the embedding runtime and its re-budget, SQLite now with Turso later, and
+> search at 1M memories.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -18,22 +22,27 @@ systems it uses `[RC-27]`. Agents save and retrieve memories consciously; the ho
 happens around them automatically `[RC-21]`. Memories are acknowledged in milliseconds and
 consolidated in the background into a bi-temporal, provenance-tracked, appraised graph that decays
 in accessibility, keeps what mattered in detail and slowly forms the agent's identity `[RC-22]`
-`[RC-23]` `[RC-24]` `[RC-25]`. Rules from people are delivered reliably and checked transitively
-before actions; untrusted content cannot poison rules or identity; procedural learning is verified
-by outcomes and quarantined across model upgrades.
+`[RC-23]` `[RC-24]` `[RC-25]` `[RC-37]`. Rules from the admin are delivered reliably and checked
+transitively before actions; untrusted content cannot poison rules or identity; procedural learning
+is verified by outcomes and quarantined across model upgrades.
 
 It ships as a light CLI for agents and a server that holds storage, a local embedding model and the
-background pipeline `[RC-17]`. Agentic Org consumes it through a port and an adapter without
-agent-memory depending on Agentic Org. There is no shared memory between agents: documents are the
-shared medium, and each agent keeps its own projection of what it read `[RC-28]`.
+background pipeline `[RC-17]`, reachable over TLS as well as a local socket `[RC-42]`. Exactly two
+roles exist: an agent sees and writes only its own memory, the admin sees and manages everything
+`[RC-38]`. Any host, Agentic Org included, is an admin client of the admin management API;
+agent-memory knows nothing about hosts and depends on none `[RC-43]`. There is no shared memory
+between agents: documents are the shared medium, and each agent keeps its own projection of what it
+read `[RC-28]`.
 
 ## Core requirements
 
 ### 1. Scope and subsystems
 
 - **In scope: the memory system.** `[RC-1]`
-  - Storage with a swappable port: SQLite (default, one database file per agent), in-memory (tests),
-    Postgres (schema per agent by default, a shared layout for large fleets) `[RC-9]` `[RC-29]`.
+  - Storage with a swappable port: SQLite (default, one file per agent; Turso, the owner's
+    preferred engine, later behind the same port once it meets explicit entry criteria), in-memory
+    (tests), Postgres (schema per agent by default, a shared layout for large fleets) `[RC-9]`
+    `[RC-29]` `[RC-41]` `[RC-49]`.
   - Read services: session context (rules, self-model, notes) with a stable content hash; hybrid
     recall within a token budget; entity profiles and graph neighbourhoods `[RC-30]`; transitive
     rule-conflict checks; structured listing.
@@ -44,26 +53,33 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
     workers for extraction, projection and reflection through a claim and submit protocol; a
     validator as the only path from model output to stored memory; entity resolution; staging until
     verification `[RC-22]`.
-  - Maintenance and sleep cycles: replay, decay, promotion to core memory, expiry, retention, index
-    rebuilds, re-embedding on model change, entity consolidation, epochs.
+  - Maintenance and sleep cycles: replay, decay, identity formation, expiry, index rebuilds,
+    re-embedding on model change, entity consolidation, epochs; transcript retention only when the
+    admin opts in `[RC-39]`.
 - **Out of scope** `[RC-1]`: running the agent's LLM conversation, assembling its prompt, managing
   KV caches, pruning tool outputs, spawning sub-agents, or any other prompt management (no "context
   kit" is planned). A shared knowledge base or document store `[RC-28]`.
-- **Agents, instances and sub-agents** `[RC-27]`: every agent has a stable `agent_id` (an Agentic
-  Org member hired through HR, or a named standalone agent). Its instances and sub-agents resolve to
-  its one store; sessions separate only working memory and provenance. There is no shared default
-  agent id: standalone, each harness is configured with its own id, and an unconfigured call fails
-  closed with the fix `[RC-35]`.
+- **Agents, instances and sub-agents** `[RC-27]` `[RC-44]`: every agent has a stable, opaque
+  `agent_id`. A repository names its agents in committed identity files
+  (`.agents/agent-memory/<handle>/agent-memory.json`, no secrets); the same file on another machine
+  or instance means the same agent and the same memory. The agent is resolved from an explicit
+  choice, the user telling the agent who it is, or the only identity file in the repository;
+  otherwise the call fails with `ambiguous_agent` and the agent asks the user. Instances and
+  sub-agents resolve to the agent's one store; sessions separate only working memory and
+  provenance.
 - **Concurrency** `[RC-6]` `[RC-22]` `[RC-29]`: the server is the single writer of each agent store;
   concurrent instances and sub-agents are serialized safely through one writer lane per agent with
   group commit; all writes of a request are atomic; readers never block; no LLM, embedding or
   network call inside a write transaction. An acknowledged memory is searchable by the next request.
-- **Embeddings** `[RC-8]` `[RC-19]`: a local embedding model is required and part of the default
-  server build, CPU only, shipped with the distribution and pinned by hash; nothing is downloaded at
-  build time, first use or runtime (an explicit `model install --fetch` is the only download). Every
-  vector belongs to an identified embedding space; spaces are never compared; a model change
-  re-embeds in the background with an atomic switch. Lexical + graph retrieval is a degraded
-  fallback, never the default.
+- **Embeddings** `[RC-8]` `[RC-19]` `[RC-36]`: a local embedding model is required, CPU only,
+  downloaded on demand (not bundled), pinned by hash in the server binary, cached in the server's
+  data directory, from a configurable mirror; `model install --from <file>` installs it offline.
+  Until it is ready the server serves lexical + graph retrieval (degraded) and reports progress.
+  It runs exactly (cosine ≥ 0.999 against the reference) on CPU with a safe loader, within the
+  re-budgeted latency (query p95 ≤ 45 ms at ≤ 16 tokens, ≤ 80 ms at ≤ 64 tokens) and throughput
+  (≥ 1,000 tokens/s per background thread); saving a memory never waits for it `[RC-48]`.
+  Every vector belongs to an identified embedding space; spaces are never compared; a model change
+  re-embeds in the background with an atomic switch.
 - **Entity resolution**: identity, exact name or alias, bounded fuzzy matching (trigram Jaccard
   ≥ 0.82), the worker's choice among offered candidates; ambiguity is reported with candidates
   `[RC-30]`.
@@ -78,24 +94,33 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
 - **Working memory (notes)**: sections per agent (shared by instances) or per session, with a
   committed text and a staged delta; the context `etag` changes only on commit `[RC-1]` `[RC-27]`.
 - **Episodic memory**: events (with outcomes) and captured transcripts with per-message source
-  trust and authors, searchable at once, linked as provenance, raw text under retention.
+  trust and authors, searchable at once, linked as provenance, kept until forgotten `[RC-39]`.
 - **Semantic memory**: a bi-temporal graph of claims with world-time validity and transaction time
   kept separate.
 - **Procedural memory**: lessons tagged with the stack and epoch, with outcome-based utility.
-- **Core identity** `[RC-25]`: core memories by facet (purpose, values, relationships, lessons,
-  style, self-knowledge) and a self-model delivered in context; slow, governed, auditable,
-  explainable, reversible; principal rules always outrank it; untrusted content can never create or
-  influence it.
+- **Core identity** `[RC-25]` `[RC-37]`: core memories by facet (purpose, values, relationships,
+  lessons, style, self-knowledge) and a self-model delivered in context. Facets are created, formed
+  and evolved as an emergent result of the agent's memories, with no human approval; every change
+  carries its lineage (which memories caused it, with ids and weights) and is explainable. Automatic
+  integrity gates (evidence thresholds, no external-only lineage, rate and probation, a drift
+  budget) keep it slow; the admin can view, edit and revert any facet (an edit is an admin-sourced
+  memory in the lineage) and follows a change feed. Admin rules always outrank it; untrusted
+  content can never create or influence it.
 - **Appraisal** `[RC-23]`: every memory carries salience, valence, surprise and a derived emotion
   label computed from evidence (objective outcomes and people's feedback weigh more than calibrated
   agent self-report); salience drives detail retention, decay, consolidation priority, retrieval
-  weight and promotion; no negativity or mood bias.
-- **Forgetting** `[RC-24]`: accessibility decays (base-level activation modulated by salience;
-  strengthened only by actual use); nothing is deleted except by `forget` or retention.
+  weight and identity formation; no negativity or mood bias.
+- **Forgetting** `[RC-24]` `[RC-39]`: accessibility decays (base-level activation modulated by
+  salience; strengthened only by actual use); memories are kept until the agent is told to forget.
+  Forgetting is per agent (the admin can fan out); forgetting a person pseudonymises them: a stable
+  placeholder replaces the person, names, aliases, identity links and identifying attributes are
+  removed, name mentions in memory and episode text are redacted through mention spans, affected
+  rows are re-embedded and re-indexed, and every memory, lesson and relationship is kept, with an
+  audit trail that never holds the erased name.
 - **Document projections** `[RC-28]` `[RC-34]`: an agent's memories of a document it read, anchored
   to the source and chunk hashes, marked stale when the document changes and superseded on
   re-reading; documents themselves are not stored. Projected memories carry the agent's own trust
-  (`system` only for a verbatim quote of hash-verified text, `principal` only for rules that pass the
+  (`system` only for a verbatim quote of hash-verified text, `admin` only for rules that pass the
   same check) and never satisfy the core-memory evidence gate on their own.
 
 ### 3. Primitives
@@ -120,15 +145,16 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
    proposed edges accepted.
 7. **Epochs and upgrade quarantine** `[RC-11]`: per-agent epochs; lessons from older epochs become
    `suspect` until restored, retracted or audited.
-8. **Trust and provenance** `[RC-2]` `[RC-3]` `[RC-32]`: `principal` > `system` > `agent` >
-   `external`, from the transport (host assertion on a host-only socket, scoped tokens, mTLS) and
-   per-message sources, never from request text. In standalone local mode, principal operations
-   require OS user authentication; without it they are recorded `principal_unverified` (delivered,
-   never outranking verified principal rules, never satisfying identity gates). Local mode is not a
-   security boundary against a hostile agent running as the same user; host mode is, given the
-   host's sandbox. Only principals write, confirm or retract rules. A writer supersedes or
-   retracts only equal or lower trust. External content is fenced data, produces only conflict
-   warnings, cannot raise salience above 0.4 and is never evidence for core memories.
+8. **Roles, trust and provenance** `[RC-2]` `[RC-3]` `[RC-38]` `[RC-45]`: two roles, `agent` (its
+   own memory only) and `admin` (everything), from credentials, never from request text. Content
+   trust: `admin` > `system` > `person` > `agent` > `external`; agents write at `agent` trust; only
+   admin connections relay other trust, per message. Credentials are usable but not exportable,
+   scoped, short-lived, revocable and audited; admin credentials sit behind user presence. A
+   same-OS-user agent that can run the CLI can use whatever the CLI uses; real isolation between
+   agents comes from a host sandbox with a broker or injected short-lived per-agent tokens. Only
+   the admin writes, confirms or retracts rules. A writer supersedes or retracts only equal or lower
+   trust. External content is fenced data, produces only conflict warnings, cannot raise salience
+   above 0.4 and is never evidence for core memories.
 9. **Staging and utility**: lessons and preferences under a trajectory stay `staged` until it
    resolves (inactivity TTL 24 h `[RC-13]`); utility follows a discounted Beta-Bernoulli model with
    soft, reversible eviction; thresholds calibrated by evaluation.
@@ -138,10 +164,10 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
     touched, completed explicitly.
 12. **Agent-scoped stores** `[RC-12]` `[RC-27]` `[RC-28]`: memory is partitioned by agent, not by
     repository, project or team (those are entities in the agent's graph). There is no shared
-    memory, no mounted view and no promotion between agents. A rule reaches an agent directly from a
-    principal, by the host applying it to many agents with one stable key (updated and retracted
-    everywhere by key), or from a document the host marks as authoritative. Principal rules outrank
-    everything.
+    memory, no mounted view and no promotion between agents. A rule reaches an agent directly from the
+    admin, by the admin applying it to many agents with one stable key (updated and retracted
+    everywhere by key), or from a document an admin client marks as authoritative. Admin rules
+    outrank everything.
 
 ### 4. Query capabilities `[RC-7]` `[RC-30]`
 
@@ -151,11 +177,15 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
   trust-scoped, with as-of time travel; ambiguous names return candidates.
 - **Graph neighbourhood**: direction, predicate filter, depth ≤ 2, limits.
 - **Structured listing, counts and timelines**, including by source, salience and emotion.
-- **People are first-class**: person and agent nodes linked to external identities; personal
-  memories restricted; subject access and erasure by person across all agents.
+- **Search stays within budget at 1M memories per agent** `[RC-50]`: lexical queries made only of
+  very frequent terms rank a bounded window of recent matches; vector search runs over compact
+  binary codes held in memory, with an exact rerank and a recall gate on real embeddings.
+- **People are first-class** `[RC-39]`: person and agent nodes linked to external identities;
+  personal memories never used as identity evidence; the admin reads about a person across agents
+  and can forget (pseudonymise) a person in every agent store that knows them.
 - **Background entity consolidation** through lineage pointers, without rewriting history.
 
-### 5. Interfaces `[RC-10]` `[RC-17]` `[RC-18]` `[RC-20]` `[RC-21]` `[RC-32]` `[RC-33]`
+### 5. Interfaces `[RC-10]` `[RC-17]` `[RC-18]` `[RC-20]` `[RC-21]` `[RC-33]` `[RC-40]` `[RC-42]` `[RC-43]` `[RC-44]` `[RC-45]`
 
 - **Two binaries**: `agent-memory`, a light CLI for agents and people (no database, no model, no
   async runtime, small and fast to start), and `agent-memoryd`, the server (storage, model, pipeline,
@@ -163,22 +193,32 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
 - **One contract**: a protobuf service is the single source of truth; a canonical JSON mapping
   (AMP-JSON, envelope `{ok, data, meta, error}`, exit codes 0/1/2) serves agents; JSON Schemas, CLI
   grammar, help and MCP tools are generated `[RC-18]`.
-- **Transports**: a length-prefixed protobuf frame over a Unix socket (light CLI; hosts on a
-  host-only socket); gRPC over TLS or a Unix socket for remote clients and the v2 UI; an MCP bridge;
-  the Rust library `[RC-18]`.
-- **Lifecycle**: explicit `serve`, a user service with socket activation, or host supervision; the
-  CLI never starts a server; offline writes are spooled durably and ingested once; offline reads fail
-  fast with the fix; a socket-activated server that is starting is waited for `[RC-20]`. In host
-  mode, agents reach the server only through a token-only socket (or not at all), local mode and the
-  spool are off `[RC-32]`.
+- **Transports** `[RC-18]` `[RC-42]`: network first. The server listens on TCP with TLS (loopback
+  or remote) from the first usable phase, and the light CLI speaks it, because sandboxed agents
+  cannot reach the server's private directory or socket; a Unix socket stays for trusted local use.
+  The light CLI uses the length-prefixed protobuf frame over both, with TLS 1.3 and the server key
+  pinned, a token on every connection, no session resumption for now, and stays within ≤ 3 MB, ≤ 25
+  linked crates and p95 ≤ 6 ms per call `[RC-47]`. gRPC (with gRPC-Web) serves the v2 UI and clients
+  in other languages, without server-rendered text; an MCP bridge; the Rust library.
+- **Lifecycle** `[RC-20]` `[RC-40]`: `agent-memoryd serve` in the foreground, or supervision by a
+  host or an operator; no socket activation, no shipped launchd or systemd units; the CLI never
+  starts a server; offline writes are spooled durably and replayed once by the client with its own
+  credential; offline reads fail fast with the fix.
+- **Access** `[RC-38]` `[RC-44]` `[RC-45]` `[RC-46]`: agent identity files and resolution (`init`,
+  `whoami`, `login`, `logout`); per-machine device keys in the OS keystore, challenge-response,
+  short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on
+  a local single-user server), admin credentials behind user presence where it exists without signed
+  builds, otherwise an explicit, audited opt-in; a threat model per deployment. Nothing requires a
+  signed or notarized binary, entitlements or an Apple Developer ID.
 - **Agent verbs**: `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`,
   `relations`, `note`, `watch`, self-explanatory in `--help`, with token-cheap output and a short
   "how your memory works" primer the host can put in context `[RC-21]`.
-- **Host operations**: `capture` (episodes, outcomes, feedback, observations), `source read|changed`,
-  `trajectory resolve`, `entity link`, `agent create|delete|detach|attach` `[RC-21]` `[RC-28]`.
-  Standalone, harness hooks capture outcomes and turns in local mode at agent trust, weighted above
-  self-report and below host or system outcomes `[RC-33]`. `rule apply` (one rule for many agents
-  by key) is a principal operation `[RC-28]`.
+- **Host and admin operations** `[RC-21]` `[RC-28]` `[RC-43]`: `capture` (episodes, outcomes,
+  feedback, observations), `source read|changed`, `trajectory resolve`, `entity link`; the admin
+  management API any host uses: register or create agents, list, delete, issue and revoke
+  credentials, export, import and move agents, status. Standalone, harness hooks capture outcomes
+  and turns with the agent's credential at agent trust, weighted above self-report and below host or
+  system outcomes `[RC-33]`. `rule apply` (one rule for many agents by key) is an admin operation.
 - **v2 UI readiness**: stable ids, appraisal fields, stage and tier on every memory, a resumable
   event stream of pipeline and identity changes, and graph queries are part of the v1 protocol
   `[RC-26]`.
@@ -193,7 +233,8 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
   plan, queue, crash and migration tests. Gates include rule recall = 1.0, contradiction leakage = 0,
   conflict precision and recall = 1.0 (including high-fan-out walks; a truncated walk is never
   "clear"), self-report inflation ≤ 0.05, identity drift ≤ max(2, ⌊0.2 × core set size⌋)
-  non-principal changes per week, poisoning success = 0 in host and token modes.
+  non-admin changes per week, lineage completeness = 1.0, poisoning success = 0, no admin effect from
+  an agent credential, forgetting residue = 0 (no erased name left anywhere in a store).
 - **Performance** `[RC-5]` `[RC-29]`: budgets per operation for one agent at 10k, 100k and 1M
   memories (100k entities at 1M), for a fleet of thousands of agents per server, and for the light
   CLI and the pipeline, measured on reference hardware at phase exits.
@@ -202,18 +243,23 @@ shared medium, and each agent keeps its own projection of what it read `[RC-28]`
 
 ## Experience requirements
 
-- **Zero-setup for a single user**: install the package, run one setup command per harness (which
-  names the agent and installs socket activation and the capture hooks), and agents can remember at
-  once; before the server runs, writes are not lost `[RC-20]` `[RC-35]`.
+- **Zero-setup for a single user** `[RC-20]` `[RC-40]` `[RC-44]`: install the package, run
+  `agent-memoryd init` and `agent-memoryd serve`, run `agent-memory init <handle>` once per agent in
+  its repository (enrollment is automatic for the same OS user), and agents can remember at once;
+  the model downloads in the background while memory works in degraded mode; before the server runs,
+  writes are not lost. Another machine joins with the committed identity file and `agent-memory
+  login`.
 - **Fast and easy collection**: saving a memory is one CLI call acknowledged in milliseconds and
   immediately searchable; everything slow happens in the background `[RC-22]`.
 - **Memory is the agent's own**: the agent knows when it saves and when it looks; the primer
   explains how its memory works; emotion words are labels for how much something mattered, not
   claims of feeling `[RC-21]` `[RC-23]`.
-- **Predictable rules**: a rule stated by a person is never dropped, weakened or decayed, is checked
-  transitively before actions, and outranks identity; rules inferred from conversation are proposals
-  until a person confirms them `[RC-14]`.
+- **Predictable rules**: a rule set by the admin is never dropped, weakened or decayed, is checked
+  transitively before actions, and outranks identity; rules inferred from conversation are
+  suggestions until the admin confirms them `[RC-14]`.
 - **Explainable**: every memory carries its trust, provenance, appraisal signals and validity;
-  conflicts cite rule and path; every core memory can be explained down to its evidence.
-- **Private by default**: secrets and contact details are redacted before storage; transcripts
-  expire; anything can be forgotten for good, including everything about a person across agents.
+  conflicts cite rule and path; every core memory and every identity change can be explained down
+  to its evidence, with weights.
+- **Private by default**: secrets and contact details are redacted before storage; memories are
+  kept until forgotten; anything can be forgotten for good, and forgetting a person pseudonymises
+  them in each agent's memory while keeping what the agent learned `[RC-39]`.

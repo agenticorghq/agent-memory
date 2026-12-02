@@ -1,0 +1,16 @@
+# probe interop — turso 0.9.0-pre.7 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## interop (file format)
+
+- Turso wrote 20k rows (not closed yet); wal size 1067112 B
+- after Turso close: wal size 1067112 B (checkpoint on close?)
+- sqlite3 CLI on Turso file: ok / 20000|990000 / 1095583053 / 1 / QUERY PLAN / `--SEARCH t USING INDEX t_p (a=?)
+- sqlite3 CLI on copy taken with an un-checkpointed Turso WAL: ok / 20000
+- rusqlite appends a row to the Turso file: count = 20001
+- Turso reopens after SQLite wrote: count = 20001, integrity_check = ok
+- sqlite3 CLI on a Turso file with an FTS index: Error: in prepare, malformed database schema (__turso_internal_fts_dir_m_fts_key) - near "USING": syntax error (11)
+- sqlite3 CLI schema of that file: Error: in prepare, malformed database schema (__turso_internal_fts_dir_m_fts_key) - near "USING": syntax error (11)
+- sqlite3 CLI with writable_schema=ON: Error: in prepare, malformed database schema (__turso_internal_fts_dir_m_fts_key) - near "USING": syntax error (11)
+- Turso opens a SQLite file with fts5 + vec0: error `Extension error: Virtual table module not found: fts5`
+- Turso reads a SQLite WITHOUT ROWID table: a|1|x;b|2|y
+- Turso updates it: UPDATE of WITHOUT ROWID tables is not supported

@@ -1,0 +1,14 @@
+// The generated envelopes of interfaces §2.2, written out for the three operations of the spike:
+// XRequest { RequestMeta meta = 1; XInput input = 2; }  XResponse { ResponseMeta meta = 1; Error error = 2; XOutput data = 3; }
+syntax = "proto3";
+package agentmemory.v1;
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/agent.proto";
+import "agentmemory/v1/host.proto";
+
+message HelloRequest { RequestMeta meta = 1; HelloInput input = 2; }
+message HelloResponse { ResponseMeta meta = 1; Error error = 2; HelloOutput data = 3; }
+message RememberRequest { RequestMeta meta = 1; RememberInput input = 2; }
+message RememberResponse { ResponseMeta meta = 1; Error error = 2; RememberOutput data = 3; }
+message RecallRequest { RequestMeta meta = 1; RecallInput input = 2; }
+message RecallResponse { ResponseMeta meta = 1; Error error = 2; RecallOutput data = 3; }

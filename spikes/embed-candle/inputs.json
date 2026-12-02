@@ -1,0 +1,502 @@
+[
+ {
+  "id": 0,
+  "cat": "short",
+  "text": ""
+ },
+ {
+  "id": 1,
+  "cat": "short",
+  "text": " "
+ },
+ {
+  "id": 2,
+  "cat": "short",
+  "text": "a"
+ },
+ {
+  "id": 3,
+  "cat": "short",
+  "text": "OK"
+ },
+ {
+  "id": 4,
+  "cat": "short",
+  "text": "?"
+ },
+ {
+  "id": 5,
+  "cat": "short",
+  "text": "42"
+ },
+ {
+  "id": 6,
+  "cat": "short",
+  "text": "😀🎉"
+ },
+ {
+  "id": 7,
+  "cat": "short",
+  "text": "hello"
+ },
+ {
+  "id": 8,
+  "cat": "short",
+  "text": "user prefers dark mode"
+ },
+ {
+  "id": 9,
+  "cat": "short",
+  "text": "TODO: fix flaky test"
+ },
+ {
+  "id": 10,
+  "cat": "en",
+  "text": "What is the tallest mountain in Japan?"
+ },
+ {
+  "id": 11,
+  "cat": "en",
+  "text": "The user said they are allergic to peanuts and prefer vegetarian restaurants."
+ },
+ {
+  "id": 12,
+  "cat": "en",
+  "text": "Deploy to production only after the integration tests pass on the staging cluster."
+ },
+ {
+  "id": 13,
+  "cat": "en",
+  "text": "Remember that the quarterly report is due on the first Monday of April."
+ },
+ {
+  "id": 14,
+  "cat": "en",
+  "text": "Alice moved from Berlin to Lisbon in 2023 and now works remotely for a fintech startup."
+ },
+ {
+  "id": 15,
+  "cat": "en",
+  "text": "The build failed because the linker could not find libssl; installing openssl-dev fixed it."
+ },
+ {
+  "id": 16,
+  "cat": "en",
+  "text": "How do I rotate the API keys without downtime?"
+ },
+ {
+  "id": 17,
+  "cat": "en",
+  "text": "Customer complained that invoices are rounded incorrectly when VAT is 7.5%."
+ },
+ {
+  "id": 18,
+  "cat": "en",
+  "text": "Meeting notes: agreed to deprecate the v1 endpoint by end of Q3, owners Bob and Priya."
+ },
+ {
+  "id": 19,
+  "cat": "en",
+  "text": "The cat sat on the mat, looked out of the window, and decided that the rain could wait."
+ },
+ {
+  "id": 20,
+  "cat": "en",
+  "text": "Use exponential backoff with jitter for retries; cap the delay at thirty seconds."
+ },
+ {
+  "id": 21,
+  "cat": "en",
+  "text": "Is there a vegetarian option on the menu?"
+ },
+ {
+  "id": 22,
+  "cat": "en",
+  "text": "The patient reported mild headaches after increasing the dose to 20 mg."
+ },
+ {
+  "id": 23,
+  "cat": "en",
+  "text": "Our SLA promises 99.95% availability measured monthly, excluding planned maintenance."
+ },
+ {
+  "id": 24,
+  "cat": "en",
+  "text": "I'd rather we didn't schedule anything on Fridays after 3pm."
+ },
+ {
+  "id": 25,
+  "cat": "de",
+  "text": "Wer hat das Lied Achy Breaky Heart geschrieben?"
+ },
+ {
+  "id": 26,
+  "cat": "de",
+  "text": "Berlin ist die Hauptstadt und ein Land der Bundesrepublik Deutschland."
+ },
+ {
+  "id": 27,
+  "cat": "fr",
+  "text": "Le rendez-vous chez le dentiste a été déplacé à jeudi prochain, 14 h 30."
+ },
+ {
+  "id": 28,
+  "cat": "fr",
+  "text": "Quelle est la meilleure façon de conserver le pain frais ?"
+ },
+ {
+  "id": 29,
+  "cat": "es",
+  "text": "El usuario prefiere recibir notificaciones por correo electrónico, no por SMS."
+ },
+ {
+  "id": 30,
+  "cat": "es",
+  "text": "¿Dónde está la estación de tren más cercana?"
+ },
+ {
+  "id": 31,
+  "cat": "it",
+  "text": "La riunione di domani è stata annullata a causa dello sciopero dei trasporti."
+ },
+ {
+  "id": 32,
+  "cat": "pt",
+  "text": "O relatório financeiro precisa ser revisado antes de sexta-feira."
+ },
+ {
+  "id": 33,
+  "cat": "nl",
+  "text": "De vergadering begint om negen uur in de grote zaal."
+ },
+ {
+  "id": 34,
+  "cat": "pl",
+  "text": "Proszę pamiętać o zabraniu paszportu na lotnisko."
+ },
+ {
+  "id": 35,
+  "cat": "cs",
+  "text": "Příliš žluťoučký kůň úpěl ďábelské ódy."
+ },
+ {
+  "id": 36,
+  "cat": "sv",
+  "text": "Användaren vill ha mörkt läge i alla applikationer."
+ },
+ {
+  "id": 37,
+  "cat": "fi",
+  "text": "Tämä on testilause suomeksi, jossa on pitkiä yhdyssanoja."
+ },
+ {
+  "id": 38,
+  "cat": "ru",
+  "text": "Пользователь попросил напомнить ему о встрече в понедельник утром."
+ },
+ {
+  "id": 39,
+  "cat": "uk",
+  "text": "Київ — столиця та найбільше місто України."
+ },
+ {
+  "id": 40,
+  "cat": "el",
+  "text": "Η Αθήνα είναι η πρωτεύουσα της Ελλάδας."
+ },
+ {
+  "id": 41,
+  "cat": "tr",
+  "text": "Toplantı yarın saat onda başlayacak, lütfen geç kalmayın."
+ },
+ {
+  "id": 42,
+  "cat": "ar",
+  "text": "يفضل المستخدم تلقي الإشعارات عبر البريد الإلكتروني."
+ },
+ {
+  "id": 43,
+  "cat": "he",
+  "text": "המשתמש ביקש לשנות את שפת הממשק לעברית."
+ },
+ {
+  "id": 44,
+  "cat": "fa",
+  "text": "جلسه فردا ساعت ده صبح برگزار می‌شود."
+ },
+ {
+  "id": 45,
+  "cat": "hi",
+  "text": "उपयोगकर्ता को सुबह की बैठक के बारे में याद दिलाएं।"
+ },
+ {
+  "id": 46,
+  "cat": "bn",
+  "text": "আগামীকাল সকালে মিটিং আছে।"
+ },
+ {
+  "id": 47,
+  "cat": "ja",
+  "text": "ドイツの首都はどこですか？"
+ },
+ {
+  "id": 48,
+  "cat": "ja",
+  "text": "富士山は、静岡県と山梨県にまたがる活火山で、標高3776.12 mで日本最高峰の独立峰である。"
+ },
+ {
+  "id": 49,
+  "cat": "zh",
+  "text": "用户喜欢在晚上阅读技术文档，并且偏好深色主题。"
+ },
+ {
+  "id": 50,
+  "cat": "zh",
+  "text": "北京是中华人民共和国的首都。"
+ },
+ {
+  "id": 51,
+  "cat": "ko",
+  "text": "사용자는 매주 월요일 아침에 회의 알림을 받기를 원합니다."
+ },
+ {
+  "id": 52,
+  "cat": "th",
+  "text": "ผู้ใช้ต้องการให้แจ้งเตือนทางอีเมล"
+ },
+ {
+  "id": 53,
+  "cat": "vi",
+  "text": "Người dùng muốn nhận thông báo qua email thay vì tin nhắn."
+ },
+ {
+  "id": 54,
+  "cat": "id",
+  "text": "Pengguna lebih suka menerima pemberitahuan melalui email."
+ },
+ {
+  "id": 55,
+  "cat": "sw",
+  "text": "Mkutano utaanza saa nne asubuhi kesho."
+ },
+ {
+  "id": 56,
+  "cat": "ka",
+  "text": "თბილისი საქართველოს დედაქალაქია."
+ },
+ {
+  "id": 57,
+  "cat": "km",
+  "text": "ភ្នំពេញជារាជធានីនៃប្រទេសកម្ពុជា។"
+ },
+ {
+  "id": 58,
+  "cat": "mixed",
+  "text": "The Japanese word 木漏れ日 (komorebi) means sunlight filtering through leaves."
+ },
+ {
+  "id": 59,
+  "cat": "mixed",
+  "text": "Le client a dit: 'please send the invoice in English', merci beaucoup!"
+ },
+ {
+  "id": 60,
+  "cat": "code",
+  "text": "fn main() { println!(\"Hello, world!\"); }"
+ },
+ {
+  "id": 61,
+  "cat": "code",
+  "text": "def fib(n):\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n"
+ },
+ {
+  "id": 62,
+  "cat": "code",
+  "text": "SELECT id, name FROM users WHERE created_at > now() - interval '7 days' ORDER BY name;"
+ },
+ {
+  "id": 63,
+  "cat": "code",
+  "text": "const sum = (xs) => xs.reduce((a, b) => a + b, 0);\nexport default sum;"
+ },
+ {
+  "id": 64,
+  "cat": "code",
+  "text": "git rebase --onto main feature~3 feature && git push --force-with-lease"
+ },
+ {
+  "id": 65,
+  "cat": "code",
+  "text": "#include <stdio.h>\nint main(void) { int x = 0; for (int i = 0; i < 10; i++) x += i; printf(\"%d\\n\", x); }"
+ },
+ {
+  "id": 66,
+  "cat": "code",
+  "text": "impl<T: Clone> Stack<T> {\n    pub fn push(&mut self, v: T) { self.items.push(v); }\n    pub fn pop(&mut self) -> Option<T> { self.items.pop() }\n}"
+ },
+ {
+  "id": 67,
+  "cat": "code",
+  "text": "{\"name\": \"agent-memory\", \"version\": \"0.1.0\", \"dependencies\": {\"candle\": \"0.11\"}}"
+ },
+ {
+  "id": 68,
+  "cat": "code",
+  "text": "kubectl -n prod rollout restart deployment/api && kubectl -n prod rollout status deployment/api"
+ },
+ {
+  "id": 69,
+  "cat": "code",
+  "text": "error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable"
+ },
+ {
+  "id": 70,
+  "cat": "code",
+  "text": "func handler(w http.ResponseWriter, r *http.Request) { fmt.Fprintf(w, \"ok\") }"
+ },
+ {
+  "id": 71,
+  "cat": "code",
+  "text": "<div class=\"card\"><h2>{{ title }}</h2><p>{{ body }}</p></div>"
+ },
+ {
+  "id": 72,
+  "cat": "para-en",
+  "text": "The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry."
+ },
+ {
+  "id": 73,
+  "cat": "para-de",
+  "text": "Die Kundin hat angerufen, weil ihre letzte Bestellung unvollständig geliefert wurde. Es fehlten zwei Artikel, die laut System bereits versandt waren. Wir haben eine Ersatzlieferung veranlasst und ihr einen Gutschein über zehn Euro angeboten. Sie bevorzugt Kontakt per E-Mail am Vormittag."
+ },
+ {
+  "id": 74,
+  "cat": "para-zh",
+  "text": "项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。"
+ },
+ {
+  "id": 75,
+  "cat": "para-code",
+  "text": "use std::collections::HashMap;\n\n/// Counts words in a text, case-insensitively.\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if !w.is_empty() {\n            *counts.entry(w).or_insert(0) += 1;\n        }\n    }\n    counts\n}\n"
+ },
+ {
+  "id": 76,
+  "cat": "para-es",
+  "text": "Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección."
+ },
+ {
+  "id": 77,
+  "cat": "long-en",
+  "text": "The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry."
+ },
+ {
+  "id": 78,
+  "cat": "long-en",
+  "text": "The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry."
+ },
+ {
+  "id": 79,
+  "cat": "long-de",
+  "text": "Die Kundin hat angerufen, weil ihre letzte Bestellung unvollständig geliefert wurde. Es fehlten zwei Artikel, die laut System bereits versandt waren. Wir haben eine Ersatzlieferung veranlasst und ihr einen Gutschein über zehn Euro angeboten. Sie bevorzugt Kontakt per E-Mail am Vormittag. Die Kundin hat angerufen, weil ihre letzte Bestellung unvollständig geliefert wurde. Es fehlten zwei Artikel, die laut System bereits versandt waren. Wir haben eine Ersatzlieferung veranlasst und ihr einen Gutschein über zehn Euro angeboten. Sie bevorzugt Kontakt per E-Mail am Vormittag. Die Kundin hat angerufen, weil ihre letzte Bestellung unvollständig geliefert wurde. Es fehlten zwei Artikel, die laut System bereits versandt waren. Wir haben eine Ersatzlieferung veranlasst und ihr einen Gutschein über zehn Euro angeboten. Sie bevorzugt Kontakt per E-Mail am Vormittag. Die Kundin hat angerufen, weil ihre letzte Bestellung unvollständig geliefert wurde. Es fehlten zwei Artikel, die laut System bereits versandt waren. Wir haben eine Ersatzlieferung veranlasst und ihr einen Gutschein über zehn Euro angeboten. Sie bevorzugt Kontakt per E-Mail am Vormittag."
+ },
+ {
+  "id": 80,
+  "cat": "long-zh",
+  "text": "项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。"
+ },
+ {
+  "id": 81,
+  "cat": "long-code",
+  "text": "use std::collections::HashMap;\n\n/// Counts words in a text, case-insensitively.\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if !w.is_empty() {\n            *counts.entry(w).or_insert(0) += 1;\n        }\n    }\n    counts\n}\n\nuse std::collections::HashMap;\n\n/// Counts words in a text, case-insensitively.\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if !w.is_empty() {\n            *counts.entry(w).or_insert(0) += 1;\n        }\n    }\n    counts\n}\n\nuse std::collections::HashMap;\n\n/// Counts words in a text, case-insensitively.\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if !w.is_empty() {\n            *counts.entry(w).or_insert(0) += 1;\n        }\n    }\n    counts\n}\n\nuse std::collections::HashMap;\n\n/// Counts words in a text, case-insensitively.\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if !w.is_empty() {\n            *counts.entry(w).or_insert(0) += 1;\n        }\n    }\n    counts\n}\n"
+ },
+ {
+  "id": 82,
+  "cat": "long-mixed",
+  "text": "The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. Die Kundin hat angerufen, weil ihre letzte Bestellung unvollständig geliefert wurde. Es fehlten zwei Artikel, die laut System bereits versandt waren. Wir haben eine Ersatzlieferung veranlasst und ihr einen Gutschein über zehn Euro angeboten. Sie bevorzugt Kontakt per E-Mail am Vormittag. 项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。 Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección. use std::collections::HashMap;\n\n/// Counts words in a text, case-insensitively.\npub fn word_counts(text: &str) -> HashMap<String, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        let w = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();\n        if !w.is_empty() {\n            *counts.entry(w).or_insert(0) += 1;\n        }\n    }\n    counts\n}\n"
+ },
+ {
+  "id": 83,
+  "cat": "long-es",
+  "text": "Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección. Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección. Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección. Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección. Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección. Durante la reunión del equipo se acordó migrar el servicio de autenticación a la nueva infraestructura antes de fin de mes. Carlos se encargará de las pruebas de carga y Lucía de la documentación. El presupuesto adicional para servidores fue aprobado por la dirección."
+ },
+ {
+  "id": 84,
+  "cat": "long-mixed",
+  "text": "项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。 The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. 项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。 The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. 项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。 The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry. 项目会议决定将发布日期推迟两周，以便完成安全审计和性能测试。负责人要求每个团队在周五之前提交风险评估，并在共享文档中更新进度。用户反馈显示，新界面的加载速度明显提升，但搜索功能仍需改进。 The incident started at 02:14 UTC when the primary database ran out of disk space. Writes failed for eleven minutes until the on-call engineer expanded the volume and restarted the replication. Root cause: a background job wrote verbose debug logs to the data partition. Follow-ups: move logs to a separate volume, alert at 80% disk usage, and add a runbook entry."
+ },
+ {
+  "id": 85,
+  "cat": "fill",
+  "text": "Prefers concise answers with code examples in Rust."
+ },
+ {
+  "id": 86,
+  "cat": "fill",
+  "text": "The staging database password was rotated on 2026-11-30."
+ },
+ {
+  "id": 87,
+  "cat": "fill",
+  "text": "Kubernetes pods were OOM-killed after the cache size was doubled."
+ },
+ {
+  "id": 88,
+  "cat": "fill",
+  "text": "Il preferisce le riunioni brevi, al massimo trenta minuti."
+ },
+ {
+  "id": 89,
+  "cat": "fill",
+  "text": "Der Server läuft auf Debian 13 mit 32 GB RAM."
+ },
+ {
+  "id": 90,
+  "cat": "fill",
+  "text": "Les tests d'intégration prennent environ douze minutes."
+ },
+ {
+  "id": 91,
+  "cat": "fill",
+  "text": "部署脚本需要 root 权限才能写入 /etc 目录。"
+ },
+ {
+  "id": 92,
+  "cat": "fill",
+  "text": "テストが失敗したのはタイムゾーンの設定が原因でした。"
+ },
+ {
+  "id": 93,
+  "cat": "fill",
+  "text": "Ошибка возникает только при включённом кэшировании."
+ },
+ {
+  "id": 94,
+  "cat": "fill",
+  "text": "The vector index is rebuilt nightly at 03:00 local time."
+ },
+ {
+  "id": 95,
+  "cat": "fill",
+  "text": "Bob is the owner of the billing service; escalate outages to him."
+ },
+ {
+  "id": 96,
+  "cat": "fill",
+  "text": "When summarising, keep the original numbers and units."
+ },
+ {
+  "id": 97,
+  "cat": "fill",
+  "text": "https://example.com/docs/api/v2/users?page=3&sort=desc#pagination"
+ },
+ {
+  "id": 98,
+  "cat": "fill",
+  "text": "user@example.com reported the bug via the support form."
+ },
+ {
+  "id": 99,
+  "cat": "fill",
+  "text": "Σ(x_i - μ)² / (n - 1) is the sample variance."
+ }
+]

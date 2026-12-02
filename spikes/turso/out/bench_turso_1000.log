@@ -1,0 +1,6 @@
+[load] 500 nodes + aliases (+ name index) in 0.0 s
+[load] 1000 memories in 0.1 s (7171 memories/s incl. FTS, 3 vector rows, mentions; memories 100 rows per INSERT); memory rows+lexical 0.1 s, vectors+mentions 0.0 s
+[load] 2000 edges in 0.0 s (77376/s)
+[fleet] 256 stores of 1000 memories (5992448 B each): open p50 1.779 ms, p95 3.159 ms, p99 3.326 ms (n=256); first H1+FTS+vector per store p50 2.860 ms, p95 4.040 ms, p99 4.254 ms (n=256)
+[fleet] RSS per open store: 2287 KiB after open, 4931 KiB after one H1 + FTS + vector query; fds per store 2.0
+[fleet] RSS after closing all: 292340 KiB (start 81660 KiB)

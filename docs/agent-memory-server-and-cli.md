@@ -1,60 +1,79 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
-This spec owns the two binaries, the transports and their framing, authentication, the server
-lifecycle, offline behaviour, the embedding model's packaging, and the process-level budgets. The
-operation contract and the full IDL are in [interfaces](agent-memory-interfaces.md).
+Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+This spec owns the two binaries, the listeners and transports and their framing, deployments, the
+server lifecycle, offline behaviour, the embedding model's download and runtime, and the
+process-level budgets. Roles, agent identity files and credentials are in
+[access](agent-memory-access.md); the operation contract and the full IDL in
+[interfaces](agent-memory-interfaces.md).
 
 ## 1. Decision
 
 | Topic | Decision |
 | --- | --- |
 | Binaries | **`agent-memory`**: the light CLI for agents and people (no database, no model, no async runtime). **`agent-memoryd`**: the server (storage, embedding model, background pipeline, admin commands). Mirrors Agentic Org's light `agent-os` and heavy `agentic-org` |
-| Local transport | **AMP frame over a Unix domain socket**: a 4-byte length-prefixed protobuf frame. The light CLI needs only blocking `std` I/O and `prost`; one connection per invocation, one round trip per call |
-| Host mode | Two sockets: a **host socket** in a directory agents cannot reach (host token required, callers asserted per request) and an optional **agent socket** that accepts session tokens only. Local mode and spool ingestion are off (§4.2) |
-| Remote and UI transport | **gRPC** (HTTP/2, `tonic`) over TCP with TLS (mTLS or bearer tokens), or over a Unix socket; gRPC-Web for the v2 UI. Same protobuf service, same handlers (P3b) |
+| Network first | The server listens on **TCP with TLS** (loopback by default, any address by configuration) from P1a, and the light CLI speaks it: agents in sandboxes cannot reach the server's private directory or Unix socket. The **Unix socket** stays for trusted local use (§4.1) |
+| Framing | The AMP frame: a 4-byte length prefix and a protobuf message, one round trip per CLI call, over either listener. The light CLI speaks it over the Unix socket and over **TCP + TLS 1.3 with `rustls` and `ring`** (blocking I/O, the server key pinned in the committed `agent-memory.json`, a token on every connection), in one binary. Decided by spike S-1 (§4.4) |
+| TLS resumption, 0-RTT | Not now: full TLS 1.3 handshakes only (§4.3, §4.4). A later option for read-only calls when remote agents see round trips of 5 ms or more |
+| Remote and UI transport | **gRPC** (HTTP/2, `tonic`) on the same TLS port through ALPN, and gRPC-Web, for the v2 UI and clients in other languages (P3b). Not for the light CLI. gRPC responses carry typed data only, no server-rendered text: those clients render it themselves |
 | Async runtime | None in the core or the light CLI. `tokio` exists only in the optional `agent-memory-grpc` edge crate |
-| Local principal operations | Require OS user authentication (Touch ID or password via LocalAuthentication on macOS, polkit on Linux, or a different-uid helper); without it they are recorded as `principal_unverified` (§5.2). Standalone local mode does not protect against a hostile agent running as the same user |
-| Lifecycle | Explicit `agent-memoryd serve`, or a user service with socket activation (launchd, systemd), or host supervision. The CLI never starts a server (REVIEW F-11 stands) |
-| Offline | Only a missing socket or a refused connection counts as offline: writes are spooled durably and ingested when the server returns; reads fail fast with the fix. Once connected, the CLI waits up to 2 s for the server's `HelloOk` (§7) |
-| Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0) on `candle`, CPU only, a hard dependency of the server package, pinned by hash (§9) |
+| Authentication | Two roles, `agent` and `admin`; per-machine device keys, challenge-response, short-lived access tokens, admin behind user presence ([access](agent-memory-access.md)) |
+| Lifecycle | `agent-memoryd serve` in the foreground, or supervised by a host or by the operator's own service manager. No socket activation, no launchd or systemd units shipped, no idle exit. The CLI never starts a server (REVIEW F-11 stands) |
+| Offline | A missing socket or a refused connection counts as offline: writes are spooled durably on the client and replayed by the light CLI with its own credentials; reads fail fast with the fix. Once connected, the CLI waits up to 2 s for `HelloOk` (§7) |
+| Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0) on `candle` with **our own ModernBERT port**, f32 compute, CPU only, **downloaded on demand** (safetensors, 220.2 MB) into the server's data directory, pinned by hash in the binary, from a configurable mirror; `model install --from <file>` for offline installs; loaded with a safe `pread` loader (no `unsafe`). Until it is ready the server serves lexical + graph retrieval (degraded) and reports progress. `ort` is the owner-selectable alternative (§9) |
 
 ## 2. Binaries
 
 | | `agent-memory` (light) | `agent-memoryd` (server) |
 | --- | --- | --- |
-| Who runs it | Agents (in a shell or through harness hooks), people at a terminal, scripts | A person (`serve`), a service manager, or a host supervisor (Agentic Org's office) |
-| Does | Parses the command line from generated tables, sends one call, prints the server-rendered output; writes the offline spool; prints `--help` and the primer from compiled-in text | Owns agent stores, writer lanes, the embedding model, the pipeline and sleep cycles; listens on sockets; authenticates local principals; runs admin commands (`export`, `import`, `backup`, `migrate`, `model`, `token`, `agent`, `maintain`), the extraction `worker`, the `mcp` bridge, `setup` and `service` |
-| Never contains | SQLite, the model runtime, `tokio`, `hyper`, `serde_json`, TLS | (no limit beyond the build features) |
-| Crates | `agent-memory-cli` (library) + `apps/agent-memory` (`main.rs` ≤ 50 lines) | `agent-memory-server` (+ `agent-memory-grpc` with feature `grpc`) + `apps/agent-memoryd` (`main.rs` ≤ 50 lines); `apps/agent-memory-auth` (macOS authentication helper) |
+| Who runs it | Agents (in a shell or through harness hooks), people at a terminal, scripts | A person (`serve`), a host supervisor (Agentic Org's office), an operator's service manager or container entrypoint |
+| Does | Resolves the agent (identity files), holds credentials in the OS keystore, parses the command line from generated tables, connects (Unix socket or TLS), sends one call, prints the server-rendered output; writes and replays the offline spool; prints `--help` and the primer from compiled-in text; `init`, `whoami`, `login`, `logout` | Owns agent stores, writer lanes, the embedding model (download, verification, loading), the pipeline and sleep cycles; listens; verifies credentials; runs admin commands (`init`, `export`, `import`, `backup`, `migrate`, `model`, `maintain`), the extraction `worker`, the `mcp` bridge and `setup --harness` |
+| Never contains | SQLite or another database, the model runtime, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL. TLS is `rustls` with the `ring` provider (TLS 1.3, no root store) | (no limit beyond the build features) |
+| Crates | `agent-memory-cli` (library) + `apps/agent-memory` (`main.rs` ≤ 50 lines) | `agent-memory-server` (+ `agent-memory-grpc` with feature `grpc`) + `apps/agent-memoryd` (`main.rs` ≤ 50 lines). No signed or notarized binary is needed (owner decision, OQ-5); the macOS helper `apps/agent-memory-auth` belongs to the later signed-builds milestone |
 | Budgets | §11 | §11 |
 
 `agent-memoryd <op>` can also run an operation directly against the stores (one-shot, embedded
 engine) for CI, tests, scripts and recovery. It takes `run/serve.lock` exclusively first: when a
 server holds the lock, the command is forwarded to that server instead, so each store always has
-exactly one writer.
+exactly one writer. One-shot operations run as admin and need the same presence as any admin
+operation ([access §6.5](agent-memory-access.md#65-admin-credentials)).
 
 ## 3. Process model
 
 ```
  agent-memoryd serve
- ├─ listeners: local socket (local mode) | host socket + agent socket (host mode) · gRPC edge (tokio, feature grpc)
- ├─ connection readers (one thread per connection, blocking) ──▶ dispatcher (core, sync)
+ ├─ listeners: Unix socket (trusted local) · TLS over TCP (AMP frame; gRPC through ALPN with feature grpc)
+ ├─ connection readers (one thread per connection, blocking) ──▶ auth (tokens, device proofs) ──▶ dispatcher (core, sync)
  ├─ read workers (pool, default = cores)        ── reads on reader connections (snapshot per request)
  ├─ writer pool (min(cores, 8)) running one lane per open agent store ── group commit
- ├─ pipeline workers: encode (embedding, low OS priority), appraise/link/consolidate
- ├─ sleep scheduler · decay sweeps · spool ingester (local mode only) · model loader · store manager (LRU)
+ ├─ embedding: 2 threads for query embeddings, 1 for background batches of 8-32 (separate rayon pools, low OS priority for batches)
+ ├─ pipeline workers: encode, appraise, link, consolidate
+ ├─ sleep scheduler · decay sweeps · model fetcher and loader · store manager (LRU)
  └─ extraction worker (optional, `--worker`): a client of the extraction ops
 ```
 
 The core (`agent-memory-core`) is synchronous: threads, bounded queues, no async runtime
-(AM-ADR-09, amended by AM-ADR-16). The gRPC edge runs a small `tokio` runtime (2 worker threads)
-and hands each call to the core's read pool or the agent's writer lane through a bounded channel,
-so the async world never holds a database handle.
+(AM-ADR-09, amended by AM-ADR-16). TLS on the AMP listener uses `rustls` with `ring` over blocking
+sockets, a thread per connection like the Unix-socket readers. The
+gRPC edge runs a small `tokio` runtime (2 worker threads) and hands each call to the core's read pool
+or the agent's writer lane through a bounded channel, so the async world never holds a database
+handle.
 
 ## 4. Transports
 
-### 4.1 AMP frame over a Unix socket (primary, local)
+### 4.1 Listeners
+
+| Listener | Default | For |
+| --- | --- | --- |
+| **TLS over TCP** (`tls://`) | `tls://127.0.0.1:7720`; any address by configuration (`listen`) | The AMP frame (ALPN `amp/1`) for agents in sandboxes, other machines and hosts that prefer TCP, and gRPC (ALPN `h2`) for the v2 UI and other-language clients. **A token is required on every connection, loopback included**, because TCP carries no peer uid. Required from P1a |
+| **Unix socket** | `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux), `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS); directory `0700`, socket `0600`; a host may place it in its private directory | Trusted local use: the CLI on the same machine as the same OS user, automatic enrollment in single-user mode, admin presence through polkit on Linux, a host's own connection |
+
+Both listeners carry the same frames and require the same credentials (an access token or a device
+proof, [access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)); the Unix socket
+additionally checks the peer uid (`SO_PEERCRED` / `getpeereid`) and refuses other users. There is no
+plaintext TCP listener, loopback included.
+
+### 4.2 AMP frame
 
 ```
 connection := preface frame*
@@ -62,151 +81,162 @@ preface    := "AMP" 0x01                     client → server, once (0x01 = fra
 frame      := length:u32 big-endian (1 .. 4 MiB)  ‖  Frame (protobuf, `length` bytes)
 ```
 
-The `Frame` message and its parts (`Hello`, `HelloOk`, `Call`, `Result`, `Event`, `Cancel`,
+The `Frame` message and its parts (`Hello`, `HelloOk`, `Auth`, `Call`, `Result`, `Event`, `Cancel`,
 `GoAway`) are defined in the full IDL ([interfaces §14.9](agent-memory-interfaces.md#149-frameproto)).
 
-- **One round trip per CLI call.** The light CLI writes the preface, `Hello` and `Call` in one
-  `write`, then reads `HelloOk` and `Result`. The server processes frames in order, so the call
-  does not wait for `HelloOk`.
+- **One round trip per CLI call.** The light CLI writes the preface, `Hello` (with its access token)
+  and `Call` in one write, then reads `HelloOk` and `Result`. The server processes frames in order,
+  so the call does not wait for `HelloOk`. On TLS, the request is written before the handshake ends,
+  so it leaves in the same write as the client `Finished`: TCP connect, handshake and call are three
+  round trips on a remote link, two after TCP connect (§4.3).
 - **The light CLI needs no JSON library.** It encodes the request with generated `prost` types (or
   forwards `--input-json` text in `Call.json_request` for the server to parse), asks for
   `render = TEXT` or `JSON`, and prints `Result.rendered` unchanged.
 - Multiplexing: calls carry ids; responses may arrive out of order (reads in parallel, writes in
   lane order). At most 64 calls in flight per connection; beyond that the server stops reading the
-  socket (back-pressure).
-- Streaming: `Subscribe` and `Export` answer with `Event` frames for the call id and end with a
+  connection (back-pressure).
+- Streaming: `Subscribe` and `AgentExport` answer with `Event` frames for the call id and end with a
   `Result`.
 - `Cancel` is best effort for reads; a committed write is never undone.
 - A malformed frame or a length over 4 MiB closes the connection; an undecodable `request` inside a
   valid frame answers `invalid_input` and the connection stays open.
-- Local-mode socket: default `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux) or
-  `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS); directory `0700`, socket `0600`.
 
-### 4.2 Host mode: host socket and agent socket
+### 4.3 TLS
 
-`agent-memoryd serve --host-mode --host-socket <private dir>/host.sock [--agent-socket <path>]`:
+- TLS 1.3 only. `rustls` with the `ring` crypto provider, blocking I/O, no certificate root store;
+  ALPN `amp/1` (and `h2` for gRPC with feature `grpc`). Not `aws-lc-rs`, rustls' default provider:
+  its CPU jitter-entropy seeding takes 22 to 30 ms in every new process (S-1), unusable for a per-call
+  CLI. Not OpenSSL: about 1.5 ms of initialisation in every process, plus a system-library
+  dependency or 5.55 MB statically (S-1).
+- The server's key pair is **ECDSA P-256** (accepted by browsers too, for gRPC-Web), with a
+  successor, created by `agent-memoryd init` in `<data root>/server/`; certificates are self-signed.
+  **Clients pin the public key**: the SHA-256 of its SubjectPublicKeyInfo (`server.tls_pins` in the
+  committed `agent-memory.json`, or `AGENT_MEMORY_SERVER_PIN` from a host), two pins during a
+  rotation. The pin replaces the CA and name checks only; the handshake signature is still verified
+  with the pinned key, so a man in the middle needs the server's private key. A key that matches no
+  pin is refused before any frame is sent. An operator who wants a CA-issued certificate for browsers
+  configures it in addition; the light CLI still pins.
+- `tls rotate` (admin) promotes the next key and creates a new successor; identity files carry both
+  pins, so rotation needs no file edits until the following rotation.
+- **A token on every connection**: the access token (or a device proof) travels in `Hello`, inside
+  TLS; there is no unauthenticated TLS call except `hello`, `schema` and enrollment.
+- **No session resumption and no 0-RTT** (decided by S-1, §4.4): full handshakes only, and the
+  server sends no session tickets (`send_tls13_tickets = 0`, about 20 µs and 400 bytes saved per
+  connection).
+- Channel binding: the TLS exporter value is the challenge of device proofs
+  ([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)).
 
-| Socket | Accepts | Where |
-| --- | --- | --- |
-| Host socket | The host only: peer uid check **and** the host token (`Hello.host_token`), read from `<private dir>/host.token` (`0600`), written by the server at start | A directory the host keeps out of every agent's reach (`0700`, outside every agent sandbox) |
-| Agent socket (optional) | Session tokens only (`Hello.session_token`, minted by the host with `session bind`); a connection without a valid token is closed after `Hello` | A path the host chooses to expose to agents |
+### 4.4 Light CLI transport: decided by spike S-1
 
-In host mode the server **disables local mode** (no caller is ever derived from the peer uid alone)
-and **does not ingest the spool**: the host owns buffering.
+Spike S-1 ([results](../spikes/cli-transport/RESULTS.md)) built the light CLI on each candidate and
+measured it. Numbers are from a shared 4-vCPU Firecracker VM whose process start-up alone takes
+1.25 to 1.36 ms (typically 0.3 to 0.5 ms on bare-metal Linux), so every latency drops by that
+difference on ordinary hardware; `recall`, a fresh process per call against a warm local stub,
+interleaved runs of 500:
 
-**Sandbox requirement.** Host mode is only as strong as the host's sandbox: agents must not be able
-to read the host token or connect to the host socket (a macOS sandbox profile, Linux namespaces or
-Landlock, or a different uid). Agentic Org runs managed agents in its sandbox with the office's
-private runtime directory denied; it does not expose an agent socket by default, because its agents
-use `agent-os memory` through the office. Without such a sandbox, host mode gives no more isolation
-than local mode.
+| Variant | Size (opt z) | Crates: all / linked | p50 | p95 | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| AMP frame, Unix socket | 0.36 MB | 13 / 5 | 1.64 ms | 2.13 ms | 2.0 MB |
+| **AMP frame, TCP + TLS 1.3, `rustls` + `ring`** | **1.18 MB** | **24 / 16** | **2.17 ms** | **2.83 ms** | **2.8 MB** |
+| gRPC, `tonic` over TLS | 1.72 MB | 70 / 58 | 2.51 ms | 3.28 ms | 3.3 MB |
+| AMP frame, OpenSSL 3.0, resumed, 0-RTT reads | 0.41 MB + 6 MB system libraries | 21 / 12 | 4.95 ms | 6.78 ms | 7.3 MB |
 
-### 4.3 gRPC (remote clients and the v2 UI, P3b)
+**Decision: the AMP frame, over both transports, in one binary.** gRPC is not used for the light
+CLI:
 
+1. It fails the dependency budget (70 crates, 58 linked) and brings `tokio`, `hyper`, `h2` and
+   `tower`.
+2. It saves no round trip: TCP, TLS and one exchange either way, with five separate writes in its
+   second flight.
+3. It returns no server-rendered output: gRPC responses carry typed data only, so a gRPC CLI would
+   need its own text and AMP-JSON renderer drifting from the server's.
+
+**No TLS resumption or 0-RTT now**, because:
+
+- `rustls` has no public way to persist a client session across processes (0.23.46 and
+  0.24.0-dev.3), so a once-per-call CLI always does a full handshake (0.55 ms of client time in a
+  fresh process; in one process resumption would save about 0.1 ms);
+- OpenSSL can resume across processes, but its about 1.5 ms per-process start-up makes it slower
+  than a full `rustls` handshake locally;
+- 0-RTT needs single-use server tickets (anti-replay, shared across servers in a fleet), answers as
+  0.5-RTT data, several tickets per handshake and a locked client ticket pool, and is safe only for
+  reads (writes are never sent early).
+
+**Later option**: 0-RTT for read-only calls when remote agents see round trips of 5 ms or more
+(with OpenSSL, 0-RTT reads beat a `rustls` full handshake once the RTT exceeds about 4 ms; over a
+10 ms link they measured 16.3 against 23.2 ms p50). It would need `rustls` client-ticket export
+(upstream) and a server ticket store of our own: `rustls`' built-in `ServerSessionMemoryCache` has an
+O(n) `take`. A saved ticket is a credential (`0600` files only).
+
+Other S-1 results the build follows: `opt-level = "z"` (z, s and 3 have the same latency; 3 makes
+the TLS binary 27 % bigger); `lexopt` for argument parsing, not `clap` (which adds 0.18 MB and 10
+linked crates).
+
+### 4.5 gRPC (remote clients and the v2 UI, P3b)
+
+- For the v2 UI and clients in other languages (generated stubs, standard tooling, gRPC-Web for
+  browsers); a long-lived connection pays the handshake once. Not for the light CLI (§4.4).
 - Service `agentmemory.v1.AgentMemory` ([interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1)),
-  every operation a unary method, `Subscribe` and `Export` server-streaming.
-- Listeners: `grpc+tls://<addr>:<port>` (rustls, TLS 1.3 only) and `grpc+unix://<path>` (peer uid
-  plus a token). No plaintext TCP listener exists, loopback included.
+  every operation a unary method, `Subscribe` and `AgentExport` server-streaming, on the TLS listener
+  through ALPN `h2`, with the same access tokens (`authorization: Bearer amt_…`).
+- **gRPC responses carry no server-rendered text.** `RequestMeta.render` is treated as `none`: the
+  response holds typed data only (`data.text` is empty, and there is no frame `Result.rendered`), and
+  gRPC clients render it themselves.
 - Business errors travel in the response envelope (`error`), exactly as on the frame transport;
   gRPC status codes are used only for transport and authentication failures (`UNAUTHENTICATED`,
   `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`, `DEADLINE_EXCEEDED`).
-- gRPC-Web (`tonic-web`) on the TLS listener for browsers, with an origin allow-list.
+- gRPC-Web (`tonic-web`) for browsers, with an origin allow-list.
 
-### 4.4 MCP bridge
+### 4.6 MCP bridge
 
 `agent-memoryd mcp` is an MCP stdio server for MCP-capable harnesses. It opens no store and loads
-no model: it is an AMP frame client of the running server, in local mode, using the agent id
-configured for that harness (§5.3). Tools: one per agent verb (`memory_remember`, `memory_recall`,
-`memory_about`, `memory_reflect`, `memory_forget`, `memory_check`); descriptions ≤ 300 characters
-each; tool definitions ≤ 1,500 tokens in total. The `context` block is resource `memory://context`.
+no model: it is an AMP client of the running server that resolves the agent and uses credentials
+exactly like the light CLI ([access §4](agent-memory-access.md#4-identity-resolution)). Tools: one per
+agent verb (`memory_remember`, `memory_recall`, `memory_about`, `memory_reflect`, `memory_forget`,
+`memory_check`); descriptions ≤ 300 characters each; tool definitions ≤ 1,500 tokens in total. The
+`context` block is resource `memory://context`.
 
-### 4.5 Rust library
+### 4.7 Rust library
 
-`agent_memory_core::Engine` is offered for Rust programs that accept the dependency footprint
-(SQLite, model runtime); it is what `agent-memoryd` composes. Hosts are not expected to link it.
+`agent_memory_core::Engine` is offered for Rust programs that accept the dependency footprint (the
+embedded database and the model runtime); it is what `agent-memoryd` composes. Hosts are not
+expected to link it.
 
-### 4.6 Why a frame and not gRPC for the light CLI
+## 5. Deployments and authentication
 
-| Criterion | AMP frame over UDS | gRPC client (`tonic`) over UDS |
-| --- | --- | --- |
-| Runtime | Blocking `std` I/O | `tokio` runtime + `hyper` + `h2` + `tower` |
-| Connection setup | Preface (4 bytes) pipelined with the call | HTTP/2 preface and SETTINGS exchange before the first call |
-| Dependency closure | `prost`, `bytes`, `libc`: ≤ 25 crates | ~100+ crates (to be measured) |
-| Binary size (stripped) | ≤ 3 MB budget | several MB more (to be measured) |
-| Same contract | Yes: same messages, same method names, same handlers | Yes |
+### 5.1 Deployments
 
-Spike **S-1** (P0) measures both clients on reference hardware (binary size, crate count, exec to
-exit p50/p95 for `hello` and `remember`). Decision rule: the light CLI uses the frame unless a
-gRPC client meets the same budgets (§11).
+There is no server "mode" that changes what a connection may do: every connection authenticates as
+`agent` or `admin` ([access §2](agent-memory-access.md#2-roles)). Deployments differ in where the
+server listens and how credentials are issued:
 
-## 5. Authentication and caller binding
-
-Trust comes from the transport, never from request text (AM-ADR-05).
-
-### 5.1 By connection
-
-| Connection | Authenticated by | Caller and agent | Trust |
+| Deployment | Listeners | Credentials | Supervised by |
 | --- | --- | --- | --- |
-| Local socket (local mode) | Peer uid equals the server's uid (`SO_PEERCRED` / `getpeereid`) | `local:<os user>`; the agent id configured for the harness (§5.3) | `agent`; principal operations need OS user authentication (§5.2) |
-| Host socket (host mode) | Peer uid + host token | `caller` asserted in each request (`RequestMeta.caller`), including the agent | As asserted; the engine still enforces the trust rules |
-| Agent socket (host mode) | Peer uid allowed + session token | The token's bound agent and principal | The token's trust (at most `agent` for agent sessions) |
-| gRPC TLS + mTLS | Client certificate | Principal mapped from the certificate's SAN by configuration | Mapped |
-| gRPC TLS + bearer | `authorization: Bearer amt_…` looked up by blake3 hash in `access_tokens` | The token's principal, agent binding and scopes | The token's trust |
-| MCP bridge | It is a local-mode client | Local mode | `agent` |
+| Standalone, single user (`auth.single_user = true`) | Unix socket and loopback TLS (`tls://`, token required) | Device keys enrolled automatically for the server's OS user over the Unix socket; admin behind polkit on Linux; on macOS (unsigned) the explicit `admin_presence = "none"` opt-in or a server under its own OS user | The person: `agent-memoryd serve` (or their own supervisor) |
+| Host-managed (Agentic Org and other hosts) | The Unix socket in the host's private directory (the host's own connection) and `tls://` on an address the host's agent sandboxes may reach (token required) | The host's service admin key in its private directory; per-agent tokens injected into sandboxes, or the host brokers | The host |
+| Shared or remote server | `tls://` on a network address (token required), and the Unix socket for the operator on that machine | Device-code enrollment approved by the admin | The operator (their own service manager or container) |
 
-### 5.2 Local principal authentication
+**Sandbox requirement for hosts.** A host-managed deployment isolates agents only as well as the
+host's sandbox: agents must not reach the host's private directory (the Unix socket and the service
+admin key) or the server's data root. A sandboxed agent needs only outbound TCP to one host and port
+(`AGENT_MEMORY_SERVER`) and its token in the environment. Agentic Org runs managed agents in its
+sandbox with those paths denied and allows the agent sandboxes to reach the TLS listener
+([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)).
 
-A same-user agent can fake a terminal (`script`, `expect`, a Python `pty`), so a terminal prompt
-proves nothing. In local mode, **principal operations** (`rule add|retract|confirm|apply`,
-`identity add|approve|reject|revert` for the `value` and `purpose` facets, `forget --agent-wide` and
-`--person`, `entity merge` of people, `epoch bump`, and any `--agent` override) are authenticated by
-the operating system before they run:
+### 5.2 Authentication by connection
 
-| Platform | Mechanism |
-| --- | --- |
-| macOS | `agent-memory-auth`, a small helper shipped with the server, calls LocalAuthentication (`deviceOwnerAuthentication`: Touch ID or the login password in a system dialog that names the operation) |
-| Linux | polkit: `pkcheck --action-id dev.agent-memory.principal --process <client pid> --allow-user-interaction`, with the action set to `auth_self` (the user's password through the session's polkit agent) |
-| Either | A configured helper that runs under a different uid and authenticates the person itself |
+| Connection | Authenticated by | Role and agent |
+| --- | --- | --- |
+| `tls://` or Unix socket with an agent access token | Token hash lookup (plus the peer uid on the Unix socket); on `tls://` the token is required on every connection | `agent`, the token's agent only |
+| TLS or Unix socket with a device proof | Signature over the TLS exporter (TLS) or a server nonce (Unix socket) by an enrolled device key; issues an access token | `agent`, the device's agent |
+| Admin token | Issued after user presence (polkit), for a service admin key, or for an opted-in unprotected admin key (audited) | `admin` |
+| Unenrolled caller | Nothing: only `hello`, `schema`, `enroll start` and `enroll poll` are allowed | None |
+| gRPC (P3b) | `authorization: Bearer amt_…` | As the token |
+| MCP bridge | It is a light-CLI-like client | As its credential |
 
-The server runs the check (the light CLI only waits, up to 60 s). When no mechanism is available
-(headless machines, containers), the operation is recorded as **`principal_unverified`**:
-
-- unverified rules are delivered to agents as rules and labelled `unverified`; they never outrank a
-  verified principal rule (a contradiction is resolved in favour of the verified one);
-- unverified approvals and `identity add` never satisfy an identity gate (candidates stay
-  candidates);
-- `explain` and audits flag every unverified item;
-- an `--agent` override is refused (`forbidden`).
-
-Plainly: **standalone local mode does not protect against a hostile agent running as the same OS
-user.** Such an agent can read the store files, edit the configuration and environment, or stop the
-server. Local trust labels and OS authentication protect against accidents and against
-content-borne injection; isolation between agents and against hostile agents needs host mode with a
-sandbox (§4.2).
-
-### 5.3 Agent identity in local mode
-
-There is no shared default agent id (two harnesses must never share a store by accident). The light
-CLI and the MCP bridge use only the **configured** agent id, from, in order:
-
-1. `AGENT_MEMORY_AGENT` set in the harness's own configuration (for example the `env` block of
-   Claude Code settings or the Codex configuration);
-2. a harness mapping in `config.toml` (`[client.harness]`: an environment marker of the harness →
-   an agent id), written by `agent-memoryd setup --harness <name> --agent <id>`;
-3. otherwise the call fails closed (`invalid_input`, field `agent`) with the fix:
-   `agent-memoryd setup --harness <name> --agent local:<name>` or `export AGENT_MEMORY_AGENT=local:<name>`.
-
-`--agent <id>` on the command line is an override for people and requires principal authentication
-(§5.2). This prevents accidental cross-agent use; it is not a barrier against a hostile same-user
-process (§5.2).
-
-### 5.4 Session tokens
-
-`session bind` (host only, P3b) binds an agent id, a principal, a trust and a time to live (≤ 24 h)
-and returns `amst_<base64url 32 bytes>`; the host can inject `AGENT_MEMORY_TOKEN` and
-`AGENT_MEMORY_SOCKET` (the agent socket) into an agent's environment so the agent can use the light
-CLI directly. Tokens are stored hashed, revocable, and never logged. A caller that names an agent
-it is not bound to gets `not_found`, indistinguishable from a missing agent.
+Trust of written content follows from the role: agents write at `agent` trust; admin connections may
+assert `system`, `person` or `admin` for content they relay
+([access §2.2](agent-memory-access.md#22-roles-and-trust-are-different-things)).
 
 ## 6. Server lifecycle
 
@@ -214,49 +244,38 @@ it is not bound to gets `not_found`, indistinguishable from a missing agent.
 
 | Mode | Started by | Stops | Use |
 | --- | --- | --- | --- |
-| Foreground | `agent-memoryd serve` | SIGTERM, Ctrl-C | Development, containers (`serve` as the entrypoint) |
-| User service with socket activation | launchd (macOS) or systemd `--user` (Linux) on the first connection to the socket | Idle exit after it drained (§6.3); the service manager restarts it on the next connection | Standalone single user: zero setup after `service install` |
-| Host-supervised | The host spawns `agent-memoryd serve --host-mode --host-socket <private dir>/host.sock` and restarts it with backoff | The host | Agentic Org office ([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)) |
+| Foreground | `agent-memoryd serve` | SIGTERM, Ctrl-C | Standalone users, development, containers (`serve` as the entrypoint) |
+| Host-supervised | The host spawns `agent-memoryd serve --data-root <dir> --listen unix:<private dir>/agent-memoryd.sock --listen tls://<addr>:<port>` and restarts it with backoff | The host | Agentic Org's office ([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)) |
+| Operator-supervised | The operator's own service manager (a systemd system unit, a container platform) running `serve` | The supervisor | Shared or remote servers |
 
-`agent-memoryd service install` writes, without root:
-
-- macOS: `~/Library/LaunchAgents/dev.agent-memory.agent-memoryd.plist` with a `Sockets` entry
-  (`SockPathName` = the default socket, `SockPathMode` 0600), `ProcessType = Background`; the server
-  takes the listening socket with `launch_activate_socket("Listeners")` (in `agent-memory-platform`).
-- Linux: `~/.config/systemd/user/agent-memoryd.socket` (`ListenStream=%t/agent-memory/agent-memoryd.sock`,
-  `SocketMode=0600`, `DirectoryMode=0700`) and `agent-memoryd.service` (`ExecStart=agent-memoryd serve
-  --listen systemd`, `Restart=on-failure`, `Nice=5`); the server reads `LISTEN_FDS`/`LISTEN_PID`.
-- It prints what it wrote; `service uninstall` and `service status` complete the set.
-
-Without a service manager (containers, minimal VMs): foreground `serve` or a host supervisor.
-
-**No auto-spawn.** The light CLI never starts the server, in the background or otherwise (REVIEW
-F-11: detached processes escape supervision, race each other and inherit the wrong environment).
-Socket activation gives the same convenience with the operating system as the supervisor.
+agent-memory ships no launchd or systemd units and does not use socket activation. **No
+auto-spawn**: the light CLI never starts the server, in the background or otherwise (REVIEW F-11:
+detached processes escape supervision, race each other and inherit the wrong environment).
 
 ### 6.2 Start, readiness, single instance
 
-1. Take `run/serve.lock` (`flock`); if held, exit 1 with `already serving at <socket>`.
-2. Open and migrate `registry.db`; bind listeners; answer `hello` at once (target ≤ 150 ms from
+1. Take `run/serve.lock` (`flock`); if held, exit 1 with `already serving at <listeners>`.
+2. First run only: `agent-memoryd serve` refuses to start on an uninitialized data root and prints
+   `agent-memoryd init` (which creates the data root, the server id, the TLS keys and the first
+   admin credential, [access §6.5](agent-memory-access.md#65-admin-credentials)).
+3. Open and migrate `registry.db`; bind listeners; answer `hello` at once (target ≤ 150 ms from
    exec). Agent stores open lazily on first use and migrate then (storage §13).
-3. Verify and load the embedding model in a background thread; until loaded, recall degrades to
-   lexical + graph after waiting at most `vector_wait_ms` (default 1,000) and reports
-   `meta.degraded: ["vector_loading"]`.
-4. In local mode, ingest the offline spool (§7); resume leased pipeline jobs whose leases expired.
+4. Model: if the configured model is in the cache, verify and load it in a background thread;
+   otherwise start the download (§9.3). Until it is loaded, recall degrades to lexical + graph after
+   waiting at most `vector_wait_ms` (default 1,000) and reports `meta.degraded: ["vector_loading"]`
+   or `["vector_downloading"]`; `status` shows progress.
+5. Resume leased pipeline jobs whose leases expired.
 
 ### 6.3 Idle behaviour and shutdown
 
-- **Model unload**: after 15 minutes without embedding work the weights are unmapped; the next
+- **Model unload**: after 15 minutes without embedding work the encoder weights are freed; the next
   embedding reloads them (target ≤ 1 s).
-- **Idle exit** (socket-activated mode only): after 30 minutes with no connection, no queued
-  writes, an empty pipeline and no sleep work due in the next 10 minutes, the server runs one last
-  time-boxed sleep slice, checkpoints and exits 0. The next connection waits for the restart (§7).
-  Foreground and host-supervised servers do not idle-exit.
+- The server never exits by itself when idle.
 - **Graceful shutdown** (SIGTERM): send `GoAway`, stop accepting, finish in-flight calls (writes
-  first) within 5 s, release job leases, `wal_checkpoint(TRUNCATE)` every open store, exit. A second
-  SIGTERM exits at once; committed transactions are durable.
-- **Crash**: the service manager or host restarts the server; acknowledged writes are durable;
-  leased jobs are reclaimed when their leases expire; spooled writes are ingested (local mode).
+  first) within 5 s, release job leases, checkpoint every open store, exit. A second SIGTERM exits at
+  once; committed transactions are durable.
+- **Crash**: the supervisor (the person, host or operator) restarts the server; acknowledged writes
+  are durable; leased jobs are reclaimed when their leases expire; clients replay their spools.
 
 ### 6.4 Versions and upgrades
 
@@ -264,22 +283,23 @@ Socket activation gives the same convenience with the operating system as the su
   months after a new one ships. A light CLI that calls an operation the server does not know gets
   `unsupported` with an upgrade hint.
 - A server upgrade migrates the registry at start and each agent store lazily (storage §13). A new
-  default embedding model re-embeds lazily (§9.4).
+  default embedding model is downloaded and re-embeds lazily (§9.4).
 
 ## 7. Offline behaviour
 
 | Situation | Behaviour |
 | --- | --- |
-| Socket missing, or connection refused | Offline at once (no wait) |
-| Connected (including a socket-activated server that is starting) | The CLI waits up to **2 s** for `HelloOk`, then for the `Result` within the call's deadline. Socket activation starts the server within ~150 ms, so the first call after an idle exit succeeds |
+| Socket missing, connection refused, or TCP connect fails at once | Offline at once (no wait) |
+| Connected | The CLI waits up to **2 s** for the TLS handshake and `HelloOk`, then for the `Result` within the call's deadline |
 | Connected but no `HelloOk` within 2 s | Offline. The call frame may already have been sent: a spooled write carries the same idempotency key, so the server applies it at most once |
+| TLS pin mismatch or `wrong_server` | Not offline: refused, exit 1, nothing spooled |
 
 Offline handling:
 
 | Operation | Behaviour |
 | --- | --- |
 | `remember`, `reflect` (lesson or feedback), `forget` (own refs) | **Spooled**: written durably to the spool and answered `ok spooled sp-<ulid>`, `meta.status = "spooled"`, `meta.warnings = ["server_offline"]`, exit 0 |
-| Reads (`recall`, `about`, `relations`, `context`, `check`, `list`, `get`) | `unavailable`, exit 1, hint: `start it: agent-memoryd serve  (or once: agent-memoryd service install)` |
+| Reads (`recall`, `about`, `relations`, `context`, `check`, `list`, `get`) | `unavailable`, exit 1, hint: `start it: agent-memoryd serve` (or the host's or operator's restart) |
 | Everything else | `unavailable`, exit 1, same hint |
 
 Spool:
@@ -287,56 +307,67 @@ Spool:
 - Location: `<state dir>/agent-memory/spool/{tmp,new,rejected}/` (`$XDG_STATE_HOME` or
   `~/Library/Application Support/agent-memory/spool`), directories `0700`, files `0600`.
 - Record: `<ulid>.amp` holding a `SpooledCall` protobuf (spool format version, created time, client
-  version, the configured agent id and session, the working directory's git root for the workspace
-  seed, the method, the encoded request, and the ulid as idempotency key). Written to `tmp/`,
-  fsynced, renamed into `new/`, directory fsynced (maildir discipline, as in Agentic Org's
-  `agent-os` spool). Spool ids use the prefix `sp-`, distinct from source refs (`s-`).
+  version, server id, agent id and session, the working directory's git root for the workspace seed,
+  the method, the encoded request, and the ulid as idempotency key). Written to `tmp/`, fsynced,
+  renamed into `new/`, directory fsynced (maildir discipline, as in Agentic Org's `agent-os` spool).
+  Spool ids use the prefix `sp-`, distinct from source refs (`s-`).
 - Limits: each record ≤ 256 KiB; ≤ 1,000 records and ≤ 64 MiB in total. When full, writes answer
   `unavailable` ("memory server offline and spool full").
-- Ingestion (local mode only): at server start and every 10 s, the server takes each `new/` file
-  (regular file, not a symlink, owned by the server's uid, mode `0600`, opened with `O_NOFOLLOW`),
-  runs it as a local-mode call with the recorded agent (trust `agent`), records the outcome under
-  its idempotency key, and deletes it after commit. Invalid records move to `rejected/` with a reason
-  and are deleted after 7 days. A record is applied at most once.
-- Host mode never ingests the spool.
+- **Replay by the client**: the spool holds no credential. After each successful call, the light CLI
+  replays up to 20 records (or 50 ms of work) for the same server and agent, with its own credential
+  and each record's idempotency key, oldest first; `agent-memory spool flush` replays the rest and
+  `agent-memory spool list` shows them. Records the server refuses move to `rejected/` with the
+  reason and are deleted after 7 days. A record is applied at most once. The server never reads
+  client spool files.
 
 ## 8. Zero-setup story (standalone)
 
-1. Install the release package (both binaries and the model data, which the package requires):
-   Homebrew, a `.deb`/`.rpm`, or a tarball.
-2. Once per harness: `agent-memoryd setup --harness claude-code --agent local:claude-code` (and the
-   same for Codex or others). It creates the store, installs the user service with socket
-   activation, writes the harness mapping, optionally installs the capture hooks
-   ([interfaces §8.12](agent-memory-interfaces.md#812-capture)), and prints the primer and the line
-   to add to the agent's instructions. Homebrew users can use `brew services start` for the service.
-3. Agents run `agent-memory remember "..."`: the first connection starts the server through socket
-   activation; the agent's store is created on first write.
+1. Install the release package (both binaries; no model data): Homebrew, a `.deb`/`.rpm`, or a
+   tarball.
+2. Once per machine: `agent-memoryd init` (creates the data root, the server id and TLS keys, and the
+   owner's admin credential, confirmed through polkit on Linux; on macOS, where unsigned builds
+   have no presence check, it explains the risk and asks the person to type the
+   `admin_presence = "none"` opt-in or to run the server under its own OS user; proposes
+   `single_user = true`),
+   then `agent-memoryd serve` (the person runs it, or adds it to their own login items or
+   supervisor). The model downloads in the background on first start; memory works at once in
+   degraded mode and reaches full quality when the download completes.
+3. Once per agent, in its repository: `agent-memory init <handle>` creates the agent, writes
+   `.agents/agent-memory/<handle>/agent-memory.json` (commit it), enrolls this machine automatically,
+   and prints the line to add to the agent's instructions. Optionally `agent-memoryd setup --harness
+   claude-code|codex` installs the capture hooks ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
+4. Agents run `agent-memory remember "..."`; with several agents in the repository they pass
+   `--agent <handle>` or their harness sets `AGENT_MEMORY_AGENT`.
+5. On another machine or instance: clone the repository (the identity file comes with it) and run
+   `agent-memory login`; on a remote server the admin approves the device code. Same agent, same
+   memory.
 
-Before step 2, calls fail closed with the exact setup command (no agent id) or spool (server not
-running); nothing is lost.
+Before step 3, calls fail closed with the exact command; when the server is not running, writes are
+spooled; nothing is lost.
 
 ## 9. Embedding model
 
-A local embedding model is required and part of the default server build (owner decision, REVIEW
-Q5). Lexical + graph retrieval remains only as a degraded fallback for a broken install or while
-the model loads, never as a shipped configuration.
+A local embedding model is required (owner decision, REVIEW Q5). It is **not bundled**: the server
+downloads it on demand, pinned by hash (owner decision, round 4). Lexical + graph retrieval is the
+degraded mode while the model downloads or loads, or when it cannot be fetched; never a shipped
+configuration.
 
 ### 9.1 Choice
 
 | Candidate | Licence | Params / dims | Languages | Reported MTEB multilingual retrieval | Decision |
 | --- | --- | --- | --- | --- | --- |
 | **`ibm-granite/granite-embedding-97m-multilingual-r2`** (2026) | Apache-2.0 | 97M / 384, CLS pooling, ModernBERT, 180k-token multilingual vocabulary, context up to 32k (we truncate at 512) | Pretrained on 200+ languages; retrieval tuned for 52 languages and code | 60.3 (vendor-reported) | **Default** |
-| `intfloat/multilingual-e5-small` | MIT | 118M / 384, XLM-R, needs `query:`/`passage:` prefixes, 512 tokens | ~100 | 50.9 (as reported by IBM) | First fallback (spike S-2) |
-| `ibm-granite/granite-embedding-311m-multilingual-r2` | Apache-2.0 | 311M / 768 (Matryoshka to 384) | as above | 65.2 (vendor-reported) | Optional "quality" model, not default (3× compute) |
-| `google/embeddinggemma-300m` | Gemma Terms of Use (use restrictions incorporated by reference) | 308M / 768 | 100+ | 62.5 (vendor-reported) | Not bundled: licence is not OSI-approved and binds downstream use |
+| `intfloat/multilingual-e5-small` | MIT | 118M / 384, XLM-R, needs `query:`/`passage:` prefixes, 512 tokens | ~100 | 50.9 (as reported by IBM) | Not a fallback: about 25 % less compute per token (S-2), for lower quality |
+| `ibm-granite/granite-embedding-311m-multilingual-r2` | Apache-2.0 | 311M / 768 (Matryoshka to 384) | as above | 65.2 (vendor-reported) | Optional "quality" model, not default (3× compute; uses GeGLU, which our port must honour from its config) |
+| `google/embeddinggemma-300m` | Gemma Terms of Use (use restrictions incorporated by reference) | 308M / 768 | 100+ | 62.5 (vendor-reported) | Not offered: licence is not OSI-approved and binds downstream use |
 | `ibm-granite/granite-embedding-small-english-r2` | Apache-2.0 | 47M / 384 | English | n/a | Option for English-only installs |
 | `BAAI/bge-small-en-v1.5` (earlier default) | MIT | 33M / 384 | English | n/a | Superseded: English only |
 
 Why the default: permissive licence compatible with this repository's Apache-2.0; multilingual
 (people's messages and documents are not all English) and code-aware; 384 dimensions keep vectors
 small (1.5 KB f32, 48 B binary); small enough for CPU (97M parameters, most of them in the token
-embedding table, which is looked up, not multiplied). The quality numbers are the vendor's; our own
-retrieval suite (S3) decides.
+embedding table, which is looked up, not multiplied: 56.6 MFLOP per token in the encoder, S-2). The
+quality numbers are the vendor's; our own retrieval suite (S3) decides.
 
 Sources for the figures above (checked 2026-12-02): the model card of
 [granite-embedding-97m-multilingual-r2](https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2)
@@ -346,60 +377,125 @@ the [EmbeddingGemma model card](https://huggingface.co/google/embeddinggemma-300
 Use); the multilingual E5 technical report (arXiv:2402.05672). Vendor scores are not reproduced by
 us until S3 runs.
 
-### 9.2 Runtime
+### 9.2 Runtime (decided by spike S-2)
 
-- **`candle`** (pure Rust; `candle-transformers` includes ModernBERT and XLM-R): no build-time or
-  runtime downloads, CPU SIMD through `gemm`, optional Accelerate on macOS.
-- Tokenizer: the `tokenizers` crate with default features off (no HTTP, no `onig`; `fancy-regex`
-  for pre-tokenization). This is the one documented exception to the "no `regex`" rule, confined to
-  `agent-memory-embed` ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
-- Weights are memory-mapped from safetensors, which needs `unsafe` at the call site: a documented
-  `unsafe` exception, confined to one module of `agent-memory-embed`. It maps only the verified
-  copies in the model cache (files `0400` in a `0500` directory, hash checked before mapping), so
-  the mapped file never changes underneath. The token embedding table stays f16 and is touched row
-  by row; encoder layers run in f32. Inputs are truncated at 512 tokens (gists are ≤ 2,000 bytes;
-  details are not embedded in v1).
-- Embedding threads run at low OS priority; foreground query embeddings preempt background batches
-  (batches of ≤ 32).
-- Rejected as default: ONNX Runtime (`ort`): a native library that must be vendored or built, and
-  whose default build downloads binaries (REVIEW F-20). `tract` (pure Rust ONNX) is the fallback
-  runtime if `candle`'s ModernBERT path fails spike S-2.
+Spike S-2 ([results](../spikes/embed-candle/RESULTS.md)) ran the model on `candle`, `ort` and `tract`
+against a `sentence-transformers` f32 reference on 100 fixture texts in 29 languages and code. Its
+machine was a shared 4-vCPU Granite Rapids VM (AVX-512 and AMX, but `candle` ran its AVX2/FMA
+kernels, as on an AVX2 laptop; `ort` and `tract` used AVX-512), not the reference laptop.
 
-Spike **S-2** (P0) gates the choice: embeddings match committed reference vectors (cosine ≥ 0.999 on
-100 fixture sentences, produced once offline with the reference implementation); query embedding
-p50 ≤ 15 ms and p95 ≤ 40 ms for ≤ 64 tokens with 4 threads; background throughput ≥ 50 memories/s
-on one thread; loaded RSS ≤ 350 MB. Fallback order if a gate fails: `multilingual-e5-small` on
-`candle`; the same granite model through `tract` with int8 weights; the English-only small model for
-English-only installs. The result is recorded in REVIEW.
+- **`candle` 0.11.1, f32 compute, with our own ModernBERT port** (about 300 lines in
+  `agent-memory-embed`). Not `candle-transformers`: its ModernBERT hard-codes GeGLU, while this model
+  uses SiLU (`hidden_activation = "silu"`), which gives cosine 0.714 against the reference. Our port
+  reaches min cosine 1.000000 (max 1−cos 1.2e-7), also at 2,048 tokens. The server does not depend
+  on `candle-transformers`. The port must honour, from the model's config: SiLU, global attention
+  every 3 layers with a ±64-token sliding window on the others, rope theta 150,000 (global) and
+  160,000 (local), no biases, no attention norm in layer 0. The committed reference-vector test
+  guards it on every `candle` upgrade (pinned exactly).
+- **Not quantized, not f16 or bf16**: f16 is exact enough but 2 to 2.5× slower on x86 `candle`; bf16
+  is slower and fails at long inputs (0.992); Q8_0 passes by a thin margin and is slower. `candle`'s
+  `QTensor::quantize` ignores a tensor's layout offset, so quantizing a narrowed view silently
+  quantizes the wrong rows (cosine 0.11): we never quantize views (and do not quantize at all).
+- **Loader: a safe `pread` loader, not `mmap`.** It parses the safetensors header, reads the 73
+  encoder tensors (57 MB bf16, 113 MB as f32) with `read_exact_at`, and reads token-embedding rows
+  on demand (768 bytes per token): the 138 MB token table stays on disk (in the page cache) and never
+  enters RSS. No `unsafe` (the planned `mmap` exception is removed); a file changed under the reader
+  gives wrong numbers, not undefined behaviour, and the files are hash-checked and read-only anyway.
+  The weights are bf16 in the file; the encoder computes in f32. `malloc_trim(0)` after loading the
+  tokenizer and the model (the 25 MB `tokenizer.json` leaves about 180 MB of freed but retained
+  heap). RSS with the model loaded: **172 MB** (282 MB peak during load).
+- **Tokenizer**: the `tokenizers` crate, default features off, feature `fancy-regex` (the
+  pre-tokenizer needs a look-ahead; no `onig`). That feature is implicit, not documented, so
+  `tokenizers` is pinned exactly and a **token-id parity test against the Python tokenizer stays
+  mandatory** (S-2: 100/100 identical). Dependency exception: `tokenizers`, `regex` (with
+  `regex-automata`, `regex-syntax`, `aho-corasick`), `fancy-regex`, `zip` and `rand` (with
+  `rand_distr` and `float8`) are in the closure, pulled by `tokenizers` and by `candle-core` 0.11.1
+  itself; they are allowed inside `agent-memory-embed` only
+  ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
+- **Threads**: 2 for query embeddings (4 add nothing below 256 tokens), 1 for background batches of
+  8 to 32 (larger batches add nothing), in separate rayon pools; both configurable. Background
+  batches run at low OS priority; query embeddings never wait behind a batch.
+- **Inputs are truncated at 512 tokens** (2,048 tokens take about 3 s at 705 MB peak RSS). Details
+  are not embedded in v1. No prefixes (the model's query and document prompts are empty); CLS
+  pooling and L2 normalisation are manifest constants.
+- **Apple Silicon** with `candle`'s `accelerate` feature is untested; the implementation plan
+  measures it before the macOS budgets are fixed.
 
-### 9.3 Shipping: a hard dependency, pinned by hash
+| S-2 result (candle f32, our port) | Measured on the S-2 VM | Gate |
+| --- | --- | --- |
+| Cosine vs reference, 100 texts | min 1.000000 | ≥ 0.999 |
+| Query embedding, 2 threads, ≤ 16 tokens (p50 / p95) | 26.2 / 34.0 ms | p50 ≤ 30 ms, p95 ≤ 45 ms (re-budgeted, §11) |
+| Query embedding, 2 threads, ≤ 64 tokens (p50 / p95) | 56.9 / 67.3 ms | p50 ≤ 60 ms, p95 ≤ 80 ms (re-budgeted) |
+| Background throughput, 1 thread, batches of 8 to 64 | 8.2 to 8.9 memories/s at 128 tokens (about 1,100 tokens/s) | ≥ 1,000 tokens/s per thread (re-budgeted, stated in tokens) |
+| RSS with the model loaded | 172 MB | ≤ 350 MB for the whole server |
+| Verify and load (cached) | blake3 43 ms, tokenizer 0.6 to 0.85 s, model 0.04 to 0.2 s | ≤ 2 s |
+| Size added to `agent-memoryd` | +6.45 MB (candle + tokenizers) | within ≤ 45 MB |
 
-- Release archives carry, and OS packages depend on (as a required dependency, never optional),
-  `share/agent-memory/models/granite-embedding-97m-multilingual-r2/{model.safetensors,
-  tokenizer.json, config.json, LICENSE, NOTICE, MANIFEST.toml}` (about 200 MB). There is no
-  model-less server package; the lean build is for tests and embedding only, never distributed as
-  the server. The weights are not compiled into the binary. (Accepting ~200 MB is open question
-  OQ-1 in REVIEW.)
-- `agent-memoryd` embeds the manifest as constants: file names, sizes, blake3 hashes, dimensions,
-  pooling, maximum tokens, licence id, upstream revision.
-- At start the server locates the files (config `embedding.model_dir` > `AGENT_MEMORY_MODELS` >
-  `<exe>/../share/agent-memory/models` > the data root's model cache), verifies sizes and hashes in
-  a background thread, and copies them once into `<data root>/models/<blake3>/` (read-only), so an
-  upgrade never removes weights an active embedding space still needs.
-- Missing or mismatched files mean a broken install: the server runs degraded (lexical + graph),
-  `status` says why and how to repair it, and responses carry `meta.degraded: ["vector"]`.
-- `cargo install` users: `agent-memoryd model install <archive>` (verified against the embedded
-  manifest) or `agent-memoryd model install --fetch` (explicit, user-initiated download from the
-  pinned URL in the manifest, verified by hash). Nothing is downloaded at build time or on first
-  use; no external service is contacted at runtime.
-- `NOTICE` and the model licence are installed with the package and listed by `agent-memoryd model
-  list`.
+The original gates (p50 ≤ 15 ms at 64 tokens; ≥ 50 memories/s on one thread) are above what any CPU
+runtime reached: the encoder costs 56.6 MFLOP per token, so 50 memories/s of 128 tokens needs about
+362 GFLOP/s on one core, above the f32 peak of current x86 cores. They are replaced by the budgets
+above (owner re-budget, round 5).
+
+**`ort` is the owner-selectable alternative, not the default.** ONNX Runtime f32 is about 2× faster
+(64 tokens, 4 threads: 25.4 / 29.6 ms) and equally exact, but it uses about 450 to 510 MB RSS loaded
+(fails the 350 MB budget), is native C++ behind FFI (+24.3 MB statically, or a 34.8 MB
+`libonnxruntime.so` to download and pin), and its default build downloads binaries from
+`cdn.pyke.io`. If the owner selects it: `default-features = false` with `load-dynamic`, and the
+library downloaded and pinned by hash like the model. `tract` and int8 models are not options: IBM's
+int8 ONNX file fails accuracy (min cosine 0.920) under both `ort` and `tract`, and `tract` f32 is
+slower than `candle` in batches and uses 453 to 570 MB.
+
+### 9.3 Download on demand, pinned by hash
+
+Like Agentic Org fetches its tools: a manifest pinned in the binary, exact sizes and hashes checked
+while streaming, an atomic install into a content-addressed cache.
+
+- **Pinned manifest.** `agent-memoryd` embeds, as constants, the manifest of each model it can use:
+  file names, sizes, blake3 hashes, the upstream repository and revision, dimensions, pooling,
+  prefixes, special tokens, maximum tokens and licence id. Nothing outside the manifest is ever
+  loaded. For the default model (revision `835ad14087e140460703cf0fae09f97d469d65c2`, from S-2):
+
+| File | Bytes | blake3 |
+| --- | ---: | --- |
+| `model.safetensors` (bf16, 74 tensors) | 194,889,568 | `c359dc278c8629c64f62073c112a7ac6eb2d2af01f45bddc683b5ff1470743ee` |
+| `tokenizer.json` | 25,301,672 | `a4c80932105ba8e1f1d02320f297d45e18ee5aa1f9cb97f384687c5c55e27949` |
+| `config.json` | 1,216 | `993a09678dc9dfaf163d472927e05fa042fdc0e36cc55b857e1bcf7f06fac099` |
+
+  220,192,456 bytes (220.2 MB) in all. Constants, not files: CLS pooling, L2 normalisation, 384
+  dimensions, query and document prefixes `""`, CLS `<|startoftext|>` = 179934, SEP `<|return|>` =
+  179938, pad `<|endoftext|>` = 179935, truncation at 512. **The upstream repository has no
+  `LICENSE` or `NOTICE` file** (Apache-2.0 is declared only in the model card), so `LICENSE` (the
+  Apache-2.0 text) and `NOTICE` (attribution) ship with `agent-memoryd`, not from the mirror. The
+  ONNX files and `model.sig` are not downloaded.
+- **When.** At server start when the configured model is not in the cache, and on `agent-memoryd
+  model install`. `embedding.download = "auto"` (default) or `"manual"` (never contacts the network;
+  `status` shows the install command).
+- **From where.** `embedding.mirrors` (default: the upstream revision's file URLs on Hugging Face),
+  overridable by `AGENT_MEMORY_MODEL_MIRROR`; HTTPS only, through the standard proxy variables. A
+  mirror needs no trust: every byte is checked against the pinned hashes. Hugging Face redirects
+  `resolve/<rev>/<file>` to a CDN host (`us.aws.cdn.hf.co`), so an egress allow-list needs both
+  `huggingface.co` and that host; files are served uncompressed.
+- **How.** Each file streams into `<data root>/models/.partial/<blake3>/` with resumable range
+  requests; size and blake3 are checked while streaming (an overrun is refused at once); verified
+  files are renamed atomically into `<data root>/models/<blake3>/` (files `0400`, directory `0500`).
+  Retries back off from 5 s to 10 minutes; failures are reported in `status` and the server stays
+  degraded.
+- **Progress.** `status` and `hello` report the state (`downloading 84/220 MB`, `verifying`,
+  `loading`, `ready`, `failed: <reason>`); responses carry `meta.degraded: ["vector_downloading"]`
+  until the model is ready; recall works throughout (lexical + graph).
+- **Offline installs.** `agent-memoryd model install --from <file>` takes an archive (or a directory)
+  holding the manifest's files, verifies them against the embedded manifest and installs them the
+  same way. Air-gapped machines and hosts that pre-seed their own cache use it.
+- The download is the only network access the server makes on its own; with
+  `download = "manual"` it makes none. Our `LICENSE` and `NOTICE` for the model are listed by
+  `agent-memoryd model list`.
 
 ### 9.4 Model upgrades and re-embedding
 
-1. A release with a different default model (or `model use <name>`) creates a `building` embedding
-   space in each agent store, lazily when the store is opened.
-2. `reembed` jobs fill it in sleep cycles (batches of 64, at most 25 % of one core) while recall
+1. A release with a different default model (or `model use <name>`) downloads the new model (§9.3)
+   and then creates a `building` embedding space in each agent store, lazily when the store is
+   opened.
+2. `reembed` jobs fill it in sleep cycles (batches of 8 to 32 on the background thread) while recall
    keeps using the active space; new memories get vectors in both spaces while both models are
    loaded.
 3. At 100 % coverage one transaction makes the new space `active` and the old one `retiring`; old
@@ -410,11 +506,13 @@ English-only installs. The result is recorded in REVIEW.
 
 | Variable | Meaning |
 | --- | --- |
-| `AGENT_MEMORY_AGENT` | The agent id in local mode, set in the harness's configuration (§5.3) |
+| `AGENT_MEMORY_AGENT` | The agent's handle or agent id, set by a harness configuration or a host ([access §4](agent-memory-access.md#4-identity-resolution)) |
+| `AGENT_MEMORY_SERVER`, `AGENT_MEMORY_SERVER_ID`, `AGENT_MEMORY_SERVER_PIN` | Server URL, id and TLS pin (SPKI SHA-256), injected by a host for sandboxed agents (otherwise taken from the committed `agent-memory.json`). The URL's scheme picks the transport: `unix:<path>` or `tls://host:port` (token required) |
+| `AGENT_MEMORY_TOKEN`, `AGENT_MEMORY_TOKEN_FILE` | A host-injected access token, or a file the host rewrites before expiry ([access §6.6](agent-memory-access.md#66-tokens-for-sandboxed-agents)) |
+| `AGENT_MEMORY_ROOT` | Repository root for identity files, when the working directory is outside it |
 | `AGENT_MEMORY_SESSION`, `AGENT_MEMORY_PARENT_SESSION`, `AGENT_MEMORY_SUBAGENT` | Session id, the parent session of a sub-agent, and the sub-agent's label |
 | `AGENT_MEMORY_TRAJECTORY` | The current task or attempt (outcomes; staging from P2) |
-| `AGENT_MEMORY_MODEL` | Label of the model running the agent; informational in local mode. Only a host-asserted model label is used for self-report calibration ([model §4.3](agent-memory-model.md#43-calibrating-self-report)) |
-| `AGENT_MEMORY_SOCKET`, `AGENT_MEMORY_TOKEN` | Server socket; session token from a host |
+| `AGENT_MEMORY_MODEL` | Label of the model running the agent; informational. Only a label asserted by an admin client is used for self-report calibration ([model §4.3](agent-memory-model.md#43-calibrating-self-report)) |
 | `AGENT_MEMORY_FORMAT` | `text` (default for agents) or `json` |
 
 Server configuration (TOML) is in [architecture §12](agent-memory-architecture.md#12-configuration).
@@ -422,35 +520,45 @@ Server configuration (TOML) is in [architecture §12](agent-memory-architecture.
 ## 11. Budgets
 
 Targets measured on reference hardware ([architecture §8](agent-memory-architecture.md#8-performance-budgets));
-a missed budget blocks the phase exit or is re-budgeted by the owner in writing.
+a missed budget blocks the phase exit or is re-budgeted by the owner in writing. The light CLI and
+embedding budgets were confirmed or re-set by spikes S-1 and S-2 (measured on a shared 4-vCPU VM with
+a 1.25 ms process start-up; see §4.4 and §9.2).
 
-| Item | Budget |
-| --- | --- |
-| `agent-memory` stripped size | ≤ 3 MB (target 2 MB) |
-| `agent-memory` dependency closure | ≤ 25 crates; none of SQLite, `candle`, `tokio`, `hyper`, `serde_json`, TLS (a closure test enforces it) |
-| `agent-memory` overhead per call (exec to exit, excluding server time) | p50 ≤ 3 ms, p95 ≤ 6 ms; RSS ≤ 10 MB |
-| Spooled write | p95 ≤ 5 ms (Linux), ≤ 15 ms (macOS), including two fsyncs |
-| `agent-memoryd` default build | ≤ 45 MB stripped, excluding model data; feature `grpc` adds ≤ 8 MB |
-| Server start to accepting calls | ≤ 150 ms (no migration) |
-| Model verify and load (background) | ≤ 2 s |
-| Server RSS | idle ≤ 80 MB without the model, plus caches of open stores (storage §11); model loaded ≤ 350 MB |
-| `remember` end to end (CLI → durable ack) | p95 ≤ 10 ms on Linux NVMe (`synchronous = FULL`); ≤ 20 ms on macOS (`F_FULLFSYNC`) |
-| Other operations end to end | Server budget ([architecture §8](agent-memory-architecture.md#8-performance-budgets)) + 6 ms |
+| Item | Budget | S-1 / S-2 measured |
+| --- | --- | --- |
+| `agent-memory` stripped size (`opt-level = "z"`) | ≤ 3 MB (target 2 MB) | 1.18 MB with TLS, 0.36 MB without |
+| `agent-memory` dependency closure | ≤ 25 **linked** crates (build-time proc-macro crates excluded); none of SQLite or another database, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL (a closure test enforces it); `lexopt`, not `clap`. Keystore backends must fit in the same budget | 16 linked (24 in all) with TLS |
+| `agent-memory` overhead per call (fresh process, exec to exit, local, excluding server time) | p50 ≤ 3 ms, p95 ≤ 6 ms over the Unix socket and over `tls://` | `tls://` 2.17 / 2.83 ms, Unix socket 1.64 / 2.13 ms |
+| `agent-memory` peak memory | ≤ 10 MB | 2.8 MB |
+| Token renewal (once per token lifetime) | Signature by the device key plus one call; measured by S-5 (target ≤ 100 ms) | |
+| Spooled write | p95 ≤ 5 ms (Linux), ≤ 15 ms (macOS), including two fsyncs | |
+| `agent-memoryd` default build | ≤ 45 MB stripped (no model data); feature `grpc` adds ≤ 8 MB | embedding path +6.45 MB |
+| Server start to accepting calls | ≤ 150 ms (no migration) | |
+| Model verify and load (background, model cached) | ≤ 2 s | about 0.7 to 1.1 s |
+| Model download | Bounded by the network; resumable; never blocks start or calls | 220.2 MB |
+| Query embedding (2 threads) | ≤ 16 tokens: p50 ≤ 30 ms, p95 ≤ 45 ms; ≤ 64 tokens: p50 ≤ 60 ms, p95 ≤ 80 ms | 26.2 / 34.0 ms; 56.9 / 67.3 ms |
+| Background embedding throughput | ≥ 1,000 tokens/s per thread (about 8 memories/s at 128 tokens, about 45/s at 22 tokens) | about 1,100 tokens/s |
+| Server RSS | idle ≤ 80 MB without the model, plus caches of open stores, including their binary-code vector indexes (storage §11); model loaded ≤ 350 MB | model 172 MB |
+| Server CPU per connection | Informational: about 0.3 ms per TLS connection (full handshake), about 0.07 ms per Unix-socket connection | 16 parallel CLI processes: 1,801 calls/s over `tls://`, 3,031 over the Unix socket |
+| `remember` end to end (CLI → durable ack) | p95 ≤ 10 ms on Linux NVMe, over the Unix socket or `tls://`; ≤ 20 ms on macOS (`F_FULLFSYNC`). Never waits for the embedding | transport 1.6 ms (Unix socket), 2.3 ms (`tls://`) |
+| Other operations end to end | Server budget ([architecture §8](agent-memory-architecture.md#8-performance-budgets)) + the per-call overhead above | |
 
 ## 12. Acceptance tests
+
+Credential, identity-file and role tests are AC-1 to AC-14 in [access §10](agent-memory-access.md#10-acceptance-tests).
 
 | Id | Test |
 | --- | --- |
 | SC-1 | Frame codec: preface, max length, malformed frame closes, bad request answers `invalid_input` and keeps the connection; 1,000 pipelined calls matched by id |
-| SC-2 | Light CLI one round trip: a packet trace shows one write and the reads of `HelloOk` and `Result` |
-| SC-3 | Dependency closure of `agent-memory` excludes SQLite, `candle`, `tokio`, `hyper`, `serde_json`; size and per-call budgets met (§11) |
-| SC-4 | Peer uid: a connection from another uid is refused; directory and socket modes checked; `caller` accepted only on the host socket with the host token |
-| SC-5 | Single instance: a second `serve` on the same data root exits with the socket path; a one-shot `agent-memoryd <op>` forwards to the running server |
-| SC-6 | Socket activation on macOS and Linux: after an idle exit, the next `recall` connects, waits for `HelloOk` (≤ 2 s) and succeeds; `remember` is acknowledged, not spooled; idle exit only after the pipeline drained |
-| SC-7 | Offline: a missing socket or refused connection spools writes, which are ingested exactly once after start (also when the original call frame had been sent); reads fail with the hint; a symlinked or foreign-owned spool file is rejected |
+| SC-2 | Light CLI one round trip with a cached token: a packet trace shows one application write and the reads of `HelloOk` and `Result`, over the Unix socket and over TLS (after the handshake) |
+| SC-3 | Dependency closure of `agent-memory`: ≤ 25 linked crates; excludes SQLite and other databases, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL; size, per-call and peak-memory budgets met over the Unix socket and `tls://` (§11) |
+| SC-4 | Unix socket: a connection from another uid is refused; directory and socket modes checked |
+| SC-5 | Single instance: a second `serve` on the same data root exits naming the listeners; a one-shot `agent-memoryd <op>` forwards to the running server |
+| SC-6 | Waiting: a server that is starting answers within the 2 s `HelloOk` wait and the call succeeds; a refused connection spools at once; a pin mismatch is refused and never spooled |
+| SC-7 | Offline: a missing socket or refused connection spools writes; the light CLI replays them exactly once after the server returns (also when the original call frame had been sent), with its own credential; a symlinked or foreign-owned spool file is rejected |
 | SC-8 | Graceful shutdown under load: no acknowledged write lost; leases released; stores checkpointed |
-| SC-9 | Model: missing or corrupted files → degraded mode with the reason; manifest mismatch refused; `--fetch` only on explicit request; no network access during `serve` (tested in a network namespace) |
+| SC-9 | Model: download with an injected mid-stream failure resumes; a corrupted byte or a size overrun is refused and nothing is installed; a mirror serving other bytes is refused; `--from <file>` installs offline; `download = "manual"` makes no network access (tested in a network namespace); degraded mode with progress until ready; the reference-vector test (min cosine ≥ 0.999 on the S-2 fixture) and the token-id parity test against the Python tokenizer pass; RSS with the model loaded ≤ 350 MB for the whole server |
 | SC-10 | Version skew: light CLI of minor N+1 against server N answers `unsupported` for new operations and works for the rest |
-| SC-11 | gRPC (P3b): TLS only; bearer and mTLS map to the right principal and agent; business errors in the envelope; gRPC-Web origin allow-list |
-| SC-12 | Local principal authentication: a principal operation driven through a pty without OS authentication is recorded `principal_unverified` (never verified); an unverified rule loses to a verified one; `--agent` override without authentication is refused; no agent id configured → fail closed with the setup command |
-| SC-13 | Host mode: a token-less connection on the agent socket is closed; no peer-uid-only caller is accepted anywhere; the spool is not ingested; the host token file is `0600` in a `0700` directory |
+| SC-11 | gRPC (P3b): ALPN `h2` on the TLS listener; bearer tokens map to the right role and agent; business errors in the envelope; responses carry no server-rendered text; gRPC-Web origin allow-list |
+| SC-12 | TLS: TLS 1.3 only, `ring` provider; no plaintext listener on any address; a `tls://` connection without a token (or device proof) gets nothing but `hello`, `schema` and enrollment; the SPKI pin check happens before any frame and a second pin works during a rotation; the server sends no session tickets and refuses early data |
+| SC-13 | Host deployment: from inside a sandbox that denies the host's private directory, the Unix socket and the service admin key are unreachable while the TLS listener works with an injected token |

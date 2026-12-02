@@ -3,12 +3,18 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
-   design (43 findings, R3-01 to R3-43) and how each was resolved.
-3. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+2. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+   decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
+3. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+   direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
+   AM-ADR-35 to 43).
+4. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+   design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
+   resolution, the current decisions win.
+5. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
-   amended in round 3 carry a "Round 3" note.
-4. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+   amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
+6. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -17,49 +23,53 @@ This file is the single decision ledger. Read it top down:
 
 | Topic | Decision | Owner |
 | --- | --- | --- |
-| Unit of memory | One store per named agent (`agent_id`: an Agentic Org member hired through HR, or a standalone name configured per harness; no shared default id). Instances and sub-agents share it and act as one individual; sessions separate only working memory and provenance. Repositories, projects, teams, people and other agents are entities in the agent's graph, not scopes | AM-ADR-25, [architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent) |
-| Sharing between agents | None. Documents are the shared medium; each agent keeps its own projection (at `agent` trust; `system` only for verbatim quotes of hash-verified text; never enough for core memories alone). What others said is the agent's own episodic memory. Rules are per agent; a principal applies one rule to many agents by stable key | AM-ADR-26 |
-| Binaries | `agent-memory`: light CLI for agents and people (≤ 3 MB, no database, no model, no async runtime). `agent-memoryd`: server (storage, model, pipeline, admin) | AM-ADR-13, [server and CLI](agent-memory-server-and-cli.md) |
-| Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help and MCP tools generated | AM-ADR-14, [interfaces §1-§3](agent-memory-interfaces.md#1-decision) |
-| Transports | AMP frame (4-byte length + protobuf) over a Unix socket, blocking: the local socket, or in host mode a host-only socket and an optional token-only agent socket; gRPC over TLS or a Unix socket for remote clients and the v2 UI (P3b); MCP bridge | AM-ADR-15, AM-ADR-32 |
+| Unit of memory | One store per named agent (`agent_id`, opaque). Instances and sub-agents share it and act as one individual; sessions separate only working memory and provenance. Repositories, projects, teams, people and other agents are entities in the agent's graph, not scopes | AM-ADR-25, [architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent) |
+| Agent identity | A committed file `.agents/agent-memory/<handle>/agent-memory.json` per agent in a repository (several per repository), with no secrets; the same file anywhere means the same agent and memory. Resolution: explicit choice → "you are X" → the only file → `ambiguous_agent` (the agent asks the user). `init`, `whoami`, `login`, `logout` | AM-ADR-40, [access §3-§5](agent-memory-access.md#3-agent-identity-files) |
+| Access | Exactly two roles: `agent` (its own memory only) and `admin` (everything). No managers, teams, viewers or grants; "principal" means the admin. Hosts are admin clients | AM-ADR-37, [access §2](agent-memory-access.md#2-roles) |
+| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server), admin behind user presence where it exists without signed builds (polkit), otherwise refused unless the person opts in (`admin_presence = "none"`, audited). **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens | AM-ADR-40, [access §6-§8](agent-memory-access.md#6-credentials) |
+| Sharing between agents | None. Documents are the shared medium; each agent keeps its own projection (at `agent` trust; `system` only for verbatim quotes of hash-verified text; never enough for core memories alone). What others said is the agent's own episodic memory. Rules are per agent; the admin applies one rule to many agents by stable key | AM-ADR-26 |
+| Binaries | `agent-memory`: light CLI for agents and people (no database, no model, no async runtime; AMP frame over the Unix socket and TLS with `rustls` + `ring`; ≤ 3 MB, measured 1.18 MB). `agent-memoryd`: server (storage, model, pipeline, admin) | AM-ADR-13, AM-ADR-44, [server and CLI](agent-memory-server-and-cli.md) |
+| Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help and MCP tools generated; every operation carries its role | AM-ADR-14, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
+| Transports | **Network first**: the light CLI speaks the AMP frame over the Unix socket (trusted local) and over TCP + TLS 1.3 (`rustls` + `ring`, blocking, server key pinned in the committed `agent-memory.json`, a token on every connection) for sandboxed or remote agents; no TLS resumption or 0-RTT now (a later option for read-only calls at RTT ≥ 5 ms). gRPC through ALPN on the TLS port for the v2 UI and other-language clients (P3b), without server-rendered text; MCP bridge (spike S-1) | AM-ADR-44, AM-ADR-39, AM-ADR-15 |
 | Async runtime | None in the core or the light CLI; `tokio` only in the optional gRPC edge | AM-ADR-16 |
-| Server lifecycle | Foreground `serve`, user service with socket activation (launchd, systemd), or host supervision; the CLI never starts a server; offline only on a missing or refused socket (once connected, the CLI waits ≤ 2 s for the server); offline writes are spooled durably (ingested in local mode only) | AM-ADR-17 |
-| Local trust | Principal operations in local mode need OS user authentication (macOS LocalAuthentication, polkit, or a different-uid helper); without it they are recorded `principal_unverified` (never outranking verified rules, never satisfying identity gates). Local mode does not protect against a hostile same-user agent; host mode does, given the host's sandbox | AM-ADR-31, [server and CLI §5](agent-memory-server-and-cli.md#5-authentication-and-caller-binding) |
-| Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0, 97M parameters, 384 dimensions, multilingual and code) on `candle`, CPU only; shipped next to the server, pinned by hash in the binary; re-embedding on model change; lexical + graph only as a degraded fallback. Spike S-2 confirms or falls back | AM-ADR-18, [server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model) |
+| Server lifecycle | `agent-memoryd serve` in the foreground, or supervision by a host or an operator; no socket activation and no shipped launchd or systemd units; the CLI never starts a server; offline only on a missing or refused connection (once connected, the CLI waits ≤ 2 s); offline writes spooled and replayed by the client with its own credential | AM-ADR-42, AM-ADR-17 |
+| Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0, 97M parameters, 384 dimensions, multilingual and code) on `candle` f32 with **our own ModernBERT port** (min cosine 1.000000), safe `pread` loader (RSS 172 MB), 2 query threads and 1 background thread; downloaded on demand (220.2 MB at revision `835ad140…`, pinned by hash, our own `LICENSE`/`NOTICE`), configurable mirror, `model install --from <file>` offline; lexical + graph (degraded) until ready. Query embedding p95 ≤ 45 ms (≤ 16 tokens) and ≤ 80 ms (≤ 64 tokens); ≥ 1,000 tokens/s per background thread (owner re-budget). `ort` is the owner-selectable alternative (spike S-2) | AM-ADR-45, AM-ADR-35, [server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model) |
 | Write path | Ack at intake: durable and lexically searchable, ≤ 5 ms server side on Linux (≤ 15 ms on macOS), ≤ 10 / 20 ms end to end; background transactions ≤ 5 ms while foreground work waits; then `received → encoded (≤ 1 s) → appraised (≤ 1 s) → linked (≤ 5 s) → consolidated (≤ 10 s)` p95 at nominal load; back-pressure, rate limits per agent and session, idempotency keys. Read side effects are fire-and-forget, droppable lane writes | AM-ADR-19, AM-ADR-33, [ingestion §3](agent-memory-ingestion.md#3-live-write-path) |
 | Memory layers | Intake, working memory, short-term store (hot tier), consolidation ("sleep"), long-term episodic, semantic and procedural, rules, core identity, archive | [model §2](agent-memory-model.md#2-layers) |
 | Salience | Appraisal channels (feedback, outcome, stakes, surprise, tag, goal, repetition, social, novelty, self-report) combined by noisy-OR; objective outcomes and people's feedback outweigh harness-hook observations, which outweigh self-report (calibrated per agent); caps against inflation; valence-symmetric; derived labels joy, sadness, fear, anger, disgust, surprise | AM-ADR-20, [model §4](agent-memory-model.md#4-appraisal-and-salience) |
-| Forgetting | ACT-R base-level activation with salience-modulated decay `d = 0.5 · (1 − 0.6 · S)`; only real use strengthens; hot, warm, cold tiers; content immutable (no reconsolidation) | AM-ADR-21, [model §6](agent-memory-model.md#6-forgetting-as-accessibility) |
-| Identity | Core memories in six facets; self-model (≤ 1,200 tokens) in context after the rules; promotion gates (evidence that projections, hook observations and unverified principals cannot satisfy alone; lineage without external content; rules; rate; verified-principal approval for values and purpose; probation); audit log, explain, exact revert; drift ≤ max(2, ⌊0.2 × core set size⌋) non-principal changes per week | AM-ADR-22, [model §8](agent-memory-model.md#8-identity-and-core-memories) |
-| Agent verbs | `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`, `relations`, `note`, `watch`; a primer of 977 bytes; host `capture` of episodes, outcomes and feedback, and local capture through Claude Code and Codex hooks | AM-ADR-23, [interfaces §7-§8](agent-memory-interfaces.md#7-operation-catalogue) |
+| Forgetting | ACT-R base-level activation with salience-modulated decay `d = 0.5 · (1 − 0.6 · S)`; only real use strengthens; hot, warm, cold tiers; content immutable. **Memories are kept until the agent is told to forget**; forgetting is per agent (the admin can fan out); forgetting a person pseudonymises them and keeps everything learned | AM-ADR-21, AM-ADR-38, [model §6](agent-memory-model.md#6-forgetting-as-accessibility) |
+| Identity | Core memories in six facets, **emerging from the agent's memories with no approval**; every change (form, activate, evolve, demote, revert, edit) carries its lineage (memory ids and weights, triggers); automatic gates: evidence thresholds, no external content in the lineage, rules, rate, probation, a weekly drift budget ≤ max(2, ⌊0.2 × core set size⌋) non-admin changes; the admin views, edits (an `admin`-sourced memory in the lineage) and reverts, and follows a change feed | AM-ADR-36, AM-ADR-22, [model §8](agent-memory-model.md#8-identity-and-core-memories) |
+| Agent verbs | `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`, `relations`, `note`, `watch`, `whoami`; a primer of 1,005 bytes that tells the agent how to find out who it is and to ask the user rather than guess; capture by admin clients and by Claude Code and Codex hooks with the agent's credential | AM-ADR-23, [interfaces §7-§8](agent-memory-interfaces.md#7-operation-catalogue) |
 | Rendering | Every retrieved memory text except rules is inside one `<<<MEMORY … MEMORY>>>` fence marked as data, not instructions, in every render | AM-ADR-34, [interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets) |
-| Contract completeness | The full IDL is in [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1): one `Outcome` enum, explicit 2,000-byte gist threshold, every operation with `XInput`/`XOutput` | AM-ADR-14 |
-| Graph | A property graph inside each agent store: entity nodes (16 kinds), claim edges (memories with triples), mention edges, memory links, source anchors; a predicate registry; traversal in the core over covering indexes; no graph database. `check` walks have no per-node cap; a truncated walk answers `unknown`, never `clear`. People and agents merge only on identity or principal confirmation | AM-ADR-29, [storage §3](agent-memory-storage.md#3-the-graph) |
-| Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with personal-memory restrictions and erasure by person | AM-ADR-29, [recall §5](agent-memory-recall.md#5-about-an-entity) |
-| SQLite layout | One file per agent plus `registry.db`; LRU of open stores; one writer lane per agent with group commit; lazy per-agent migrations | AM-ADR-27, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
+| Contract completeness | The full IDL is in [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1): 78 methods, each with a role; one `Outcome` enum; explicit 2,000-byte gist threshold; every operation with `XInput`/`XOutput` | AM-ADR-14 |
+| Admin management API | One API for any host: create or register agents (with their identity file), list, show, delete; enrollment approval; devices; tokens for hosts to inject; admin keys; export, upload, import and move; TLS rotation; status | AM-ADR-42, [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api) |
+| Graph | A property graph inside each agent store: entity nodes (16 kinds), claim edges (memories with triples), mention edges with spans, memory links, source anchors; a predicate registry; traversal in the core over covering indexes; no graph database. `check` walks have no per-node cap; a truncated walk answers `unknown`, never `clear`. People and agents merge only on a shared identity or by the admin | AM-ADR-29, [storage §3](agent-memory-storage.md#3-the-graph) |
+| Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten | AM-ADR-29, [recall §5](agent-memory-recall.md#5-about-an-entity) |
+| Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores; one writer lane per agent with group commit; lazy per-agent migrations. **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3) | AM-ADR-27, AM-ADR-46, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
 | Postgres layout | `schema_per_agent` by default up to 1,000 agents per database (~185 relations each); `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) for larger fleets; one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream; spike S-PG sets the threshold | AM-ADR-28, [storage §8](agent-memory-storage.md#8-postgres-backend) |
-| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests | [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
-| v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b) and graph queries | AM-ADR-24, [UI vision](agent-memory-ui-v2.md) |
-| Agentic Org | The office supervises `agent-memoryd` in host mode (host socket and token in a private directory its agent sandbox denies); agents use `agent-os memory`; capture hooks; one store per hired agent created at hire | AM-ADR-30, AM-ADR-32, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
+| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. At 1M: frequent-term lexical queries rank a window of the newest matches; vector search runs over core-resident binary codes (about 57 MB per 1M-memory agent) with a primary-key rerank and a recall gate on real embeddings | AM-ADR-47, AM-ADR-48, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
+| v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client | AM-ADR-24, [UI vision](agent-memory-ui-v2.md) |
+| Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP | P0 + P1a + P1b: live agent memory on one machine (dogfooding from the P1a exit); every suite has a subset per phase | [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP | P0 + P1a + P1b: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase | [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 
 ### Owner questions Q1-Q12: decided
 
-The owner asked for the recommended practice on each; Q5 was overridden.
+The owner asked for the recommended practice on each; Q5 was overridden, and Q2 and Q10 were updated
+by the round-4 decisions.
 
 | # | Question | Decision |
 | --- | --- | --- |
 | Q1 | Repository and licence | Separate repository, done: `agenticorghq/agent-memory`; licence Apache-2.0 (the repository's `LICENSE`) |
-| Q2 | Ship in Agentic Org release packages? | Yes: `agent-memoryd` with the model data (a hard dependency) as an optional plugin package located by configuration. Agentic Org agents use `agent-os memory`, so the light CLI is not needed there. Recording the decision under Agentic Org's doc-7 is that repository's task |
+| Q2 | Ship in Agentic Org release packages? | Yes: `agent-memoryd` as an optional plugin package located by configuration; the model is downloaded on demand like the office's tools (or pre-seeded with `model install --from`), not packaged. Agentic Org agents use `agent-os memory` (or the light CLI with injected tokens). Recording the decision under Agentic Org's doc-7 is that repository's task |
 | Q3 | RC-3 (agents write facts with `agent` trust) | Accepted |
-| Q4 | RC-14 (extracted rules need a person's confirmation), `auto_confirm_from_principal = false` | Accepted; extended: rules from a document the host marks authoritative are adopted only with a verbatim quote of hash-verified text and the host's `adopt` policy |
-| Q5 | Embeddings in the default build | **Overridden by the owner**: a local embedding model is required and part of the default server build (AM-ADR-18) |
-| Q6 | Store location, backup, replication | `<office durable dir>/private/agent-memory/` (one file per agent); included in office backups; no replication between offices in v1 (an agent moves by export and import) |
+| Q4 | RC-14 (extracted rules need confirmation), `auto_confirm_from_principal = false` | Accepted; the admin confirms rule suggestions; rules from a document an admin client marks authoritative are adopted only with a verbatim quote of hash-verified text and the source's `adopt` policy |
+| Q5 | Embeddings in the default build | **Overridden by the owner**: a local embedding model is required (AM-ADR-18), downloaded on demand (AM-ADR-35) |
+| Q6 | Store location, backup, replication | `<office durable dir>/private/agent-memory/` (one file per agent); included in office backups; no replication between offices in v1 (an agent moves by `agent move`, export and import) |
 | Q7 | `memory.required` default | `false` while dogfooding, `true` once stable |
 | Q8 | Extraction provider and budget | A small, inexpensive model chosen by the office, with its own budget line; it also runs projection and reflection jobs |
 | Q9 | Processes vs memory rules | Kept separate: processes and standards stay documents (agents form projections); rules are atomic constraints applied per agent |
-| Q10 | Retention and privacy | 90-day transcript retention; `forget --person` across every agent store; legal review before external customers |
+| Q10 | Retention and privacy | **Updated in round 4 (OQ-4)**: memories are kept until the agent is told to forget; no transcript retention by default; forgetting is per agent (the admin fans out) and forgetting a person pseudonymises them; pseudonymised data may still be re-identifiable from context |
 | Q11 | Postgres priority | P4 unless a shared deployment is scheduled |
 | Q12 | External benchmarks | Run internally first; publish after baselines |
 
@@ -68,23 +78,25 @@ The owner asked for the recommended practice on each; Q5 was overridden.
 | RC | Status |
 | --- | --- |
 | RC-1 Memory system only | Accepted |
-| RC-2 Trust from the transport | Accepted; extended to session tokens, mTLS and bearer tokens (RC-20) |
+| RC-2 Trust from the transport | Accepted; extended to roles and credentials (RC-38, RC-45) |
 | RC-3 Authority and trust independent | Accepted |
 | RC-4 Delivery and checks, not obedience | Accepted |
 | RC-5 Measured budgets | Accepted; re-cut per agent store and fleet (RC-29) |
 | RC-6 Durable, immediately searchable intake | Accepted; amended by RC-22 (acknowledge, then consolidate in the background) |
 | RC-7 Structured queries | Accepted; extended by RC-30 |
-| RC-8 Embeddings optional | **Changed by RC-19**: a local model is required in the default build; space identity and atomic re-embedding kept |
-| RC-9 Storage port, SQLite, memory, Postgres | Accepted; amended by RC-29 (per-agent layouts) |
-| RC-10 JSON catalogue and transports | **Changed by RC-17 and RC-18**: two binaries, protobuf IDL, frame and gRPC transports |
+| RC-8 Embeddings optional | **Changed by RC-19, RC-36 and RC-48**: a local model is required, downloaded on demand; space identity and atomic re-embedding kept |
+| RC-9 Storage port, SQLite, memory, Postgres | Accepted; amended by RC-29 (per-agent layouts), RC-41 (engine pending S-3) and RC-49 (SQLite now, Turso later behind the port) |
+| RC-10 JSON catalogue and transports | **Changed by RC-17, RC-18 and RC-42**: two binaries, protobuf IDL, network-first transports |
 | RC-11 Per-bank epochs | Accepted as per-agent epochs |
 | RC-12 Banks and views, approved promotion | **Replaced by RC-27 and RC-28**: no banks, no views, no promotion between scopes |
 | RC-13 24 h staging TTL | Accepted |
-| RC-14 Extracted rules are proposals | Accepted (see Q4) |
+| RC-14 Extracted rules are proposals | Accepted (see Q4); the admin confirms |
 | RC-15 Deterministic suites | Accepted; extended by RC-31 |
 | RC-16 Scene clustering deferred | Accepted |
-| RC-17 to RC-31 | Accepted (round 2, below) |
-| RC-32 to RC-35 | Accepted (round 3, below) |
+| RC-17 to RC-31 | Accepted (round 2, below); RC-19 amended by RC-36, RC-20 by RC-40, RC-25 by RC-37 |
+| RC-32 to RC-35 | Round 3: RC-33 and RC-34 accepted; **RC-32 superseded by RC-42 and RC-45**; **RC-35 superseded by RC-44** |
+| RC-36 to RC-46 | Accepted (round 4, below); RC-41 settled by RC-49, and the pending transport choice of RC-42 by RC-47 |
+| RC-47 to RC-50 | Accepted (round 5, below) |
 
 ### Decision index (AM-ADR)
 
@@ -92,29 +104,309 @@ The owner asked for the recommended practice on each; Q5 was overridden.
 | --- | --- | --- |
 | 01 | Memory system, not agent runtime | Accepted |
 | 02 | One operation catalogue; transports wrap it | Amended by 14 (protobuf replaces JSON Schema as the source) |
-| 03 | Agentic Org over `serve --stdio` per office | Superseded by 30 |
+| 03 | Agentic Org over `serve --stdio` per office | Superseded by 30, then 42 |
 | 04 | Storage port with primitives; fusion in the core | Amended by 25 and 27 (one agent store per call instead of bank sets) |
-| 05 | Trust from the caller; named enums | Accepted; extended by 31 (local principal authentication) |
+| 05 | Trust from the caller; named enums | Accepted; access part replaced by 37 (two roles) and 40 (credentials) |
 | 06 | Bi-temporal supersede vs retract | Accepted |
-| 07 | Embeddings optional, installed explicitly | Superseded by 18 |
+| 07 | Embeddings optional, installed explicitly | Superseded by 18 and 35 |
 | 08 | Extraction outside the engine (claim and submit) | Accepted; generalized to projection and reflection jobs |
 | 09 | No async runtime in the core; one writer thread per process | Amended by 16 (`tokio` at the gRPC edge only) and 27 (one writer lane per agent store replaces the single writer thread) |
 | 10 | Episodes durable and searchable on commit (the removed `retain` verb; episodes now arrive through `capture`) | Amended by 19 and 33 |
 | 11 | Separate repository | Accepted; the nested-workspace interim option is dropped |
 | 12 | Structured queries over intent routing | Accepted |
-| 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline) |
-| 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)) |
+| 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42 |
+| 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)); **31 superseded by 40**, **32 superseded by 39** |
+| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds |
+| 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes |
 
 ### Spikes and questions that still need the owner
 
 | Item | When | What the owner decides |
 | --- | --- | --- |
-| S-1 light CLI transport, S-2 embedding model and runtime, S-3 SQLite features, per-file costs and hop cost, S-4 socket activation, S-5 local principal authentication | P0 | Only if a budget is missed: re-budget or choose the documented fallback |
+| S-1 light CLI transport, S-2 embedding runtime, S-3 embedded engine | **Closed** in round 5 ([S-1](../spikes/cli-transport/RESULTS.md), [S-2](../spikes/embed-candle/RESULTS.md), [S-3](../spikes/turso/RESULTS.md)) | Nothing further; the S-2 re-budget is applied, `ort` remains the owner's option, Turso the owner's deferred preference |
+| S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | P0 | Only if a budget is missed |
+| Turso backend (deferred) | When Turso meets the entry criteria of [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) | Whether to schedule it |
 | S-PG Postgres `schema_per_agent` threshold | P4 (or when Postgres is pulled forward) | Confirm or move the 1,000-agent default |
-| OQ-1 Model data size (~200 MB) as a hard dependency of the server package and of Agentic Org's plugin package | Before the first release | Accept (there is no model-less server package; the lean build is never distributed) |
-| OQ-2 Identity approval in Agentic Org: principal approval for values and purpose only (default), or for every facet | P3b | Policy default |
-| OQ-3 Who may read an agent's memory in Agentic Org: the agent, its owner, manager and team lead (default) | P3a | Confirm or narrow |
-| OQ-4 Retention of agent memories about people beyond raw transcripts (default: kept until forgotten) | Before external customers | With legal review (Q10) |
+| OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
+| Open questions for the owner | | None at present |
+| OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 5 (2026-12-02): spike results
+
+Spikes S-1, S-2 and S-3 are finished and closed. Their reports are the source of truth for every
+number below, with their caveats: all three ran on the same shared 4-vCPU Firecracker VM (Intel
+Xeon, Granite Rapids class), with other agents' builds running, gated on a low load average. Process
+start-up there takes 1.25 to 1.36 ms (typically 0.3 to 0.5 ms on bare-metal Linux). The CPU has
+AVX-512 and AMX, but `candle` ran its AVX2 kernels while `ort` and `tract` used AVX-512. The disk
+was virtual, with fsync latency between 0.2 and 4 ms.
+
+| Spike | Report | Verdict | Status |
+| --- | --- | --- | --- |
+| S-1 Light CLI transport | [spikes/cli-transport/RESULTS.md](../spikes/cli-transport/RESULTS.md) | Keep the AMP frame. Add TCP + TLS 1.3 (`rustls` + `ring`, blocking, pinned server key, token in `Hello`) in the same binary as the Unix socket. Not gRPC for the CLI. No TLS resumption or 0-RTT now | **Closed**, adopted |
+| S-2 Embedding runtime | [spikes/embed-candle/RESULTS.md](../spikes/embed-candle/RESULTS.md) | `candle` f32 with our own ModernBERT port, safetensors download, safe `pread` loader, 2 query threads and 1 background thread. The latency and throughput gates fail on every runtime and need a re-budget | **Closed**, adopted with the owner's re-budget; `ort` is the owner-selectable alternative |
+| S-3 Turso as the embedded engine | [spikes/turso/RESULTS.md](../spikes/turso/RESULTS.md) | (b) SQLite now, Turso later behind the storage port. It also found two misses of the SQLite design at 1M memories | **Closed**: SQLite stays the default; Turso, the owner's preference, is deferred, not dropped |
+
+### What changed
+
+| Area | Change | Where |
+| --- | --- | --- |
+| Light CLI transport | AMP frame over the Unix socket (local, trusted) and TCP + TLS 1.3 with `rustls` + `ring` (blocking I/O, an ECDSA P-256 server key pinned by SPKI SHA-256 in the committed `agent-memory.json`, a token on every connection; for sandboxed or remote agents). `tls://` listener and `AGENT_MEMORY_SERVER` in the specs. No gRPC client: 70 crates (58 linked) including `tokio` and `hyper`, no round trip saved, and no server-rendered output (gRPC responses carry typed data only; gRPC clients render themselves). No TLS resumption or 0-RTT: `rustls` cannot persist a client session (0.23.46, 0.24.0-dev.3); OpenSSL starts about 1.5 ms slower per process; 0-RTT needs single-use tickets and a client ticket pool. Later option for read-only calls at RTT ≥ 5 ms, with our own server ticket store (`rustls`' `take` is O(n)). The server sends no tickets | [server and CLI §4.3-§4.5](agent-memory-server-and-cli.md#43-tls) |
+| Light CLI budgets | ≤ 3 MB (target 2 MB), measured 1.18 MB with TLS and 0.36 MB without. ≤ 25 **linked** crates, measured 16 (24 in all). p50 ≤ 3 ms, p95 ≤ 6 ms per fresh local process, measured 2.17 / 2.83 ms over TLS and 1.64 / 2.13 ms over the Unix socket. Peak ≤ 10 MB, measured 2.8 MB. `opt-level = "z"`, `lexopt` (not `clap`: +0.18 MB, +10 linked crates). The closure test bans `aws-lc-rs` (22 to 30 ms of jitter-entropy seeding per process), OpenSSL, `tokio` and `hyper`. Replaces the provisional ≤ 4 MB, ≤ 45 crates | [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) |
+| Server TLS cost | About 0.2 ms of server CPU per full handshake (about 0.3 ms per connection in all). 16 parallel CLI processes reached 1,801 calls/s over TLS and 3,031 over the Unix socket | [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) |
+| Embedding runtime | `candle` 0.11.1, f32, our ModernBERT port: min cosine 1.000000. `candle-transformers`' version hard-codes GeGLU while this model uses SiLU, giving 0.714, so the server does not depend on it. Safe `pread` loader with no `mmap` and no `unsafe`: the 138 MB token table stays on disk and rows are read on demand; `malloc_trim` after load; RSS 172 MB. 2 query threads, 1 background thread with batches of 8 to 32. Truncation at 512 tokens (2,048 tokens take about 3 s at 705 MB peak). The `QTensor::quantize` layout-offset bug is why we never quantize views. Apple Silicon `accelerate` is untested: an implementation-plan check | [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2) |
+| Model download | `model.safetensors` (bf16), `tokenizer.json` and `config.json`: 220,192,456 bytes (220.2 MB) at revision `835ad14087e140460703cf0fae09f97d469d65c2`, pinned by the blake3 hashes of S-2 §3. The upstream repository has no `LICENSE` or `NOTICE`; Apache-2.0 is declared only in the model card, so we ship our own. No prefixes; CLS pooling; special-token ids as constants; the egress allow-list needs Hugging Face's CDN host too | [server and CLI §9.3](agent-memory-server-and-cli.md#93-download-on-demand-pinned-by-hash) |
+| Embedding budgets (owner re-budget) | Query embedding p50 ≤ 30 ms, p95 ≤ 45 ms at ≤ 16 tokens, and p50 ≤ 60 ms, p95 ≤ 80 ms at ≤ 64 tokens (measured with 2 threads: 26.2 / 34.0 and 56.9 / 67.3 ms). Background ≥ 1,000 tokens/s per thread, stated in tokens. Replaces 15 / 40 ms and ≥ 50 memories/s: those are above the f32 peak of current x86 cores at 56.6 MFLOP per token | [server and CLI §11](agent-memory-server-and-cli.md#11-budgets), [architecture §8](agent-memory-architecture.md#8-performance-budgets) |
+| Downstream of the re-budget | Recall budgets now include rows with query embedding: the embedding runs in parallel with the lexical and graph generators, and repeated query texts hit the existing per-store cache. Ingestion's nominal load becomes 40 memories/s across agents per background thread, from 200/s, which would need about 22 to 25 cores. Above it, vectors are deferred to `reembed` jobs and appraisal and linking keep their budgets. Saving a memory never waits for an embedding | [ingestion §3.3](agent-memory-ingestion.md#33-timings), [architecture §8](agent-memory-architecture.md#8-performance-budgets) |
+| Embedding fallbacks | `ort` f32: about 2× faster, but about 450 to 510 MB RSS, native code, and its default build downloads from `cdn.pyke.io`. It is the **owner-selectable alternative**, not the default. `tract` int8 and IBM's int8 ONNX are removed (min cosine 0.920). `multilingual-e5-small` saves only about 25 % of compute | [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2), [plan §4](agent-memory-implementation-plan.md#4-phases) |
+| Regex exception | Names `tokenizers`, `regex`, `fancy-regex`, `zip` and `rand`, pulled by `candle-core` 0.11.1 and `tokenizers`, inside `agent-memory-embed` only. The token-id parity test against Python stays mandatory, because the `fancy-regex` feature is implicit | [plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository) |
+| Storage engine | SQLite now. Turso later behind the port, as an unscheduled milestone with entry criteria: 1.0; stable FTS with stemming; `WITHOUT ROWID` with `UPDATE`, `DELETE`, indexes and FKs; fsync failure as an error, not a panic; power-loss test. The design changes it would need are listed. Blocking gaps today: no FTS5 (its tantivy FTS is experimental, has no stemming or diacritics, and does 386 one-row inserts/s); `WITHOUT ROWID` is insert-only (12 of our tables use it); no vector index; pre-1.0, with a WAL crash-loss fix in 0.8.0 and breaking behaviour between minors | [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3), [plan §4](agent-memory-implementation-plan.md#4-phases) |
+| Lexical at 1M | FTS5 frequent-term top-50 took 122 ms p95 against 25 ms. Fix: a frequent-term query shape. Frequent terms (in more than 2 % of rows) are left out when a rarer term remains; frequent-only queries rank the newest 2,000 matches. The budget is kept and gated by the P2 bench, with a re-budget as the fallback | [storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3) |
+| Vectors at 1M | sqlite-vec scans took 0.4 to 0.7 s against 40 ms. Adopted: binary codes resident in the core, a popcount scan, then a primary-key rerank, which took 31 ms p95 at 1M and 3.7 ms at 100k. sqlite-vec is dropped, which also removes its `unsafe` registration. Memory: 48 B of code per memory (about 57 B with row id and flags), about 57 MB per 1M-memory agent. It counts against the cache budget, is dropped first under LRU pressure, and is rebuilt lazily on open (about 1 s at 1M). Binary-code recall was measured only on synthetic vectors (1.0 at 100k, 0.65 at 1M), so there is now a recall gate on real embeddings (≥ 0.95 of exact), with more candidates or a larger f32 rerank as the fallback | [storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3), [evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites) |
+| Crash safety | 50 `kill -9` per engine, 0 failures, supports the durability design. Power loss was not tested; a power-loss test is added before the first release | [storage §15](agent-memory-storage.md#15-conformance-and-plan-suites) |
+
+### New requirement changes RC-47 to RC-50
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-47 | Light CLI transport pending S-1; ≤ 4 MB, ≤ 45 crates provisional | AMP frame over the Unix socket and TCP + TLS 1.3 (`rustls` + `ring`, pinned key, token per connection); no gRPC client; no resumption or 0-RTT now; ≤ 3 MB, ≤ 25 linked crates, p50 ≤ 3 / p95 ≤ 6 ms, ≤ 10 MB; gRPC responses carry no server-rendered text | S-1 |
+| RC-48 | Query embedding p50 ≤ 15 / p95 ≤ 40 ms at 64 tokens; ≥ 50 memories/s per thread; `mmap` loader; `tract` int8 fallback | `candle` f32 with our port and a `pread` loader; query p50 ≤ 30 / p95 ≤ 45 ms (≤ 16 tokens) and ≤ 60 / 80 ms (≤ 64 tokens); ≥ 1,000 tokens/s per thread; nominal ingestion 40 memories/s per background thread; `ort` owner-selectable | S-2, owner re-budget |
+| RC-49 | Embedded engine pending S-3 (Turso proposed) | SQLite now; Turso later behind the port with entry criteria (the owner's preference, deferred) | S-3 |
+| RC-50 | H16 and H17 at 1M assumed FTS5 and sqlite-vec would meet 25 and 40 ms | Frequent-term lexical shape; vector search over core-resident binary codes with a PK rerank and a recall gate on real embeddings; sqlite-vec dropped | S-3 |
+
+### New decisions AM-ADR-44 to 48
+
+**AM-ADR-44 Light CLI transport** (decides the pending part of AM-ADR-39; amends AM-ADR-15).
+*Decision*: the light CLI speaks the AMP frame over the Unix socket and over TCP + TLS 1.3 with
+`rustls` and `ring`, blocking, the server key pinned (SPKI SHA-256), a token on every connection;
+gRPC stays for the v2 UI and other-language clients, whose responses carry no server-rendered text;
+no TLS resumption or 0-RTT now. *Alternatives*: a `tonic` gRPC client (70 crates, `tokio`, no
+rendered output); OpenSSL with session files and 0-RTT reads (4.95 ms p50 locally); `aws-lc-rs`
+(22 to 30 ms of entropy seeding per process). *Consequences*: one binary, one codec; about +0.5 ms
+per call over the Unix socket; 0-RTT is a later option for read-only calls on links with RTT ≥ 5 ms
+and needs our own server ticket store.
+
+**AM-ADR-45 Embedding runtime and budgets** (amends AM-ADR-18 and AM-ADR-35). *Decision*: `candle`
+0.11.1 f32 with our own ModernBERT port, a safe `pread` loader (no `mmap`, no `unsafe`),
+`malloc_trim` after load, 2 query threads and 1 background thread, 512-token truncation; the
+re-budget of RC-48; the safetensors download pinned at revision `835ad140…` with our own `LICENSE`
+and `NOTICE`. *Alternatives*: `ort` (about 2× faster, 450 to 510 MB RSS, native, build-time
+download: owner-selectable), `tract` and int8 models (fail accuracy or speed), `candle-transformers`
+(wrong activation). *Consequences*: exact embeddings in 172 MB; ingestion's nominal load bounded by
+about 1,000 tokens/s per background thread; vectors lag under bursts, saving never does; Apple
+Silicon still to be measured.
+
+**AM-ADR-46 SQLite now, Turso later behind the port** (amends AM-ADR-27 and AM-ADR-41). *Context*:
+the owner prefers Turso. *Decision*: SQLite (rusqlite bundled, FTS5) is the embedded default; a
+Turso backend is an unscheduled milestone entered when Turso meets the criteria of storage §7.0.
+*Consequences*: the port, schema, export format and suites stay engine-neutral; the S-3 harness
+reruns per Turso release; the owner's preference is recorded as deferred, not dropped.
+
+**AM-ADR-47 Frequent-term lexical shape** (amends H16). *Decision*: per-term document counts from
+`fts5vocab`; terms in more than 2 % of rows are dropped from mixed queries; frequent-only queries
+rank the newest 2,000 matches, with `meta.warnings: ["lexical_window"]`. *Alternatives*: re-budget
+H16 at 1M to S-3's measured 122 ms; a lexical engine outside SQLite. *Consequences*: FTS5 work bounded
+by the window; unmeasured until the P2 bench, which gates it, with a re-budget as the fallback.
+
+**AM-ADR-48 Vector search over core-resident binary codes** (amends H17 and H32). *Decision*: per
+open store, the active space's 48-byte codes, with row ids and flags, are held in the core. A
+popcount scan picks k' = 8k candidates, reranked exactly by primary key in SQL. sqlite-vec and vec0
+tables are dropped. *Consequences*: H17 within budget at 100k and 1M on S-3's data; about 57 MB per
+1M-memory agent in the cache budget, rebuilt lazily on open; recall must pass a gate on real
+embeddings, with more candidates or a larger f32 rerank as the fallback; no `unsafe` extension
+registration.
+
+### Open questions for the owner
+
+None. The S-2 re-budget is applied as the owner was told, with `ort` recorded as the owner's option.
+
+### Document changes (round 5)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md) | Decision table; §2 (no `aws-lc-rs` or OpenSSL; TLS is `rustls` + `ring`); §3 embedding threads; §4.1 `tls://` with a token on every connection; §4.3 TLS profile (ECDSA P-256 key, SPKI SHA-256 pins, no tickets); §4.4 the S-1 decision with its numbers; §4.5 gRPC without rendered text; §9.1-§9.4 the S-2 runtime, manifest, hashes, licence files, CDN host and alternatives; §10 `AGENT_MEMORY_SERVER`; §11 budgets with measured values; SC-3, SC-9, SC-11, SC-12 |
+| [agent-memory-storage.md](agent-memory-storage.md) | §1 and §6 (SQLite, core-resident vectors); §7.0 Turso deferred with evidence, entry criteria and design changes; no sqlite-vec (§7.1, DDL); H16, H17, H32 and budgets; §10.3 frequent-term shape and binary codes; §11 caches; §15 conformance (recall gate, crash note) |
+| [agent-memory-architecture.md](agent-memory-architecture.md) | Goals, system context, components, budgets with query embedding, security rows, builds, dependency and `unsafe` rules, configuration (`[embedding]` threads, `[search]`) |
+| [agent-memory-recall.md](agent-memory-recall.md), [agent-memory-ingestion.md](agent-memory-ingestion.md), [agent-memory-evaluation.md](agent-memory-evaluation.md), [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [agent-memory-access.md](agent-memory-access.md), [agent-memory-interfaces.md](agent-memory-interfaces.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | Generators and costs; nominal ingestion load and vector deferral; S3 recall gate, benchmarks, power-loss test; spikes closed, P1a/P2 scope, Turso and `ort` milestones, unsafe allow-list, regex exception, risks; SHA-256 pins, no resumption; gRPC render note; RC-47 to RC-50 |
+
+## Round 4 (2026-12-02): owner decisions
+
+The owner answered the open questions OQ-1 to OQ-4 and set a new direction for access, transports,
+lifecycle and storage. Every decision below is applied throughout the specs; two choices are
+pending spikes that are running (S-1 transport, S-3 Turso).
+
+### Inputs
+
+1. **Model download (OQ-1)**: downloaded on demand like Agentic Org's tools, not bundled; pinned by
+   hash in the binary, cached in the data directory, configurable mirror, `model install --from
+   <file>` offline; lexical + graph (degraded) with progress until ready.
+2. **Identity (OQ-2)**: no human approval at all; facets are created, formed and evolved as an
+   emergent result of memories; every change carries its lineage (memory ids and weights); the
+   admin views, edits (an admin-sourced memory in the lineage) and reverts, with a change feed;
+   approval flows, `identity approve` and the approval-related spike and gates removed; automatic
+   integrity gates kept.
+3. **Access (OQ-3)**: exactly two roles, `agent` and `admin`; no manager, team lead or other access
+   concept; principal = admin; Agentic Org is an admin client.
+4. **Retention and forgetting people (OQ-4)**: memories are kept until the agent is told to forget;
+   forgetting is per agent (the admin fans out); forgetting a person pseudonymises (placeholder,
+   names, aliases, identity links and identifying attributes removed, mentions redacted through
+   spans, re-embedding and re-indexing, everything learned kept), with an audit trail that never
+   keeps the erased name; one line on re-identifiability.
+5. **Spikes**: launchd and socket activation dropped (the host supervises; standalone users run
+   `agent-memoryd serve`); Turso proposed to replace SQLite, pending S-3; the OS-authentication
+   spike folded into the credentials design.
+6. **Network first**: TCP + TLS from P1a, spoken by the light CLI; the Unix socket for trusted local
+   use; transport choice pending the CLI spike.
+7. **Host-agnostic**: agent-memory knows nothing about Agentic Org and exposes an admin management
+   API (create, list, delete, credentials, export, import, move, status).
+8. **Agent identity and credentials**: committed identity files without secrets; resolution order
+   with `ambiguous_agent`; `init`, `whoami`, `login`, `logout`; device keys, challenge-response,
+   short-lived tokens, device-code enrollment, admin presence, host-injected tokens; a threat model.
+9. **Signing (OQ-5, answered after the first round-4 pass)**: no code signing or notarization for
+   now; macOS builds are not a concern at this stage. Nothing in P0, P1a or P1b may depend on a
+   signed or notarized binary, entitlements or an Apple Developer ID; on macOS the device key uses
+   the login Keychain plus the `0600` file fallback; Secure Enclave keys, Keychain access groups and
+   the signed helper move to a later signed-builds milestone; admin presence on macOS falls back like
+   other platforms without presence, keeping the explicit opt-in and the audit flag.
+
+### How each decision was applied
+
+| # | Applied as | Where |
+| --- | --- | --- |
+| 1 | Pinned manifest in the binary; download into `models/.partial/` with resumable ranges, size and hash checked while streaming, atomic install; `embedding.download = auto \| manual`, `embedding.mirrors`, `AGENT_MEMORY_MODEL_MIRROR`; `model install --from <file>`; progress in `status` and `hello`; `meta.degraded: ["vector_downloading"]`. The ~200 MB package concern is gone | [server and CLI §9.3](agent-memory-server-and-cli.md#93-download-on-demand-pinned-by-hash) |
+| 2 | Changes `form`, `activate`, `evolve`, `demote`, `revert`, `edit`; lineage weights `r = S · τ · q · c` normalized, contradictions negative, triggers; gates: evidence (stricter for value and purpose), lineage (no external content), rules, rate, probation (28 days for value and purpose), a weekly drift budget enforced at runtime; `identity changes` (the change feed), `identity explain`, `identity edit`, `identity revert`; `identity approve\|reject` and the approval config removed; `identity_lineage` table | [model §8](agent-memory-model.md#8-identity-and-core-memories), [interfaces §8.15](agent-memory-interfaces.md#815-identity-and-review) |
+| 3 | Roles in every `OpSpec` (`none`, `agent`, `admin`); `principal_op`, `PrincipalAuth`, `Caller`, grants (`cross_agent_read`, `people_admin`, viewer) removed; trust `principal` renamed `admin` and a `person` trust added for people's words relayed by an admin client (no access meaning); `act_as`, `content_trust` and `attribution` for admin clients | [access §2](agent-memory-access.md#2-roles), [interfaces §4](agent-memory-interfaces.md#4-roles-agents-and-trust), [architecture §2.2](agent-memory-architecture.md#22-trust-and-authority) |
+| 4 | Retention off by default (`episode_retention_days = 0`); `forget --person` as a resumable pseudonymisation job with mention spans, a residual pass, re-embedding, node erasure, physical erasure (`secure_cleanup`), a privacy epoch for in-flight worker jobs, `forget_log` without the name, tests FP-1 to FP-10 including a byte scan | [ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation), [storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1) |
+| 5 | No `service install`, launchd or systemd units, socket activation or idle exit; S-4 dropped; S-3 re-scoped to Turso vs SQLite with storage §7.0 listing what either engine must show; S-5 re-scoped to credentials and keystores | [server and CLI §6](agent-memory-server-and-cli.md#6-server-lifecycle), [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3), [plan §4](agent-memory-implementation-plan.md#4-phases) |
+| 6 | TLS listener (`rustls`, TLS 1.3, pinned server key, ALPN) and the Unix socket from P0/P1a; host mode, the host socket and the token-only agent socket removed; the spool replayed by the client | [server and CLI §4](agent-memory-server-and-cli.md#4-transports) |
+| 7 | Admin management API (§8.16 of interfaces); Agentic Org section rewritten as an admin client (broker with `act_as = agent`, optional injected tokens, sandbox requirement) | [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api), [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
+| 9 | macOS keystore: login-Keychain generic-password items with the file fallback; no presence check on macOS (refused until the audited `admin_presence = "none"` opt-in, or a server under its own OS user); a threat-model row for unsigned macOS; S-5 limited to unsigned keystores; AC-10 and AC-11 need no signed binary; Secure Enclave, Keychain access groups, `agent-memory-auth` and Touch ID moved to the signed-builds milestone (not scheduled) | [access §6.2](agent-memory-access.md#62-device-keys), [§6.5](agent-memory-access.md#65-admin-credentials), [§6.8](agent-memory-access.md#68-later-milestone-signed-builds), [§8](agent-memory-access.md#8-threat-model), [plan §4](agent-memory-implementation-plan.md#4-phases) |
+| 8 | New spec [access](agent-memory-access.md): identity files, resolution, commands, device keys and keystores per platform, enrollment, handshake and tokens, admin credentials, host tokens, revocation and audit, the threat model, AC-1 to AC-14; Hello auth in the IDL (`KeyProof`, `Grant`, `Auth` frame), `access.proto`; primer with the identity rule | [access](agent-memory-access.md), [interfaces §14.9-§14.10](agent-memory-interfaces.md#149-frameproto) |
+
+### New requirement changes RC-36 to RC-46
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-36 | The model is a hard dependency shipped with the server package (~200 MB) | Downloaded on demand, pinned by hash in the binary, cached in the data directory, configurable mirror, offline install from a file; degraded with progress until ready | OQ-1 |
+| RC-37 | Promotion gates with verified-principal approval for values and purpose | Identity emerges from memories without approval; lineage with ids and weights on every change; admin view, edit, revert and change feed; integrity gates kept | OQ-2 |
+| RC-38 | Principals with authority, people's grants, viewer roles | Two roles, `agent` and `admin`; principal = admin; hosts are admin clients | OQ-3 |
+| RC-39 | 90-day transcript retention; `forget --person` purges across agents | Kept until forgotten; forgetting per agent (admin fan-out); a person is pseudonymised, nothing learned is deleted | OQ-4 |
+| RC-40 | User service with socket activation (launchd, systemd) | Foreground `serve`, host or operator supervision; no socket activation | Owner, decision 5 |
+| RC-41 | SQLite is the embedded default | Embedded engine pending spike S-3 (Turso); either fits behind the port | Owner, decision 5 |
+| RC-42 | Unix sockets for the light CLI and hosts; TLS only for gRPC (P3b) | TLS over TCP from P1a for the light CLI; the Unix socket for trusted local use; transport pending S-1 | Owner, decision 6 |
+| RC-43 | An Agentic Org-specific host mode | A host-agnostic admin management API; Agentic Org is an admin client | Owner, decision 7 |
+| RC-44 | Agent id configured per harness (RC-35) | Agent identity files in the repository and a resolution order ending in `ambiguous_agent` | Owner, decision 8 (supersedes RC-35) |
+| RC-45 | Local principal authentication or `principal_unverified`; host and agent sockets (RC-32) | Device keys, challenge-response, short-lived tokens, enrollment, admin presence, host-injected tokens; a threat model per deployment | Owner, decision 8 (supersedes RC-32) |
+| RC-46 | macOS keys in the Secure Enclave and admin presence by Touch ID through a signed helper (open question OQ-5) | No signed or notarized binary, entitlements or Apple Developer ID in P0-P1b: login-Keychain keys with the file fallback, no macOS presence check (audited opt-in); signed builds are a later milestone | OQ-5, deferred by the owner |
+
+### New decisions AM-ADR-35 to 43
+
+**AM-ADR-35 The embedding model is downloaded on demand** (amends AM-ADR-18). *Context*: OQ-1: a
+~200 MB package was unwelcome. *Decision*: the server binary pins each model's manifest (files,
+sizes, blake3 hashes, upstream revision); the server downloads the model on first start (or on
+`model install`) from configurable mirrors, verifies every byte while streaming, installs it
+atomically into the data directory's content-addressed cache, and serves lexical + graph retrieval
+with progress until it is ready; `model install --from <file>` covers offline machines.
+*Consequences*: small packages; one network access by the server, verified and optional
+(`download = "manual"`); mirrors need no trust.
+
+**AM-ADR-36 Identity emerges from memories, with lineage and no approvals** (amends AM-ADR-22).
+*Decision*: facets are formed, activated, evolved and demoted by the sleep cycle's identity job;
+every change stores its lineage (memory ids, normalized weights, triggers); gates are automatic
+integrity checks (evidence, no external content in the lineage, rules, rate, probation, a weekly
+drift budget); the admin acts after the fact through the change feed, edits (stored as `admin`
+memories in the lineage) and exact reverts. *Alternatives*: approval for values and purpose (the
+round-2 default), rejected by the owner. *Consequences*: identity is explainable change by change;
+nothing waits for a person.
+
+**AM-ADR-37 Two roles** (replaces the access part of AM-ADR-05; amends AM-ADR-26 and AM-ADR-29).
+*Decision*: `agent` (its own store only) and `admin` (everything); "principal" means the admin; no
+other access concept. Trust stays a property of content: `admin` > `system` > `person` > `agent` >
+`external`, where `person` is a person's words relayed by an admin client with a verified author.
+Hosts are admin clients; `act_as = agent` lets a broker run a call with the agent's semantics.
+*Consequences*: a much smaller authorization surface; finer policies (who in an organization may
+use a host's memory commands) belong to the host.
+
+**AM-ADR-38 Forgetting a person is pseudonymisation** (amends AM-ADR-29). *Decision*: memories are
+kept until the agent is told to forget; forgetting a person in a store replaces them with a stable,
+per-store placeholder, removes names, aliases, identity links and identifying attributes, redacts
+mentions through recorded spans plus a residual pass, re-embeds and re-indexes, physically erases
+old bytes, and keeps every memory, lesson and relationship; the audit holds no name and no hash of
+one. *Consequences*: the agent keeps what it learned; the placeholder may still be re-identifiable
+from context; mention spans become part of the link stage from P1a.
+
+**AM-ADR-39 Network first** (amends AM-ADR-15; supersedes AM-ADR-32). *Decision*: a TLS listener
+(TLS 1.3, `rustls`, the server's key pinned by clients, ALPN) from P1a and the Unix socket for
+trusted local use, both with the same credentials; the light CLI speaks TLS; whether it uses the
+AMP frame or gRPC over TLS, and how it resumes sessions, is **pending spike S-1**. Host mode and its
+sockets are removed. *Consequences*: sandboxed agents and other machines reach the server; the light
+CLI's budget grows (≤ 4 MB, ≤ 45 crates, pending S-1; settled in round 5 by RC-47 / AM-ADR-44 at ≤ 3 MB and ≤ 25 linked crates).
+
+**AM-ADR-40 Agent identity files and credentials** (supersedes AM-ADR-31; amends AM-ADR-25).
+*Decision*: committed identity files name agents without secrets; the CLI resolves the agent or
+fails with `ambiguous_agent`; device keys per (machine, agent) live in the OS keystore
+(non-exportable where hardware allows), tokens come from a challenge-response bound to the TLS
+session, enrollment is a device code approved by the admin (automatic for the same OS user on a
+local single-user server), admin credentials sit behind user presence, and hosts inject short-lived
+per-agent tokens or broker. *Context*: a same-OS-user agent that can run the CLI can use whatever
+the CLI uses; the design is honest about it (access §8). *Consequences*: agents move between
+machines by file and login; isolation is real only with a host sandbox.
+
+**AM-ADR-41 Embedded engine pending S-3** (amends AM-ADR-27). *Decision*: Turso is evaluated as the
+embedded default against SQLite; the port, the logical schema, the export format and the suites are
+engine-neutral; SQLite stays the reference design until S-3 reports. *Consequences*: no work below
+the port starts before S-3; physical erasure joins the port contract.
+
+**AM-ADR-42 Host-agnostic admin API and lifecycle** (amends AM-ADR-17 and AM-ADR-30). *Decision*:
+agent-memory exposes one admin management API (agents, enrollment, devices, tokens, admin keys,
+export, upload, import, move, TLS rotation, status) and knows nothing about any host; the server
+runs in the foreground or under a host or operator supervisor; socket activation, shipped service
+units and idle exit are out of scope. *Consequences*: Agentic Org integrates as an admin client;
+standalone users run `agent-memoryd serve`.
+
+**AM-ADR-43 No signed builds in the current scope** (amends AM-ADR-40). *Context*: OQ-5: Secure
+Enclave keys, Keychain access groups and Touch ID presence need a Developer ID-signed, notarized
+binary with an application-identifier entitlement; the owner deferred signing. *Decision*: nothing
+in P0, P1a or P1b depends on a signed or notarized binary, entitlements or an Apple Developer ID. On
+macOS, device keys are software P-256 keys in login-Keychain generic-password items (access list:
+the `agent-memory` binary), with the `0600` file fallback; admin presence on macOS falls back like
+any platform without presence: admin operations are refused unless the person opts in
+(`admin_presence = "none"`, `status` warning, `unprotected` audit flag) or runs the server under its
+own OS user. Secure Enclave keys, Keychain access groups, the signed helper `agent-memory-auth` and
+Touch ID move to a later "signed builds" milestone (access §6.8). *Consequences*: no Apple account or
+signing pipeline is needed now; on Macs, keys are protected at rest by the login Keychain but are
+exportable through the CLI, and admin operations by same-user agents are possible under the opt-in,
+as the threat model states.
+
+### Pending on spikes
+
+| Spike | Pending decision | Specs written to fit either outcome |
+| --- | --- | --- |
+| S-1 (running) | AMP frame over TLS vs gRPC for the light CLI; TLS session resumption between invocations; the TLS library (`rustls` or a system OpenSSL); light CLI size and crate budget | [server and CLI §4.4](agent-memory-server-and-cli.md#44-light-cli-transport-decided-by-spike-s-1), [§11](agent-memory-server-and-cli.md#11-budgets) |
+| S-3 (running) | Turso or SQLite as the embedded engine | [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) |
+| S-2 (running) | `candle` with the default model: parity, latency, RSS; fallbacks | [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2) |
+| S-5 | Unsigned keystores: login-Keychain items (prompts across upgrades), file, TPM, Secret Service, kernel keyring; which the light CLI links directly; signing latency; polkit presence | [access §6.2](agent-memory-access.md#62-device-keys) |
+
+### Open questions closed
+
+| Question | Closed by |
+| --- | --- |
+| OQ-1 Model data size in the package | RC-36, AM-ADR-35: downloaded on demand |
+| OQ-2 Identity approval policy | RC-37, AM-ADR-36: no approvals |
+| OQ-3 Who may read an agent's memory | RC-38, AM-ADR-37: the agent and the admin |
+| OQ-4 Retention of memories about people | RC-39, AM-ADR-38: kept until forgotten; pseudonymisation |
+| OQ-5 Apple signing identity for macOS builds | RC-46, AM-ADR-43: deferred by the owner; no signing in current scope |
+
+### Document changes (round 4)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-access.md](agent-memory-access.md) | New: roles, agent identity files, resolution, `init`/`whoami`/`login`/`logout`, device keys and keystores (unsigned, OQ-5), enrollment, handshake and tokens, admin credentials, host tokens, revocation and audit, the signed-builds milestone (§6.8), admin management API, threat model (with unsigned macOS), AC-1 to AC-14 |
+| [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md) | Rewritten: network-first listeners, TLS, transport pending S-1, deployments instead of host mode, lifecycle without socket activation, client-side spool replay, model download on demand, budgets, SC-1 to SC-13 |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | Roles in the catalogue and IDL, admin management API, identity without approvals and the change feed, `forget --person` pseudonymisation, primer with the identity rule, Agentic Org as an admin client, `access.proto`, Hello auth, 78 methods, I-16 and I-17 |
+| [agent-memory-model.md](agent-memory-model.md) | Identity formation, lineage, gates and admin tools (§8.2-§8.5); trust `admin` and `person`; memories kept until forgotten |
+| [agent-memory-storage.md](agent-memory-storage.md) | Embedded engine pending S-3 (§7.0); port additions for spans, text rewriting, node erasure and physical erasure; `mention_spans`, `identity_lineage`, `forget_log`; credential tables in the registry; trust encoding with `person` |
+| [agent-memory-ingestion.md](agent-memory-ingestion.md) | §14.1 pseudonymisation with FP-1 to FP-10; retention off by default; V19 privacy epoch; trust renames |
+| [agent-memory-architecture.md](agent-memory-architecture.md), [agent-memory-recall.md](agent-memory-recall.md), [agent-memory-evaluation.md](agent-memory-evaluation.md), [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [agent-memory-ui-v2.md](agent-memory-ui-v2.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | Matching changes: concepts, security model, configuration, suites (S9, S10, S11 with forgetting residue), phases (P1a network and credentials, P1b forgetting and identity admin, P3b emergent identity), Agentic Org increment AO-1 to AO-12, risks, requirement markers RC-36 to RC-46 |
 
 ## Round 3 (2026-12-02): independent review
 
@@ -149,7 +441,7 @@ several and set the judgment calls. All 43 are resolved in the specs; the ledger
 
 ### New decisions AM-ADR-31 to 34
 
-**AM-ADR-31 Local principal authentication.** *Context*: R3-01: a same-user agent can drive a pty
+**AM-ADR-31 Local principal authentication.** (*Superseded in round 4 by AM-ADR-40.*) *Context*: R3-01: a same-user agent can drive a pty
 and answer a terminal prompt. *Decision*: in local mode, principal operations are authenticated by
 the operating system (macOS LocalAuthentication through `agent-memory-auth`, Linux polkit
 `auth_self`, or a configured different-uid helper), run by the server; without one, they are recorded
@@ -157,7 +449,7 @@ the operating system (macOS LocalAuthentication through `agent-memory-auth`, Lin
 satisfying identity gates, flagged in `explain`; `--agent` overrides are refused. *Consequences*:
 honest local semantics; real isolation needs host mode with a sandbox; spike S-5.
 
-**AM-ADR-32 Host mode sockets** (amends AM-ADR-15 and AM-ADR-30). *Decision*: host mode has no local
+**AM-ADR-32 Host mode sockets** (amends AM-ADR-15 and AM-ADR-30; *superseded in round 4 by AM-ADR-39*). *Decision*: host mode has no local
 mode; the host socket requires the host token and lives with it in a directory the host's sandbox
 denies to agents; an optional agent socket accepts session tokens only; the spool is not ingested.
 *Consequences*: the host must enforce the sandbox (Agentic Org: managed-agent profiles deny the
@@ -183,15 +475,15 @@ stor = storage, rec = recall, ing = ingestion, eval = evaluation, plan = impleme
 
 | Id | Sev | Location | Issue | Resolution |
 | --- | --- | --- | --- | --- |
-| R3-01 | Critical | srv §5, if §4, arch §9, I-7, eval S10 | `/dev/tty` confirmation is forgeable through a pty; local mode let an agent name any agent | AM-ADR-31: OS user authentication or `principal_unverified`; configured agent id only; `--agent` needs authentication; S10 and I-7 scoped to host and token modes; SC-12. [server and CLI §5.2-§5.3](agent-memory-server-and-cli.md#52-local-principal-authentication) |
-| R3-02 | High | srv §4, §5; arch §9 | Host mode left token-less same-uid peers in local mode, the host token readable by any same-uid process, and spool ingestion on | AM-ADR-32: no local mode in host mode; host socket and token in a sandbox-denied directory; token-only agent socket; no spool; SC-13, AO-11. [server and CLI §4.2](agent-memory-server-and-cli.md#42-host-mode-host-socket-and-agent-socket) |
+| R3-01 | Critical | srv §5, if §4, arch §9, I-7, eval S10 | `/dev/tty` confirmation is forgeable through a pty; local mode let an agent name any agent | AM-ADR-31: OS user authentication or `principal_unverified`; configured agent id only; `--agent` needs authentication; S10 and I-7 scoped to host and token modes; SC-12. [server and CLI §5.2-§5.3](agent-memory-access.md#65-admin-credentials) (now access §6.5, round 4) |
+| R3-02 | High | srv §4, §5; arch §9 | Host mode left token-less same-uid peers in local mode, the host token readable by any same-uid process, and spool ingestion on | AM-ADR-32: no local mode in host mode; host socket and token in a sandbox-denied directory; token-only agent socket; no spool; SC-13, AO-11. [server and CLI §4.2](agent-memory-server-and-cli.md#51-deployments) (now §5.1, round 4) |
 | R3-03 | High | ing §9.4, model §3.3, arch §2.2, model §8.2 | A worker's paraphrase of an authoritative document got `principal`/`system` trust and could satisfy the core gate | Trust caps (`agent`; `system` only for verified verbatim quotes; `principal` only for rules passing the quote check); projections never satisfy core gates alone. [ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check) |
 | R3-04 | High | rec §7, stor §3.1 | ≤ 32 edges per node let `check` miss a forbidden path and answer `clear` | No per-node cap for `check`; any bound hit → `unknown` + `check_truncated`; high-fan-out fixture in S2. [recall §7](agent-memory-recall.md#7-conflict-check) |
 | R3-05 | High | srv §7 | 50 ms including `hello` failed the first read after an idle exit | Offline only on a missing or refused socket; ≤ 2 s wait for `HelloOk`; SC-6. [server and CLI §7](agent-memory-server-and-cli.md#7-offline-behaviour) |
 | R3-06 | High | plan §4, eval S2/S11, if §8.1 | P1 acceptance depended on P2 features (adoption, fuzzy, projections, staging, U) | P1a/P1b re-cut with phase subsets for every suite; no staging in P1; `U = 1.0` until P2; examples fixed. [plan §4](agent-memory-implementation-plan.md#4-phases), [evaluation §4.1](agent-memory-evaluation.md#41-suite-subsets-by-phase) |
 | R3-07 | High | if §7, rec §1, model §6.1, stor §5 | Read side-effect writes unspecified | AM-ADR-33. [ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads) |
 | R3-08 | High | if §7, srv §5 | Standalone hosts could not capture | Local `capture` with source `hook`; Claude Code and Codex hooks; versioned adapters; hook factor 0.7. [interfaces §8.12](agent-memory-interfaces.md#812-capture) |
-| R3-09 | Medium | arch §12, stor §12.1 | Default agent id `local:default` shared by harnesses | No default; configured per harness; fail closed with the fix. [server and CLI §5.3](agent-memory-server-and-cli.md#53-agent-identity-in-local-mode) |
+| R3-09 | Medium | arch §12, stor §12.1 | Default agent id `local:default` shared by harnesses | No default; configured per harness; fail closed with the fix. [server and CLI §5.3](agent-memory-access.md#4-identity-resolution) (now access §4, round 4) |
 | R3-10 | Medium | ing §5, stor `jobs_once` | Coalescing into a leased job lost updates; snapshot results applied blindly | Coalesce only into ready jobs; `row_version` check before applying. [ingestion §5](agent-memory-ingestion.md#5-job-queue-and-leases) |
 | R3-11 | Medium | stor §7.3, ing §3.3, arch §8 | 200 ms background batches vs a 5 ms ack; macOS `F_FULLFSYNC` | Per-platform ack budgets; background transactions ≤ 5 ms (Linux) / 10 ms (macOS) while foreground waits; background commits `NORMAL`. [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit) |
 | R3-12 | Medium | ing §3.5, stor §7.3 | 20/s rate limit vs ≥ 2,000 acks/s target | Limits are runaway protection; the capacity bench raises them; stated in both |
@@ -529,7 +821,7 @@ P00-P06 = parts 00-06 (commit `5eafcbd54`); both commits are in vgmello/agentic-
 | Id | Sev | Location | Issue | Resolution |
 | --- | --- | --- | --- | --- |
 | F-01 | Critical | REQ §1 Subsystems 1-2, §User Experience; M §1.2; P01 §2; P03 §2 | Scope: the "memory kernel" includes an agent runtime (orchestrator, Zone 1/2 prompt assembly, KV-cache management, tool-output pruning, `tokio::spawn` delegate pool). A plugin cannot control the prompts or caches of Claude Code or Codex, which are Agentic Org's managed runtimes, and Agentic Org already assembles prompts in static-to-volatile order (`org-session-instructions`). | Memory service only. `context` returns a pinned block with an `etag` for hosts' stable prefixes; delegate pool removed; pruner and blob store deferred to an optional context kit. [Architecture §1.2](agent-memory-architecture.md#12-non-goals), RC-1 |
-| F-02 | Critical | REQ §5 `retain --trust-ring <0..3>`; P04 `cli.rs` `Retain.trust_ring`; P05 `enqueue_episode_persistent` | Trust is self-asserted: any caller can claim "authenticated human principal" and create or revoke Tier 0 invariants. | Trust from the transport: host mode trusts the host-asserted caller on a private channel; local mode treats CLI callers as `agent`, principal-only ops need terminal confirmation; per-message source trust in episodes. [Interfaces §4](agent-memory-interfaces.md#4-callers-agents-and-trust), RC-2 |
+| F-02 | Critical | REQ §5 `retain --trust-ring <0..3>`; P04 `cli.rs` `Retain.trust_ring`; P05 `enqueue_episode_persistent` | Trust is self-asserted: any caller can claim "authenticated human principal" and create or revoke Tier 0 invariants. | Trust from the transport: host mode trusts the host-asserted caller on a private channel; local mode treats CLI callers as `agent`, principal-only ops need terminal confirmation; per-message source trust in episodes. [Interfaces §4](agent-memory-interfaces.md#4-roles-agents-and-trust), RC-2 |
 | F-03 | Critical | P04 `apply_retain_payload_safely` step 3 | Ontology links are inserted at `authority_tier = 3` regardless of the input ring, so untrusted external content writes fact-level structural edges that can drive hard blocks (or hide conflicts). | Structural edges carry evidence trust; paths through external edges yield `warn`, never `block`. [Recall §7](agent-memory-recall.md#7-conflict-check) |
 | F-04 | High | REQ §1 S4; M §1.2; P01 §3; P05 §4, RT-02 | Embedding spaces conflated: BGE-small (384) and Nomic v1.5 truncated to 384 are treated as interchangeable because the dimensions match; no model identity, no task prefixes (Nomic requires them), no re-embedding plan; the "norm ≈ 0.7071" claim assumes uniform energy, which Matryoshka models do not have. | `embedding_spaces` with model, weights hash, dims, pooling, prefixes, truncation; vectors never compared across spaces; atomic re-embed migration. [Storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1), [ingestion §12](agent-memory-ingestion.md#12-maintenance-and-sleep-cycles) |
 | F-05 | High | REQ §6 KPIs; M §1.1; P00 §1 table; P01 §1; P06 §2 | Unrealistic claims: "8-15 ms p95 at 100k+ nodes, exact SIMD scan, Recall = 1.0" (500k × 384 f32 vectors is 768 MB scanned per query; query embedding alone costs 5-30 ms; a CLI cold start loads the model); "sub-2 ms gate"; "70-90 % token reduction", "85-95 % KV hit rate" (properties of a harness, not of memory); "95 %+ on LongMemEval-M and BEAM" (above published results; those datasets have no edge-level ground truth). | Per-op budgets by scale and mode, measured at phase exits; external datasets tracked, not gated. [Architecture §8](agent-memory-architecture.md#8-performance-budgets), [evaluation §1](agent-memory-evaluation.md#1-policy), RC-5 |

@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -83,8 +83,8 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
-| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); with `deep`, details too | 50 | BM25 (`text` 1.0, `search_extra` 0.6) |
-| Vector (V) | Query embedding in the active space | Current, non-cold (hot index, H17); `deep` adds the cold memories' binary codes (H32), with its own budget | 50 | Cosine (after rerank in `bit` format) |
+| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped; frequent terms (in > 2 % of the agent's memories) left out when a rarer term remains, and frequent-only queries ranked over the newest 2,000 matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); with `deep`, details too | 50 | BM25 (`text` 1.0, `search_extra` 0.6) |
+| Vector (V) | Query embedding in the active space (computed while L, G and E run; a repeated query text hits the per-store cache) | Current, non-cold entries of the core-resident binary-code index (H17), k' = 8 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
 
@@ -96,8 +96,8 @@ node (≤ 32 per node), which spreads in turn. Memories that mention several see
 to 2,000 visited mentions. Personalized PageRank over the same subgraph is a P4 option evaluated
 against this in S3.
 
-Disabled generators (no vector capability, no active space, `as_of` set) are skipped and listed in
-`meta.degraded`.
+Disabled generators (no vector capability, no active space, `as_of` set, the store's code index still
+loading) are skipped and listed in `meta.degraded`.
 
 ### 3.2 Fusion and multipliers
 
@@ -110,7 +110,7 @@ final(d) = rrf(d) · T · C · U · S · B · X · R · I
 
 | Factor | Values | Meaning |
 | --- | --- | --- |
-| `T` trust | principal 1.0, system 1.0, agent 0.9, external 0.6 | Source credibility |
+| `T` trust | admin 1.0, system 1.0, person 1.0, agent 0.9, external 0.6 | Source credibility |
 | `C` confidence | `0.5 + 0.5 · confidence` | |
 | `U` utility | preferences and lessons with `u_obs ≥ 1`: `clamp((μ + 0.8·σ·c) / (μ₀ + 0.8·σ₀·c), 0.10, 1.35)` with `c = sqrt(ln(1 + N))` and the prior `μ₀ = 2/3, σ₀ = 0.2357` (§11); otherwise 1.0. Continuous: an unrated memory scores 1.0 and a helpful rating raises it | What keeps working |
 | `S` status | active 1.0, own staged 0.85, suspect 0.7, probation 0.5 | |
@@ -150,15 +150,15 @@ trust.
 
 ## 4. Worked example: what did Alice say about the deploy
 
-Agent store (excerpt): `Alice_Martin` (person, alias `alice`, identity `agentic-org:member/…`),
+Agent store (excerpt): `Alice_Martin` (person, alias `alice`, identity `acme:member/…`),
 `Alice_Notifier` (service, alias `alice`), `Deploy_Process` (concept, aliases `deploy`, `deploys`),
 and these memories:
 
 | Memory | Gist | Mentions | Trust | S | Activation `B` |
 | --- | --- | --- | --- | --- | --- |
-| m-2a3b4c5d6e | Deploys need a green canary for 30 min first | Alice_Martin (author), Deploy_Process (subject) | principal | 0.55 | -0.6 |
+| m-2a3b4c5d6e | Deploys need a green canary for 30 min first | Alice_Martin (author), Deploy_Process (subject) | person | 0.55 | -0.6 |
 | m-6e5d4c3b2a | 2026-11-21 Alice rolled back my Friday deploy: canary errors at 4% | Alice_Martin (subject), Deploy_Process (mention) | system | 0.82 | -0.8 |
-| m-7a7a7a7a7a | Alice prefers PRs under 300 lines | Alice_Martin (subject) | principal | 0.30 | -1.2 |
+| m-7a7a7a7a7a | Alice prefers PRs under 300 lines | Alice_Martin (subject) | person | 0.30 | -1.2 |
 | m-9b9b9b9b9b | The deploy script lives in ops/deploy.sh | Deploy_Process (mention) | agent | 0.10 | -2.0 |
 
 1. **Spotting**: `alice` matches two nodes (weight 0.35 each); `deploy` matches `Deploy_Process`
@@ -225,9 +225,9 @@ thing" in one bounded call.
     15 %, episodes 25 %, sources 10 %, appraisal 5 %; unused share passes on); whole lines only; a
     final `MORE` line with totals and the cursor for each cut section.
 
-All of it is filtered by the caller's view of the agent's store: personal memories only for
-callers allowed to read them, external-trust memories in their own UNTRUSTED lines, cold memories
-only with `include_cold`. `as_of` applies to facts, relations, rules and the timeline. The result is
+All of it is filtered by the caller's view of the agent's store (the agent or the admin: both
+see personal memories; derived uses such as identity evidence never take them), with external-trust
+memories in their own UNTRUSTED lines and cold memories only with `include_cold`. `as_of` applies to facts, relations, rules and the timeline. The result is
 cached per (entity, sections, budget) and invalidated by events touching the entity.
 
 ### 5.2 Special subjects
@@ -307,22 +307,21 @@ Cost: one resolution, the rules cache, at most three graph queries (each bounded
 | --- | --- | --- |
 | `always` | `context` pinned block | Write-time cap (`rules_always_max_tokens`, default 600); `rule add`/`rule apply` refuse beyond it |
 | `on_match` | `recall` and `about` when its target or `applies_to` is a seed or is reached by the conflict walk; `check` | Never dropped |
-| `proposed` | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`; `check` warns only | |
+| `proposed` (rule suggestions) | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`; `check` warns only | |
 
-- Every rule in the agent's store applies, whether added directly, applied by a principal with a
-  key, or adopted from an authoritative document (rendered with its source).
-- Rules are rendered outside the memory fence (they are the only memory text that is); a rule from
-  an unverified local principal is labelled `[principal, unverified]`
-  ([server and CLI §5.2](agent-memory-server-and-cli.md#52-local-principal-authentication)).
+- Every rule in the agent's store applies, whether added directly by the admin, applied with a key,
+  or adopted from an authoritative document (rendered with its source).
+- Rules are rendered outside the memory fence (they are the only memory text that is), without a
+  trust label: every rule is the admin's. A rule given with `admin_presence = "none"` is the same
+  rule; the audit, not the agent's prompt, flags it `unprotected`.
 - Two contradicting rules (`require X` and `forbid X`) are both delivered with
-  `meta.warnings: ["rule_contradiction"]`; if one is verified and the other unverified, the
-  verified rule wins and the other is shown as overridden; otherwise a principal resolves it.
+  `meta.warnings: ["rule_contradiction"]`, and `review` lists the pair for the admin to resolve.
 - Rules are never truncated, dropped for budget, down-weighted, quarantined, decayed or evicted. If
   they exceed `max_tokens` they are still delivered with `meta.warnings: ["rules_over_budget"]`.
   This is the testable form of "a rule is never forgotten" (rule recall = 1.0,
   [evaluation §3](agent-memory-evaluation.md#3-metrics)).
 - Rules outrank identity: in `context` they precede the self-model, and a core memory contradicting
-  a rule is suppressed with a warning ([model §8.3](agent-memory-model.md#83-governance)).
+  a rule is suppressed with a warning ([model §8.5](agent-memory-model.md#85-admin-view-edits-reverts-and-the-change-feed)).
 
 ## 9. Context and identity delivery
 
@@ -390,7 +389,7 @@ u_obs ← u_obs + 1                        (events with a ≥ 0.25)
 | --- | --- | --- |
 | active | probation | `u_obs ≥ 2` and `μ < 0.45` |
 | probation | active | two consecutive helpful events and `μ ≥ 0.45` |
-| active or probation | retired (`evicted`) | trust ≠ principal and `u_obs ≥ 3` and `μ + 0.8416·σ < 0.40` |
+| active or probation | retired (`evicted`) | trust ≠ admin and `u_obs ≥ 3` and `μ + 0.8416·σ < 0.40` |
 
 Worked example (lesson committed at `α = 2, β = 1`, three full-weight harmful events):
 
@@ -401,7 +400,7 @@ Worked example (lesson committed at `α = 2, β = 1`, three full-weight harmful 
 | loss 2 | 1.9409 | 3.9550 | 0.3292 | 0.1790 | 0.4798 | 2 | probation (μ < 0.45) |
 | loss 3 | 1.9127 | 5.3664 | 0.2628 | 0.1530 | 0.3915 | 3 | retired (evicted) |
 
-Eviction is soft and reversible (`revise restore`); principal-authored preferences go to probation
+Eviction is soft and reversible (`revise restore`); admin-authored preferences go to probation
 at most. Helpful events and the `used` refs of a resolved trajectory are also activation use events;
 harmful ones are not ([model §6.1](agent-memory-model.md#61-base-level-activation)). Thresholds, `γ`
 and `κ` are calibrated in P2; until the utility model ships (P2), `U = 1.0`.
@@ -421,7 +420,7 @@ memory.
 
 ## 12. Epochs and quarantine
 
-- `epoch bump {label, stack?}` (principal or system) increments the agent's epoch
+- `epoch bump {label, stack?}` (admin) increments the agent's epoch
   (`model:claude-opus-5.5`, `stack:svelte@5`).
 - In one transaction: lessons with `epoch < new` and status `active` or `probation` become `suspect`
   (only those whose `stack` starts with the given prefix, when one is given). Rules, facts,
@@ -460,26 +459,26 @@ with `valid_from` (and `valid_to`).
   workspace-relative), or `touched.tools` equals `on_tool`. Fired watchpoints render under
   REMINDERS; `watch done` completes one-shot ones.
 - **Anchors**: a memory with a `file` source carries its path and blake3 hash. When `recall`, `get`
-  or `about` runs with a workspace root the server can read (local mode), the server verifies the
+  or `about` runs with a workspace root the server can read (same machine and OS user), the server verifies the
   anchors of the returned memories only: path validator → `(size, mtime)` cache → blake3 of files
   ≤ 1 MiB; a changed hash is shown as `(file changed)` in this answer and marks the memory `stale`
-  through a read side effect (§1). In host mode the host passes
-  `anchors: [{path, hash}]` it computed, since the server may not see agent worktrees. Document
+  through a read side effect (§1). Otherwise (a remote server, a sandboxed agent) the client or host
+  passes `anchors: [{path, hash}]` it computed, since the server cannot see the worktree. Document
   sources become stale through `source changed` ([ingestion §9](agent-memory-ingestion.md#9-document-projections)).
 
-## 15. Cost per recall (SQLite, typical)
+## 15. Cost per recall (embedded backend, typical)
 
 | Step | Queries | Notes |
 | --- | --- | --- |
 | Spotting | 0-1 | Entity dictionary cache; one `IN` query on a miss |
-| Lexical | 1 | FTS5 with join filter |
-| Vector | 1 (+ rerank) | f32 exact below 50k hot vectors; bit scan + rerank above |
+| Lexical | 1 (+ 1 cached vocabulary lookup) | FTS5 with join filter; frequent-term shape when needed |
+| Vector | 0 + 1 rerank | Popcount scan of the resident codes in the core, then one primary-key rerank query (8k rows) |
 | Spreading activation | ≤ 2 per hop, 2 hops | H8, H9, H5/H6 |
 | Episodes | 1 | FTS5 |
 | Rules + conflict walk | cache + ≤ 3 | |
 | Relationship | ≤ 2 | H27 per spotted person or agent |
 | Watchpoints | 0-1 | Cached active set |
-| Anchors | ≤ k file stats | Local mode only |
+| Anchors | ≤ k file stats | Only when the server can read the workspace |
 
 Budgets per operation: [architecture §8](agent-memory-architecture.md#8-performance-budgets); per query
 and per store size: [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent).
