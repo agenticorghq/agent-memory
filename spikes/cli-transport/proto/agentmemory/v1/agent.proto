@@ -1,0 +1,35 @@
+// Subset of interfaces §14.4 (agent.proto): remember and recall.
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/memory.proto";
+
+// remember
+message RememberInput {
+  string text = 1;                       // 8..65,536 bytes; <= 2,000: the gist; > 2,000 without detail: becomes the detail
+  optional string detail = 2;            // <= 64 KiB; only with text <= 2,000 bytes
+  optional MemoryKind kind = 3;          // absent: FACT; RULE refused (rule add)
+  repeated string about = 4;             // <= 16
+  optional Triple triple = 5;
+  optional Outcome outcome = 6;          // self-report
+  optional Emotion felt = 7;             // self-report
+  optional float intensity = 8;          // self-report, 0..1
+  optional string replaces = 9;
+  optional SourceAnchor source = 10;     // P2
+  optional google.protobuf.Timestamp valid_from = 11;
+  optional google.protobuf.Timestamp valid_to = 12;
+  bool personal = 13;
+  repeated string tags = 14;             // <= 8
+  optional float confidence = 15;
+  optional string stack = 16;
+}
+message Written { string ref = 1; Stage stage = 2; Status status = 3; }
+message RememberOutput { repeated Written written = 1; repeated string superseded = 2; }
+
+// recall
+message RecallInclude { bool conflicts = 1; bool episodes = 2; bool untrusted = 3; bool memories = 4; }
+message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
+                      optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
+message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; }

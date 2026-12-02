@@ -1,0 +1,32 @@
+// Verbatim from interfaces §14.9 (frame.proto).
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/host.proto";
+
+message Hello { HelloInput input = 1; string session_token = 2; string host_token = 3; }
+message HelloOk { HelloOutput output = 1; }
+message Call {
+  string method = 1;                    // "agentmemory.v1.AgentMemory/Recall"
+  bytes request = 2;                    // encoded XRequest
+  string json_request = 3;              // alternative: AMP-JSON XRequest (light CLI --input-json; Agentic Org adapter)
+  uint32 deadline_ms = 4;
+}
+message Result {
+  bytes response = 1;                   // encoded XResponse (omitted when only `rendered` was asked for)
+  bytes rendered = 2;                   // text or AMP-JSON, when RequestMeta.render asked for it
+  ExitClass exit = 3;                   // the CLI's exit code 0 / 1 / 2
+  ErrorCode code = 4;
+}
+message Event { bytes item = 1; }        // encoded MemoryEvent (Subscribe) or ExportChunk (Export)
+message Cancel {}
+message GoAway { string reason = 1; }
+message Frame {
+  uint64 id = 1;                        // call id chosen by the client; 0 = connection
+  oneof body { Hello hello = 2; HelloOk hello_ok = 3; Call call = 4; Result result = 5; Event event = 6; Cancel cancel = 7; GoAway go_away = 8; }
+}
+// The light CLI's offline spool record (server and CLI §7).
+message SpooledCall { uint32 version = 1; google.protobuf.Timestamp created_at = 2; string client = 3; string agent = 4;
+                      optional Session session = 5; optional string workspace = 6; string method = 7; bytes request = 8;
+                      string idempotency_key = 9; }

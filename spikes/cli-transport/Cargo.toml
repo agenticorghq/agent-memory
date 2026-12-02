@@ -1,0 +1,51 @@
+# Spike S-1 (light CLI transport). A standalone workspace: not a member of any
+# agent-memory workspace. See RESULTS.md.
+[workspace]
+resolver = "2"
+members = ["amc", "amc-grpc", "stubd", "bench"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Exact pins (spike reproducibility). Cargo.lock is committed as well.
+[workspace.dependencies]
+prost = { version = "=0.14.6", default-features = false, features = ["std", "derive"] }
+prost-types = { version = "=0.14.6", default-features = false, features = ["std"] }
+prost-build = "=0.14.6"
+protox = "=0.10.0"
+lexopt = "=0.3.2"
+clap = { version = "=4.6.10", features = ["derive"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["std"] }
+openssl = "=0.10.82"
+tokio = { version = "=1.54.1", default-features = false }
+tokio-rustls = { version = "=0.26.6", default-features = false }
+tonic = { version = "=0.14.9", default-features = false }
+tonic-prost = "=0.14.9"
+tonic-prost-build = "=0.14.9"
+hyper-util = { version = "=0.1.21", default-features = false }
+tower = { version = "=0.5.3", default-features = false }
+rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+libc = "=0.2.191"
+
+# Speed-optimized build. The size profiles below differ only in opt-level.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.rel-s]
+inherits = "release"
+opt-level = "s"
+
+[profile.rel-z]
+inherits = "release"
+opt-level = "z"
+
+# Unstripped copy of rel-z for `cargo bloat`.
+[profile.bloat]
+inherits = "rel-z"
+strip = false

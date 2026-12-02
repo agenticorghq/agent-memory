@@ -1,0 +1,8 @@
+// Subset of interfaces §14.5 (host.proto): hello.
+syntax = "proto3";
+package agentmemory.v1;
+import "agentmemory/v1/common.proto";
+
+message HelloInput { string client = 1; repeated uint32 protocol = 2; }
+message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool grpc = 5; }
+message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Mode mode = 4; Capabilities capabilities = 5; }

@@ -1,0 +1,27 @@
+[package]
+name = "turso-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Engineering spike: Turso (0.8.4) vs rusqlite bundled + FTS5 + sqlite-vec for agent-memory stores"
+
+# Standalone: not a member of any workspace.
+[workspace]
+
+[features]
+default = ["stable"]
+# Turso 0.8.4 (latest stable at the time of the spike).
+stable = ["dep:turso"]
+# Turso 0.9.0-pre.7 (latest pre-release), only for the DDL compatibility probe.
+next = ["dep:turso_next"]
+
+[dependencies]
+turso = { version = "=0.8.4", optional = true }
+turso_next = { package = "turso", version = "=0.9.0-pre.7", optional = true }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+sqlite-vec = "=0.1.9"
+pollster = "=1.0.3"
+serde_json = "1"
+
+[profile.release]
+debug = 1

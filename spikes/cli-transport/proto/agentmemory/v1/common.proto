@@ -1,0 +1,90 @@
+// Verbatim from interfaces §14.2 (common.proto).
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+
+enum Trust { TRUST_UNSPECIFIED = 0; TRUST_PRINCIPAL = 1; TRUST_SYSTEM = 2; TRUST_AGENT = 3; TRUST_EXTERNAL = 4; }
+enum PrincipalAuth { PRINCIPAL_AUTH_UNSPECIFIED = 0; PRINCIPAL_AUTH_VERIFIED = 1; PRINCIPAL_AUTH_UNVERIFIED = 2; }
+enum CallerKind { CALLER_KIND_UNSPECIFIED = 0; CALLER_KIND_PERSON = 1; CALLER_KIND_AGENT = 2; CALLER_KIND_SERVICE = 3; }
+enum Mode { MODE_UNSPECIFIED = 0; MODE_LOCAL = 1; MODE_HOST = 2; }
+enum Render { RENDER_UNSPECIFIED = 0; RENDER_NONE = 1; RENDER_TEXT = 2; RENDER_JSON = 3; }
+enum ResponseStatus { RESPONSE_STATUS_UNSPECIFIED = 0; RESPONSE_STATUS_COMPLETED = 1; RESPONSE_STATUS_QUEUED = 2;
+                      RESPONSE_STATUS_SPOOLED = 3; RESPONSE_STATUS_DRY_RUN = 4; }
+enum ErrorCode { ERROR_CODE_UNSPECIFIED = 0; ERROR_CODE_INVALID_INPUT = 1; ERROR_CODE_NOT_FOUND = 2; ERROR_CODE_AMBIGUOUS = 3;
+                 ERROR_CODE_FORBIDDEN = 4; ERROR_CODE_CONFLICT = 5; ERROR_CODE_TOO_LARGE = 6; ERROR_CODE_UNSUPPORTED = 7;
+                 ERROR_CODE_BUSY = 8; ERROR_CODE_UNAVAILABLE = 9; ERROR_CODE_VERSION_UNSUPPORTED = 10;
+                 ERROR_CODE_STORAGE = 11; ERROR_CODE_INTERNAL = 12; }
+enum ExitClass { EXIT_CLASS_UNSPECIFIED = 0; EXIT_CLASS_OK = 1; EXIT_CLASS_REFUSED = 2; EXIT_CLASS_USAGE = 3; }
+
+enum MemoryKind { MEMORY_KIND_UNSPECIFIED = 0; MEMORY_KIND_FACT = 1; MEMORY_KIND_EVENT = 2; MEMORY_KIND_LESSON = 3;
+                  MEMORY_KIND_PREFERENCE = 4; MEMORY_KIND_OBSERVATION = 5; MEMORY_KIND_RULE = 6; }   // RULE: output only
+enum MemoryClass { MEMORY_CLASS_UNSPECIFIED = 0; MEMORY_CLASS_EPISODIC = 1; MEMORY_CLASS_SEMANTIC = 2;
+                   MEMORY_CLASS_PROCEDURAL = 3; MEMORY_CLASS_RULE = 4; }
+enum Authority { AUTHORITY_UNSPECIFIED = 0; AUTHORITY_RULE = 1; AUTHORITY_FACT = 2; AUTHORITY_PREFERENCE = 3; AUTHORITY_HEURISTIC = 4; }
+enum Status { STATUS_UNSPECIFIED = 0; STATUS_PROPOSED = 1; STATUS_STAGED = 2; STATUS_ACTIVE = 3; STATUS_PROBATION = 4;
+              STATUS_SUSPECT = 5; STATUS_RETIRED = 6; }
+enum RetiredReason { RETIRED_REASON_UNSPECIFIED = 0; RETIRED_REASON_RETRACTED = 1; RETIRED_REASON_ABORTED = 2;
+                     RETIRED_REASON_EVICTED = 3; RETIRED_REASON_DEPRECATED = 4; RETIRED_REASON_REWRITTEN = 5;
+                     RETIRED_REASON_MERGED = 6; }
+enum Stage { STAGE_UNSPECIFIED = 0; STAGE_RECEIVED = 1; STAGE_ENCODED = 2; STAGE_APPRAISED = 3; STAGE_LINKED = 4; STAGE_CONSOLIDATED = 5; }
+enum Tier { TIER_UNSPECIFIED = 0; TIER_HOT = 1; TIER_WARM = 2; TIER_COLD = 3; }
+enum Sensitivity { SENSITIVITY_UNSPECIFIED = 0; SENSITIVITY_NORMAL = 1; SENSITIVITY_PERSONAL = 2; }
+enum Emotion { EMOTION_UNSPECIFIED = 0; EMOTION_NEUTRAL = 1; EMOTION_JOY = 2; EMOTION_SADNESS = 3; EMOTION_FEAR = 4;
+               EMOTION_ANGER = 5; EMOTION_DISGUST = 6; EMOTION_SURPRISE = 7; }
+// The one outcome vocabulary (remember, reflect, capture, trajectory resolve).
+enum Outcome { OUTCOME_UNSPECIFIED = 0; OUTCOME_SUCCESS = 1; OUTCOME_PARTIAL = 2; OUTCOME_FAILURE = 3; OUTCOME_REVERTED = 4;
+               OUTCOME_ABANDONED = 5; OUTCOME_TIMEOUT = 6; OUTCOME_NEAR_MISS = 7; OUTCOME_BLOCKED = 8; OUTCOME_REJECTED = 9; }
+enum FeedbackPolarity { FEEDBACK_POLARITY_UNSPECIFIED = 0; FEEDBACK_POLARITY_PRAISE = 1; FEEDBACK_POLARITY_CORRECTION = 2;
+                        FEEDBACK_POLARITY_REBUKE = 3; }
+enum UseVerdict { USE_VERDICT_UNSPECIFIED = 0; USE_VERDICT_HELPFUL = 1; USE_VERDICT_HARMFUL = 2; USE_VERDICT_IRRELEVANT = 3; }
+enum Polarity { POLARITY_UNSPECIFIED = 0; POLARITY_FORBID = 1; POLARITY_REQUIRE = 2; }
+enum RuleScope { RULE_SCOPE_UNSPECIFIED = 0; RULE_SCOPE_ALWAYS = 1; RULE_SCOPE_ON_MATCH = 2; }
+enum Verdict { VERDICT_UNSPECIFIED = 0; VERDICT_BLOCK = 1; VERDICT_WARN = 2; VERDICT_CLEAR = 3; VERDICT_UNKNOWN = 4; }
+enum Severity { SEVERITY_UNSPECIFIED = 0; SEVERITY_BLOCK = 1; SEVERITY_WARN = 2; }
+enum Facet { FACET_UNSPECIFIED = 0; FACET_PURPOSE = 1; FACET_VALUE = 2; FACET_RELATIONSHIP = 3; FACET_LESSON = 4;
+             FACET_STYLE = 5; FACET_SELF_KNOWLEDGE = 6; }
+enum CoreStatus { CORE_STATUS_UNSPECIFIED = 0; CORE_STATUS_CANDIDATE = 1; CORE_STATUS_PROBATION = 2; CORE_STATUS_ACTIVE = 3;
+                  CORE_STATUS_DEMOTED = 4; CORE_STATUS_REJECTED = 5; CORE_STATUS_REVERTED = 6; }
+enum Direction { DIRECTION_UNSPECIFIED = 0; DIRECTION_OUT = 1; DIRECTION_IN = 2; DIRECTION_BOTH = 3; }
+enum EdgeType { EDGE_TYPE_UNSPECIFIED = 0; EDGE_TYPE_CLAIM = 1; EDGE_TYPE_MENTION = 2; EDGE_TYPE_LINK = 3; }
+enum LinkType { LINK_TYPE_UNSPECIFIED = 0; LINK_TYPE_DERIVED_FROM = 1; LINK_TYPE_SUPPORTS = 2; LINK_TYPE_CONTRADICTS = 3;
+                LINK_TYPE_SUPERSEDES = 4; LINK_TYPE_SAME_EVENT = 5; LINK_TYPE_FOLLOWED_BY = 6; LINK_TYPE_EXEMPLIFIES = 7;
+                LINK_TYPE_RELATED = 8; }
+enum MentionRole { MENTION_ROLE_UNSPECIFIED = 0; MENTION_ROLE_SUBJECT = 1; MENTION_ROLE_OBJECT = 2; MENTION_ROLE_MENTION = 3;
+                   MENTION_ROLE_AUTHOR = 4; MENTION_ROLE_SOURCE = 5; }
+enum SourceAuthority { SOURCE_AUTHORITY_UNSPECIFIED = 0; SOURCE_AUTHORITY_NONE = 1; SOURCE_AUTHORITY_SYSTEM = 2;
+                       SOURCE_AUTHORITY_PRINCIPAL = 3; }
+enum RulePolicy { RULE_POLICY_UNSPECIFIED = 0; RULE_POLICY_IGNORE = 1; RULE_POLICY_PROPOSE = 2; RULE_POLICY_ADOPT = 3; }
+enum NoteScope { NOTE_SCOPE_UNSPECIFIED = 0; NOTE_SCOPE_SESSION = 1; NOTE_SCOPE_AGENT = 2; }
+
+message Session { string id = 1; optional string parent = 2; optional string label = 3; optional string model = 4; }
+message Caller { string principal = 1; CallerKind kind = 2; Trust trust = 3; PrincipalAuth principal_auth = 4; repeated string grants = 5; }
+message RequestMeta {
+  string idempotency_key = 1;           // <= 128 bytes; "" = none
+  bool dry_run = 2;
+  optional Render render = 3;           // absent: NONE for hosts, TEXT for the light CLI
+  string agent = 4;                     // checked against the transport binding
+  optional Session session = 5;
+  optional string trajectory = 6;
+  optional string workspace = 7;
+  optional Caller caller = 8;           // host socket only
+  optional uint32 deadline_ms = 9;
+}
+message ResponseMeta {
+  ResponseStatus status = 1; string operation_id = 2; uint64 revision = 3; optional string next_cursor = 4;
+  optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
+  repeated string degraded = 9; repeated string warnings = 10; repeated string deprecations = 11;
+  uint32 pending = 12; uint32 elapsed_ms = 13;
+}
+message Candidate { string ref = 1; string name = 2; string kind = 3; string summary = 4; }
+message Error { ErrorCode code = 1; string message = 2; string hint = 3; optional string field = 4;
+                optional uint32 retry_after_ms = 5; repeated Candidate candidates = 6; }
+message Triple { string subject = 1; string predicate = 2; string object = 3; }
+message SourceAnchor { string uri = 1; optional string anchor = 2; optional string hash = 3; optional string version = 4; }
+message TimeWindow { google.protobuf.Timestamp from = 1; google.protobuf.Timestamp to = 2; }
+message Touched { repeated string entities = 1; repeated string files = 2; repeated string tools = 3; }
+message Author { optional string identity = 1; string name = 2; string kind = 3; }        // kind: "person" | "agent"
+message FileAnchor { string path = 1; string hash = 2; }
+message NoInput {}
+message Ack { repeated string refs = 1; uint32 count = 2; }
+message AgentResult { string agent_id = 1; optional string ref = 2; optional Error error = 3; string effect = 4; } // created | superseded | unchanged | retracted

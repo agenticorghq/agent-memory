@@ -1,0 +1,22 @@
+// Verbatim from interfaces §14.1 (options.proto).
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/descriptor.proto";
+import "agentmemory/v1/common.proto";
+
+enum Audience { AUDIENCE_UNSPECIFIED = 0; AUDIENCE_AGENT = 1; AUDIENCE_HOST = 2; AUDIENCE_PERSON = 3; AUDIENCE_ADMIN = 4; }
+
+message OpSpec {
+  string cli = 1;              // CLI words: "remember", "note append", "rule apply"
+  string primary_field = 2;    // positional CLI argument; "" for none
+  Trust min_trust = 3;
+  bool writes = 4;             // reads may still queue side effects (§7)
+  Audience audience = 5;
+  string use_when = 6;         // one line for --help
+  string phase = 7;            // "P0" | "P1a" | "P1b" | "P2" | "P3a" | "P3b"
+  repeated string examples = 8;
+  bool principal_op = 9;       // local mode: OS user authentication, else principal_unverified
+  bool fan_out = 10;           // touches several agent stores; grant required
+  bool streaming = 11;         // server-streaming response
+}
+extend google.protobuf.MethodOptions { OpSpec op = 51001; }

@@ -1,0 +1,11 @@
+[package]
+name = "amc-grpc"
+description = "Spike S-1: tonic stubs for the IDL subset (client: V3 light CLI; server: stub server)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+[dependencies]
+tonic-prost.workspace = true
+[build-dependencies]
+tonic-prost-build.workspace = true
+protox.workspace = true
