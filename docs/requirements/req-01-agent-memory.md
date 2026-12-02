@@ -1,6 +1,6 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 11).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 12).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
@@ -18,7 +18,7 @@
 > re-budgeted; libSQL was measured and not adopted. RC-67 to RC-69 (round 11) record the measured
 > 1M vector results and the LongMemEval baseline: binary codes in a table of their own with a
 > cold-open budget, a small-store floor for frequent terms with absent words reported, and lexical
-> search at 1M re-budgeted to 70 ms.
+> search at 1M re-budgeted to 70 ms. RC-70 (round 12) records the owner's eval-first build order.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -273,6 +273,10 @@ read `[RC-28]`.
   an agent credential, forgetting residue = 0 (no erased name left anywhere in a store). The suites
   control read-after-write through the engine (drain the pipeline, or pause it at intake), never
   through a protocol field; contradiction leakage is measured on settled stores.
+- **Evaluation first** `[RC-70]`: the engine and its evaluation harness are built and measured
+  before the server, the light CLI and the access layers: the quality suites run in process on the
+  engine from the first phase, and a public benchmark (LongMemEval) runs through the engine before
+  agents use it. The content of the MVP does not change.
 - **Performance** `[RC-5]` `[RC-29]` `[RC-62]`: budgets per operation for one agent at 10k, 100k and 1M
   memories (100k entities at 1M), for a fleet of thousands of agents per server (warm and cold opens
   of closed stores budgeted separately), and for the light CLI and the pipeline, measured on

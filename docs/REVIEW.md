@@ -3,38 +3,41 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+2. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+   build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
+   (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
+3. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-3. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+4. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-4. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+5. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-5. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+6. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-6. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+7. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-7. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+8. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-8. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+9. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-9. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+10. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-10. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+11. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-11. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+12. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-12. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+13. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -73,7 +76,7 @@ This file is the single decision ledger. Read it top down:
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP | P0 + P1a + P1b: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase | [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0 is in progress** | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 | Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided
@@ -126,6 +129,7 @@ by the round-4 decisions.
 | RC-60 to RC-64 | Accepted (round 9, below) |
 | RC-65 and RC-66 | Accepted (round 10, below); RC-66 amended by RC-68 (floor, absent terms) and RC-69 (70 ms at 1M) |
 | RC-67 to RC-69 | Accepted (round 11, below) |
+| RC-70 | Accepted (round 12, below): owner decision |
 
 ### Decision index (AM-ADR)
 
@@ -153,6 +157,7 @@ by the round-4 decisions.
 | 61-65 | Round 9 | Accepted ([below](#new-decisions-am-adr-61-to-65)): durable commits off the CPU threads (amends 19 and 27), cheap migration steps (amends 27), `schema_per_agent` conditions (amends 28), the power-loss test policy, store manager corrections and a cold-open budget (amends 27) |
 | 66-69 | Round 10 | Accepted ([below](#new-decisions-am-adr-66-to-69)): centred binary codes and 32 candidates per result (amends 48), frequent terms scored in the core and H16 re-budgeted at 1M (amends 47), the pruning lexical engine as a later option, libSQL not adopted (confirms 46); in round 11: 66 amended by 70, 67 by 71 and 72, 68 given its measured trigger |
 | 70-72 | Round 11 | Accepted ([below](#new-decisions-am-adr-70-to-72)): binary codes in their own table with a cold-open budget (amends 48 and 66), a floor for frequent terms and absent terms dropped (amends 67), lexical search at 1M budgeted at 70 ms (amends 67) |
+| 73 | Round 12 | Accepted ([below](#new-decision-am-adr-73)): eval-first phase order (owner decision; amends the phase plan of R3-06) |
 
 ### Spikes and questions that still need the owner
 
@@ -164,9 +169,97 @@ by the round-4 decisions.
 | S-7 fleet, power loss, write concurrency; S-PG Postgres `schema_per_agent` threshold | **Closed** in round 9 ([results](../spikes/fleet-durability/RESULTS.md)) | Nothing further; fsync-bound budgets are re-measured on the reference runner |
 | S-6 search at scale on real data; S-8 libSQL | **Closed** in round 10 ([S-6](../spikes/search-scale/RESULTS.md), [S-8](../spikes/libsql/RESULTS.md)); the 1M vector recall, first estimated, was **measured** by the follow-up run in round 11 (0.977; 0.969 for questions) | Optional: whether to fund the pruning lexical engine before its entry criteria are met ([plan §4](agent-memory-implementation-plan.md#4-phases)) |
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
-| LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); QA pending (the owner asked to spend LLM tokens only once the pipeline is stable) | When to run QA on the real engine (official runner, API key); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
+| LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine is phase E2; QA pending (the owner asked to spend LLM tokens only once the pipeline is stable): E2's gated part | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 12 (2026-12-02): eval-first phase order (owner decision)
+
+The owner approved an **eval-first build**, and it has started: phase E0 is in progress on branch
+`eval-first-build`. The engine and the evaluation harness are built before the server, the light
+CLI and the access layers. Three new phases come first and take the engine parts out of P0 and P1a.
+
+### Decision
+
+| Order | Phase | Rough size | Exit |
+| --- | --- | --- | --- |
+| 1 | **E0 - Foundation** (in progress): workspace; protos extracted from interfaces §14, codegen with `protox` and `prost`, generated code committed and diffed; `agent-memory-proto` with AMP-JSON; the core skeleton (dispatcher, authorize, idempotency, `Clock`, `VirtualClock`, `IdSource`, redaction, the fence, the store manager and writer lanes over `store-memory`, `PipelineControl` with stage stubs); `agent create|list|show`, `remember` (intake), `get`, `list` (as far as it goes without link), `forget`, `rule add|list|retract`; the trace runner and `apps/agent-memory-bench` | about 2 weeks | Every check clean; the bench runs all 9 traces; every E0-only step passes |
+| 2 | **E1 - Retrieval engine**: `store-sqlite` (schema v1, FTS5, `memory_codes`, the cheap migrations, durable commits with design A); the link and consolidate stages; `agent-memory-embed` (the S-2 `candle` port, the `pread` loader, the manifest, a locally cached model); the resident centred codes; `recall` (with the frequent-term floor and core scoring), `context`, `check`, `about`, `relations`, and `revise` and the full `list`, which the E1 traces use | about 4 weeks | The P1a subsets of S1, S2, S3, S4, S5 and S11 on memory and SQLite (A1a-2, A1a-3 without the 100k binary-code gate, E1-1), and the conformance suite for the E1 hot queries (A1a-1) |
+| 3 | **E2 - External evaluation**: the LongMemEval adapter through the engine; retrieval compared with the spike baseline; then QA, gated on a stable pipeline and the owner's approval of the token cost (recommended: an API key and the official runner) | about 1 week, plus QA when approved | The retrieval report through the engine (E2-1); QA when approved (E2-2) |
+| 4 | **P0** - transport, server and CLI | about 1 week | A0-1 (without the I-tests now in E0), A0-3, A0-4, A0-5 |
+| 5 | **P1a** - network access, credentials, the admin API, the remaining operations, the fleet-grade store manager | about 3 weeks | A1a-4 to A1a-7, A1a-8 (the 100k binary-code gate), the rest of A1a-1; dogfood exit |
+| 6 | **P1b**, then P2, P3a, P3b, P4 | unchanged | unchanged |
+
+MVP = E0 + E1 + E2 + P0 + P1a + P1b, in that order: the same content as before, about 14 weeks
+instead of 10 for one engineer with agents (E2 is new work, and the harness comes before the
+features it measures).
+
+**Rationale.** Measure quality before investing in transport: the riskiest parts of the design are
+retrieval quality and the engine's behaviour, not the listeners. The fixtures are the executable
+specification: 9 traces, 6,877 steps and 248 queries already state what correct means for P1a, so
+the engine can be built against them from the first day. LongMemEval early: the search layer's
+first external result came from a spike and found two design bugs (round 11); running it through
+the engine before agents depend on it finds the next ones while they are cheap to fix.
+
+### New requirement change RC-70
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-70 | MVP = P0 + P1a + P1b, transport and access built beside the engine from P0 | MVP = E0 + E1 + E2 + P0 + P1a + P1b, in that order: the engine and the evaluation harness first, measured in process on the fixtures and on LongMemEval, then the server, CLI and access layers | Owner decision |
+
+### New decision AM-ADR-73
+
+**AM-ADR-73 Eval-first phase order** (RC-70; amends the phase plan of R3-06). *Context*: P0 and
+P1a built the transport, credentials and the engine side by side; the first measurement of retrieval
+quality through the engine would have come at the P1a exit, after about 7 weeks, while the
+fixtures and a LongMemEval baseline already existed. *Decision (owner)*: phases E0 (foundation and
+the bench), E1 (retrieval engine) and E2 (external evaluation) come first; P0 and P1a keep the
+server, the CLI, transport, access, the admin API, the remaining operations and the dogfood exit;
+acceptance ids keep their numbers and move with their content, and new ids `E0-n`, `E1-n`, `E2-n`
+cover what the new phases add. The P1a suite subsets are gated in two steps: the engine's at the E1
+exit, the server's and the rest at the P1a exit. *Alternatives*: the previous order (quality
+measured late); building the server first with a stub engine (transport risk is low after S-1 and
+S-5). *Consequences*: about 4 more weeks before agents can use the memory, in exchange for quality
+numbers from E1 and LongMemEval from E2; the bench, not the CLI, is the first client of the engine;
+the engine's interfaces are exercised in process before the frame and HTTP doors wrap them.
+
+### Acceptance ids moved
+
+| Id | Was | Now |
+| --- | --- | --- |
+| A0-1 | P0: I-1 to I-4, I-6, I-13, I-14, I-16; SC and AC tests | **E0-1** takes I-1's generated-code diff, I-2, I-3, I-13, I-14, I-16 and I-5 in process; A0-1 keeps I-1's schemas, I-4, I-6 and the SC and AC tests in P0 |
+| A0-2 | P0 | **E0** (unchanged content) |
+| A0-3, A0-4 | P0 | Stay in P0; their engine parts are E0-3 (in-process round trip) and E0-2 (engine crates' hygiene) |
+| A1a-1 | P1a | **E1** for the E1 hot queries; the rest (and concurrent note sessions) at P1a |
+| A1a-2 | P1a | **E1** (unchanged content) |
+| A1a-3 | P1a | **E1** without the 100k binary-code gate, which becomes **A1a-8** at P1a |
+| A1a-7 | P1a | Stays in P1a; its S4 part is **E1-1** in process, and S4 runs again through the server |
+| E0-4, E1-2, E2-1, E2-2 | — | New: the bench runs all traces; parity tests; LongMemEval retrieval through the engine; QA when approved |
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| `revise` and the full `list` | In E1, not P1a | The E1 exit's traces use them (S1 and S4 `revise`, S5 `list` modes) |
+| S7 at the E1 exit | No: at P1a | It covers back-pressure and the spool, which belong to P1a and P0 |
+| Durable-commit design B | Stays in P1a with the decision bench | E1 needs one correct design; A is the default |
+| Embedding download | Minimal in E1 (a locally cached model verified by hash), the full download experience in P1a | E1 needs vectors, not the download UX |
+| The interfaces catalogue's phase column | Kept, defined as the phase that makes an operation available to agents | Rewriting each row would hide that the engine has it earlier; one note says so |
+| The traces' `phase: P1a` metadata | Unchanged (crates/ is being edited on the build branch) | The plan and evaluation §4.1 state which exit gates each P1a trace; the fixtures README can say so when the builder next touches it |
+
+### Open questions for the owner
+
+None new. Still optional: the timing of the pruning lexical engine. Gated by the owner: the
+LongMemEval QA run (E2-2) and the check of the filler sessions' terms before any number is published.
+
+### Document changes (round 12)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md) | Status; §4 intro (MVP order), the phase order table, E0, E1 and E2 with acceptance, P0 and P1a re-cut with ids mapped, the LME spike row, §6 quality and external rows |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | §4.1 the two-step gating of the P1a subsets; §5 lexical at 10k in E1; §6.1 retrieval through the engine in E2, QA as E2's gated part |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | §2 the IDL condition by the E0 exit; §7 the meaning of the phase column under the new order |
+| [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md), [README.md](README.md) | RC-70 (evaluation first) and the status; the plan's description |
 
 ## Round 11 (2026-12-02): real 1M vector figures and the LongMemEval baseline
 

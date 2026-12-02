@@ -1,9 +1,10 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 12, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
-and acceptance tests. No production code exists yet.
+and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
+round 12).
 
 ## 1. Where the code lives
 
@@ -231,10 +232,14 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
 
 ## 4. Phases
 
-Sizing assumes one engineer with agents. **MVP = P0 + P1a + P1b**: a standalone agent memory that
-agents use every day. Dogfooding starts at the P1a exit. Every suite has a subset per phase
+Sizing assumes one engineer with agents. **MVP = E0 + E1 + E2 + P0 + P1a + P1b, in that order**: a
+standalone agent memory that agents use every day, built **eval-first** (owner decision, round 12,
+AM-ADR-73): the engine and the evaluation harness come before the server, the CLI and the access
+layers, so quality is measured early, in process, on the fixtures and on LongMemEval. Dogfooding
+starts at the P1a exit. Every suite has a subset per phase
 ([evaluation §4.1](agent-memory-evaluation.md#41-suite-subsets-by-phase)); a phase exit gates only
-its subset.
+its subset. The P1a subsets are gated in two steps: the engine's at the E1 exit, the server's and
+the rest at the P1a exit.
 
 ### Spikes (results recorded in REVIEW)
 
@@ -248,60 +253,141 @@ its subset.
 | S-7 | **Closed** ([results](../spikes/fleet-durability/RESULTS.md)) | Power loss, a fleet of 2,000 stores, write concurrency, S-PG | Power loss passes with LazyFS; the fleet holds structurally but cold opens miss the warm budget (now budgeted separately); durable commits must run off the CPU writer threads, many in flight (a `FULL` commit pool by default, the WAL-sync stage if the P1b bench shows a clear gain); lazy migrations need the cheap migration style ([storage §7, §13](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
 | S-6 | **Closed**; 1M vector recall **measured** in the follow-up run (round 11) | Search at scale on real data ([results](../spikes/search-scale/RESULTS.md)): binary-code recall on real embeddings, the frequent-term lexical shape on real text and BEIR NQ, H16 and H17 at 1M | Plain sign codes and the windowed lexical shape both failed. Adopted: centred codes (a per-model centre in the manifest) with 32 candidates per result and the hardware popcount; frequent terms out of the `MATCH` but scored in the core with an FTS5-compatible tokenizer; mixed H16 at 1M re-budgeted to ≤ 70 ms; the codes in their own table for a cheap cold open ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | S-8 | **Closed** ([results](../spikes/libsql/RESULTS.md)) | libSQL (Turso's C fork) against SQLite: compatibility, parity at 100k and 1M, its DiskANN vector index on real embeddings, durability, encryption | Keep SQLite: parity at best, an older SQLite without recent WAL and FTS5 fixes, and a vector index that loses on recall at equal latency or costs 26.6 KB per memory ([storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3)) |
-| LME | **Retrieval closed** ([results](../spikes/lme-baseline/RESULTS.md)); QA pending (the owner asked to spend LLM tokens only once the pipeline is stable) | LongMemEval-S retrieval with the designed search layer (outside the engine), official protocol and metrics | First external result ([evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); found the frequent-term floor and the absent-term rule missing (fixed in storage §10.3). QA runs later on the real engine through the official runner with an API key |
+| LME | **Retrieval closed** ([results](../spikes/lme-baseline/RESULTS.md)); QA pending (the owner asked to spend LLM tokens only once the pipeline is stable) | LongMemEval-S retrieval with the designed search layer (outside the engine), official protocol and metrics | First external result ([evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); found the frequent-term floor and the absent-term rule missing (fixed in storage §10.3). Rerun through the engine in E2; QA is E2's gated part (recommended: the official runner with an API key) |
 
 S-4 (socket activation) is dropped: launchd and socket activation are out of scope (owner decision,
 round 4).
 
-### P0 - Contract, transport and skeleton (2 weeks)
+### Phase order (eval-first)
 
-Scope: workspace and CI; the protos of [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1)
-compiled, `agent-memory-codegen`, the compatibility gate and the IDL self-consistency test;
-`agent-memory-proto` (types, envelopes, frame codec, AMP-JSON); `core` skeleton (dispatcher, limits,
-roles and agent binding, content trust, redaction, sanitize, the memory fence, name keys, store
-manager and writer lanes over the memory backend); `store-memory`; `server` (Unix socket and TLS
-listener with the server's key, single-instance lock, peer uid, access tokens, automatic enrollment
-for single-user mode, `agent-memoryd init`); `cli` (agent identity files and resolution, `init`,
-`whoami`, the `0600` file keystore in its S-5 format, frame client over the Unix socket and TLS, generated tables, `--help`,
-`help`, `primer`, offline spool and replay); operations `hello`, `schema`, `enroll start|poll`
-(automatic), `whoami`, `remember` (intake only), `get`, `forget` (refs), `agent create|list`; the
-macOS half of S-5 when the owner resumes it (S-1, S-2, S-3 and the Linux half of S-5 are closed).
-Admin presence arrives in P1a; P0 tests use an unprotected admin key.
+| Order | Phase | Rough size | What it delivers | Status |
+| --- | --- | --- | --- | --- |
+| 1 | E0 - Foundation | about 2 weeks | Contract, generated code, the core skeleton over the memory backend, the trace runner and the bench | **In progress** (branch `eval-first-build`) |
+| 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | |
+| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; QA gated | |
+| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | |
+| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | |
+| 6 | P1b | 3 weeks | As before | |
+| 7 | P2, P3a, P3b, P4 | as below | As before | |
+
+About 14 weeks to the MVP, against 10 in the previous order: E2 (the LongMemEval adapter) is new
+work, and the harness is built before the features it measures. The content of the MVP is
+unchanged. Each acceptance id keeps its number and moves to the phase that now delivers it; new
+ids `E0-n`, `E1-n` and `E2-n` cover what the new phases add.
+
+### E0 - Foundation (about 2 weeks, in progress)
+
+Scope: workspace and CI; the protos extracted from [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1),
+code generation with `protox` and `prost` (`agent-memory-codegen`), the generated code committed
+and diffed, the IDL self-consistency test (I-14); `agent-memory-proto` (types and AMP-JSON); the
+`core` skeleton: dispatcher (decode, limits, authorize with roles, agent binding and content trust,
+idempotency, route), `Clock`, `VirtualClock`, `IdSource`, redaction, sanitize, the memory fence,
+name keys, the store manager and writer lanes over `store-memory`, `PipelineControl` with stage
+stubs; operations `agent create|list|show`, `remember` (intake), `get`, `list` (as far as it goes
+without the link stage), `forget` (retract by ref), `rule add|list|retract`; the testkit trace runner
+and `apps/agent-memory-bench`, which run every trace in process.
 
 | Acceptance | |
 | --- | --- |
-| A0-1 | I-1 to I-4, I-6, I-13, I-14, I-16 of [interfaces §13](agent-memory-interfaces.md#13-interface-acceptance-tests); SC-1 to SC-5, SC-7, SC-12 of [server and CLI §12](agent-memory-server-and-cli.md#12-acceptance-tests); AC-1, AC-2, AC-4, AC-5 of [access §10](agent-memory-access.md#10-acceptance-tests) |
-| A0-2 | Redaction adversarial vectors (shared file) pass on gists, details and error messages |
-| A0-3 | `init` → `remember` → `get` → `forget` round trip on the memory backend over TLS and the Unix socket; tombstone present; two agents never see each other's memories; two identity files without a choice → `ambiguous_agent` |
-| A0-4 | Closure tests, unsafe allow-list, file-size ratchet, `cargo deny` green; light CLI size and per-call budgets measured |
-| A0-5 | Spike S-5: the Linux half is recorded (REVIEW round 8); the macOS half when the owner resumes it |
+| E0-1 | I-14, and the generated-code diff of I-1; I-2 (AMP-JSON goldens); I-3, I-13 and I-16 in process (moved from A0-1); I-5 in process, without its token-renewal clause |
+| A0-2 | Redaction adversarial vectors (shared file) pass on gists, details and error messages (moved from P0) |
+| E0-2 | Closure tests, the unsafe allow-list, the file-size ratchet and `cargo deny` green for the engine crates (the engine part of A0-4) |
+| E0-3 | In process on the memory backend: `remember` → `get` → `list` → `forget`; tombstone present; two agents never see each other's memories; an idempotent replay returns the original response (the engine part of A0-3) |
+| E0-4 | The bench parses and runs all 9 traces of the P1a fixtures in process (virtual clock, settle and pause through `PipelineControl`); every step that only E0's operations need passes; the others are reported as not yet implemented, not as failures |
 
-### P1a - Live memory, network access and credentials (5 weeks)
+Exit: every check clean; the bench runs all 9 traces; every E0-only step passes.
+
+### E1 - Retrieval engine (about 4 weeks)
 
 Scope:
-- SQLite backend (file per agent, registry, schema v1, lazy migrations in the cheap style and
-  served on the old schema where a step allows; no sqlite-vec), store manager (readers sized against
-  `max_open`, the page-cache split and parsed-schema RSS budget, the descriptor formula with deferred
-  closes, a closer thread for eviction and idle close, prefetch on open), writer lanes with group
-  commit (no collection window) and short background transactions, **durable commits off the CPU
-  threads** (design A, `FULL` commits on a commit pool of up to 64, by default; design B, `NORMAL`
-  commits and the WAL-sync stage with `PERSIST_WAL`, the directory fsync and the inode check, built
-  for the decision bench and the default only with a clear gain), caches including the resident index of centred binary codes (the centre from the model manifest,
-  the hardware popcount picked at run time, built lazily on open from its own `memory_codes` table
-  within the cold-open build budget, PK rerank of 32 candidates per result); conformance suite and plan tests for the hot queries P1a uses.
-- Live write path: intake, acknowledgement, stages `encode`, `link` (exact and identity resolution,
-  kind hints and predicate-implied kinds, claim and mention edges, **mention spans**, dedupe,
-  supersession at the new `valid_from`) and `consolidate` (tier `hot`; the decay sweep that moves
-  tiers is P1b), jobs with `row_version` checks, back-pressure, rate limits, idempotency per
-  (credential, agent) with input hashes, `meta.pending`; `PipelineControl` (pause, drain) for the
-  bench. No staging: lessons and preferences are `active` at intake.
+- `store-sqlite`: file per agent, registry, schema v1 (including `memory_codes`), FTS5 and trigram
+  indexes, the cheap migration style ([storage §13](agent-memory-storage.md#13-migrations-and-versioning)),
+  **durable commits with design A** (`FULL` commits on a commit pool of up to 64, off the CPU
+  threads); the conformance suite and plan tests for the hot queries E1 uses.
+- Write path stages: `encode`; `link` (exact and identity resolution, kind hints and
+  predicate-implied kinds, claim and mention edges, **mention spans**, dedupe, supersession at the
+  new `valid_from`); `consolidate` (tier `hot`; the decay sweep that moves tiers is P1b); jobs with
+  `row_version` checks. No staging: lessons and preferences are `active` at intake.
+- `agent-memory-embed`: our ModernBERT port on `candle` (f32, from S-2), the `pread` loader with
+  `malloc_trim`, the model manifest (hashes and the code centre), a locally cached model verified by
+  hash (download on demand can be minimal here; the full download experience is P1a); 2 query
+  threads and 1 background thread in separate rayon pools (check that `gemm` honours the installed
+  pool); the reference-vector and token-parity tests.
+- The resident index of centred binary codes (the centre from the manifest, the hardware popcount
+  picked at run time, built lazily from `memory_codes` within the cold-open budget, PK rerank of 32
+  candidates per result).
+- Reads: `recall` (lexical with oversampling and the frequent-term shape with its 500-row floor,
+  absent terms dropped and returned as `unmatched_terms`, the frequent terms scored in the core by a
+  port of FTS5's `porter unicode61` tokenizer with its parity test; vector; spreading activation;
+  fusion and packing; factors T, C, S, B; typed `rules`, `memories` and `evidence`), `context`
+  (pinned rules and notes, typed rules, the primer outside the etag; fenced), `check` (no per-node
+  cap, clean-path-first walk, truncation → `unknown`), `about` and `relations` with exact and
+  identity resolution; and `revise` and the full `list` (modes, windows and group keys of interfaces
+  §8.11), which the E1 traces use.
+
+| Acceptance | |
+| --- | --- |
+| A1a-1 | (from P1a) Conformance suite and the plan tests of the E1 hot queries 100 % on memory and the embedded backend, including deletion under the foreign-key actions; concurrent note sessions at P1a |
+| A1a-2 | (from P1a) S1, S2 (with the high-fan-out fixture), S5 P1a subsets: rule recall 1.0, CLR 0, conflict precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0 |
+| A1a-3 | (from P1a) S3 P1a subset: lexical + vector ≥ lexical-only + 10 points Recall@10 on paraphrases; the frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape on the S3 corpus and the pinned BEIR NQ subset, and its small-store cases (`lx17`, `lx18`); S11 P1a subset. The binary-code gate at 100k needs the bench corpus and moves to A1a-8 |
+| E1-1 | S4 P1a subset in process (trust caps, agent isolation, roles; the S4 part of A1a-7) |
+| E1-2 | Parity tests green: embedding reference vectors (min cosine ≥ 0.999 against the S-2 fixture) and token ids; the core's lexical tokenizer and BM25 against FTS5 |
+
+Exit: the P1a subsets of S1, S2, S3, S4, S5 and S11 pass on memory and SQLite (A1a-2, A1a-3 and
+E1-1), and the conformance suite for the E1 hot queries (A1a-1).
+
+### E2 - External evaluation (about 1 week; the QA run when approved)
+
+Scope: the LongMemEval adapter ([longmemeval.md](../crates/agent-memory-testkit/fixtures/external/longmemeval.md))
+running through the engine in process, in its P1a form (direct writes with the virtual clock,
+sessions sorted by parsed date); the official retrieval metrics on LongMemEval-S at the pinned
+revision; the report next to the spike baseline (`spikes/lme-baseline`,
+[evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)).
+Then the QA run, **gated**: only once the pipeline is stable and the owner approves the token cost;
+the recommendation is an API key and the official runner (a pinned reader, the dataset's judge).
+
+| Acceptance | |
+| --- | --- |
+| E2-1 | Retrieval report through the engine: every metric of the spike baseline, at turn and session level and per question type, next to the spike's rows, each difference explained (the round-11 floor and absent-term rule, the graph generator and multipliers the spike lacked); the run recorded (data revision and hashes, engine commit, model revision) |
+| E2-2 | When approved: QA accuracy overall, per question type and for abstention, with the oracle and full-context baselines where they fit (evaluation §6) |
+
+Exit: E2-1; E2-2 when approved. Neither is a release gate until the owner sets one (evaluation §6).
+
+### P0 - Transport, server and CLI (about 1 week, after E2)
+
+Scope: the compatibility gate; the frame codec and envelopes in `agent-memory-proto`; `server`
+(Unix socket and TLS listener with the server's key, single-instance lock, peer uid, access tokens,
+automatic enrollment for single-user mode, `agent-memoryd init`); `cli` (agent identity files and
+resolution, `init`, `whoami`, the `0600` file keystore in its S-5 format, frame client over the
+Unix socket and TLS, generated tables, `--help`, `help`, `primer`, offline spool and replay);
+operations `hello`, `schema`, `enroll start|poll` (automatic), `whoami`, and the E0 and E1
+operations reachable through the server and the CLI; the macOS half of S-5 when the owner resumes it
+(S-1, S-2, S-3 and the Linux half of S-5 are closed). Admin presence arrives in P1a; P0 tests use an
+unprotected admin key.
+
+| Acceptance | |
+| --- | --- |
+| A0-1 | I-1 (JSON Schemas and catalogue examples), I-4, I-6 of [interfaces §13](agent-memory-interfaces.md#13-interface-acceptance-tests); SC-1 to SC-5, SC-7, SC-12 of [server and CLI §12](agent-memory-server-and-cli.md#12-acceptance-tests); AC-1, AC-2, AC-4, AC-5 of [access §10](agent-memory-access.md#10-acceptance-tests) (I-2, I-3, I-13, I-14, I-16 are E0-1) |
+| A0-3 | `init` → `remember` → `get` → `forget` round trip on the memory backend over TLS and the Unix socket; tombstone present; two agents never see each other's memories; two identity files without a choice → `ambiguous_agent` |
+| A0-4 | Closure tests of the light CLI and the server, unsafe allow-list, file-size ratchet, `cargo deny` green; light CLI size and per-call budgets measured |
+| A0-5 | Spike S-5: the Linux half is recorded (REVIEW round 8); the macOS half when the owner resumes it |
+
+### P1a - Network access, credentials and the rest of live memory (about 3 weeks)
+
+Scope:
+- SQLite backend for the fleet: the store manager's readers sized against `max_open`, the page-cache
+  split and parsed-schema RSS budget, the descriptor formula with deferred closes, a closer thread
+  for eviction and idle close, prefetch on open; lazy migrations served on the old schema where a
+  step allows; **durable-commit design B** (`NORMAL` commits and the WAL-sync stage with
+  `PERSIST_WAL`, the directory fsync and the inode check), built for the decision bench and the
+  default only with a clear gain over design A (E1).
+- Live write path, the rest: back-pressure, rate limits, idempotency per (credential, agent) with
+  input hashes, `meta.pending`, short background transactions under foreground load.
 - Embedding model downloaded on demand with progress, resumable, verified by hash (220.2 MB of
   safetensors, tokenizer and config at revision `835ad140…`; our `LICENSE` and `NOTICE`); `model
-  list|install|use|gc` including `--from <file>`; degraded lexical + graph until ready. Our
-  ModernBERT port on `candle` (f32), the `pread` loader with `malloc_trim`, 2 query threads and 1
-  background thread in separate rayon pools (check that `gemm` honours the installed pool); the
-  reference-vector and token-parity tests. **Check on Apple Silicon**: measure `candle` with and
-  without the `accelerate` feature (untested by S-2) and set the macOS embedding budgets from it.
+  list|install|use|gc` including `--from <file>`; degraded lexical + graph until ready. **Check on
+  Apple Silicon**: measure `candle` with and without the `accelerate` feature (untested by S-2) and
+  set the macOS embedding budgets from it.
 - Access (network first): TLS everywhere the Unix socket does not reach; device-code enrollment and
   approval; device keys in the macOS login Keychain and the `0600` file (every Linux machine in P1a;
   nothing needs a signed or notarized binary); the token cache in the kernel `@u` keyring with the
@@ -310,30 +396,22 @@ Scope:
   `_keep` or `imply`, no terminal prompts, a non-dumpable admin client, the `status` self-checks;
   AC-10) and the audited `admin_presence = "none"` opt-in elsewhere; admin service keys;
   `token issue` for hosts; revocation; `auth_log` with presence methods; `login`, `logout`.
-- Admin management API: `agent show|delete|export|upload|import|detach|attach`, `agent move`
-  (client), `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
-- Reads: `recall` (lexical with oversampling and the frequent-term shape with its 500-row floor and
-  absent terms dropped and returned as `unmatched_terms`, the frequent terms scored in the core by a
-  port of FTS5's `porter unicode61` tokenizer with its parity test, vector, spreading activation; factors T, C, S, B;
-  typed `rules`, `memories` and `evidence`), `context` (pinned rules and notes, typed rules, the
-  primer outside the etag; fenced), `check` (no per-node cap, clean-path-first walk, truncation →
-  `unknown`), `about` and `relations` with exact and identity resolution, `list` (the modes, windows
-  and group keys of interfaces §8.11), `get`, `status`.
-- Writes: `remember`, `forget` (retract, purge, agent-wide), `revise`, `rule add|retract|list`,
-  `note …` with per-session deltas, `watch …`.
-- `maintain check|reindex|vacuum|purge|backup`; `setup --harness`; graceful shutdown; the
+- Admin management API: `agent delete|export|upload|import|detach|attach`, `agent move` (client),
+  `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
+- Remaining operations: `status`; `forget` (purge, agent-wide); `note …` with per-session deltas;
+  `watch …`; `maintain check|reindex|vacuum|purge|backup`; `setup --harness`; graceful shutdown; the
   `memory_events` outbox written.
-- Suites: the P1a subsets; bench at 10k and 100k per agent.
+- Suites: the S7 and S10 P1a subsets, and every P1a subset again through the server; bench at 10k
+  and 100k per agent.
 
 | Acceptance | |
 | --- | --- |
-| A1a-1 | Conformance suite and the P1a plan tests 100 % on memory and the embedded backend, including deletion under the foreign-key actions and concurrent note sessions |
-| A1a-2 | S1, S2 (with the high-fan-out fixture), S5 P1a subsets: rule recall 1.0, CLR 0, conflict precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0 |
-| A1a-3 | S3 P1a subset: lexical + vector ≥ lexical-only + 10 points Recall@10 on paraphrases; the frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape on the S3 corpus and the pinned BEIR NQ subset, and its small-store cases (`lx17`, `lx18`); binary-code recall@50 ≥ 0.95 at 100k on real embeddings; S11 P1a subset |
+| A1a-1 | The rest: the plan tests of the P1a hot queries not in E1, and concurrent note sessions |
 | A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end within [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) over the Unix socket and loopback TLS |
 | A1a-5 | Export → upload → import memory ↔ embedded identical; `agent move` between two servers keeps the agent id and the identity file works after the `server` update |
-| A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once. The LazyFS power-loss suite with its negative controls ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) passes with each durable-commit design, including the cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation |
-| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 and AC-16 (AC-11 with the `0600` key file and, on an unsigned Mac build, the login Keychain; its Secret Service part in P1b and its TPM part in P2); interfaces I-5, I-7 to I-10, I-15; `context` byte-identical for identical state; S4 and S10 P1a subsets (roles and credentials) |
+| A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once. The LazyFS power-loss suite with its negative controls ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) passes with each durable-commit design, including the cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation (design A can run it from E1) |
+| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 and AC-16 (AC-11 with the `0600` key file and, on an unsigned Mac build, the login Keychain; its Secret Service part in P1b and its TPM part in P2); interfaces I-5 (with its token-renewal clause), I-7 to I-10, I-15; `context` byte-identical for identical state; the S10 P1a subset (roles and credentials); S4 again through the server (in process at E1-1) |
+| A1a-8 | S3: binary-code recall@50 ≥ 0.95 at 100k on real embeddings, on the pinned bench corpus (from A1a-3; earlier if the corpus is ready) |
 
 Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines, including from
 sandboxes over TLS.
@@ -518,7 +596,8 @@ Proposed files (placement subject to the lead):
 | Server and CLI | SC-1 to SC-13 | CI (TLS and the Unix socket on macOS and Linux runners) |
 | Access | AC-1 to AC-17 ([access §10](agent-memory-access.md#10-acceptance-tests)) | CI with unsigned builds on macOS and Linux; a desktop VM (GNOME on Wayland with logind) for the graphical part of AC-10; Docker's default seccomp profile for AC-16; the TPM keystore and a FIDO2 authenticator on a reference Linux machine (P2) |
 | Conformance and plan | Storage suites per backend ([storage §15](agent-memory-storage.md#15-conformance-and-plan-suites)) | CI (Postgres job from P4) |
-| Quality suites | S1-S11 by phase subset ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)) | CI |
+| Quality suites | S1-S11 by phase subset ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)), every trace run in process by `agent-memory-bench` from E0 (steps a phase does not cover yet reported, not failed) | CI |
+| External | LongMemEval-S retrieval through the engine from E2 ([evaluation §6](agent-memory-evaluation.md#6-external-datasets)); QA only when approved | On demand; reported, not gated |
 | Forgetting | FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)), including the byte scan | CI |
 | Adversarial | Redaction vectors, injection transcripts, fence escapes, forged sources, admin operations attempted without the user's password (a pty-driven polkit agent with a wrong password) or without a FIDO2 touch, pre-authorized polkit actions and empty passwords flagged, replayed device proofs, forged and expired tokens, identity files with secrets, path validator, socket peers, spool files, oversized inputs, ambiguous refs and names | CI |
 | Crash and recovery | Kill-9 loops, lease expiry, migration interruption, interrupted model download, interrupted forget job, spool replay; the LazyFS power-loss suite with its negative controls (Linux runners with `/dev/fuse`, about 10 minutes), each with the explicit cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation | CI; the block-level metadata test (`dm-log-writes`, the same cases) on the reference runner |
