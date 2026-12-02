@@ -2,7 +2,7 @@
 
 use unicode_normalization::UnicodeNormalization;
 
-// SPEC: recall §2.1 does not list the separators; E0 folds whitespace, `-` and `_` runs into one
+// Decided in round 13 (was a SPEC note of E0): recall §2.1 does not list the separators; E0 folds whitespace, `-` and `_` runs into one
 // `_` and trims them at both ends, so "billing service", "BILLING-SERVICE" and "Billing_Service"
 // share the key `billing_service` (S11 a03, a04).
 fn is_separator(c: char) -> bool {
@@ -29,7 +29,7 @@ pub fn name_key(name: &str) -> String {
 
 /// An external identity `<namespace>:<id>` (`acme:member/0193…`): a lower-case namespace of 1-32
 /// characters `[a-z0-9_-]` and a non-empty id without whitespace.
-// SPEC: interfaces §8.1 and §8.3 name the form but not its grammar; E0 uses this reading.
+// Decided in round 13 (was a SPEC note of E0): interfaces §8.1 and §8.3 name the form but not its grammar; E0 uses this reading.
 pub fn is_identity(s: &str) -> bool {
     let Some((ns, id)) = s.split_once(':') else { return false };
     !ns.is_empty()

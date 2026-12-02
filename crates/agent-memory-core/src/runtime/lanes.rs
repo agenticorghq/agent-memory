@@ -7,13 +7,20 @@
 //! operation, so a refused or failing operation rolls back alone. Callers that find the lane busy
 //! wait; their operation rides in the runner's next batch. The answer of each operation is
 //! released only after its batch committed.
+//!
+//! **Durable commits, design A** (storage §7.3): a foreground batch's durable `COMMIT` is handed to
+//! the [`CommitPool`] and the runner thread never waits on the fsync itself; the lane stays busy
+//! until the commit returns (a store has one writer connection), the next batch forms meanwhile,
+//! and the pool thread releases the batch's answers. Background batches (pipeline, maintenance)
+//! commit on the lane with `synchronous = NORMAL` and nothing waits for their sync.
 
 use std::collections::{HashMap, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::ApiError;
-use crate::storage::{AgentId, Revision, Store, WriteOpts, WriteTxn};
+use crate::runtime::commit_pool::CommitPool;
+use crate::storage::{AgentId, CommitStep, Revision, Store, WriteOpts, WriteTxn};
 
 /// Priorities inside a lane (storage §7.3): acknowledgements first, then other foreground
 /// writes, then pipeline stage commits, then maintenance.
@@ -61,15 +68,23 @@ pub struct Lanes {
     stats: Mutex<LaneStats>,
     max_queue: usize,
     max_batch: usize,
+    pool: Arc<CommitPool>,
+}
+
+/// How a batch ended on the lane thread.
+enum BatchEnd {
+    Committed(Result<Revision, ApiError>),
+    Durable(Box<dyn FnOnce() -> Result<Revision, crate::storage::StoreError> + Send>),
 }
 
 impl Lanes {
-    pub fn new(max_queue: usize, max_batch: usize) -> Self {
+    pub fn new(max_queue: usize, max_batch: usize, pool: Arc<CommitPool>) -> Self {
         Self {
             lanes: Mutex::new(HashMap::new()),
             stats: Mutex::new(LaneStats::default()),
             max_queue,
             max_batch: max_batch.max(1),
+            pool,
         }
     }
 
@@ -117,7 +132,7 @@ impl Lanes {
             });
             ticket
         };
-        let batch = self.wait(&lane, ticket)?;
+        let batch = self.wait(lane, ticket)?;
         let revision = batch?;
         let result = slot.lock().map_err(|_| ApiError::internal("lane slot"))?.take();
         match result {
@@ -128,13 +143,13 @@ impl Lanes {
     }
 
     /// Waits for `ticket`, running batches whenever the lane is idle.
-    fn wait(&self, lane: &Lane, ticket: u64) -> Result<Result<Revision, ApiError>, ApiError> {
+    fn wait(&self, lane: Arc<Lane>, ticket: u64) -> Result<Result<Revision, ApiError>, ApiError> {
         let mut st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
         loop {
             if let Some(r) = st.done.remove(&ticket) {
                 return Ok(r);
             }
-            if st.running {
+            if st.running || st.queue.is_empty() {
                 st = lane.cv.wait(st).map_err(|_| ApiError::internal("lane lock"))?;
                 continue;
             }
@@ -142,21 +157,42 @@ impl Lanes {
             let batch = take_batch(&mut st.queue, self.max_batch);
             drop(st);
             let tickets: Vec<u64> = batch.iter().map(|q| q.ticket).collect();
-            let n = batch.len() as u64;
-            let outcome = catch_unwind(AssertUnwindSafe(|| run_batch(batch)))
-                .unwrap_or_else(|_| Err(ApiError::internal("a lane operation panicked")));
             if let Ok(mut s) = self.stats.lock() {
                 s.batches += 1;
-                s.ops += n;
+                s.ops += tickets.len() as u64;
+            }
+            let end = catch_unwind(AssertUnwindSafe(|| run_batch(batch)))
+                .unwrap_or_else(|_| BatchEnd::Committed(Err(ApiError::internal("a lane operation panicked"))));
+            match end {
+                BatchEnd::Committed(outcome) => release(&lane, &tickets, outcome),
+                BatchEnd::Durable(commit) => {
+                    let lane2 = lane.clone();
+                    self.pool.run(Box::new(move || {
+                        let outcome = catch_unwind(AssertUnwindSafe(commit))
+                            .unwrap_or_else(|_| {
+                                Err(crate::storage::StoreError::new(
+                                    crate::storage::StoreErrorKind::Io,
+                                    "commit panicked",
+                                ))
+                            })
+                            .map_err(ApiError::from);
+                        release(&lane2, &tickets, outcome);
+                    }));
+                }
             }
             st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
-            for t in tickets {
-                st.done.insert(t, outcome.clone());
-            }
-            st.running = false;
-            lane.cv.notify_all();
         }
     }
+}
+
+/// Answers a batch's operations and frees the lane for its next batch.
+fn release(lane: &Lane, tickets: &[u64], outcome: Result<Revision, ApiError>) {
+    let mut st = lane.state.lock().unwrap_or_else(|e| e.into_inner());
+    for t in tickets {
+        st.done.insert(*t, outcome.clone());
+    }
+    st.running = false;
+    lane.cv.notify_all();
 }
 
 /// The next batch: highest priority first, arrival order within a priority.
@@ -170,18 +206,26 @@ fn take_batch(queue: &mut VecDeque<Queued>, max: usize) -> Vec<Queued> {
     all
 }
 
-/// One transaction for the batch, a savepoint per operation.
-fn run_batch(batch: Vec<Queued>) -> Result<Revision, ApiError> {
+/// One transaction for the batch, a savepoint per operation; a foreground batch's durable commit
+/// is returned for the commit pool.
+fn run_batch(batch: Vec<Queued>) -> BatchEnd {
     let Some(store) = batch.first().map(|q| q.store.clone()) else {
-        return Err(ApiError::internal("empty batch"));
+        return BatchEnd::Committed(Err(ApiError::internal("empty batch")));
     };
     let background = batch.iter().all(|q| q.priority <= Priority::Pipeline);
-    let mut txn = store.write(WriteOpts { background })?;
-    for q in batch {
-        let sp = txn.savepoint()?;
-        if !(q.op)(&mut *txn) {
-            txn.rollback_to(sp)?;
+    let run = || -> Result<CommitStep, ApiError> {
+        let mut txn = store.write(WriteOpts { background })?;
+        for q in batch {
+            let sp = txn.savepoint()?;
+            if !(q.op)(&mut *txn) {
+                txn.rollback_to(sp)?;
+            }
         }
+        Ok(txn.prepare_commit()?)
+    };
+    match run() {
+        Ok(CommitStep::Committed(rev)) => BatchEnd::Committed(Ok(rev)),
+        Ok(CommitStep::Durable(commit)) => BatchEnd::Durable(commit),
+        Err(e) => BatchEnd::Committed(Err(e)),
     }
-    Ok(txn.commit()?)
 }

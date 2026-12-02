@@ -1,0 +1,161 @@
+//! Plan tests (storage §10, §15) of the hot queries the E1a engine runs: `EXPLAIN QUERY PLAN` of
+//! each query shape, as the backend emits it, on a schema-v1 store must use the named index and
+//! never scan `memories`, `mentions` or `nodes` in full.
+#![forbid(unsafe_code)]
+
+use agent_memory_core::storage::{Backend, NewStore};
+use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig};
+use rusqlite::Connection;
+
+fn store(tag: &str) -> (std::path::PathBuf, Connection) {
+    let root = std::env::temp_dir().join(format!("am-plans-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let b = SqliteBackend::open(SqliteConfig::new(&root)).unwrap();
+    b.create(&NewStore {
+        agent: "agt_plan".into(),
+        display_name: "Plan".into(),
+        settings: vec![],
+        created_at: 0,
+    })
+    .unwrap();
+    let dir = std::fs::read_dir(root.join("agents")).unwrap().flatten().next().unwrap().path();
+    let c = Connection::open(dir.join("memory.db")).unwrap();
+    (root, c)
+}
+
+fn plan(c: &Connection, sql: &str) -> String {
+    let mut st = c.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+    let n = st.parameter_count();
+    let params: Vec<i64> = vec![1; n];
+    let rows: Vec<String> = st
+        .query_map(rusqlite::params_from_iter(params), |r| r.get::<_, String>(3))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    rows.join(" | ")
+}
+
+fn assert_plan(c: &Connection, id: &str, sql: &str, index: &str) {
+    let p = plan(c, sql);
+    assert!(p.contains(index), "{id}: expected {index}, got {p}");
+    for t in ["memories", "mentions", "nodes"] {
+        let full = format!("SCAN {t}");
+        let ok = p.split(" | ").all(|step| !(step.starts_with(&full) && !step.contains("USING")));
+        assert!(ok, "{id}: full scan of {t}: {p}");
+    }
+}
+
+#[test]
+fn hot_queries_use_their_indexes() {
+    let (root, c) = store("hot");
+    let cases = [
+        (
+            "H1",
+            "SELECT rid FROM nodes WHERE name_key IN (?) AND merged_into IS NULL",
+            "nodes_key",
+        ),
+        ("H2", "SELECT node_rid FROM node_aliases WHERE alias_key IN (?)", "PRIMARY KEY"),
+        (
+            "H3",
+            "SELECT node_rid FROM node_identities WHERE namespace = ? AND external_id = ?",
+            "PRIMARY KEY",
+        ),
+        (
+            "H5",
+            "SELECT m.rid, m.subject_rid, m.predicate, m.object_rid, m.valid_from, m.valid_to, m.recorded_at, m.trust, m.status
+             FROM memories m INDEXED BY mem_edges_out WHERE m.subject_rid = ? AND m.subject_rid IS NOT NULL AND m.status IN (2,3,4)
+             AND m.status IN (2,3,4) AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?) AND m.predicate IN (?)
+             ORDER BY m.predicate, m.valid_from DESC, m.rid DESC",
+            "mem_edges_out",
+        ),
+        (
+            "H6",
+            "SELECT m.rid FROM memories m INDEXED BY mem_edges_in WHERE m.object_rid = ? AND m.object_rid IS NOT NULL
+             AND m.status IN (2,3,4) ORDER BY m.predicate, m.valid_from DESC, m.rid DESC",
+            "mem_edges_in",
+        ),
+        (
+            "H18",
+            "SELECT rid FROM memories m WHERE m.authority = 4 AND m.rule_scope = ? ORDER BY m.rid",
+            "mem_rules",
+        ),
+        (
+            "H19",
+            "SELECT rid FROM memories m WHERE m.rule_key = ? AND m.status IN (0,2) AND m.valid_to IS NULL",
+            "mem_rule_key",
+        ),
+        (
+            "H22",
+            "SELECT rid, kind, target, attempts FROM pipeline_jobs WHERE state IN (0,1) AND kind IN (1,2,3,15)
+             AND next_attempt_at <= ?1 AND (state = 0 OR lease_expires_at <= ?1) ORDER BY priority DESC, rid ASC LIMIT ?2",
+            "jobs_ready",
+        ),
+        ("H22 pending", "SELECT count(*) FROM memories WHERE stage < 4", "mem_pending"),
+        (
+            "H23",
+            "SELECT rid FROM memories WHERE text_hash = ? AND status IN (1,2,3,4) ORDER BY rid",
+            "mem_dedupe",
+        ),
+        ("H24", "SELECT rid FROM memories WHERE ref = ? ORDER BY rid", "mem_ref"),
+        ("H24 nodes", "SELECT rid FROM nodes WHERE ref = ? ORDER BY rid", "nodes_ref"),
+        (
+            "H31",
+            "SELECT input_hash FROM ops_log WHERE caller = ? AND idempotency_key = ?",
+            "ops_idem",
+        ),
+        (
+            "mentions_in",
+            "SELECT node_rid, role, at FROM mentions WHERE memory_rid = ? ORDER BY role, node_rid",
+            "mentions_memory",
+        ),
+        ("H30 out", "SELECT from_rid FROM links WHERE from_rid = ?1", "PRIMARY KEY"),
+        ("H30 in", "SELECT from_rid FROM links WHERE to_rid = ?1", "links_in"),
+        (
+            "codes",
+            "SELECT rid, code, flags FROM memory_codes WHERE space_id = ? ORDER BY rid",
+            "PRIMARY KEY",
+        ),
+        (
+            "H17 rerank",
+            "SELECT memory_rid, vec FROM memory_vectors WHERE rid = ? AND space_id = ?",
+            "INTEGER PRIMARY KEY",
+        ),
+        (
+            "spans",
+            "SELECT target FROM mention_spans WHERE node_rid = ? ORDER BY target, target_rid, start",
+            "PRIMARY KEY",
+        ),
+        (
+            "link hints",
+            "SELECT about FROM memory_link_hints WHERE memory_rid IN (?)",
+            "INTEGER PRIMARY KEY",
+        ),
+    ];
+    for (id, sql, index) in cases {
+        assert_plan(&c, id, sql, index);
+    }
+    drop(c);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn schema_v1_shape() {
+    let (root, c) = store("shape");
+    let count = |t: &str| -> i64 {
+        c.query_row(&format!("SELECT count(*) FROM sqlite_schema WHERE type = '{t}'"), [], |r| r.get(0))
+            .unwrap()
+    };
+    let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+    let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
+    assert_eq!((v, app), (1, agent_memory_store_sqlite::APPLICATION_ID));
+    assert!(count("table") >= 33, "tables: {}", count("table"));
+    assert!(count("trigger") >= 12, "triggers: {}", count("trigger"));
+    let preds: i64 = c
+        .query_row("SELECT count(*) FROM predicates WHERE builtin = 1", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(preds, agent_memory_core::model::predicates::BUILTIN.len() as i64);
+    let mode: String = c.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+    assert_eq!(mode, "wal");
+    drop(c);
+    let _ = std::fs::remove_dir_all(root);
+}

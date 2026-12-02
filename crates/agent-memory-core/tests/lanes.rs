@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_memory_core::runtime::commit_pool::CommitPool;
 use agent_memory_core::runtime::lanes::{Lanes, Priority};
 use agent_memory_core::storage::{Backend, JobKind, NewJob, NewStore, Store};
 use agent_memory_core::ApiError;
@@ -38,7 +39,7 @@ fn ready(s: &Arc<dyn Store>) -> u64 {
 #[test]
 fn a_failing_operation_rolls_back_alone() {
     let s = store();
-    let lanes = Lanes::new(16, 64);
+    let lanes = Lanes::new(16, 64, Arc::new(CommitPool::new(4)));
     let r = lanes.submit(&"agt".to_string(), s.clone(), Priority::Ack, |txn| {
         txn.enqueue(&[job(1)])?;
         Err::<(), _>(ApiError::invalid("x", "refused after writing"))
@@ -54,7 +55,7 @@ fn a_failing_operation_rolls_back_alone() {
 #[test]
 fn waiting_operations_ride_in_one_group_commit() {
     let s = store();
-    let lanes = Arc::new(Lanes::new(4096, 64));
+    let lanes = Arc::new(Lanes::new(4096, 64, Arc::new(CommitPool::new(4))));
     let slow = {
         let (lanes, s) = (lanes.clone(), s.clone());
         std::thread::spawn(move || {
@@ -84,7 +85,7 @@ fn waiting_operations_ride_in_one_group_commit() {
 #[test]
 fn a_full_lane_answers_busy() {
     let s = store();
-    let lanes = Arc::new(Lanes::new(1, 64));
+    let lanes = Arc::new(Lanes::new(1, 64, Arc::new(CommitPool::new(4))));
     let slow = {
         let (lanes, s) = (lanes.clone(), s.clone());
         std::thread::spawn(move || {

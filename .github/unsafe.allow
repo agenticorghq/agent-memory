@@ -1,0 +1,4 @@
+# Files allowed to contain `unsafe` (plan §3). One path per line, then ` | ` and the reason.
+# Every `unsafe` block carries a `// SAFETY:` comment. The engineering test fails on `unsafe`
+# anywhere else, and on any crate that relaxes `forbid(unsafe_code)` without a file listed here.
+crates/agent-memory-core/src/runtime/codes/popcount.rs | the hardware popcount picked at run time (storage §10.3): calls a #[target_feature(enable = "popcnt")] scan after is_x86_feature_detected!("popcnt") (owner decision, E1a)

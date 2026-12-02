@@ -1,69 +1,33 @@
 //! The fixtures are the executable spec: every trace validates against `trace.schema.json` and
-//! runs to completion in each of its modes. The steps that fail at E0 are pinned, so a regression
-//! anywhere else fails this test and an E1 fix shows up as a change to the list.
+//! runs to completion in each of its modes. The steps that still fail are pinned, so a regression
+//! anywhere else fails this test and a fix shows up as a change to the list.
 #![forbid(unsafe_code)]
 
 use agent_memory_testkit::runner::Status;
-use agent_memory_testkit::{run_suite, trace};
+use agent_memory_testkit::{run_suite, run_suite_on, trace, BackendKind};
 
-/// `(file, line, mode)` of the steps expected to fail at E0, with the reason.
-const KNOWN_FAILURES: &[(&str, usize, &str, &str)] = &[
-    ("s01_temporal", 34, "settle", "link-stage cardinality-one supersession (E1)"),
-    ("s01_temporal", 34, "no_settle", "link-stage cardinality-one supersession (E1)"),
-    (
-        "s05_structured_queries",
-        48,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s05_structured_queries",
-        51,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s05_structured_queries",
-        53,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s05_structured_queries",
-        54,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s05_structured_queries",
-        55,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s05_structured_queries",
-        56,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s05_structured_queries",
-        66,
-        "settle",
-        "link-stage cardinality-one supersession (E1)",
-    ),
-    (
-        "s10_boundaries_p1a",
-        33,
-        "settle",
-        "counts tok_note, written by a token-credential step (server layer, P0/P1a), unsupported in process",
-    ),
-];
+/// `(file, line, mode)` of the steps expected to fail, with the reason.
+const KNOWN_FAILURES: &[(&str, usize, &str, &str)] = &[(
+    "s10_boundaries_p1a",
+    33,
+    "settle",
+    "counts tok_note, written by a token-credential step (server layer, P0/P1a), unsupported in process",
+)];
 
 #[test]
 fn every_trace_validates_and_runs() {
+    check(BackendKind::Memory);
+}
+
+/// The same steps pass and fail on the embedded backend (FULL commits, design A).
+#[test]
+fn every_trace_runs_on_sqlite() {
+    check(BackendKind::Sqlite);
+}
+
+fn check(kind: BackendKind) {
     let dir = trace::fixtures_dir();
-    let report = run_suite(&dir, "all").expect("run");
+    let report = run_suite_on(&dir, "all", kind).expect("run");
     assert_eq!(report.files.len(), 9, "nine trace files");
     let mut failures = Vec::new();
     for f in &report.files {
@@ -92,7 +56,7 @@ fn every_trace_validates_and_runs() {
         .collect();
     assert!(fixed.is_empty(), "known failures now pass, drop them from the list: {fixed:?}");
     let t = report.totals();
-    assert!(t.pass > 6_000, "{t:?}");
+    assert!(t.pass > 6_500, "{t:?}");
 }
 
 #[test]

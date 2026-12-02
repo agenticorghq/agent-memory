@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, IdSource};
+use crate::ports::{Clock, Embedder, IdSource};
+use crate::runtime::codes::Codes;
+use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
 use crate::runtime::store_manager::StoreManager;
 use crate::storage::{Backend, Millis};
@@ -26,6 +28,9 @@ pub struct EngineConfig {
     pub inline_pipeline: bool,
     /// The server's id, written into agent identity files (access §3).
     pub server_id: String,
+    /// Threads of the commit pool that runs durable commits off the lane threads (storage §7.3,
+    /// design A: up to 64).
+    pub commit_threads: usize,
 }
 
 impl Default for EngineConfig {
@@ -37,6 +42,7 @@ impl Default for EngineConfig {
             rules_always_max_tokens: 600,
             inline_pipeline: false,
             server_id: "local".into(),
+            commit_threads: 64,
         }
     }
 }
@@ -49,6 +55,8 @@ pub struct Engine {
     pub(crate) stores: StoreManager,
     pub(crate) lanes: Lanes,
     pub(crate) pipeline: PipelineState,
+    pub(crate) embedder: Option<Arc<dyn Embedder>>,
+    pub(crate) codes: Codes,
     op_seq: AtomicU64,
 }
 
@@ -56,7 +64,8 @@ impl Engine {
     /// Opens an engine over a backend, with the clock and id source it will use for everything.
     pub fn open(cfg: EngineConfig, backend: Arc<dyn Backend>, clock: Arc<dyn Clock>, ids: Arc<dyn IdSource>) -> Engine {
         let stores = StoreManager::new(backend, cfg.max_open_stores);
-        let lanes = Lanes::new(cfg.lane_queue, cfg.lane_batch);
+        let pool = Arc::new(CommitPool::new(cfg.commit_threads));
+        let lanes = Lanes::new(cfg.lane_queue, cfg.lane_batch, pool);
         Engine {
             cfg,
             clock,
@@ -64,8 +73,27 @@ impl Engine {
             stores,
             lanes,
             pipeline: PipelineState::default(),
+            embedder: None,
+            codes: Codes::default(),
             op_seq: AtomicU64::new(0),
         }
+    }
+
+    /// Sets the embedder (the encode stage and vector search); without one, memories are encoded
+    /// without vectors and flagged for `reembed`, and vector search is unavailable.
+    pub fn with_embedder(mut self, embedder: Arc<dyn Embedder>) -> Engine {
+        self.embedder = Some(embedder);
+        self
+    }
+
+    /// The embedder, if one is configured.
+    pub fn embedder(&self) -> Option<&Arc<dyn Embedder>> {
+        self.embedder.as_ref()
+    }
+
+    /// The resident code indexes (vector search, storage §10.3).
+    pub fn codes(&self) -> &Codes {
+        &self.codes
     }
 
     /// Handles one call: `method` is the rpc name or its full path, `request` the encoded

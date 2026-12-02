@@ -73,7 +73,7 @@ fn info(ctx: &Ctx, rec: &StoreRecord) -> Result<AgentInfo, ApiError> {
     })
 }
 
-// SPEC: idempotency (interfaces §3.1) is keyed per (credential, agent store) in the store's
+// Decided in round 13 (was a SPEC note of E0): idempotency (interfaces §3.1) is keyed per (credential, agent store) in the store's
 // `ops_log`; `agent create` has no store yet, so E0 does not replay it (a repeat answers `conflict`).
 pub fn create(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: AgentCreateInput = decode_input(input)?;
@@ -95,7 +95,7 @@ pub fn create(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for (k, v) in &input.settings {
         check_len(&format!("settings.{k}"), v, 0, 1024)?;
     }
-    // SPEC: interfaces §8.16 does not say what creating an existing agent answers; E0 answers
+    // Decided in round 13 (was a SPEC note of E0): interfaces §8.16 does not say what creating an existing agent answers; E0 answers
     // `conflict` (a precondition failed) and changes nothing.
     if ctx.engine.stores.record(&agent)?.is_some() {
         return Err(ApiError::conflict("an agent with this id exists").field("agent_id"));

@@ -1,47 +1,21 @@
 //! `query` and `count` over the memories of one store: the filter applied exactly, then the
 //! structured filters, order and grouping of interfaces §8.11.
 
-use std::collections::HashMap;
-
-use agent_memory_core::model::enums::{Sensitivity, Status};
+use agent_memory_core::model::query::{compare, group_counts, text_matches};
 use agent_memory_core::storage::*;
-use agent_memory_core::text::{name_key, terms};
+use agent_memory_core::text::name_key;
 
 use crate::state::State;
 
-/// Whether `m` passes the filter every read applies (storage §5).
-pub fn visible(m: &Memory, f: &MemoryFilter) -> bool {
-    let status_ok =
-        f.statuses.contains(&m.status) || (m.status == Status::Staged && f.own_trajectory.is_some() && m.trajectory == f.own_trajectory);
-    let time_ok = match f.at {
-        TimeSel::Current(now) => m.valid_at(now),
-        TimeSel::AsOf(t) => m.valid_at(t),
-        TimeSel::Any => true,
-    };
-    status_ok
-        && time_ok
-        && f.min_trust.is_none_or(|t| m.trust.rank() >= t.rank())
-        && (f.include_personal || m.sensitivity == Sensitivity::Normal)
-}
-
-/// The name keys a memory mentions in any role: its `about` names, its triple's ends and its
-/// mention edges (rule targets).
-fn mentioned_keys(st: &State, m: &Memory) -> Vec<String> {
-    let mut keys: Vec<String> = m.link_hints.about.iter().map(|a| name_key(a)).collect();
-    if let Some(t) = &m.triple {
-        keys.push(name_key(&t.subject));
-        keys.push(name_key(&t.object));
-    }
-    for mention in st.mentions.get(&m.rid).into_iter().flatten() {
-        if let Some(n) = st.nodes.get(&mention.node) {
-            keys.push(n.name_key.clone());
-        }
-    }
-    keys
+/// Whether node `rid` has the name key `key` (its name or an alias).
+fn node_has_key(st: &State, rid: NodeRid, key: &str) -> bool {
+    st.nodes
+        .get(&rid)
+        .is_some_and(|n| n.name_key == key || n.aliases.iter().any(|a| name_key(a) == key))
 }
 
 fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
-    if !visible(m, &q.filter) || q.exclude == Some(m.rid) {
+    if !q.filter.admits(m) || q.exclude == Some(m.rid) {
         return false;
     }
     if !q.kinds.is_empty() && !q.kinds.contains(&m.kind()) {
@@ -49,34 +23,37 @@ fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
     }
     let graph = q.subject.is_some() || q.predicate.is_some() || q.object.is_some() || q.about.is_some();
     if graph {
-        // Graph filters see a memory from its link stage (interfaces §8.11).
+        // Graph filters see a memory from its link stage, through its claim edge and mention edges
+        // (interfaces §8.11).
         if m.stage < q.graph_min_stage {
             return false;
         }
-        let t = m.triple.as_ref();
-        if q.subject.as_ref().is_some_and(|s| t.is_none_or(|t| name_key(&t.subject) != *s)) {
+        let claim = match (m.subject_rid, m.object_rid, &m.triple) {
+            (Some(s), Some(o), Some(t)) => Some((s, t.predicate.as_str(), o)),
+            _ => None,
+        };
+        if q.subject.as_ref().is_some_and(|k| claim.is_none_or(|c| !node_has_key(st, c.0, k))) {
             return false;
         }
-        if q.predicate.as_ref().is_some_and(|p| t.is_none_or(|t| t.predicate != *p)) {
+        if q.predicate.as_ref().is_some_and(|p| claim.is_none_or(|c| c.1 != p)) {
             return false;
         }
-        if q.object.as_ref().is_some_and(|o| t.is_none_or(|t| name_key(&t.object) != *o)) {
+        if q.object.as_ref().is_some_and(|k| claim.is_none_or(|c| !node_has_key(st, c.2, k))) {
             return false;
         }
-        if q.about.as_ref().is_some_and(|a| !mentioned_keys(st, m).contains(a)) {
-            return false;
+        if let Some(k) = &q.about {
+            let mentioned = st.mentions.get(&m.rid).into_iter().flatten().any(|x| node_has_key(st, x.node, k));
+            if !mentioned {
+                return false;
+            }
         }
     }
     if !q.tags.iter().all(|t| m.tags.contains(t)) {
         return false;
     }
     if let Some(text) = &q.text {
-        let mut hay = terms(&m.text);
-        hay.extend(terms(&m.search_extra));
-        if let Some(d) = st.details.get(&m.rid) {
-            hay.extend(terms(d));
-        }
-        if !terms(text).iter().all(|t| hay.contains(t)) {
+        let detail = st.details.get(&m.rid).map(String::as_str).unwrap_or("");
+        if !text_matches(text, &[&m.text, &m.search_extra, detail]) {
             return false;
         }
     }
@@ -91,14 +68,7 @@ fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
 
 fn sorted<'a>(st: &'a State, q: &MemoryQuery) -> Vec<&'a Memory> {
     let mut v: Vec<&Memory> = st.memories.values().filter(|m| matches(st, m, q)).collect();
-    v.sort_by(|a, b| {
-        let tie = a.recorded_at.cmp(&b.recorded_at).then_with(|| a.r#ref.cmp(&b.r#ref));
-        match q.order {
-            Order::Oldest => a.valid_from.cmp(&b.valid_from).then(tie),
-            Order::Newest => b.valid_from.cmp(&a.valid_from).then(tie.reverse()),
-            Order::Salience => b.appraisal.salience.total_cmp(&a.appraisal.salience).then(tie.reverse()),
-        }
-    });
+    v.sort_by(|a, b| compare(a, b, q.order));
     v
 }
 
@@ -112,33 +82,7 @@ pub fn query(st: &State, q: &MemoryQuery) -> Page<Memory> {
     Page { items, total, next_offset }
 }
 
-fn group_key(st: &State, m: &Memory, by: GroupBy) -> String {
-    use agent_memory_core::proto::time::{format_day, format_month};
-    match by {
-        GroupBy::None => String::new(),
-        GroupBy::Kind => m.kind().word().to_string(),
-        GroupBy::Predicate => m.triple.as_ref().map(|t| t.predicate.clone()).unwrap_or_default(),
-        GroupBy::Subject => match m.subject_rid.and_then(|r| st.nodes.get(&r)) {
-            Some(n) => n.name.clone(),
-            None => m.triple.as_ref().map(|t| t.subject.clone()).unwrap_or_default(),
-        },
-        GroupBy::Emotion => agent_memory_core::model::emotion_word(m.appraisal.emotion).to_string(),
-        GroupBy::Day => format_day(m.valid_from),
-        GroupBy::Month => format_month(m.valid_from),
-        GroupBy::Source => String::new(),
-    }
-}
-
 /// Groups ordered by count descending then key; `day` and `month` by key (interfaces §8.11).
 pub fn count(st: &State, q: &MemoryQuery, by: GroupBy) -> Vec<(String, u64)> {
-    let mut groups: HashMap<String, u64> = HashMap::new();
-    for m in st.memories.values().filter(|m| matches(st, m, q)) {
-        *groups.entry(group_key(st, m, by)).or_default() += 1;
-    }
-    let mut out: Vec<(String, u64)> = groups.into_iter().collect();
-    match by {
-        GroupBy::Day | GroupBy::Month => out.sort_by(|a, b| a.0.cmp(&b.0)),
-        _ => out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))),
-    }
-    out
+    group_counts(st.memories.values().filter(|m| matches(st, m, q)), by)
 }

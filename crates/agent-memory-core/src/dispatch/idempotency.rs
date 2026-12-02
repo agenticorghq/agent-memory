@@ -90,12 +90,12 @@ where
     let now = ctx.now;
     let op = ctx.spec.cli.to_string();
     let session = ctx.session_id();
-    ctx.engine.lanes.submit(&agent, store, priority, move |txn| {
+    let ((applied, affected), revision) = ctx.engine.lanes.submit(&agent, store, priority, move |txn| {
         if let (Some(key), Some(hash)) = (&key, &hash) {
             if let Some(stored) = txn.idempotent_response(&caller, key)? {
                 if now - stored.at < WINDOW_MS {
                     if &stored.input_hash == hash {
-                        return Ok(Applied::Replayed(stored.response));
+                        return Ok((Applied::Replayed(stored.response), vec![]));
                     }
                     return Err(ApiError::conflict("the idempotency key was used with another input").field("meta.idempotency_key"));
                 }
@@ -105,21 +105,24 @@ where
         let done = f(txn)?;
         if dry_run {
             txn.rollback_to(sp)?;
-            return Ok(Applied::DryRun(done.data));
+            return Ok((Applied::DryRun(done.data), vec![]));
         }
         txn.append_ops(&OpsEntry {
             at: now,
             op,
             caller,
             session,
-            affected: done.affected,
+            affected: done.affected.clone(),
             idempotency_key: key,
             input_hash: hash,
             result: "ok".into(),
             response: Some(done.data.clone()),
         })?;
-        Ok(Applied::Fresh(done.data))
-    })
+        Ok((Applied::Fresh(done.data), done.affected))
+    })?;
+    // The resident code index refreshes the flags of what the write touched (storage §10.3).
+    ctx.engine.codes.changed_ids(&agent, &affected);
+    Ok((applied, revision))
 }
 
 #[cfg(test)]

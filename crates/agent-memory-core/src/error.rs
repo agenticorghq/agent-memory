@@ -108,6 +108,8 @@ impl From<StoreError> for ApiError {
             K::NotFound => ApiError::not_found(e.message),
             K::Conflict => ApiError::conflict(e.message),
             K::Unsupported => ApiError::unsupported(e.message),
+            K::Busy => ApiError::busy(100),
+            K::VersionUnsupported => ApiError::new(ErrorCode::Unavailable, "the store's schema is newer than this build"),
             // Storage failures are redacted and never echo content (§5): the message is generic.
             K::Io | K::Integrity => ApiError::new(ErrorCode::Storage, "storage failure"),
         }

@@ -26,7 +26,9 @@ rid!(
     /// A store revision: the `ops_log` sequence (meta.revision).
     Revision,
     /// A `memory_events` sequence number.
-    EventSeq
+    EventSeq,
+    /// A `memory_vectors` row id: the resident code index's key and the rerank's primary key.
+    VecRid
 );
 
 /// A claim triple as written (names, not nodes): the link stage resolves it to nodes.
@@ -37,15 +39,28 @@ pub struct RawTriple {
     pub object: String,
 }
 
-/// Inputs of the link stage recorded at intake: the `about` names and the kind hints of
-/// `entity_kinds` (interfaces §8.1). The link stage (E1) consumes them.
-// SPEC: storage §7.4 has no column for a memory's unresolved `about` names and kind hints before
-// the link stage; E0 keeps them with the memory record (`link_hints`). The SQLite backend needs a
-// place for them (a column or the link job's payload).
+/// Inputs of the link stage recorded at intake (`memory_link_hints`; storage §5, round 13): the
+/// `about` names, n- refs and identities as written, and the kind hints of `entity_kinds`
+/// (interfaces §8.1). The link stage reads them and clears them in its applying transaction.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LinkHints {
     pub about: Vec<String>,
     pub entity_kinds: Vec<(String, String)>,
+}
+
+impl LinkHints {
+    pub fn is_empty(&self) -> bool {
+        self.about.is_empty() && self.entity_kinds.is_empty()
+    }
+
+    /// The kind hint for a name (compared by name key).
+    pub fn kind_of(&self, name: &str) -> Option<&str> {
+        let key = crate::text::name_key(name);
+        self.entity_kinds
+            .iter()
+            .find(|(n, _)| crate::text::name_key(n) == key)
+            .map(|(_, k)| k.as_str())
+    }
 }
 
 /// Appraisal columns (model §4). Emotions are wire `Emotion` numbers (0 = none yet).
@@ -95,11 +110,11 @@ pub struct Memory {
     pub text_hash: u64,
     /// Entity names, split identifiers and tags, searched with the gist.
     pub search_extra: String,
+    /// The triple: as written until the link stage, then the claim edge's node names.
     pub triple: Option<RawTriple>,
     /// Claim endpoints, set by the link stage.
     pub subject_rid: Option<NodeRid>,
     pub object_rid: Option<NodeRid>,
-    pub link_hints: LinkHints,
     pub confidence: f32,
     pub stack: Option<String>,
     pub epoch: u32,
@@ -120,8 +135,13 @@ pub struct Memory {
     pub row_version: u64,
 }
 
-/// A memory to insert: the store assigns `rid` and `row_version`.
-pub type NewMemory = Memory;
+/// A memory to insert: the store assigns `rid` and `row_version`; `link_hints` are written to
+/// `memory_link_hints` when non-empty (storage §5, round 13).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewMemory {
+    pub memory: Memory,
+    pub link_hints: LinkHints,
+}
 
 impl Memory {
     pub fn kind(&self) -> Kind {
@@ -150,8 +170,18 @@ pub struct MemoryChange {
     pub valid_to: Option<Option<Millis>>,
     pub appraisal: Option<Appraisal>,
     pub stale: Option<bool>,
-    pub subject_rid: Option<Option<NodeRid>>,
-    pub object_rid: Option<Option<NodeRid>>,
+    /// The claim edge written by the link stage (`subject_rid`, `predicate`, `object_rid`).
+    pub claim: Option<Option<Claim>>,
+    /// `supersedes_rid` (the link stage's supersession).
+    pub supersedes: Option<Option<MemRid>>,
+}
+
+/// A claim edge's ends (storage §3.1): the predicate with its subject and object nodes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Claim {
+    pub subject: NodeRid,
+    pub predicate: String,
+    pub object: NodeRid,
 }
 
 /// A memory's verbatim detail (≤ 64 KiB, redacted).

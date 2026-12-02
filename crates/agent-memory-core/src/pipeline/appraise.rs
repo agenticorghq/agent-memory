@@ -1,4 +1,5 @@
-//! Stage appraise (ingestion §6): E1 gathers signals and computes salience, valence, surprise and emotion labels. E0 advances the stage only.
+//! Stage appraise (ingestion §6): signals, salience, emotion and decay arrive with P1b; until then
+//! the stage advances only, so the later stages and reads can rely on `stage`.
 
 use crate::error::ApiError;
 use crate::model::enums::Stage;

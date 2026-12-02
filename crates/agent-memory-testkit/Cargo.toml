@@ -13,4 +13,8 @@ workspace = true
 agent-memory-proto = { workspace = true, features = ["json"] }
 agent-memory-core = { workspace = true, features = ["json", "testkit"] }
 agent-memory-store-memory.workspace = true
+agent-memory-store-sqlite.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+blake3.workspace = true

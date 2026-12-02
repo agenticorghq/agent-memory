@@ -119,7 +119,7 @@ fn put_map_key(kf: &Field, key: &str, path: &str, out: &mut Vec<u8>) -> Result<(
     Ok(())
 }
 
-// SPEC: interfaces §3.3 — the strict profile takes integers only as JSON numbers (64-bit ones
+// Decided in round 13 (was a SPEC note of E0): interfaces §3.3 — the strict profile takes integers only as JSON numbers (64-bit ones
 // included, rule 4: no quoted integers) and enum values only as their AMP-JSON word.
 fn int(v: &Value, path: &str, min: i128, max: i128) -> Result<i128, JsonError> {
     let n = v

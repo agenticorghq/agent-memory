@@ -77,7 +77,7 @@ fn packed_wire(kind: &Kind) -> Option<u8> {
     }
 }
 
-// SPEC: interfaces §3.3 rules 2-3 — a non-optional enum field left at its zero value prints
+// Decided in round 13 (was a SPEC note of E0): interfaces §3.3 rules 2-3 — a non-optional enum field left at its zero value prints
 // `null` (its `*_UNSPECIFIED` is never printed); an empty map prints `{}`; every member of a
 // oneof is printed, `null` when not the one set.
 fn default(kind: &Kind) -> Json {

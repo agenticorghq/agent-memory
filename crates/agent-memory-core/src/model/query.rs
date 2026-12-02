@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::model::enums::{Kind, Stage, Status, Trust};
-use crate::model::memory::{MemRid, Millis};
+use crate::model::enums::{Kind, Sensitivity, Stage, Status, Trust};
+use crate::model::memory::{MemRid, Memory, Millis};
 
 /// Which validity a read sees (architecture §2.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,4 +136,69 @@ pub struct Page<T> {
     pub total: u64,
     /// The offset of the next page, when there is one.
     pub next_offset: Option<u32>,
+}
+
+impl MemoryFilter {
+    /// Whether `m` passes the filter (storage §5 rule 2): the status set (plus the caller's own
+    /// trajectory's staged rows), the validity selection, the minimum trust and personal rows.
+    pub fn admits(&self, m: &Memory) -> bool {
+        let status_ok = self.statuses.contains(&m.status)
+            || (m.status == Status::Staged && self.own_trajectory.is_some() && m.trajectory == self.own_trajectory);
+        let time_ok = match self.at {
+            TimeSel::Current(t) | TimeSel::AsOf(t) => m.valid_at(t),
+            TimeSel::Any => true,
+        };
+        status_ok
+            && time_ok
+            && self.min_trust.is_none_or(|t| m.trust.rank() >= t.rank())
+            && (self.include_personal || m.sensitivity == Sensitivity::Normal)
+    }
+}
+
+/// The group key of a memory (interfaces §8.11): kind word, predicate, subject name, emotion
+/// word, UTC day or month of `valid_from`. Both backends group with this function.
+pub fn group_key(m: &Memory, by: GroupBy) -> String {
+    use agent_memory_proto::time::{format_day, format_month};
+    match by {
+        GroupBy::None | GroupBy::Source => String::new(),
+        GroupBy::Kind => m.kind().word().to_string(),
+        GroupBy::Predicate => m.triple.as_ref().map(|t| t.predicate.clone()).unwrap_or_default(),
+        GroupBy::Subject => m.triple.as_ref().map(|t| t.subject.clone()).unwrap_or_default(),
+        GroupBy::Emotion => crate::model::emotion_word(m.appraisal.emotion).to_string(),
+        GroupBy::Day => format_day(m.valid_from),
+        GroupBy::Month => format_month(m.valid_from),
+    }
+}
+
+/// Groups ordered by count descending then key; `day` and `month` by key (interfaces §8.11).
+pub fn group_counts<'a>(rows: impl Iterator<Item = &'a Memory>, by: GroupBy) -> Vec<(String, u64)> {
+    let mut groups: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    for m in rows {
+        *groups.entry(group_key(m, by)).or_default() += 1;
+    }
+    let mut out: Vec<(String, u64)> = groups.into_iter().collect();
+    match by {
+        GroupBy::Day | GroupBy::Month => out.sort_by(|a, b| a.0.cmp(&b.0)),
+        _ => out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))),
+    }
+    out
+}
+
+/// The order of `list` items: by `valid_from` (or salience), then `recorded_at`, then ref.
+pub fn compare(a: &Memory, b: &Memory, order: Order) -> std::cmp::Ordering {
+    let tie = a.recorded_at.cmp(&b.recorded_at).then_with(|| a.r#ref.cmp(&b.r#ref));
+    match order {
+        Order::Oldest => a.valid_from.cmp(&b.valid_from).then(tie),
+        Order::Newest => b.valid_from.cmp(&a.valid_from).then(tie.reverse()),
+        Order::Salience => b.appraisal.salience.total_cmp(&a.appraisal.salience).then(tie.reverse()),
+    }
+}
+
+/// Every query term (E0's exact lexical match for `list --text`) occurs in the haystacks.
+pub fn text_matches(query: &str, hay: &[&str]) -> bool {
+    let mut terms: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for h in hay {
+        terms.extend(crate::text::terms(h));
+    }
+    crate::text::terms(query).iter().all(|t| terms.contains(t))
 }

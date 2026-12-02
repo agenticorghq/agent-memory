@@ -18,7 +18,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let prepared = intake::prepare(ctx, &input, Origin::Remember, None, "")?;
     let now = ctx.now;
     let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
-        let id = prepared.memory.id.hyphenated();
+        let id = prepared.memory.memory.id.hyphenated();
         let (written, superseded, _) = intake::apply(txn, prepared, now)?;
         let out = RememberOutput {
             written: vec![written],

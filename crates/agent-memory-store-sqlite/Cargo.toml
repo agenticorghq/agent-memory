@@ -1,0 +1,18 @@
+[package]
+name = "agent-memory-store-sqlite"
+description = "Embedded backend of the storage port (storage §7): one SQLite file per agent plus registry.db, schema v1, FTS5 and trigram indexes, the cheap migrations runner, FULL commits for design A"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-memory-core.workspace = true
+rusqlite.workspace = true
+blake3.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true

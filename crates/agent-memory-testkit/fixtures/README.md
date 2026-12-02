@@ -71,6 +71,9 @@ Ground truth refers to fixture labels, never to database ids
   `data.rule.ref`, `data.replacement.ref`); the harness also adds the tag `fx:<label>` to a
   `remember`'s `tags`, so a store keeps its labels across export and import. Rules have no tags:
   their labels bind to the response ref only ([evaluation §2](../../../docs/agent-memory-evaluation.md#2-harness), FX-27).
+  A `remember` without a label that reuses an earlier step's idempotency key (a retry) carries that
+  step's `fx:` tag, so the retry repeats the same input and replays rather than answering `conflict`
+  (S7 `i02`, `i04`).
 - `capture` (P1b) binds `labels[i]` to `data.accepted[i].ref`.
 - `bind: {"<label>": "<path>"}` binds any string of the response by path from the envelope:
   `data.entity.ref`, `data.token`, `error.candidates.0.ref`, `data.facts.next_cursor`.

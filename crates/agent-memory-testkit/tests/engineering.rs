@@ -1,6 +1,7 @@
 //! Engineering rules (plan §3) checked on the workspace: the file-size ratchet, `forbid(unsafe)`
-//! in every crate, no regex in our code, no regex or tokio in the shipped closures, no OS
-//! conditionals outside the platform crate.
+//! in every crate except the files of `.github/unsafe.allow`, no regex in our code, no regex or
+//! tokio in the shipped closures (with the embedder's documented exception), no OS conditionals
+//! outside the platform crate.
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -59,27 +60,88 @@ fn file_size_ratchet() {
     );
 }
 
+/// `.github/unsafe.allow`: the files allowed to contain `unsafe` (plan §3).
+fn unsafe_allow() -> Vec<String> {
+    let text = std::fs::read_to_string(root().join(".github/unsafe.allow")).unwrap_or_default();
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.split(" | ").next().unwrap_or_default().trim().to_string())
+        .collect()
+}
+
+/// Whether the code of a file (comments stripped) uses `unsafe`.
+fn uses_unsafe(text: &str) -> bool {
+    let word = ["un", "safe"].concat();
+    text.lines().any(|l| {
+        let code = l.split("//").next().unwrap_or_default();
+        // Drop string literals (messages may name the keyword).
+        let mut bare = String::new();
+        let (mut in_str, mut prev) = (false, ' ');
+        for c in code.chars() {
+            if c == '"' && prev != '\\' {
+                in_str = !in_str;
+            } else if !in_str {
+                bare.push(c);
+            }
+            prev = c;
+        }
+        let code = bare.as_str();
+        code.match_indices(&word).any(|(i, _)| {
+            let before = code[..i].chars().last();
+            let after = code[i + word.len()..].chars().next();
+            before.is_none_or(|c| !(c.is_alphanumeric() || c == '_')) && after.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+        })
+    })
+}
+
 #[test]
-fn every_crate_forbids_unsafe_code() {
+fn unsafe_only_in_allow_listed_files() {
+    let allow = unsafe_allow();
+    for a in &allow {
+        assert!(root().join(a).exists(), ".github/unsafe.allow lists a missing file: {a}");
+    }
     let mut roots = Vec::new();
     for dir in ["crates", "apps"] {
         for e in std::fs::read_dir(root().join(dir)).unwrap().flatten() {
             for f in ["src/lib.rs", "src/main.rs"] {
                 let p = e.path().join(f);
                 if p.exists() {
-                    roots.push(p);
+                    roots.push((e.path(), p));
                 }
             }
         }
     }
     assert!(roots.len() >= 6, "{roots:?}");
-    for p in roots {
+    for (krate, p) in roots {
         let text = std::fs::read_to_string(&p).unwrap();
+        let rel_crate = krate.strip_prefix(root()).unwrap_or(&krate).to_string_lossy().replace("../", "");
+        if text.contains("#![forbid(unsafe_code)]") {
+            continue;
+        }
+        // A crate that relaxes forbid must deny instead and own an allow-listed file.
         assert!(
-            text.contains("#![forbid(unsafe_code)]"),
+            text.contains("#![deny(unsafe_code)]"),
             "{} lacks #![forbid(unsafe_code)]",
             p.display()
         );
+        assert!(
+            allow.iter().any(|a| a.starts_with(&format!("{rel_crate}/"))),
+            "{rel_crate} relaxes forbid(unsafe_code) without an entry in .github/unsafe.allow"
+        );
+    }
+    for f in ours() {
+        let rel = f.strip_prefix(root()).unwrap_or(&f).to_string_lossy().replace("../", "");
+        let text = std::fs::read_to_string(&f).unwrap();
+        if uses_unsafe(&text) {
+            assert!(allow.contains(&rel), "{rel} uses unsafe but is not in .github/unsafe.allow");
+            let blocks = text
+                .lines()
+                .filter(|l| l.contains(&[["un", "safe"].concat(), " {".into()].concat()))
+                .count();
+            let safety = text.matches("// SAFETY:").count();
+            assert!(safety >= blocks, "{rel}: every unsafe block needs a // SAFETY: comment");
+        }
     }
     let ws = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
     assert!(ws.contains("unsafe_code = \"forbid\""), "the workspace lint forbids unsafe code");
@@ -157,7 +219,12 @@ fn shipped_closures_have_no_regex_tokio_or_grpc() {
         "protox",
         "logos",
     ];
-    for krate in ["agent-memory-proto", "agent-memory-core", "agent-memory-store-memory"] {
+    for krate in [
+        "agent-memory-proto",
+        "agent-memory-core",
+        "agent-memory-store-memory",
+        "agent-memory-store-sqlite",
+    ] {
         let c = closure(&graph, krate);
         assert!(c.len() > 1, "{krate} not in Cargo.lock");
         let bad: Vec<_> = banned.iter().filter(|b| c.contains(**b)).collect();
@@ -167,4 +234,57 @@ fn shipped_closures_have_no_regex_tokio_or_grpc() {
     let proto = closure(&graph, "agent-memory-proto");
     assert!(proto.iter().all(|c| !c.starts_with("org-")), "no Agentic Org crate");
     assert!(!closure(&graph, "agent-memory-core").iter().any(|c| c.starts_with("org-")));
+}
+
+/// Plan §3's dependency exception: `tokenizers`, `regex` (with `regex-automata`, `regex-syntax`,
+/// `aho-corasick`), `fancy-regex`, `zip` and `rand` (with `rand_distr`, `float8`), pulled by
+/// `tokenizers` and by `candle-core` 0.11.1, inside `agent-memory-embed` only.
+const EMBED_EXCEPTION: &[&str] = &[
+    "tokenizers",
+    "regex",
+    "regex-automata",
+    "regex-syntax",
+    "aho-corasick",
+    "fancy-regex",
+    "zip",
+    "rand",
+    "rand_distr",
+    "float8",
+];
+
+#[test]
+fn the_embed_exception_stays_in_agent_memory_embed() {
+    let graph = lock_graph();
+    let embed = closure(&graph, "agent-memory-embed");
+    assert!(
+        embed.contains("tokenizers") && embed.contains("candle-core"),
+        "agent-memory-embed links the model"
+    );
+    // The codegen tool (never shipped) has its own regex through prost-build and protox (E0).
+    let tool = closure(&graph, "agent-memory-codegen");
+    for krate in graph.keys().filter(|k| k.starts_with("agent-memory")) {
+        if krate == "agent-memory-embed" || krate == "agent-memory-codegen" || closure(&graph, krate).contains("agent-memory-embed") {
+            continue;
+        }
+        let c = closure(&graph, krate);
+        let bad: Vec<_> = EMBED_EXCEPTION.iter().filter(|b| c.contains(**b)).collect();
+        assert!(
+            bad.is_empty(),
+            "{krate} depends on {bad:?}: the exception is agent-memory-embed's alone"
+        );
+    }
+    // No other crate depends on them: every direct dependent is inside the embedder's closure (or
+    // the codegen tool's).
+    for (pkg, deps) in &graph {
+        if deps.iter().any(|d| EMBED_EXCEPTION.contains(&d.as_str())) {
+            assert!(
+                embed.contains(pkg) || tool.contains(pkg),
+                "{pkg} depends on {:?} outside agent-memory-embed",
+                deps.iter().filter(|d| EMBED_EXCEPTION.contains(&d.as_str())).collect::<Vec<_>>()
+            );
+        }
+    }
+    for banned in ["tokio", "candle-transformers", "onig", "onig_sys", "hf-hub", "ureq", "reqwest"] {
+        assert!(!embed.contains(banned), "agent-memory-embed depends on {banned}");
+    }
 }

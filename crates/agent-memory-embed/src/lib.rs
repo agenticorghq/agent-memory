@@ -1,0 +1,192 @@
+//! agent-memory-embed: the embedder of server and CLI §9, decided by spike S-2. Our ModernBERT
+//! port on candle (f32; not `candle-transformers`), the safe `pread` loader (no mmap, no
+//! `unsafe`), the HF tokenizer with `fancy-regex` (pinned exactly; the token-id parity test is
+//! mandatory), and the model manifest: every file verified by size and blake3 when it loads.
+//!
+//! Two rayon pools: queries (2 threads) and background encoding (1 thread), so recall never
+//! queues behind the pipeline's batches. candle's matrix products split their work by
+//! `RAYON_NUM_THREADS` (or the core count) but run the parts on the pool they are called in.
+//!
+//! No download in E1a: the model directory comes from [`EmbedConfig::model_dir`] or the
+//! `AGENT_MEMORY_MODEL_DIR` environment variable. `malloc_trim` after the load needs libc and
+//! belongs to `agent-memory-platform` (P0).
+#![forbid(unsafe_code)]
+
+pub mod granite;
+pub mod manifest;
+pub mod stfile;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose};
+use candle_core::{DType, Device};
+use tokenizers::{Tokenizer, TruncationParams};
+
+pub use manifest::{Manifest, GRANITE_R2};
+
+/// The environment variable naming the model directory.
+pub const MODEL_DIR_ENV: &str = "AGENT_MEMORY_MODEL_DIR";
+
+/// How to load the embedder.
+#[derive(Debug, Clone)]
+pub struct EmbedConfig {
+    /// The directory holding the manifest's files; `None`: `AGENT_MEMORY_MODEL_DIR`.
+    pub model_dir: Option<PathBuf>,
+    pub manifest: Manifest,
+    /// Threads of the query pool (server and CLI §9.2: 2).
+    pub query_threads: usize,
+    /// Threads of the background pool (`embedding.background_threads`: 1).
+    pub background_threads: usize,
+    /// Texts per forward pass (ingestion §6: background batches of 8 to 32).
+    pub max_batch: usize,
+}
+
+impl Default for EmbedConfig {
+    fn default() -> Self {
+        Self {
+            model_dir: None,
+            manifest: GRANITE_R2,
+            query_threads: 2,
+            background_threads: 1,
+            max_batch: 16,
+        }
+    }
+}
+
+impl EmbedConfig {
+    /// The configured directory, else the environment's.
+    pub fn resolve_dir(&self) -> Option<PathBuf> {
+        self.model_dir
+            .clone()
+            .or_else(|| std::env::var_os(MODEL_DIR_ENV).map(PathBuf::from))
+    }
+}
+
+fn e(what: &str, err: impl std::fmt::Display) -> EmbedError {
+    EmbedError(format!("{what}: {err}"))
+}
+
+/// The loaded model: encoder, tokenizer and pools.
+pub struct GraniteEmbedder {
+    spec: EmbeddingSpaceSpec,
+    model: granite::Granite,
+    tokenizer: Tokenizer,
+    pad_id: u32,
+    max_batch: usize,
+    query_pool: rayon::ThreadPool,
+    background_pool: rayon::ThreadPool,
+}
+
+/// Loads the tokenizer with truncation at `max_len` tokens (special tokens included), no padding.
+pub fn load_tokenizer(dir: &Path, max_len: usize) -> Result<Tokenizer, EmbedError> {
+    let mut t = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|x| e("tokenizer.json", x))?;
+    t.with_truncation(Some(TruncationParams {
+        max_length: max_len,
+        ..Default::default()
+    }))
+    .map_err(|x| e("tokenizer truncation", x))?;
+    t.with_padding(None);
+    Ok(t)
+}
+
+fn pool(threads: usize, name: &'static str) -> Result<rayon::ThreadPool, EmbedError> {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads.max(1))
+        .thread_name(move |i| format!("am-embed-{name}-{i}"))
+        .build()
+        .map_err(|x| e("thread pool", x))
+}
+
+impl GraniteEmbedder {
+    /// Verifies the model directory against the manifest, then loads the tokenizer and the
+    /// encoder.
+    pub fn load(cfg: &EmbedConfig) -> Result<GraniteEmbedder, EmbedError> {
+        let dir = cfg
+            .resolve_dir()
+            .ok_or_else(|| EmbedError(format!("no model directory: set {MODEL_DIR_ENV} or embed.model_dir")))?;
+        Self::load_from(&dir, cfg)
+    }
+
+    pub fn load_from(dir: &Path, cfg: &EmbedConfig) -> Result<GraniteEmbedder, EmbedError> {
+        let m = &cfg.manifest;
+        manifest::verify(m, dir).map_err(|x| e("model verification", x))?;
+        let config = granite::Config::parse(&std::fs::read(dir.join("config.json")).map_err(|x| e("config.json", x))?)
+            .map_err(|x| e("config.json", x))?;
+        if config.hidden_size != m.dims as usize || config.pad_token_id != m.pad_id {
+            return Err(EmbedError("config.json disagrees with the manifest".into()));
+        }
+        let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
+        let model = granite::Granite::load(file, &config, m.max_tokens as usize).map_err(|x| e("model", x))?;
+        let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
+        let weights = m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default();
+        Ok(GraniteEmbedder {
+            spec: EmbeddingSpaceSpec {
+                model: m.model.into(),
+                weights_hash: weights.into(),
+                dims: m.dims,
+                pooling: m.pooling.into(),
+                query_prefix: m.query_prefix.into(),
+                doc_prefix: m.doc_prefix.into(),
+                max_tokens: m.max_tokens,
+                code_center: m.centre(),
+            },
+            model,
+            tokenizer,
+            pad_id: m.pad_id,
+            max_batch: cfg.max_batch.max(1),
+            query_pool: pool(cfg.query_threads, "query")?,
+            background_pool: pool(cfg.background_threads, "bg")?,
+        })
+    }
+
+    /// Token ids of a text with the special tokens, truncated at the model's limit.
+    pub fn token_ids(&self, text: &str) -> Result<Vec<u32>, EmbedError> {
+        Ok(self.tokenizer.encode(text, true).map_err(|x| e("tokenize", x))?.get_ids().to_vec())
+    }
+
+    /// Embeds token id sequences (one forward pass per `max_batch`), in the calling pool.
+    pub fn embed_ids(&self, batch: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let mut out = Vec::with_capacity(batch.len());
+        for chunk in batch.chunks(self.max_batch) {
+            let (ids, mask) = granite::pack(chunk, self.pad_id, &Device::Cpu).map_err(|x| e("pack", x))?;
+            let t = self.model.embed(&ids, mask.as_ref()).map_err(|x| e("forward", x))?;
+            out.extend(
+                t.to_dtype(DType::F32)
+                    .and_then(|t| t.to_vec2::<f32>())
+                    .map_err(|x| e("output", x))?,
+            );
+        }
+        Ok(out)
+    }
+}
+
+impl Embedder for GraniteEmbedder {
+    fn space(&self) -> &EmbeddingSpaceSpec {
+        &self.spec
+    }
+
+    fn max_batch(&self) -> usize {
+        self.max_batch
+    }
+
+    fn state(&self) -> EmbedderState {
+        EmbedderState::Ready
+    }
+
+    fn embed(&self, purpose: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let prefix = match purpose {
+            Purpose::Query => &self.spec.query_prefix,
+            Purpose::Document => &self.spec.doc_prefix,
+        };
+        let ids = texts
+            .iter()
+            .map(|t| self.token_ids(&format!("{prefix}{t}")))
+            .collect::<Result<Vec<_>, _>>()?;
+        let pool = match purpose {
+            Purpose::Query => &self.query_pool,
+            Purpose::Document => &self.background_pool,
+        };
+        pool.install(|| self.embed_ids(&ids))
+    }
+}

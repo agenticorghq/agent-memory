@@ -1,0 +1,303 @@
+//! The read side of the memory backend, shared by snapshots and write transactions: each port
+//! method is a function of the store's [`State`].
+
+use agent_memory_core::model::enums::{Authority, RuleScope, Stage, Status};
+use agent_memory_core::ports::Uuid;
+use agent_memory_core::storage::*;
+
+use crate::state::{JobState, State};
+
+/// Implements `ReadTxn` for a type with `fn st(&self) -> &State`.
+macro_rules! read_impl {
+    ($t:ty) => {
+        impl ReadTxn for $t {
+            fn revision(&self) -> Result<Revision, StoreError> {
+                Ok(Revision(self.st().counters.revision))
+            }
+            fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
+                Ok(rids.iter().filter_map(|r| self.st().memories.get(r).cloned()).collect())
+            }
+            fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError> {
+                Ok(self.st().refs.get(short).cloned().unwrap_or_default())
+            }
+            fn by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<MemRid>, StoreError> {
+                Ok(crate::read::by_id(self.st(), id))
+            }
+            fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError> {
+                Ok(rids
+                    .iter()
+                    .filter_map(|r| self.st().details.get(r).map(|d| (*r, d.clone())))
+                    .collect())
+            }
+            fn link_hints(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, LinkHints)>, StoreError> {
+                Ok(rids
+                    .iter()
+                    .filter_map(|r| self.st().link_hints.get(r).map(|h| (*r, h.clone())))
+                    .collect())
+            }
+            fn by_text_hash(&self, hash: u64) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::read::by_text_hash(self.st(), hash))
+            }
+            fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError> {
+                Ok(crate::query::query(self.st(), q))
+            }
+            fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError> {
+                Ok(crate::query::count(self.st(), q, by))
+            }
+            fn rules(&self, scope: Option<agent_memory_core::model::enums::RuleScope>) -> Result<Vec<Memory>, StoreError> {
+                Ok(crate::read::rules(self.st(), scope))
+            }
+            fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError> {
+                Ok(crate::read::rule_by_key(self.st(), key))
+            }
+            fn edges(
+                &self,
+                f: &MemoryFilter,
+                nodes: &[NodeRid],
+                preds: Option<&[String]>,
+                dir: Direction,
+                per_node_limit: Option<u32>,
+            ) -> Result<Vec<Edge>, StoreError> {
+                Ok(crate::read::edges(self.st(), f, nodes, preds, dir, per_node_limit))
+            }
+            fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError> {
+                Ok(memories
+                    .iter()
+                    .flat_map(|r| self.st().mentions.get(r).cloned().unwrap_or_default())
+                    .collect())
+            }
+            fn links(
+                &self,
+                memories: &[MemRid],
+                dir: Direction,
+                types: Option<&[LinkType]>,
+                per_memory_limit: u32,
+            ) -> Result<Vec<Link>, StoreError> {
+                Ok(crate::read::links(self.st(), memories, dir, types, per_memory_limit))
+            }
+            fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError> {
+                Ok(rids.iter().filter_map(|r| self.st().nodes.get(r).cloned()).collect())
+            }
+            fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError> {
+                let mut rids: Vec<NodeRid> = keys
+                    .iter()
+                    .flat_map(|k| self.st().node_keys.get(k).cloned().unwrap_or_default())
+                    .collect();
+                rids.sort();
+                rids.dedup();
+                self.nodes(&rids)
+            }
+            fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError> {
+                let rids = self.st().node_refs.get(short).cloned().unwrap_or_default();
+                self.nodes(&rids)
+            }
+            fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError> {
+                Ok(self
+                    .st()
+                    .nodes
+                    .values()
+                    .find(|n| n.identities.iter().any(|i| i == id))
+                    .cloned())
+            }
+            fn self_node(&self) -> Result<Option<Node>, StoreError> {
+                Ok(self.st().nodes.values().find(|n| n.is_self).cloned())
+            }
+            fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
+                Ok(crate::read::spans_of(self.st(), node))
+            }
+            fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError> {
+                Ok(self.st().spaces.clone())
+            }
+            fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError> {
+                Ok(crate::read::codes(self.st(), space, None))
+            }
+            fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError> {
+                Ok(crate::read::codes_of(self.st(), space, memories))
+            }
+            fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError> {
+                Ok(crate::read::vectors(self.st(), space, rids))
+            }
+            fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
+                Ok(crate::read::pipeline_depth(self.st()))
+            }
+            fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
+                Ok(self.st().idem.get(&(caller.clone(), key.to_string())).cloned())
+            }
+        }
+    };
+}
+
+pub(crate) use read_impl;
+
+pub fn by_id(st: &State, id: &Uuid) -> Option<MemRid> {
+    st.ids.get(id).copied()
+}
+
+pub fn by_text_hash(st: &State, hash: u64) -> Vec<MemRid> {
+    st.memories
+        .values()
+        .filter(|m| m.text_hash == hash && matches!(m.status, Status::Staged | Status::Active | Status::Probation | Status::Suspect))
+        .map(|m| m.rid)
+        .collect()
+}
+
+pub fn rules(st: &State, scope: Option<RuleScope>) -> Vec<Memory> {
+    st.memories
+        .values()
+        .filter(|m| m.authority == Authority::Rule && scope.is_none_or(|s| m.rule_scope == Some(s)))
+        .cloned()
+        .collect()
+}
+
+pub fn rule_by_key(st: &State, key: &str) -> Option<Memory> {
+    st.memories
+        .values()
+        .find(|m| m.rule_key.as_deref() == Some(key) && matches!(m.status, Status::Proposed | Status::Active) && m.valid_to.is_none())
+        .cloned()
+}
+
+/// Claim edges in the partial index's status set (2, 3, 4) that pass the filter.
+pub fn edges(st: &State, f: &MemoryFilter, nodes: &[NodeRid], preds: Option<&[String]>, dir: Direction, limit: Option<u32>) -> Vec<Edge> {
+    let mut out = Vec::new();
+    for (out_dir, wanted) in [(true, dir != Direction::In), (false, dir != Direction::Out)] {
+        if !wanted {
+            continue;
+        }
+        for node in nodes {
+            let mut v: Vec<Edge> = st
+                .memories
+                .values()
+                .filter(|m| matches!(m.status, Status::Active | Status::Probation | Status::Suspect) && f.admits(m))
+                .filter_map(|m| {
+                    let (s, o, t) = (m.subject_rid?, m.object_rid?, m.triple.as_ref()?);
+                    let end = if out_dir { s } else { o };
+                    (end == *node && preds.is_none_or(|p| p.contains(&t.predicate))).then(|| Edge {
+                        memory: m.rid,
+                        subject: s,
+                        predicate: t.predicate.clone(),
+                        object: o,
+                        valid_from: m.valid_from,
+                        valid_to: m.valid_to,
+                        recorded_at: m.recorded_at,
+                        trust: m.trust,
+                        status: m.status,
+                    })
+                })
+                .collect();
+            v.sort_by(|a, b| {
+                a.predicate
+                    .cmp(&b.predicate)
+                    .then(b.valid_from.cmp(&a.valid_from))
+                    .then(b.memory.cmp(&a.memory))
+            });
+            if let Some(l) = limit {
+                v.truncate(l as usize);
+            }
+            out.extend(v);
+        }
+    }
+    out
+}
+
+pub fn links(st: &State, memories: &[MemRid], dir: Direction, types: Option<&[LinkType]>, limit: u32) -> Vec<Link> {
+    let mut out = Vec::new();
+    for m in memories {
+        let mut v: Vec<Link> = st
+            .links
+            .values()
+            .filter(|l| {
+                ((dir != Direction::In && l.from == *m) || (dir != Direction::Out && l.to == *m))
+                    && types.is_none_or(|t| t.contains(&l.kind))
+            })
+            .cloned()
+            .collect();
+        v.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(a.kind.cmp(&b.kind)));
+        v.truncate(limit as usize);
+        out.extend(v);
+    }
+    out
+}
+
+pub fn spans_of(st: &State, node: NodeRid) -> Vec<MentionSpan> {
+    let mut out: Vec<MentionSpan> = st
+        .spans
+        .iter()
+        .flat_map(|((target, rid), v)| {
+            v.iter().filter(|s| s.0 == node).map(move |s| MentionSpan {
+                node: s.0,
+                target: *target,
+                target_rid: *rid,
+                start: s.1,
+                len: s.2,
+            })
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+fn flags_of(st: &State, memory: MemRid) -> u8 {
+    st.memories
+        .get(&memory)
+        .map(|m| code_flags(m.tier, m.status, m.valid_to.is_some()))
+        .unwrap_or(0)
+}
+
+/// Code rows, flags mirrored from the memory rows at read time.
+pub fn codes(st: &State, space: SpaceId, only: Option<&[MemRid]>) -> Vec<CodeRow> {
+    st.vectors
+        .iter()
+        .filter(|(_, v)| v.space == space && only.is_none_or(|o| o.contains(&v.memory)))
+        .map(|(rid, v)| CodeRow {
+            rid: *rid,
+            code: v.code.clone(),
+            flags: flags_of(st, v.memory),
+        })
+        .collect()
+}
+
+pub fn codes_of(st: &State, space: SpaceId, memories: &[MemRid]) -> Vec<(MemRid, CodeRow)> {
+    memories
+        .iter()
+        .filter_map(|m| {
+            let rid = st.vector_of.get(&(space, *m))?;
+            let v = st.vectors.get(rid)?;
+            Some((
+                *m,
+                CodeRow {
+                    rid: *rid,
+                    code: v.code.clone(),
+                    flags: flags_of(st, *m),
+                },
+            ))
+        })
+        .collect()
+}
+
+pub fn vectors(st: &State, space: SpaceId, rids: &[VecRid]) -> Vec<VectorRow> {
+    rids.iter()
+        .filter_map(|r| {
+            let v = st.vectors.get(r).filter(|v| v.space == space)?;
+            Some(VectorRow {
+                rid: *r,
+                memory: v.memory,
+                vec: v.vec.clone(),
+            })
+        })
+        .collect()
+}
+
+pub fn pipeline_depth(st: &State) -> PipelineDepth {
+    let mut d = PipelineDepth {
+        pending_memories: st.memories.values().filter(|m| m.stage < Stage::Consolidated).count() as u64,
+        ..Default::default()
+    };
+    for j in st.jobs.values() {
+        match j.state {
+            JobState::Ready => d.ready_jobs += 1,
+            JobState::Leased => d.leased_jobs += 1,
+            JobState::Dead => d.dead_jobs += 1,
+        }
+    }
+    d
+}

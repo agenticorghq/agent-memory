@@ -342,7 +342,7 @@ fn emails(line: &str, r: &mut Vec<(usize, usize)>) {
     }
 }
 
-// SPEC: ingestion §2 asks for phone numbers without a format; E0 redacts `+` followed by 8-15
+// Decided in round 13 (was a SPEC note of E0): ingestion §2 asks for phone numbers without a format; E0 redacts `+` followed by 8-15
 // digits (spaces, dots, dashes and parentheses allowed between them) and the North American
 // shapes `ddd-ddd-dddd`, `ddd.ddd.dddd`, `(ddd) ddd-dddd`, so dates, versions and counts survive.
 fn phones(line: &str, r: &mut Vec<(usize, usize)>) {

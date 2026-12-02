@@ -1,6 +1,6 @@
-//! The storage port (storage §5): object-safe traits a backend implements. E0 declares the
-//! methods its operations use, with the spec's signatures; the rest of §5 (lexical, vector,
-//! graph walks, sources, identity, notes, export, ...) arrives with the operations that need them.
+//! The storage port (storage §5): object-safe traits a backend implements. It declares the
+//! methods the built operations and stages use, with the spec's signatures; the rest of §5
+//! (lexical, sources, identity, notes, export, ...) arrives with the operations that need them.
 //!
 //! Rules for every backend (storage §5): one store per call; the filter applied exactly; typed
 //! failures, never empty results; text arrives redacted; short write transactions opened only by
@@ -9,8 +9,10 @@
 use std::sync::Arc;
 
 use crate::model::enums::RuleScope;
+pub use crate::model::graph::*;
 pub use crate::model::memory::*;
 pub use crate::model::query::*;
+pub use crate::model::vectors::*;
 
 /// An agent id: opaque, ≤ 128 bytes (storage §2.3).
 pub type AgentId = String;
@@ -34,6 +36,10 @@ pub enum StoreErrorKind {
     Unsupported,
     Io,
     Integrity,
+    /// No connection within the wait (storage §7.2: a reader within 100 ms); retryable.
+    Busy,
+    /// The store's schema is newer than this build (storage §13: never written to).
+    VersionUnsupported,
 }
 
 /// A typed storage failure; its message never carries row content.
@@ -136,8 +142,7 @@ pub trait Backend: Send + Sync + 'static {
 pub trait Registry: Send + Sync {
     fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError>;
     fn apply(&self, change: RegistryChange) -> Result<(), StoreError>;
-    // SPEC: storage §5 — the Registry port has no listing method, which `agent list` needs; E0 adds
-    // `stores`, ordered by agent id, after the given one.
+    /// `agent list`: stores ordered by agent id, after the given one (round 13).
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
 }
 
@@ -185,23 +190,60 @@ pub trait ReadTxn {
     fn revision(&self) -> Result<Revision, StoreError>;
     // memories
     fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
+    /// Several on a short-ref collision.
     fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
-    // SPEC: storage §5 has no lookup by id although inputs accept a ref or an id (§3.3 rule 7).
+    /// Inputs take a ref or an id (interfaces §3.3).
     fn by_id(&self, id: &crate::ports::Uuid) -> Result<Option<MemRid>, StoreError>;
-    // SPEC: storage §5 returns `Memory` from `memories` but names no way to read a detail; E0 adds
-    // `details` so `get --detail` does not load every detail with every memory.
+    /// Details by memory (`get --detail`, packing); `memories` never loads them.
     fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError>;
+    /// `about` names and kind hints awaiting the link stage (`memory_link_hints`).
+    fn link_hints(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, LinkHints)>, StoreError>;
+    // SPEC: storage §5 names H23 (dedupe on link, `mem_dedupe (text_hash)`) but no port method;
+    // E1a adds `by_text_hash`: rows with the hash and status staged, active, probation or suspect.
+    fn by_text_hash(&self, hash: u64) -> Result<Vec<MemRid>, StoreError>;
     fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError>;
     fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError>;
     fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError>;
     fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError>;
-    // graph (E0: nodes for rule targets and the self node; edges and walks arrive with E1)
+    // graph
+    /// Claim edges of the nodes (H5, H6): the filter applied exactly, ordered by node, predicate,
+    /// then newest `valid_from`; `per_node_limit: None` returns every edge (`check`).
+    fn edges(
+        &self,
+        f: &MemoryFilter,
+        nodes: &[NodeRid],
+        preds: Option<&[String]>,
+        dir: Direction,
+        per_node_limit: Option<u32>,
+    ) -> Result<Vec<Edge>, StoreError>;
     fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError>;
+    /// Links of the memories (H30): `Out` from them, `In` to them; newest first per memory.
+    fn links(
+        &self,
+        memories: &[MemRid],
+        dir: Direction,
+        types: Option<&[LinkType]>,
+        per_memory_limit: u32,
+    ) -> Result<Vec<Link>, StoreError>;
+    // entities
     fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError>;
+    /// Names and aliases (H1, H2), unmerged nodes.
     fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError>;
-    // SPEC: as `by_ref` for memories; storage §5 names no node lookup by `n-` ref.
+    /// n- refs; several on a collision (H24).
     fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError>;
+    /// An external identity `ns:id` (H3).
+    fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError>;
     fn self_node(&self) -> Result<Option<Node>, StoreError>;
+    /// Where the node's names occur (pseudonymisation, ingestion §14.1).
+    fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError>;
+    // vectors (storage §10.3)
+    fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError>;
+    /// The whole code table of a space: the resident code index's source, one sequential read.
+    fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError>;
+    /// The code rows of the given memories (to refresh resident flags after a change).
+    fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError>;
+    /// Canonical vectors by primary key (the exact rerank of H17).
+    fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError>;
     // pipeline and idempotency
     fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
@@ -217,8 +259,9 @@ pub enum JobKind {
     Encode = 1,
     Appraise = 2,
     Link = 3,
-    // SPEC: ingestion §5 and storage §7.4 list 14 job kinds without `consolidate`, while ingestion §6
-    // names four stage processors including consolidate; E0 adds kind 15 for that stage.
+    /// Adds the vector of a memory encoded without one (ingestion §3.2).
+    Reembed = 11,
+    /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
     Consolidate = 15,
 }
 
@@ -285,16 +328,42 @@ pub struct OpsEntry {
     pub response: Option<Vec<u8>>,
 }
 
+/// The second half of a commit (storage §7.3, design A): a foreground batch's `COMMIT` with
+/// `synchronous = FULL` runs on the commit pool, off the CPU lane thread, and its operations are
+/// answered only when it returns.
+pub enum CommitStep {
+    /// Already committed (background batches, non-durable backends).
+    Committed(Revision),
+    /// Run on the commit pool; returns the batch's revision once durable.
+    Durable(Box<dyn FnOnce() -> Result<Revision, StoreError> + Send>),
+}
+
 pub trait WriteTxn: ReadTxn {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError>;
     fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError>;
     fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError>;
+    /// `NewMemory.link_hints` written when non-empty.
     fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError>;
+    /// By the link stage, in its applying transaction.
+    fn clear_link_hints(&mut self, rids: &[MemRid]) -> Result<(), StoreError>;
     fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError>;
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError>;
     fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError>;
+    /// Idempotent by `(name_key, disambig)`: an existing node's rid is returned unchanged.
     fn put_nodes(&mut self, n: &[NewNode]) -> Result<Vec<NodeRid>, StoreError>;
+    // SPEC: ingestion §11 upgrades an existing `concept` node's kind from a hint; storage §5 names
+    // no method for it (put_nodes is idempotent); E1a adds `set_node_kind`.
+    fn set_node_kind(&mut self, node: NodeRid, kind: &str, at: Millis) -> Result<(), StoreError>;
     fn put_mentions(&mut self, m: &[MentionWrite]) -> Result<(), StoreError>;
+    fn put_links(&mut self, l: &[LinkWrite]) -> Result<(), StoreError>;
+    /// Replaces the spans of the given texts.
+    fn put_spans(&mut self, s: &[SpanWrite]) -> Result<(), StoreError>;
+    /// Idempotent by name: an existing space's id is returned.
+    fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError>;
+    // SPEC: storage §5 has `put_vectors(space, &[(MemRid, &[f32])])`; the codes are computed by the
+    // core (one implementation of centring for every backend) and passed with the vectors, and the
+    // new rows' ids are returned for the resident index. Replaces a memory's vector in the space.
+    fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError>;
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError>;
@@ -304,4 +373,7 @@ pub trait WriteTxn: ReadTxn {
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
+    // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so
+    // the port splits it: everything but the durable `COMMIT` happens here, on the lane thread.
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError>;
 }

@@ -39,6 +39,8 @@ pub struct Counters {
     pub event: u64,
     pub session: u64,
     pub lease: u64,
+    pub space: i64,
+    pub vector: u64,
 }
 
 /// Everything one agent store holds.
@@ -60,6 +62,24 @@ pub struct State {
     pub idem: HashMap<(String, String), StoredResponse>,
     pub tombstones: Vec<(String, Tombstone)>,
     pub signals: Vec<SignalWrite>,
+    pub link_hints: HashMap<MemRid, LinkHints>,
+    pub links: BTreeMap<(MemRid, LinkType, MemRid), Link>,
+    pub spans: BTreeMap<(SpanTarget, u64), Spans>,
+    pub spaces: Vec<EmbeddingSpace>,
+    pub vectors: BTreeMap<VecRid, VectorEntry>,
+    pub vector_of: HashMap<(SpaceId, MemRid), VecRid>,
+}
+
+/// The spans of one text: `(node, start, len)`.
+pub type Spans = Vec<(NodeRid, u32, u32)>;
+
+/// A stored vector with its code.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VectorEntry {
+    pub space: SpaceId,
+    pub memory: MemRid,
+    pub vec: Vec<f32>,
+    pub code: Vec<u8>,
 }
 
 /// One undo entry: the previous value of a row (None = it did not exist) or a log length.
@@ -77,6 +97,11 @@ pub enum Undo {
     Ops(usize),
     Tombstones(usize),
     Signals(usize),
+    Hints(MemRid, Option<LinkHints>),
+    Link((MemRid, LinkType, MemRid), Option<Link>),
+    Spans((SpanTarget, u64), Option<Spans>),
+    Spaces(usize),
+    Vector(VecRid, Option<Box<VectorEntry>>),
 }
 
 fn remove_from<R: PartialEq + Copy>(index: &mut HashMap<String, Vec<R>>, key: &str, rid: R) {
@@ -166,6 +191,42 @@ impl State {
         Undo::Idem(key, old)
     }
 
+    pub fn set_hints(&mut self, rid: MemRid, value: Option<LinkHints>) -> Undo {
+        let old = match value {
+            Some(v) => self.link_hints.insert(rid, v),
+            None => self.link_hints.remove(&rid),
+        };
+        Undo::Hints(rid, old)
+    }
+
+    pub fn set_link(&mut self, key: (MemRid, LinkType, MemRid), value: Option<Link>) -> Undo {
+        let old = match value {
+            Some(v) => self.links.insert(key, v),
+            None => self.links.remove(&key),
+        };
+        Undo::Link(key, old)
+    }
+
+    pub fn set_spans(&mut self, key: (SpanTarget, u64), value: Option<Spans>) -> Undo {
+        let old = match value {
+            Some(v) => self.spans.insert(key, v),
+            None => self.spans.remove(&key),
+        };
+        Undo::Spans(key, old)
+    }
+
+    pub fn set_vector(&mut self, rid: VecRid, value: Option<VectorEntry>) -> Undo {
+        let old = self.vectors.remove(&rid);
+        if let Some(o) = &old {
+            self.vector_of.remove(&(o.space, o.memory));
+        }
+        if let Some(v) = value {
+            self.vector_of.insert((v.space, v.memory), rid);
+            self.vectors.insert(rid, v);
+        }
+        Undo::Vector(rid, old.map(Box::new))
+    }
+
     /// Applies an undo entry (restores the previous row or log length).
     pub fn undo(&mut self, u: Undo) {
         match u {
@@ -195,6 +256,19 @@ impl State {
             Undo::Ops(n) => self.ops.truncate(n),
             Undo::Tombstones(n) => self.tombstones.truncate(n),
             Undo::Signals(n) => self.signals.truncate(n),
+            Undo::Hints(rid, v) => {
+                self.set_hints(rid, v);
+            }
+            Undo::Link(k, v) => {
+                self.set_link(k, v);
+            }
+            Undo::Spans(k, v) => {
+                self.set_spans(k, v);
+            }
+            Undo::Spaces(n) => self.spaces.truncate(n),
+            Undo::Vector(rid, v) => {
+                self.set_vector(rid, v.map(|b| *b));
+            }
         }
     }
 }

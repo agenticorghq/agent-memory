@@ -1,0 +1,638 @@
+//! The read side of a store connection (reader snapshots and the writer's transaction): every
+//! `ReadTxn` method as a query over one `Connection`.
+
+use agent_memory_core::model::enums::*;
+use agent_memory_core::storage::*;
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
+
+use crate::json;
+use crate::rows::{self, err, ints, marks};
+
+/// The reads of one connection.
+pub struct Reads<'c>(pub &'c Connection);
+
+/// Implements `ReadTxn` for a type with `fn reads(&self) -> Reads<'_>`.
+macro_rules! read_impl {
+    ($t:ty) => {
+        impl agent_memory_core::storage::ReadTxn for $t {
+            fn revision(&self) -> Result<Revision, StoreError> {
+                self.reads().revision()
+            }
+            fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
+                self.reads().memories(rids)
+            }
+            fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError> {
+                self.reads().by_ref(short)
+            }
+            fn by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<MemRid>, StoreError> {
+                self.reads().by_id(id)
+            }
+            fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError> {
+                self.reads().details(rids)
+            }
+            fn link_hints(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, LinkHints)>, StoreError> {
+                self.reads().link_hints(rids)
+            }
+            fn by_text_hash(&self, hash: u64) -> Result<Vec<MemRid>, StoreError> {
+                self.reads().by_text_hash(hash)
+            }
+            fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError> {
+                crate::query::query(self.reads().0, q)
+            }
+            fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError> {
+                crate::query::count(self.reads().0, q, by)
+            }
+            fn rules(&self, scope: Option<agent_memory_core::model::enums::RuleScope>) -> Result<Vec<Memory>, StoreError> {
+                self.reads().rules(scope)
+            }
+            fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError> {
+                self.reads().rule_by_key(key)
+            }
+            fn edges(
+                &self,
+                f: &MemoryFilter,
+                nodes: &[NodeRid],
+                preds: Option<&[String]>,
+                dir: Direction,
+                per_node_limit: Option<u32>,
+            ) -> Result<Vec<Edge>, StoreError> {
+                self.reads().edges(f, nodes, preds, dir, per_node_limit)
+            }
+            fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError> {
+                self.reads().mentions_in(memories)
+            }
+            fn links(
+                &self,
+                memories: &[MemRid],
+                dir: Direction,
+                types: Option<&[LinkType]>,
+                per_memory_limit: u32,
+            ) -> Result<Vec<Link>, StoreError> {
+                self.reads().links(memories, dir, types, per_memory_limit)
+            }
+            fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError> {
+                crate::rows::nodes(self.reads().0, rids)
+            }
+            fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError> {
+                self.reads().nodes_by_key(keys)
+            }
+            fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError> {
+                self.reads().node_by_ref(short)
+            }
+            fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError> {
+                self.reads().node_by_identity(id)
+            }
+            fn self_node(&self) -> Result<Option<Node>, StoreError> {
+                self.reads().self_node()
+            }
+            fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
+                self.reads().spans_of(node)
+            }
+            fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError> {
+                self.reads().spaces()
+            }
+            fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError> {
+                self.reads().codes(space)
+            }
+            fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError> {
+                self.reads().codes_of(space, memories)
+            }
+            fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError> {
+                self.reads().vectors(space, rids)
+            }
+            fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
+                self.reads().pipeline_depth()
+            }
+            fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
+                self.reads().idempotent_response(caller, key)
+            }
+        }
+    };
+}
+
+pub(crate) use read_impl;
+
+fn rids_in_order<T, K: PartialEq + Copy>(wanted: &[K], mut found: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T> {
+    let mut out = Vec::with_capacity(found.len());
+    for w in wanted {
+        if let Some(i) = found.iter().position(|x| key(x) == *w) {
+            out.push(found.swap_remove(i));
+        }
+    }
+    out
+}
+
+/// The SQL of the filter every method applies (storage §5 rule 2), for the alias `m`: the status
+/// set as literals (rule 7), validity, trust and personal rows; and its parameters.
+pub fn filter_sql(f: &MemoryFilter, sql: &mut String, args: &mut Vec<rusqlite::types::Value>) {
+    use rusqlite::types::Value;
+    let statuses: Vec<String> = f.statuses.iter().map(|s| s.as_int().to_string()).collect();
+    let own = f.own_trajectory.clone();
+    match (statuses.is_empty(), own) {
+        (false, Some(t)) => {
+            sql.push_str(&format!(
+                " AND (m.status IN ({}) OR (m.status = 1 AND m.trajectory_id = ?))",
+                statuses.join(",")
+            ));
+            args.push(Value::Text(t));
+        }
+        (false, None) => sql.push_str(&format!(" AND m.status IN ({})", statuses.join(","))),
+        (true, Some(t)) => {
+            sql.push_str(" AND m.status = 1 AND m.trajectory_id = ?");
+            args.push(Value::Text(t));
+        }
+        (true, None) => sql.push_str(" AND 0"),
+    }
+    if let TimeSel::Current(t) | TimeSel::AsOf(t) = f.at {
+        sql.push_str(" AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)");
+        args.push(Value::Integer(t));
+        args.push(Value::Integer(t));
+    }
+    if let Some(t) = f.min_trust {
+        sql.push_str(" AND m.trust <= ?");
+        args.push(Value::Integer(t.as_int()));
+    }
+    if !f.include_personal {
+        sql.push_str(" AND m.sensitivity = 0");
+    }
+}
+
+impl Reads<'_> {
+    pub fn revision(&self) -> Result<Revision, StoreError> {
+        let n: i64 = self
+            .0
+            .query_row("SELECT coalesce(max(seq), 0) FROM ops_log", [], |r| r.get(0))
+            .map_err(|e| err("revision", e))?;
+        Ok(Revision(n as u64))
+    }
+
+    pub fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
+        let mut found = Vec::with_capacity(rids.len());
+        for chunk in rids.chunks(500) {
+            let sql = format!("{} WHERE m.rid IN ({})", rows::MEMORY_SELECT, marks(chunk.len()));
+            let mut st = self.0.prepare_cached(&sql).map_err(|e| err("memories", e))?;
+            let ids: Vec<i64> = chunk.iter().map(|r| r.0 as i64).collect();
+            let it = st
+                .query_map(params_from_iter(ids.iter()), rows::memory)
+                .map_err(|e| err("memories", e))?;
+            for m in it {
+                found.push(m.map_err(|e| err("memories", e))?);
+            }
+        }
+        Ok(rids_in_order(rids, found, |m| m.rid))
+    }
+
+    fn rid_list(&self, op: &str, sql: &str, p: impl rusqlite::Params) -> Result<Vec<i64>, StoreError> {
+        let mut st = self.0.prepare_cached(sql).map_err(|e| err(op, e))?;
+        let v = st
+            .query_map(p, |r| r.get::<_, i64>(0))
+            .map_err(|e| err(op, e))?
+            .collect::<rusqlite::Result<Vec<i64>>>()
+            .map_err(|e| err(op, e))?;
+        Ok(v)
+    }
+
+    pub fn by_ref(&self, short: &str) -> Result<Vec<MemRid>, StoreError> {
+        let v = self.rid_list("by_ref", "SELECT rid FROM memories WHERE ref = ? ORDER BY rid", [short])?;
+        Ok(v.into_iter().map(|r| MemRid(r as u64)).collect())
+    }
+
+    pub fn by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<MemRid>, StoreError> {
+        let v = self.rid_list("by_id", "SELECT rid FROM memories WHERE id = ?", [id.hyphenated()])?;
+        Ok(v.first().map(|r| MemRid(*r as u64)))
+    }
+
+    pub fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError> {
+        let mut found = Vec::new();
+        for chunk in rids.chunks(500) {
+            let sql = format!(
+                "SELECT memory_rid, detail FROM memory_details WHERE memory_rid IN ({})",
+                marks(chunk.len())
+            );
+            let mut st = self.0.prepare_cached(&sql).map_err(|e| err("details", e))?;
+            let it = st
+                .query_map(params_from_iter(ints(&chunk.iter().map(|r| r.0 as i64).collect::<Vec<_>>())), |r| {
+                    Ok((MemRid(r.get::<_, i64>(0)? as u64), r.get::<_, String>(1)?))
+                })
+                .map_err(|e| err("details", e))?;
+            for x in it {
+                found.push(x.map_err(|e| err("details", e))?);
+            }
+        }
+        Ok(rids_in_order(rids, found, |x| x.0))
+    }
+
+    pub fn link_hints(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, LinkHints)>, StoreError> {
+        let mut found = Vec::new();
+        for chunk in rids.chunks(500) {
+            let sql = format!(
+                "SELECT memory_rid, about, entity_kinds FROM memory_link_hints WHERE memory_rid IN ({})",
+                marks(chunk.len())
+            );
+            let mut st = self.0.prepare_cached(&sql).map_err(|e| err("link_hints", e))?;
+            let it = st
+                .query_map(params_from_iter(ints(&chunk.iter().map(|r| r.0 as i64).collect::<Vec<_>>())), |r| {
+                    Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+                })
+                .map_err(|e| err("link_hints", e))?;
+            for x in it {
+                let (rid, about, kinds) = x.map_err(|e| err("link_hints", e))?;
+                let h = LinkHints {
+                    about: json::parse_array(&about).ok_or_else(|| rows::integrity("link hints"))?,
+                    entity_kinds: json::parse_object(&kinds).ok_or_else(|| rows::integrity("link hints"))?,
+                };
+                if !h.is_empty() {
+                    found.push((MemRid(rid as u64), h));
+                }
+            }
+        }
+        Ok(rids_in_order(rids, found, |x| x.0))
+    }
+
+    pub fn by_text_hash(&self, hash: u64) -> Result<Vec<MemRid>, StoreError> {
+        let v = self.rid_list(
+            "by_text_hash",
+            "SELECT rid FROM memories WHERE text_hash = ? AND status IN (1,2,3,4) ORDER BY rid",
+            [rows::hash_to_db(hash)],
+        )?;
+        Ok(v.into_iter().map(|r| MemRid(r as u64)).collect())
+    }
+
+    pub fn memories_where(&self, op: &str, where_sql: &str, args: Vec<rusqlite::types::Value>) -> Result<Vec<Memory>, StoreError> {
+        let sql = format!("{} WHERE {where_sql}", rows::MEMORY_SELECT);
+        let mut st = self.0.prepare_cached(&sql).map_err(|e| err(op, e))?;
+        let it = st.query_map(params_from_iter(args), rows::memory).map_err(|e| err(op, e))?;
+        it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err(op, e))
+    }
+
+    pub fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError> {
+        match scope {
+            Some(s) => self.memories_where(
+                "rules",
+                "m.authority = 4 AND m.rule_scope = ? ORDER BY m.rid",
+                vec![rusqlite::types::Value::Integer(s.as_int())],
+            ),
+            None => self.memories_where("rules", "m.authority = 4 ORDER BY m.rid", vec![]),
+        }
+    }
+
+    pub fn rule_by_key(&self, key: &str) -> Result<Option<Memory>, StoreError> {
+        let v = self.memories_where(
+            "rule_by_key",
+            "m.rule_key = ? AND m.status IN (0,2) AND m.valid_to IS NULL",
+            vec![rusqlite::types::Value::Text(key.to_string())],
+        )?;
+        Ok(v.into_iter().next())
+    }
+
+    /// H5 / H6: one covering-index range scan per node and direction.
+    pub fn edges(
+        &self,
+        f: &MemoryFilter,
+        nodes: &[NodeRid],
+        preds: Option<&[String]>,
+        dir: Direction,
+        limit: Option<u32>,
+    ) -> Result<Vec<Edge>, StoreError> {
+        use rusqlite::types::Value;
+        let mut out = Vec::new();
+        for (end, wanted) in [("subject_rid", dir != Direction::In), ("object_rid", dir != Direction::Out)] {
+            if !wanted {
+                continue;
+            }
+            let index = if end == "subject_rid" { "mem_edges_out" } else { "mem_edges_in" };
+            let mut sql = format!(
+                "SELECT m.rid, m.subject_rid, m.predicate, m.object_rid, m.valid_from, m.valid_to, m.recorded_at, m.trust, m.status
+                 FROM memories m INDEXED BY {index}
+                 WHERE m.{end} = ? AND m.{end} IS NOT NULL AND m.status IN (2,3,4)"
+            );
+            let mut tail = Vec::new();
+            filter_sql(f, &mut sql, &mut tail);
+            if let Some(p) = preds {
+                sql.push_str(&format!(" AND m.predicate IN ({})", marks(p.len())));
+                tail.extend(p.iter().map(|x| Value::Text(x.clone())));
+            }
+            sql.push_str(" ORDER BY m.predicate, m.valid_from DESC, m.rid DESC");
+            if let Some(l) = limit {
+                sql.push_str(&format!(" LIMIT {l}"));
+            }
+            let mut st = self.0.prepare_cached(&sql).map_err(|e| err("edges", e))?;
+            for node in nodes {
+                let mut args = vec![Value::Integer(node.0 as i64)];
+                args.extend(tail.iter().cloned());
+                let it = st
+                    .query_map(params_from_iter(args), |r| {
+                        Ok(Edge {
+                            memory: MemRid(r.get::<_, i64>(0)? as u64),
+                            subject: NodeRid(r.get::<_, i64>(1)? as u64),
+                            predicate: r.get(2)?,
+                            object: NodeRid(r.get::<_, i64>(3)? as u64),
+                            valid_from: r.get(4)?,
+                            valid_to: r.get(5)?,
+                            recorded_at: r.get(6)?,
+                            trust: Trust::from_int(r.get(7)?).unwrap_or(Trust::External),
+                            status: Status::from_int(r.get(8)?).unwrap_or(Status::Active),
+                        })
+                    })
+                    .map_err(|e| err("edges", e))?;
+                for e in it {
+                    out.push(e.map_err(|e| err("edges", e))?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError> {
+        let mut out = Vec::new();
+        let mut st = self
+            .0
+            .prepare_cached("SELECT node_rid, role, at FROM mentions WHERE memory_rid = ? ORDER BY role, node_rid")
+            .map_err(|e| err("mentions_in", e))?;
+        for m in memories {
+            let it = st
+                .query_map([m.0 as i64], |r| {
+                    Ok(Mention {
+                        node: NodeRid(r.get::<_, i64>(0)? as u64),
+                        memory: *m,
+                        role: r.get::<_, i64>(1)? as i32,
+                        at: r.get(2)?,
+                    })
+                })
+                .map_err(|e| err("mentions_in", e))?;
+            for x in it {
+                out.push(x.map_err(|e| err("mentions_in", e))?);
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn links(&self, memories: &[MemRid], dir: Direction, types: Option<&[LinkType]>, limit: u32) -> Result<Vec<Link>, StoreError> {
+        let types_sql = types
+            .map(|t| {
+                format!(
+                    " AND type IN ({})",
+                    t.iter().map(|x| x.as_int().to_string()).collect::<Vec<_>>().join(",")
+                )
+            })
+            .unwrap_or_default();
+        let cols = "SELECT from_rid, type, to_rid, weight, created_at FROM links";
+        let mut parts = Vec::new();
+        if dir != Direction::In {
+            parts.push(format!("{cols} WHERE from_rid = ?1{types_sql}"));
+        }
+        if dir != Direction::Out {
+            parts.push(format!("{cols} WHERE to_rid = ?1{types_sql}"));
+        }
+        let sql = format!("{} ORDER BY 5 DESC, 2, 1, 3 LIMIT {limit}", parts.join(" UNION "));
+        let mut st = self.0.prepare_cached(&sql).map_err(|e| err("links", e))?;
+        let mut out = Vec::new();
+        for m in memories {
+            let it = st
+                .query_map([m.0 as i64], |r| {
+                    Ok(Link {
+                        from: MemRid(r.get::<_, i64>(0)? as u64),
+                        kind: LinkType::from_int(r.get(1)?).unwrap_or(LinkType::Related),
+                        to: MemRid(r.get::<_, i64>(2)? as u64),
+                        weight: r.get::<_, f64>(3)? as f32,
+                        created_at: r.get(4)?,
+                    })
+                })
+                .map_err(|e| err("links", e))?;
+            for x in it {
+                out.push(x.map_err(|e| err("links", e))?);
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError> {
+        if keys.is_empty() {
+            return Ok(vec![]);
+        }
+        let m = marks(keys.len());
+        let sql = format!(
+            "SELECT rid FROM nodes WHERE name_key IN ({m}) AND merged_into IS NULL
+             UNION SELECT node_rid FROM node_aliases WHERE alias_key IN ({m}) ORDER BY 1"
+        );
+        let args: Vec<&str> = keys.iter().chain(keys.iter()).map(String::as_str).collect();
+        let rids = self.rid_list("nodes_by_key", &sql, params_from_iter(args))?;
+        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
+    }
+
+    pub fn node_by_ref(&self, short: &str) -> Result<Vec<Node>, StoreError> {
+        let rids = self.rid_list("node_by_ref", "SELECT rid FROM nodes WHERE ref = ? ORDER BY rid", [short])?;
+        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
+    }
+
+    pub fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError> {
+        let Some((ns, ext)) = id.split_once(':') else { return Ok(None) };
+        let rids = self.rid_list(
+            "node_by_identity",
+            "SELECT node_rid FROM node_identities WHERE namespace = ? AND external_id = ?",
+            params![ns, ext],
+        )?;
+        Ok(
+            rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())?
+                .into_iter()
+                .next(),
+        )
+    }
+
+    pub fn self_node(&self) -> Result<Option<Node>, StoreError> {
+        let rids = self.rid_list("self_node", "SELECT rid FROM nodes WHERE is_self = 1", [])?;
+        Ok(
+            rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())?
+                .into_iter()
+                .next(),
+        )
+    }
+
+    pub fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
+        let mut st = self
+            .0
+            .prepare_cached(
+                "SELECT target, target_rid, start, len FROM mention_spans WHERE node_rid = ? ORDER BY target, target_rid, start",
+            )
+            .map_err(|e| err("spans_of", e))?;
+        let it = st
+            .query_map([node.0 as i64], |r| {
+                Ok(MentionSpan {
+                    node,
+                    target: SpanTarget::from_int(r.get(0)?).unwrap_or(SpanTarget::Gist),
+                    target_rid: r.get::<_, i64>(1)? as u64,
+                    start: r.get::<_, i64>(2)? as u32,
+                    len: r.get::<_, i64>(3)? as u32,
+                })
+            })
+            .map_err(|e| err("spans_of", e))?;
+        it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("spans_of", e))
+    }
+
+    pub fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError> {
+        let mut st = self
+            .0
+            .prepare_cached(
+                "SELECT id, name, model, weights_hash, dims, pooling, query_prefix, doc_prefix, max_tokens, code_center,
+                        center_hash, state, created_at FROM embedding_spaces ORDER BY id",
+            )
+            .map_err(|e| err("spaces", e))?;
+        let it = st
+            .query_map([], |r| {
+                Ok(EmbeddingSpace {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    model: r.get(2)?,
+                    weights_hash: r.get(3)?,
+                    dims: r.get::<_, i64>(4)? as u32,
+                    pooling: r.get(5)?,
+                    query_prefix: r.get(6)?,
+                    doc_prefix: r.get(7)?,
+                    max_tokens: r.get::<_, i64>(8)? as u32,
+                    code_center: f32_from_bytes(&r.get::<_, Vec<u8>>(9)?),
+                    center_hash: r.get(10)?,
+                    state: SpaceState::from_word(&r.get::<_, String>(11)?).unwrap_or(SpaceState::Retiring),
+                    created_at: r.get(12)?,
+                })
+            })
+            .map_err(|e| err("spaces", e))?;
+        it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("spaces", e))
+    }
+
+    pub fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError> {
+        let mut st = self
+            .0
+            .prepare_cached("SELECT rid, code, flags FROM memory_codes WHERE space_id = ? ORDER BY rid")
+            .map_err(|e| err("codes", e))?;
+        let it = st
+            .query_map([space], |r| {
+                Ok(CodeRow {
+                    rid: VecRid(r.get::<_, i64>(0)? as u64),
+                    code: r.get(1)?,
+                    flags: r.get::<_, i64>(2)? as u8,
+                })
+            })
+            .map_err(|e| err("codes", e))?;
+        it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("codes", e))
+    }
+
+    pub fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError> {
+        let mut st = self
+            .0
+            .prepare_cached(
+                "SELECT c.rid, c.code, c.flags FROM memory_vectors v JOIN memory_codes c ON c.space_id = v.space_id AND c.rid = v.rid
+                 WHERE v.space_id = ? AND v.memory_rid = ?",
+            )
+            .map_err(|e| err("codes_of", e))?;
+        let mut out = Vec::new();
+        for m in memories {
+            let row = st
+                .query_row(params![space, m.0 as i64], |r| {
+                    Ok(CodeRow {
+                        rid: VecRid(r.get::<_, i64>(0)? as u64),
+                        code: r.get(1)?,
+                        flags: r.get::<_, i64>(2)? as u8,
+                    })
+                })
+                .optional()
+                .map_err(|e| err("codes_of", e))?;
+            if let Some(row) = row {
+                out.push((*m, row));
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError> {
+        let mut st = self
+            .0
+            .prepare_cached("SELECT memory_rid, vec FROM memory_vectors WHERE rid = ? AND space_id = ?")
+            .map_err(|e| err("vectors", e))?;
+        let mut out = Vec::with_capacity(rids.len());
+        for rid in rids {
+            let row = st
+                .query_row(params![rid.0 as i64, space], |r| {
+                    Ok(VectorRow {
+                        rid: *rid,
+                        memory: MemRid(r.get::<_, i64>(0)? as u64),
+                        vec: f32_from_bytes(&r.get::<_, Vec<u8>>(1)?),
+                    })
+                })
+                .optional()
+                .map_err(|e| err("vectors", e))?;
+            out.extend(row);
+        }
+        Ok(out)
+    }
+
+    pub fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
+        let pending: i64 = self
+            .0
+            .query_row("SELECT count(*) FROM memories WHERE stage < 4", [], |r| r.get(0))
+            .map_err(|e| err("pipeline_depth", e))?;
+        let mut d = PipelineDepth {
+            pending_memories: pending as u64,
+            ..Default::default()
+        };
+        let mut st = self
+            .0
+            .prepare_cached("SELECT state, count(*) FROM pipeline_jobs GROUP BY state")
+            .map_err(|e| err("pipeline_depth", e))?;
+        let it = st
+            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as u64)))
+            .map_err(|e| err("pipeline_depth", e))?;
+        for x in it {
+            match x.map_err(|e| err("pipeline_depth", e))? {
+                (0, n) => d.ready_jobs = n,
+                (1, n) => d.leased_jobs = n,
+                (_, n) => d.dead_jobs += n,
+            }
+        }
+        Ok(d)
+    }
+
+    pub fn idempotent_response(&self, caller: &str, key: &str) -> Result<Option<StoredResponse>, StoreError> {
+        let row = self
+            .0
+            .query_row(
+                "SELECT input_hash, response, seq, at FROM ops_log WHERE caller = ? AND idempotency_key = ?",
+                params![caller, key],
+                |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, i64>(2)?,
+                        r.get::<_, i64>(3)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| err("idempotent_response", e))?;
+        Ok(match row {
+            Some((Some(hash), Some(resp), seq, at)) => Some(StoredResponse {
+                input_hash: hash,
+                response: from_hex(&resp).ok_or_else(|| rows::integrity("stored response"))?,
+                revision: Revision(seq as u64),
+                at,
+            }),
+            _ => None,
+        })
+    }
+}
+
+// SPEC: storage §7.4 makes `ops_log.response` TEXT ("<= 4 KiB") while the stored response is the
+// encoded `XOutput` (bytes); E1a stores it as lower-case hex.
+/// `ops_log.response` is TEXT: the encoded response as hex.
+pub fn to_hex(b: &[u8]) -> String {
+    agent_memory_core::ports::hex(b)
+}
+
+pub fn from_hex(s: &str) -> Option<Vec<u8>> {
+    s.as_bytes()
+        .chunks(2)
+        .map(|p| match p {
+            [h, l] => Some(((*h as char).to_digit(16)? * 16 + (*l as char).to_digit(16)?) as u8),
+            _ => None,
+        })
+        .collect()
+}

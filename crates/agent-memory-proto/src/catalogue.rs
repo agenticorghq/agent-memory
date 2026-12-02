@@ -26,6 +26,9 @@ pub struct MethodSpec {
     pub fan_out: bool,
     /// Server-streaming response.
     pub streaming: bool,
+    /// ADMIN methods only: acts on the one agent store named by `meta.agent` (interfaces §4,
+    /// `OpSpec.store_scoped`); AGENT methods are store-scoped by their role.
+    pub store_scoped: bool,
     /// Full names of `XInput`, `XOutput` ("" when streaming), `XRequest`, and the response type.
     pub input: &'static str,
     pub output: &'static str,
@@ -79,5 +82,9 @@ mod tests {
         assert_eq!(by_method("agentmemory.v1.AgentMemory/RuleAdd").map(|m| m.cli), Some("rule add"));
         assert_eq!(by_cli("note append").map(|m| m.route()), Some("/v1/note-append".to_string()));
         assert!(by_method("other.Service/RuleAdd").is_none());
+        let scoped: Vec<_> = METHODS.iter().filter(|m| m.store_scoped).map(|m| m.name).collect();
+        assert_eq!(scoped.len(), 11, "round 13: eleven store-scoped admin methods");
+        assert!(scoped.contains(&"IngestManifests"));
+        assert!(METHODS.iter().filter(|m| m.store_scoped).all(|m| m.role == Role::Admin));
     }
 }

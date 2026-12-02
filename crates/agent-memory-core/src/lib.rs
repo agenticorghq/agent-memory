@@ -6,7 +6,9 @@
 //! Milestone E0 builds the contract path and the write side: `agent create|list|show`,
 //! `remember`, `get`, `list`, `forget`, `rule add|list|retract` and `revise`. Every other
 //! operation is authorized like the rest and answers `unsupported`.
-#![forbid(unsafe_code)]
+// The core's only `unsafe` is the run-time-selected popcount scan (runtime::codes::popcount),
+// allowed there alone and listed in .github/unsafe.allow; everything else is denied.
+#![deny(unsafe_code)]
 
 pub mod dispatch;
 pub mod engine;

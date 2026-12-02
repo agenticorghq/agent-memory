@@ -2,12 +2,9 @@
 
 use std::sync::{Arc, RwLockWriteGuard};
 
-use agent_memory_core::model::enums::{Authority, RuleScope, Stage, Status};
-use agent_memory_core::ports::Uuid;
 use agent_memory_core::storage::*;
 
-use crate::query;
-use crate::state::{Job, JobState, State, Undo};
+use crate::state::{Job, JobState, State, Undo, VectorEntry};
 
 /// A consistent snapshot for the life of a read transaction.
 pub struct Snapshot {
@@ -34,7 +31,7 @@ impl<'a> Txn<'a> {
         t
     }
 
-    fn st(&self) -> &State {
+    pub(crate) fn st(&self) -> &State {
         &self.guard
     }
 
@@ -68,107 +65,14 @@ fn not_found(what: &str) -> StoreError {
     StoreError::new(StoreErrorKind::NotFound, format!("unknown {what}"))
 }
 
-macro_rules! read_impl {
-    ($t:ty) => {
-        impl ReadTxn for $t {
-            fn revision(&self) -> Result<Revision, StoreError> {
-                Ok(Revision(self.st().counters.revision))
-            }
-            fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
-                Ok(rids.iter().filter_map(|r| self.st().memories.get(r).cloned()).collect())
-            }
-            fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError> {
-                Ok(self.st().refs.get(short).cloned().unwrap_or_default())
-            }
-            fn by_id(&self, id: &Uuid) -> Result<Option<MemRid>, StoreError> {
-                Ok(self.st().ids.get(id).copied())
-            }
-            fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError> {
-                Ok(rids
-                    .iter()
-                    .filter_map(|r| self.st().details.get(r).map(|d| (*r, d.clone())))
-                    .collect())
-            }
-            fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError> {
-                Ok(query::query(self.st(), q))
-            }
-            fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError> {
-                Ok(query::count(self.st(), q, by))
-            }
-            fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError> {
-                Ok(self
-                    .st()
-                    .memories
-                    .values()
-                    .filter(|m| m.authority == Authority::Rule && scope.is_none_or(|s| m.rule_scope == Some(s)))
-                    .cloned()
-                    .collect())
-            }
-            fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError> {
-                Ok(self
-                    .st()
-                    .memories
-                    .values()
-                    .find(|m| {
-                        m.rule_key.as_deref() == Some(key) && matches!(m.status, Status::Proposed | Status::Active) && m.valid_to.is_none()
-                    })
-                    .cloned())
-            }
-            fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError> {
-                Ok(memories
-                    .iter()
-                    .flat_map(|r| self.st().mentions.get(r).cloned().unwrap_or_default())
-                    .collect())
-            }
-            fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError> {
-                Ok(rids.iter().filter_map(|r| self.st().nodes.get(r).cloned()).collect())
-            }
-            fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError> {
-                let mut rids: Vec<NodeRid> = keys
-                    .iter()
-                    .flat_map(|k| self.st().node_keys.get(k).cloned().unwrap_or_default())
-                    .collect();
-                rids.sort();
-                rids.dedup();
-                self.nodes(&rids)
-            }
-            fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError> {
-                let rids = self.st().node_refs.get(short).cloned().unwrap_or_default();
-                self.nodes(&rids)
-            }
-            fn self_node(&self) -> Result<Option<Node>, StoreError> {
-                Ok(self.st().nodes.values().find(|n| n.is_self).cloned())
-            }
-            fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
-                let st = self.st();
-                let mut d = PipelineDepth {
-                    pending_memories: st.memories.values().filter(|m| m.stage < Stage::Consolidated).count() as u64,
-                    ..Default::default()
-                };
-                for j in st.jobs.values() {
-                    match j.state {
-                        JobState::Ready => d.ready_jobs += 1,
-                        JobState::Leased => d.leased_jobs += 1,
-                        JobState::Dead => d.dead_jobs += 1,
-                    }
-                }
-                Ok(d)
-            }
-            fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
-                Ok(self.st().idem.get(&(caller.clone(), key.to_string())).cloned())
-            }
-        }
-    };
-}
-
 impl Snapshot {
-    fn st(&self) -> &State {
+    pub(crate) fn st(&self) -> &State {
         &self.state
     }
 }
 
-read_impl!(Snapshot);
-read_impl!(Txn<'_>);
+crate::read::read_impl!(Snapshot);
+crate::read::read_impl!(Txn<'_>);
 
 impl WriteTxn for Txn<'_> {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError> {
@@ -204,7 +108,7 @@ impl WriteTxn for Txn<'_> {
     fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError> {
         self.counters_undo();
         let mut out = Vec::with_capacity(m.len());
-        for mem in m {
+        for NewMemory { memory: mem, link_hints } in m {
             if self.st().ids.contains_key(&mem.id) {
                 return Err(StoreError::new(StoreErrorKind::Conflict, "duplicate memory id"));
             }
@@ -217,9 +121,22 @@ impl WriteTxn for Txn<'_> {
             row.rid = rid;
             row.row_version = 1;
             self.log(|st| st.set_mem(rid, Some(row)));
+            if !link_hints.is_empty() {
+                let h = link_hints.clone();
+                self.log(|st| st.set_hints(rid, Some(h)));
+            }
             out.push(rid);
         }
         Ok(out)
+    }
+
+    fn clear_link_hints(&mut self, rids: &[MemRid]) -> Result<(), StoreError> {
+        for &rid in rids {
+            if self.st().link_hints.contains_key(&rid) {
+                self.log(|st| st.set_hints(rid, None));
+            }
+        }
+        Ok(())
     }
 
     fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError> {
@@ -246,11 +163,31 @@ impl WriteTxn for Txn<'_> {
             if let Some(s) = ch.stale {
                 m.stale = s;
             }
-            if let Some(s) = ch.subject_rid {
-                m.subject_rid = s;
+            if let Some(claim) = &ch.claim {
+                // The triple is reported from the claim edge once there is one (as SQLite does).
+                match claim {
+                    Some(c) => {
+                        let name = |r: NodeRid| self.st().nodes.get(&r).map(|n| n.name.clone());
+                        let (s, o) = (name(c.subject), name(c.object));
+                        let (Some(s), Some(o)) = (s, o) else {
+                            return Err(not_found("claim node"));
+                        };
+                        m.subject_rid = Some(c.subject);
+                        m.object_rid = Some(c.object);
+                        m.triple = Some(RawTriple {
+                            subject: s,
+                            predicate: c.predicate.clone(),
+                            object: o,
+                        });
+                    }
+                    None => {
+                        m.subject_rid = None;
+                        m.object_rid = None;
+                    }
+                }
             }
-            if let Some(o) = ch.object_rid {
-                m.object_rid = o;
+            if let Some(s) = ch.supersedes {
+                m.supersedes = s;
             }
             m.row_version += 1;
             let rid = ch.rid;
@@ -267,6 +204,25 @@ impl WriteTxn for Txn<'_> {
             self.log(|st| st.set_mem(rid, None));
             self.log(|st| st.set_detail(rid, None));
             self.log(|st| st.set_mentions(rid, None));
+            self.log(|st| st.set_hints(rid, None));
+            let links: Vec<_> = self.st().links.keys().filter(|k| k.0 == rid || k.2 == rid).copied().collect();
+            for k in links {
+                self.log(|st| st.set_link(k, None));
+            }
+            for target in [SpanTarget::Gist, SpanTarget::Detail] {
+                self.log(|st| st.set_spans((target, rid.0), None));
+            }
+            // supersedes_rid ON DELETE SET NULL (storage §7.4).
+            let pointing: Vec<Memory> = self.st().memories.values().filter(|x| x.supersedes == Some(rid)).cloned().collect();
+            for mut x in pointing {
+                x.supersedes = None;
+                let r = x.rid;
+                self.log(|st| st.set_mem(r, Some(x)));
+            }
+            let vecs: Vec<VecRid> = self.st().vectors.iter().filter(|(_, v)| v.memory == rid).map(|(r, _)| *r).collect();
+            for v in vecs {
+                self.log(|st| st.set_vector(v, None));
+            }
             let len = self.st().tombstones.len();
             self.undo.push(Undo::Tombstones(len));
             let tomb = (m.id.hyphenated(), t.clone());
@@ -308,6 +264,82 @@ impl WriteTxn for Txn<'_> {
             let mut row = node.clone();
             row.rid = rid;
             self.log(|st| st.set_node(rid, Some(row)));
+            out.push(rid);
+        }
+        Ok(out)
+    }
+
+    fn set_node_kind(&mut self, node: NodeRid, kind: &str, at: Millis) -> Result<(), StoreError> {
+        let mut n = self.st().nodes.get(&node).cloned().ok_or_else(|| not_found("node"))?;
+        n.kind = kind.to_string();
+        n.updated_at = at;
+        self.log(|st| st.set_node(node, Some(n)));
+        Ok(())
+    }
+
+    fn put_links(&mut self, l: &[LinkWrite]) -> Result<(), StoreError> {
+        for link in l {
+            if !self.st().memories.contains_key(&link.from) || !self.st().memories.contains_key(&link.to) {
+                return Err(not_found("linked memory"));
+            }
+            let key = (link.from, link.kind, link.to);
+            let v = link.clone();
+            self.log(|st| st.set_link(key, Some(v)));
+        }
+        Ok(())
+    }
+
+    fn put_spans(&mut self, s: &[SpanWrite]) -> Result<(), StoreError> {
+        for w in s {
+            let key = (w.target, w.target_rid);
+            let mut v = w.spans.clone();
+            v.sort_by_key(|x| (x.0, x.1));
+            v.dedup_by_key(|x| (x.0, x.1));
+            self.log(|st| st.set_spans(key, if v.is_empty() { None } else { Some(v) }));
+        }
+        Ok(())
+    }
+
+    fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError> {
+        if let Some(e) = self.st().spaces.iter().find(|x| x.name == s.name) {
+            return Ok(e.id);
+        }
+        self.counters_undo();
+        let len = self.st().spaces.len();
+        self.undo.push(Undo::Spaces(len));
+        let st = self.st_mut();
+        st.counters.space += 1;
+        let mut row = s.clone();
+        row.id = st.counters.space;
+        st.spaces.push(row);
+        Ok(st.counters.space)
+    }
+
+    fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError> {
+        if !self.st().spaces.iter().any(|s| s.id == space) {
+            return Err(not_found("embedding space"));
+        }
+        self.counters_undo();
+        let mut out = Vec::new();
+        for r in rows {
+            if !self.st().memories.contains_key(&r.memory) {
+                return Err(not_found("memory"));
+            }
+            if let Some(old) = self.st().vector_of.get(&(space, r.memory)).copied() {
+                self.log(|st| st.set_vector(old, None));
+            }
+            let rid = {
+                let st = self.st_mut();
+                st.counters.vector += 1;
+                VecRid(st.counters.vector)
+            };
+            let entry = VectorEntry {
+                space,
+                memory: r.memory,
+                vec: r.vec.clone(),
+                code: r.code.clone(),
+            };
+            self.log(|st| st.set_vector(rid, Some(entry)));
             out.push(rid);
         }
         Ok(out)
@@ -471,5 +503,10 @@ impl WriteTxn for Txn<'_> {
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         self.committed = true;
         Ok(Revision(self.st().counters.revision))
+    }
+
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
+        // Not durable: the commit is the step.
+        self.commit().map(CommitStep::Committed)
     }
 }

@@ -63,7 +63,7 @@ fn f(prefix: &str, field: &str) -> String {
 }
 
 /// The leading sentences of `text` within [`GIST_CUT`] bytes, cut at a sentence boundary.
-// SPEC: model §3.2 — when even the first sentence is over 300 bytes there is no sentence boundary
+// Decided in round 13 (was a SPEC note of E0): model §3.2 — when even the first sentence is over 300 bytes there is no sentence boundary
 // to cut at; E0 then cuts at the last word boundary within 297 bytes and appends "...".
 pub fn gist_of(text: &str) -> String {
     let t = text.trim_start();
@@ -247,7 +247,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
     };
 
     // Redaction (the choke-point), then the gist/detail split, then sanitization of the gist.
-    // SPEC: ingestion §2 runs sanitize "at intake"; E0 sanitizes the gist and tags only and keeps
+    // Decided in round 13 (was a SPEC note of E0): ingestion §2 runs sanitize "at intake"; E0 sanitizes the gist and tags only and keeps
     // the detail verbatim after redaction (model §3.2); the renderer sanitizes whatever it shows.
     let text = redact(&input.text).text;
     let (gist, detail) = if input.text.len() > GIST_MAX {
@@ -296,10 +296,6 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         }),
         subject_rid: None,
         object_rid: None,
-        link_hints: LinkHints {
-            about: input.about.iter().map(|a| a.trim().to_string()).collect(),
-            entity_kinds: input.entity_kinds.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-        },
         confidence: input.confidence.unwrap_or(1.0),
         stack: input.stack.clone(),
         epoch: 1,
@@ -324,9 +320,13 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         model: s.model.clone(),
         now,
     });
+    let link_hints = LinkHints {
+        about: input.about.iter().map(|a| a.trim().to_string()).collect(),
+        entity_kinds: input.entity_kinds.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+    };
     Ok(Prepared {
         signals: self_report(input, now, trust),
-        memory,
+        memory: NewMemory { memory, link_hints },
         detail,
         replaces,
         session,
@@ -364,23 +364,20 @@ pub fn resolve(txn: &dyn ReadTxn, r: &str, field: &str) -> Result<Memory, ApiErr
 }
 
 /// The supersession of `old` by a memory valid from `at` written with `trust` (architecture §2.2
-/// rule 2; ingestion §14): checks and the change to apply.
-// SPEC: superseding a retired memory answers `conflict`, and a rule (`invalid_input`) changes only
-// through `rule add` / `rule retract`; the specs do not say.
+/// rule 2; ingestion §14): checks and the change to apply. The checks run in the spec's order
+/// (round 13): trust (`forbidden`), a rule (`invalid_input`), a retired memory (`conflict`), an
+/// earlier start (`invalid_input`). A replacement at the same instant leaves the old memory an
+/// empty validity interval (`valid_to = valid_from`), kept in history.
 pub fn supersede_change(old: &Memory, trust: Trust, at: Millis, field: &str) -> Result<MemoryChange, ApiError> {
-    if old.is_rule() {
-        return Err(ApiError::invalid(field, "a rule changes only through rule add and rule retract"));
-    }
     if !trust.may_supersede(old.trust) {
         return Err(ApiError::forbidden("a writer cannot supersede a memory of higher trust").field(field));
+    }
+    if old.is_rule() {
+        return Err(ApiError::invalid(field, "a rule changes only through rule add and rule retract"));
     }
     if old.status == Status::Retired {
         return Err(ApiError::conflict("the memory is retired").field(field));
     }
-    // SPEC: storage §7.4 checks `valid_to > valid_from`, but S2 (line 76) and S3 (lines 6, 33,
-    // 126) supersede a memory written at the same virtual instant and expect success; E0 allows
-    // `valid_to == valid_from` (an empty validity interval: valid at no instant, kept in history)
-    // and refuses only a replacement that starts before the memory it replaces.
     if old.valid_from > at {
         return Err(ApiError::invalid(field, "the superseded memory starts after the new one"));
     }
@@ -407,7 +404,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
             );
         }
     }
-    let mut memory = p.memory;
+    let NewMemory { mut memory, link_hints } = p.memory;
     let mut superseded = Vec::new();
     let mut change = None;
     if let Some((r, field)) = &p.replaces {
@@ -420,7 +417,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
         txn.put_session(s)?;
     }
     let (r#ref, id, session) = (memory.r#ref.clone(), memory.id, memory.session.clone());
-    let rid = txn.insert_memories(&[memory])?[0];
+    let rid = txn.insert_memories(&[NewMemory { memory, link_hints }])?[0];
     if let Some(d) = p.detail {
         txn.put_details(&[DetailWrite { memory: rid, detail: d }])?;
     }

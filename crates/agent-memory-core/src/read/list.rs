@@ -23,8 +23,8 @@ use crate::sanitize::for_render;
 use crate::text::name_key;
 use crate::write::intake::{resolve, valid_predicate};
 
-// SPEC: interfaces §8.11 gives `limit` and `cursor` no defaults; E0 pages 50 by default, at most
-// 1,000, with an opaque offset cursor (`o:<n>`); `timeline` ignores `as_of` (it shows history).
+/// `limit` 1-1,000, default 50, opaque offset cursor (`o:<n>`); `timeline` with `as_of` answers
+/// `invalid_input` (interfaces §8.11, round 13).
 pub const DEFAULT_LIMIT: u32 = 50;
 pub const MAX_LIMIT: u32 = 1000;
 
@@ -72,7 +72,13 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
             .collect::<Result<_, _>>()?;
     }
     filter.at = match (mode, &input.as_of) {
-        (ListMode::Timeline, _) => TimeSel::Any,
+        (ListMode::Timeline, Some(_)) => {
+            return Err(ApiError::invalid(
+                "as_of",
+                "a timeline shows every version; use valid_between to bound it",
+            ))
+        }
+        (ListMode::Timeline, None) => TimeSel::Any,
         (_, Some(t)) => TimeSel::AsOf(timestamp_ms(t)),
         (_, None) => TimeSel::Current(ctx.now),
     };

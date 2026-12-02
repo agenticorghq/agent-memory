@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod query;
+mod read;
 mod state;
 mod txn;
 

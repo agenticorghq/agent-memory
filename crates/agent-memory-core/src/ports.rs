@@ -1,5 +1,5 @@
-//! Ports of the core besides storage (plan §2.2): one clock for everything time-dependent and the
-//! id source. The embedder and workspace ports arrive with E1.
+//! Ports of the core besides storage (plan §2.2): one clock for everything time-dependent, the id
+//! source and the embedder. The workspace port arrives with the manifest indexer.
 
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
@@ -185,6 +185,72 @@ impl IdSource for RandomIds {
     fn token_128(&self) -> [u8; 16] {
         self.0.token_128()
     }
+}
+
+/// Why the text is embedded: prefixes are applied per purpose (the default model has none).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Query,
+    Document,
+}
+
+/// The embedder's state (`status`, `meta.degraded`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EmbedderState {
+    Loading,
+    Ready,
+    Unloaded,
+    Failed(String),
+}
+
+/// What an embedder produces: the model, its weights hash, dimensions, pooling, prefixes, the
+/// token limit and the code centre from the model manifest (server and CLI §9; storage §10.3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EmbeddingSpaceSpec {
+    pub model: String,
+    /// blake3 hex of the weights file.
+    pub weights_hash: String,
+    pub dims: u32,
+    pub pooling: String,
+    pub query_prefix: String,
+    pub doc_prefix: String,
+    pub max_tokens: u32,
+    pub code_center: Vec<f32>,
+}
+
+impl EmbeddingSpaceSpec {
+    /// `<model>@<weights hash12>/<dims>/c<centre hash8>` (storage §7.4 `embedding_spaces.name`).
+    pub fn space_name(&self) -> String {
+        let c = crate::model::vectors::center_hash(&self.code_center);
+        format!(
+            "{}@{}/{}/c{}",
+            self.model,
+            &self.weights_hash[..self.weights_hash.len().min(12)],
+            self.dims,
+            &c[..8]
+        )
+    }
+}
+
+/// An embedding failure; never carries input text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EmbedError(pub String);
+
+impl std::fmt::Display for EmbedError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for EmbedError {}
+
+/// The embedding model (plan §2.2).
+pub trait Embedder: Send + Sync {
+    fn space(&self) -> &EmbeddingSpaceSpec;
+    fn max_batch(&self) -> usize;
+    fn state(&self) -> EmbedderState;
+    /// Unit-norm vectors of exactly `space().dims`; prefixes applied per purpose.
+    fn embed(&self, purpose: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError>;
 }
 
 #[cfg(test)]

@@ -12,7 +12,6 @@ use agent_memory_core::proto::catalogue::{self, MethodSpec};
 use agent_memory_core::proto::time::{parse_duration_ms, parse_ms};
 use agent_memory_core::proto::v1::{ErrorCode, Role};
 use agent_memory_core::{Caller, Engine, EngineConfig};
-use agent_memory_store_memory::MemoryBackend;
 use serde_json::{json, Map, Value};
 
 use crate::expect::{evaluate, EvalCtx};
@@ -76,9 +75,11 @@ fn method_of(t: &str, step: &Value) -> Option<&'static MethodSpec> {
     catalogue::by_cli(cli)
 }
 
-/// Runs one trace in one mode on a fresh engine and memory backend.
+/// Runs one trace in one mode on a fresh engine and backend.
 pub struct Runner<'a> {
     trace: &'a Trace,
+    /// Keeps a SQLite data root alive for the run (dropped last).
+    _backend: Option<crate::backends::TempDir>,
     settle: bool,
     engine: Engine,
     clock: Arc<VirtualClock>,
@@ -93,6 +94,14 @@ pub struct Runner<'a> {
 
 impl<'a> Runner<'a> {
     pub fn new(trace: &'a Trace, mode: &str) -> Self {
+        Self::on(trace, mode, crate::BackendKind::Memory)
+    }
+
+    /// On a fresh backend of the given kind.
+    pub fn on(trace: &'a Trace, mode: &str, kind: crate::BackendKind) -> Self {
+        let instance = kind
+            .make()
+            .unwrap_or_else(|e| panic!("cannot create the {} backend: {e}", kind.name()));
         let clock = Arc::new(VirtualClock::new(0));
         let seed = trace
             .name
@@ -100,7 +109,7 @@ impl<'a> Runner<'a> {
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
         let engine = Engine::open(
             EngineConfig::default(),
-            Arc::new(MemoryBackend::new()),
+            instance.backend,
             clock.clone(),
             Arc::new(SeqIds::new(seed)),
         );
@@ -115,6 +124,7 @@ impl<'a> Runner<'a> {
         };
         Self {
             trace,
+            _backend: instance.dir,
             settle,
             engine,
             clock,
@@ -282,7 +292,7 @@ impl<'a> Runner<'a> {
                         .map(|k| (agent.to_string(), k.to_string()));
                     let tag = match step.get("label").and_then(Value::as_str) {
                         Some(l) => Some(format!("fx:{l}")),
-                        // SPEC: fixtures/README — a retry under an earlier step's idempotency key
+                        // Decided in round 13 (was a SPEC note of E0): fixtures/README — a retry under an earlier step's idempotency key
                         // carries that step's `fx:` tag, so the retry repeats the same input.
                         None => key.as_ref().and_then(|k| self.idem_tags.get(k).cloned()),
                     };

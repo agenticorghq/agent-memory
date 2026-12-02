@@ -56,9 +56,18 @@ impl StoreManager {
         }
         let store = self.backend.open(&rec.id)?;
         if map.len() >= self.max_open {
-            // Evict the least recently used handle; a lane in flight holds its own handle.
-            if let Some(victim) = map.iter().min_by_key(|(_, e)| e.last).map(|(k, _)| k.clone()) {
+            // Evict the least recently used idle handle (storage §7.2): a store whose handle is
+            // held elsewhere (queued writes, a commit in flight, an open read) is never evicted;
+            // with none idle the manager runs over `max_open` until one is.
+            let victim = map
+                .iter()
+                .filter(|(_, e)| Arc::strong_count(&e.store) == 1)
+                .min_by_key(|(_, e)| e.last)
+                .map(|(k, _)| k.clone());
+            if let Some(victim) = victim {
                 if let Some(e) = map.remove(&victim) {
+                    // SPEC (gap): the closer thread, idle close and the global reader budget of
+                    // §7.2 arrive with P1a; E1a checkpoints and closes on the caller's thread.
                     let _ = e.store.close();
                 }
             }

@@ -17,6 +17,7 @@ pub struct Method {
     pub phase: String,
     pub fan_out: bool,
     pub streaming: bool,
+    pub store_scoped: bool,
     pub request: String,
     pub response: String,
 }
@@ -45,6 +46,7 @@ pub fn methods(pool: &DescriptorPool) -> Result<Vec<Method>, String> {
             phase: string(&spec, "phase"),
             fan_out: boolean(&spec, "fan_out"),
             streaming: boolean(&spec, "streaming"),
+            store_scoped: boolean(&spec, "store_scoped"),
             request: m.input().full_name().to_string(),
             response: m.output().full_name().to_string(),
         });
@@ -105,9 +107,9 @@ pub fn render(pool: &DescriptorPool) -> Result<String, String> {
             format!("agentmemory.v1.{}Output", m.name)
         };
         s.push_str(&format!(
-            "    MethodSpec {{ name: {:?}, cli: {:?}, primary_field: {:?}, role: {}, writes: {}, audience: {}, phase: {:?}, fan_out: {}, streaming: {}, input: \"agentmemory.v1.{}Input\", output: {:?}, request: {:?}, response: {:?} }},\n",
+            "    MethodSpec {{ name: {:?}, cli: {:?}, primary_field: {:?}, role: {}, writes: {}, audience: {}, phase: {:?}, fan_out: {}, streaming: {}, store_scoped: {}, input: \"agentmemory.v1.{}Input\", output: {:?}, request: {:?}, response: {:?} }},\n",
             m.name, m.cli, m.primary_field, role_name(m.role)?, m.writes, audience_name(m.audience),
-            m.phase, m.fan_out, m.streaming, m.name, output, m.request, m.response,
+            m.phase, m.fan_out, m.streaming, m.store_scoped, m.name, output, m.request, m.response,
         ));
     }
     s.push_str("];\n");

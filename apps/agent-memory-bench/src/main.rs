@@ -1,9 +1,11 @@
-//! `agent-memory-bench run --suite <S1..S11|all> --backend memory --out report.json [--md <file>]
-//! [--fixtures <dir>]`: writes the JSON report and the Markdown summary (evaluation §7).
+//! `agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite> --out report.json
+//! [--md <file>] [--fixtures <dir>]`: writes the JSON report and the Markdown summary (evaluation §7).
+//! `sqlite` runs every trace mode on a fresh data root with FULL commits (design A);
+//! `sqlite-normal` uses NORMAL commits.
 #![forbid(unsafe_code)]
 
 const USAGE: &str =
-    "usage: agent-memory-bench run --suite <S1..S11|all> --backend memory --out <report.json> [--md <summary.md>] [--fixtures <dir>]";
+    "usage: agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>]";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -29,10 +31,10 @@ fn main() {
             _ => fail(USAGE, 2),
         }
     }
-    if backend != "memory" {
-        fail("only --backend memory is built (E0); SQLite arrives with E1", 2);
-    }
-    let report = agent_memory_testkit::run_suite(&fixtures, &suite).unwrap_or_else(|e| fail(&e, 1));
+    let Some(kind) = agent_memory_testkit::BackendKind::parse(&backend) else {
+        fail(USAGE, 2)
+    };
+    let report = agent_memory_testkit::run_suite_on(&fixtures, &suite, kind).unwrap_or_else(|e| fail(&e, 1));
     let summary = report.to_markdown();
     if let Some(path) = out {
         let json = serde_json::to_string_pretty(&report.to_json()).unwrap_or_default();

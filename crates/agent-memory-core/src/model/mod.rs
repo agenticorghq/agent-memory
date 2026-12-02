@@ -2,8 +2,11 @@
 //! of stored objects.
 
 pub mod enums;
+pub mod graph;
 pub mod memory;
+pub mod predicates;
 pub mod query;
+pub mod vectors;
 
 use agent_memory_proto::time::ms_timestamp;
 use agent_memory_proto::v1 as wire;
@@ -158,10 +161,7 @@ pub fn memory_to_wire(m: &Memory, txn: &dyn ReadTxn, detail: Option<String>) -> 
 }
 
 /// A rule's target and `applies_to` names, from its mention edges (target: `object`,
-/// `applies_to`: `subject`).
-// SPEC: storage §7.4 has no rule-target columns (the claim columns must be all set or all null);
-// E0 stores a rule's target and applies_to as its mention edges, created by `rule add` in the
-// same transaction (FX-24), which is also how the rules cache finds them by node.
+/// `applies_to`: `subject`; storage §3.1, round 13), written by `rule add` in its transaction.
 pub fn rule_ends(txn: &dyn ReadTxn, m: &Memory) -> Result<(String, Option<String>), StoreError> {
     let mentions = txn.mentions_in(&[m.rid])?;
     let nodes = txn.nodes(&mentions.iter().map(|x| x.node).collect::<Vec<_>>())?;

@@ -70,24 +70,10 @@ pub struct Grant {
     pub agent: Option<AgentId>,
 }
 
-// SPEC: the IDL marks roles but not which admin operations act on one agent store; E0 binds these
-// to `meta.agent` (the others act on the server: agents, credentials, models, maintenance, ...).
-const STORE_SCOPED_ADMIN: &[&str] = &[
-    "SourceRead",
-    "EntityLink",
-    "EpochBump",
-    "IdentityEdit",
-    "IdentityRevert",
-    "RuleAdd",
-    "RuleRetract",
-    "RuleConfirm",
-    "Review",
-    "EntityMerge",
-];
-
-/// Whether the method acts on the one agent store named by `meta.agent`.
+/// Whether the method acts on the one agent store named by `meta.agent`: agent methods by their
+/// role, admin methods by `OpSpec.store_scoped` (interfaces §4, round 13).
 pub fn store_scoped(spec: &MethodSpec) -> bool {
-    spec.role == Role::Agent || STORE_SCOPED_ADMIN.contains(&spec.name)
+    spec.role == Role::Agent || spec.store_scoped
 }
 
 /// Decides role, trust and agent binding, or refuses the call.
@@ -122,7 +108,7 @@ pub fn authorize(caller: &Caller, spec: &MethodSpec, meta: &RequestMeta) -> Resu
         CallerRole::Admin => match meta.act_as.and_then(|a| ActAs::try_from(a).ok()) {
             Some(ActAs::Agent) => {
                 // act_as = agent runs the call exactly as the agent (access §2.3, FX-31).
-                // SPEC: interfaces §3.1 does not combine act_as = agent with content_trust; E0
+                // Decided in round 13 (was a SPEC note of E0): interfaces §3.1 does not combine act_as = agent with content_trust; E0
                 // refuses the pair (`forbidden`), since the agent itself could not raise trust.
                 if meta.content_trust.is_some() {
                     return Err(ApiError::forbidden("content_trust cannot be raised when acting as the agent").field("meta.content_trust"));
@@ -157,7 +143,7 @@ fn bind_agent(caller: &Caller, spec: &MethodSpec, meta: &RequestMeta) -> Result<
                 .agent
                 .clone()
                 .ok_or_else(|| ApiError::internal("an agent credential without an agent"))?;
-            // SPEC: interfaces §3.1 — an empty `meta.agent` from an agent credential means its own
+            // Decided in round 13 (was a SPEC note of E0): interfaces §3.1 — an empty `meta.agent` from an agent credential means its own
             // agent (the light CLI fills it by identity resolution; a bare client may not).
             if meta.agent.is_empty() || meta.agent == own {
                 Ok(Some(own))

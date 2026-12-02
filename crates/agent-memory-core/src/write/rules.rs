@@ -106,7 +106,6 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         triple: None,
         subject_rid: None,
         object_rid: None,
-        link_hints: LinkHints::default(),
         confidence: 1.0,
         stack: None,
         epoch: 1,
@@ -157,7 +156,10 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         nodes.extend(applies);
         let rids = txn.put_nodes(&nodes)?;
         let (r#ref, rule_id) = (rule.r#ref.clone(), rule.id);
-        let rid = txn.insert_memories(&[rule])?[0];
+        let rid = txn.insert_memories(&[NewMemory {
+            memory: rule,
+            link_hints: LinkHints::default(),
+        }])?[0];
         let mut mentions = vec![Mention {
             node: rids[0],
             memory: rid,
