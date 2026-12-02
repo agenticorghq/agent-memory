@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -36,7 +36,9 @@ Turns query text into seeds without an LLM:
 
 1. Candidate keys: every word n-gram of length 1-4 of the query (split on whitespace and
    punctuation; identifiers kept whole and also split on `_`, `-`, `.`, `/` and camelCase), each
-   normalized to a name key (NFKC, lower case, separator runs folded to `_`); plus the explicit
+   normalized to a name key (NFKC, lower case, every run of whitespace, `-` and `_` folded to one
+   `_`, trimmed at both ends, so "billing service", "BILLING-SERVICE" and "Billing_Service" share
+   `billing_service`; `.` and `/` are kept); plus the explicit
    `about` and `touched.entities`. At most 256 keys.
 2. Lookup in the store's entity dictionary cache (names and aliases → node rids;
    [storage §11](agent-memory-storage.md#11-server-side-caches)); on a cold cache, one indexed `IN`

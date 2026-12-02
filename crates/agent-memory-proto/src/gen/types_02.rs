@@ -654,6 +654,8 @@ pub struct OpSpec {
     pub fan_out: bool,
     #[prost(bool, tag = "11")]
     pub streaming: bool,
+    #[prost(bool, tag = "12")]
+    pub store_scoped: bool,
 }
 impl ::prost::Name for OpSpec {
     const NAME: &'static str = "OpSpec";

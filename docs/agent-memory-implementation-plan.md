@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 12, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -293,14 +293,14 @@ and `apps/agent-memory-bench`, which run every trace in process.
 | A0-2 | Redaction adversarial vectors (shared file) pass on gists, details and error messages (moved from P0) |
 | E0-2 | Closure tests, the unsafe allow-list, the file-size ratchet and `cargo deny` green for the engine crates (the engine part of A0-4) |
 | E0-3 | In process on the memory backend: `remember` → `get` → `list` → `forget`; tombstone present; two agents never see each other's memories; an idempotent replay returns the original response (the engine part of A0-3) |
-| E0-4 | The bench parses and runs all 9 traces of the P1a fixtures in process (virtual clock, settle and pause through `PipelineControl`); every step that only E0's operations need passes; the others are reported as not yet implemented, not as failures |
+| E0-4 | The bench parses and runs all 9 traces of the P1a fixtures in process (virtual clock, settle and pause through `PipelineControl`); every step that only E0's operations need passes; the others are reported as not yet implemented, not as failures. S10 is `layer: server`: its token-credential steps answer `unsupported` at the engine layer and its end-state count (line 33) is a known failure until P0 and P1a |
 
 Exit: every check clean; the bench runs all 9 traces; every E0-only step passes.
 
 ### E1 - Retrieval engine (about 4 weeks)
 
 Scope:
-- `store-sqlite`: file per agent, registry, schema v1 (including `memory_codes`), FTS5 and trigram
+- `store-sqlite`: file per agent, registry, schema v1 (including `memory_codes` and `memory_link_hints`; the decisions of REVIEW round 13), FTS5 and trigram
   indexes, the cheap migration style ([storage §13](agent-memory-storage.md#13-migrations-and-versioning)),
   **durable commits with design A** (`FULL` commits on a commit pool of up to 64, off the CPU
   threads); the conformance suite and plan tests for the hot queries E1 uses.

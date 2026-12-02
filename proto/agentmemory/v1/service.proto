@@ -37,25 +37,25 @@ service AgentMemory {
   rpc Capture(CaptureRequest) returns (CaptureResponse) { option (op) = { cli: "capture" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc Feedback(FeedbackRequest) returns (FeedbackResponse) { option (op) = { cli: "feedback" primary_field: "refs" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc TrajectoryResolve(TrajectoryResolveRequest) returns (TrajectoryResolveResponse) { option (op) = { cli: "trajectory resolve" primary_field: "trajectory" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P2" }; }
-  rpc SourceRead(SourceReadRequest) returns (SourceReadResponse) { option (op) = { cli: "source read" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc SourceRead(SourceReadRequest) returns (SourceReadResponse) { option (op) = { cli: "source read" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc SourceChanged(SourceChangedRequest) returns (SourceChangedResponse) { option (op) = { cli: "source changed" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" fan_out: true }; }
-  rpc EntityLink(EntityLinkRequest) returns (EntityLinkResponse) { option (op) = { cli: "entity link" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc EpochBump(EpochBumpRequest) returns (EpochBumpResponse) { option (op) = { cli: "epoch bump" primary_field: "label" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc EntityLink(EntityLinkRequest) returns (EntityLinkResponse) { option (op) = { cli: "entity link" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" store_scoped: true }; }
+  rpc EpochBump(EpochBumpRequest) returns (EpochBumpResponse) { option (op) = { cli: "epoch bump" primary_field: "label" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc Subscribe(SubscribeRequest) returns (stream MemoryEvent) { option (op) = { cli: "subscribe" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P3b" fan_out: true streaming: true }; }
   // identity, rules and corrections
   rpc IdentityShow(IdentityShowRequest) returns (IdentityShowResponse) { option (op) = { cli: "identity show" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc IdentityExplain(IdentityExplainRequest) returns (IdentityExplainResponse) { option (op) = { cli: "identity explain" primary_field: "ref" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc IdentityChanges(IdentityChangesRequest) returns (IdentityChangesResponse) { option (op) = { cli: "identity changes" role: ROLE_AGENT audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
-  rpc IdentityEdit(IdentityEditRequest) returns (IdentityEditResponse) { option (op) = { cli: "identity edit" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc IdentityRevert(IdentityRevertRequest) returns (IdentityRevertResponse) { option (op) = { cli: "identity revert" primary_field: "change" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc RuleAdd(RuleAddRequest) returns (RuleAddResponse) { option (op) = { cli: "rule add" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
+  rpc IdentityEdit(IdentityEditRequest) returns (IdentityEditResponse) { option (op) = { cli: "identity edit" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" store_scoped: true }; }
+  rpc IdentityRevert(IdentityRevertRequest) returns (IdentityRevertResponse) { option (op) = { cli: "identity revert" primary_field: "change" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" store_scoped: true }; }
+  rpc RuleAdd(RuleAddRequest) returns (RuleAddResponse) { option (op) = { cli: "rule add" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" store_scoped: true }; }
   rpc RuleApply(RuleApplyRequest) returns (RuleApplyResponse) { option (op) = { cli: "rule apply" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
-  rpc RuleRetract(RuleRetractRequest) returns (RuleRetractResponse) { option (op) = { cli: "rule retract" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" fan_out: true }; }
-  rpc RuleConfirm(RuleConfirmRequest) returns (RuleConfirmResponse) { option (op) = { cli: "rule confirm" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc RuleRetract(RuleRetractRequest) returns (RuleRetractResponse) { option (op) = { cli: "rule retract" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" fan_out: true store_scoped: true }; }
+  rpc RuleConfirm(RuleConfirmRequest) returns (RuleConfirmResponse) { option (op) = { cli: "rule confirm" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc RuleList(RuleListRequest) returns (RuleListResponse) { option (op) = { cli: "rule list" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1a" }; }
-  rpc Review(ReviewRequest) returns (ReviewResponse) { option (op) = { cli: "review" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc Review(ReviewRequest) returns (ReviewResponse) { option (op) = { cli: "review" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc Revise(ReviseRequest) returns (ReviseResponse) { option (op) = { cli: "revise" primary_field: "ref" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1a" }; }
-  rpc EntityMerge(EntityMergeRequest) returns (EntityMergeResponse) { option (op) = { cli: "entity merge" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc EntityMerge(EntityMergeRequest) returns (EntityMergeResponse) { option (op) = { cli: "entity merge" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   // admin management API
   rpc AgentCreate(AgentCreateRequest) returns (AgentCreateResponse) { option (op) = { cli: "agent create" primary_field: "display_name" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P0" }; }
   rpc AgentList(AgentListRequest) returns (AgentListResponse) { option (op) = { cli: "agent list" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P0" }; }
@@ -89,5 +89,5 @@ service AgentMemory {
   rpc ExtractRenew(ExtractRenewRequest) returns (ExtractRenewResponse) { option (op) = { cli: "extract renew" primary_field: "job" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
   rpc ExtractSubmit(ExtractSubmitRequest) returns (ExtractSubmitResponse) { option (op) = { cli: "extract submit" primary_field: "job" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
   rpc ExtractFail(ExtractFailRequest) returns (ExtractFailResponse) { option (op) = { cli: "extract fail" primary_field: "job" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
-  rpc IngestManifests(IngestManifestsRequest) returns (IngestManifestsResponse) { option (op) = { cli: "ingest manifests" primary_field: "workspace_root" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P3b" }; }
+  rpc IngestManifests(IngestManifestsRequest) returns (IngestManifestsResponse) { option (op) = { cli: "ingest manifests" primary_field: "workspace_root" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P3b" store_scoped: true }; }
 }

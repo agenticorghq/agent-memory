@@ -3,41 +3,44 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+2. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+   build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
+   hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
+3. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-3. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+4. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-4. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+5. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-5. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+6. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-6. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+7. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-7. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+8. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-8. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+9. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-9. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+10. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-10. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+11. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-11. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+12. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-12. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+13. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-13. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+14. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -52,7 +55,7 @@ This file is the single decision ledger. Read it top down:
 | Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server). Admin behind a presence check: on Linux by default the **polkit password check** in a local graphical session, which stops an agent that does not know the user's password but not one that knows or learns it (S-5); a **FIDO2 security key** (a touch) as the recommended strong option from P2, which the owner can make mandatory; otherwise refused unless the person opts in (`admin_presence = "none"`, audited). Linux keys in a `0600` file (P0), the Secret Service after a soak test (P1b), a TPM through the `agent-memory-keys` helper (P2); tokens cached in the kernel `@u` keyring, with a runtime-file fallback. **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens. Key proofs sign length-prefixed canonical bytes behind a label per proof kind, with a fixed 64-byte signature | AM-ADR-40, AM-ADR-51, AM-ADR-58 to 60, [access §6-§8](agent-memory-access.md#6-credentials) |
 | Sharing between agents | None. Documents are the shared medium; each agent keeps its own projection (at `agent` trust; `system` only for verbatim quotes of hash-verified text; never enough for core memories alone). What others said is the agent's own episodic memory. Rules are per agent; the admin applies one rule to many agents by stable key | AM-ADR-26 |
 | Binaries | `agent-memory`: light CLI for agents and people (no database, no model, no async runtime; AMP frame over the Unix socket and TLS with `rustls` + `ring`; ≤ 3 MB, measured 1.18 MB). `agent-memoryd`: server (storage, model, pipeline, admin) | AM-ADR-13, AM-ADR-44, [server and CLI](agent-memory-server-and-cli.md) |
-| Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help, MCP tools, HTTP routes, an OpenAPI 3.1 document and TypeScript types generated; every operation carries its role | AM-ADR-14, AM-ADR-49, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
+| Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help, MCP tools, HTTP routes, an OpenAPI 3.1 document and TypeScript types generated; every operation carries its role, and admin operations bound to one agent store carry `store_scoped` (round 13) | AM-ADR-14, AM-ADR-49, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
 | Transports | **Network first**: the light CLI speaks the AMP frame over the Unix socket (trusted local) and over TCP + TLS 1.3 (`rustls` + `ring`, blocking, server key pinned in the committed `agent-memory.json`, a token on every connection) for sandboxed or remote agents; no TLS resumption or 0-RTT now (a later option for read-only calls at RTT ≥ 5 ms). **An HTTP/JSON API** on the same TLS port, chosen by ALPN (P3b), for the browser UI, scripts and `curl`, clients in languages other than Rust and hosts that prefer HTTP: `POST /v1/<operation>` with AMP-JSON, business errors as 200 with `ok: false`, HTTP statuses for transport and auth failures, Server-Sent Events for streams, bearer tokens, a same-origin cookie session for the browser UI; **no gRPC** (owner decision, round 6). Rust hosts, Agentic Org's adapter included, stay on the AMP frame; a host may choose either door. Frame rules: exactly one `Result` per call (`cancelled`, `deadline_exceeded`), strictly increasing call ids, `GoAway.last_call_id`, idle close after 5 minutes ([protocol](agent-memory-protocol.md)); MCP bridge | AM-ADR-44, AM-ADR-49, AM-ADR-51, AM-ADR-39, AM-ADR-15 |
 | Async runtime | None in the core or the light CLI; `tokio` only in the optional HTTP edge crate `agent-memory-http` | AM-ADR-16 as amended by AM-ADR-49 |
 | Server lifecycle | `agent-memoryd serve` in the foreground, or supervision by a host or an operator; no socket activation and no shipped launchd or systemd units; the CLI never starts a server; offline only on a missing or refused connection (once connected, the CLI waits ≤ 2 s); offline writes spooled and replayed by the client with its own credential | AM-ADR-42, AM-ADR-17 |
@@ -172,6 +175,69 @@ by the round-4 decisions.
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine is phase E2; QA pending (the owner asked to spend LLM tokens only once the pipeline is stable): E2's gated part | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 13 (2026-12-02): spec gaps found by the E0 build
+
+Phase E0 is built and committed on branch `eval-first-build` (commit `f84fbcd`). Its builder marked
+every place where the specs were silent or contradictory with `// SPEC:` and chose a reading. This
+round decides each one before E1 starts, because E1 fixes the SQLite schema and the storage port.
+These are small decisions inside existing ADRs: no new requirement change or ADR id.
+
+### Decisions
+
+| # | Gap | Decision | Where |
+| --- | --- | --- | --- |
+| 1 | `replaces` at the same instant: S2 and S3 expect success, the DDL required `valid_to > valid_from` | Allowed: the old memory gets `valid_to = valid_from`, valid at no instant, kept in history with its status; the DDL check becomes `valid_to >= valid_from` (V10 stays strict for time-bounded writes). A replacement that starts before the memory it replaces answers `invalid_input` | storage §7.4 DDL; architecture §2.1; ingestion §14; interfaces §8.1 |
+| 2 | Rule `target` and `applies_to` had no DDL home | The rule's mention edges: target role `object`, `applies_to` role `subject`, written by `rule add` in its transaction; no rule columns (the claim columns stay all-or-nothing, and rules are found by node like everything else) | storage §3.1; ingestion §14; interfaces §8.9 |
+| 3 | `about` names and `entity_kinds` before the link stage | A sparse table `memory_link_hints (memory_rid, about, entity_kinds)`, written at intake only when non-empty and deleted by the link stage in its applying transaction; port: `NewMemory.link_hints`, `ReadTxn::link_hints`, `WriteTxn::clear_link_hints` (the memory backend may keep them on its record). Not a column (it would stay on the hottest table after linking) and not the job payload (jobs coalesce and have none) | storage §4, §5, §7.4; ingestion §3.1, §6 |
+| 4 | No `consolidate` job kind | Kind 15 `consolidate`, numbered last so kinds 1-14 keep their values | storage §7.4; ingestion §5 |
+| 5 | Store-scoped admin operations unmarked | **IDL change**: `OpSpec.store_scoped` (field 12), set on `rule add`, `rule retract`, `rule confirm`, `entity link`, `entity merge`, `epoch bump`, `identity edit`, `identity revert`, `source read`, `review`, `ingest manifests`. Such a call needs `meta.agent` (`invalid_input` otherwise) unless it also fans out by input; `agent` operations are store-scoped by role | interfaces §2.1, §4, §13 (I-16), §14.1, §14.8 |
+| 6 | Empty `meta.agent` from an agent credential | Means the credential's own agent | interfaces §3.1 |
+| 7 | `act_as = agent` with `content_trust` | `forbidden` (`field: meta.content_trust`) | interfaces §3.1 |
+| 8 | Name keys and identity grammar | Name key: NFKC, lower case, runs of whitespace, `-` and `_` folded to one `_`, trimmed; `.` and `/` kept. Identity: `ns:id`, `ns` of 1-32 `[a-z0-9_-]`, `id` non-empty without whitespace; anything else is a name | recall §2.1; storage DDL comment; interfaces §8.3 |
+| 9 | A gist with no sentence boundary within 300 bytes | Cut at the last word boundary within 297 bytes and append `...` | model §3.2 |
+| 10 | Phone-number shapes | `+` and 8-15 digits (spaces, dots, dashes, parentheses between), or `ddd-ddd-dddd`, `ddd.ddd.dddd`, `(ddd) ddd-dddd`, not preceded by a letter or digit, so dates, versions and counts survive | ingestion §2 |
+| 11 | `agent create` with an existing id | `conflict`, nothing changed; not replayed by idempotency key (no store exists yet); a client that lost the answer uses `agent show` | interfaces §3.1, §8.16 |
+| 12 | AMP-JSON details | Zero-valued non-optional enum and unset message print `null`; empty map `{}`; every `oneof` member printed, `null` unless set; on input integers only as JSON numbers and enums only as their word | interfaces §3.3 rules 2-4 |
+| 13 | `list` and `get` limits | `limit` 1-1,000, default 50, opaque cursor; **`timeline` with `as_of` answers `invalid_input`** (use `valid_between`); `min_salience`, `emotion`, `order: salience`, `group_by: emotion` and the source filters answer `unsupported` until their phases; `get` and `forget` take at most 100 refs | interfaces §8.6, §8.11 |
+| 14 | Retry under an earlier step's idempotency key | It carries that step's `fx:` tag, so it repeats the same input (S7 `i02`, `i04`); stated in evaluation §2, and the fixtures README should say the same (crates/, not edited here); the traces need no change | evaluation §2 |
+| 15 | Supersession refusals | Order: trust (`forbidden`), then a rule (`invalid_input`; any `revise` of a rule too), then a retired memory (`conflict`), then an earlier start (`invalid_input`) | ingestion §14; interfaces §8.1 |
+| 16 | Sanitize at intake | Gist and tags at intake; a detail verbatim after redaction, sanitized by the renderer when shown | ingestion §2; model §3.2 |
+| 17 | Port methods the build needed | `Registry::stores(after, limit)`, `ReadTxn::by_id`, `ReadTxn::details`, `ReadTxn::node_by_ref`, plus the link-hint methods of #3 | storage §5 |
+| - | S10 at the engine layer | S10 is `layer: server`: its token-credential steps answer `unsupported` until P0/P1a, and its end-state count (line 33) is a known failure until then, reported, not gated | evaluation §4.1; plan E0-4 |
+
+### Differences from the E0 build
+
+| # | Built | Spec now | Change needed in crates/ |
+| --- | --- | --- | --- |
+| 3 | `link_hints` on the memory record | `memory_link_hints` table and port methods | Add `ReadTxn::link_hints`, `WriteTxn::clear_link_hints` and `NewMemory.link_hints`; the memory backend may keep its record field behind them; SQLite gets the table in E1 |
+| 5 | A hard-coded list `STORE_SCOPED_ADMIN` without `IngestManifests` | `OpSpec.store_scoped` in the IDL, on 11 methods including `IngestManifests` | Regenerate `proto/` and the generated code from §14; read `spec.store_scoped` instead of the list |
+| 13 | `timeline` ignores `as_of` | `invalid_input` (`field: as_of`) | One branch in `read/list.rs` |
+| 15 | `replaces` and `revise supersede` check "is a rule" before trust (`revise retract`/`restore` already check trust first) | Trust first, then rule | Swap two checks in `supersede_change` |
+| 1 | DDL check `>` (store-memory has no DDL) | `>=` | SQLite DDL in E1 |
+| others | As built | Unchanged | None |
+
+### IDL change (interfaces §14), exactly
+
+- `options.proto`, message `OpSpec`: new field after `streaming = 11`:
+  `bool store_scoped = 12;      // ADMIN methods only: acts on the one agent store named by meta.agent (§4); AGENT methods are by their role`
+- `service.proto`: ` store_scoped: true` appended to the `option (op)` of 11 methods, after their last
+  existing key: `SourceRead`, `EntityLink`, `EpochBump`, `IdentityEdit`, `IdentityRevert`,
+  `RuleAdd`, `RuleRetract`, `RuleConfirm`, `Review`, `EntityMerge`, `IngestManifests`.
+- Nothing else in §14 changed. Additive within protocol major 1 (a new field and option values).
+
+### Open questions for the owner
+
+None.
+
+### Document changes (round 13)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-storage.md](agent-memory-storage.md) | §3.1 rule targets as mention edges; §4 table list; §5 port additions and `LinkHints`; DDL: the validity check, `memory_link_hints`, job kind 15, the name-key comment |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | §2.1 and §14 the `store_scoped` marker; §3.1 empty `meta.agent`, `act_as` with `content_trust`, idempotency of `agent create`; §3.3 rules 2-4; §4 store-scoped operations; §8.1 `replaces`; §8.3 identity grammar; §8.6 and §8.11 limits, paging, `timeline` with `as_of`, unsupported filters; §8.9 rule targets; §8.16 `agent create`; I-16 |
+| [agent-memory-ingestion.md](agent-memory-ingestion.md), [agent-memory-model.md](agent-memory-model.md), [agent-memory-recall.md](agent-memory-recall.md), [agent-memory-architecture.md](agent-memory-architecture.md) | Phone shapes and sanitize scope; job kinds; link hints at intake and in the link stage; supersession checks and the same-instant rule; rule targets; the gist cut; name keys; supersede at the same instant |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md), [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md) | The retry tag rule; S10 at the engine layer; E0-4 and the E1 schema |
 
 ## Round 12 (2026-12-02): eval-first phase order (owner decision)
 

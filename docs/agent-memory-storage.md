@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -77,7 +77,7 @@ agent store:
 | --- | --- | --- | --- | --- |
 | Entity node | `nodes` (+ `node_aliases`, `node_identities`, `node_names` trigram index) | n/a | created, updated | Resolution, `about`, spotting |
 | Claim edge | `memories` rows with `subject_rid`, `predicate`, `object_rid` | node → node | Bi-temporal (`valid_from/to`, `recorded_at/retired_at`), trust, provenance | `check`, `about`, `relations`, recall graph generator |
-| Mention edge | `mentions` | memory → node, with role (`subject`, `object`, `mention`, `author`, `source`) | Denormalized event time and salience | `about` (recent and salient memories of an entity), spreading activation, entity stats |
+| Mention edge | `mentions` | memory → node, with role (`subject`, `object`, `mention`, `author`, `source`); a rule's `target` is its `object` mention and its `applies_to` its `subject` mention, written by `rule add` in the same transaction (rules have no target columns) | Denormalized event time and salience | `about` (recent and salient memories of an entity), spreading activation, entity stats, the rules cache and `check` (rules by node) |
 | Memory link | `links` | memory → memory, typed | Created at; removed with the memories | Provenance (`DERIVED_FROM`), corroboration, contradiction, event sequences, lessons |
 | Source anchor | `memories.source_rid`, `source_anchor`, `source_hash` → `sources`, `source_chunks` | memory → document or file section | Hash at read time; `stale` flag | Document projections, staleness, "what do I know from X" |
 | Lineage pointer | `nodes.merged_into` | node → node | n/a | Canonicalization after entity merges |
@@ -237,7 +237,7 @@ Internal foreign keys are integer `rid`s; public ids are UUIDv7 with short refs 
 | `predicates` | Predicate registry |
 | `sources`, `source_chunks` | Documents and files the agent read: references and hashes, no text |
 | `memories` | All memories: gist, authority, class, trust, status, stage, tier, triple, validity, appraisal, activation, utility, provenance, source anchor |
-| `memory_fts`, `memory_details`, `detail_fts` | Lexical index of gists; verbatim details and their index |
+| `memory_fts`, `memory_details`, `detail_fts`, `memory_link_hints` | Lexical index of gists; details (verbatim after redaction) and their index; the `about` names and kind hints awaiting the link stage |
 | `mentions`, `links` | Mention edges and memory links |
 | `embedding_spaces`, `memory_vectors`, `memory_codes` | Spaces, canonical vectors, and their binary codes with tier and status flags in a table of their own (the resident code index is built from it) |
 | `episodes`, `episode_messages`, `episode_fts` | Captured transcripts with authors |
@@ -264,6 +264,8 @@ pub trait Backend: Send + Sync + 'static {
 
 pub trait Registry: Send + Sync {
     fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError>;
+    /// `agent list`: stores ordered by agent id, after the given one (round 13).
+    fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
     fn stores_knowing(&self, identity: &ExternalId) -> Result<Vec<StoreId>, StoreError>;
     fn stores_reading(&self, source: &SourceUriHash) -> Result<Vec<StoreId>, StoreError>;
     fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<StoreId>, StoreError>;
@@ -291,7 +293,12 @@ pub trait ReadTxn {
     fn revision(&self) -> Result<Revision, StoreError>;
     // memories
     fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
-    fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
+    fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;   // several on a short-ref collision
+    fn by_id(&self, id: &Uuid) -> Result<Option<MemRid>, StoreError>;         // inputs take a ref or an id (interfaces §3.3)
+    /// Details by memory (`get --detail`, packing); `memories` never loads them.
+    fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError>;
+    /// `about` names and kind hints awaiting the link stage (`memory_link_hints`).
+    fn link_hints(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, LinkHints)>, StoreError>;
     fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError>;     // list, as_of, timelines, by source
     fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError>;
     fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError>;
@@ -316,6 +323,7 @@ pub trait ReadTxn {
     // entities and sources
     fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError>;
     fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError>;      // names and aliases
+    fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError>;      // n- refs; several on a collision
     fn node_by_identity(&self, id: &ExternalId) -> Result<Option<Node>, StoreError>;
     fn nodes_fuzzy(&self, key: &NameKey, limit: u32) -> Result<Vec<(Node, f32)>, StoreError>; // trigram Jaccard
     fn self_node(&self) -> Result<Option<Node>, StoreError>;
@@ -344,7 +352,8 @@ pub trait WriteTxn: ReadTxn {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError>;       // per-op isolation inside a batch
     fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError>;
     fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError>;
-    fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError>;
+    fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError>; // NewMemory.link_hints written when non-empty
+    fn clear_link_hints(&mut self, rids: &[MemRid]) -> Result<(), StoreError>;        // by the link stage, in its applying transaction
     fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError>;     // stage, tier, appraisal, status, activation, stale
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError>;
     fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError>;
@@ -386,6 +395,13 @@ pub trait WriteTxn: ReadTxn {
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
     fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;                       // drop = rollback
+}
+
+/// Inputs of the link stage recorded at intake (`memory_link_hints`; round 13). The memory backend
+/// may keep them on its memory record; the link stage clears them either way.
+pub struct LinkHints {
+    pub about: Vec<String>,                   // names, n- refs and identities as written (interfaces §8.1)
+    pub entity_kinds: Vec<(String, String)>,  // name -> kind hint
 }
 
 pub struct MemoryFilter {
@@ -675,7 +691,7 @@ CREATE TABLE nodes (
   id          TEXT NOT NULL UNIQUE,                     -- UUIDv7
   ref         TEXT NOT NULL,                            -- 'n-' + last 10 hex
   name        TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
-  name_key    TEXT NOT NULL,                            -- NFKC, lower, separators folded
+  name_key    TEXT NOT NULL,                            -- NFKC, lower case, runs of whitespace, - and _ folded to one _, trimmed (recall §2.1)
   disambig    TEXT NOT NULL DEFAULT '',                 -- '' or identity hash
   kind        TEXT NOT NULL,
   is_self     INTEGER NOT NULL DEFAULT 0 CHECK (is_self IN (0,1)),
@@ -819,7 +835,7 @@ CREATE TABLE memories (
   created_by     TEXT NOT NULL,                         -- credential id (dev_…, tok_…, adm_…) or worker id
   tags           TEXT NOT NULL DEFAULT '',
   CHECK ((subject_rid IS NULL) = (predicate IS NULL) AND (predicate IS NULL) = (object_rid IS NULL)),
-  CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CHECK (valid_to IS NULL OR valid_to >= valid_from),   -- equal: superseded at the instant it began, valid at no instant, kept in history
   CHECK (authority <> 4 OR trust = 0),
   CHECK (authority = 4 OR (polarity = 0 AND rule_scope IS NULL AND rule_key IS NULL)),
   CHECK ((status = 5) = (retired_at IS NOT NULL)),
@@ -862,6 +878,15 @@ END;
 CREATE TRIGGER memory_fts_ad AFTER DELETE ON memories BEGIN
   DELETE FROM memory_fts WHERE rowid = old.rid;
 END;
+
+CREATE TABLE memory_link_hints (                       -- inputs of the link stage, recorded at intake; sparse
+  memory_rid   INTEGER PRIMARY KEY REFERENCES memories(rid) ON DELETE CASCADE,
+  about        TEXT NOT NULL DEFAULT '[]',              -- JSON array: the `about` names and refs as written
+  entity_kinds TEXT NOT NULL DEFAULT '{}'               -- JSON object: name -> kind hint (interfaces §8.1)
+) STRICT;
+-- Written in the intake transaction only when `about` or `entity_kinds` is non-empty; the link stage
+-- reads it and deletes the row in its applying transaction (a re-run after a lost lease finds it
+-- again). Identities and n- refs in `about` are checked at intake; names wait for the link stage.
 
 CREATE TABLE memory_details (
   memory_rid INTEGER PRIMARY KEY REFERENCES memories(rid) ON DELETE CASCADE,
@@ -984,9 +1009,10 @@ CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_dele
 
 CREATE TABLE pipeline_jobs (
   rid              INTEGER PRIMARY KEY,
-  kind             INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 14),
+  kind             INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 15),
     -- 1 encode 2 appraise 3 link 4 extract 5 reappraise 6 replay 7 reflect
     -- 8 consolidate_entities 9 decay 10 identity 11 reembed 12 purge 13 project 14 forget_person
+    -- 15 consolidate (the fourth stage, ingestion §6; numbered last so 1-14 keep their values)
   target           TEXT NOT NULL,                       -- 'm:<rid>' | 'e:<rid>' | 's:<source rid>' | 't:<trajectory>' | '*'
   priority         INTEGER NOT NULL,                    -- higher first; model §4.6
   state            INTEGER NOT NULL CHECK (state IN (0,1,3)),  -- ready leased dead (done rows are deleted)
