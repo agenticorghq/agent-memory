@@ -1,0 +1,13 @@
+[package]
+name = "agent-memory-store-memory"
+description = "In-memory backend of the storage port (storage §9): ordered maps behind one lock per agent store; not durable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-memory-core.workspace = true

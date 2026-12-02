@@ -1,0 +1,21 @@
+[package]
+name = "agent-memory-proto"
+description = "The AMP contract: generated prost types and envelopes of agentmemory.v1, the operation catalogue, and AMP-JSON behind the `json` feature"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# The descriptor-driven AMP-JSON codec (interfaces §3.3). Off by default: the light CLI and host
+# adapters use the binary frame only.
+json = ["dep:serde_json"]
+
+[dependencies]
+prost.workspace = true
+prost-types.workspace = true
+serde_json = { workspace = true, optional = true }

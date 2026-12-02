@@ -1,0 +1,32 @@
+[package]
+name = "agent-memory-core"
+description = "The agent-memory engine (synchronous): dispatcher, model, storage port, runtime, pipeline and operations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# AMP-JSON requests (`json_request`) and `render: json`.
+json = ["agent-memory-proto/json", "dep:serde_json"]
+# The bench-only pipeline control (AM-ADR-53): pause, resume and drain. Never on the wire.
+testkit = []
+
+[dependencies]
+agent-memory-proto.workspace = true
+prost.workspace = true
+prost-types.workspace = true
+blake3.workspace = true
+unicode-normalization.workspace = true
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+agent-memory-store-memory.workspace = true
+
+[[test]]
+name = "engine"
+required-features = ["testkit"]

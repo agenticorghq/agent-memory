@@ -1,0 +1,56 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/host.proto";
+
+// A device or admin key's proof (access §6.4). The signature covers canonical bytes: every field
+// prefixed with its length (u16 big-endian), `at` as u64 big-endian Unix milliseconds, in the order
+// label "agent-memory-auth/1", server_id, binding, agent_id ("" for an admin key), credential_id, at.
+// binding: the TLS exporter value on TLS; HelloOk.challenge on the Unix socket (sent in an Auth frame).
+// FIDO2 admin keys (access §6.5): authenticator_data is the authenticator's (rpIdHash of "agent-memory:<server id>",
+// flags with user presence, signature counter); the signature covers authenticator_data ‖ SHA-256(canonical bytes).
+message KeyProof { string credential_id = 1; optional string agent_id = 2; google.protobuf.Timestamp at = 3;
+                   bytes signature = 4;     // ECDSA P-256 / SHA-256, fixed 64 bytes r ‖ s (not DER)
+                   optional bytes authenticator_data = 5; }
+message Hello {
+  HelloInput input = 1;
+  oneof auth {
+    string access_token = 2;            // amt_…: the normal case
+    KeyProof key = 3;                   // device key or admin key: returns a Grant
+    bool admin_presence = 4;            // Unix socket only: ask for an admin token through the polkit password check (Linux)
+  }                                     // none: only hello, schema, enroll start, enroll poll
+  reserved 5;                           // was host_token (round 3)
+}
+message Grant { string access_token = 1; google.protobuf.Timestamp expires_at = 2; Role role = 3; optional string agent_id = 4;
+                string credential_id = 5; }
+// error: any connection-level refusal (unauthenticated, version_unsupported); round 6: renamed from auth_error
+message HelloOk { HelloOutput output = 1; optional bytes challenge = 2; optional Grant grant = 3; optional Error error = 4; }
+message Auth { KeyProof key = 1; }       // answers HelloOk.challenge on the Unix socket
+message Call {
+  string method = 1;                    // "agentmemory.v1.AgentMemory/Recall"
+  bytes request = 2;                    // encoded XRequest
+  string json_request = 3;              // alternative: AMP-JSON XRequest (light CLI --input-json; Agentic Org adapter)
+  reserved 4; reserved "deadline_ms";   // round 6: the deadline is RequestMeta.deadline_ms only
+}
+message Result {
+  bytes response = 1;                   // encoded XResponse (omitted when only `rendered` was asked for)
+  bytes rendered = 2;                   // text or AMP-JSON, when RequestMeta.render asked for it
+  ExitClass exit = 3;                   // the CLI's exit code 0 / 1 / 2
+  ErrorCode code = 4;
+}
+message Event { bytes item = 1; }        // encoded MemoryEvent (Subscribe) or ExportChunk (AgentExport)
+message Cancel {}
+// reason: "shutdown" | "idle" | "protocol_error: <detail>" | "format_unsupported: <supported formats>"
+// last_call_id: the highest call id accepted; calls above it were not processed and are safe to retry
+message GoAway { string reason = 1; uint64 last_call_id = 2; }
+message Frame {
+  uint64 id = 1;                        // 0: connection frames (Hello, HelloOk, Auth, GoAway); calls: >= 1, strictly
+                                        // increasing per connection, chosen by the client (lower or reused: protocol error)
+  oneof body { Hello hello = 2; HelloOk hello_ok = 3; Call call = 4; Result result = 5; Event event = 6; Cancel cancel = 7;
+               GoAway go_away = 8; Auth auth = 9; }
+}
+// The light CLI's offline spool record (server and CLI §7); replayed by the client with its own credential.
+message SpooledCall { uint32 version = 1; google.protobuf.Timestamp created_at = 2; string client = 3; string agent = 4;
+                      optional Session session = 5; optional string workspace = 6; string method = 7; bytes request = 8;
+                      string idempotency_key = 9; string server_id = 10; }

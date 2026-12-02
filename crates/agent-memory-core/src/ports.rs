@@ -1,0 +1,216 @@
+//! Ports of the core besides storage (plan §2.2): one clock for everything time-dependent and the
+//! id source. The embedder and workspace ports arrive with E1.
+
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+
+/// One clock for everything time-dependent: validity, stages, decay, and the server's token and
+/// enrollment expiry. The bench injects a [`VirtualClock`].
+pub trait Clock: Send + Sync {
+    fn now_ms(&self) -> i64;
+}
+
+/// Wall-clock time.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now_ms(&self) -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0)
+    }
+}
+
+/// A settable clock for the testkit and the bench: never moves on its own, never backwards.
+#[derive(Debug, Default)]
+pub struct VirtualClock {
+    ms: AtomicI64,
+}
+
+impl VirtualClock {
+    pub fn new(ms: i64) -> Self {
+        Self { ms: AtomicI64::new(ms) }
+    }
+
+    /// Sets the time; refuses to move backwards.
+    pub fn set(&self, ms: i64) -> Result<(), String> {
+        let now = self.ms.load(Ordering::SeqCst);
+        if ms < now {
+            return Err(format!("the virtual clock never moves backwards ({ms} < {now})"));
+        }
+        self.ms.store(ms, Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// Moves the time forward by `by` milliseconds.
+    pub fn advance(&self, by: i64) -> Result<(), String> {
+        if by < 0 {
+            return Err("the virtual clock never moves backwards".into());
+        }
+        self.ms.fetch_add(by, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+impl Clock for VirtualClock {
+    fn now_ms(&self) -> i64 {
+        self.ms.load(Ordering::SeqCst)
+    }
+}
+
+/// A 128-bit UUID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Uuid(pub [u8; 16]);
+
+impl Uuid {
+    /// The canonical hyphenated lower-case form.
+    pub fn hyphenated(&self) -> String {
+        let h = hex(&self.0);
+        format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
+    }
+
+    /// The last 10 hex digits: the tail of a short ref (`m-` + these).
+    pub fn tail10(&self) -> String {
+        hex(&self.0[11..16])[..10].to_string()
+    }
+
+    /// Parses the hyphenated or plain 32-hex form.
+    pub fn parse(s: &str) -> Option<Uuid> {
+        let digits: Vec<u8> = s.bytes().filter(|b| *b != b'-').collect();
+        if digits.len() != 32 || s.len() != 36 && s.len() != 32 {
+            return None;
+        }
+        let mut out = [0u8; 16];
+        for (i, pair) in digits.chunks(2).enumerate() {
+            let hi = (pair[0] as char).to_digit(16)?;
+            let lo = (pair[1] as char).to_digit(16)?;
+            out[i] = (hi * 16 + lo) as u8;
+        }
+        Some(Uuid(out))
+    }
+}
+
+/// Lower-case hex.
+pub fn hex(b: &[u8]) -> String {
+    const H: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(b.len() * 2);
+    for &x in b {
+        s.push(H[usize::from(x >> 4)] as char);
+        s.push(H[usize::from(x & 15)] as char);
+    }
+    s
+}
+
+/// Ids for stored objects and tokens.
+pub trait IdSource: Send + Sync {
+    /// A UUIDv7 with the given millisecond time.
+    fn uuid_v7(&self, now_ms: i64) -> Uuid;
+    /// 128 random bits for tokens and lease tokens.
+    fn token_128(&self) -> [u8; 16];
+}
+
+/// UUIDv7 layout: 48-bit time, version 7, variant 10, the rest from `rand`.
+pub fn uuid_v7_from(now_ms: i64, rand: [u8; 16]) -> Uuid {
+    let mut b = rand;
+    let t = (now_ms.max(0) as u64).to_be_bytes();
+    b[..6].copy_from_slice(&t[2..8]);
+    b[6] = 0x70 | (b[6] & 0x0f);
+    b[8] = 0x80 | (b[8] & 0x3f);
+    Uuid(b)
+}
+
+fn splitmix(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// Deterministic ids from a seed and a counter (tests and the bench: the same trace gives the same
+/// refs). Not for tokens in a server.
+#[derive(Debug)]
+pub struct SeqIds {
+    seed: u64,
+    counter: AtomicU64,
+}
+
+impl SeqIds {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            seed,
+            counter: AtomicU64::new(0),
+        }
+    }
+
+    fn next(&self) -> [u8; 16] {
+        let n = self.counter.fetch_add(1, Ordering::SeqCst);
+        let a = splitmix(self.seed ^ splitmix(n));
+        let b = splitmix(a ^ n.rotate_left(17));
+        let mut out = [0u8; 16];
+        out[..8].copy_from_slice(&a.to_be_bytes());
+        out[8..].copy_from_slice(&b.to_be_bytes());
+        out
+    }
+}
+
+impl IdSource for SeqIds {
+    fn uuid_v7(&self, now_ms: i64) -> Uuid {
+        uuid_v7_from(now_ms, self.next())
+    }
+    fn token_128(&self) -> [u8; 16] {
+        self.next()
+    }
+}
+
+/// Ids seeded from the process's hash randomness and the time. Unique, not cryptographic: the
+/// server's credential paths use the platform's random source (`agent-memory-platform`).
+#[derive(Debug)]
+pub struct RandomIds(SeqIds);
+
+impl Default for RandomIds {
+    fn default() -> Self {
+        use std::hash::{BuildHasher, Hasher};
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_i64(SystemClock.now_ms());
+        h.write_u32(std::process::id());
+        RandomIds(SeqIds::new(h.finish()))
+    }
+}
+
+impl IdSource for RandomIds {
+    fn uuid_v7(&self, now_ms: i64) -> Uuid {
+        self.0.uuid_v7(now_ms)
+    }
+    fn token_128(&self) -> [u8; 16] {
+        self.0.token_128()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn virtual_clock_never_goes_back() {
+        let c = VirtualClock::new(1000);
+        c.advance(5).unwrap();
+        assert_eq!(c.now_ms(), 1005);
+        assert!(c.set(1004).is_err());
+        c.set(2000).unwrap();
+        assert_eq!(c.now_ms(), 2000);
+    }
+
+    #[test]
+    fn uuid_v7_layout_and_refs() {
+        let ids = SeqIds::new(7);
+        let u = ids.uuid_v7(1_772_355_600_000);
+        let s = u.hyphenated();
+        assert_eq!(&s[14..15], "7", "version 7");
+        assert!(matches!(&s[19..20], "8" | "9" | "a" | "b"), "variant");
+        assert_eq!(Uuid::parse(&s), Some(u));
+        assert_eq!(u.tail10().len(), 10);
+        assert_ne!(ids.uuid_v7(0), ids.uuid_v7(0));
+        assert_eq!(SeqIds::new(7).uuid_v7(1_772_355_600_000), u, "deterministic");
+    }
+}

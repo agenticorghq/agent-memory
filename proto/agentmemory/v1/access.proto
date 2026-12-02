@@ -1,0 +1,73 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+
+// SECURE_ENCLAVE: reserved for the signed-builds milestone (access §6.8); unsigned macOS uses KEYCHAIN
+// FIDO2: an admin key on a FIDO2 security key, used through the agent-memory-keys helper (P2)
+enum KeyProtection { KEY_PROTECTION_UNSPECIFIED = 0; KEY_PROTECTION_SECURE_ENCLAVE = 1; KEY_PROTECTION_TPM = 2;
+                     KEY_PROTECTION_KEYCHAIN = 3; KEY_PROTECTION_SECRET_SERVICE = 4; KEY_PROTECTION_FILE = 5;
+                     KEY_PROTECTION_FIDO2 = 6; }
+// FIDO2 (round 8: was PRESENCE): a person admin's FIDO2 key; POLKIT: the polkit password check, no key
+enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_FIDO2 = 1; ADMIN_KEY_KIND_POLKIT = 2;
+                    ADMIN_KEY_KIND_SERVICE = 3; ADMIN_KEY_KIND_UNPROTECTED = 4; }
+
+// the agent identity file (access §3)
+message ServerRef { string id = 1; repeated string urls = 2; repeated string tls_pins = 3; }   // pins: "sha256:<hex of the SPKI hash>"
+message AgentIdentity { string schema = 1; string handle = 2; string agent_id = 3; string display_name = 4;
+                        ServerRef server = 5; google.protobuf.Timestamp created_at = 6; }
+
+// enrollment (before authentication)
+message EnrollCreate { string handle = 1; string display_name = 2; }
+// target admin_key: an additional admin key; approved only by an existing admin, never automatically
+message EnrollStartInput { oneof target { string agent_id = 1; EnrollCreate create = 2; bool admin_key = 7; } string device_name = 3;
+                           string platform = 4; bytes public_key = 5; KeyProtection protection = 6;
+                           optional bytes fido2_credential = 8; }   // public_key: P-256, SubjectPublicKeyInfo DER; fido2_credential: with protection FIDO2
+message EnrollStartOutput { string enrollment_id = 1; string user_code = 2; uint32 expires_in_s = 3; uint32 interval_s = 4;
+                            bytes nonce = 5; bool approved = 6; string approve_hint = 7; }   // approved: automatic (single-user)
+message EnrollPollInput { string enrollment_id = 1; bytes signature = 2; }   // 64-byte r ‖ s over the canonical bytes of ("agent-memory-enroll/1", enrollment_id, nonce), access §6.4
+message EnrollPollOutput { string state = 1; optional string device_id = 2; optional AgentIdentity identity = 3;   // pending | approved | denied | expired
+                           optional string admin_credential_id = 4; }
+
+// who am I, logout
+message WhoamiInput {}
+message WhoamiOutput { Role role = 1; optional string agent_id = 2; string credential_id = 3; KeyProtection protection = 4;
+                       google.protobuf.Timestamp token_expires_at = 5; string server_id = 6; }
+message LogoutInput {}
+message LogoutOutput { DeviceInfo device = 1; uint32 tokens_revoked = 2; }
+
+// enrollments, devices, tokens, admin keys, TLS (admin)
+message EnrollmentInfo { string enrollment_id = 1; optional string agent_id = 2; optional EnrollCreate create = 3; string device_name = 4;
+                         string platform = 5; KeyProtection protection = 6; string source = 7; google.protobuf.Timestamp expires_at = 8; }
+message EnrollmentListInput {}
+message EnrollmentListOutput { repeated EnrollmentInfo enrollments = 1; }
+message EnrollmentApproveInput { string user_code = 1; }
+message EnrollmentApproveOutput { DeviceInfo device = 1; AgentIdentity identity = 2; }
+message EnrollmentDenyInput { string user_code = 1; string reason = 2; }
+message EnrollmentDenyOutput { string enrollment_id = 1; }
+message DeviceInfo { string device_id = 1; string agent_id = 2; string name = 3; string platform = 4; KeyProtection protection = 5;
+                     google.protobuf.Timestamp enrolled_at = 6; optional google.protobuf.Timestamp last_used_at = 7; string state = 8; }
+message DeviceListInput { optional string agent_id = 1; }
+message DeviceListOutput { repeated DeviceInfo devices = 1; }
+message DeviceRevokeInput { string device_id = 1; string reason = 2; }
+message DeviceRevokeOutput { DeviceInfo device = 1; uint32 tokens_revoked = 2; }
+message TokenIssueInput { string agent_id = 1; uint32 ttl_s = 2; optional string session = 3; string label = 4; }   // role agent; ttl <= 86,400
+message TokenIssueOutput { string token_id = 1; string token = 2; google.protobuf.Timestamp expires_at = 3; }
+message TokenInfo { string token_id = 1; string agent_id = 2; string credential_id = 3; string label = 4;
+                    google.protobuf.Timestamp expires_at = 5; bool revoked = 6; }
+message TokenListInput { optional string agent_id = 1; }
+message TokenListOutput { repeated TokenInfo tokens = 1; }
+message TokenRevokeInput { string token_id = 1; }
+message TokenRevokeOutput { TokenInfo token = 1; }
+message AdminKeyInfo { string credential_id = 1; AdminKeyKind kind = 2; string name = 3; google.protobuf.Timestamp created_at = 4; string state = 5; }
+message AdminKeyAddInput { AdminKeyKind kind = 1; string name = 2; bytes public_key = 3; optional bytes fido2_credential = 4; }   // kind FIDO2: the credential id
+message AdminKeyAddOutput { AdminKeyInfo key = 1; }
+message AdminKeyListInput {}
+message AdminKeyListOutput { repeated AdminKeyInfo keys = 1; }
+message AdminKeyRevokeInput { string credential_id = 1; }
+message AdminKeyRevokeOutput { AdminKeyInfo key = 1; }
+message TlsRotateInput {}
+message TlsRotateOutput { repeated string tls_pins = 1; }
+// browser UI login (access §6.9): url = https://<server>/ui/#login=<one-time code>
+message UiLoginInput {}
+message UiLoginOutput { string url = 1; google.protobuf.Timestamp expires_at = 2; }

@@ -1,0 +1,86 @@
+//! Stage job bookkeeping: kinds, targets, priorities and the retry schedule (ingestion §3.6, §5).
+
+use crate::error::ApiError;
+use crate::model::enums::Stage;
+use crate::storage::{JobKind, JobOutcome, Lease, MemRid, Memory, Millis, NewEvent, NewJob, WriteTxn};
+
+/// The four stage processors' job kinds.
+pub const STAGE_KINDS: [JobKind; 4] = [JobKind::Encode, JobKind::Appraise, JobKind::Link, JobKind::Consolidate];
+
+/// Retries after 1 s, 10 s, 1 min, 10 min, 1 h; dead after 5 attempts.
+pub const BACKOFF_MS: [i64; 5] = [1_000, 10_000, 60_000, 600_000, 3_600_000];
+
+/// `m:<rid>`.
+pub fn target(rid: MemRid) -> String {
+    format!("m:{}", rid.0)
+}
+
+pub fn parse_target(t: &str) -> Option<MemRid> {
+    t.strip_prefix("m:")?.parse().ok().map(MemRid)
+}
+
+/// The job that takes a memory from `stage` to the next one.
+pub fn job_for(stage: Stage) -> Option<JobKind> {
+    match stage {
+        Stage::Received => Some(JobKind::Encode),
+        Stage::Encoded => Some(JobKind::Appraise),
+        Stage::Appraised => Some(JobKind::Link),
+        Stage::Linked => Some(JobKind::Consolidate),
+        Stage::Consolidated => None,
+    }
+}
+
+/// Pipeline priority (ingestion §3.5: `100 + 800 · S`; salience is 0 before appraisal).
+pub fn new_job(kind: JobKind, rid: MemRid, now: Millis) -> NewJob {
+    NewJob {
+        kind,
+        target: target(rid),
+        priority: 100,
+        next_attempt_at: now,
+    }
+}
+
+pub fn failure(lease: &Lease, now: Millis, error: &str) -> JobOutcome {
+    let attempt = lease.attempts as usize;
+    let retry_at = BACKOFF_MS.get(attempt).map(|d| now + d);
+    JobOutcome::Failed {
+        error: crate::redact::redact(error).text,
+        retry_at,
+    }
+}
+
+/// The memory a stage job targets; `None` when it was purged meanwhile (the job is done).
+pub fn target_memory(txn: &mut dyn WriteTxn, lease: &Lease) -> Result<Option<Memory>, ApiError> {
+    let rid = parse_target(&lease.target).ok_or_else(|| ApiError::internal("a stage job without a memory target"))?;
+    Ok(txn.memories(&[rid])?.into_iter().next())
+}
+
+/// Records that `m` reached `stage`, enqueues the next stage's job and appends the stage event.
+pub fn advance(txn: &mut dyn WriteTxn, m: &Memory, stage: Stage, now: Millis) -> Result<(), ApiError> {
+    use agent_memory_proto::v1::EventKind;
+    if m.stage >= stage {
+        return Ok(());
+    }
+    txn.update_memories(&[crate::storage::MemoryChange {
+        rid: m.rid,
+        stage: Some(stage),
+        ..Default::default()
+    }])?;
+    if let Some(next) = job_for(stage) {
+        txn.enqueue(&[new_job(next, m.rid, now)])?;
+    }
+    let kind = match stage {
+        Stage::Encoded => EventKind::Encoded,
+        Stage::Appraised => EventKind::Appraised,
+        Stage::Linked => EventKind::Linked,
+        _ => EventKind::Consolidated,
+    };
+    txn.append_events(&[NewEvent {
+        at: now,
+        kind: kind as i32,
+        subject: format!("m:{}", m.id.hyphenated()),
+        session: m.session.clone(),
+        data: vec![("stage".into(), stage.word().into())],
+    }])?;
+    Ok(())
+}

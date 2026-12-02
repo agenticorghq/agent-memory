@@ -1,0 +1,151 @@
+//! `Engine::open` and `Engine::handle`, the dispatcher entry (plan §2.1).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use crate::dispatch::{self, Caller, Reply};
+use crate::pipeline::PipelineState;
+use crate::ports::{Clock, IdSource};
+use crate::runtime::lanes::{LaneStats, Lanes};
+use crate::runtime::store_manager::StoreManager;
+use crate::storage::{Backend, Millis};
+
+/// Engine settings (architecture §12 defaults).
+#[derive(Debug, Clone)]
+pub struct EngineConfig {
+    /// Open store handles kept by the store manager (storage §7.2).
+    pub max_open_stores: usize,
+    /// Writer-lane queue bound: beyond it writes answer `busy` (storage §7.3).
+    pub lane_queue: usize,
+    /// Operations per group commit.
+    pub lane_batch: usize,
+    /// The always-rules budget in estimated tokens (recall §8).
+    pub rules_always_max_tokens: u32,
+    /// Run an agent's pending stage jobs right after each call, unless paused (a stand-in for
+    /// the background workers; off by default: the bench drains explicitly).
+    pub inline_pipeline: bool,
+    /// The server's id, written into agent identity files (access §3).
+    pub server_id: String,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self {
+            max_open_stores: 256,
+            lane_queue: 4096,
+            lane_batch: 64,
+            rules_always_max_tokens: 600,
+            inline_pipeline: false,
+            server_id: "local".into(),
+        }
+    }
+}
+
+/// The agent-memory engine: synchronous; callers may share it across threads.
+pub struct Engine {
+    pub(crate) cfg: EngineConfig,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) ids: Arc<dyn IdSource>,
+    pub(crate) stores: StoreManager,
+    pub(crate) lanes: Lanes,
+    pub(crate) pipeline: PipelineState,
+    op_seq: AtomicU64,
+}
+
+impl Engine {
+    /// Opens an engine over a backend, with the clock and id source it will use for everything.
+    pub fn open(cfg: EngineConfig, backend: Arc<dyn Backend>, clock: Arc<dyn Clock>, ids: Arc<dyn IdSource>) -> Engine {
+        let stores = StoreManager::new(backend, cfg.max_open_stores);
+        let lanes = Lanes::new(cfg.lane_queue, cfg.lane_batch);
+        Engine {
+            cfg,
+            clock,
+            ids,
+            stores,
+            lanes,
+            pipeline: PipelineState::default(),
+            op_seq: AtomicU64::new(0),
+        }
+    }
+
+    /// Handles one call: `method` is the rpc name or its full path, `request` the encoded
+    /// `XRequest`. Every call gets exactly one reply.
+    pub fn handle(&self, caller: &Caller, method: &str, request: &[u8]) -> Reply {
+        let reply = dispatch::handle(self, caller, method, request);
+        if self.cfg.inline_pipeline {
+            if let Ok(req) = <dispatch::reply::RawRequest as prost::Message>::decode(request) {
+                let agent = req.meta.map(|m| m.agent).filter(|a| !a.is_empty()).or_else(|| caller.agent.clone());
+                if let Some(agent) = agent {
+                    let _ = crate::pipeline::run_pending(self, &agent, false);
+                }
+            }
+        }
+        reply
+    }
+
+    /// Handles a call whose request is AMP-JSON (`Call.json_request`, the HTTP/JSON API). Input
+    /// that does not decode answers `invalid_input` naming the field.
+    #[cfg(feature = "json")]
+    pub fn handle_json(&self, caller: &Caller, method: &str, json: &str) -> Reply {
+        use agent_memory_proto::json;
+        let Some(spec) = agent_memory_proto::catalogue::by_method(method) else {
+            return self.handle(caller, method, &[]);
+        };
+        let value: Result<serde_json::Value, _> = serde_json::from_str(json);
+        let decoded = match value {
+            Ok(v) => json::decode(spec.request, &v),
+            Err(_) => Err(json::JsonError {
+                field: None,
+                message: "the request is not JSON".into(),
+            }),
+        };
+        match decoded {
+            Ok(bytes) => self.handle(caller, method, &bytes),
+            Err(e) => {
+                // Paths are relative to the input; metadata paths keep `meta.` (interfaces §5).
+                let field = e.field.map(|f| f.strip_prefix("input.").map(str::to_string).unwrap_or(f));
+                let mut err = crate::error::ApiError::invalid(field.clone().unwrap_or_else(|| "input".into()), e.message);
+                err.field = field;
+                let meta = agent_memory_proto::v1::ResponseMeta {
+                    status: agent_memory_proto::v1::ResponseStatus::Completed as i32,
+                    operation_id: self.next_operation_id(),
+                    ..Default::default()
+                };
+                dispatch::reply::build(Some(spec), meta, Some(err.to_wire()), None, None)
+            }
+        }
+    }
+
+    /// The engine's clock.
+    pub fn now(&self) -> Millis {
+        self.clock.now_ms()
+    }
+
+    pub fn clock(&self) -> &Arc<dyn Clock> {
+        &self.clock
+    }
+
+    pub fn ids(&self) -> &Arc<dyn IdSource> {
+        &self.ids
+    }
+
+    pub fn lane_stats(&self) -> LaneStats {
+        self.lanes.stats()
+    }
+
+    pub fn open_stores(&self) -> usize {
+        self.stores.open_count()
+    }
+
+    /// The store revision of an agent (testkit: "a refused call writes nothing").
+    #[cfg(feature = "testkit")]
+    pub fn store_revision(&self, agent: &str) -> Option<u64> {
+        let (_, store) = self.stores.active(&agent.to_string()).ok()??;
+        let txn = store.read().ok()?;
+        txn.revision().ok().map(|r| r.0)
+    }
+
+    pub(crate) fn next_operation_id(&self) -> String {
+        (self.op_seq.fetch_add(1, Ordering::SeqCst) + 1).to_string()
+    }
+}

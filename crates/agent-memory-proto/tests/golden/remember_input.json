@@ -1,0 +1,21 @@
+{
+  "text": "Priya_Nair maintains the guide.",
+  "detail": null,
+  "kind": null,
+  "about": [],
+  "triple": null,
+  "outcome": null,
+  "felt": null,
+  "intensity": null,
+  "replaces": null,
+  "source": null,
+  "valid_from": null,
+  "valid_to": null,
+  "personal": false,
+  "tags": [],
+  "confidence": null,
+  "stack": null,
+  "entity_kinds": {
+    "Priya_Nair": "person"
+  }
+}

@@ -1,0 +1,21 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/descriptor.proto";
+import "agentmemory/v1/common.proto";
+
+enum Audience { AUDIENCE_UNSPECIFIED = 0; AUDIENCE_AGENT = 1; AUDIENCE_ADMIN = 2; AUDIENCE_CLIENT = 3; }
+
+message OpSpec {
+  string cli = 1;              // CLI words: "remember", "note append", "rule apply"
+  string primary_field = 2;    // positional CLI argument: a field path of the input, dotted for a nested field ("rule.text"); "" for none
+  Role role = 3;               // NONE: before authentication; AGENT: an agent on its own store, or an admin; ADMIN: admin only
+  bool writes = 4;             // reads may still queue side effects (§7)
+  Audience audience = 5;       // help grouping
+  string use_when = 6;         // one line for --help
+  string phase = 7;            // "P0" | "P1a" | "P1b" | "P2" | "P3b"
+  repeated string examples = 8;
+  reserved 9;                  // was principal_op (round 3)
+  bool fan_out = 10;           // may touch several agent stores; fans out only for an admin caller
+  bool streaming = 11;         // server-streaming response
+}
+extend google.protobuf.MethodOptions { OpSpec op = 51001; }

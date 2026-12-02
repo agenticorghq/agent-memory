@@ -1,0 +1,43 @@
+# agent-memory workspace (implementation plan §2). The spikes under spikes/ are standalone
+# projects with their own workspaces and are not members.
+[workspace]
+resolver = "2"
+members = [
+    "crates/agent-memory-proto",
+    "crates/agent-memory-codegen",
+    "crates/agent-memory-core",
+    "crates/agent-memory-store-memory",
+    "crates/agent-memory-testkit",
+    "apps/agent-memory-bench",
+]
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.85"
+
+# Exact pins (engineering rules, plan §3). Additions need a written budget note.
+[workspace.dependencies]
+agent-memory-proto = { path = "crates/agent-memory-proto", default-features = false }
+agent-memory-core = { path = "crates/agent-memory-core", default-features = false }
+agent-memory-store-memory = { path = "crates/agent-memory-store-memory" }
+agent-memory-testkit = { path = "crates/agent-memory-testkit" }
+prost = { version = "=0.14.6", default-features = false, features = ["std", "derive"] }
+prost-types = { version = "=0.14.6", default-features = false, features = ["std"] }
+# Codegen tool only (never shipped): protox compiles the IDL without protoc.
+prost-build = { version = "=0.14.6", default-features = false, features = ["format"] }
+protox = "=0.10.0"
+prost-reflect = { version = "=0.16.5", default-features = false }
+# AMP-JSON (agent-memory-proto feature `json`), the testkit and the bench only.
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+blake3 = { version = "=1.8.9", default-features = false, features = ["std"] }
+unicode-normalization = { version = "=0.1.26", default-features = false, features = ["std"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"

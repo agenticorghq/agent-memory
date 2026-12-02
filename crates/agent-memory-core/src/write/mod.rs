@@ -1,0 +1,9 @@
+//! Write operations. Each module owns one operation (or one operation family); the shared intake
+//! path is `intake`.
+
+pub mod agents;
+pub mod forget;
+pub mod intake;
+pub mod remember;
+pub mod revise;
+pub mod rules;
