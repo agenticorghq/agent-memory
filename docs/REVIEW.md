@@ -3,24 +3,27 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+2. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+   the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
+   RC-59, AM-ADR-58 to 60).
+3. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-3. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+4. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-4. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+5. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-5. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+6. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-6. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+7. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-7. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+8. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-8. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+9. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -32,7 +35,7 @@ This file is the single decision ledger. Read it top down:
 | Unit of memory | One store per named agent (`agent_id`, opaque). Instances and sub-agents share it and act as one individual; sessions separate only working memory and provenance. Repositories, projects, teams, people and other agents are entities in the agent's graph, not scopes | AM-ADR-25, [architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent) |
 | Agent identity | A committed file `.agents/agent-memory/<handle>/agent-memory.json` per agent in a repository (several per repository), with no secrets; the same file anywhere means the same agent and memory. Resolution: explicit choice → "you are X" → the only file → `ambiguous_agent` (the agent asks the user). `init`, `whoami`, `login`, `logout` | AM-ADR-40, [access §3-§5](agent-memory-access.md#3-agent-identity-files) |
 | Access | Exactly two roles: `agent` (its own memory only) and `admin` (everything). No managers, teams, viewers or grants; "principal" means the admin. Hosts are admin clients | AM-ADR-37, [access §2](agent-memory-access.md#2-roles) |
-| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server), admin behind user presence where it exists without signed builds (polkit), otherwise refused unless the person opts in (`admin_presence = "none"`, audited). **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens. Key proofs sign length-prefixed canonical bytes behind a label per proof kind, with a fixed 64-byte signature | AM-ADR-40, AM-ADR-51, [access §6-§8](agent-memory-access.md#6-credentials) |
+| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server). Admin behind a presence check: on Linux by default the **polkit password check** in a local graphical session, which stops an agent that does not know the user's password but not one that knows or learns it (S-5); a **FIDO2 security key** (a touch) as the recommended strong option from P2, which the owner can make mandatory; otherwise refused unless the person opts in (`admin_presence = "none"`, audited). Linux keys in a `0600` file (P0), the Secret Service after a soak test (P1b), a TPM through the `agent-memory-keys` helper (P2); tokens cached in the kernel `@u` keyring, with a runtime-file fallback. **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens. Key proofs sign length-prefixed canonical bytes behind a label per proof kind, with a fixed 64-byte signature | AM-ADR-40, AM-ADR-51, AM-ADR-58 to 60, [access §6-§8](agent-memory-access.md#6-credentials) |
 | Sharing between agents | None. Documents are the shared medium; each agent keeps its own projection (at `agent` trust; `system` only for verbatim quotes of hash-verified text; never enough for core memories alone). What others said is the agent's own episodic memory. Rules are per agent; the admin applies one rule to many agents by stable key | AM-ADR-26 |
 | Binaries | `agent-memory`: light CLI for agents and people (no database, no model, no async runtime; AMP frame over the Unix socket and TLS with `rustls` + `ring`; ≤ 3 MB, measured 1.18 MB). `agent-memoryd`: server (storage, model, pipeline, admin) | AM-ADR-13, AM-ADR-44, [server and CLI](agent-memory-server-and-cli.md) |
 | Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help, MCP tools, HTTP routes, an OpenAPI 3.1 document and TypeScript types generated; every operation carries its role | AM-ADR-14, AM-ADR-49, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
@@ -108,6 +111,7 @@ by the round-4 decisions.
 | RC-47 to RC-50 | Accepted (round 5, below); RC-47's gRPC clause replaced by RC-51 |
 | RC-51 and RC-52 | Accepted (round 6, below) |
 | RC-53 to RC-56 | Accepted (round 7, below) |
+| RC-57 to RC-59 | Accepted (round 8, below) |
 
 ### Decision index (AM-ADR)
 
@@ -127,22 +131,149 @@ by the round-4 decisions.
 | 12 | Structured queries over intent routing | Accepted |
 | 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42; in round 6: the gRPC parts of 15, 16 and 24 superseded by 49 (16 now reads "`tokio` only in the optional HTTP edge crate"), 14 amended by 49; in round 7: 29 amended by 54 (entity kind hints) |
 | 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)); **31 superseded by 40**, **32 superseded by 39** |
-| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49 |
+| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49; 40 amended by 58, 59 and 60 (round 8: the polkit claim corrected) |
 | 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes; the gRPC clause of 44 superseded by 49 |
 | 49-51 | Round 6 | Accepted ([below](#new-decisions-am-adr-49-to-51)): HTTP/JSON API instead of gRPC, browser sessions for the UI, frame rules and canonical proofs |
 | 52-57 | Round 7 | Accepted ([below](#new-decisions-am-adr-52-to-57)): typed read results, settle as an engine control, entity kind hints from P1a (amends 29), the conflict-walk path rule, deterministic rule delivery, link-stage supersession time (amends 06) |
+| 58-60 | Round 8 | Accepted ([below](#new-decisions-am-adr-58-to-60)): the polkit password check, FIDO2 strong presence and the `agent-memory-keys` helper, Linux keystores and the token cache (all amend 40) |
 
 ### Spikes and questions that still need the owner
 
 | Item | When | What the owner decides |
 | --- | --- | --- |
 | S-1 light CLI transport, S-2 embedding runtime, S-3 embedded engine | **Closed** in round 5 ([S-1](../spikes/cli-transport/RESULTS.md), [S-2](../spikes/embed-candle/RESULTS.md), [S-3](../spikes/turso/RESULTS.md)) | Nothing further; the S-2 re-budget is applied, `ort` remains the owner's option, Turso the owner's deferred preference |
-| S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | P0 | Only if a budget is missed |
+| S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | **Linux half closed** in round 8 ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Whether to make FIDO2 mandatory for admin (`auth.admin_presence = "fido2"`, from P2); when to resume the macOS half |
 | Turso backend (deferred) | When Turso meets the entry criteria of [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) | Whether to schedule it |
 | S-PG Postgres `schema_per_agent` threshold | P4 (or when Postgres is pulled forward) | Confirm or move the 1,000-agent default |
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | Open questions for the owner | | None at present |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 8 (2026-12-02): spike S-5, Linux half
+
+Spike S-5's Linux half is finished ([results](../spikes/credentials-linux/RESULTS.md)): credentials,
+keystores and polkit admin presence with unsigned binaries, on a 4-vCPU Firecracker VM (Ubuntu 24.04
+userland, polkit 124, no logind on the VM itself; session behaviour measured in a `systemd-nspawn`
+container with logind; no hardware TPM, swtpm instead). The macOS half is paused by the owner. Three
+spikes are still running (S-6 search at scale, S-7 fleet, durability and Postgres, S-8 libSQL);
+nothing here touches storage or search.
+
+### Results
+
+| Item | Result | Phase |
+| --- | --- | --- |
+| `0600` key file | Works in the light CLI: +15.6 KB, no crate (`ring` is already linked). Created atomically, never replaces an existing key; loads refuse a mode other than `0600`, another owner, a symlink and a directory that is not `0700`; every corruption tried is detected. Load + sign in a fresh process: 1.68 / 2.11 ms p50 / p95, the VM's exec floor (1.64 / 2.12 ms) | P0 |
+| Kernel keyring token cache | The user keyring `@u` with a timeout, through raw `add_key`/`keyctl` (+5.2 KB, no crate). Readable by every process of the same user; survives logout until reboot. **Docker's default seccomp profile blocks it (`EPERM`)**, and a user namespace gets its own `@u`, so the `$XDG_RUNTIME_DIR` file is the fallback (also on `EDQUOT`). Get in a fresh process: 1.53 / 1.98 ms | P1a |
+| Secret Service | Only a hand-written D-Bus client fits the light CLI (+24.3 KB, no crate); zbus adds 50 linked crates and libdbus eight C libraries. **The hand-written client made gnome-keyring 46.1 abort** after about 80 calls (about 1,000 with `Session.Close`); zbus, libdbus and libsecret survived 1,500 calls each; cause not found. A locked collection fails in 5-12 ms without a prompt | P1b, behind a soak test |
+| TPM 2.0 | Non-exportable P-256 key on swtpm (`Duplicate` refused; the blob fails on another TPM). `tss-esapi` adds 23 crates and links `libtss2-*` and **OpenSSL's `libcrypto`**, which the light CLI bans: a helper. Load + sign + flush 8.2 / 10.2 ms on swtpm (hardware unmeasured). On Ubuntu `/dev/tpmrm0` is `0660 tss:tss` | P2, helper |
+| polkit presence | **Not pty-proof.** A same-user process that knows the user's password registers an authentication agent for the admin client (`pkttyagent --process` on a pty it drives, or its own D-Bus agent) and gets the check authorized; with an empty password (`nullok`, Ubuntu's default) with no input at all. In a real logind session the attacker's process-scoped agent took the prompt from the session's agent. The only subject that would prevent it, `unix-session`, crashes polkitd 124 (an upstream bug, also in master). A wrong password is refused. Also: `_keep` retains authorizations, an `imply` or rule pre-authorizes, and the admin client's token was readable from `/proc/<pid>/mem` until `PR_SET_DUMPABLE=0` | P1a, as a password check |
+
+Decision rule: every Linux row works unsigned or moves (met); signing ≤ 100 ms (met: p95 2.1 ms
+file, 10.2 ms TPM on swtpm); "polkit presence cannot be answered through a pty" **failed**, and holds
+only as "cannot be answered without the user's password" (met), which is the rule from now on.
+
+### Decisions
+
+The owner delegated the details: best practice, stated honestly.
+
+| Area | Decision | Where |
+| --- | --- | --- |
+| The Linux mechanism | Renamed the **polkit password check**: it stops an agent that does not know the user's password, not one that knows or learns it (typed into its terminal, in its context or files, phished), and an empty password defeats it | access §1, §6.5, §8; architecture §9; server and CLI; protocol §7.6 |
+| Hardening | Subject: the client's process by pidfd (polkit ≥ 124) or pid + start time + uid, never a bare pid; only for clients in a local graphical logind session; never the session subject until polkit is fixed; action defaults `no` / `no` / `auth_self`, never `_keep`, no `imply`; the CLI never registers a polkit agent and never prompts in a terminal; the admin client sets `PR_SET_DUMPABLE=0`; `status` and `init` warn `admin_presence_bypassed` (pre-authorized), `admin_presence_weak` (empty password, treated as no presence) and `admin_presence_unavailable` (locked password); the `owner` annotation is required for a server under its own OS user | access §6.5; interfaces §3.2, §14.2 |
+| Strong presence | **FIDO2 security key** (a hardware passkey; CTAP2 user presence, a touch), recommended on Linux, local or remote over TLS; `auth.admin_presence = "fido2"` makes it mandatory; the polkit check stays the zero-setup default | access §6.5; interfaces §14.9, §14.10; storage §7.5; architecture §12 |
+| Where FIDO2 lives | In the **`agent-memory-keys` helper**, shared with the TPM keystore: CTAP2 needs a HID transport and a CBOR codec, and libfido2 (what OpenSSH uses) is a C library; the light agent CLI links no C library and spawns the helper only for admin commands and token renewals | access §6.5; architecture §4, §11; plan §2 |
+| FIDO2 phase | **P2**, pulled forward from P3b: the helper is built in P2 for TPM anyway, so FIDO2 adds no new binary, packaging or spawn protocol, and Linux owners get real presence a phase earlier; remote use needs only the TLS path of P1a | plan §4 |
+| Audit | Presence method on every admin token and operation: `polkit-password`, `fido2`, `service`, `unprotected` (`touch-id` with signed builds) | access §6.5, §6.7; storage §7.5 |
+| Keystores and cache | File keystore in its S-5 format (P0); `@u` keyring cache with the runtime-file fallback (P1a); Secret Service through a built-in client after a 10,000-call soak test against gnome-keyring and KWallet, never calling `Unlock` (P1b); TPM through the helper, `/dev/tpmrm0`, `tss` group (P2); the light CLI's closure excludes zbus, libdbus, `tss-esapi` and FIDO2 or HID libraries | access §6.2, §6.4; plan §3, §4 |
+| Threat model | Added: a same-user agent that knows or learns the password; empty passwords; X11 input injection; same-user memory reads of an admin token (blocked by `PR_SET_DUMPABLE=0`, not against root or a ptrace-capable process); tokens in the keyring readable by same-user processes | access §8 |
+| Tests | AC-10 rewritten (cannot be answered without the password; the CLI never prompts in a terminal; empty-password and pre-authorized setups flagged); AC-11 with the S-5 file, Secret Service and TPM cases; AC-16 keyring cache; AC-17 FIDO2 (P2); evaluation S10 wording | access §10; evaluation §4; plan §4, §6 |
+| Follow-up | Report the polkitd 124 crash on a `unix-session` subject upstream; revisit the session subject for Wayland sessions once fixed | plan §4, §7 |
+
+### New requirement changes RC-57 to RC-59
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-57 | Admin credentials sit behind user presence; polkit on Linux; "a pty cannot answer" | On Linux by default the **polkit password check**, named as a knowledge check, with its hardening and `status` self-checks | S-5 (polkit) |
+| RC-58 | FIDO2 admin keys for remote administration in P3b | A **FIDO2 security key** as the strong admin presence, recommended on Linux, local and remote, from P2; the owner can make it mandatory | S-5 (polkit); owner delegation |
+| RC-59 | Linux keystores (TPM, Secret Service, file) and the keyring cache pending S-5 | File keystore P0; `@u` keyring cache with a runtime-file fallback P1a; Secret Service P1b after a soak test; TPM P2 in a helper | S-5 |
+
+### New decisions AM-ADR-58 to 60
+
+**AM-ADR-58 The polkit password check** (amends AM-ADR-40; corrects the round-4 claim that a pty
+cannot answer the polkit dialog). *Context*: S-5 showed that on polkit 124 a same-user process that
+knows the user's password answers the check through an authentication agent it registers, which
+takes precedence over the desktop's agent, and that an empty password needs no input; the only
+subject that routes the prompt to the session's agent alone crashes polkitd. *Decision*: keep polkit
+as the zero-setup default on Linux, call it the polkit password check, and harden it: the client's
+process by pidfd (or pid, start time and uid), local graphical sessions only, no session subject
+until polkit is fixed, defaults `no` / `no` / `auth_self` without `_keep` or `imply`, no polkit agent
+and no terminal prompt from the CLI, a non-dumpable admin client, and `status` warnings for
+pre-authorized actions, empty passwords and locked passwords. *Alternatives*: drop polkit (no
+zero-setup admin on Linux at all); `pam_u2f` in `/etc/pam.d/polkit-1` (needs root and system PAM
+changes; FIDO2 in agent-memory gives the same touch without them); the session subject (crashes
+polkitd 124). *Consequences*: the threat model and AC-10 state what it stops and what it does not;
+owners who need real presence use FIDO2 or a server under its own OS user.
+
+**AM-ADR-59 FIDO2 strong presence and the `agent-memory-keys` helper** (amends AM-ADR-40; moves
+FIDO2 admin keys from P3b to P2). *Decision*: a FIDO2 security key (CTAP2 user presence: a touch)
+is the recommended admin presence on Linux and works locally and over TLS; the assertion covers the
+proof's canonical bytes for the relying party `agent-memory:<server id>`, and the server checks the
+user-presence flag and a rising signature counter; `auth.admin_presence = "fido2"` makes it
+mandatory for person admins. CTAP2 lives with the TPM keystore in the helper `agent-memory-keys`,
+which may link C libraries (libfido2, `libtss2`, `libcrypto`); the light CLI spawns it only for
+admin commands and token renewals. *Alternatives*: FIDO2 inside the light CLI (a HID transport, a
+CBOR codec and, for a mature stack, a C library in every agent call's binary); a separate FIDO2
+helper (a second binary, packaging and spawn protocol for the same job); keeping P3b (Linux owners
+would wait a phase longer for real presence while the helper already exists in P2); phone passkeys
+over the hybrid transport (Bluetooth and a network relay; not in v1). *Consequences*: real presence
+on Linux needs a security key; headless and remote servers get presence through remote
+administration; the owner can require it.
+
+**AM-ADR-60 Linux keystores and the token cache** (amends AM-ADR-40). *Decision*: the `0600` key
+file in the S-5 format from P0 (atomic create, never replace, refusals on mode, owner, symlink and
+directory); access tokens in the kernel `@u` keyring with a timeout, through raw system calls, with
+a `0600` file under `$XDG_RUNTIME_DIR` where the keyring is blocked or full, and no cache without
+it; the Secret Service through a built-in D-Bus client in P1b only after a 10,000-call soak test,
+never calling `Unlock`, falling back to the file; TPM keys in the helper from P2 through
+`/dev/tpmrm0`. *Alternatives*: zbus or libdbus for the Secret Service (50 linked crates, or eight C
+libraries); `linux-keyutils` (2 crates for the same calls); the session or persistent keyring (per
+login, or nothing gained). *Consequences*: the light CLI grows by about 21 KB with no crate in P0
+and P1a; Linux desktops use the file keystore until the Secret Service client passes its soak test,
+which against a same-user agent protects as much.
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| FIDO2 placement | The `agent-memory-keys` helper, shared with TPM | Keeps the light CLI free of C libraries and HID code; one helper, one packaging and spawn path for both hardware-backed operations |
+| FIDO2 phase | P2 (from P3b) | The helper exists in P2 for TPM; real presence a phase earlier at no extra binary |
+| FIDO2 factor | User presence (a touch); a PIN not required | Presence is the property polkit cannot give; possession plus a touch is the factor; a PIN can be added later as an option |
+| Passkeys | Security keys only in v1 | Phone passkeys need the hybrid transport (Bluetooth and a relay), which the helper's library does not offer |
+| Empty password | Treated as no presence | It defeats the check with no input |
+| Status words | `admin_presence_bypassed`, `admin_presence_weak`, `admin_presence_unavailable` added to the closed warning list | `status` must flag the setups the spike found |
+| `AdminKeyKind` | `PRESENCE` renamed `FIDO2`, same number; `KeyProtection.FIDO2`, `KeyProof.authenticator_data` and `fido2_credential` fields added | Nothing has shipped; names say what the key is |
+
+### Fixtures
+
+Unchanged: no S10 expectation depends on the presence claim, and the validator passes. The
+fixtures README's list of harness-level cases still describes AC-10 as "admin operations through a
+pty without polkit presence"; its owner should reword it to the new AC-10 (this round did not edit
+the fixtures).
+
+### Open questions for the owner
+
+None. The owner may make FIDO2 mandatory for admin (`auth.admin_presence = "fido2"`, from P2); the
+default stays the polkit password check with FIDO2 recommended.
+
+### Document changes (round 8)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-access.md](agent-memory-access.md) | §1 credentials and admin rows; §6.1; §6.2 Linux rows with phases, the key-file format and refusals, the S-5 split; §6.4 the `@u` cache and its fallback, the FIDO2 proof note; §6.5 the polkit password check and its rules, FIDO2 strong presence, audit methods; §6.7; §6.8; §7; §8 threat model; §9; AC-10, AC-11, AC-13, new AC-16 and AC-17 |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | §3.2 presence warnings; §7 and §8.16 admin keys; IDL: warnings comment, `KeyProof.authenticator_data`, `Hello.admin_presence` comment, `KeyProtection.FIDO2`, `AdminKeyKind.FIDO2`, `fido2_credential` fields |
+| [agent-memory-protocol.md](agent-memory-protocol.md) | §7.6 rewritten as the polkit password check, with the FIDO2 path (Mermaid re-rendered) |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md) | Crate layout (`agent-memory-keys`), polkit action, closure test, port signatures, the S-5 row (Linux closed, macOS paused, the restated polkit rule, the upstream follow-up), P0, P1a, P1b, P2 (helper, TPM, FIDO2), P3b, acceptance A1a-7, A1b-6, A2-7, test plan, risks |
+| [agent-memory-architecture.md](agent-memory-architecture.md), [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md), [agent-memory-storage.md](agent-memory-storage.md), [agent-memory-evaluation.md](agent-memory-evaluation.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | Components, builds, security row, `unsafe` rule and `admin_presence` values; what the light CLI never contains, the admin token row, `init`; registry DDL (`fido2` kind, credential id, counter, presence methods); S10 wording; RC-57 to RC-59 |
 
 ## Round 7 (2026-12-02): fixture findings
 
@@ -665,7 +796,10 @@ session, enrollment is a device code approved by the admin (automatic for the sa
 local single-user server), admin credentials sit behind user presence, and hosts inject short-lived
 per-agent tokens or broker. *Context*: a same-OS-user agent that can run the CLI can use whatever
 the CLI uses; the design is honest about it (access §8). *Consequences*: agents move between
-machines by file and login; isolation is real only with a host sandbox.
+machines by file and login; isolation is real only with a host sandbox. *Round 8*: S-5 showed that
+polkit "user presence" on Linux is a password check that a same-user process knowing the password
+can answer through a pty; amended by AM-ADR-58 (the polkit password check), AM-ADR-59 (FIDO2
+strong presence, P2) and AM-ADR-60 (Linux keystores and the token cache).
 
 **AM-ADR-41 Embedded engine pending S-3** (amends AM-ADR-27). *Decision*: Turso is evaluated as the
 embedded default against SQLite; the port, the logical schema, the export format and the suites are
@@ -763,7 +897,9 @@ the operating system (macOS LocalAuthentication through `agent-memory-auth`, Lin
 `auth_self`, or a configured different-uid helper), run by the server; without one, they are recorded
 `principal_unverified`: delivered, labelled, never outranking verified principal rules, never
 satisfying identity gates, flagged in `explain`; `--agent` overrides are refused. *Consequences*:
-honest local semantics; real isolation needs host mode with a sandbox; spike S-5.
+honest local semantics; real isolation needs host mode with a sandbox; spike S-5. *Round 8*: S-5
+found that polkit `auth_self` is not pty-proof either: a same-user process that knows the password
+answers it (AM-ADR-58).
 
 **AM-ADR-32 Host mode sockets** (amends AM-ADR-15 and AM-ADR-30; *superseded in round 4 by AM-ADR-39*). *Decision*: host mode has no local
 mode; the host socket requires the host token and lives with it in a directory the host's sandbox

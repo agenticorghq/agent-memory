@@ -1,0 +1,16 @@
+$ su amowner -c 'polkit/probe.py register self'
+[attacker] register for self (#1): ACCEPTED
+
+$ su amowner -c 'polkit/probe.py register twice'
+[attacker] register for twice (#1): ACCEPTED
+[attacker] register for twice (#2): REFUSED: An authentication agent already exists for the given subject
+
+$ su amowner -c 'polkit/probe.py register session'
+[attacker] register for session (#1): REFUSED: Cannot determine session the caller is in
+
+$ su amowner -c 'polkit/probe.py register other-user 8445'
+[attacker] register for other-user (#1): REFUSED: User of caller and user of subject differs.
+
+$ su amowner -c 'polkit/probe.py register bus-name'
+[attacker] register for bus-name (#1): REFUSED: Only unix-process and unix-session subjects can be used for authentication agents.
+

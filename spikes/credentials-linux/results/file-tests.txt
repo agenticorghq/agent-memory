@@ -1,0 +1,15 @@
+create (umask 022): key file mode / dir modes                      600 / 700 700 700
+file size, magic                                                   180 B, AMKEY
+sign, verify with ring                                             signature valid
+create again at the same path (RENAME_NOREPLACE)                   exit=1 agent-memory: ks-create: a key already exists at this path 
+temporary files left behind                                        0
+load a 0640 key                                                    exit=1 agent-memory: ks-sign: unsafe permissions: mode 640, want 0600 
+create in an existing 0755 directory                               exit=1 agent-memory: ks-create: unsafe permissions: /home/user/agent-memory/spikes/credentials-linux/run/filetest/open has mode 755, want 0700 
+load through a symlink (O_NOFOLLOW)                                exit=1 agent-memory: ks-sign: io: Too many levels of symbolic links (os error 40) 
+corrupt: one bit flipped in the private key                        exit=1 agent-memory: ks-sign: corrupt key file: checksum mismatch 
+corrupt: one bit flipped in the checksum                           exit=1 agent-memory: ks-sign: corrupt key file: checksum mismatch 
+corrupt: truncated by 10 bytes                                     exit=1 agent-memory: ks-sign: corrupt key file: length mismatch 
+corrupt: unknown format version                                    exit=1 agent-memory: ks-sign: corrupt key file: unknown format version 
+corrupt: bad magic                                                 exit=1 agent-memory: ks-sign: corrupt key file: bad magic 
+corrupt: empty file                                                exit=1 agent-memory: ks-sign: corrupt key file: truncated 
+consistent file, public point not matching the scalar              exit=1 agent-memory: ks-sign: key rejected by ring: InconsistentComponents 

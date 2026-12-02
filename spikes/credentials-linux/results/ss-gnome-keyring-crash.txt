@@ -1,0 +1,25 @@
+# gnome-keyring-daemon 46.1 aborts when driven by the hand-written Secret Service client (lc-ss-raw)
+# Each case: a fresh dbus-run-session (no activation files), gnome-keyring-daemon --foreground
+# --unlock --components=secrets, one item stored, then N fresh-process "ss-sign" calls in a row.
+
+lc-ss-raw (no Session.Close), run 1: daemon died at call 94
+lc-ss-raw (no Session.Close), run 2: daemon died at call 77
+lc-ss-zbus:                       survived 1500 calls
+lc-ss-dbus:                       survived 1500 calls
+secret-tool lookup (libsecret):   survived 1500 calls
+lc-ss-raw with Session.Close:     daemon died at call 994
+
+Daemon stderr at the abort:
+(gnome-keyring-daemon:5733): GLib-CRITICAL **: g_variant_type_is_subtype_of: assertion 'g_variant_type_check (type)' failed
+(gnome-keyring-daemon:5733): GLib-CRITICAL **: g_variant_get_type_string: assertion 'value != NULL' failed
+(gnome-keyring-daemon:5733): GLib-ERROR **: g_variant_new: expected GVariant of type 'v' but received value has type '(null)'
+kernel: traps: gnome-keyring-d[5733] trap int3 ... in libglib-2.0.so.0.8000.0
+
+Kernel log, the whole day: five such aborts (pids 4884, 29095, 30667, 14915, 24981), the last two
+during scripts/bench.sh and the first scripts/bench-ss.sh run, which interleave lc-ss-raw with the
+other clients. After an abort the session bus D-Bus-activates a new daemon whose login keyring is
+locked, so every later call of every client fails "keystore locked".
+
+dbus-monitor of one ss-sign call: lc-ss-raw and lc-ss-zbus send the same method sequence (Hello,
+OpenSession, SearchItems, Item.GetSecret; lc-ss-raw now also Session.Close). The difference that
+triggers the abort is in message content or timing and was not found in the time available.

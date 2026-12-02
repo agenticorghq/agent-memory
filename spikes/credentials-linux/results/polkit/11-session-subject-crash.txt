@@ -1,0 +1,27 @@
+# polkitd 124 (Ubuntu 24.04, 124-2ubuntu1.24.04.4) inside systemd-nspawn with systemd 255 and logind.
+# CheckAuthorization with a unix-session subject aborts polkitd, interactive or not.
+
+$ su -l amowner -c 'loginctl show-session $XDG_SESSION_ID -p Type -p Class -p Seat -p Remote -p Active'
+Seat=
+Remote=no
+Type=unspecified
+Class=background
+Active=yes
+$ su -l amowner -c 'gdbus call --system -d org.freedesktop.PolicyKit1 -o /org/freedesktop/PolicyKit1/Authority \
+    -m org.freedesktop.PolicyKit1.Authority.CheckAuthorization \
+    "(\"unix-session\", {\"session-id\": <\"$XDG_SESSION_ID\">})" dev.agent-memory.admin "{}" 0 ""'      (and with flags 1)
+Error: GDBus.Error:org.freedesktop.DBus.Error.NoReply: Message recipient disconnected from message bus without replying
+journal: polkit.service: Main process exited, code=killed, status=6/ABRT
+
+# polkitd run in the foreground (G_MESSAGES_DEBUG=all /usr/lib/polkit-1/polkitd):
+** (polkitd:239): CRITICAL **: polkit_unix_process_get_pidfd: assertion 'POLKIT_IS_UNIX_PROCESS (process)' failed
+ERROR:../src/polkitbackend/polkitbackendsessionmonitor-systemd.c:391:polkit_backend_session_monitor_get_session_for_subject: assertion failed: (process != NULL)
+Bail out! ERROR:../src/polkitbackend/polkitbackendsessionmonitor-systemd.c:391:polkit_backend_session_monitor_get_session_for_subject: assertion failed: (process != NULL)
+
+# Cause (polkit 124 and master, src/polkitbackend/polkitbackendsessionmonitor-systemd.c,
+# polkit_backend_session_monitor_get_session_for_subject): for a subject that is neither a
+# unix-process nor a system-bus-name, the function sets "Cannot get session for subject of type %s"
+# but does not return; with HAVE_SD_PIDFD_GET_SESSION (systemd >= 253) it then calls
+# polkit_unix_process_get_pidfd (NULL) and g_assert (process != NULL). check_authorization_sync calls
+# it for the subject. Introduced with commit 7f0d7923 (2023-08-17, "polkitd: use PIDFDs if available
+# to track processes"); 124 (2024-01-17) is the latest tag; master's copy of the function is unchanged.

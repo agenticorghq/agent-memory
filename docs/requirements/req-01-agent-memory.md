@@ -1,6 +1,6 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 7).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 8).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
@@ -9,7 +9,9 @@
 > search at 1M memories. RC-51 and RC-52 (round 6) record the owner's HTTP/JSON API in place of
 > gRPC, and the wire-protocol rules folded into the IDL. RC-53 to RC-56 (round 7) record what the
 > first evaluation fixtures needed: typed read results, a bench-only settle control, entity kind
-> hints from P1a, and deterministic rule delivery.
+> hints from P1a, and deterministic rule delivery. RC-57 to RC-59 (round 8) record the Linux half
+> of spike S-5: an honest polkit password check, FIDO2 as the strong admin presence, and the Linux
+> keystores and token cache.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -156,7 +158,10 @@ read `[RC-28]`.
    own memory only) and `admin` (everything), from credentials, never from request text. Content
    trust: `admin` > `system` > `person` > `agent` > `external`; agents write at `agent` trust; only
    admin connections relay other trust, per message. Credentials are usable but not exportable,
-   scoped, short-lived, revocable and audited; admin credentials sit behind user presence. A
+   scoped, short-lived, revocable and audited; admin credentials sit behind a presence check whose
+   strength is stated honestly: on Linux by default the user's password through polkit, which stops
+   an agent that does not know it, and a FIDO2 touch as the strong option, which the owner can make
+   mandatory `[RC-57]` `[RC-58]`. A
    same-OS-user agent that can run the CLI can use whatever the CLI uses; real isolation between
    agents comes from a host sandbox with a broker or injected short-lived per-agent tokens. Only
    the admin writes, confirms or retracts rules. A writer supersedes or retracts only equal or lower
@@ -217,11 +222,13 @@ read `[RC-28]`.
   host or an operator; no socket activation, no shipped launchd or systemd units; the CLI never
   starts a server; offline writes are spooled durably and replayed once by the client with its own
   credential; offline reads fail fast with the fix.
-- **Access** `[RC-38]` `[RC-44]` `[RC-45]` `[RC-46]`: agent identity files and resolution (`init`,
+- **Access** `[RC-38]` `[RC-44]` `[RC-45]` `[RC-46]` `[RC-57]` `[RC-58]` `[RC-59]`: agent identity files and resolution (`init`,
   `whoami`, `login`, `logout`); per-machine device keys in the OS keystore, challenge-response,
   short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on
-  a local single-user server), admin credentials behind user presence where it exists without signed
-  builds, otherwise an explicit, audited opt-in; a threat model per deployment. Nothing requires a
+  a local single-user server), admin credentials behind a presence check where one exists without
+  signed builds (the polkit password check on Linux; a FIDO2 security key, the strong option),
+  otherwise an explicit, audited opt-in; Linux keys in a `0600` key file first, the Secret Service
+  and a TPM later; a threat model per deployment. Nothing requires a
   signed or notarized binary, entitlements or an Apple Developer ID.
 - **Agent verbs**: `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`,
   `relations`, `note`, `watch`, self-explanatory in `--help`, with token-cheap output and a short

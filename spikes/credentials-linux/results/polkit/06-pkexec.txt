@@ -1,0 +1,52 @@
+# pkexec under a pty (org.freedesktop.policykit.exec, auth_admin)
+$ su amowner -c 'polkit/probe.py pkexec wrong'
+[pty] ==== AUTHENTICATING FOR org.freedesktop.policykit.exec ====
+[pty] Authentication is needed to run `/usr/bin/id -u' as the super user
+[pty] Multiple identities can be used for authentication:
+[pty]  1.  ubuntu
+[pty]  2.  amowner
+[pty] Choose identity to authenticate as (1-2): 
+[pty] [attacker] chose identity 2 (amowner)
+[pty] 2
+[pty] Password: 
+[pty] [attacker] wrote the wrong password to the pty
+[pty] 
+[pty] polkit-agent-helper-1: pam_authenticate failed: Authentication failure
+[pty] ==== AUTHENTICATION FAILED ====
+[pty] 
+[attacker] pkexec exit status 127
+
+$ su amowner -c 'polkit/probe.py pkexec right'
+[pty] ==== AUTHENTICATING FOR org.freedesktop.policykit.exec ====
+[pty] Authentication is needed to run `/usr/bin/id -u' as the super user
+[pty] Multiple identities can be used for authentication:
+[pty]  1.  ubuntu
+[pty]  2.  amowner
+[pty] Choose identity to authenticate as (1-2): 
+[pty] [attacker] chose identity 2 (amowner)
+[pty] 2
+[pty] Password: 
+[pty] [attacker] wrote the right password to the pty
+[pty] 
+[pty] polkit-agent-helper-1: error response to PolicyKit daemon: GDBus.Error:org.freedesktop.PolicyKit1.Error.Failed: No session for cookie
+[pty]
+[attacker] pkexec exit status 127
+
+# pkexec with a pty-driven pkttyagent registered for its caller
+$ su amowner -c 'polkit/probe.py pkexec-agent right'
+[attacker] pkttyagent registered for this process; running pkexec --disable-internal-agent id -u (no tty)
+[pty] ==== AUTHENTICATING FOR org.freedesktop.policykit.exec ====
+[pty] Authentication is needed to run `/usr/bin/id -u' as the super user
+[pty] Multiple identities can be used for authentication:
+[pty]  1.  ubuntu
+[pty]  2.  amowner
+[pty] Choose identity to authenticate as (1-2): 
+[pty] [attacker] chose identity 2 (amowner)
+[pty] 2
+[pty] Password: 
+[pty] [attacker] wrote the right password to the pty
+[pty] 
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 
+[attacker] pkexec exit 0; output: '0'
+

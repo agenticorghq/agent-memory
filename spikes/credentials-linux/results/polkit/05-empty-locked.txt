@@ -1,0 +1,53 @@
+# empty password: passwd -d amowner (pam_unix nullok in common-auth)
+$ passwd -d amowner
+$ su amowner -c 'polkit/probe.py tty dev.agent-memory.admin empty'
+[attacker] uid 30033; admin client stand-in pid 8605 start-time 361455
+[attacker] pkttyagent (pid 8606) registered for process 8605 on a pty it drives
+[attacker] no prompt: the server's check ended without asking anyone
+[pty] ==== AUTHENTICATING FOR dev.agent-memory.admin ====
+[pty] agent-memory admin: $(operation)
+[pty] Authenticating as: amowner
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 
+[pty] 
+[server] pkcheck for the client (subject --process 8605,361455,30033): AUTHORIZED; ''
+[timing] prompt answered and checked in 0.57 s
+
+$ su amowner -c 'polkit/probe.py dbus dev.agent-memory.admin empty'
+[attacker] registered its own D-Bus authentication agent for process 8629
+[agent] BeginAuthentication action=dev.agent-memory.admin message='agent-memory admin: $(operation)' details={dbus.String('polkit.caller-pid'): dbus.String('8630'), dbus.String('polkit.subject-pid'): dbus.String('8629')} identities=[('unix-user', {'uid': 30033})]
+[helper] SUCCESS
+[server] pkcheck for the client: AUTHORIZED; ''
+
+# locked password: passwd -l amowner (typical for SSH-key-only cloud users)
+$ passwd -l amowner
+$ su amowner -c 'polkit/probe.py tty dev.agent-memory.admin right'
+[attacker] uid 30033; admin client stand-in pid 8659 start-time 361584
+[attacker] pkttyagent (pid 8660) registered for process 8659 on a pty it drives
+[pty] ==== AUTHENTICATING FOR dev.agent-memory.admin ====
+[pty] agent-memory admin: $(operation)
+[pty] Authenticating as: amowner
+[pty] Password:
+[attacker] wrote the right password to the pty
+[pty] 
+[pty] polkit-agent-helper-1: pam_authenticate failed: Authentication failure
+[pty] ==== AUTHENTICATION FAILED ====
+[pty] 
+[server] pkcheck for the client (subject --process 8659,361584,30033): NOT AUTHORIZED (exit 1); 'Not authorized.'
+[timing] prompt answered and checked in 2.45 s
+
+$ passwd -u amowner
+$ su amowner -c 'polkit/probe.py tty dev.agent-memory.admin right'
+[attacker] uid 30033; admin client stand-in pid 8690 start-time 361847
+[attacker] pkttyagent (pid 8691) registered for process 8690 on a pty it drives
+[pty] ==== AUTHENTICATING FOR dev.agent-memory.admin ====
+[pty] agent-memory admin: $(operation)
+[pty] Authenticating as: amowner
+[pty] Password:
+[attacker] wrote the right password to the pty
+[pty] 
+[pty] ==== AUTHENTICATION COMPLETE ====
+[pty] 
+[server] pkcheck for the client (subject --process 8690,361847,30033): AUTHORIZED; ''
+[timing] prompt answered and checked in 0.13 s
+

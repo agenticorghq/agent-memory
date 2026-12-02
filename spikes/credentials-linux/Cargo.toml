@@ -1,0 +1,38 @@
+# Spike S-5, Linux half (credentials, keystores, polkit admin presence). A standalone workspace:
+# not a member of any agent-memory workspace. See RESULTS.md.
+[workspace]
+resolver = "2"
+members = ["lc", "bench"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Exact pins (spike reproducibility). Cargo.lock is kept as well.
+[workspace.dependencies]
+# The S-1 light CLI (AMP frame over TLS 1.3, rustls + ring), used as the baseline every keystore is
+# added to, so that size and crate deltas are against the real 1.18 MB / 16-crate binary.
+amc = { path = "../cli-transport/amc", default-features = false, features = ["lexopt", "rustls"] }
+ring = { version = "=0.17.14", default-features = false }
+libc = "=0.2.191"
+linux-keyutils = { version = "=0.2.6", default-features = false }
+secret-service = { version = "=6.0.0", default-features = false }
+dbus-secret-service = { version = "=4.2.0", default-features = false }
+tss-esapi = { version = "=7.7.0", default-features = false }
+
+# Same profiles as S-1. The light CLI ships rel-z.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.rel-z]
+inherits = "release"
+opt-level = "z"
+
+[profile.bloat]
+inherits = "rel-z"
+strip = false

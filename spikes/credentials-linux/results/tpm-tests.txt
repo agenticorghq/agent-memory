@@ -1,0 +1,24 @@
+$ ks-tpm tpm-create run/tpm/key
+  public point 04a1b7bcca8f15897e376a51...; wrapped blob on disk: key.priv 126 B,key.pub 88 B
+$ ks-tpm tpm-sign run/tpm/key CHALLENGE
+  signature valid
+$ ks-tpm tpm-sign-cp run/tpm/key CHALLENGE
+  signature valid
+$ lc-tpm tpm-sign run/tpm/key CHALLENGE
+  signature valid
+  (tpm-sign: Load under the persistent primary 0x81000001; tpm-sign-cp: CreatePrimary from the SRK template first)
+$ ks-tpm tpm-export run/tpm/key   (TPM2_Duplicate of the loaded key)
+  duplicate refused: authorization handle is not correct for command
+$ tpm2_readpublic of the key: attributes
+  attributes:
+    value: fixedtpm|fixedparent|sensitivedataorigin|userwithauth|sign
+$ tpm2_duplicate -C null -c run/tpm/key.ctx -G null ...
+  WARNING:esys:src/tss2-esys/api/Esys_Duplicate.c:354:Esys_Duplicate_Finish() Received TPM Error 
+  ERROR:esys:src/tss2-esys/api/Esys_Duplicate.c:116:Esys_Duplicate() Esys Finish ErrorCode (0x00000124) 
+$ the same blob on another TPM (a second swtpm with fresh state, its own 0x81000001)
+WARNING:esys:src/tss2-esys/api/Esys_EvictControl.c:330:Esys_EvictControl_Finish() Received TPM Error 
+ERROR:esys:src/tss2-esys/api/Esys_EvictControl.c:114:Esys_EvictControl() Esys Finish ErrorCode (0x0000014c) 
+ERROR: Esys_EvictControl(0x14C) - tpm:error(2.0): NV Index or persistent object already defined
+ERROR: Unable to run tpm2_evictcontrol
+  ERROR:esys:src/tss2-esys/api/Esys_Load.c:112:Esys_Load() Esys Finish ErrorCode (0x000001df) 
+  agent-memory: tpm-sign: integrity check failed (associated with parameter number 1)

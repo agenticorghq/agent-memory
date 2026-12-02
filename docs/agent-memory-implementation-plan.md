@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. No production code exists yet.
@@ -30,7 +30,7 @@ agent-memory/
     agent-memory-embed/            # candle embedder: our ModernBERT port (f32), pread loader, tokenizer,
                                    # model manifest, verification, cache (not candle-transformers)
     agent-memory-extract/          # worker loop; extractor adapters; prompts
-    agent-memory-server/           # listeners (Unix socket, TLS), auth (tokens, key proofs, polkit presence),
+    agent-memory-server/           # listeners (Unix socket, TLS), auth (tokens, key proofs, the polkit password check),
                                    # enrollment, lifecycle, model download, hook adapters, setup, admin, MCP
     agent-memory-http/             # HTTP/JSON API edge (feature `http`, P3b): axum, generated routes, SSE,
                                    # browser sessions; the only tokio user
@@ -42,9 +42,11 @@ agent-memory/
   apps/
     agent-memory/                  # light CLI main.rs ≤ 50 lines
     agent-memoryd/                 # server main.rs ≤ 50 lines
+    agent-memory-keys/             # P2 helper: TPM keystore (tss-esapi) and FIDO2 admin presence (libfido2);
+                                   #   spawned only for admin commands and token renewals
     agent-memory-auth/             # later "signed builds" milestone only: Secure Enclave keys, Touch ID
     agent-memory-bench/            # evaluation harness
-  packaging/polkit/dev.agent-memory.policy   # Linux polkit action for admin presence (auth_self)
+  packaging/polkit/dev.agent-memory.policy   # Linux polkit action: no / no / auth_self, no _keep, no imply
   migrations/{sqlite,postgres}/{store,registry}/NNNN_name.sql
   models/MANIFEST.toml             # model manifests (files, sizes, hashes, mirrors) compiled into agent-memoryd
 ```
@@ -123,12 +125,16 @@ pub trait Workspace: Send + Sync {
 In `agent-memory-server` (access [§6](agent-memory-access.md#6-credentials)):
 
 ```rust
-/// Admin presence on the Unix socket (Linux polkit). Unsigned macOS has none (the explicit opt-in
-/// applies); Secure Enclave `userPresence` keys come with the signed-builds milestone.
+/// Admin presence on the Unix socket: the polkit password check (Linux; the peer's process by pidfd
+/// or pid + start time + uid, only in a local graphical logind session; a knowledge check, not proof
+/// of a human, S-5). Unsigned macOS has none (the explicit opt-in applies). FIDO2 assertions arrive
+/// as key proofs (`CredentialService`), not here; Secure Enclave keys come with signed builds.
 pub trait PresenceAuthenticator: Send + Sync {
     fn authorize_admin(&self, peer: &PeerCredentials, deadline: Instant) -> PresenceOutcome;
+    fn self_check(&self) -> Vec<PresenceWarning>;   // admin_presence_bypassed | _weak | _unavailable
 }
 pub enum PresenceOutcome { Authorized(PresenceMethod), Denied, Unavailable }
+pub enum PresenceMethod { PolkitPassword, Fido2, Service, Unprotected }
 
 /// Verifies P-256 key proofs (TLS exporter or nonce) and issues, checks and revokes tokens.
 pub trait CredentialService: Send + Sync {
@@ -146,15 +152,16 @@ pub trait ModelFetcher: Send + Sync {
 In `agent-memory-cli` (keystores implemented in `agent-memory-platform`):
 
 ```rust
-/// Non-exportable where the platform allows (TPM; Secure Enclave with signed builds later); `protection()` says which.
+/// Non-exportable where the platform allows (TPM through the agent-memory-keys helper from P2; Secure
+/// Enclave with signed builds later); `protection()` says which. Linux in P0-P1a: the 0600 key file.
 pub trait Keystore {
     fn protection(&self) -> KeyProtection;
     fn create(&self, label: &KeyLabel, user_presence: bool) -> Result<PublicKey, KeyError>;
     fn sign(&self, label: &KeyLabel, message: &[u8]) -> Result<Signature, KeyError>;
     fn delete(&self, label: &KeyLabel) -> Result<(), KeyError>;
 }
-/// Short-lived access tokens and TLS session tickets between CLI invocations (keychain item,
-/// kernel keyring, or a 0600 file in the runtime directory); never admin tokens.
+/// Short-lived access tokens between CLI invocations (login-Keychain item, the kernel `@u`
+/// keyring, or a 0600 file in the runtime directory); never admin tokens.
 pub trait TokenCache {
     fn get(&self, key: &CacheKey) -> Option<CachedToken>;
     fn put(&self, key: &CacheKey, token: &CachedToken);
@@ -188,7 +195,7 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
 
 | Where | Why |
 | --- | --- |
-| `agent-memory-platform` | libc calls: peer credentials, `O_NOFOLLOW` opens, `flock`, `RLIMIT_NOFILE`, thread priority, kernel keyring, `malloc_trim` after the model loads; Security.framework calls for login-Keychain generic-password items (no entitlements); TPM device access |
+| `agent-memory-platform` | libc calls: peer credentials (`SO_PEERCRED`, `SO_PEERPIDFD`), `O_NOFOLLOW` opens, `renameat2`, `flock`, `RLIMIT_NOFILE`, thread priority, kernel keyring (`add_key`, `keyctl`), `prctl(PR_SET_DUMPABLE)`, `malloc_trim` after the model loads; Security.framework calls for login-Keychain generic-password items (no entitlements). TPM device access and FIDO2 are in the `agent-memory-keys` helper, through `tss-esapi` and the libfido2 binding |
 | `apps/agent-memory-auth` (signed-builds milestone only) | Secure Enclave keys and LocalAuthentication through the Objective-C runtime |
 
 - No `regex` in our code. The dependency exception, inside `agent-memory-embed` only, names
@@ -212,8 +219,9 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
   (`lexopt`); no `candle-transformers`; additions need a written budget note.
 - Dependency-closure tests: no `org-*` crate anywhere; the light CLI has ≤ 25 linked crates and
   excludes SQLite and any other database, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`
-  (22 to 30 ms of jitter-entropy seeding per process, S-1) and OpenSSL; its TLS is `rustls` with
-  `ring`; Agentic
+  (22 to 30 ms of jitter-entropy seeding per process, S-1), OpenSSL, `zbus`, `dbus`/`libdbus-sys`,
+  `tss-esapi` and any FIDO2 or HID library (S-5: those go to the `agent-memory-keys` helper); its TLS
+  is `rustls` with `ring`; Agentic
   Org's adapter closure (via `agent-memory-proto` with default features) excludes the embedded
   database, `candle`, `tokio`.
 - Generated code committed; a test regenerates and diffs; the protobuf compatibility gate and the
@@ -235,7 +243,7 @@ its subset.
 | S-1 | **Closed** | Light CLI transport ([results](../spikes/cli-transport/RESULTS.md)) | AMP frame over the Unix socket and TCP + TLS 1.3 (`rustls` + `ring`) in one binary; not gRPC; no TLS resumption or 0-RTT now; budgets confirmed ([server and CLI §4.4](agent-memory-server-and-cli.md#44-light-cli-transport-decided-by-spike-s-1)) |
 | S-2 | **Closed** | Embedding runtime ([results](../spikes/embed-candle/RESULTS.md)) | `candle` f32 with our ModernBERT port, `pread` loader, 2 + 1 threads; latency and throughput re-budgeted by the owner; `ort` is the owner-selectable alternative ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)) |
 | S-3 | **Closed** | Embedded engine: Turso vs SQLite ([results](../spikes/turso/RESULTS.md)) | SQLite now, Turso later behind the port (the owner's preference, deferred); frequent-term lexical shape and core-resident binary codes ([storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3), [§10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
-| S-5 | P0 | Credentials and keystores with **unsigned** binaries (folds in the round-3 OS-authentication spike): login-Keychain generic-password items from an unsigned (ad-hoc-signed) CLI, their access list across upgrades and how often the person is prompted; the `0600` file fallback; TPM 2.0; Secret Service; kernel-keyring token cache; signing latency of each; polkit admin presence from the server. Secure Enclave, Keychain access groups and Touch ID are out of scope until signed builds | Every platform row of [access §6.2](agent-memory-access.md#62-device-keys) works unsigned or is moved to a later phase; signing latency ≤ 100 ms; polkit presence cannot be answered through a pty |
+| S-5 | **Linux half closed** ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Credentials and keystores with **unsigned** binaries (folds in the round-3 OS-authentication spike): login-Keychain generic-password items from an unsigned (ad-hoc-signed) CLI, their access list across upgrades and how often the person is prompted (macOS, paused); the `0600` file fallback; TPM 2.0; Secret Service; kernel-keyring token cache; signing latency of each; polkit admin presence from the server. Secure Enclave, Keychain access groups and Touch ID are out of scope until signed builds | Every Linux row of [access §6.2](agent-memory-access.md#62-device-keys) works unsigned or moves (met: file P0, keyring cache P1a, Secret Service P1b after a soak test, TPM P2 in a helper); signing latency ≤ 100 ms (met: p95 2.1 ms file, 10.2 ms TPM on swtpm); the polkit clause, restated as "**polkit presence cannot be answered without the user's password**" (met; "through a pty" failed: a same-user process that knows the password answers through its own agent). Follow-up: report the polkitd 124 crash on a `unix-session` subject upstream (S-5 results §3.5.5) |
 | S-PG | P4 (or when Postgres is pulled forward) | Postgres `schema_per_agent` at 100 / 1,000 / 5,000 agents (catalog, backend memory, `pg_dump`, create time, migrations) | Confirms or moves the 1,000-agent threshold ([storage §8.1](agent-memory-storage.md#81-layout-strategies)) |
 
 S-4 (socket activation) is dropped: launchd and socket activation are out of scope (owner decision,
@@ -250,11 +258,11 @@ roles and agent binding, content trust, redaction, sanitize, the memory fence, n
 manager and writer lanes over the memory backend); `store-memory`; `server` (Unix socket and TLS
 listener with the server's key, single-instance lock, peer uid, access tokens, automatic enrollment
 for single-user mode, `agent-memoryd init`); `cli` (agent identity files and resolution, `init`,
-`whoami`, the file keystore, frame client over the Unix socket and TLS, generated tables, `--help`,
+`whoami`, the `0600` file keystore in its S-5 format, frame client over the Unix socket and TLS, generated tables, `--help`,
 `help`, `primer`, offline spool and replay); operations `hello`, `schema`, `enroll start|poll`
-(automatic), `whoami`, `remember` (intake only), `get`, `forget` (refs), `agent create|list`; spikes
-S-5 (S-1, S-2 and S-3 are closed). Admin presence arrives in P1a; P0 tests use an unprotected
-admin key.
+(automatic), `whoami`, `remember` (intake only), `get`, `forget` (refs), `agent create|list`; the
+macOS half of S-5 when the owner resumes it (S-1, S-2, S-3 and the Linux half of S-5 are closed).
+Admin presence arrives in P1a; P0 tests use an unprotected admin key.
 
 | Acceptance | |
 | --- | --- |
@@ -262,7 +270,7 @@ admin key.
 | A0-2 | Redaction adversarial vectors (shared file) pass on gists, details and error messages |
 | A0-3 | `init` → `remember` → `get` → `forget` round trip on the memory backend over TLS and the Unix socket; tombstone present; two agents never see each other's memories; two identity files without a choice → `ambiguous_agent` |
 | A0-4 | Closure tests, unsafe allow-list, file-size ratchet, `cargo deny` green; light CLI size and per-call budgets measured |
-| A0-5 | Spike report S-5 recorded with decisions (S-1, S-2 and S-3 are closed, REVIEW round 5) |
+| A0-5 | Spike S-5: the Linux half is recorded (REVIEW round 8); the macOS half when the owner resumes it |
 
 ### P1a - Live memory, network access and credentials (5 weeks)
 
@@ -285,10 +293,13 @@ Scope:
   reference-vector and token-parity tests. **Check on Apple Silicon**: measure `candle` with and
   without the `accelerate` feature (untested by S-2) and set the macOS embedding budgets from it.
 - Access (network first): TLS everywhere the Unix socket does not reach; device-code enrollment and
-  approval; device keys in the macOS login Keychain, Secret Service and file keystores (S-5 outcome;
-  nothing needs a signed or notarized binary); token cache; challenge-response; admin presence
-  through polkit on Linux and the audited `admin_presence = "none"` opt-in elsewhere; admin service
-  keys; `token issue` for hosts; revocation; `auth_log`; `login`, `logout`.
+  approval; device keys in the macOS login Keychain and the `0600` file (every Linux machine in P1a;
+  nothing needs a signed or notarized binary); the token cache in the kernel `@u` keyring with the
+  `$XDG_RUNTIME_DIR` fallback (AC-16); challenge-response; admin presence through the **polkit
+  password check** on Linux with its hardening (process subject, local graphical sessions only, no
+  `_keep` or `imply`, no terminal prompts, a non-dumpable admin client, the `status` self-checks;
+  AC-10) and the audited `admin_presence = "none"` opt-in elsewhere; admin service keys;
+  `token issue` for hosts; revocation; `auth_log` with presence methods; `login`, `logout`.
 - Admin management API: `agent show|delete|export|upload|import|detach|attach`, `agent move`
   (client), `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
 - Reads: `recall` (lexical with oversampling, vector, spreading activation; factors T, C, S, B;
@@ -310,7 +321,7 @@ Scope:
 | A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end within [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) over the Unix socket and loopback TLS |
 | A1a-5 | Export → upload → import memory ↔ embedded identical; `agent move` between two servers keeps the agent id and the identity file works after the `server` update |
 | A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once |
-| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 (AC-11 with the login Keychain on an unsigned Mac build and the file fallback; its TPM part in P2); interfaces I-5, I-7 to I-10, I-15; `context` byte-identical for identical state; S4 and S10 P1a subsets (roles and credentials) |
+| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 and AC-16 (AC-11 with the `0600` key file and, on an unsigned Mac build, the login Keychain; its Secret Service part in P1b and its TPM part in P2); interfaces I-5, I-7 to I-10, I-15; `context` byte-identical for identical state; S4 and S10 P1a subsets (roles and credentials) |
 
 Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines, including from
 sandboxes over TLS.
@@ -326,7 +337,8 @@ servers); `feedback` and `reflect` (record mode) as use events; read side effect
 `identity_index`, `forget_log`); `rule apply` and `rule retract --key` with `rule_index`; `entity
 link`; `identity show|explain|changes|edit|revert` (admin edits as `admin` memories with lineage,
 the change feed, exact reverts; the self-model rendered); `about` relationship and appraisal
-sections; fleet bench.
+sections; fleet bench; the Secret Service keystore through the built-in D-Bus client, once it passes
+its soak test (10,000 fresh-process calls without a daemon abort, gnome-keyring and KWallet).
 
 | Acceptance | |
 | --- | --- |
@@ -335,6 +347,7 @@ sections; fleet bench.
 | A1b-3 | S7 P1b subset (capture, side effects under load); S10 P1b subset (hook capture trust) |
 | A1b-4 | Interfaces I-11, I-12, I-17; FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)): forgetting residue 0 with every memory kept; S9 P1b subset (admin edits, lineage, change feed, revert) |
 | A1b-5 | Fleet bench of 2,000 agents within budgets; engine capacity ≥ 2,000 acks/s for one agent with rate limits raised |
+| A1b-6 | AC-11 Secret Service part: the soak test passes against gnome-keyring and KWallet before the keystore ships; never prompts; falls back to the file |
 
 ### P2 - Consolidation, extraction and documents (4-5 weeks)
 
@@ -345,7 +358,10 @@ built-in worker with the `command` extractor (`http` behind a feature); episode 
 <document>`, `list --source`); reflection (`reflect` prompt mode; background `reflection/1`);
 replay; fuzzy entity resolution by trigram, `entity merge`, `review` (rule suggestions and merge
 candidates); trajectories and staging with `trajectory resolve`; utility model (factor U); epochs,
-quarantine and auto-restore; `rule confirm`; the TPM keystore; 1M scale: the resident code index
+quarantine and auto-restore; `rule confirm`; the `agent-memory-keys` helper with the TPM keystore
+and **FIDO2 admin presence** (local and remote over TLS; `admin_presence = "fido2"` to make it
+mandatory; AC-11 TPM part, AC-17), pulled forward from P3b because the helper is built here anyway;
+1M scale: the resident code index
 at 1M with the real-embedding recall gate (raising `search.code_candidates` if needed), cold entries
 for `--deep`, and the frequent-term lexical shape ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 
@@ -357,6 +373,7 @@ for `--deep`, and the frequent-term lexical shape ([storage §10.3](agent-memory
 | A2-4 | Entity resolution precision ≥ 0.95 on name variants; persons and agents never merged without a shared identity or the admin |
 | A2-5 | Budgets at 1M memories / 100k entities per agent, including `--deep` and frequent-only H16 (≤ 25 ms p95, or the owner re-budgets with S-3's 122 ms as the bound); binary-code path recall@50 ≥ 0.95 of exact cosine on real embeddings at 1M |
 | A2-6 | Utility worked example reproduced ([recall §11](agent-memory-recall.md#11-utility-model)), U continuous at the first rating; eviction reversible; epoch bumps leave rules, facts, preferences and core memories untouched; suspect lessons auto-restore on helpful use |
+| A2-7 | AC-11 TPM part and AC-17 (FIDO2 presence, local and over TLS) through the `agent-memory-keys` helper; the light CLI's closure still excludes TPM, FIDO2 and HID libraries; TPM signing latency measured on hardware TPMs |
 
 ### P3a - Agentic Org integration (3 weeks, Agentic Org repository)
 
@@ -369,7 +386,8 @@ rules, rate, probation, the weekly drift budget), lineage weights and triggers, 
 (no approval step exists); `subscribe` (frame streaming and Server-Sent Events); `agent-memory-http`
 (the HTTP/JSON API through ALPN on the TLS port: generated routes, the status mapping, SSE, the export
 download, the OpenAPI document, TypeScript types, bearer tokens, CORS, `ui login` and browser
-sessions); FIDO2 admin keys for remote administration from Linux; `admin search` fan-out; MCP bridge;
+sessions); `admin search` fan-out; MCP bridge (FIDO2 admin keys, including remote administration,
+arrive in P2);
 manifest indexer; `maintain consolidate|anchors|requeue`.
 
 | Acceptance | |
@@ -467,11 +485,11 @@ Proposed files (placement subject to the lead):
 | Unit | Per module; text utilities; appraisal math; activation; utility (worked example, continuity); lineage weights; trigram Jaccard; glob; token estimator; popcount scan and code-index maintenance; embedding reference vectors (min cosine ≥ 0.999 vs the S-2 fixture) and token-id parity with the Python tokenizer | CI |
 | Contract | I-1 to I-17; generated-code diff; compatibility gate; IDL self-consistency; help examples; AMP-JSON goldens | CI |
 | Server and CLI | SC-1 to SC-13 | CI (TLS and the Unix socket on macOS and Linux runners) |
-| Access | AC-1 to AC-14 ([access §10](agent-memory-access.md#10-acceptance-tests)) | CI with unsigned builds on macOS and Linux; the TPM keystore on a reference Linux machine |
+| Access | AC-1 to AC-17 ([access §10](agent-memory-access.md#10-acceptance-tests)) | CI with unsigned builds on macOS and Linux; a desktop VM (GNOME on Wayland with logind) for the graphical part of AC-10; Docker's default seccomp profile for AC-16; the TPM keystore and a FIDO2 authenticator on a reference Linux machine (P2) |
 | Conformance and plan | Storage suites per backend ([storage §15](agent-memory-storage.md#15-conformance-and-plan-suites)) | CI (Postgres job from P4) |
 | Quality suites | S1-S11 by phase subset ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)) | CI |
 | Forgetting | FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)), including the byte scan | CI |
-| Adversarial | Redaction vectors, injection transcripts, fence escapes, forged sources, pty-driven admin operations, replayed device proofs, forged and expired tokens, identity files with secrets, path validator, socket peers, spool files, oversized inputs, ambiguous refs and names | CI |
+| Adversarial | Redaction vectors, injection transcripts, fence escapes, forged sources, admin operations attempted without the user's password (a pty-driven polkit agent with a wrong password) or without a FIDO2 touch, pre-authorized polkit actions and empty passwords flagged, replayed device proofs, forged and expired tokens, identity files with secrets, path validator, socket peers, spool files, oversized inputs, ambiguous refs and names | CI |
 | Crash and recovery | Kill-9 loops, lease expiry, migration interruption, interrupted model download, interrupted forget job, spool replay | CI |
 | Performance | Per agent 10k/100k (1M from P2), fleet, concurrency, light CLI over the Unix socket and TLS (fresh processes, interleaved), model (2-thread query latency, tokens/s per background thread), pipeline, forgetting; Apple Silicon with `accelerate` | Nightly on the reference runner; phase exits |
 | Integration (Agentic Org) | AO-1 to AO-12 | Agentic Org CI |
@@ -484,9 +502,11 @@ Proposed files (placement subject to the lead):
 | Embedding throughput (≥ 1,000 tokens/s per thread) bounds ingestion | high | Saving never waits for the embedding; vectors deferred to `reembed` jobs above the nominal load; `embedding.background_threads`; 512-token truncation |
 | The model download is blocked (air-gapped machines, proxies, an unavailable mirror) | medium | Configurable mirrors verified by hash; `model install --from <file>`; hosts pre-seed the cache; degraded lexical + graph mode with progress and the fix in `status` |
 | Turso, the owner's preferred engine, stays immature for our needs (FTS, `WITHOUT ROWID`, vector index, durability fixes) | medium | SQLite now; Turso behind the port with explicit entry criteria (§4, later milestone); the S-3 harness reruns per release |
-| Keystores push the light CLI over its budget | low | S-1 left room (1.18 MB, 16 linked crates of 25); heavy keystore clients (TPM, Secret Service) in a helper (S-5) |
+| Keystores push the light CLI over its budget | low (S-5) | The file keystore and the keyring cache add 21 KB and no crate, the Secret Service client 24 KB and no crate; TPM and FIDO2, which need C libraries, are in the `agent-memory-keys` helper |
 | Unsigned macOS builds have no user presence and no non-exportable keys (owner decision, OQ-5) | certain (current scope) | Login-Keychain items with prompts for other binaries; the audited opt-in; a server under its own OS user; the threat model says it plainly; the signed-builds milestone when the owner schedules it |
-| User presence unavailable on headless Linux | medium | Admin operations refused with the fix; a dedicated server OS user; explicit `admin_presence = "none"` with warnings; FIDO2 keys from P3b |
+| User presence unavailable on headless Linux | medium | Admin operations refused with the fix; a dedicated server OS user; explicit `admin_presence = "none"` with warnings; FIDO2 keys from P2 (also remote over TLS) |
+| polkit presence is only a password check (S-5): a same-user agent that knows or learns the password, or an empty password, passes it | certain (polkit 124) | Named honestly in access §6.5 and §8; local graphical sessions only; the CLI never prompts in a terminal; `status` flags empty passwords and pre-authorized actions; FIDO2 as the recommended strong option, mandatory if the owner chooses; a server under its own OS user. Follow-up: report the `unix-session` subject crash upstream and revisit for Wayland once fixed |
+| The Secret Service client destabilises the keyring daemon | medium | P1b only after the soak test; the file keystore until then (it protects as much against a same-user agent) |
 | A same-OS-user agent uses another agent's credentials or reads the store files | high (standalone) | Documented plainly ([access §8](agent-memory-access.md#8-threat-model)); hardware-bound keys; audit; real isolation through a dedicated server user or a host sandbox |
 | Pseudonymisation misses a name variant | medium | Mention spans plus the residual pass over every text; FP-1 byte scan; the re-identification caveat stated |
 | Harness hook names or payloads change | high | Versioned adapters, setup verifies the harness version, unknown payloads rejected clearly |

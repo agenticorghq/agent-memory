@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -156,6 +156,9 @@ version and is documented here first):
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 pipeline jobs are pending for this agent |
 | `admin_unprotected` | Admin operations run without user presence (`status` only) |
+| `admin_presence_bypassed` | A polkit rule or `imply` grants the admin action without asking (`status` only; [access §6.5](agent-memory-access.md#65-admin-credentials)) |
+| `admin_presence_weak` | The owner's account has an empty password: the polkit check needs no input, so it counts as no presence (`status` only) |
+| `admin_presence_unavailable` | The owner's password is locked: the polkit check can never succeed (`status` only) |
 
 `meta.tokens` is the estimated size of the packed result rendered as text, also when `render` is
 `none` (budgets apply to typed results, §9).
@@ -329,7 +332,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | `enrollment list\|approve\|deny` | Device-code approvals | yes | admin | P1a |
 | `device list\|revoke` | Device credentials | yes | admin | P1a |
 | `token issue\|list\|revoke` | Short-lived agent tokens for hosts | yes | admin | P1a |
-| `admin key add\|list\|revoke` | Admin credentials (person and service keys) | yes | admin | P1a |
+| `admin key add\|list\|revoke` | Admin credentials (FIDO2 keys for person admins from P2; service keys) | yes | admin | P1a |
 | `tls rotate` | Rotate the server's TLS key | yes | admin | P1a |
 | `ui login` | One-time login code and URL for the browser UI ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)) | yes | admin | P3b |
 | `model list\|install\|use\|gc` | Embedding models: download, offline install, switch, clean up | yes | admin | P1a |
@@ -814,7 +817,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `enrollment list\|approve\|deny` | `user_code` | Device-code approvals ([access §6.3](agent-memory-access.md#63-enrollment)) |
 | `device list\|revoke` | `agent_id?`; `device_id` | Device credentials; revoking one revokes its tokens |
 | `token issue\|list\|revoke` | `agent_id`, `ttl_s` (≤ 86,400), `session?`, `label` | Short-lived agent tokens for a host to inject ([access §6.6](agent-memory-access.md#66-tokens-for-sandboxed-agents)) |
-| `admin key add\|list\|revoke` | `kind`, `name`, `public_key` | Admin credentials: person keys and service keys |
+| `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: FIDO2 keys for person admins (P2; the authenticator's credential id with them) and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)) |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
 | `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve |
@@ -1274,7 +1277,8 @@ message ResponseMeta {
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
                                         //   vector_index_loading | vector_as_of | stemming | fuzzy
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | pipeline_backlog | admin_unprotected
+                                        //   fuzzy_match | lexical_window | pipeline_backlog | admin_unprotected |
+                                        //   admin_presence_bypassed | admin_presence_weak | admin_presence_unavailable
   repeated string deprecations = 11;
   uint32 pending = 12; uint32 elapsed_ms = 13;
 }
@@ -1816,14 +1820,17 @@ import "agentmemory/v1/host.proto";
 // prefixed with its length (u16 big-endian), `at` as u64 big-endian Unix milliseconds, in the order
 // label "agent-memory-auth/1", server_id, binding, agent_id ("" for an admin key), credential_id, at.
 // binding: the TLS exporter value on TLS; HelloOk.challenge on the Unix socket (sent in an Auth frame).
+// FIDO2 admin keys (access §6.5): authenticator_data is the authenticator's (rpIdHash of "agent-memory:<server id>",
+// flags with user presence, signature counter); the signature covers authenticator_data ‖ SHA-256(canonical bytes).
 message KeyProof { string credential_id = 1; optional string agent_id = 2; google.protobuf.Timestamp at = 3;
-                   bytes signature = 4; }   // ECDSA P-256 / SHA-256, fixed 64 bytes r ‖ s (not DER)
+                   bytes signature = 4;     // ECDSA P-256 / SHA-256, fixed 64 bytes r ‖ s (not DER)
+                   optional bytes authenticator_data = 5; }
 message Hello {
   HelloInput input = 1;
   oneof auth {
     string access_token = 2;            // amt_…: the normal case
     KeyProof key = 3;                   // device key or admin key: returns a Grant
-    bool admin_presence = 4;            // Unix socket only: ask for a polkit-authorized admin token (Linux)
+    bool admin_presence = 4;            // Unix socket only: ask for an admin token through the polkit password check (Linux)
   }                                     // none: only hello, schema, enroll start, enroll poll
   reserved 5;                           // was host_token (round 3)
 }
@@ -1870,9 +1877,12 @@ import "google/protobuf/timestamp.proto";
 import "agentmemory/v1/common.proto";
 
 // SECURE_ENCLAVE: reserved for the signed-builds milestone (access §6.8); unsigned macOS uses KEYCHAIN
+// FIDO2: an admin key on a FIDO2 security key, used through the agent-memory-keys helper (P2)
 enum KeyProtection { KEY_PROTECTION_UNSPECIFIED = 0; KEY_PROTECTION_SECURE_ENCLAVE = 1; KEY_PROTECTION_TPM = 2;
-                     KEY_PROTECTION_KEYCHAIN = 3; KEY_PROTECTION_SECRET_SERVICE = 4; KEY_PROTECTION_FILE = 5; }
-enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_PRESENCE = 1; ADMIN_KEY_KIND_POLKIT = 2;
+                     KEY_PROTECTION_KEYCHAIN = 3; KEY_PROTECTION_SECRET_SERVICE = 4; KEY_PROTECTION_FILE = 5;
+                     KEY_PROTECTION_FIDO2 = 6; }
+// FIDO2 (round 8: was PRESENCE): a person admin's FIDO2 key; POLKIT: the polkit password check, no key
+enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_FIDO2 = 1; ADMIN_KEY_KIND_POLKIT = 2;
                     ADMIN_KEY_KIND_SERVICE = 3; ADMIN_KEY_KIND_UNPROTECTED = 4; }
 
 // the agent identity file (access §3)
@@ -1884,7 +1894,8 @@ message AgentIdentity { string schema = 1; string handle = 2; string agent_id = 
 message EnrollCreate { string handle = 1; string display_name = 2; }
 // target admin_key: an additional admin key; approved only by an existing admin, never automatically
 message EnrollStartInput { oneof target { string agent_id = 1; EnrollCreate create = 2; bool admin_key = 7; } string device_name = 3;
-                           string platform = 4; bytes public_key = 5; KeyProtection protection = 6; }   // public_key: P-256, SubjectPublicKeyInfo DER
+                           string platform = 4; bytes public_key = 5; KeyProtection protection = 6;
+                           optional bytes fido2_credential = 8; }   // public_key: P-256, SubjectPublicKeyInfo DER; fido2_credential: with protection FIDO2
 message EnrollStartOutput { string enrollment_id = 1; string user_code = 2; uint32 expires_in_s = 3; uint32 interval_s = 4;
                             bytes nonce = 5; bool approved = 6; string approve_hint = 7; }   // approved: automatic (single-user)
 message EnrollPollInput { string enrollment_id = 1; bytes signature = 2; }   // 64-byte r ‖ s over the canonical bytes of ("agent-memory-enroll/1", enrollment_id, nonce), access §6.4
@@ -1922,7 +1933,7 @@ message TokenListOutput { repeated TokenInfo tokens = 1; }
 message TokenRevokeInput { string token_id = 1; }
 message TokenRevokeOutput { TokenInfo token = 1; }
 message AdminKeyInfo { string credential_id = 1; AdminKeyKind kind = 2; string name = 3; google.protobuf.Timestamp created_at = 4; string state = 5; }
-message AdminKeyAddInput { AdminKeyKind kind = 1; string name = 2; bytes public_key = 3; }
+message AdminKeyAddInput { AdminKeyKind kind = 1; string name = 2; bytes public_key = 3; optional bytes fido2_credential = 4; }   // kind FIDO2: the credential id
 message AdminKeyAddOutput { AdminKeyInfo key = 1; }
 message AdminKeyListInput {}
 message AdminKeyListOutput { repeated AdminKeyInfo keys = 1; }

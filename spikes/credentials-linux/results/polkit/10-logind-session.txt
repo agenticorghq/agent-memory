@@ -1,0 +1,18 @@
+[setup] logind session of this process: Id=c4 Seat= Remote=no Type=unspecified Class=background Active=yes State=active
+[person] registered an agent for unix-session c4: ACCEPTED
+[attacker] registered an agent for unix-session c4: REFUSED: An authentication agent already exists for the given subject
+[setup] admin client stand-in pid 289, in session c4
+
+== 1. server checks the client PROCESS subject; only the person's session agent is registered
+[server] CheckAuthorization client PROCESS subject: ('unix-process', {'pid': <uint32 289>, 'start-time': <uint64 317611>, 'uid': <int32 30033>})
+[server] client PROCESS subject -> ((true, false, @a{ss} {}),)
+[person's session agent] BeginAuthentication for dev.agent-memory.admin (subject pid 289): the person approves
+[person's session agent] helper: SUCCESS
+
+== 2. the attacker registers pkttyagent --process <client> on a pty it drives, then the server checks again
+[attacker, process scope for the client] pkttyagent --process 289,317611: registered (pid 299)
+[server] CheckAuthorization client PROCESS subject: ('unix-process', {'pid': <uint32 289>, 'start-time': <uint64 317611>, 'uid': <int32 30033>})
+[attacker pty (process agent)] prompt: ==== AUTHENTICATING FOR dev.agent-memory.admin ==== / agent-memory admin: $(operation) / Authenticating as: amowner / Password:
+[attacker pty (process agent)] typed the password: ==== AUTHENTICATION COMPLETE ==== / 
+[server] client PROCESS subject -> ((true, false, @a{ss} {}),)
+[person's session agent] was NOT called: the attacker's process-scoped agent took the prompt

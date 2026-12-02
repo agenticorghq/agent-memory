@@ -495,10 +495,14 @@ sequenceDiagram
 On a single-user machine, a request on the Unix socket from the server's own OS user is approved
 at once (`approved = true` in the first `Result`), and audited as automatic.
 
-### 7.6 Admin presence on Linux (polkit)
+### 7.6 Admin presence on Linux: the polkit password check
 
-Spike S-5 (running now) checks whether a same-user process driving a pty can answer this prompt.
-Its result may change this flow.
+Spike S-5 showed what this check proves: someone who knows the user's password approved the
+request. A same-user process that knows the password can register its own authentication agent
+for the admin client and answer the prompt (a pty is incidental), and an empty password needs no
+input at all. So it is a password check, not proof of a human
+([access §6.5](agent-memory-access.md#65-admin-credentials)). The server runs it only for a client
+in a local graphical session, and the CLI never prompts in its terminal.
 
 ```mermaid
 sequenceDiagram
@@ -506,16 +510,22 @@ sequenceDiagram
   participant C as agent-memory (admin command)
   participant S as agent-memoryd
   participant P as polkit
-  participant U as Person (polkit agent dialog)
+  participant U as Person (the desktop's polkit dialog)
   C->>S: Unix socket: Hello{admin_presence} + Call{id 1, admin op}
-  S->>P: CheckAuthorization(dev.agent-memory.admin, subject = peer pid, allow interaction)
-  P->>U: authentication dialog
-  U-->>P: password
+  Note over S: peer in a local graphical logind session?<br/>no: refuse (FIDO2, own OS user or opt-in)
+  S->>P: CheckAuthorization(dev.agent-memory.admin, subject = client process by pidfd, allow interaction)
+  P->>U: authentication dialog (never a terminal prompt from the CLI)
+  U-->>P: the user's login password
   P-->>S: authorized
-  S->>C: HelloOk{grant: admin token, 5 min, memory only}
+  S->>C: HelloOk{grant: admin token, 5 min, in non-dumpable memory}
   S->>C: Result{id 1}
-  Note over S: audit: admin op, presence = polkit
+  Note over S: audit: admin op, presence = polkit-password
 ```
+
+With a FIDO2 security key (P2, the strong option) there is no polkit step: the admin client's
+`agent-memory-keys` helper gets an assertion from the key after a touch and sends it as the
+`Hello`'s `KeyProof` (authenticator data plus signature, §7.3 and §7.4), and the audit records
+`fido2`.
 
 ### 7.7 Several calls on one connection (hosts)
 

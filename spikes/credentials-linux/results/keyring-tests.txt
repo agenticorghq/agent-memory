@@ -1,0 +1,66 @@
+## 1. Which keyring: put in one process, get from a new login session (su -l: pam_keyinit gives it a new session keyring)
+  [amowner] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-put am:srv1:agt-u 600 u
+    688372820
+  [amowner, su -l: new login session, pam_keyinit] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-u u
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+  [amowner] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-put am:srv1:agt-us 600 us
+    234678858
+  [amowner, su -l: new login session, pam_keyinit] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-us us
+    agent-memory: kr-get: Permission denied (os error 13)
+  [amowner] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-put am:srv1:agt-s 600 s
+    900685318
+  [amowner, su -l: new login session, pam_keyinit] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-s s
+    agent-memory: kr-get: Required key not available (os error 126)
+  [amowner] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-put am:srv1:agt-persistent 600 persistent
+    293669728
+  [amowner, su -l: new login session, pam_keyinit] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-persistent persistent
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+## 2. Another process of the same user reads the token (keyctl from any shell of that user)
+  [amowner] $ keyctl show @u; keyctl print $(keyctl search @u user am:srv1:agt-u)
+    Keyring
+     524283504 --alswrv  30033 65534  keyring: _uid.30033
+     688372820 --alswrv  30033 30033   \_ user: am:srv1:agt-u
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+## 2b. Another user cannot
+  [amother] $ keyctl print 688372820
+    keyctl_read_alloc: Permission denied
+  [amother] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-u u
+    agent-memory: kr-get: Required key not available (os error 126)
+## 3. Timeout: TTL 2 s, read at once, then after 3 s
+  [amowner] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-put am:srv1:short 2 u; /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:short u; sleep 3; /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:short u; echo exit=$?
+    599129958
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+    agent-memory: kr-get: Key has expired (os error 127)
+    exit=3
+## 4. Lifetime: every amowner process gone, then a new login
+  amowner processes left: 0
+  [amowner, su -l: new login session, pam_keyinit] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-u u; echo exit=$?
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+    exit=0
+  [amowner, su -l: new login session, pam_keyinit] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-persistent persistent; echo exit=$?
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+    exit=0
+  (a reboot clears every keyring: they are never written to disk)
+## 5. User namespace (unshare -U -r, as an unprivileged sandbox would): a different user keyring?
+  [amowner] $ unshare -U -r /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:srv1:agt-u u; echo exit=$?
+    agent-memory: kr-get: Required key not available (os error 126)
+    exit=3
+  [amowner] $ unshare -U -r sh -c '/home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-put am:ns:tok 60 u && /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:ns:tok u'; /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:ns:tok u; echo exit_outside=$?
+    902186063
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+    agent-memory: kr-get: Required key not available (os error 126)
+    exit_outside=3
+## 6. Docker, default seccomp profile (image built from local files, runs as root in the container)
+  [host root] put am:host:root-token in @u
+  $ docker run --rm amtest:local /bin/lc-keyring kr-get am:host:root-token u
+    agent-memory: kr-get: Operation not permitted (os error 1)
+    exit=3
+  $ docker run --rm amtest:local /bin/lc-keyring kr-put am:c:tok 60 u
+    agent-memory: kr-put: Operation not permitted (os error 1)
+    exit=1
+  $ docker run --rm --security-opt seccomp=unconfined amtest:local /bin/lc-keyring kr-get am:host:root-token u
+    agent-memory: kr-get: Permission denied (os error 13)
+  $ docker run --rm --user 30033 --security-opt seccomp=unconfined amtest:local /bin/lc-keyring kr-put am:from:container 600 u
+    agent-memory: kr-put: Permission denied (os error 13)
+  [amowner] $ /home/user/agent-memory/spikes/credentials-linux/target/spike/bin/lc-keyring kr-get am:from:container u
+    amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
