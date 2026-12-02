@@ -1,0 +1,8 @@
+# strace -f -c -e trace=fsync,fdatasync,sync_file_range -p <backend> during one agent creation
+# (BEGIN; CREATE SCHEMA; SET LOCAL search_path; sql/pg_schema_per_agent.sql; COMMIT), Postgres 16.15, fsync = on
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 98.22    0.005176          45       115           fsync
+  1.78    0.000094          47         2           fdatasync
+------ ----------- ----------- --------- --------- ----------------
+100.00    0.005270          45       117           total

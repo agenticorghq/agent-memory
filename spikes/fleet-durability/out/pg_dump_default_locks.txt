@@ -1,0 +1,4 @@
+s100 ok (max_locks_per_transaction = 64, max_connections = 40)
+s1000 FAILED (max_locks_per_transaction = 64, max_connections = 40): pg_dump: error: query failed: ERROR:  out of shared memory HINT:  You might need to increase max_locks_per_transaction. 
+s5000 FAILED (max_locks_per_transaction = 64, max_connections = 40): pg_dump: error: query failed: ERROR:  out of shared memory HINT:  You might need to increase max_locks_per_transaction. 
+sh5000 ok (max_locks_per_transaction = 64, max_connections = 40)

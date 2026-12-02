@@ -1,0 +1,6 @@
+# Build output, generated stores, LazyFS sources/builds, Postgres data: never tracked.
+/target/
+/data/
+*.db
+*.db-wal
+*.db-shm

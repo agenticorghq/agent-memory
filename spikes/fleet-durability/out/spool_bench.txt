@@ -1,0 +1,2 @@
+spooled write (tmp write + fsync + rename + fsync new/), real disk, load 1.46: p50 1.320 ms, p95 4.505 ms, p99 7.236 ms, max 12.363 ms (n=2000)
+{"load1":1.46,"spool_write":{"max_ms":12.363351,"mean_ms":1.7491559110000001,"n":2000,"p50_ms":1.3196510000000001,"p95_ms":4.50483,"p99_ms":7.236375}}

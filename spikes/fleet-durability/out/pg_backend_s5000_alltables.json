@@ -1,0 +1,96 @@
+{
+  "db": "s5000",
+  "mode": "all",
+  "points": [
+    {
+      "mem": {
+        "backend_rss_anon_kib": 3632,
+        "backend_rss_kib": 138576,
+        "cache_memory_context_kib": 1024,
+        "contexts_total_kib": 1952,
+        "index_info_contexts": 90,
+        "index_info_kib": 158,
+        "plan_contexts": 2
+      },
+      "touched": 0
+    },
+    {
+      "elapsed_s": 0.404127049,
+      "mem": {
+        "backend_rss_anon_kib": 12744,
+        "backend_rss_kib": 192084,
+        "cache_memory_context_kib": 8240,
+        "contexts_total_kib": 11381,
+        "index_info_contexts": 1002,
+        "index_info_kib": 1696,
+        "plan_contexts": 2
+      },
+      "touched": 10
+    },
+    {
+      "elapsed_s": 3.460225979,
+      "mem": {
+        "backend_rss_anon_kib": 91656,
+        "backend_rss_kib": 422804,
+        "cache_memory_context_kib": 66368,
+        "contexts_total_kib": 87113,
+        "index_info_contexts": 9192,
+        "index_info_kib": 15500,
+        "plan_contexts": 2
+      },
+      "touched": 100
+    },
+    {
+      "elapsed_s": 8.951806129,
+      "mem": {
+        "backend_rss_anon_kib": 209912,
+        "backend_rss_kib": 682812,
+        "cache_memory_context_kib": 157696,
+        "contexts_total_kib": 210765,
+        "index_info_contexts": 22841,
+        "index_info_kib": 38504,
+        "plan_contexts": 2
+      },
+      "touched": 250
+    },
+    {
+      "elapsed_s": 17.586948597,
+      "mem": {
+        "backend_rss_anon_kib": 408728,
+        "backend_rss_kib": 1021264,
+        "cache_memory_context_kib": 307200,
+        "contexts_total_kib": 411637,
+        "index_info_contexts": 45591,
+        "index_info_kib": 76848,
+        "plan_contexts": 2
+      },
+      "touched": 500
+    },
+    {
+      "elapsed_s": 34.10076504,
+      "mem": {
+        "backend_rss_anon_kib": 806416,
+        "backend_rss_kib": 1453620,
+        "cache_memory_context_kib": 598016,
+        "contexts_total_kib": 797036,
+        "index_info_contexts": 91091,
+        "index_info_kib": 153536,
+        "plan_contexts": 2
+      },
+      "touched": 1000
+    },
+    {
+      "elapsed_s": 68.455744912,
+      "mem": {
+        "backend_rss_anon_kib": 1604776,
+        "backend_rss_kib": 2271612,
+        "cache_memory_context_kib": 1187856,
+        "contexts_total_kib": 1576012,
+        "index_info_contexts": 182091,
+        "index_info_kib": 306911,
+        "plan_contexts": 2
+      },
+      "touched": 2000
+    }
+  ]
+}

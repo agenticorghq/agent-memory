@@ -1,0 +1,4 @@
+s100 557 MiB 21206 files
+s1000 2185 MiB 202999 files
+s5000 9459 MiB 1010869 files
+sh5000 424 MiB 523 files

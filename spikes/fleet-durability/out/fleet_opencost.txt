@@ -1,0 +1,11 @@
+cold: load 1.45, resident before open 0 %
+  open + pragmas + schema check: p50 7.564 ms, p95 20.616 ms, p99 33.688 ms, max 42.448 ms (n=200)
+  + reader open + first recall:  p50 13.204 ms, p95 45.199 ms, p99 75.634 ms, max 83.309 ms (n=200)
+  total first request:           p50 21.018 ms, p95 75.676 ms, p99 105.630 ms, max 117.324 ms (n=200)
+  close (checkpoint TRUNCATE):   p50 0.511 ms, p95 0.799 ms, p99 1.142 ms, max 1.481 ms (n=200)
+warm: load 1.44, resident before open 100 %
+  open + pragmas + schema check: p50 1.335 ms, p95 1.741 ms, p99 2.421 ms, max 3.386 ms (n=200)
+  + reader open + first recall:  p50 1.883 ms, p95 2.443 ms, p99 3.680 ms, max 3.925 ms (n=200)
+  total first request:           p50 3.224 ms, p95 4.152 ms, p99 5.210 ms, max 7.311 ms (n=200)
+  close (checkpoint TRUNCATE):   p50 0.293 ms, p95 0.382 ms, p99 0.589 ms, max 1.390 ms (n=200)
+{"cold":{"close":{"max_ms":1.480567,"mean_ms":0.5437416800000001,"n":200,"p50_ms":0.510616,"p95_ms":0.798705,"p99_ms":1.142485},"load1":1.45,"open_schema_check":{"max_ms":42.448383,"mean_ms":9.280210159999994,"n":200,"p50_ms":7.564138,"p95_ms":20.615504,"p99_ms":33.688031},"reader_and_first_recall":{"max_ms":83.308722,"mean_ms":17.584911,"n":200,"p50_ms":13.203858,"p95_ms":45.199095,"p99_ms":75.63418800000001},"resident_fraction":0.0,"total":{"max_ms":117.324014,"mean_ms":26.86512116,"n":200,"p50_ms":21.01835,"p95_ms":75.676424,"p99_ms":105.63024899999999}},"warm":{"close":{"max_ms":1.390096,"mean_ms":0.308266395,"n":200,"p50_ms":0.29256099999999996,"p95_ms":0.381838,"p99_ms":0.589328},"load1":1.44,"open_schema_check":{"max_ms":3.385918,"mean_ms":1.405642515000001,"n":200,"p50_ms":1.335248,"p95_ms":1.7405240000000002,"p99_ms":2.4206190000000003},"reader_and_first_recall":{"max_ms":3.925064,"mean_ms":1.9363003049999992,"n":200,"p50_ms":1.8830660000000001,"p95_ms":2.442828,"p99_ms":3.680364},"resident_fraction":1.0,"total":{"max_ms":7.310982,"mean_ms":3.341942820000001,"n":200,"p50_ms":3.2240860000000002,"p95_ms":4.152437999999999,"p99_ms":5.210076999999999}}}

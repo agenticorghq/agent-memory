@@ -1,0 +1,109 @@
+{
+  "db": "s5000",
+  "mode": "hot",
+  "points": [
+    {
+      "mem": {
+        "backend_rss_anon_kib": 3768,
+        "backend_rss_kib": 52296,
+        "cache_memory_context_kib": 1024,
+        "contexts_total_kib": 1952,
+        "index_info_contexts": 90,
+        "index_info_kib": 158,
+        "plan_contexts": 2
+      },
+      "touched": 0
+    },
+    {
+      "elapsed_s": 0.05202836,
+      "mem": {
+        "backend_rss_anon_kib": 7664,
+        "backend_rss_kib": 89800,
+        "cache_memory_context_kib": 4096,
+        "contexts_total_kib": 5989,
+        "index_info_contexts": 382,
+        "index_info_kib": 780,
+        "plan_contexts": 2
+      },
+      "touched": 10
+    },
+    {
+      "elapsed_s": 0.527451988,
+      "mem": {
+        "backend_rss_anon_kib": 36408,
+        "backend_rss_kib": 435648,
+        "cache_memory_context_kib": 24704,
+        "contexts_total_kib": 33867,
+        "index_info_contexts": 2991,
+        "index_info_kib": 6238,
+        "plan_contexts": 2
+      },
+      "touched": 100
+    },
+    {
+      "elapsed_s": 1.9854490280000001,
+      "mem": {
+        "backend_rss_anon_kib": 79652,
+        "backend_rss_kib": 566852,
+        "cache_memory_context_kib": 57792,
+        "contexts_total_kib": 79035,
+        "index_info_contexts": 7336,
+        "index_info_kib": 15134,
+        "plan_contexts": 2
+      },
+      "touched": 250
+    },
+    {
+      "elapsed_s": 4.803784213,
+      "mem": {
+        "backend_rss_anon_kib": 151060,
+        "backend_rss_kib": 724228,
+        "cache_memory_context_kib": 115616,
+        "contexts_total_kib": 155801,
+        "index_info_contexts": 14575,
+        "index_info_kib": 29956,
+        "plan_contexts": 2
+      },
+      "touched": 500
+    },
+    {
+      "elapsed_s": 10.305052359,
+      "mem": {
+        "backend_rss_anon_kib": 294772,
+        "backend_rss_kib": 945140,
+        "cache_memory_context_kib": 214848,
+        "contexts_total_kib": 292914,
+        "index_info_contexts": 29060,
+        "index_info_kib": 59614,
+        "plan_contexts": 2
+      },
+      "touched": 1000
+    },
+    {
+      "elapsed_s": 19.69824937,
+      "mem": {
+        "backend_rss_anon_kib": 585556,
+        "backend_rss_kib": 1288112,
+        "cache_memory_context_kib": 429712,
+        "contexts_total_kib": 581570,
+        "index_info_contexts": 58060,
+        "index_info_kib": 118989,
+        "plan_contexts": 2
+      },
+      "touched": 2000
+    },
+    {
+      "elapsed_s": 49.413344171,
+      "mem": {
+        "backend_rss_anon_kib": 1466740,
+        "backend_rss_kib": 2195728,
+        "cache_memory_context_kib": 1079616,
+        "contexts_total_kib": 1440543,
+        "index_info_contexts": 145060,
+        "index_info_kib": 297114,
+        "plan_contexts": 2
+      },
+      "touched": 5000
+    }
+  ]
+}

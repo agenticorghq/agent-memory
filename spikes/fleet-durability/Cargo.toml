@@ -1,0 +1,18 @@
+[package]
+name = "fleet-durability-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Engineering spike S-7: power loss (LazyFS), fleet of 2,000 SQLite agent stores, write concurrency, Postgres layouts (S-PG)"
+
+# Standalone: not a member of any workspace.
+[workspace]
+
+[dependencies]
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+serde_json = "=1.0.154"
+libc = "=0.2.191"
+postgres = "=0.19.12"
+
+[profile.release]
+debug = 1

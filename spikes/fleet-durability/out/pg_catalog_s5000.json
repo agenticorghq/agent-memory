@@ -1,0 +1,22 @@
+{
+  "agent_schemas": 5000,
+  "catalog_bytes": 3592658944,
+  "database_bytes": 9881205783,
+  "db": "s5000",
+  "pg_attribute_bytes": 1212416000,
+  "pg_attribute_rows": 5793143,
+  "pg_class_by_kind": [
+    "S=90001",
+    "i=605168",
+    "r=165069",
+    "t=150041",
+    "v=141"
+  ],
+  "pg_class_bytes": 326180864,
+  "pg_class_rows": 1010420,
+  "pg_constraint_rows": 825115,
+  "pg_depend_bytes": 683991040,
+  "pg_depend_rows": 4827903,
+  "pg_index_rows": 605168,
+  "pg_type_rows": 330619
+}
