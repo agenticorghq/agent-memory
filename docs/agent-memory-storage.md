@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -117,7 +117,7 @@ Built-in kinds (custom kinds are allowed as `x-<name>`):
 | `tool` | A tool or command the agent uses | `GitHub_Actions`, `cargo` |
 | `runtime` | A language runtime or platform | `Python_Runtime` |
 | `database` | A data store | `Prod_Postgres` |
-| `protocol` | A protocol or format | `gRPC` |
+| `protocol` | A protocol or format | `Server_Sent_Events` |
 | `concept` | Anything else (default) | `Rounding_Mode` |
 | `place` | A physical or logical location | `Lisbon_Office` |
 
@@ -136,7 +136,7 @@ kinds. Unknown predicates are accepted as family `custom`, cardinality `many`, n
 | `CONTAINS` | structural | many | `PART_OF` | any → any | `Monorepo CONTAINS Billing_Service` | yes |
 | `DEPENDS_ON` | structural | many | `DEPENDED_ON_BY` | repo, service, library → library, service | `Doc_Ingest DEPENDS_ON Docling` | yes |
 | `REQUIRES_RUNTIME` | structural | many | — | library, service → runtime | `Docling REQUIRES_RUNTIME Python_Runtime` | yes |
-| `USES_PROTOCOL` | structural | many | — | service, library → protocol | `Agent_Memory USES_PROTOCOL gRPC` | yes |
+| `USES_PROTOCOL` | structural | many | — | service, library → protocol | `Agent_Memory USES_PROTOCOL Server_Sent_Events` | yes |
 | `MERGED_INTO`, `RENAMED_TO`, `SPLIT_INTO` | lineage | one / one / many | — | any → any | `Auth_Svc RENAMED_TO Auth_Service` | yes |
 | `MEMBER_OF` | social | many | `HAS_MEMBER` | person, agent → team, organization | `Ana_Ruiz MEMBER_OF Team_Backend` | no |
 | `LEADS` | social | many | `LED_BY` | person, agent → team, project | `Ana_Ruiz LEADS Project_Atlas` | no |
@@ -1170,6 +1170,20 @@ CREATE TABLE access_tokens (
   CHECK ((role = 'agent') = (agent_id IS NOT NULL))
 ) STRICT;
 CREATE INDEX tokens_credential ON access_tokens(credential_id) WHERE revoked_at IS NULL;
+
+-- browser UI login codes and cookie sessions (P3b, access §6.9); values are never stored
+CREATE TABLE ui_sessions (
+  id            TEXT PRIMARY KEY,                        -- uis_<ulid>
+  kind          TEXT NOT NULL CHECK (kind IN ('login_code','session')),
+  hash          TEXT NOT NULL UNIQUE,                    -- blake3 of the code or of the cookie value
+  csrf_hash     TEXT,                                    -- sessions: blake3 of the CSRF token
+  credential_id TEXT NOT NULL,                           -- the admin credential that ran `ui login`
+  login_at      INTEGER NOT NULL,                        -- writes allowed until login_at + 5 min
+  last_used_at  INTEGER NOT NULL,                        -- idle timeout 30 min
+  expires_at    INTEGER NOT NULL,                        -- code: +60 s; session: +8 h
+  ended_at      INTEGER,                                 -- code used, logout, expiry, revocation
+  CHECK ((kind = 'session') = (csrf_hash IS NOT NULL))
+) STRICT;
 CREATE TABLE auth_log (                                  -- kept one year; never a token, key or signature
   seq INTEGER PRIMARY KEY, at INTEGER NOT NULL,
   event TEXT NOT NULL,                                   -- enroll_requested | enroll_approved | enroll_auto | enroll_denied | enroll_expired |

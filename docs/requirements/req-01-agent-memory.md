@@ -1,12 +1,13 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 5).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 6).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
 > by RC-45 and RC-44. RC-47 to RC-50 (round 5) record the results of spikes S-1, S-2 and S-3: the
 > light CLI transport, the embedding runtime and its re-budget, SQLite now with Turso later, and
-> search at 1M memories.
+> search at 1M memories. RC-51 and RC-52 (round 6) record the owner's HTTP/JSON API in place of
+> gRPC, and the wire-protocol rules folded into the IDL.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -198,8 +199,11 @@ read `[RC-28]`.
   cannot reach the server's private directory or socket; a Unix socket stays for trusted local use.
   The light CLI uses the length-prefixed protobuf frame over both, with TLS 1.3 and the server key
   pinned, a token on every connection, no session resumption for now, and stays within ≤ 3 MB, ≤ 25
-  linked crates and p95 ≤ 6 ms per call `[RC-47]`. gRPC (with gRPC-Web) serves the v2 UI and clients
-  in other languages, without server-rendered text; an MCP bridge; the Rust library.
+  linked crates and p95 ≤ 6 ms per call `[RC-47]`. An HTTP/JSON API on the same TLS port serves the
+  browser UI, scripts, clients in languages other than Rust and any host that prefers HTTP: the same operations and messages in JSON, streams
+  as Server-Sent Events, bearer tokens, and a same-origin cookie session for the browser UI; gRPC is
+  not used `[RC-51]`. Every call gets exactly one outcome, cancellation and deadlines included
+  `[RC-52]`. An MCP bridge; the Rust library.
 - **Lifecycle** `[RC-20]` `[RC-40]`: `agent-memoryd serve` in the foreground, or supervision by a
   host or an operator; no socket activation, no shipped launchd or systemd units; the CLI never
   starts a server; offline writes are spooled durably and replayed once by the client with its own

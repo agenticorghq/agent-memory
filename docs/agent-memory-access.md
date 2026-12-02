@@ -1,6 +1,6 @@
 # agent-memory: access, agent identity and credentials
 
-Status: design (rounds 4 and 5, 2026-12-02, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
+Status: design (rounds 4 to 6, 2026-12-02, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
 who may call what (the two roles), how an agent is named and found (agent identity files and
 resolution), how the light CLI holds and uses credentials, enrollment, admin credentials, the admin
 management API at the access level, and the threat model. Listeners and framing are in
@@ -18,6 +18,7 @@ management API at the access level, and the threat model. Listeners and framing 
 | Credentials | **Usable but not exportable, scoped, short-lived, revocable, audited**: a device key pair per (machine, agent) in the OS keystore, challenge-response in the handshake, short-lived access tokens |
 | Enrollment | Device-code login approved by the admin; automatic for the same OS user on a local single-user server |
 | Admin credentials | Behind user presence where the platform offers it without signed builds (polkit on Linux), never reachable by agents; elsewhere (macOS in the current scope, headless machines) only through the explicit, audited `admin_presence = "none"` opt-in or a server under its own OS user; a host holds a service admin key where its sandbox denies agents |
+| HTTP and browsers | The HTTP/JSON API (P3b) takes the same bearer access tokens on every request. The browser UI uses a same-origin, HttpOnly cookie session started with a one-time code from `ui login`, with CSRF protection and a 5-minute window for writes; CORS is off by default (§6.9) |
 | Signed builds | Out of the current scope (owner decision, OQ-5): nothing in P0-P1b needs a signed or notarized binary, entitlements or an Apple Developer ID. Secure Enclave keys, Keychain access groups, the signed `agent-memory-auth` helper and Touch ID presence wait for a later "signed builds" milestone (§6.8) |
 | Isolation | Real isolation between agents only with a host sandbox plus a broker or injected short-lived per-agent tokens. A same-OS-user agent that can run the CLI can use whatever the CLI can use |
 
@@ -236,13 +237,14 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
                                                          ◀── enrollment approve WDJB-MJHT (user presence)
                                                                   sees agent, device name, platform,
                                                                   key protection, source address
- enroll poll {enrollment_id, signature over (enrollment_id ‖ nonce)} ──▶
+ enroll poll {enrollment_id, signature over ("agent-memory-enroll/1", enrollment_id, nonce)} ──▶
                          ◀── {device_id, agent_id, server_id, urls, tls_pins}
 ```
 
 - User codes: 8 characters from an alphabet without vowels or look-alike characters, single use,
   valid 10 minutes.
 - `enroll poll` proves possession of the private key, so a leaked user code alone enrolls nothing.
+  Its signature covers the canonical bytes of §6.4 with the label `agent-memory-enroll/1`.
 - Limits: at most 10 pending enrollments per source address and 100 per server; five approvals with
   a wrong code lock approvals for 5 minutes. Denied and expired requests leave only their audit
   entry.
@@ -256,19 +258,35 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
 
 ### 6.4 Handshake and access tokens
 
-- Every call carries an **access token** in `Hello.auth`: `amt_<base64url of 32 random bytes>`,
+- Every call carries an **access token** in `Hello.auth` (on the HTTP API, in the `Authorization`
+  header, §6.9): `amt_<base64url of 32 random bytes>`,
   stored only as a blake3 hash on the server, bound to (server, agent, device, role). Lifetime: 60
   minutes for agents (configurable from 5 minutes to 24 hours), 5 minutes for admins.
 - **Getting a token is a challenge-response.**
   - On TLS the challenge is the connection's exporter value (TLS 1.3 exporter, label
-    `EXPORTER-agent-memory-auth`, 32 bytes). The client signs `"agent-memory-auth/1" ‖ server_id ‖
-    exporter ‖ agent_id ‖ device_id ‖ time` with the device key and sends it as `Hello.auth.key` (a
-    `KeyProof`).
+    `EXPORTER-agent-memory-auth`, 32 bytes). The client signs the proof's canonical bytes (below)
+    with the device key and sends the proof as `Hello.auth.key` (a `KeyProof`).
     The server checks the device, the signature, the time (±120 s) and its own exporter value, and
     returns a token in `HelloOk.grant` while the pipelined call runs: no extra round trip, and a
     captured proof is useless on any other connection.
   - On the Unix socket the server answers `HelloOk.challenge` (32 random bytes) and the client signs
     it in an `Auth` frame: one extra round trip, needed only when a token is renewed.
+- **Canonical bytes of a proof** (round 6, protocol gap G7). Concatenated strings are ambiguous at
+  field boundaries, so every field is prefixed with its length:
+
+  | # | Field | Encoding |
+  | --- | --- | --- |
+  | 1 | Label `agent-memory-auth/1` | u16 big-endian length, then ASCII |
+  | 2 | `server_id` | u16 length, then UTF-8 |
+  | 3 | Binding: the TLS exporter value (TLS) or `HelloOk.challenge` (Unix socket), 32 bytes | u16 length, then the bytes |
+  | 4 | `agent_id`, empty for an admin key | u16 length, then UTF-8 |
+  | 5 | `credential_id`: the device id (`dev_…`) or the admin key id (`adm_…`) | u16 length, then UTF-8 |
+  | 6 | `KeyProof.at` | u64 big-endian Unix milliseconds (fixed, no prefix) |
+
+  The signature is ECDSA P-256 with SHA-256 over these bytes, sent as a fixed 64-byte `r ‖ s`
+  (two 32-byte big-endian integers), never DER; any other length is refused. `enroll poll` signs
+  (`agent-memory-enroll/1`, `enrollment_id`, `nonce`) the same way with the new device key. The two
+  labels keep a proof of one kind from ever being accepted as the other.
 - Tokens are cached so that ordinary calls need no signature: on macOS in a login-Keychain
   generic-password item (the same access list as the key); on Linux in the kernel `user` keyring with a timeout equal to the token's
   expiry (never on disk); otherwise in a `0600` file under `$XDG_RUNTIME_DIR/agent-memory/` (a tmpfs).
@@ -333,6 +351,61 @@ The identity file, the protocol (`KeyProtection.SECURE_ENCLAVE` is already defin
 the threat model need no change; machines re-enroll with `agent-memory login` to move to the new
 keystore.
 
+### 6.9 HTTP clients and browser sessions
+
+The HTTP/JSON API (P3b, [server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b))
+adds no credential and no role.
+
+- **Bearer tokens.** Every request carries `Authorization: Bearer amt_…`, checked as in §6.4 (hash
+  lookup, expiry, revocation on every request); the token decides the role and the agent. HTTP has
+  no handshake, so a client gets its token over the AMP frame (device proof, admin presence, a
+  service admin key) or is handed one (`token issue`, as for sandboxed agents in §6.6). Key proofs
+  over HTTP are not offered in v1; a challenge-signed exchange like the Unix socket's can be added
+  later without changing the token model. Tokens never travel in URLs.
+- **The browser UI** (when `agent-memoryd` serves the v2 UI itself at `/ui/`) is an admin client,
+  and it never holds a bearer token:
+  1. The admin runs `agent-memory ui login`, with presence as for every admin command. The
+     operation mints a **one-time login code** (32 random bytes, single use, valid 60 s, stored as a
+     hash, bound to the admin credential that asked) and returns `https://<server>/ui/#login=<code>`.
+     The CLI opens it in the default browser, or prints it.
+  2. The page reads the code from the URL fragment, which browsers never send to the server, so it
+     stays out of request logs and `Referer`; it removes it from the address bar and posts it to
+     `POST /ui/login`.
+  3. The server answers with the session cookie `__Host-am_session` (`Secure`, `HttpOnly`,
+     `SameSite=Strict`, `Path=/`, no `Domain`; 32 random bytes, stored as a hash) and a CSRF token
+     in the body. The session ends after 30 minutes idle, 8 hours in all, at `POST /ui/logout`, or
+     when the admin credential that started it is revoked.
+  4. Every API request from the page sends the CSRF token in the `X-AM-CSRF` header, and the server
+     also requires `Origin` to be its own origin (or `Sec-Fetch-Site: same-origin` when `Origin` is
+     absent). The `GET` stream routes, which `EventSource` uses, accept the cookie only for
+     same-origin requests.
+  5. **Writes need a recent login**: the session reads for its whole life, but a write more than 5
+     minutes after its login answers 403 (`forbidden`, hint: `agent-memory ui login`), so a browser
+     session never holds more write power than a 5-minute admin token.
+  6. The page sets a strict Content Security Policy (`default-src 'self'`, no inline script,
+     `frame-ancestors 'none'`) and renders memory text as text, never as HTML: memories hold
+     untrusted content.
+
+  Why a cookie and not a short-lived bearer token in the page's memory: the UI displays untrusted
+  memory text, so script injection is the main risk, and an `HttpOnly` cookie cannot be read or
+  carried away by script, while a bearer in JavaScript can be copied out and used elsewhere until it
+  expires. Cross-site request forgery, the cookie's own risk, is closed by `SameSite=Strict`, the
+  CSRF header and the origin check together. `EventSource` cannot send an `Authorization` header but
+  sends same-origin cookies. The session is server-side state, revocable at once.
+- **Other web apps** (a host's web UI, such as Agentic Org's) never put agent-memory credentials in a
+  browser: their back end calls agent-memory server to server with its own credential, over either
+  door (Agentic Org's office uses the AMP frame). **CORS** is off by
+  default; `http.cors_origins` admits exact origins for bearer-token calls (development tools), and
+  the cookie never works cross-origin.
+- **Certificates.** Browsers do not pin: they need a certificate they trust. Over the self-signed
+  default they show a warning, acceptable only on loopback. For a network address, configure a
+  certificate from a CA the browsers trust (an internal CA, or a locally trusted one such as mkcert
+  on a personal machine) for the same key, so the light CLI's pins keep working
+  ([server and CLI §4.3](agent-memory-server-and-cli.md#43-tls)).
+- `auth_log` records UI logins (with the admin credential and its presence method), logouts,
+  expiries and refused CSRF or origin checks; admin operations from the UI are audited with the
+  session's id (`uis_…`) and the credential that started it.
+
 ## 7. Admin management API
 
 The operations a host (Agentic Org included) uses to manage agents and hand out identities and
@@ -351,6 +424,7 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | `token issue\|list\|revoke` | Short-lived agent tokens for hosts (§6.6) |
 | `admin key add\|list\|revoke` | Admin credentials: person presence keys and service keys (§6.5) |
 | `tls rotate` | Rotates the server's TLS key; returns the pins for identity files |
+| `ui login` | A one-time login code and URL for the browser UI (§6.9, P3b) |
 | `status` | Server, stores, model state and download progress, pipeline depth, warnings |
 
 ## 8. Threat model
@@ -361,6 +435,7 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | **Standalone on unsigned macOS** (the current scope): as above, with keys in the login Keychain and no presence check | Everything in the row above that does not need presence or hardware keys; keys never in plain files while the login Keychain is available, and a binary other than `agent-memory` that reads a key triggers a Keychain prompt the person sees; every admin change is audited, and flagged `unprotected` under the opt-in | Everything in the row above, plus: **admin operations by a same-user agent** once the person opted in (`admin_presence = "none"`), because nothing asks for presence; key export by a process that runs the `agent-memory` binary itself (software keys); a copied Keychain on another machine once its password is known. Secure Enclave keys and Touch ID come with the signed-builds milestone (§6.8). Running the server under its own OS user keeps admin operations away from agents without signing |
 | **Standalone, server under its own OS user** (or on another machine); agents run as you | Everything above, plus: agents cannot read the store files, the server's keys or the admin credential; admin operations need presence or the server's OS user | Agents running as the same OS user can still use one another's device keys through the CLI (they share one keystore). Isolation between them needs separate OS users or a host sandbox |
 | **Host-sandboxed** (Agentic Org): agents in sandboxes that deny the server's private directory, its Unix socket and the host's admin key; agents reach the server over TLS with injected per-agent tokens, or through the host's broker | One agent reading or writing another's memory; agents performing admin operations; exfiltration of long-lived credentials (an agent holds at most its own short-lived token); everything in the first row | The agent's use of its own memory (by design); a compromised host (it is an admin); a sandbox escape; misuse of the agent's own token during its lifetime (limited to its own memory) |
+| **Browser UI** (P3b): the v2 UI served by `agent-memoryd`, a cookie session started from `ui login` | Script on the page reading the credential (`HttpOnly`); cross-site request forgery (`SameSite=Strict`, CSRF header, origin check); other sites calling the API (CORS off by default); a long-lived browser session making changes (5-minute write window after login); codes in logs (fragment, single use, 60 s) | A compromised browser or OS account; injected script acting while the page is open, within the session's rights and write window; a person who clicks through a certificate warning on a network address |
 | **Shared or remote server**: TLS on a network address; machines enrolled by the admin | Network attackers (TLS 1.3 only, pinned key, no plaintext listener); unenrolled machines (admin-approved device code plus proof of key possession); stolen tokens (short-lived, renewal needs the device key, revocable); stolen identity files (no secrets) | A compromised enrolled machine (it can use its agents until revoked); an admin who approves the wrong code (the approval shows device, platform, key protection and address); denial of service beyond the rate limits |
 
 ## 9. Server-side records
@@ -372,6 +447,7 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | `enrollments` | Registry | Pending device-code requests (hashed user code, public key, requested agent or creation, expiry) |
 | `access_tokens` | Registry | Token hash, credential, agent, role, expiry, revocation |
 | `admin_credentials` | Registry | Admin credential id, kind (presence key, polkit, service, unprotected), public key, state |
+| `ui_sessions` | Registry (P3b) | Browser UI login codes and cookie sessions as hashes, the CSRF token's hash, the admin credential that started them, login, last use and expiry (§6.9) |
 | `auth_log` | Registry | §6.7 |
 
 ## 10. Acceptance tests
@@ -384,7 +460,7 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | AC-4 | TLS pinning: a server key that matches no pin is refused before `Hello` is sent; rotation with a `next` pin works without editing the file |
 | AC-5 | Automatic enrollment only on the Unix socket from the server's OS user with `single_user = true`; never over TLS, loopback included |
 | AC-6 | Device code: approve, deny, expiry, single use, lockout after five wrong codes; `enroll poll` without a valid signature never returns a device |
-| AC-7 | Challenge-response: a device proof replayed on another TLS connection fails; a stale timestamp fails; a revoked device cannot renew |
+| AC-7 | Challenge-response: a device proof replayed on another TLS connection fails; a stale timestamp fails; a revoked device cannot renew; a proof whose bytes shift a field boundary (same concatenation, different fields) fails; a DER or other non-64-byte signature is refused; an enroll-poll signature is never accepted as an auth proof |
 | AC-8 | Tokens: expiry, renewal once and retry with the same idempotency key (no duplicate write); revocation effective on the next call; tokens never appear in logs, `ops_log` or exports |
 | AC-9 | Roles: an agent credential cannot call any admin operation, cannot name another agent (`not_found`) and cannot assert trust above `agent`; an admin connection with `act_as = AGENT` writes at `agent` trust into that agent only |
 | AC-10 | Admin presence: on Linux, an admin operation driven through a pty without a polkit authorization is refused; on macOS (unsigned, current scope) and on machines without presence, admin operations are refused until `admin_presence = "none"` is set, then succeed and are flagged `unprotected` in the audit, and `status` warns `admin_unprotected`; `agent-memoryd init` never sets the opt-in without the person typing it |
@@ -392,3 +468,4 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | AC-12 | Host tokens: an injected token is bound to one agent; `AGENT_MEMORY_TOKEN_FILE` rotation is picked up by the next call; an expired injected token answers `unauthenticated` with a hint for the host |
 | AC-13 | Audit: every enrollment, approval, token issue, renewal, revocation and admin operation has its `auth_log` entry with credential and presence method |
 | AC-14 | `logout` deletes the local key and tokens and revokes the device; `agent delete` revokes every credential of the agent |
+| AC-15 | HTTP and browser (P3b): a bearer token gives the same role and agent as on the frame; a token in a URL is refused; the `ui login` code works once, within 60 s, from the fragment; the cookie is `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`; a request without the CSRF header or with a foreign `Origin` gets 403; a write more than 5 minutes after login gets 403; idle and absolute expiry; revoking the admin credential ends its sessions; CORS refuses unlisted origins and never allows credentials |

@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-02, rounds 2 to 5). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-02, rounds 2 to 6). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -159,11 +159,11 @@ Authority says what a statement is; trust says how much its source is believed; 
 ## 3. System context
 
 ```
- agents (shell, hooks)     MCP harnesses        admin clients (hosts, the owner)   people, v2 UI
-   │ agent-memory <verb>     │ agent-memoryd mcp    │ AMP frame (admin credential)     │ gRPC / gRPC-Web (P3b)
+ agents (shell, hooks)     MCP harnesses        admin clients (hosts, the owner)   browser UI, scripts, non-Rust
+   │ agent-memory <verb>     │ agent-memoryd mcp    │ AMP frame (admin credential)     │ HTTP/JSON + SSE (P3b)
    ▼                         ▼                      ▼                                  ▼
- ┌──────────── transports (agent-memory-server, agent-memory-grpc) ─────────────────────────────┐
- │ AMP frame over TLS or the Unix socket · gRPC on the TLS port (ALPN) · MCP bridge               │
+ ┌──────────── transports (agent-memory-server, agent-memory-http) ─────────────────────────────┐
+ │ AMP frame over TLS or the Unix socket · HTTP/JSON on the TLS port (ALPN) · MCP bridge          │
  └───────────────────────────────────────┬────────────────────────────────────────────────────────┘
                                          ▼  XRequest { meta: { agent, session, caller? }, input }
  ┌──────────────────────── agent-memory-core: the engine (synchronous) ─────────────────────────┐
@@ -201,7 +201,7 @@ model-facing text, one writer lane per agent store.
 | `agent-memory-embed` | `Embedder` on `candle` with our own ModernBERT port (f32), safe `pread` loader, tokenizer; model manifest, verification, cache | core, candle-core, candle-nn, tokenizers (not candle-transformers) |
 | `agent-memory-extract` | Worker loop; extractor adapters (`command`, `http`); prompts for extraction, projection, reflection | core, proto |
 | `agent-memory-server` | AMP frame listeners (Unix socket and TLS), authentication (tokens, device and admin key proofs, polkit presence), enrollment, lifecycle (locks, signals), model download, hook payload adapters, setup, admin grammar, MCP bridge | core, proto, platform, rustls |
-| `agent-memory-grpc` | gRPC and gRPC-Web edge (feature `grpc`); the only crate with `tokio` | server, tonic |
+| `agent-memory-http` | HTTP/JSON API edge (feature `http`, P3b): routes generated from the IDL, AMP-JSON bodies, Server-Sent Events, browser sessions; owns the TLS port's acceptor when enabled and hands ALPN `amp/1` connections to the frame reader; the only crate with `tokio` | server, axum, hyper, tokio, tokio-rustls |
 | `agent-memory-cli` | Light CLI library: generated command tables, identity files and resolution, credentials (keystores, tokens), frame client over the Unix socket or TLS, spool writer and replay, help and primer text | proto (no `json`), platform, rustls |
 | `agent-memory-platform` | The only OS-conditional code (`libc`, Security.framework): peer credentials, keystores (login Keychain items, TPM, Secret Service, kernel keyring, files; no signed-build features), `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
 | `agent-memory-testkit` | Conformance and plan suites, fakes (clock, embedder, worker), fixtures, golden outputs, suites S1-S11 | core, proto |
@@ -274,7 +274,7 @@ registry: `stores`, `identity_index`, `source_index`, `rule_index`, `devices`, `
 
 | Concern | Design |
 | --- | --- |
-| Runtime | No async runtime in the core or the light CLI. Server threads: one reader per connection, a read pool, a writer pool running one lane per open agent store, pipeline workers, a sleep scheduler. `tokio` only in the optional gRPC edge (AM-ADR-16) |
+| Runtime | No async runtime in the core or the light CLI. Server threads: one reader per connection, a read pool, a writer pool running one lane per open agent store, pipeline workers, a sleep scheduler. `tokio` only in the optional HTTP edge (AM-ADR-16, AM-ADR-49) |
 | Writes | All writes of one request are one transaction in the agent's writer lane; lanes group-commit (≤ 64 operations or 2 ms when busy, a savepoint per operation). Background transactions hold the lane ≤ 5 ms (Linux) / 10 ms (macOS) while foreground work waits. No LLM, embedding, network or filesystem walk inside a write transaction |
 | Read side effects | Exposures, use events, `recalled` events and stale anchors from reads go to the lane as fire-and-forget, coalesced, lowest-priority writes, outside read latency, droppable under back-pressure, not in `ops_log` ([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads)) |
 | Single writer per agent | The server is the only writer of each agent store (`store.lock`); one server per data root (`serve.lock`). All instances and sub-agents of an agent are serialized by its lane; different agents commit in parallel |
@@ -410,8 +410,8 @@ speaker's trust and provenance.
 | --- | --- | --- |
 | Light CLI `agent-memory` | AMP frame client over the Unix socket and TCP + TLS 1.3 (`rustls` + `ring`), keystores, generated tables (`lexopt`), spool; `opt-level = "z"` | ≤ 3 MB (target 2 MB), ≤ 25 linked crates (S-1: 1.18 MB, 16 linked) |
 | Server, lean | embedded backend, lexical + graph only. For tests and embedding only: never the default, never distributed as the server | ≤ 15 MB |
-| Server, default | embedded backend, `vector`, `embed-candle`, `extract-command`, `mcp`, TLS | ≤ 45 MB (the embedding path adds 6.45 MB); the model (220.2 MB) is downloaded on first start into the data directory, not shipped |
-| Server, optional | `postgres`, `grpc` (with gRPC-Web), `extract-http`, `embed-ort` (the owner-selectable alternative runtime, `load-dynamic`) | Per-feature size reported in CI |
+| Server, default | embedded backend, `vector`, `embed-candle`, `extract-command`, `mcp`, TLS; from P3b also `http` (the HTTP/JSON API, off in the configuration until `http.enabled`) | ≤ 45 MB (the embedding path adds 6.45 MB), plus ≤ 6 MB for `http`; the model (220.2 MB) is downloaded on first start into the data directory, not shipped |
+| Server, optional | `postgres`, `extract-http`, `embed-ort` (the owner-selectable alternative runtime, `load-dynamic`) | Per-feature size reported in CI |
 
 The default server needs no external service at runtime: the local embedding model is required,
 downloaded on demand from a configurable mirror (or installed offline with `model install --from
@@ -422,7 +422,7 @@ time. Lexical + graph is the degraded mode while the model downloads or loads, f
 reflection need a worker; without one, episodes stay searchable, agents still reflect consciously,
 and documents can be projected by the agent itself.
 
-No `tokio` outside the gRPC edge, no `clap` (the light CLI grammar is generated from the IDL and
+No `tokio` outside the HTTP edge (`agent-memory-http`), no gRPC, no `clap` (the light CLI grammar is generated from the IDL and
 parsed with `lexopt`; `agent-memoryd`'s small admin grammar is too), no `regex` in our code
 (redaction and globbing are hand-written scanners; the dependency exception is `tokenizers`,
 `regex`, `fancy-regex`, `zip` and `rand`, pulled in by `tokenizers` and `candle-core` 0.11.1, inside
@@ -443,7 +443,13 @@ postgres_url = ""                           # feature postgres
 postgres_layout = "schema_per_agent"        # schema_per_agent | shared
 durability = "full"                         # full | normal
 listen = ["unix:default", "tls://127.0.0.1:7720"]   # unix:<path>|default, tls://<addr>:<port>
-alpn_grpc = false                           # serve gRPC on the TLS port (feature grpc, P3b)
+
+[http]                                      # HTTP/JSON API on the TLS listeners (feature http, P3b; server and CLI §4.5)
+enabled = false                             # offer ALPN http/1.1 and h2 next to amp/1
+cors_origins = []                           # exact origins allowed to call with bearer tokens; never with the cookie
+openapi = false                             # serve GET /v1/openapi.json
+ui = false                                  # serve the v2 UI at /ui/ with cookie sessions (access §6.9)
+public_url = ""                             # https URL in `ui login` links; default: the first tls:// listener
 
 [auth]                                      # access §6
 single_user = true                          # automatic enrollment for the server's OS user on the Unix socket

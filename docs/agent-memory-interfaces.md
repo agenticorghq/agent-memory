@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -14,16 +14,20 @@ agent identity files and credentials in [access](agent-memory-access.md); concep
 `agentmemory.v1.AgentMemory`, defined in `proto/agentmemory/v1/` and reproduced in full in §14.**
 The protobuf files are the single source of truth. Generated from them: Rust types, a canonical
 JSON mapping (AMP-JSON) for agent-facing output and `--input-json`, JSON Schemas for `schema` and
-MCP tool definitions, the light CLI's grammar and help, and the contract tests. Every transport
-(AMP frame over the Unix socket or TLS; gRPC; the MCP bridge) calls the same dispatcher with the
-same messages.
+MCP tool definitions, the light CLI's grammar and help, the HTTP routes, an OpenAPI 3.1 document,
+TypeScript types and the contract tests. Every door (the AMP frame over the Unix socket or TLS; the
+HTTP/JSON API; the MCP bridge) calls the same dispatcher with the same messages
+([protocol](agent-memory-protocol.md)). Rust hosts, Agentic Org's adapter included, use the AMP frame
+through `agent-memory-proto`; the HTTP/JSON API serves the browser UI, scripts and `curl`, clients in
+other languages, and any host that prefers HTTP. A host may choose either door: the contract and the
+tokens are the same.
 
 Why protobuf rather than keeping JSON Schema as the source:
 
 | Need | Protobuf | JSON Schema as source |
 | --- | --- | --- |
 | Light CLI with a tiny, fast client | `prost` encode, length-prefixed frame, no JSON library | JSON parser and printer in the client |
-| gRPC for remote clients and the v2 UI (TypeScript) | Native; mature code generators | A second IDL would be needed |
+| HTTP/JSON API for the browser UI (TypeScript), scripts and languages other than Rust | The same messages in AMP-JSON; routes, OpenAPI 3.1 and TypeScript types generated from the same files as the frame | Native for JSON, but the binary frame would need a second IDL |
 | Streaming (event subscription, export) | Native (`stream`) | Ad hoc |
 | Compatibility rules | Field numbers, `reserved`, descriptor diffs | Hand-written review |
 | Agent-friendly JSON | Kept: AMP-JSON is generated (§3.3); `schema <op>` still prints JSON Schema | Native |
@@ -74,11 +78,14 @@ writes:
 
 | Output | Into | Used by |
 | --- | --- | --- |
-| `prost` types, envelopes and the frame codec | `agent-memory-proto` (features: `json`, `grpc` off by default) | Everyone, including Agentic Org's adapter |
+| `prost` types, envelopes and the frame codec | `agent-memory-proto` (feature `json` off by default) | Everyone, including Agentic Org's adapter |
 | AMP-JSON encoder and decoder | `agent-memory-proto` feature `json` | Server (rendering, `json_request`), MCP bridge |
 | CLI tables: commands, flags, types, primary fields, help, examples | `agent-memory-cli` | Light CLI |
 | JSON Schemas (2020-12) per operation | `schemas/` and `agent-memoryd schema` | Agents, MCP tool definitions |
 | MCP tool definitions | `agent-memory-server` | MCP bridge |
+| HTTP routes: `POST /v1/<cli words joined by '-'>` per method, with role, streaming marker and the method's handler (§7, [server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)) | `agent-memory-http` | HTTP/JSON API |
+| OpenAPI 3.1 document: one path per route, schemas from the JSON Schemas above, the error envelope and status codes of §5 | `schemas/openapi.json` and `GET /v1/openapi.json` | Clients in other languages, API tools |
+| TypeScript types: an interface per `XRequest`, `XResponse`, input, output and event in AMP-JSON form, string unions for enums, the route map. Types only, written by our own emitter, no runtime library | `clients/typescript/` (a types-only package) | The v2 UI, web clients |
 | Catalogue tables | `docs/generated/` | Documentation checks |
 
 ### 2.4 Compatibility gate
@@ -96,9 +103,9 @@ enum values, methods) are allowed. Before P0 starts, the IDL of §14 must compil
 
 | Field | Meaning |
 | --- | --- |
-| `idempotency_key` | ≤ 128 bytes; a repeat by the same caller within 24 h returns the stored response |
+| `idempotency_key` | ≤ 128 bytes; a repeat by the same caller within 24 h returns the stored response. On HTTP it may also come from the `Idempotency-Key` header |
 | `dry_run` | Validate and authorize, return what would change, write nothing |
-| `render` | `none` (typed data only), `text` (compact text in `data.text` and the frame's `rendered`), `json` (AMP-JSON in `rendered`). Absent: `none` for hosts, `text` for the light CLI. On gRPC it is always `none`: gRPC responses carry no server-rendered text, and gRPC clients render it themselves ([server and CLI §4.5](agent-memory-server-and-cli.md#45-grpc-remote-clients-and-the-v2-ui-p3b)) |
+| `render` | `none` (typed data only), `text` (compact text in `data.text` and the frame's `rendered`), `json` (AMP-JSON in `rendered`). Absent: `none` for hosts and on the HTTP/JSON API, `text` for the light CLI. HTTP clients render typed data themselves and may ask for `text` (in `data.text`); `json` adds nothing over HTTP and is treated as `none` ([server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)) |
 | `agent` | The agent store this call is about: fixed by an agent credential (naming another agent answers `not_found`); any agent for an admin. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)) |
 | `session` | `{id, parent?, label?, model?}`: instance or sub-agent, for working memory and provenance; `model` is honoured for calibration only on an admin connection |
 | `trajectory` | The current task or attempt |
@@ -106,7 +113,7 @@ enum values, methods) are allowed. Before P0 starts, the IDL of §14 must compil
 | `act_as` | Admin connections only: `agent` runs the call with the agent's semantics (`agent` trust, that store only), as a broker does; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
-| `deadline_ms` | Optional per-call deadline |
+| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed |
 
 ### 3.2 Response
 
@@ -177,26 +184,34 @@ whatever the connection.
              "retry_after_ms": null, "candidates": [] } }
 ```
 
-| Code | Retry | Meaning |
-| --- | --- | --- |
-| `invalid_input` | no | Schema violation, unknown field, limit exceeded, no agent identity found; `field` names the input path |
-| `not_found` | no | Ref, entity, source or agent unknown **or not visible** (indistinguishable on purpose) |
-| `ambiguous` | no | A short ref or an entity name matches several; `candidates` lists them (ref, name, kind, one-line summary) |
-| `forbidden` | no | Role or trust insufficient (an agent calling an admin operation, superseding higher trust, an explicit agent that differs from an injected token, an admin operation without presence) |
-| `unauthenticated` | after renewal | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
-| `ambiguous_agent` | no | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
-| `wrong_server` | no | The server's id or TLS key does not match the agent identity file or the injected pin |
-| `conflict` | no | Precondition failed: lost lease, `if_etag` mismatch, trajectory already resolved |
-| `too_large` | no | Budget or quota exceeded (notes, always-rules, detail size, spool) |
-| `unsupported` | no | Capability absent in this build or server version; operations that can degrade do so and set `meta.degraded` instead |
-| `busy` | yes | Lane queue or pipeline back-pressure; `retry_after_ms` given |
-| `unavailable` | yes | Server offline (light CLI), store migrating, model loading for an operation that needs it |
-| `version_unsupported` | no | Protocol major or store schema outside this binary's range |
-| `storage` | maybe | I/O or integrity failure; message redacted; incident id logged |
-| `internal` | no | Defect; incident id logged |
+| Code | Retry | HTTP | Meaning |
+| --- | --- | --- | --- |
+| `invalid_input` | no | 200; 400 when the body is not JSON or not an `XRequest`, or its `Idempotency-Key` header differs from `meta.idempotency_key`; 415 for another `Content-Type` | Schema violation, unknown field, limit exceeded, no agent identity found; `field` names the input path |
+| `not_found` | no | 200 | Ref, entity, source or agent unknown **or not visible** (indistinguishable on purpose) |
+| `ambiguous` | no | 200 | A short ref or an entity name matches several; `candidates` lists them (ref, name, kind, one-line summary) |
+| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent calling an admin operation, superseding higher trust, an explicit agent that differs from an injected token, an admin operation without presence) |
+| `unauthenticated` | after renewal | 401 | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
+| `ambiguous_agent` | no | (client only) | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
+| `wrong_server` | no | (client only) | The server's id or TLS key does not match the agent identity file or the injected pin |
+| `conflict` | no | 200 | Precondition failed: lost lease, `if_etag` mismatch, trajectory already resolved |
+| `too_large` | no | 200; 413 for a body over 4 MiB | Budget or quota exceeded (notes, always-rules, detail size, spool) |
+| `unsupported` | no | 200; 404 for an unknown operation path; 405 for a wrong HTTP method | Capability absent in this build or server version; operations that can degrade do so and set `meta.degraded` instead |
+| `busy` | yes | 429 with `Retry-After` | Lane queue or pipeline back-pressure; `retry_after_ms` given |
+| `unavailable` | yes | 503 with `Retry-After` | Server offline (light CLI), store migrating, model loading for an operation that needs it, server draining |
+| `version_unsupported` | no | 200 | Protocol major or store schema outside this binary's range |
+| `storage` | maybe | 500 | I/O or integrity failure; message redacted; incident id logged |
+| `internal` | no | 500 | Defect; incident id logged |
+| `cancelled` | no | (none: the client disconnected) | The caller cancelled the call (`Cancel` frame, HTTP disconnect) before it finished. A write that committed before the cancel answers its normal success instead |
+| `deadline_exceeded` | yes, with the same idempotency key | 504 | `meta.deadline_ms` passed before the call finished. A write that committed before the deadline answers its normal success instead; a retry with the same key returns the stored outcome |
+
+On the HTTP/JSON API, business outcomes are status 200 with `ok` telling which; the codes whose
+HTTP column names another status are transport, authentication or server-state failures, and the
+body still carries the same envelope. Every call gets exactly one outcome: on the AMP frame, one
+`Result`, `cancelled` and `deadline_exceeded` included.
 
 Messages and hints are one line each, at most 200 bytes, redacted, and never echo stored content.
-The set of codes is closed within a protocol major.
+The set of codes is closed within a protocol major (`cancelled` and `deadline_exceeded` were added
+in round 6, before v1 ships).
 
 ## 6. Versioning
 
@@ -283,6 +298,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | `token issue\|list\|revoke` | Short-lived agent tokens for hosts | yes | admin | P1a |
 | `admin key add\|list\|revoke` | Admin credentials (person and service keys) | yes | admin | P1a |
 | `tls rotate` | Rotate the server's TLS key | yes | admin | P1a |
+| `ui login` | One-time login code and URL for the browser UI ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)) | yes | admin | P3b |
 | `model list\|install\|use\|gc` | Embedding models: download, offline install, switch, clean up | yes | admin | P1a |
 | `maintain <job>` | `check`, `reindex`, `vacuum`, `purge`, `reembed`, `consolidate`, `retention`, `backup`, `requeue` | yes | admin | P1a+ |
 | `admin search` | Fan-out search across agents (labelled results) | no | admin | P3b |
@@ -716,6 +732,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `token issue\|list\|revoke` | `agent_id`, `ttl_s` (≤ 86,400), `session?`, `label` | Short-lived agent tokens for a host to inject ([access §6.6](agent-memory-access.md#66-tokens-for-sandboxed-agents)) |
 | `admin key add\|list\|revoke` | `kind`, `name`, `public_key` | Admin credentials: person keys and service keys |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
+| `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
 | `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve |
 | `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
@@ -802,8 +819,10 @@ MEMORY>>>
 
 Every state change is written to the store's `memory_events` outbox in the same transaction as the
 change, so events are complete and ordered. `subscribe {agents? | all, kinds?, after?: {agent:
-seq}}` (admin) streams them (AMP frame `Event` frames or gRPC server streaming), resumable
-per agent by sequence; retention 30 days.
+seq}}` (admin) streams them (AMP frame `Event` frames, or Server-Sent Events on the HTTP/JSON
+API with `id: <agent_id>/<seq>`, [server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)),
+resumable per agent by sequence; retention 30 days. Delivery is at least once across a reconnect,
+and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 
 | Kind | When | `data` |
 | --- | --- | --- |
@@ -1044,6 +1063,7 @@ using its own provider runtimes and budget line (no provider keys in agent-memor
 | I-15 | Read side effects never add to read latency, are dropped (and counted) under back-pressure, and never appear in `ops_log` or idempotency replays |
 | I-16 | Catalogue roles: every method has a role; `none` only for `hello`, `schema`, `enroll start` and `enroll poll`; a `fan_out` method fans out only for an admin caller (`forget` and `identity changes` are `agent` methods that stay in the caller's own store for an agent); no approval operation exists for identity |
 | I-17 | `forget --person`: `dry_run` counts; `queued` then `person_forgotten`; fan-out refused without an identity; an agent only on its own store; the pseudonymisation tests FP-1 to FP-10 of [ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation) pass through the interface |
+| I-18 | Doors: every method's HTTP route is `/v1/` plus its CLI words joined by `-`, and routes are unique; the OpenAPI document and TypeScript types are regenerated and diffed like the rest; every error code has its retry rule and HTTP status (§5); every call ends with exactly one outcome, `cancelled` after a cancel and `deadline_exceeded` after `meta.deadline_ms`, except a write that committed first |
 
 ## 14. Full IDL (agentmemory.v1)
 
@@ -1095,7 +1115,9 @@ enum ErrorCode { ERROR_CODE_UNSPECIFIED = 0; ERROR_CODE_INVALID_INPUT = 1; ERROR
                  ERROR_CODE_FORBIDDEN = 4; ERROR_CODE_CONFLICT = 5; ERROR_CODE_TOO_LARGE = 6; ERROR_CODE_UNSUPPORTED = 7;
                  ERROR_CODE_BUSY = 8; ERROR_CODE_UNAVAILABLE = 9; ERROR_CODE_VERSION_UNSUPPORTED = 10;
                  ERROR_CODE_STORAGE = 11; ERROR_CODE_INTERNAL = 12; ERROR_CODE_UNAUTHENTICATED = 13;
-                 ERROR_CODE_AMBIGUOUS_AGENT = 14; ERROR_CODE_WRONG_SERVER = 15; }
+                 ERROR_CODE_AMBIGUOUS_AGENT = 14; ERROR_CODE_WRONG_SERVER = 15;
+                 ERROR_CODE_CANCELLED = 16;           // no retry; a write that committed first answers its success
+                 ERROR_CODE_DEADLINE_EXCEEDED = 17; } // retry with the same idempotency key
 enum ExitClass { EXIT_CLASS_UNSPECIFIED = 0; EXIT_CLASS_OK = 1; EXIT_CLASS_REFUSED = 2; EXIT_CLASS_USAGE = 3; }
 
 enum MemoryKind { MEMORY_KIND_UNSPECIFIED = 0; MEMORY_KIND_FACT = 1; MEMORY_KIND_EVENT = 2; MEMORY_KIND_LESSON = 3;
@@ -1154,7 +1176,7 @@ message RequestMeta {
   optional string trajectory = 6;
   optional string workspace = 7;
   optional ActAs act_as = 8;            // admin connections only; absent: ADMIN
-  optional uint32 deadline_ms = 9;
+  optional uint32 deadline_ms = 9;      // the only call deadline on every door (Call field 4 is reserved)
   optional Trust content_trust = 10;    // admin connections only: trust of relayed content; absent: ADMIN
   optional Attribution attribution = 11; // admin connections only
 }
@@ -1380,7 +1402,8 @@ import "agentmemory/v1/memory.proto";
 
 message HelloInput { string client = 1; repeated uint32 protocol = 2; }
 // vector: "ready" | "downloading 84/220 MB" | "verifying" | "loading" | "failed: <reason>"
-message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool grpc = 5; }
+// http: the HTTP/JSON API is enabled on the TLS port (round 6: field 5 was grpc, renamed before v1 ships)
+message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5; }
 message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Role role = 4; Capabilities capabilities = 5;
                       string server_id = 6; optional string agent_id = 7; bool single_user = 8; }
 
@@ -1564,7 +1587,8 @@ message SubscribeInput { repeated string agents = 1; bool all = 2; repeated Even
 
 Each method's option carries `cli`, `primary_field`, `role`, `writes`, `audience`, `phase` and the
 `fan_out` and `streaming` markers; `use_when` and `examples` are omitted here for brevity and come
-from §7 and §8. 78 methods.
+from §7 and §8. 79 methods. Each method's HTTP route is `POST /v1/` plus its `cli` words joined
+by `-` (`note append` → `/v1/note-append`), generated, never written by hand.
 
 ```proto
 syntax = "proto3";
@@ -1647,6 +1671,7 @@ service AgentMemory {
   rpc AdminKeyList(AdminKeyListRequest) returns (AdminKeyListResponse) { option (op) = { cli: "admin key list" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P1a" }; }
   rpc AdminKeyRevoke(AdminKeyRevokeRequest) returns (AdminKeyRevokeResponse) { option (op) = { cli: "admin key revoke" primary_field: "credential_id" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
   rpc TlsRotate(TlsRotateRequest) returns (TlsRotateResponse) { option (op) = { cli: "tls rotate" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
+  rpc UiLogin(UiLoginRequest) returns (UiLoginResponse) { option (op) = { cli: "ui login" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P3b" }; }
   rpc ModelList(ModelListRequest) returns (ModelListResponse) { option (op) = { cli: "model list" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P1a" }; }
   rpc ModelInstall(ModelInstallRequest) returns (ModelInstallResponse) { option (op) = { cli: "model install" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
   rpc ModelUse(ModelUseRequest) returns (ModelUseResponse) { option (op) = { cli: "model use" primary_field: "name" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
@@ -1668,6 +1693,8 @@ the agent named in `meta.agent`, as admin unless `act_as = agent`.
 
 ### 14.9 frame.proto
 
+Byte layouts, a decoded example and sequence diagrams: [wire protocol](agent-memory-protocol.md).
+
 ```proto
 syntax = "proto3";
 package agentmemory.v1;
@@ -1675,9 +1702,12 @@ import "google/protobuf/timestamp.proto";
 import "agentmemory/v1/common.proto";
 import "agentmemory/v1/host.proto";
 
-// A device or admin key's proof (access §6.4). On TLS it signs the connection's exporter value; on the
-// Unix socket it signs HelloOk.challenge and is sent in an Auth frame.
-message KeyProof { string credential_id = 1; optional string agent_id = 2; google.protobuf.Timestamp at = 3; bytes signature = 4; }
+// A device or admin key's proof (access §6.4). The signature covers canonical bytes: every field
+// prefixed with its length (u16 big-endian), `at` as u64 big-endian Unix milliseconds, in the order
+// label "agent-memory-auth/1", server_id, binding, agent_id ("" for an admin key), credential_id, at.
+// binding: the TLS exporter value on TLS; HelloOk.challenge on the Unix socket (sent in an Auth frame).
+message KeyProof { string credential_id = 1; optional string agent_id = 2; google.protobuf.Timestamp at = 3;
+                   bytes signature = 4; }   // ECDSA P-256 / SHA-256, fixed 64 bytes r ‖ s (not DER)
 message Hello {
   HelloInput input = 1;
   oneof auth {
@@ -1689,13 +1719,14 @@ message Hello {
 }
 message Grant { string access_token = 1; google.protobuf.Timestamp expires_at = 2; Role role = 3; optional string agent_id = 4;
                 string credential_id = 5; }
-message HelloOk { HelloOutput output = 1; optional bytes challenge = 2; optional Grant grant = 3; optional Error auth_error = 4; }
+// error: any connection-level refusal (unauthenticated, version_unsupported); round 6: renamed from auth_error
+message HelloOk { HelloOutput output = 1; optional bytes challenge = 2; optional Grant grant = 3; optional Error error = 4; }
 message Auth { KeyProof key = 1; }       // answers HelloOk.challenge on the Unix socket
 message Call {
   string method = 1;                    // "agentmemory.v1.AgentMemory/Recall"
   bytes request = 2;                    // encoded XRequest
   string json_request = 3;              // alternative: AMP-JSON XRequest (light CLI --input-json; Agentic Org adapter)
-  uint32 deadline_ms = 4;
+  reserved 4; reserved "deadline_ms";   // round 6: the deadline is RequestMeta.deadline_ms only
 }
 message Result {
   bytes response = 1;                   // encoded XResponse (omitted when only `rendered` was asked for)
@@ -1705,9 +1736,12 @@ message Result {
 }
 message Event { bytes item = 1; }        // encoded MemoryEvent (Subscribe) or ExportChunk (AgentExport)
 message Cancel {}
-message GoAway { string reason = 1; }
+// reason: "shutdown" | "idle" | "protocol_error: <detail>" | "format_unsupported: <supported formats>"
+// last_call_id: the highest call id accepted; calls above it were not processed and are safe to retry
+message GoAway { string reason = 1; uint64 last_call_id = 2; }
 message Frame {
-  uint64 id = 1;                        // call id chosen by the client; 0 = connection
+  uint64 id = 1;                        // 0: connection frames (Hello, HelloOk, Auth, GoAway); calls: >= 1, strictly
+                                        // increasing per connection, chosen by the client (lower or reused: protocol error)
   oneof body { Hello hello = 2; HelloOk hello_ok = 3; Call call = 4; Result result = 5; Event event = 6; Cancel cancel = 7;
                GoAway go_away = 8; Auth auth = 9; }
 }
@@ -1743,7 +1777,7 @@ message EnrollStartInput { oneof target { string agent_id = 1; EnrollCreate crea
                            string platform = 4; bytes public_key = 5; KeyProtection protection = 6; }   // public_key: P-256, SubjectPublicKeyInfo DER
 message EnrollStartOutput { string enrollment_id = 1; string user_code = 2; uint32 expires_in_s = 3; uint32 interval_s = 4;
                             bytes nonce = 5; bool approved = 6; string approve_hint = 7; }   // approved: automatic (single-user)
-message EnrollPollInput { string enrollment_id = 1; bytes signature = 2; }              // over enrollment_id ‖ nonce
+message EnrollPollInput { string enrollment_id = 1; bytes signature = 2; }   // 64-byte r ‖ s over the canonical bytes of ("agent-memory-enroll/1", enrollment_id, nonce), access §6.4
 message EnrollPollOutput { string state = 1; optional string device_id = 2; optional AgentIdentity identity = 3;   // pending | approved | denied | expired
                            optional string admin_credential_id = 4; }
 
@@ -1786,6 +1820,9 @@ message AdminKeyRevokeInput { string credential_id = 1; }
 message AdminKeyRevokeOutput { AdminKeyInfo key = 1; }
 message TlsRotateInput {}
 message TlsRotateOutput { repeated string tls_pins = 1; }
+// browser UI login (access §6.9): url = https://<server>/ui/#login=<one-time code>
+message UiLoginInput {}
+message UiLoginOutput { string url = 1; google.protobuf.Timestamp expires_at = 2; }
 ```
 
 `admin.proto` imports `access.proto` (for `AgentIdentity` and `DeviceInfo`); `access.proto` imports

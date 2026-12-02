@@ -3,18 +3,21 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+2. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+   place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
+   RC-52, AM-ADR-49 to 51).
+3. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-3. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+4. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-4. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+5. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-5. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+6. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-6. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+7. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -26,12 +29,12 @@ This file is the single decision ledger. Read it top down:
 | Unit of memory | One store per named agent (`agent_id`, opaque). Instances and sub-agents share it and act as one individual; sessions separate only working memory and provenance. Repositories, projects, teams, people and other agents are entities in the agent's graph, not scopes | AM-ADR-25, [architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent) |
 | Agent identity | A committed file `.agents/agent-memory/<handle>/agent-memory.json` per agent in a repository (several per repository), with no secrets; the same file anywhere means the same agent and memory. Resolution: explicit choice → "you are X" → the only file → `ambiguous_agent` (the agent asks the user). `init`, `whoami`, `login`, `logout` | AM-ADR-40, [access §3-§5](agent-memory-access.md#3-agent-identity-files) |
 | Access | Exactly two roles: `agent` (its own memory only) and `admin` (everything). No managers, teams, viewers or grants; "principal" means the admin. Hosts are admin clients | AM-ADR-37, [access §2](agent-memory-access.md#2-roles) |
-| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server), admin behind user presence where it exists without signed builds (polkit), otherwise refused unless the person opts in (`admin_presence = "none"`, audited). **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens | AM-ADR-40, [access §6-§8](agent-memory-access.md#6-credentials) |
+| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server), admin behind user presence where it exists without signed builds (polkit), otherwise refused unless the person opts in (`admin_presence = "none"`, audited). **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens. Key proofs sign length-prefixed canonical bytes behind a label per proof kind, with a fixed 64-byte signature | AM-ADR-40, AM-ADR-51, [access §6-§8](agent-memory-access.md#6-credentials) |
 | Sharing between agents | None. Documents are the shared medium; each agent keeps its own projection (at `agent` trust; `system` only for verbatim quotes of hash-verified text; never enough for core memories alone). What others said is the agent's own episodic memory. Rules are per agent; the admin applies one rule to many agents by stable key | AM-ADR-26 |
 | Binaries | `agent-memory`: light CLI for agents and people (no database, no model, no async runtime; AMP frame over the Unix socket and TLS with `rustls` + `ring`; ≤ 3 MB, measured 1.18 MB). `agent-memoryd`: server (storage, model, pipeline, admin) | AM-ADR-13, AM-ADR-44, [server and CLI](agent-memory-server-and-cli.md) |
-| Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help and MCP tools generated; every operation carries its role | AM-ADR-14, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
-| Transports | **Network first**: the light CLI speaks the AMP frame over the Unix socket (trusted local) and over TCP + TLS 1.3 (`rustls` + `ring`, blocking, server key pinned in the committed `agent-memory.json`, a token on every connection) for sandboxed or remote agents; no TLS resumption or 0-RTT now (a later option for read-only calls at RTT ≥ 5 ms). gRPC through ALPN on the TLS port for the v2 UI and other-language clients (P3b), without server-rendered text; MCP bridge (spike S-1) | AM-ADR-44, AM-ADR-39, AM-ADR-15 |
-| Async runtime | None in the core or the light CLI; `tokio` only in the optional gRPC edge | AM-ADR-16 |
+| Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help, MCP tools, HTTP routes, an OpenAPI 3.1 document and TypeScript types generated; every operation carries its role | AM-ADR-14, AM-ADR-49, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
+| Transports | **Network first**: the light CLI speaks the AMP frame over the Unix socket (trusted local) and over TCP + TLS 1.3 (`rustls` + `ring`, blocking, server key pinned in the committed `agent-memory.json`, a token on every connection) for sandboxed or remote agents; no TLS resumption or 0-RTT now (a later option for read-only calls at RTT ≥ 5 ms). **An HTTP/JSON API** on the same TLS port, chosen by ALPN (P3b), for the browser UI, scripts and `curl`, clients in languages other than Rust and hosts that prefer HTTP: `POST /v1/<operation>` with AMP-JSON, business errors as 200 with `ok: false`, HTTP statuses for transport and auth failures, Server-Sent Events for streams, bearer tokens, a same-origin cookie session for the browser UI; **no gRPC** (owner decision, round 6). Rust hosts, Agentic Org's adapter included, stay on the AMP frame; a host may choose either door. Frame rules: exactly one `Result` per call (`cancelled`, `deadline_exceeded`), strictly increasing call ids, `GoAway.last_call_id`, idle close after 5 minutes ([protocol](agent-memory-protocol.md)); MCP bridge | AM-ADR-44, AM-ADR-49, AM-ADR-51, AM-ADR-39, AM-ADR-15 |
+| Async runtime | None in the core or the light CLI; `tokio` only in the optional HTTP edge crate `agent-memory-http` | AM-ADR-16 as amended by AM-ADR-49 |
 | Server lifecycle | `agent-memoryd serve` in the foreground, or supervision by a host or an operator; no socket activation and no shipped launchd or systemd units; the CLI never starts a server; offline only on a missing or refused connection (once connected, the CLI waits ≤ 2 s); offline writes spooled and replayed by the client with its own credential | AM-ADR-42, AM-ADR-17 |
 | Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0, 97M parameters, 384 dimensions, multilingual and code) on `candle` f32 with **our own ModernBERT port** (min cosine 1.000000), safe `pread` loader (RSS 172 MB), 2 query threads and 1 background thread; downloaded on demand (220.2 MB at revision `835ad140…`, pinned by hash, our own `LICENSE`/`NOTICE`), configurable mirror, `model install --from <file>` offline; lexical + graph (degraded) until ready. Query embedding p95 ≤ 45 ms (≤ 16 tokens) and ≤ 80 ms (≤ 64 tokens); ≥ 1,000 tokens/s per background thread (owner re-budget). `ort` is the owner-selectable alternative (spike S-2) | AM-ADR-45, AM-ADR-35, [server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model) |
 | Write path | Ack at intake: durable and lexically searchable, ≤ 5 ms server side on Linux (≤ 15 ms on macOS), ≤ 10 / 20 ms end to end; background transactions ≤ 5 ms while foreground work waits; then `received → encoded (≤ 1 s) → appraised (≤ 1 s) → linked (≤ 5 s) → consolidated (≤ 10 s)` p95 at nominal load; back-pressure, rate limits per agent and session, idempotency keys. Read side effects are fire-and-forget, droppable lane writes | AM-ADR-19, AM-ADR-33, [ingestion §3](agent-memory-ingestion.md#3-live-write-path) |
@@ -41,14 +44,14 @@ This file is the single decision ledger. Read it top down:
 | Identity | Core memories in six facets, **emerging from the agent's memories with no approval**; every change (form, activate, evolve, demote, revert, edit) carries its lineage (memory ids and weights, triggers); automatic gates: evidence thresholds, no external content in the lineage, rules, rate, probation, a weekly drift budget ≤ max(2, ⌊0.2 × core set size⌋) non-admin changes; the admin views, edits (an `admin`-sourced memory in the lineage) and reverts, and follows a change feed | AM-ADR-36, AM-ADR-22, [model §8](agent-memory-model.md#8-identity-and-core-memories) |
 | Agent verbs | `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`, `relations`, `note`, `watch`, `whoami`; a primer of 1,005 bytes that tells the agent how to find out who it is and to ask the user rather than guess; capture by admin clients and by Claude Code and Codex hooks with the agent's credential | AM-ADR-23, [interfaces §7-§8](agent-memory-interfaces.md#7-operation-catalogue) |
 | Rendering | Every retrieved memory text except rules is inside one `<<<MEMORY … MEMORY>>>` fence marked as data, not instructions, in every render | AM-ADR-34, [interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets) |
-| Contract completeness | The full IDL is in [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1): 78 methods, each with a role; one `Outcome` enum; explicit 2,000-byte gist threshold; every operation with `XInput`/`XOutput` | AM-ADR-14 |
-| Admin management API | One API for any host: create or register agents (with their identity file), list, show, delete; enrollment approval; devices; tokens for hosts to inject; admin keys; export, upload, import and move; TLS rotation; status | AM-ADR-42, [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api) |
+| Contract completeness | The full IDL is in [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1): 79 methods (`ui login` added in round 6), each with a role; a closed set of 17 error codes with retry rules and HTTP statuses; one `Outcome` enum; explicit 2,000-byte gist threshold; every operation with `XInput`/`XOutput` | AM-ADR-14 |
+| Admin management API | One API for any host: create or register agents (with their identity file), list, show, delete; enrollment approval; devices; tokens for hosts to inject; admin keys; export, upload, import and move; TLS rotation; browser UI login codes (P3b); status | AM-ADR-42, [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api) |
 | Graph | A property graph inside each agent store: entity nodes (16 kinds), claim edges (memories with triples), mention edges with spans, memory links, source anchors; a predicate registry; traversal in the core over covering indexes; no graph database. `check` walks have no per-node cap; a truncated walk answers `unknown`, never `clear`. People and agents merge only on a shared identity or by the admin | AM-ADR-29, [storage §3](agent-memory-storage.md#3-the-graph) |
 | Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten | AM-ADR-29, [recall §5](agent-memory-recall.md#5-about-an-entity) |
 | Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores; one writer lane per agent with group commit; lazy per-agent migrations. **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3) | AM-ADR-27, AM-ADR-46, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
 | Postgres layout | `schema_per_agent` by default up to 1,000 agents per database (~185 relations each); `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) for larger fleets; one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream; spike S-PG sets the threshold | AM-ADR-28, [storage §8](agent-memory-storage.md#8-postgres-backend) |
 | Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. At 1M: frequent-term lexical queries rank a window of the newest matches; vector search runs over core-resident binary codes (about 57 MB per 1M-memory agent) with a primary-key rerank and a recall gate on real embeddings | AM-ADR-47, AM-ADR-48, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
-| v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client | AM-ADR-24, [UI vision](agent-memory-ui-v2.md) |
+| v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
 | MVP | P0 + P1a + P1b: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase | [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
@@ -96,7 +99,8 @@ by the round-4 decisions.
 | RC-17 to RC-31 | Accepted (round 2, below); RC-19 amended by RC-36, RC-20 by RC-40, RC-25 by RC-37 |
 | RC-32 to RC-35 | Round 3: RC-33 and RC-34 accepted; **RC-32 superseded by RC-42 and RC-45**; **RC-35 superseded by RC-44** |
 | RC-36 to RC-46 | Accepted (round 4, below); RC-41 settled by RC-49, and the pending transport choice of RC-42 by RC-47 |
-| RC-47 to RC-50 | Accepted (round 5, below) |
+| RC-47 to RC-50 | Accepted (round 5, below); RC-47's gRPC clause replaced by RC-51 |
+| RC-51 and RC-52 | Accepted (round 6, below) |
 
 ### Decision index (AM-ADR)
 
@@ -110,14 +114,15 @@ by the round-4 decisions.
 | 06 | Bi-temporal supersede vs retract | Accepted |
 | 07 | Embeddings optional, installed explicitly | Superseded by 18 and 35 |
 | 08 | Extraction outside the engine (claim and submit) | Accepted; generalized to projection and reflection jobs |
-| 09 | No async runtime in the core; one writer thread per process | Amended by 16 (`tokio` at the gRPC edge only) and 27 (one writer lane per agent store replaces the single writer thread) |
+| 09 | No async runtime in the core; one writer thread per process | Amended by 16 (`tokio` at one edge only: gRPC until round 6, now the HTTP edge crate) and 27 (one writer lane per agent store replaces the single writer thread) |
 | 10 | Episodes durable and searchable on commit (the removed `retain` verb; episodes now arrive through `capture`) | Amended by 19 and 33 |
 | 11 | Separate repository | Accepted; the nested-workspace interim option is dropped |
 | 12 | Structured queries over intent routing | Accepted |
-| 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42 |
+| 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42; in round 6: the gRPC parts of 15, 16 and 24 superseded by 49 (16 now reads "`tokio` only in the optional HTTP edge crate"), 14 amended by 49 |
 | 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)); **31 superseded by 40**, **32 superseded by 39** |
-| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds |
-| 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes |
+| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49 |
+| 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes; the gRPC clause of 44 superseded by 49 |
+| 49-51 | Round 6 | Accepted ([below](#new-decisions-am-adr-49-to-51)): HTTP/JSON API instead of gRPC, browser sessions for the UI, frame rules and canonical proofs |
 
 ### Spikes and questions that still need the owner
 
@@ -130,6 +135,118 @@ by the round-4 decisions.
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | Open questions for the owner | | None at present |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 6 (2026-12-02): HTTP/JSON API and protocol rules
+
+Two owner-driven changes. The owner dropped gRPC on 2026-12-02 and asked for an HTTP/JSON API on the
+existing TLS port. And the [wire protocol](agent-memory-protocol.md) document, written byte by byte,
+settled nine gaps (G1 to G9) that are now folded into the IDL and the specs. Spike S-5 (Linux
+credentials) is still running; its results come as a separate round, so the credentials design is
+unchanged apart from the canonical proof bytes (G7).
+
+### Inputs
+
+| Input | Source |
+| --- | --- |
+| Drop gRPC (`tonic`, `tonic-web`, HTTP/2 for gRPC). HTTP/JSON on the TLS port by ALPN (`amp/1`: AMP frame; `http/1.1` or `h2`: HTTP), served by `axum` in an optional edge crate that is the only `tokio` user; the light CLI unaffected. `POST /v1/<operation>` with the `XRequest` in AMP-JSON, the `XResponse` back; business errors 200 with `ok: false`, statuses for transport and auth failures (400, 401, 403, 404, 413, 429 with `Retry-After`, 503, 504); `GET /v1/schema` and an optional OpenAPI 3.1 document; `render` defaults to `none`; SSE for `subscribe` and `agent-export`, resumable; bearer tokens; a cookie session with CSRF or an in-memory bearer for the browser (pick one); CORS allow-list off by default; codegen for routes, OpenAPI and TypeScript types; `Capabilities.grpc` becomes `http` | Owner decision, 2026-12-02 |
+| The HTTP door serves the browser UI, scripts and `curl`, clients in languages other than Rust, and any host that prefers HTTP; Agentic Org's adapter stays an AMP-frame client; a host may choose either door; AM-ADR-16 becomes "`tokio` only in the optional HTTP edge crate" | Coordinator clarification, same round |
+| G1 to G9 | [protocol §12](agent-memory-protocol.md#12-gaps-settled-here-folded-into-the-idl-in-round-6) |
+
+### How it was applied
+
+| Area | Change | Where |
+| --- | --- | --- |
+| HTTP/JSON API | `agent-memory-http` (feature `http`, P3b) replaces `agent-memory-grpc`: `axum` on `hyper` and `tokio`, the only `tokio` crate; it owns the TLS port's acceptor when enabled and hands ALPN `amp/1` connections to the blocking frame reader through a synchronous bridge. In the default build from P3b, off until `http.enabled`; ≤ 6 MB, measured in CI | [server and CLI §1-§4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b), [architecture §3, §11, §12](agent-memory-architecture.md#3-system-context) |
+| Routes | `POST /v1/<cli words joined by '-'>` per method, generated from `OpSpec.cli`; `GET /v1/schema`, `GET /v1/schema/<operation>`, `GET /v1/openapi.json`; `GET` stream variants for the browser's `EventSource` (cookie only); `/ui/` routes for the browser UI | server and CLI §4.5, [interfaces §2.3, §14.8](agent-memory-interfaces.md#23-code-generation) |
+| Status codes | 200 for business outcomes; 400, 401, 403, 404, 405, 413, 415, 429, 500, 503, 504 for transport, authentication and server-state failures, always with the JSON envelope; an HTTP column in the error table | server and CLI §4.5, [interfaces §5](agent-memory-interfaces.md#5-error-model) |
+| Streams | SSE with `id: <agent_id>/<seq>`, `Last-Event-ID` or the `after` map, 15 s keepalive comments, `event: result` at the end; export also as an NDJSON download ending with its blake3 footer | server and CLI §4.5, [interfaces §10](agent-memory-interfaces.md#10-event-stream) |
+| Rendering | `render` defaults to `none` on HTTP; `text` on request | [interfaces §3.1](agent-memory-interfaces.md#31-request-metadata) |
+| Browser sessions | `agent-memory ui login` (a new admin operation, P3b) mints a one-time code in a URL fragment; the page exchanges it for a `__Host-am_session` cookie (`Secure`, `HttpOnly`, `SameSite=Strict`), with a CSRF header and an origin check; writes within 5 minutes of login; strict CSP; CORS off by default and never with the cookie; a `ui_sessions` registry table | [access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions), [storage §7.5](agent-memory-storage.md#75-registry-ddl-registrydb) |
+| Codegen | Routes, OpenAPI 3.1 and TypeScript types (types only, our own emitter); `agent-memory-proto` loses its `grpc` feature | interfaces §2.3 |
+| G1 | `ERROR_CODE_CANCELLED = 16` (no retry), `ERROR_CODE_DEADLINE_EXCEEDED = 17` (retry with the same key); a write that committed first answers its success | interfaces §5, §14.2 |
+| G2 | `RequestMeta.deadline_ms` is the only deadline; `Call` field 4 and its name reserved | interfaces §3.1, §14.9 |
+| G3, G4, G5, G8 | Call ids ≥ 1 and strictly increasing; `GoAway.last_call_id`; what closes a connection; preface and format mismatch; TCP keepalive 60 s and idle close after 5 minutes | [server and CLI §4.2](agent-memory-server-and-cli.md#42-amp-frame), interfaces §14.9, protocol §3.1, §6, §9, §10 |
+| G6 | `HelloOk.auth_error` renamed `HelloOk.error`, same number | interfaces §14.9, protocol §4, §6, §10 |
+| G7 | Length-prefixed canonical bytes, `time` as u64 milliseconds, 64-byte `r ‖ s`; refined with a label per proof kind (`agent-memory-auth/1`, `agent-memory-enroll/1`) and every byte field prefixed | [access §6.3, §6.4](agent-memory-access.md#64-handshake-and-access-tokens), interfaces §14.9, §14.10, protocol §7.3 |
+| G9 | `Capabilities.grpc` renamed `http`, same number | interfaces §14.5 |
+
+### New requirement changes RC-51 and RC-52
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-51 | gRPC (with gRPC-Web) serves the v2 UI and clients in other languages, without server-rendered text (RC-18, RC-42, RC-47) | An HTTP/JSON API on the same TLS port serves the browser UI, scripts, clients in languages other than Rust and hosts that prefer HTTP: the same operations and messages in AMP-JSON, SSE streams, bearer tokens, a same-origin cookie session for the browser UI; gRPC is not used. Rust hosts keep the AMP frame | Owner decision, 2026-12-02 |
+| RC-52 | "Every call gets one `Result`" with no code for a cancel or a deadline; two deadline fields; call ids, close rules, preface mismatch, keepalive and proof bytes unwritten | Every call gets exactly one outcome (`cancelled`, `deadline_exceeded` added); one deadline; strictly increasing call ids with `GoAway.last_call_id`; written close and keepalive rules; unambiguous proof bytes | Protocol gaps G1-G9 |
+
+### New decisions AM-ADR-49 to 51
+
+**AM-ADR-49 HTTP/JSON API instead of gRPC** (owner decision; supersedes the gRPC parts of
+AM-ADR-15, 16, 24, 39 and 44; amends AM-ADR-14). *Context*: the owner wants the v2 UI, scripts and
+other languages served without an RPC framework; the light CLI already uses the AMP frame (S-1).
+*Decision*: `POST /v1/<operation>` on the TLS port by ALPN, AMP-JSON bodies equal to the frame's
+`XRequest` and `XResponse`, business errors 200 with `ok: false`, statuses for transport and
+authentication failures, SSE for streams, bearer tokens, routes, OpenAPI and TypeScript types
+generated from the protos; `axum` in `agent-memory-http`, the only `tokio` crate. Rust hosts keep the
+AMP frame; a host may choose either door. *Alternatives*: gRPC with gRPC-Web (a framework and a
+second runtime path in the server, binary bodies opaque to browser tools and `curl`, gRPC-Web's
+proxy and trailer quirks: dropped by the owner); resource-style REST (a second mapping beside the
+operation catalogue, drifting from it); JSON-RPC on one endpoint (one URL hides the operations from
+logs, proxies and OpenAPI); kebab-case URLs derived otherwise than from the CLI words (two
+vocabularies). *Consequences*: no `tonic`; JSON encoding on the HTTP path only; URLs, CLI and docs
+share one vocabulary; the event stream works with `EventSource`; the feature adds ≤ 6 MB.
+
+**AM-ADR-50 Browser sessions for the built-in UI** (new). *Context*: the UI renders memory text,
+which holds untrusted content, so injected script is the main browser risk. *Decision*: a
+one-time login code from the admin operation `ui login`, carried in a URL fragment and exchanged once
+for a `__Host-` cookie (`Secure`, `HttpOnly`, `SameSite=Strict`), with a CSRF header, an origin
+check, a strict Content Security Policy, 30 minutes idle and 8 hours absolute, writes only within 5
+minutes of login; CORS off by default, exact origins for bearer calls only. *Alternatives*: a
+short-lived bearer in the page's memory (injected script can copy it out and use it elsewhere until
+it expires; `EventSource` cannot send it); a bearer in `localStorage` (persistent and readable by
+any script); a token in a URL (logged). *Consequences*: one new admin operation (79 methods); a
+`ui_sessions` registry table; browsers need a certificate they trust for a network address; a
+browser session never holds more write power than a 5-minute admin token.
+
+**AM-ADR-51 Frame rules and canonical proofs** (folds G1-G9; amends AM-ADR-15 and AM-ADR-40).
+*Decision*: the codes `cancelled` and `deadline_exceeded`, so every call gets exactly one outcome;
+`RequestMeta.deadline_ms` as the only deadline; call ids ≥ 1 and strictly increasing, with
+`GoAway.last_call_id`; protocol errors close with a `GoAway`, request-level errors keep the
+connection; a silent close on wrong magic, a format-1 `GoAway` on an unknown format; TCP keepalive
+and a 5-minute idle close; `HelloOk.error`; `Capabilities.http`; proofs over length-prefixed fields
+behind a label per proof kind, signed as a fixed 64-byte `r ‖ s`. *Alternatives*: G7 as first
+written (no label for `enroll poll`, fixed-size fields unprefixed): one rule is simpler for
+implementers in other languages, and separate labels keep an enrollment signature from ever passing
+as an auth proof. Keeping `Call.deadline_ms` beside `RequestMeta.deadline_ms`: two sources of truth,
+and HTTP has no `Call`. *Consequences*: the IDL changes before v1 ships, so renames keep their field
+numbers; the protocol document and the specs agree.
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| URL naming | `POST /v1/<cli words joined by '-'>`, every operation `POST`; `GET` only for discovery and the browser's stream variants | One vocabulary with the CLI, the docs and the catalogue; lower-case kebab case as URL paths usually are; derived mechanically from `OpSpec.cli`, so routes cannot drift; operations are verbs with structured inputs, so resource-style REST would be a second, lossy mapping |
+| Browser authentication | Same-origin `HttpOnly` cookie session from a one-time code, CSRF header plus origin check, 5-minute write window | An `HttpOnly` cookie cannot be read by injected script, and the UI shows untrusted memory text; CSRF, the cookie's own risk, is closed three ways; `EventSource` sends cookies but not headers; sessions are server-side and revocable |
+| Status mapping | Business outcomes 200 (including `forbidden` from trust rules and `version_unsupported` for a store); 403 only for role, CSRF and origin failures; 404 and 405 answer `unsupported`; 400 and 415 answer `invalid_input`; `internal` and `storage` 500; a disconnect is the cancel and gets no response | Keeps HTTP statuses for what proxies, retries and monitoring must see, while the envelope stays the contract; every error body carries the same envelope |
+| A new operation | `ui login` (admin, P3b) | The browser needs a login handoff whichever credential it holds, and the light CLI has no HTTP client |
+| Feature in the default build | `http` compiled into the default server from P3b, off by configuration | One release artefact; no listener surface until the admin enables it |
+| Renames in place | `HelloOk.error` and `Capabilities.http` keep their field numbers | Nothing has shipped; the descriptor snapshot starts at the first release |
+| No key proofs over HTTP in v1 | Clients get tokens over the AMP frame or from `token issue` | Avoids a second proof exchange; a challenge-signed HTTP exchange can be added later without changing tokens |
+| Tokens never in URLs | `GET` stream routes accept only the cookie session | Query strings end up in logs and histories |
+
+### Open questions for the owner
+
+None.
+
+### Document changes (round 6)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md) | Decision table (HTTP/JSON API, async runtime, doors for hosts); §2 crates; §3 process model and acceptor; §4.1 TLS listener; §4.2 connection rules (G2-G5, G8), `Cancel`; §4.3 ALPN, browser certificates, tokens on HTTP; §4.4 gRPC kept as the rejected alternative; §4.5 replaced by the HTTP/JSON API; §5.2 authentication row; §11 the `http` feature's size; SC-1 and SC-11 |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | §1 doors; §2.3 codegen outputs (routes, OpenAPI, TypeScript, no `grpc` feature); §3.1 `render`, `deadline_ms`, `Idempotency-Key`; §5 error table with `cancelled`, `deadline_exceeded` and an HTTP column; §7 and §8.16 `ui login`; §10 SSE; I-18; §14.2 error codes; §14.5 `Capabilities.http`; §14.8 79 methods and routes; §14.9 `KeyProof` bytes, `HelloOk.error`, `Call` field 4 reserved, `GoAway.last_call_id`, call ids; §14.10 `ui login`, enroll-poll signature |
+| [agent-memory-access.md](agent-memory-access.md) | Decision table; §6.3 and §6.4 canonical proof bytes (G7); §6.9 HTTP clients and browser sessions; §7 `ui login`; §8 browser threat-model row; §9 `ui_sessions`; AC-7 and AC-15 |
+| [agent-memory-protocol.md](agent-memory-protocol.md) | §1 doors and the HTTP spec links; §3.1 and §3.2 close rules; §4 class diagram and table; §6 lifecycle (format, idle, deadline); §7.3 signed bytes table; §7.5; §7.8 SSE note; §7.10 `last_call_id`; §8 to §11; §12 marked as folded in round 6, with a G7 refinement and where each gap landed |
+| [agent-memory-architecture.md](agent-memory-architecture.md), [agent-memory-storage.md](agent-memory-storage.md), [agent-memory-ui-v2.md](agent-memory-ui-v2.md) | System context, components, runtime, builds, dependency rule, `[http]` configuration; the `ui_sessions` DDL; the browser transport row |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [agent-memory-evaluation.md](agent-memory-evaluation.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | Crate list and closure rule, P3b scope, A3-3, pull-forward of the HTTP API; HTTP benchmark; RC-51 and RC-52 |
+| [README.md](README.md), [../README.md](../README.md) | Round 6 in the index and the summary |
 
 ## Round 5 (2026-12-02): spike results
 
@@ -183,7 +300,8 @@ no TLS resumption or 0-RTT now. *Alternatives*: a `tonic` gRPC client (70 crates
 rendered output); OpenSSL with session files and 0-RTT reads (4.95 ms p50 locally); `aws-lc-rs`
 (22 to 30 ms of entropy seeding per process). *Consequences*: one binary, one codec; about +0.5 ms
 per call over the Unix socket; 0-RTT is a later option for read-only calls on links with RTT ≥ 5 ms
-and needs our own server ticket store.
+and needs our own server ticket store. *Round 6*: the clause keeping gRPC for the v2 UI and
+other-language clients is superseded by AM-ADR-49; the light CLI decision stands.
 
 **AM-ADR-45 Embedding runtime and budgets** (amends AM-ADR-18 and AM-ADR-35). *Decision*: `candle`
 0.11.1 f32 with our own ModernBERT port, a safe `pread` loader (no `mmap`, no `unsafe`),
@@ -339,7 +457,7 @@ from context; mention spans become part of the link stage from P1a.
 trusted local use, both with the same credentials; the light CLI speaks TLS; whether it uses the
 AMP frame or gRPC over TLS, and how it resumes sessions, is **pending spike S-1**. Host mode and its
 sockets are removed. *Consequences*: sandboxed agents and other machines reach the server; the light
-CLI's budget grows (≤ 4 MB, ≤ 45 crates, pending S-1; settled in round 5 by RC-47 / AM-ADR-44 at ≤ 3 MB and ≤ 25 linked crates).
+CLI's budget grows (≤ 4 MB, ≤ 45 crates, pending S-1; settled in round 5 by RC-47 / AM-ADR-44 at ≤ 3 MB and ≤ 25 linked crates). *Round 6*: ALPN now offers `amp/1` and HTTP (`http/1.1`, `h2`); gRPC is superseded by AM-ADR-49.
 
 **AM-ADR-40 Agent identity files and credentials** (supersedes AM-ADR-31; amends AM-ADR-25).
 *Decision*: committed identity files name agents without secrets; the CLI resolves the agent or
@@ -593,7 +711,9 @@ the service and messages; AMP-JSON (proto field names, short enum names, all fie
 strict input) is generated; JSON Schemas, CLI tables, help and MCP tools are generated with `protox`
 and `prost`, committed and diff-checked; a descriptor snapshot gates compatibility. *Alternatives*:
 keep JSON Schema as the source (no native streaming or gRPC, JSON in the client). *Consequences*: a
-code generator in the workspace; JSON stays first-class for agents.
+code generator in the workspace; JSON stays first-class for agents. *Round 6*: gRPC is dropped;
+protobuf stays the source and also generates the HTTP routes, OpenAPI and TypeScript types
+(AM-ADR-49).
 
 **AM-ADR-15 Transports.** *Decision*: the AMP frame (preface `AMP\x01`, 4-byte big-endian length,
 protobuf `Frame` with call ids, results, events, cancel, go-away) over a Unix socket for the light
@@ -602,12 +722,14 @@ uses a host-only socket and an optional token-only agent socket, AM-ADR-32); gRP
 remote clients and the UI (P3b); an MCP bridge as a frame client. Same messages, method names and
 dispatcher on every transport. *Alternatives*: gRPC for the light CLI (HTTP/2 stack and runtime in
 the client; spike S-1 measures it); JSON lines (no binary efficiency, no streaming contract).
-*Consequences*: two framings to test; the frame client fits the ≤ 3 MB budget.
+*Consequences*: two framings to test; the frame client fits the ≤ 3 MB budget. *Round 6*: the
+gRPC and gRPC-Web door is superseded by the HTTP/JSON API (AM-ADR-49); the frame rules are AM-ADR-51.
 
 **AM-ADR-16 Async runtime only at the gRPC edge** (amends AM-ADR-09). *Decision*: the core, the
 frame server, the pipeline and the light CLI stay synchronous (threads, bounded queues); the gRPC
 edge runs a small `tokio` runtime and hands calls to the core through bounded channels.
-*Consequences*: small binaries and simple reasoning; gRPC is optional.
+*Consequences*: small binaries and simple reasoning; gRPC is optional. *Round 6*: amended by
+AM-ADR-49 to "`tokio` only in the optional HTTP edge crate `agent-memory-http`"; gRPC is gone.
 
 **AM-ADR-17 Server lifecycle and offline behaviour.** *Context*: REVIEW F-11 forbade detached
 auto-spawn; B1 asks for zero setup. *Decision*: foreground `serve`, a user service with socket
@@ -670,7 +792,8 @@ flow without the agent spending tokens.
 **AM-ADR-24 v1 exposes what the v2 UI needs.** *Decision*: an event outbox written in the same
 transaction as each change, stable ids and refs, appraisal, stage and tier on every memory, graph
 and identity queries; subscription in P3b; gRPC-Web for browsers. *Consequences*: the UI is a client,
-not a redesign.
+not a redesign. *Round 6*: browsers use the HTTP/JSON API with Server-Sent Events and a cookie
+session (AM-ADR-49, AM-ADR-50).
 
 **AM-ADR-25 The agent is the unit of memory** (amends AM-ADR-04; replaces RC-12's banks). *Decision*:
 one store per `agent_id`; every call bound to one agent; instances and sub-agents share the store

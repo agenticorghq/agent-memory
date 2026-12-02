@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -136,6 +136,12 @@ Each phase exit gates the subset its features support ([implementation plan §4]
   over loopback `tls://` with a cached token, interleaved across variants (S-1's method); the exec
   floor of a `--version` call reported next to them; token renewal per keystore; binary size, linked
   crates and peak memory against [server and CLI §11](agent-memory-server-and-cli.md#11-budgets).
+- **HTTP/JSON API** (P3b): 1,000 calls per operation over `h2` and over HTTP/1.1 keep-alive with a
+  bearer token, next to the AMP frame for the same calls; target: ≤ 1 ms p95 added over the frame on
+  loopback for responses up to 16 KiB (JSON encoding and decoding, routing). Server-Sent Events: 10
+  subscribers while 16 writers run, end-to-end event lag p95, and resume after a forced disconnect
+  with no event lost. Binary size of the `http` feature (≤ 6 MB) and the server's RSS with it
+  enabled.
 - **Model**: the reference-vector test (min cosine ≥ 0.999 against the committed S-2 fixture) and the
   token-id parity test against the Python tokenizer, in CI on every `candle` or `tokenizers` change;
   query embedding p50 / p95 at 16 and 64 tokens with 2 threads; background tokens/s per thread; RSS
