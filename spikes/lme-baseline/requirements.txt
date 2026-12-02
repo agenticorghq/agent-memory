@@ -1,0 +1,5 @@
+# Python 3.13.18; install with: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+onnxruntime==1.32.0
+tokenizers==0.23.3
+numpy==2.5.5
+rank_bm25==0.2.2
