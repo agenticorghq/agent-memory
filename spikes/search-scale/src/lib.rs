@@ -13,10 +13,23 @@ pub const WORDS: usize = DIMS / 64; // u64 words per 1-bit code (6 = 48 bytes)
 
 // ---------------------------------------------------------------- data
 
+/// Reads a row-major f32 file in 16 MiB pieces straight into the result (no second full-size
+/// byte copy: at 1M x 384 that copy alone was 1.5 GB of peak memory).
 pub fn load_f32(path: &str) -> Vec<f32> {
-    let b = std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    assert_eq!(b.len() % (DIMS * 4), 0, "{path}: not a multiple of {DIMS} f32");
-    b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let len = f.metadata().unwrap().len() as usize;
+    assert_eq!(len % (DIMS * 4), 0, "{path}: not a multiple of {DIMS} f32");
+    let mut out = Vec::with_capacity(len / 4);
+    let mut buf = vec![0u8; 16 << 20];
+    let mut left = len;
+    while left > 0 {
+        let n = left.min(buf.len());
+        f.read_exact(&mut buf[..n]).unwrap();
+        out.extend(buf[..n].chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])));
+        left -= n;
+    }
+    out
 }
 
 pub fn row(m: &[f32], i: usize) -> &[f32] {
@@ -59,7 +72,9 @@ pub fn exact_topk(corpus: &[f32], q: &[f32], k: usize) -> Vec<u32> {
     s.select_nth_unstable_by(k - 1, |a, b| b.0.total_cmp(&a.0));
     s.truncate(k);
     s.sort_by(|a, b| b.0.total_cmp(&a.0));
-    s.into_iter().map(|x| x.1).collect()
+    // a fresh allocation: `into_iter().map().collect()` would collect in place and keep the whole
+    // n-entry buffer alive per query (1,000 queries x 8 MB at 1M: the 10.6 GB OOM of the first run)
+    s.iter().map(|x| x.1).collect()
 }
 
 // ---------------------------------------------------------------- machine, load gate, stats
@@ -418,7 +433,7 @@ pub fn rerank_mem(corpus: &[f32], q: &[f32], cands: &[u32], k: usize) -> Vec<u32
     let mut s: Vec<(f32, u32)> = cands.iter().map(|&i| (dot(row(corpus, i as usize), q), i)).collect();
     s.sort_by(|a, b| b.0.total_cmp(&a.0));
     s.truncate(k);
-    s.into_iter().map(|x| x.1).collect()
+    s.iter().map(|x| x.1).collect()
 }
 
 /// Reorder candidates by a cheaper score and keep `k` (second stage before the exact rerank).
@@ -429,7 +444,7 @@ pub fn rerank_by<F: Fn(u32) -> f32>(cands: &[u32], k: usize, f: F) -> Vec<u32> {
         s.select_nth_unstable_by(k - 1, |a, b| b.0.total_cmp(&a.0));
         s.truncate(k);
     }
-    s.into_iter().map(|x| x.1).collect()
+    s.iter().map(|x| x.1).collect()
 }
 
 pub fn recall_at(got: &[u32], truth: &[u32], k: usize) -> f64 {

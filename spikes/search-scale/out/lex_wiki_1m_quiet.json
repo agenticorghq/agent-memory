@@ -1,0 +1,175 @@
+{
+  "build_s": 31.583938019,
+  "db_mb": 184.000512,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "isa": [
+      "popcnt",
+      "avx2",
+      "fma",
+      "avx512f",
+      "avx512_vpopcntdq",
+      "avx512_vnni",
+      "amx_int8"
+    ],
+    "popcnt_runtime": true,
+    "vcpus": 4
+  },
+  "retime": {
+    "frequent_only_derived": {
+      "cheap_match_only": {
+        "load_after": 1.02,
+        "load_before": 1.02,
+        "stats": {
+          "max_ms": 0.002,
+          "mean_ms": 0.0,
+          "n": 300,
+          "p50_ms": 0.0,
+          "p95_ms": 0.001,
+          "p99_ms": 0.002
+        }
+      },
+      "complete_c200": {
+        "load_after": 1.02,
+        "load_before": 1.02,
+        "stats": {
+          "max_ms": 15.977,
+          "mean_ms": 4.637,
+          "n": 300,
+          "p50_ms": 4.422,
+          "p95_ms": 6.336,
+          "p99_ms": 7.042
+        }
+      },
+      "complete_c400": {
+        "load_after": 1.02,
+        "load_before": 1.02,
+        "stats": {
+          "max_ms": 12.916,
+          "mean_ms": 4.889,
+          "n": 300,
+          "p50_ms": 4.398,
+          "p95_ms": 7.352,
+          "p99_ms": 10.036
+        }
+      },
+      "n": 300,
+      "windowed": {
+        "load_after": 1.02,
+        "load_before": 1.02,
+        "stats": {
+          "max_ms": 74.208,
+          "mean_ms": 29.486,
+          "n": 300,
+          "p50_ms": 29.166,
+          "p95_ms": 51.751,
+          "p99_ms": 65.266
+        }
+      }
+    },
+    "mixed": {
+      "cheap_match_only": {
+        "load_after": 1.05,
+        "load_before": 1.06,
+        "stats": {
+          "max_ms": 101.033,
+          "mean_ms": 31.7,
+          "n": 300,
+          "p50_ms": 27.865,
+          "p95_ms": 58.056,
+          "p99_ms": 81.651
+        }
+      },
+      "complete_c200": {
+        "load_after": 1.07,
+        "load_before": 1.08,
+        "stats": {
+          "max_ms": 111.869,
+          "mean_ms": 34.35,
+          "n": 300,
+          "p50_ms": 32.352,
+          "p95_ms": 65.682,
+          "p99_ms": 85.091
+        }
+      },
+      "complete_c400": {
+        "load_after": 1.06,
+        "load_before": 1.07,
+        "stats": {
+          "max_ms": 110.35,
+          "mean_ms": 37.824,
+          "n": 300,
+          "p50_ms": 33.454,
+          "p95_ms": 75.579,
+          "p99_ms": 100.712
+        }
+      },
+      "n": 300,
+      "windowed": {
+        "load_after": 1.08,
+        "load_before": 1.1,
+        "stats": {
+          "max_ms": 156.515,
+          "mean_ms": 37.36,
+          "n": 300,
+          "p50_ms": 35.68,
+          "p95_ms": 67.716,
+          "p99_ms": 92.743
+        }
+      }
+    },
+    "rare_only": {
+      "cheap_match_only": {
+        "load_after": 1.02,
+        "load_before": 1.02,
+        "stats": {
+          "max_ms": 111.707,
+          "mean_ms": 31.527,
+          "n": 300,
+          "p50_ms": 28.92,
+          "p95_ms": 60.164,
+          "p99_ms": 85.047
+        }
+      },
+      "complete_c200": {
+        "load_after": 1.03,
+        "load_before": 1.04,
+        "stats": {
+          "max_ms": 120.17,
+          "mean_ms": 35.252,
+          "n": 300,
+          "p50_ms": 33.31,
+          "p95_ms": 68.796,
+          "p99_ms": 101.338
+        }
+      },
+      "complete_c400": {
+        "load_after": 1.02,
+        "load_before": 1.03,
+        "stats": {
+          "max_ms": 118.536,
+          "mean_ms": 32.412,
+          "n": 300,
+          "p50_ms": 29.612,
+          "p95_ms": 58.837,
+          "p99_ms": 77.238
+        }
+      },
+      "n": 300,
+      "windowed": {
+        "load_after": 1.04,
+        "load_before": 1.05,
+        "stats": {
+          "max_ms": 139.362,
+          "mean_ms": 36.268,
+          "n": 300,
+          "p50_ms": 33.736,
+          "p95_ms": 68.534,
+          "p99_ms": 86.245
+        }
+      }
+    }
+  },
+  "rows": 1000000,
+  "set": "wiki"
+}

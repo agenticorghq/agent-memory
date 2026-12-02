@@ -306,6 +306,54 @@ fn latency_phase(a: &Args, corpus: &[f32], queries: &[f32], ix: &Index, res: &mu
     res.insert("latency".into(), json!(lat));
 }
 
+/// H17 as recommended: centred codes (and the design's sign codes for reference), Hamming scan
+/// with POPCNT, counting selection, PK rerank in SQLite; on the store's real vectors.
+fn latency2_phase(a: &Args, corpus: &[f32], queries: &[f32], ix: &Index, res: &mut BTreeMap<String, Value>) {
+    let c = open(&a.db, 32 * 1024);
+    let nq = (queries.len() / DIMS).min(a.nlat);
+    let n = corpus.len() / DIMS;
+    let elig = vec![1u8; n];
+    let mut d16 = Vec::with_capacity(n);
+    let mut lat = BTreeMap::new();
+    let configs: Vec<(&str, &Vec<u64>, Option<&[f32]>, usize)> = vec![
+        ("sign", &ix.sign, None, 400),
+        ("centred", &ix.cent, Some(&ix.sp.mean), 400),
+        ("centred", &ix.cent, Some(&ix.sp.mean), 800),
+        ("centred", &ix.cent, Some(&ix.sp.mean), 1600),
+        ("centred", &ix.cent, Some(&ix.sp.mean), 3200),
+    ];
+    for (name, codes, mean, k) in configs {
+        let load = wait_for_quiet(1.5, &format!("{name} k'={k} on real vectors"));
+        let mut recall = 0.0;
+        let parts = timed(nq, 100, |i| {
+            let q = row(queries, i);
+            let t0 = Instant::now();
+            let qc = code1(q, mean);
+            hamming_all(codes, &qc, &mut d16, true);
+            let t1 = Instant::now();
+            let cands = select_k_u16(&d16, k, Some(&elig));
+            let t2 = Instant::now();
+            let rids: Vec<i64> = cands.iter().map(|&x| x as i64 + 1).collect();
+            let top = rerank_sql(&c, q, &rids, K);
+            let t3 = Instant::now();
+            assert_eq!(top.len(), K);
+            recall += top.len() as f64; // keeps the result live
+            vec![t3 - t0, t1 - t0, t2 - t1, t3 - t2]
+        });
+        let after = loadavg().0;
+        let mut o = serde_json::Map::new();
+        for (l, p) in ["total", "scan", "select", "pk_rerank"].iter().zip(&parts) {
+            o.insert(l.to_string(), Stats::of(p).json());
+        }
+        o.insert("load_before".into(), json!(load));
+        o.insert("load_after".into(), json!(after));
+        eprintln!("[lat2] {name}/k{k}: total {} ; scan {} ; select {} ; pk_rerank {} (load {load:.2} -> {after:.2}; {recall})",
+            Stats::of(&parts[0]).ms(), Stats::of(&parts[1]).ms(), Stats::of(&parts[2]).ms(), Stats::of(&parts[3]).ms());
+        lat.insert(format!("{name}/k{k}"), Value::Object(o));
+    }
+    res.insert("latency_real".into(), json!(lat));
+}
+
 fn hnsw_phase(a: &Args, corpus: &[f32], queries: &[f32], gt: &[Vec<u32>], res: &mut BTreeMap<String, Value>) {
     use hnsw_rs::prelude::*;
     let n = corpus.len() / DIMS;
@@ -407,6 +455,10 @@ fn main() {
     }
     if a.phases.iter().any(|p| p == "latency") {
         latency_phase(&a, &corpus, &queries, &ix, &mut res);
+        save(&res);
+    }
+    if a.phases.iter().any(|p| p == "latency2") {
+        latency2_phase(&a, &corpus, &queries, &ix, &mut res);
         save(&res);
     }
     if a.phases.iter().any(|p| p == "hnsw") {
