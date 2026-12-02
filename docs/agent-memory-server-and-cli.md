@@ -1,6 +1,6 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the two binaries, the listeners and transports and their framing, deployments, the
 server lifecycle, offline behaviour, the embedding model's download and runtime, and the
 process-level budgets. Roles, agent identity files and credentials are in
@@ -13,10 +13,10 @@ process-level budgets. Roles, agent identity files and credentials are in
 | --- | --- |
 | Binaries | **`agent-memory`**: the light CLI for agents and people (no database, no model, no async runtime). **`agent-memoryd`**: the server (storage, embedding model, background pipeline, admin commands). Mirrors Agentic Org's light `agent-os` and heavy `agentic-org` |
 | Network first | The server listens on **TCP with TLS** (loopback by default, any address by configuration) from P1a, and the light CLI speaks it: agents in sandboxes cannot reach the server's private directory or Unix socket. The **Unix socket** stays for trusted local use (§4.1) |
-| Framing | The AMP frame: a 4-byte length prefix and a protobuf message, one round trip per CLI call, over either listener. The light CLI speaks it over the Unix socket and over **TCP + TLS 1.3 with `rustls` and `ring`** (blocking I/O, the server key pinned in the committed `agent-memory.json`, a token on every connection), in one binary. Decided by spike S-1 (§4.4) |
+| Framing | The AMP frame: a 4-byte length prefix and a protobuf message, one round trip per CLI call, over either listener. The light CLI speaks it over the Unix socket and over **TCP + TLS 1.3 with `rustls` and `ring`** (blocking I/O, the server key pinned in the committed `agent-memory.json`, a token on every connection), in one binary. Decided by spike S-1 (§4.4). Every call gets exactly one `Result`; call ids strictly increase; protocol errors close with a `GoAway` (§4.2) |
 | TLS resumption, 0-RTT | Not now: full TLS 1.3 handshakes only (§4.3, §4.4). A later option for read-only calls when remote agents see round trips of 5 ms or more |
-| Remote and UI transport | **gRPC** (HTTP/2, `tonic`) on the same TLS port through ALPN, and gRPC-Web, for the v2 UI and clients in other languages (P3b). Not for the light CLI. gRPC responses carry typed data only, no server-rendered text: those clients render it themselves |
-| Async runtime | None in the core or the light CLI. `tokio` exists only in the optional `agent-memory-grpc` edge crate |
+| HTTP/JSON API | For the browser UI, scripts and `curl`, clients in languages other than Rust, and any host that prefers HTTP: **`POST /v1/<operation>`** with the operation's AMP-JSON request, on the same TLS port, chosen by ALPN (`http/1.1` or `h2`); Server-Sent Events for streams; `Authorization: Bearer amt_…`, or a same-origin cookie session for the built-in UI. Served by `axum` in the optional edge crate `agent-memory-http` (feature `http`, P3b). No RPC framework: gRPC is not used (owner decision, round 6). Agentic Org's adapter and other Rust hosts stay AMP-frame clients through `agent-memory-proto`; a host may choose either door, because both carry the same contract and the same tokens (§4.5) |
+| Async runtime | None in the core or the light CLI. `tokio` (with `hyper` and `axum`) exists only in the optional `agent-memory-http` edge crate |
 | Authentication | Two roles, `agent` and `admin`; per-machine device keys, challenge-response, short-lived access tokens, admin behind user presence ([access](agent-memory-access.md)) |
 | Lifecycle | `agent-memoryd serve` in the foreground, or supervised by a host or by the operator's own service manager. No socket activation, no launchd or systemd units shipped, no idle exit. The CLI never starts a server (REVIEW F-11 stands) |
 | Offline | A missing socket or a refused connection counts as offline: writes are spooled durably on the client and replayed by the light CLI with its own credentials; reads fail fast with the fix. Once connected, the CLI waits up to 2 s for `HelloOk` (§7) |
@@ -28,8 +28,8 @@ process-level budgets. Roles, agent identity files and credentials are in
 | --- | --- | --- |
 | Who runs it | Agents (in a shell or through harness hooks), people at a terminal, scripts | A person (`serve`), a host supervisor (Agentic Org's office), an operator's service manager or container entrypoint |
 | Does | Resolves the agent (identity files), holds credentials in the OS keystore, parses the command line from generated tables, connects (Unix socket or TLS), sends one call, prints the server-rendered output; writes and replays the offline spool; prints `--help` and the primer from compiled-in text; `init`, `whoami`, `login`, `logout` | Owns agent stores, writer lanes, the embedding model (download, verification, loading), the pipeline and sleep cycles; listens; verifies credentials; runs admin commands (`init`, `export`, `import`, `backup`, `migrate`, `model`, `maintain`), the extraction `worker`, the `mcp` bridge and `setup --harness` |
-| Never contains | SQLite or another database, the model runtime, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL. TLS is `rustls` with the `ring` provider (TLS 1.3, no root store) | (no limit beyond the build features) |
-| Crates | `agent-memory-cli` (library) + `apps/agent-memory` (`main.rs` ≤ 50 lines) | `agent-memory-server` (+ `agent-memory-grpc` with feature `grpc`) + `apps/agent-memoryd` (`main.rs` ≤ 50 lines). No signed or notarized binary is needed (owner decision, OQ-5); the macOS helper `apps/agent-memory-auth` belongs to the later signed-builds milestone |
+| Never contains | SQLite or another database, the model runtime, `tokio`, `hyper`, `axum`, `serde_json`, `aws-lc-rs`, OpenSSL. TLS is `rustls` with the `ring` provider (TLS 1.3, no root store) | (no limit beyond the build features) |
+| Crates | `agent-memory-cli` (library) + `apps/agent-memory` (`main.rs` ≤ 50 lines) | `agent-memory-server` (+ `agent-memory-http` with feature `http`) + `apps/agent-memoryd` (`main.rs` ≤ 50 lines). No signed or notarized binary is needed (owner decision, OQ-5); the macOS helper `apps/agent-memory-auth` belongs to the later signed-builds milestone |
 | Budgets | §11 | §11 |
 
 `agent-memoryd <op>` can also run an operation directly against the stores (one-shot, embedded
@@ -42,7 +42,7 @@ operation ([access §6.5](agent-memory-access.md#65-admin-credentials)).
 
 ```
  agent-memoryd serve
- ├─ listeners: Unix socket (trusted local) · TLS over TCP (AMP frame; gRPC through ALPN with feature grpc)
+ ├─ listeners: Unix socket (AMP frame, trusted local) · TLS over TCP (ALPN amp/1: AMP frame; http/1.1 or h2: HTTP/JSON with feature http)
  ├─ connection readers (one thread per connection, blocking) ──▶ auth (tokens, device proofs) ──▶ dispatcher (core, sync)
  ├─ read workers (pool, default = cores)        ── reads on reader connections (snapshot per request)
  ├─ writer pool (min(cores, 8)) running one lane per open agent store ── group commit
@@ -54,10 +54,13 @@ operation ([access §6.5](agent-memory-access.md#65-admin-credentials)).
 
 The core (`agent-memory-core`) is synchronous: threads, bounded queues, no async runtime
 (AM-ADR-09, amended by AM-ADR-16). TLS on the AMP listener uses `rustls` with `ring` over blocking
-sockets, a thread per connection like the Unix-socket readers. The
-gRPC edge runs a small `tokio` runtime (2 worker threads) and hands each call to the core's read pool
-or the agent's writer lane through a bounded channel, so the async world never holds a database
-handle.
+sockets, a thread per connection like the Unix-socket readers. With feature `http`, the TLS port's
+acceptor runs in the HTTP edge's small `tokio` runtime (2 worker threads, `tokio-rustls` with the
+same `rustls` configuration): connections that negotiate ALPN `amp/1` are handed to a blocking frame
+reader through a synchronous I/O bridge, and `http/1.1` or `h2` connections are served by `axum`,
+which hands each call to the core's read pool or the agent's writer lane through a bounded channel,
+so the async world never holds a database handle. Without the feature, the blocking acceptor serves
+the AMP frame alone.
 
 ## 4. Transports
 
@@ -65,7 +68,7 @@ handle.
 
 | Listener | Default | For |
 | --- | --- | --- |
-| **TLS over TCP** (`tls://`) | `tls://127.0.0.1:7720`; any address by configuration (`listen`) | The AMP frame (ALPN `amp/1`) for agents in sandboxes, other machines and hosts that prefer TCP, and gRPC (ALPN `h2`) for the v2 UI and other-language clients. **A token is required on every connection, loopback included**, because TCP carries no peer uid. Required from P1a |
+| **TLS over TCP** (`tls://`) | `tls://127.0.0.1:7720`; any address by configuration (`listen`) | The AMP frame (ALPN `amp/1`) for agents in sandboxes, other machines and hosts that prefer TCP; the HTTP/JSON API (ALPN `http/1.1` or `h2`, feature `http`, enabled by `http.enabled`) for the browser UI, scripts and `curl`, clients in languages other than Rust, and hosts that prefer HTTP. **A token is required on every connection or request, loopback included**, because TCP carries no peer uid. Required from P1a |
 | **Unix socket** | `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux), `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS); directory `0700`, socket `0600`; a host may place it in its private directory | Trusted local use: the CLI on the same machine as the same OS user, automatic enrollment in single-user mode, admin presence through polkit on Linux, a host's own connection |
 
 Both listeners carry the same frames and require the same credentials (an access token or a device
@@ -82,7 +85,35 @@ frame      := length:u32 big-endian (1 .. 4 MiB)  ‖  Frame (protobuf, `length`
 ```
 
 The `Frame` message and its parts (`Hello`, `HelloOk`, `Auth`, `Call`, `Result`, `Event`, `Cancel`,
-`GoAway`) are defined in the full IDL ([interfaces §14.9](agent-memory-interfaces.md#149-frameproto)).
+`GoAway`) are defined in the full IDL ([interfaces §14.9](agent-memory-interfaces.md#149-frameproto));
+[protocol](agent-memory-protocol.md) walks through them byte by byte.
+
+**Connection rules** (round 6, protocol gaps G2 to G5 and G8):
+
+- **Preface.** The client sends `AMP` and the format byte `0x01` once, before its first frame; the
+  server sends none. Wrong magic, or no preface within 2 s: the server closes silently (not an AMP
+  client). Right magic with an unknown format byte: the server answers a format-1
+  `GoAway{reason: "format_unsupported: 1"}` naming the formats it supports, then closes.
+- **Call ids.** `Frame.id` is 0 for connection frames (`Hello`, `HelloOk`, `Auth`, `GoAway`) and
+  ≥ 1, **strictly increasing per connection**, for calls (as HTTP/2 stream ids). Reusing an id, or a
+  lower one, is a protocol error. `GoAway.last_call_id` is the highest call id the server accepted:
+  calls above it were not processed and are safe to retry; calls at or below it get their
+  `Result` before the close, or their outcome is unknown and their idempotency key settles it.
+- **One deadline.** A call's deadline is `RequestMeta.deadline_ms` only, the field every door carries
+  (HTTP included); `Call` field 4 is reserved. An expired deadline answers `deadline_exceeded`.
+- **Every call gets exactly one `Result`**: success, a business error, `cancelled` after a
+  `Cancel`, or `deadline_exceeded`. A write that committed before the cancel or the deadline answers
+  its normal success.
+- **What closes a connection.** Protocol errors (a bad length, a frame that does not decode, a first
+  frame that is not `Hello`, a second `Hello`, a server-only frame from the client, a reused or
+  lower call id) send `GoAway{reason: "protocol_error: …", last_call_id}` and close. Request-level
+  errors (an undecodable `request`, an unknown method, any business error) answer a `Result` and keep
+  the connection open. Refusals at `Hello` (no common protocol major, a bad credential) answer
+  `HelloOk.error` and keep the connection for `hello`, `schema` and enrollment only.
+- **Idle and keepalive.** TCP keepalive on TLS connections (idle 60 s). The server closes a
+  connection with no call in flight after 5 minutes (`GoAway{reason: "idle"}`); an open stream
+  counts as a call in flight. Hosts that keep connections open reconnect on demand.
+
 The [wire protocol document](agent-memory-protocol.md) shows the bytes, a fully decoded call, and
 every flow as a diagram.
 
@@ -94,23 +125,26 @@ every flow as a diagram.
 - **The light CLI needs no JSON library.** It encodes the request with generated `prost` types (or
   forwards `--input-json` text in `Call.json_request` for the server to parse), asks for
   `render = TEXT` or `JSON`, and prints `Result.rendered` unchanged.
-- Multiplexing: calls carry ids; responses may arrive out of order (reads in parallel, writes in
-  lane order). At most 64 calls in flight per connection; beyond that the server stops reading the
-  connection (back-pressure).
+- Multiplexing: calls carry their ids; responses may arrive out of order (reads in parallel, writes
+  in lane order). At most 64 calls in flight per connection; beyond that the server stops reading
+  the connection (back-pressure).
 - Streaming: `Subscribe` and `AgentExport` answer with `Event` frames for the call id and end with a
   `Result`.
-- `Cancel` is best effort for reads; a committed write is never undone.
-- A malformed frame or a length over 4 MiB closes the connection; an undecodable `request` inside a
-  valid frame answers `invalid_input` and the connection stays open.
+- `Cancel` is best effort for reads and streams, and always ends with the call's `Result`
+  (`cancelled`, or the finished result if it won the race); a committed write is never undone.
+- A malformed frame or a length over 4 MiB is a protocol error (`GoAway`, then close); an
+  undecodable `request` inside a valid frame answers `invalid_input` and the connection stays open.
 
 ### 4.3 TLS
 
 - TLS 1.3 only. `rustls` with the `ring` crypto provider, blocking I/O, no certificate root store;
-  ALPN `amp/1` (and `h2` for gRPC with feature `grpc`). Not `aws-lc-rs`, rustls' default provider:
+  ALPN `amp/1` for the AMP frame, and `h2` or `http/1.1` for the HTTP/JSON API (feature `http`). A
+  connection without ALPN is treated as `http/1.1` when the HTTP API is enabled and is refused
+  otherwise. Not `aws-lc-rs`, rustls' default provider:
   its CPU jitter-entropy seeding takes 22 to 30 ms in every new process (S-1), unusable for a per-call
   CLI. Not OpenSSL: about 1.5 ms of initialisation in every process, plus a system-library
   dependency or 5.55 MB statically (S-1).
-- The server's key pair is **ECDSA P-256** (accepted by browsers too, for gRPC-Web), with a
+- The server's key pair is **ECDSA P-256** (accepted by browsers too, for the HTTP API), with a
   successor, created by `agent-memoryd init` in `<data root>/server/`; certificates are self-signed.
   **Clients pin the public key**: the SHA-256 of its SubjectPublicKeyInfo (`server.tls_pins` in the
   committed `agent-memory.json`, or `AGENT_MEMORY_SERVER_PIN` from a host), two pins during a
@@ -121,7 +155,8 @@ every flow as a diagram.
 - `tls rotate` (admin) promotes the next key and creates a new successor; identity files carry both
   pins, so rotation needs no file edits until the following rotation.
 - **A token on every connection**: the access token (or a device proof) travels in `Hello`, inside
-  TLS; there is no unauthenticated TLS call except `hello`, `schema` and enrollment.
+  TLS, and on the HTTP API in every request's `Authorization` header; there is no unauthenticated
+  call except `hello`, `schema` and enrollment.
 - **No session resumption and no 0-RTT** (decided by S-1, §4.4): full handshakes only, and the
   server sends no session tickets (`send_tls13_tickets = 0`, about 20 µs and 400 bytes saved per
   connection).
@@ -143,8 +178,8 @@ interleaved runs of 500:
 | gRPC, `tonic` over TLS | 1.72 MB | 70 / 58 | 2.51 ms | 3.28 ms | 3.3 MB |
 | AMP frame, OpenSSL 3.0, resumed, 0-RTT reads | 0.41 MB + 6 MB system libraries | 21 / 12 | 4.95 ms | 6.78 ms | 7.3 MB |
 
-**Decision: the AMP frame, over both transports, in one binary.** gRPC is not used for the light
-CLI:
+**Decision: the AMP frame, over both transports, in one binary.** gRPC was the rejected
+alternative for the light CLI (and, since round 6, is not used anywhere):
 
 1. It fails the dependency budget (70 crates, 58 linked) and brings `tokio`, `hyper`, `h2` and
    `tower`.
@@ -174,20 +209,99 @@ Other S-1 results the build follows: `opt-level = "z"` (z, s and 3 have the same
 the TLS binary 27 % bigger); `lexopt` for argument parsing, not `clap` (which adds 0.18 MB and 10
 linked crates).
 
-### 4.5 gRPC (remote clients and the v2 UI, P3b)
+### 4.5 HTTP/JSON API (P3b)
 
-- For the v2 UI and clients in other languages (generated stubs, standard tooling, gRPC-Web for
-  browsers); a long-lived connection pays the handshake once. Not for the light CLI (§4.4).
-- Service `agentmemory.v1.AgentMemory` ([interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1)),
-  every operation a unary method, `Subscribe` and `AgentExport` server-streaming, on the TLS listener
-  through ALPN `h2`, with the same access tokens (`authorization: Bearer amt_…`).
-- **gRPC responses carry no server-rendered text.** `RequestMeta.render` is treated as `none`: the
-  response holds typed data only (`data.text` is empty, and there is no frame `Result.rendered`), and
-  gRPC clients render it themselves.
-- Business errors travel in the response envelope (`error`), exactly as on the frame transport;
-  gRPC status codes are used only for transport and authentication failures (`UNAUTHENTICATED`,
-  `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`, `DEADLINE_EXCEEDED`).
-- gRPC-Web (`tonic-web`) for browsers, with an origin allow-list.
+For the browser UI, scripts and `curl`, clients in languages other than Rust, and any host that
+prefers HTTP. It carries the same `XRequest` and `XResponse` messages as the AMP frame, in AMP-JSON
+([interfaces §3](agent-memory-interfaces.md#3-envelope-and-amp-json)), so one protobuf contract serves
+every door and no RPC framework is needed (owner decision, round 6; gRPC was dropped). **Hosts may
+choose either door**: both carry the same contract, the same tokens and the same roles. Agentic Org's
+adapter stays an AMP-frame client: it is Rust, uses `agent-memory-proto` and connects over its private
+Unix socket or `tls://` ([interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration)).
+
+**Serving.** `axum` (on `hyper` and `tokio`) in the edge crate `agent-memory-http`, feature `http`,
+the only crate with `tokio`. It shares the TLS port with the AMP frame through ALPN (`http/1.1` or
+`h2`; no cleartext HTTP, no `h2c`). From P3b the feature is in the default build; the API stays off
+until `http.enabled = true`, and without it the port offers only `amp/1`.
+
+**Routes**, generated from each method's `OpSpec` by `agent-memory-codegen`, never written by hand:
+
+| Request | Meaning |
+| --- | --- |
+| `POST /v1/<operation>` | One operation. `<operation>` is the method's CLI words joined by `-`: `/v1/remember`, `/v1/recall`, `/v1/note-append`, `/v1/agent-create`, `/v1/rule-apply`, `/v1/identity-changes`, `/v1/enroll-start`. Body: the `XRequest` in AMP-JSON (`{"meta": {…}, "input": {…}}`, `Content-Type: application/json`); response: the `XResponse` envelope `{ok, data, meta, error}` ([interfaces §3.2](agent-memory-interfaces.md#32-response)) |
+| `POST /v1/subscribe`, `POST /v1/agent-export` with `Accept: text/event-stream` | The two streams, as Server-Sent Events (below). `GET` variants with the AMP-JSON `XRequest` in the `request` query parameter serve the browser UI's `EventSource` and download links, with the cookie session only: a token never travels in a URL |
+| `POST /v1/agent-export` with `Accept: application/x-ndjson` | Export as a chunked download of `agent-memory-export/1` JSON lines (storage §14) |
+| `GET /v1/schema`, `GET /v1/schema/<operation>` | Discovery: every operation with its path, role, phase and JSON Schemas (the same data as `schema all`). No credential needed |
+| `GET /v1/openapi.json` | An OpenAPI 3.1 document generated from the protos (optional, `http.openapi = true`) |
+| `GET /ui/`, `POST /ui/login`, `POST /ui/logout` | The v2 UI's static files when `agent-memoryd` serves it (`http.ui = true`), and its browser session: a one-time code from the `ui login` operation, exchanged for a cookie ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)) |
+
+Why these names: one vocabulary across the CLI, the docs, the catalogue and the URLs, readable by
+people and agents, lower-case kebab case as URL paths conventionally are, and mechanically derived
+from `OpSpec.cli`, so a new operation gets its route by regeneration. Resource-style REST
+(`GET /agents/{id}`) was rejected: the operations are verbs with structured inputs, many are not
+create/read/update/delete, and a second mapping would drift from the contract. Every operation is
+`POST`, reads included, because inputs and `meta` are structured JSON; `GET` serves only discovery
+and `EventSource` streams.
+
+**Request details.**
+
+- `meta.agent` may be omitted with an agent token (it defaults to the token's agent); an admin names
+  the agent. `meta.idempotency_key` may also come from an `Idempotency-Key` header (both present and
+  different: 400). `meta.deadline_ms` is the call's deadline, as on the frame.
+- `RequestMeta.render` defaults to `none`: responses carry typed data and clients render it. A
+  client may ask for `render: "text"` to get the server's compact text in `data.text` (memory fence
+  included); `render: "json"` adds nothing over HTTP and is treated as `none`.
+- Body ≤ 4 MiB (the frame cap); the per-operation limits apply as on the frame. At most 64 requests
+  in flight per `h2` connection. HTTP/1.1 keep-alive and idle timeouts follow the frame's 5-minute
+  idle rule; request headers must arrive within 10 s.
+
+**Status codes.** Business outcomes, successful or not, are HTTP **200** with `ok` telling which:
+`invalid_input` (a well-formed request whose input fails the schema), `not_found`, `ambiguous`,
+`forbidden` from trust rules, `conflict`, `too_large` (budgets and quotas), `unsupported`,
+`version_unsupported`. Transport, authentication and server-state failures use HTTP status codes,
+always with the same JSON envelope (`ok: false` and the `error`) in the body:
+
+| HTTP | When | `error.code` |
+| --- | --- | --- |
+| 400 | The body is not JSON, or not an AMP-JSON `XRequest`; conflicting idempotency keys | `invalid_input` |
+| 401 | No credential, or an expired, revoked or unknown token (`WWW-Authenticate: Bearer error="invalid_token"`) | `unauthenticated` |
+| 403 | The credential's role cannot call this operation; a cookie request without a valid CSRF token or from another origin; a cookie-session write more than 5 minutes after its login | `forbidden` |
+| 404 | Unknown operation path | `unsupported` |
+| 405 | A method other than `POST` on an operation (other than the `GET` stream and discovery routes) | `unsupported` |
+| 413 | Body over 4 MiB | `too_large` |
+| 415 | `Content-Type` is not `application/json` | `invalid_input` |
+| 429 | `busy`: lane or pipeline back-pressure, rate limits; `Retry-After` in seconds (rounded up from `retry_after_ms`) | `busy` |
+| 500 | `internal` (a defect) or `storage` (an I/O or integrity failure), with an incident id | `internal`, `storage` |
+| 503 | `unavailable`: a store migrating, the model loading for an operation that needs it, the server draining; `Retry-After` | `unavailable` |
+| 504 | `deadline_exceeded` | `deadline_exceeded` |
+
+A client that disconnects cancels its request (`cancelled`, logged, no response). Naming an agent the
+token is not bound to stays `not_found` with status 200, indistinguishable from a missing agent.
+
+**Streams: Server-Sent Events** (`text/event-stream`).
+
+- `subscribe`: each `MemoryEvent` is one event, `event: memory`, `id: <agent_id>/<seq>` (the per-agent
+  sequence), `data:` the event in AMP-JSON. A comment line (`: keepalive`) every 15 s keeps proxies
+  open. The stream ends with `event: result` carrying the call's `XResponse`, as the frame's `Result`
+  ends a stream.
+- Resuming: `Last-Event-ID` resumes the named agent exactly after that sequence; a client that
+  subscribed to several agents sends its own `after` map (`{agent: seq}`) to resume all of them
+  exactly. Events are at-least-once and idempotent by `(agent_id, seq)`, so a duplicate after a
+  reconnect is dropped by the client; none is lost within the 30-day retention.
+- `agent-export`: `event: chunk` with an `ExportChunk`, or, with `Accept: application/x-ndjson`, the
+  export's JSON lines as a chunked download whose last line is the export footer with its blake3
+  hash, so a cut download is detected.
+
+**Authentication.** `Authorization: Bearer amt_…` with any access token (agent or admin), checked
+exactly as on the frame, on every request. HTTP has no handshake: tokens are obtained over the AMP
+frame (device proofs, admin presence, service admin keys) or issued by an admin (`token issue`). The
+browser UI uses a same-origin, HttpOnly cookie session with CSRF protection instead
+([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). Tokens never travel
+in URLs. **CORS** is off by default; `http.cors_origins` lists exact origins allowed to call the API
+with bearer tokens (never with the cookie: `Access-Control-Allow-Credentials` is never sent).
+
+**Codegen** writes the routes, the OpenAPI 3.1 document and TypeScript types for the UI from the
+protos ([interfaces §2.3](agent-memory-interfaces.md#23-code-generation)).
 
 ### 4.6 MCP bridge
 
@@ -233,7 +347,7 @@ sandbox with those paths denied and allows the agent sandboxes to reach the TLS 
 | TLS or Unix socket with a device proof | Signature over the TLS exporter (TLS) or a server nonce (Unix socket) by an enrolled device key; issues an access token | `agent`, the device's agent |
 | Admin token | Issued after user presence (polkit), for a service admin key, or for an opted-in unprotected admin key (audited) | `admin` |
 | Unenrolled caller | Nothing: only `hello`, `schema`, `enroll start` and `enroll poll` are allowed | None |
-| gRPC (P3b) | `authorization: Bearer amt_…` | As the token |
+| HTTP/JSON API (P3b) | `Authorization: Bearer amt_…` (token hash lookup), or, for the built-in UI only, the `__Host-am_session` cookie plus the CSRF header | As the token; the cookie session is `admin` |
 | MCP bridge | It is a light-CLI-like client | As its credential |
 
 Trust of written content follows from the role: agents write at `agent` trust; admin connections may
@@ -534,7 +648,7 @@ a 1.25 ms process start-up; see §4.4 and §9.2).
 | `agent-memory` peak memory | ≤ 10 MB | 2.8 MB |
 | Token renewal (once per token lifetime) | Signature by the device key plus one call; measured by S-5 (target ≤ 100 ms) | |
 | Spooled write | p95 ≤ 5 ms (Linux), ≤ 15 ms (macOS), including two fsyncs | |
-| `agent-memoryd` default build | ≤ 45 MB stripped (no model data); feature `grpc` adds ≤ 8 MB | embedding path +6.45 MB |
+| `agent-memoryd` default build | ≤ 45 MB stripped (no model data); feature `http` (`axum`, `hyper`, `tokio`, `tokio-rustls`) adds ≤ 6 MB, measured in CI | embedding path +6.45 MB |
 | Server start to accepting calls | ≤ 150 ms (no migration) | |
 | Model verify and load (background, model cached) | ≤ 2 s | about 0.7 to 1.1 s |
 | Model download | Bounded by the network; resumable; never blocks start or calls | 220.2 MB |
@@ -551,7 +665,7 @@ Credential, identity-file and role tests are AC-1 to AC-14 in [access §10](agen
 
 | Id | Test |
 | --- | --- |
-| SC-1 | Frame codec: preface, max length, malformed frame closes, bad request answers `invalid_input` and keeps the connection; 1,000 pipelined calls matched by id |
+| SC-1 | Frame codec: preface (wrong magic closes silently; unknown format answers a format-1 `GoAway` and closes; no preface within 2 s closes); max length; a malformed frame, a second `Hello` or a reused or lower call id sends `GoAway{protocol_error, last_call_id}` and closes; a bad request answers `invalid_input` and keeps the connection; 1,000 pipelined calls matched by id; every call gets exactly one `Result`, `cancelled` after `Cancel` and `deadline_exceeded` after `RequestMeta.deadline_ms`; idle close after 5 minutes without a call in flight |
 | SC-2 | Light CLI one round trip with a cached token: a packet trace shows one application write and the reads of `HelloOk` and `Result`, over the Unix socket and over TLS (after the handshake) |
 | SC-3 | Dependency closure of `agent-memory`: ≤ 25 linked crates; excludes SQLite and other databases, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL; size, per-call and peak-memory budgets met over the Unix socket and `tls://` (§11) |
 | SC-4 | Unix socket: a connection from another uid is refused; directory and socket modes checked |
@@ -561,6 +675,6 @@ Credential, identity-file and role tests are AC-1 to AC-14 in [access §10](agen
 | SC-8 | Graceful shutdown under load: no acknowledged write lost; leases released; stores checkpointed |
 | SC-9 | Model: download with an injected mid-stream failure resumes; a corrupted byte or a size overrun is refused and nothing is installed; a mirror serving other bytes is refused; `--from <file>` installs offline; `download = "manual"` makes no network access (tested in a network namespace); degraded mode with progress until ready; the reference-vector test (min cosine ≥ 0.999 on the S-2 fixture) and the token-id parity test against the Python tokenizer pass; RSS with the model loaded ≤ 350 MB for the whole server |
 | SC-10 | Version skew: light CLI of minor N+1 against server N answers `unsupported` for new operations and works for the rest |
-| SC-11 | gRPC (P3b): ALPN `h2` on the TLS listener; bearer tokens map to the right role and agent; business errors in the envelope; responses carry no server-rendered text; gRPC-Web origin allow-list |
+| SC-11 | HTTP/JSON API (P3b): ALPN `http/1.1` and `h2` on the TLS port next to `amp/1`; every operation route generated from `OpSpec` (the operation routes equal the catalogue; the only other routes are discovery and the UI's); bearer tokens map to the right role and agent; business errors are 200 with `ok: false`, and transport and auth failures use the status mapping of §4.5 with the JSON envelope; `render` defaults to `none`; SSE streams resume with `Last-Event-ID` and the `after` map without loss; the export download ends with its footer; CORS off by default and exact-origin when configured; the cookie session refuses requests without the CSRF header or from another origin, and refuses writes more than 5 minutes after its login; no token is accepted in a URL |
 | SC-12 | TLS: TLS 1.3 only, `ring` provider; no plaintext listener on any address; a `tls://` connection without a token (or device proof) gets nothing but `hello`, `schema` and enrollment; the SPKI pin check happens before any frame and a second pin works during a rotation; the server sends no session tickets and refuses early data |
 | SC-13 | Host deployment: from inside a sandbox that denies the host's private directory, the Unix socket and the service admin key are unreachable while the TLS listener works with an injected token |

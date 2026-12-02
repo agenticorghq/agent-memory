@@ -1,14 +1,14 @@
 # agent-memory: wire protocol (AMP)
 
-Status: design, 2026-12-02. This document describes the **Agent Memory Protocol (AMP)** byte by
+Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs). This document describes the **Agent Memory Protocol (AMP)** byte by
 byte and flow by flow, with diagrams. It adds no new operations. The normative sources are:
 
 - [interfaces §14.9](agent-memory-interfaces.md#149-frameproto) for the `Frame` messages;
 - [server and CLI §4](agent-memory-server-and-cli.md#4-transports) for listeners, framing and TLS;
 - [access §6](agent-memory-access.md#6-credentials) for credentials.
 
-Where this document settles something those specs leave open, it says so and lists it in
-[§12](#12-gaps-settled-here-to-fold-into-the-idl).
+The points this document found open in those specs are listed in [§12](#12-gaps-settled-here-folded-into-the-idl-in-round-6); round 6
+folded them into the IDL and the specs, so this document and the specs agree.
 
 Diagrams are [Mermaid](https://mermaid.js.org/). The packet (byte-layout) diagrams use
 `packet-beta`, available since Mermaid 11. Every packet diagram is followed by a table with the
@@ -21,7 +21,7 @@ flowchart LR
   subgraph clients["Clients"]
     cli["agent-memory<br/>(light CLI, one process per call)"]
     host["Host adapter<br/>(Agentic Org, Rust crate)"]
-    ui["v2 UI, scripts,<br/>other languages"]
+    ui["Browser UI, scripts, curl,<br/>non-Rust clients, hosts<br/>that prefer HTTP"]
     mcp["MCP harness"]
   end
   subgraph server["agent-memoryd"]
@@ -43,12 +43,16 @@ flowchart LR
 | --- | --- | --- | --- |
 | **AMP frame over the Unix socket** | Light CLI on the same machine, host adapters | Length-prefixed protobuf frames (§3) | Token or device proof in `Hello`, plus the peer uid |
 | **AMP frame over TLS 1.3** (`tls://`, ALPN `amp/1`) | Sandboxed or remote agents, hosts that prefer TCP | Same frames, inside TLS | Token or device proof in `Hello`, required on every connection |
-| **HTTP/JSON over TLS** (ALPN `http/1.1` or `h2`) | v2 UI, scripts, clients in other languages | `POST /v1/<operation>` with the AMP-JSON request; SSE for event streams | `Authorization: Bearer amt_…` |
+| **HTTP/JSON over TLS** (ALPN `http/1.1` or `h2`) | Browser UI, scripts and `curl`, clients in languages other than Rust, any host that prefers HTTP | `POST /v1/<operation>` with the AMP-JSON request; SSE for event streams | `Authorization: Bearer amt_…`; the browser UI's same-origin cookie session |
 
-The HTTP/JSON door replaces gRPC (owner decision, 2026-12-02); its spec update is pending. It
+The HTTP/JSON door replaced gRPC (owner decision, 2026-12-02, AM-ADR-49); it is specified in
+[server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b) and, for tokens and
+browser sessions, [access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions). It
 carries the same `XRequest` and `XResponse` messages in AMP-JSON
 ([interfaces §3](agent-memory-interfaces.md#3-envelope-and-amp-json)), so one protobuf contract
-serves every door, and no gRPC runtime is needed. The rest of this document is about the AMP frame.
+serves every door and no RPC framework is needed. A host may choose either door, with the same
+tokens; Agentic Org's adapter, a Rust crate, stays on the AMP frame. The rest of this document is
+about the AMP frame.
 
 ## 2. Packaging: what is inside what
 
@@ -116,6 +120,10 @@ title Connection preface (4 bytes, client to server, once)
 | 0 | 3 | `41 4D 50` | ASCII `AMP` |
 | 3 | 1 | `01` | Frame format 1. A new format number is a new framing, not a new protocol version (§9) |
 
+Wrong magic, or no preface within 2 s: the server closes without a word (this is not an AMP
+client). Right magic with another format byte: the server sends one format-1
+`GoAway{reason: "format_unsupported: 1"}` naming the formats it supports, then closes (§10).
+
 ### 3.2 Frame
 
 Every frame, in both directions, is a 4-byte length followed by that many bytes of a `Frame`
@@ -131,8 +139,8 @@ title Frame (both directions)
 
 | Offset | Size | Field | Rule |
 | ---: | ---: | --- | --- |
-| 0 | 4 | `length` | Unsigned, big-endian (network order). `0` or more than 4 MiB (4,194,304) closes the connection |
-| 4 | `length` | `Frame` | Protobuf (proto3). A frame that does not decode closes the connection; a valid frame whose `Call.request` does not decode answers `invalid_input` and the connection stays open |
+| 0 | 4 | `length` | Unsigned, big-endian (network order). `0` or more than 4 MiB (4,194,304) is a protocol error: `GoAway`, then close |
+| 4 | `length` | `Frame` | Protobuf (proto3). A frame that does not decode is a protocol error (`GoAway`, then close); a valid frame whose `Call.request` does not decode answers `invalid_input` and the connection stays open |
 
 There is no checksum (TCP and TLS cover integrity) and no padding. Frames are read whole: a reader
 allocates at most `length` bytes after checking the 4 MiB cap.
@@ -176,7 +184,7 @@ Keys used by `Frame` (field 1 `id`, fields 2 to 9 the body kinds):
 classDiagram
   direction LR
   class Frame {
-    uint64 id, 0 = connection
+    uint64 id, 0 = connection, calls from 1 up
     oneof body, fields 2 to 9
   }
   class Hello {
@@ -187,7 +195,7 @@ classDiagram
     HelloOutput output
     bytes challenge, optional
     Grant grant, optional
-    Error auth_error, optional
+    Error error, optional
   }
   class Auth {
     KeyProof key
@@ -196,7 +204,7 @@ classDiagram
     string method
     bytes request
     string json_request
-    uint32 deadline_ms
+    field 4 reserved
   }
   class Result {
     bytes response
@@ -210,6 +218,7 @@ classDiagram
   class Cancel
   class GoAway {
     string reason
+    uint64 last_call_id
   }
   Frame --> Hello : 2
   Frame --> HelloOk : 3
@@ -224,13 +233,13 @@ classDiagram
 | Body | Field | Direction | `id` | Meaning |
 | --- | ---: | --- | --- | --- |
 | `Hello` | 2 | client → server | 0 | First frame after the preface, exactly once. Client name, supported protocol majors, and one credential: an access token, a `KeyProof`, or a request for admin presence (Unix socket) |
-| `HelloOk` | 3 | server → client | 0 | Server name, the negotiated protocol version, role, capabilities, server id, agent id. Optionally a `challenge` (Unix socket key proof), a `grant` (a new access token) or an `auth_error` |
+| `HelloOk` | 3 | server → client | 0 | Server name, the negotiated protocol version, role, capabilities, server id, agent id. Optionally a `challenge` (Unix socket key proof), a `grant` (a new access token) or an `error` (any connection-level refusal: `unauthenticated`, `version_unsupported`) |
 | `Auth` | 9 | client → server | 0 | Answers `HelloOk.challenge` with a `KeyProof` (Unix socket only) |
-| `Call` | 4 | client → server | ≥ 1, strictly increasing per connection ([G3](#12-gaps-settled-here-to-fold-into-the-idl)) | One operation: `method` (`agentmemory.v1.AgentMemory/Recall`) and the encoded `XRequest`, or `json_request` (AMP-JSON text, for `--input-json` and the host adapter) |
+| `Call` | 4 | client → server | ≥ 1, strictly increasing per connection ([G3](#12-gaps-settled-here-folded-into-the-idl-in-round-6)): a reused or lower id is a protocol error | One operation: `method` (`agentmemory.v1.AgentMemory/Recall`) and the encoded `XRequest`, or `json_request` (AMP-JSON text, for `--input-json` and the host adapter) |
 | `Result` | 5 | server → client | the call's id | **Exactly one per call**: the encoded `XResponse` and/or the `rendered` output, the exit class and the error code |
 | `Event` | 6 | server → client | the call's id | Streaming calls only (`Subscribe`, `AgentExport`): one encoded `MemoryEvent` or `ExportChunk`. The stream ends with the call's `Result` |
-| `Cancel` | 7 | client → server | the call's id | Best effort. Stops reads and streams; a committed write is never undone |
-| `GoAway` | 8 | server → client | 0 | The server is closing the connection: shutdown, idle, or a protocol error. `reason` is one line |
+| `Cancel` | 7 | client → server | the call's id | Best effort. Stops reads and streams; the call still ends with its `Result` (`cancelled`, or the finished result if it won the race). A committed write is never undone |
+| `GoAway` | 8 | server → client | 0 | The server is closing the connection: `shutdown`, `idle`, `protocol_error: …` or `format_unsupported: …` (`reason`, one line). `last_call_id` is the highest call id the server accepted: calls above it were not processed and are safe to retry |
 
 ## 5. A worked example, every byte
 
@@ -330,19 +339,21 @@ The CLI prints `ok m-5d1e0f2a3b` and exits 0. With `render = TEXT` and no `--jso
 ```mermaid
 stateDiagram-v2
   [*] --> Accepted : TCP accept + TLS handshake (TLS) or accept + peer uid check (Unix socket)
-  Accepted --> Closed : preface wrong or no preface within 2 s
+  Accepted --> Closed : wrong magic or no preface within 2 s (silent)
+  Accepted --> Closed : unknown format byte (GoAway format_unsupported)
   Accepted --> AwaitHello : preface "AMP" 0x01
   AwaitHello --> Closed : first frame is not Hello (GoAway protocol_error)
-  AwaitHello --> Unauthenticated : Hello without credential
+  AwaitHello --> Unauthenticated : Hello without a valid credential (HelloOk.error if one was sent)
   AwaitHello --> Challenged : Hello asks for a key proof (Unix socket)
   AwaitHello --> Ready : Hello with a valid token or key proof (HelloOk, maybe a Grant)
   Challenged --> Ready : Auth with a valid KeyProof
-  Challenged --> Unauthenticated : bad proof (HelloOk.auth_error)
+  Challenged --> Unauthenticated : bad proof (HelloOk.error)
   Unauthenticated --> Unauthenticated : only hello, schema, enroll start, enroll poll
   Ready --> Ready : Call, Result, Event, Cancel
   Ready --> Draining : server shutdown (GoAway shutdown)
   Draining --> Closed : in-flight calls done (5 s max, writes first)
   Ready --> Closed : client closes, or protocol error (GoAway protocol_error)
+  Ready --> Closed : no call in flight for 5 min (GoAway idle)
   Closed --> [*]
 ```
 
@@ -357,6 +368,7 @@ stateDiagram-v2
   Streaming --> Done : Result (end of stream)
   InFlight --> Done : Cancel, then Result (cancelled, or the finished result if it won the race)
   Streaming --> Done : Cancel, then Result
+  InFlight --> Done : deadline_ms passed, Result deadline_exceeded (or the success of a committed write)
   Done --> [*]
 ```
 
@@ -415,14 +427,31 @@ sequenceDiagram
   Note over C: no cached token, or expired
   C->>S: TLS 1.3 handshake (as 7.2)
   Note over C: exporter = TLS-Exporter("EXPORTER-agent-memory-auth", 32 bytes)
-  C->>K: sign("agent-memory-auth/1" ‖ server_id ‖ exporter ‖ agent_id ‖ device_id ‖ time)
-  K-->>C: ECDSA P-256 signature
+  C->>K: sign(canonical bytes: label, server_id, exporter, agent_id, credential_id, time)
+  K-->>C: ECDSA P-256 signature, 64 bytes r ‖ s
   C->>S: preface + Hello{key: KeyProof} + Call{id 1}
   Note over S: device enrolled? signature valid?<br/>time within ±120 s? exporter matches?
   S->>C: HelloOk{grant: amt_… expires in 60 min}
   S->>C: Result{id 1}
   Note over C: caches the token (never on disk on Linux)
 ```
+
+The signed bytes ([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)) put a
+length in front of every field, so no two different proofs share the same bytes. With the example
+ids of §5 and a device credential:
+
+| Field | Bytes | Encoding |
+| --- | ---: | --- |
+| Label `agent-memory-auth/1` | 2 + 19 | u16 big-endian length, then ASCII |
+| `server_id` (`srv_…`) | 2 + 30 | u16 length, then UTF-8 |
+| Binding: the TLS exporter value, or `HelloOk.challenge` on the Unix socket | 2 + 32 | u16 length, then the bytes |
+| `agent_id` (`agt_…`; empty for an admin key) | 2 + 30 | u16 length, then UTF-8 |
+| `credential_id` (`dev_…` or `adm_…`) | 2 + 30 | u16 length, then UTF-8 |
+| `KeyProof.at` | 8 | u64 big-endian Unix milliseconds |
+| **Total** | **159** | Signed with ECDSA P-256 / SHA-256; the signature is a fixed 64-byte `r ‖ s`, never DER |
+
+`enroll poll` signs (`agent-memory-enroll/1`, `enrollment_id`, `nonce`) the same way: a different
+label, so neither kind of proof can stand in for the other.
 
 ### 7.4 Getting a token with a device key (Unix socket)
 
@@ -457,7 +486,7 @@ sequenceDiagram
   A->>S: EnrollmentApprove{WDJB-MJHT} (admin token after presence)
   S->>A: Result{device, agent identity}
   loop every 2 s until approved, denied or expired
-    C->>S: EnrollPoll{enrollment id, signature over enrollment id ‖ nonce}
+    C->>S: EnrollPoll{enrollment id, signature over label, enrollment id, nonce}
     S->>C: Result{state pending | approved}
   end
   Note over C: approved: writes the agent identity file<br/>(server id, URLs, TLS pins), then 7.3 or 7.4
@@ -528,6 +557,10 @@ sequenceDiagram
   Note over A: later: Subscribe after {A: 1044}<br/>resumes with no gaps (30-day retention)
 ```
 
+Over the HTTP/JSON door the same stream is Server-Sent Events (`id: <agent_id>/<seq>`), resumed with
+`Last-Event-ID` or the `after` map, and a disconnect is the cancel
+([server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)).
+
 ### 7.9 Offline: spool and replay
 
 ```mermaid
@@ -556,11 +589,11 @@ sequenceDiagram
   participant C as Client
   participant S as agent-memoryd
   Note over S: SIGTERM
-  S->>C: GoAway{reason "shutdown"}
+  S->>C: GoAway{reason "shutdown", last_call_id 12}
   Note over S: stops reading new calls,<br/>finishes in-flight calls (writes first, 5 s max)
-  S->>C: Result{in-flight ids}
+  S->>C: Result{in-flight ids up to 12}
   S--xC: close
-  Note over C: calls not answered: retry later with the<br/>same idempotency key, or spool (writes)
+  Note over C: ids above 12 were never processed: safe to retry.<br/>Ids up to 12 without a Result: retry with the<br/>same idempotency key, or spool (writes)
 ```
 
 ## 8. Acknowledgements: what "ok" means
@@ -570,7 +603,7 @@ reliably and in order. Acknowledgement happens per call:
 
 | Guarantee | How |
 | --- | --- |
-| **Every call is answered exactly once** | Each `Call` gets exactly one `Result` with the same id: success, error, or cancelled. A stream's `Event`s come before it. A connection that closes before the `Result` leaves the outcome unknown, and that is what idempotency keys are for |
+| **Every call is answered exactly once** | Each `Call` gets exactly one `Result` with the same id: success, an error, `cancelled` or `deadline_exceeded` (a write that committed first answers its success). A stream's `Event`s come before it. A connection that closes before the `Result` leaves the outcome unknown, and that is what idempotency keys are for |
 | **A write's ack means durable** | `remember` answers after intake has committed the row with a group commit (fsync) and indexed it for lexical search: `meta.status = completed`, stage `received`. A crash after the ack loses nothing (50 `kill -9` runs per engine, 0 losses, S-3) |
 | **The slow work is acknowledged later, as events** | Encoding, appraisal, linking and consolidation run in the background. Their progress is in `meta.pending` (memories not yet consolidated) and in the event stream (`encoded`, `appraised`, `linked`, `consolidated`, `stage_failed`) |
 | **Retries are safe** | `RequestMeta.idempotency_key` (≤ 128 bytes): a repeat by the same caller within 24 h returns the stored response instead of writing again. The light CLI sets one on every write, and reuses it after a token renewal or a spool replay |
@@ -588,6 +621,10 @@ reliably and in order. Acknowledgement happens per call:
 | Unknown fields | Ignored inside `Frame` (forward compatibility). Refused in `XInput` (`invalid_input`, catches hallucinated flags) | [interfaces §3.3](agent-memory-interfaces.md#33-amp-json-rules) |
 | Max frame | 4 MiB (`length` ≤ 4,194,304) | §3.2 |
 | Max calls in flight | 64 per connection | §7.7 |
+| Call ids | ≥ 1, strictly increasing per connection; `GoAway.last_call_id` reports the highest accepted | §4 |
+| Preface timeout | 2 s after accept, then a silent close | §3.1 |
+| Idle and keepalive | TCP keepalive on TLS connections (idle 60 s); the server closes a connection with no call in flight after 5 min (`GoAway{"idle"}`); an open stream counts as a call | [server and CLI §4.2](agent-memory-server-and-cli.md#42-amp-frame) |
+| Deadline | `RequestMeta.deadline_ms` only (`Call` field 4 is reserved) | [interfaces §3.1](agent-memory-interfaces.md#31-request-metadata) |
 | Wait for `HelloOk` | 2 s, then the CLI treats the server as offline | [server and CLI §7](agent-memory-server-and-cli.md#7-offline-behaviour) |
 | Token | `amt_` + base64url of 32 random bytes (47 characters). Agents 60 min (5 min to 24 h), admins 5 min | [access §6.4](agent-memory-access.md#64-handshake-and-access-tokens) |
 | Key proof time window | ±120 s | access §6.4 |
@@ -598,14 +635,18 @@ reliably and in order. Acknowledgement happens per call:
 
 | Situation | Server does | Connection |
 | --- | --- | --- |
-| Wrong preface magic | Nothing: this is not an AMP client | Closed |
+| Wrong preface magic, or no preface within 2 s | Nothing: this is not an AMP client | Closed |
 | Right magic, unsupported format byte | `GoAway{"format_unsupported: 1"}` in format 1 | Closed |
-| `length` = 0 or > 4 MiB, or a frame that does not decode | `GoAway{"protocol_error: …"}` | Closed |
-| First frame is not `Hello`; a second `Hello`; a server-only kind from the client; an id already in flight | `GoAway{"protocol_error: …"}` | Closed |
+| `length` = 0 or > 4 MiB, or a frame that does not decode | `GoAway{"protocol_error: …", last_call_id}` | Closed |
+| First frame is not `Hello`; a second `Hello`; a server-only kind from the client; a call id of 0, or not greater than the previous call's | `GoAway{"protocol_error: …", last_call_id}` | Closed |
 | `Call.request` does not decode as the method's `XRequest`, or unknown `method` | `Result{invalid_input}` or `Result{unsupported}` | Open |
-| No or bad credential | `HelloOk.auth_error` (`unauthenticated`); calls other than hello, schema and enroll answer `unauthenticated` | Open |
-| No common protocol major | `HelloOk.auth_error` = `version_unsupported`; calls answer the same | Open, then closed by the client |
+| No or bad credential | `HelloOk.error` (`unauthenticated`); calls other than hello, schema and enroll answer `unauthenticated` | Open |
+| No common protocol major | `HelloOk.error` = `version_unsupported`; calls answer the same | Open, then closed by the client |
+| `Cancel` for a call in flight | `Result{cancelled}`, or the finished result if it won the race | Open |
+| `RequestMeta.deadline_ms` passed | `Result{deadline_exceeded}`, unless a write already committed (then its success) | Open |
 | Business errors | `Result` with `code`, `exit = REFUSED`, and the `Error` in `XResponse` | Open |
+| No call in flight for 5 minutes | `GoAway{"idle", last_call_id}` | Closed |
+| Server shutdown | `GoAway{"shutdown", last_call_id}`, then the in-flight calls' `Result`s (5 s max) | Closed |
 
 Business error codes, retry rules and the `{ok, data, meta, error}` JSON shape are in
 [interfaces §5](agent-memory-interfaces.md#5-error-model).
@@ -622,23 +663,27 @@ Business error codes, retry rules and the `{ok, data, meta, error}` JSON shape a
   challenge.
 - **No replay.** There is no TLS 0-RTT. Proofs are bound to a connection or a challenge, with a
   ±120 s time window. Writes are made idempotent by key, not by luck.
+- **Unambiguous proofs.** Signed bytes are length-prefixed fields behind a label per proof kind
+  (§7.3), and signatures have one fixed 64-byte form.
 - **Size limits before allocation.** The 4 MiB frame cap, the per-field limits of each operation,
   and 64 calls in flight per connection.
 
-## 12. Gaps settled here, to fold into the IDL
+## 12. Gaps settled here, folded into the IDL in round 6
 
-Writing the protocol down byte by byte exposed points the specs left open. This document adopts
-the conventional answers (HTTP/2 and gRPC practice) below. The IDL and the server and CLI spec take
-them in the next spec round.
+Writing the protocol down byte by byte exposed points the specs left open. This document adopted
+the conventional answers (HTTP/2 practice and common RPC systems), and round 6 folded them into the
+IDL ([interfaces §14.9](agent-memory-interfaces.md#149-frameproto)), the frame rules
+([server and CLI §4.2](agent-memory-server-and-cli.md#42-amp-frame)) and the proofs
+([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)), as AM-ADR-51.
 
-| # | Gap | Settled as |
-| --- | --- | --- |
-| G1 | `Cancel` and an expired deadline had no result code, so "every call gets one `Result`" could not hold | Add `ERROR_CODE_CANCELLED = 16` (no retry) and `ERROR_CODE_DEADLINE_EXCEEDED = 17` (retry with the same idempotency key). A write that committed before the cancel or the deadline answers its normal success |
-| G2 | Two deadline fields: `Call.deadline_ms` and `RequestMeta.deadline_ms` | Keep `RequestMeta.deadline_ms`, the one every door carries, including HTTP/JSON. Reserve `Call` field 4 |
-| G3 | Call ids: only "chosen by the client" | Ids are ≥ 1 and **strictly increasing** per connection (as HTTP/2 stream ids). Reusing an id in flight is a protocol error. `GoAway` gains `last_call_id`: calls above it were not processed and are safe to retry |
-| G4 | What closes a connection was partly unwritten | The table in §10: protocol errors send `GoAway` with a reason, then close. Request-level errors keep the connection open |
-| G5 | Preface or format mismatch | Wrong magic: close silently. Right magic, unknown format: a format-1 `GoAway` naming the supported formats, then close |
-| G6 | `HelloOk.auth_error` also carries `version_unsupported` | Rename it to `HelloOk.error` (same field number), covering every connection-level refusal |
-| G7 | The signed proof concatenates variable-length strings (`server_id ‖ exporter ‖ agent_id ‖ device_id ‖ time`), which is ambiguous at field boundaries | Each variable field is prefixed with its length (u16, big-endian). `time` is u64 big-endian Unix milliseconds. The signature is ECDSA P-256 / SHA-256 in fixed 64-byte `r ‖ s` form. The same rule applies to `enroll poll` (`enrollment_id ‖ nonce`) |
-| G8 | Idle connections and long streams had no keepalive rule | TCP keepalive on TLS connections (idle 60 s). The server closes a connection with no call in flight after 5 minutes (`GoAway{"idle"}`); an open stream counts as a call in flight |
-| G9 | `Capabilities.grpc` | Replaced by `http` (the HTTP/JSON door is enabled) when gRPC is removed from the IDL |
+| # | Gap | Settled as | Folded into |
+| --- | --- | --- | --- |
+| G1 | `Cancel` and an expired deadline had no result code, so "every call gets one `Result`" could not hold | Add `ERROR_CODE_CANCELLED = 16` (no retry) and `ERROR_CODE_DEADLINE_EXCEEDED = 17` (retry with the same idempotency key). A write that committed before the cancel or the deadline answers its normal success | interfaces §5 and §14.2 |
+| G2 | Two deadline fields: `Call.deadline_ms` and `RequestMeta.deadline_ms` | Keep `RequestMeta.deadline_ms`, the one every door carries, including HTTP/JSON. Reserve `Call` field 4 (number and name) | interfaces §3.1 and §14.9 |
+| G3 | Call ids: only "chosen by the client" | Ids are ≥ 1 and **strictly increasing** per connection (as HTTP/2 stream ids); a reused or lower id is a protocol error. `GoAway` gains `last_call_id`: calls above it were not processed and are safe to retry | interfaces §14.9; server and CLI §4.2 |
+| G4 | What closes a connection was partly unwritten | The table in §10: protocol errors send `GoAway` with a reason and `last_call_id`, then close. Request-level errors keep the connection open | server and CLI §4.2 |
+| G5 | Preface or format mismatch | Wrong magic (or no preface within 2 s): close silently. Right magic, unknown format: a format-1 `GoAway` naming the supported formats, then close | server and CLI §4.2 |
+| G6 | `HelloOk.auth_error` also carries `version_unsupported` | Renamed `HelloOk.error` (same field number), covering every connection-level refusal | interfaces §14.9 |
+| G7 | The signed proof concatenated variable-length strings (`server_id ‖ exporter ‖ agent_id ‖ device_id ‖ time`), which is ambiguous at field boundaries | Each field is prefixed with its length (u16, big-endian). `time` is u64 big-endian Unix milliseconds. The signature is ECDSA P-256 / SHA-256 in fixed 64-byte `r ‖ s` form. The same rule applies to `enroll poll`. **Refined in the fold**: the label is a length-prefixed field too, fixed-size byte fields are prefixed as well (one rule, no exceptions for implementers), and `enroll poll` gets its own label `agent-memory-enroll/1`, so an enrollment signature can never pass as an auth proof (§7.3) | access §6.3 and §6.4; interfaces §14.9 and §14.10 |
+| G8 | Idle connections and long streams had no keepalive rule | TCP keepalive on TLS connections (idle 60 s). The server closes a connection with no call in flight after 5 minutes (`GoAway{"idle"}`); an open stream counts as a call in flight | server and CLI §4.2 |
+| G9 | `Capabilities.grpc` | Renamed `http` (the HTTP/JSON door is enabled), same field number, as gRPC left the design | interfaces §14.5 |

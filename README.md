@@ -10,7 +10,8 @@ without losing them, and slowly forms the agent's identity under governance.
 Two binaries: `agent-memory`, a light CLI for agents and people, and `agent-memoryd`, the server
 with storage (SQLite by default, one file per agent; Postgres optional), a local
 embedding model downloaded on demand and pinned by hash, and the background pipeline. It runs fully
-locally and standalone, over TLS or a local socket. Each agent is named by a committed identity
+locally and standalone, over TLS or a local socket, with an HTTP/JSON API on the same TLS port
+for the browser UI, scripts and other languages. Each agent is named by a committed identity
 file in its repository; an agent sees only its own memory and the admin manages everything. Hosts
 such as Agentic Org are admin clients of its protobuf contract; it depends on no host.
 

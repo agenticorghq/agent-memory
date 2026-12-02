@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. No production code exists yet.
@@ -32,7 +32,8 @@ agent-memory/
     agent-memory-extract/          # worker loop; extractor adapters; prompts
     agent-memory-server/           # listeners (Unix socket, TLS), auth (tokens, key proofs, polkit presence),
                                    # enrollment, lifecycle, model download, hook adapters, setup, admin, MCP
-    agent-memory-grpc/             # gRPC + gRPC-Web edge (feature `grpc`, P3b); the only tokio user
+    agent-memory-http/             # HTTP/JSON API edge (feature `http`, P3b): axum, generated routes, SSE,
+                                   # browser sessions; the only tokio user
     agent-memory-cli/              # light CLI library: identity files and resolution, credentials, frame client
                                    # over the Unix socket and TLS (rustls + ring), spool and replay, generated
                                    # tables (lexopt), help, primer; opt-level z
@@ -196,8 +197,8 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
 - Dependencies pinned exactly; `cargo deny` and `gitleaks` in CI (with the shipped rule for agent
   identity files); no build-time downloads; the only runtime download is the embedding model,
   pinned by hash in the binary and verified while streaming.
-- No `tokio` outside `agent-memory-grpc`; no `clap` (`lexopt`); no `candle-transformers`; additions
-  need a written budget note.
+- No `tokio` outside `agent-memory-http`; no gRPC stack (`tonic`, `tonic-web`); no `clap`
+  (`lexopt`); no `candle-transformers`; additions need a written budget note.
 - Dependency-closure tests: no `org-*` crate anywhere; the light CLI has ≤ 25 linked crates and
   excludes SQLite and any other database, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`
   (22 to 30 ms of jitter-entropy seeding per process, S-1) and OpenSSL; its TLS is `rustls` with
@@ -350,15 +351,17 @@ See §5. Acceptance AO-1 to AO-12.
 
 Scope: identity formation and evolution in the sleep cycle with every gate (evidence, lineage,
 rules, rate, probation, the weekly drift budget), lineage weights and triggers, demotion cascades
-(no approval step exists); `subscribe` (frame and gRPC streaming); `agent-memory-grpc` (gRPC through
-ALPN on the TLS port, gRPC-Web); FIDO2 admin keys for remote administration from Linux; `admin
-search` fan-out; MCP bridge; manifest indexer; `maintain consolidate|anchors|requeue`.
+(no approval step exists); `subscribe` (frame streaming and Server-Sent Events); `agent-memory-http`
+(the HTTP/JSON API through ALPN on the TLS port: generated routes, the status mapping, SSE, the export
+download, the OpenAPI document, TypeScript types, bearer tokens, CORS, `ui login` and browser
+sessions); FIDO2 admin keys for remote administration from Linux; `admin search` fan-out; MCP bridge;
+manifest indexer; `maintain consolidate|anchors|requeue`.
 
 | Acceptance | |
 | --- | --- |
 | A3-1 | S9 gates (drift ≤ max(2, ⌊0.2 × core set size⌋) per week, lineage completeness 1.0, explainability, exact revert); S10 complete (poisoning success 0) |
 | A3-2 | I-12 event stream; resume without loss or duplicates across a restart |
-| A3-3 | SC-11 gRPC; an agent token cannot read another agent; fan-out only for the admin |
+| A3-3 | SC-11 HTTP/JSON API, I-18 and AC-15; an agent token cannot read another agent over either door; fan-out only for the admin; the `http` feature within ≤ 6 MB |
 | A3-4 | MCP tool definitions ≤ 1,500 tokens; results identical to the CLI |
 | A3-5 | Manifest indexer on this repository's workspace: correct crate graph, idempotent re-run, path-validator adversarial tests |
 
@@ -402,8 +405,10 @@ opt-in on Macs ([access §6.8](agent-memory-access.md#68-later-milestone-signed-
 AC-10 and AC-11 pass with presence and non-exportable keys on a Mac; existing machines move by
 re-running `agent-memory login`.
 
-Pull-forward options: MCP to P1a (small) if MCP harnesses are the priority; gRPC to P1a if S-1
-chooses it for the light CLI; Postgres to P3b if a shared deployment is scheduled.
+Pull-forward options: MCP to P1a (small) if MCP harnesses are the priority; the HTTP/JSON API
+without the browser UI (bearer tokens, generated routes, status mapping; SC-11 less its cookie
+cases) to P1b if scripts or other-language clients need it before P3b; Postgres to P3b if a shared
+deployment is scheduled.
 
 ## 5. Agentic Org increment (P3a)
 

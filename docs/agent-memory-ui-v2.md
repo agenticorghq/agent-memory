@@ -1,6 +1,6 @@
 # agent-memory: v2 UI vision
 
-Status: vision for v2 (revision of 2026-12-02, rounds 2 to 4). Nothing here is built in v1; what matters
+Status: vision for v2 (revision of 2026-12-02, rounds 2 to 6). Nothing here is built in v1; what matters
 for v1 is §3: what the server exposes from the start so the UI needs no server redesign.
 
 ## 1. What it is for
@@ -41,7 +41,7 @@ client; memory text is fetched on demand, never pushed in events.
 | The agent's world | `relations` with claim, mention and link edges, depth 2, limits and cursors; `entity_stats` | [recall §6](agent-memory-recall.md#6-relations-graph-neighbourhood) |
 | Personality islands | Core memories with facet, status, strength, counterpart; `identity_log` with lineage and self-model etags; `identity explain`, `identity changes` | [model §8](agent-memory-model.md#8-identity-and-core-memories) |
 | Queries for pages | `about`, `list` by time, salience, emotion, source; `get` with provenance | [interfaces §8](agent-memory-interfaces.md#8-operations) |
-| Browser transport and auth | gRPC-Web on the TLS listener with an admin token (P3b); in Agentic Org, through its web backend and the office (an admin client), never a browser connection to `agent-memoryd` | [server and CLI §4.5](agent-memory-server-and-cli.md#45-grpc-remote-clients-and-the-v2-ui-p3b) |
+| Browser transport and auth | The HTTP/JSON API on the TLS port (P3b): `POST /v1/<operation>` with AMP-JSON, Server-Sent Events for the event stream, TypeScript types generated from the IDL. When `agent-memoryd` serves the UI, a same-origin cookie session started with `agent-memory ui login`, never a token in the page. In Agentic Org, through its web backend and the office (an admin client on the AMP frame, server to server), never a browser connection to `agent-memoryd` | [server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b), [access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions) |
 
 The event stream and the queries are part of the v1 protocol (events written from P1, subscription
 in P3b), so the UI is a client like any other.
