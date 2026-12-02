@@ -1,0 +1,4 @@
+load1=3.10(flagged)
+Timing is on.
+ALTER TABLE
+Time: 20.774 ms

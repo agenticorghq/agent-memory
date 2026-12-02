@@ -1,0 +1,1 @@
+{"note":"first run, fsync = on, machine busy (load 7.4-7.7); file re-created from the run's printed output","create_agent":{"max_ms":523.967351,"mean_ms":388.84689170999985,"n":100,"p50_ms":394.83844899999997,"p95_ms":503.968505,"p99_ms":523.933591},"db":"s100","from":0,"layout":"per_agent","load1_end":7.73,"load1_start":7.38,"to":100,"wall_s":38.885410413}

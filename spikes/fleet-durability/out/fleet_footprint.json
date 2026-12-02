@@ -1,0 +1,39 @@
+{
+  "after_20_recalls_each": {
+    "anon_kib": 615952,
+    "fds": 1284,
+    "fds_per_store": 5.0,
+    "file_kib": 13044,
+    "rss_kib": 628996,
+    "rss_kib_per_store": 2443.421875,
+    "shmem_kib": 0
+  },
+  "after_one_write": {
+    "anon_kib": 368488,
+    "fds": 1284,
+    "fds_per_store": 5.0,
+    "rss_kib": 381532,
+    "rss_kib_per_store": 1476.765625
+  },
+  "after_open_writer": {
+    "anon_kib": 122176,
+    "fds": 772,
+    "fds_per_store": 3.0,
+    "rss_kib": 135072,
+    "rss_kib_per_store": 514.03125
+  },
+  "after_reader_and_one_recall": {
+    "anon_kib": 297924,
+    "fds": 1284,
+    "fds_per_store": 5.0,
+    "rss_kib": 310888,
+    "rss_kib_per_store": 1200.8125
+  },
+  "baseline": {
+    "anon_kib": 424,
+    "fds": 4,
+    "rss_kib": 3480
+  },
+  "open_stores": 256
+}
+after closing all: fds 4, rss 572196 KiB

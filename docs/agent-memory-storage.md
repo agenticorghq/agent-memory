@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -486,8 +486,16 @@ core-resident vector search (§10.3) already removes the need for a vector index
 **Findings that changed the SQLite design now** (§10.3): FTS5 ranks every match of a frequent term
 (122 ms p95 at 1M against 25 ms), and sqlite-vec scans miss the vector budgets (714 ms for exact
 top-50 at 1M), so lexical search gets a frequent-term shape and vector search moves to resident
-binary codes. The crash test (50 `kill -9` per engine, 0 failures) supports the durability design;
-it tests recovery with the OS page cache intact, **not power loss**, which remains untested.
+binary codes. The crash test (50 `kill -9` per engine, 0 failures) supports the durability design
+with the OS page cache intact. **Power loss** was then tested by spike S-7
+([results](../spikes/fleet-durability/RESULTS.md)) with LazyFS, which discards every write not yet
+synced: 60 faults during savepoint-per-operation group commits with `synchronous = FULL` lost 0 of
+36,944 acknowledged operations, left no partial batch, and `integrity_check`, foreign keys and FTS
+stayed consistent every time; the negative control with `NORMAL` lost 1,666 acknowledged operations
+in 17 of 20 faults (never atomicity). Not covered: lost metadata (the directory fsync, WAL creation
+and truncation) and torn sectors, which need the block-level test of
+[evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks). A Turso backend meets its
+power-loss entry criterion by passing the same harness with its schema.
 
 ### 7.1 Files and pragmas
 
@@ -496,11 +504,14 @@ it tests recovery with the OS page cache intact, **not power loss**, which remai
   `foreign_keys = ON`, `busy_timeout = 5000`, `trusted_schema = OFF`, `temp_store = MEMORY`,
   `wal_autocheckpoint = 1000`, `journal_size_limit = 67108864`, `application_id = 0x414d454d`,
   `user_version = <schema_version>`. Cache and mmap sizes are set by the store manager (§7.2).
-- Durability per transaction class: acknowledgements and admin operations commit with
-  `synchronous = FULL`; pipeline and maintenance batches switch the writer connection to
-  `synchronous = NORMAL` (in WAL mode a crash loses no committed data; a power loss can lose the last
-  background commits, whose jobs then simply run again). The next `FULL` commit syncs everything
-  before it.
+- Durability per transaction class. **An acknowledgement, an admin operation's answer, an
+  idempotency (`ops_log`) row or a spool replay's answer is never released on a `NORMAL` commit
+  alone**: its batch is durable first, by a `FULL` commit (design A of §7.3, the registry,
+  one-shot commands) or by the WAL-sync stage of design B. Pipeline, maintenance and
+  read-side-effect batches commit with `NORMAL` and nothing waits for their sync: in WAL mode a crash
+  loses no committed data, and a power loss drops the last such commits as a whole, never part of
+  one (S-7), so their jobs simply run again. A later synced commit of the same WAL covers every
+  earlier frame.
 - No SQLite extension is loaded or registered: vector search runs in the core (§10.3), so
   sqlite-vec is not a dependency. Bundled SQLite ≥ 3.45 (FTS5 `contentless_delete` and `trigram`,
   generated columns, `STRICT`); S-3 used 3.54.1.
@@ -511,14 +522,15 @@ The store manager (in `agent-memory-core::runtime`) keeps an LRU of open agent s
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| `stores.max_open` | 256 | Lowered automatically to fit the file-descriptor limit: each open store uses up to 3 connections × 3 files; the server raises `RLIMIT_NOFILE` to its hard limit at start |
+| `stores.max_open` | 256 | File descriptors (S-7): a writer uses 3 (`memory.db`, `-wal`, `-shm`), with design B the stage 1 (its `-wal` descriptor, kept until the store closes), each open reader 2 more (the `-shm` mapping is shared per process), plus at most 1 deferred `memory.db` descriptor per store (SQLite keeps a closed reader's descriptor while the writer is open, because POSIX locks are per process). `max_open` is lowered to `(RLIMIT_NOFILE − reserve − 2 × readers) / 5`; the server raises `RLIMIT_NOFILE` to its hard limit at start. S-7 measured about 1,080 descriptors with 256 stores and 64 readers |
 | Per open store | 1 writer connection (owned by its lane) + up to 2 reader connections, opened lazily | Readers are `SQLITE_OPEN_READ_ONLY`, `query_only = 1` |
-| Global readers | 64 connections | A request waits ≤ 100 ms for a reader, then answers `busy` |
-| Page cache | 256 MiB global, divided across open connections (min 2 MiB, max 32 MiB each) | `cache_size` reset when the open set changes by more than 25 % |
+| Global readers | `max_open / 2` connections (128 by default) | Kept with the most recently used stores and LRU-evicted, so most reads of an open store find a reader (with 64 readers for 256 stores, 22-57 % of S-7's hits had to open one). A request waits ≤ 100 ms for a reader, then answers `busy` |
+| Page cache | 256 MiB global: readers 1.5 MiB each (192 MiB at 128), writers 256 KiB each (64 MiB at 256) | A fixed split, not "divided across open connections": 2 MiB for each of 256 writers and 64 readers would need 640 MiB |
+| Parsed schema | About 0.5 MiB per connection (schema v1: 33 tables, 91 indexes, 4 FTS5 tables) | In the RSS budget: about 190 MiB for 256 writers and 128 readers, on top of the page cache; `malloc_trim` after evictions, because freed heap is otherwise kept (S-7: 559 MiB after closing 256 stores) |
 | mmap | 64 MiB for the 32 most recently used stores, off for the rest | |
-| Idle close | 10 minutes without requests and no pending jobs | `wal_checkpoint(TRUNCATE)`, close, release `store.lock` |
-| Eviction | LRU when `max_open` is reached; a store with queued writes or leased jobs is never evicted | |
-| Open cost | ~1-3 ms (open, pragmas, schema check); the entity dictionary loads lazily (§11) | Measured in P1 |
+| Idle close | 10 minutes without requests and no pending jobs | `wal_checkpoint(TRUNCATE)`, close, release `store.lock`, on the closer thread |
+| Eviction | LRU when `max_open` is reached; a store with queued writes, a commit in flight, unsynced batches or leased jobs is never evicted | **Off the request path**: a closer thread checkpoints and closes (0.8 ms p50 but up to 16 ms p95, S-7); the store manager keeps a few slots free so an open never waits for a close |
+| Open cost (open, pragmas, schema check) | Warm (file in the OS page cache): 1.3 / 1.7 ms p50 / p95; **cold: 7.6 / 20.6 ms** (S-7, 10k memories, a virtual disk) | The entity dictionary loads lazily (§11). The first request to a closed store measured +3.2 / 4.2 ms warm and **+21 / 76 ms cold**; the cold case is the normal one for a fleet larger than RAM, and its budget is stated separately ([architecture §8](agent-memory-architecture.md#8-performance-budgets)). On open the manager prefetches the schema and FTS structure pages (`posix_fadvise(WILLNEED)`), to be measured on the reference runner |
 
 Checkpointing per file: automatic at 1,000 WAL pages; a passive checkpoint at the end of each
 sleep-cycle slice; `TRUNCATE` on idle close and on graceful shutdown. A WAL larger than
@@ -533,10 +545,65 @@ its writes to that agent's **writer lane**:
 - One lane per open store: a queue plus an in-progress flag. A shared pool of writer threads
   (`min(cores, 8)`) runs lanes; a lane is run by at most one thread at a time, so one store has
   exactly one writer and different agents commit in parallel.
-- **Group commit.** A lane thread drains up to 64 operations, 256 KiB of payload, or what arrives
-  within 2 ms while more requests are queued (no added wait when the lane is idle), runs them in one
-  transaction with a `SAVEPOINT` per operation (a refused or failing operation rolls back alone),
-  commits once (one fsync), then answers every operation.
+- **Group commit.** A lane thread drains what is queued, up to 64 operations or 256 KiB of payload,
+  with no collection window (operations that arrive while a batch commits form the next batch; S-7
+  found that a 2 ms window only added latency), and runs them in one transaction with a `SAVEPOINT`
+  per operation (a refused or failing operation rolls back alone). **A lane thread (the CPU work)
+  never waits on an fsync**: the durable commit runs off the CPU threads, with many in flight, by one
+  of the two designs below, and only then are the batch's operations answered, so an acknowledgement
+  still means durable. Why: with the fsync held by a lane thread, at most `min(cores, 8)` fsyncs are
+  in flight; S-7's 100 agents writing one at a time got 730 acks/s with an ack p50 of 110 ms and p95
+  of 292 ms, while 16 parallel fsyncs on 16 files reached 8,494/s against 242/s from one thread.
+- **Design A, the default: `FULL` commits on a commit pool.** The lane thread prepares the batch
+  (`BEGIN IMMEDIATE`, the savepoints and statements) and hands the open transaction to a commit pool
+  sized for I/O concurrency (up to 64 threads blocked in `COMMIT`), which commits with
+  `synchronous = FULL` and answers the batch; the lane thread takes another lane at once. A store's
+  next batch forms while its commit is in flight and starts when it returns (its one writer
+  connection). This relies entirely on SQLite's own durability logic, including its directory sync
+  when a new `-wal` file is first synced, and touches no WAL internals.
+- **Design B, an optional optimisation: `NORMAL` commits and a WAL-sync stage.** The lane thread
+  commits with `synchronous = NORMAL` and hands the batch to a durability stage, which makes the
+  store's `-wal` durable and then releases the batch's acknowledgements in commit order. Its
+  advantages over A: a store's next batch commits while the previous sync is in flight and one
+  `fdatasync` covers several batches of one store, and `syncfs` or `F_FULLFSYNC` rounds cover every
+  store at once. Modes: on Linux `files` (`fdatasync` of each dirty `-wal`, up to 64 in flight, one
+  per store at a time; a sync started after a batch's commit covers it and every earlier frame of
+  that WAL) or `syncfs` (one `syncfs()` per round for all stores); on macOS one `F_FULLFSYNC` per
+  round (a device-wide flush). Because SQLite then never syncs the WAL itself, the stage owns three
+  rules that SQLite's `FULL` path would otherwise cover:
+  1. **The WAL's directory entry.** Store connections set `SQLITE_FCNTL_PERSIST_WAL`, so the `-wal`
+     file is created once and survives close (idle close and eviction would otherwise delete it and
+     every reopen create a new one); `journal_size_limit` and `wal_checkpoint(TRUNCATE)` still
+     bound it by truncating, not deleting. Whenever the stage sees a WAL inode it has not synced the
+     directory for (the first after open, or any new one), it `fsync`s the store's directory before
+     releasing any acknowledgement that depends on that WAL: otherwise a power cut can leave a
+     freshly created WAL, holding acknowledged commits, missing from the directory.
+  2. **No stale descriptor.** The stage opens its `-wal` descriptor only after SQLite has created
+     the file (the store's open sequence does), never with `O_CREAT`, and keeps it while the store
+     is open. It compares the descriptor's `(st_dev, st_ino)` with the path's when the store opens,
+     after every `wal_checkpoint(TRUNCATE)` and after any close and reopen of a store connection; on a
+     mismatch (the file was deleted and recreated: a reopen, an external tool, a restore) it reopens
+     the descriptor, syncs it and the directory, and only then releases anything, so it never
+     syncs an unlinked inode in place of the real WAL. With `PERSIST_WAL` and the store's
+     connections held open while it is open the inode is stable; the check is the safety net.
+  3. **`syncfs` only on a file system of its own.** `syncfs()` flushes metadata too, so rule 1 does
+     not apply in that mode, but it flushes every dirty page of the file system, other tenants'
+     included. The server therefore accepts `syncfs` only when the data root is the root of its own
+     file system, checked at startup by comparing the data root's `st_dev` with its parent's, and
+     refuses to start otherwise. On macOS rule 1 applies to `F_FULLFSYNC` rounds as on Linux.
+
+  An idempotent replay that finds its stored response waits until that row's batch is durable.
+  Readers may see a batch before it is durable (before its acknowledgement); a power cut in that
+  window removes it as if never written.
+- **How the design is chosen.** A is the default. B becomes the default only if the reference
+  runner's bench ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) shows a clear
+  gain over A: at least 25 % more acknowledgements per second within the ack p95 budget, or a 25 %
+  lower ack p95 at the same offered load, in the 100-agent case, with no loss in the one-agent
+  case. Otherwise B stays an optional optimisation (`durability_mode = "stage"`). Whichever design
+  runs must pass the LazyFS power-loss suite **and** the block-level metadata test, with the cases
+  of WAL creation (the first write after open), reopen after eviction, `wal_checkpoint(TRUNCATE)`
+  followed by writes, and `journal_size_limit` truncation. S-7 measured only B's `syncfs` form
+  (+43 to +131 % over FULL commits held by 4 lane threads); A with a large pool was not measured.
 - **Priorities inside a lane**: acknowledgements of new memories and admin operations first,
   then other foreground writes, then pipeline stage commits, then maintenance, then **read side
   effects** (exposures, use events, `recalled` events, anchor staleness), which are fire-and-forget,
@@ -549,12 +616,20 @@ its writes to that agent's **writer lane**:
   waits at most about one short batch.
 - **Back-pressure**: lane queue ≤ 4,096 operations; beyond it writes answer `busy` with
   `retry_after_ms` (pipeline thresholds and rate limits: [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)).
-- Acknowledgement budget (server side, p95): ≤ 5 ms on Linux NVMe (`synchronous = FULL`), ≤ 15 ms on
-  macOS (`F_FULLFSYNC`).
-- Engine capacity targets (P1b bench, NVMe, `synchronous = FULL`, **with the per-agent rate limits
-  raised**, because the defaults of [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)
+- Acknowledgement budget (server side, p95): ≤ 5 ms on Linux NVMe, ≤ 15 ms on macOS
+  (`F_FULLFSYNC`); with 100 agents writing one at a time at the nominal 2,000 acks/s in total
+  (20/s each), ≤ 10 ms on Linux NVMe.
+- Engine capacity targets (P1b bench on the reference runner's NVMe, **with the per-agent rate
+  limits raised**, because the defaults of [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)
   deliberately cap a single agent far lower): ≥ 2,000 `remember` acks/s for one agent from 16
-  concurrent clients; ≥ 10,000/s across 100 agents.
+  concurrent clients; ≥ 10,000/s across 100 agents **with one writer per agent** (no batching
+  inside a lane: the case that needs many durable commits in flight). The full `remember` path of
+  [ingestion §3.1](agent-memory-ingestion.md#31-intake-and-acknowledgement) costs about 0.4 ms of CPU
+  per operation on S-7's VM, which caps one lane at about 2,600 operations/s before any fsync.
+- S-7 measured these budgets on a shared VM whose virtual disk had a bare fsync p95 of 5.5 ms: one
+  agent with 16 writers reached 1,501 acks/s with an ack p95 of 19 ms. **Every fsync-bound number is
+  re-measured on the reference runner's NVMe** before a budget is accepted or re-budgeted; the
+  budgets stand until then.
 
 ### 7.4 DDL (store schema version 1)
 
@@ -1222,30 +1297,45 @@ agents as needed; migrating between layouts later is acceptable.
 | Layout | Runtime cost | Per-agent dump, move, drop | Limit | Decision |
 | --- | --- | --- | --- | --- |
 | Database per agent | Connections are bound to one database, so pools cannot be shared: thousands of agents mean thousands of pools and connections; each database carries its own catalog (several MB copied from `template1`) and autovacuum work; any fan-out needs a connection per database | Cheapest (`DROP DATABASE`) | Low hundreds | **Rejected** |
-| `schema_per_agent` | One pool serves every agent: each transaction runs `SET LOCAL search_path TO am_a_<hash12>, am_shared` (safe with transaction-mode pooling); statements cached per connection | `pg_dump -n`, `ALTER SCHEMA`, `DROP SCHEMA ... CASCADE` | Catalog growth (below) | **Default**, up to 1,000 agents per database |
-| `shared` | One set of tables; `agent_rid` leads every key and index; RLS per transaction | Bulk: export stream to move, batched deletes to drop | Row counts only (partitioning) | **Large fleets**: above 1,000 agents, or by choice |
+| `schema_per_agent` | One pool serves every agent, with agent affinity: each transaction runs `SET LOCAL search_path TO am_a_<hash12>, am_shared` (safe with transaction-mode pooling) | Export stream (§14) to back up or move one agent (`pg_dump -n` only below about 100 agents), `ALTER SCHEMA`, `DROP SCHEMA ... CASCADE` | Catalog, files and backend memory (below) | **Default**, at most 1,000 agents per database, with the conditions below |
+| `shared` | One set of tables; `agent_rid` leads every key and index; RLS per transaction | Bulk: export stream to move, batched deletes to drop | Row counts only (partitioning) | **Large fleets**: always above 1,000 agents; recommended from a few hundred when agents are created often or the pool cannot be sharded |
 
-**Catalog cost of `schema_per_agent`, counted from the DDL in §7.4.** Per agent: 30 tables; about
-85 indexes (20 on `memories`, 6 on `nodes`, the rest one to five each, including GIN for `tsvector`
-and `pg_trgm` and one partial HNSW index); about 29 TOAST tables with their 29 TOAST indexes; about
-15 identity sequences. That is **about 185 relations** and roughly 1,000 `pg_attribute` rows per
-agent.
+**Cost of `schema_per_agent`, measured by S-PG** (spike S-7, Postgres 16, the DDL of §7.4 translated
+by the rules of §8.2; [results](../spikes/fleet-durability/RESULTS.md)). Per agent: 33 tables, 91
+indexes, 30 TOAST tables with their indexes and 18 identity sequences: **202 `pg_class` rows, 1,158
+`pg_attribute` rows, 0.68 MiB of catalog, 1.9 MiB of disk and 202 files**, before any memory.
 
-| Agents per database | Relations | Expected effect |
-| --- | --- | --- |
-| 100 | ~19k | None measurable |
-| 1,000 | ~185k | `pg_dump` must lock every table (raise `max_locks_per_transaction`); a backend that touches every schema would cache ~100k relation entries (hundreds of MB): mitigated below |
-| 5,000 | ~925k | Catalog lookups, relcache memory, dumps and per-schema migrations dominate: use `shared` |
+| Agents per database | Relations | Catalog / database / files | Effect measured |
+| --- | --- | --- | --- |
+| 100 | 20.6k | 86 MiB / 0.54 GiB / 21k | Hot request 2.7 ms p50 warm; `pg_dump -n` of one agent 1.9 s |
+| 1,000 | 202k | 0.7 GiB / 2.1 GiB / 203k | Hot request 2.6 ms p50; a backend touching every schema holds 286 MiB (hot path) to 779 MiB (every table); `pg_dump -n` of one agent 29 s; the whole-database dump fails with the default lock table and takes 89 s with it raised |
+| 5,000 | 1.01M | 3.4 GiB / 9.2 GiB / 1.01M | Hot request 2.2 ms p50; one backend serving every agent holds 1.4 GiB; `pg_dump -n` of one agent 156 s; the whole-database dump did not finish in 7 minutes: use `shared` |
 
-Mitigations that keep `schema_per_agent` cheap up to its threshold: **agent affinity** (the pool is
-sharded by `hash(agent_rid)`, so each backend serves a subset of schemas and caches only their
-relations); **backend recycling** (a connection is closed after 10,000 transactions or 30 minutes);
-a bounded statement cache per connection (512 entries); **lazy per-agent migrations** (a schema is
-migrated when first opened after an upgrade, under an advisory lock, with a background migrator for
-the rest). The 1,000-agent threshold is a default to confirm with spike **S-PG**
-([implementation plan §4](agent-memory-implementation-plan.md#4-phases)): catalog size, backend
-memory against schemas touched, `pg_dump` time, plan latency, create-agent time and migration time
-per schema at 100, 1,000 and 5,000 agents. The spike either confirms the threshold or moves it.
+The query path does not degrade: warm hot requests stay at 2.2-2.7 ms p50 from 100 to 5,000 schemas,
+the same as `shared` with RLS (2.9 ms). What grows is everything else: the first request a backend
+serves for an agent costs 30-73 ms and 0.28 MiB of that backend's memory for good (0.78 MiB once
+every table is touched: the relcache has no size bound), per-agent dumps read the whole catalog
+(O(N²) to back up every agent one by one), and disk and files grow linearly from the first agent.
+**1,000 agents per database is therefore a ceiling**, and these conditions are part of the layout,
+not optional mitigations:
+
+- **Agent affinity is mandatory**: the pool is sharded by `hash(agent_rid)`, so each backend serves
+  a fixed share of the schemas (without it, a 32-connection pool converges to 9 GiB of backend
+  memory at 1,000 agents).
+- **Backend recycling by schemas touched**: a connection is closed after 200 distinct schemas, as
+  well as after 10,000 transactions or 30 minutes.
+- **Maintenance on short-lived connections**: migrations, checks and sweeps never run on pooled
+  request connections.
+- **`max_locks_per_transaction` ≥ 64 × agents / (`max_connections` + `max_prepared_transactions`)**,
+  set by the installer, so a whole-database dump can lock every table (33 per agent).
+- **Per-agent backup and move use the export stream** (§14), never `pg_dump -n`, above about 100
+  agents.
+- Statements are not cached across requests: a per-connection statement cache does not survive
+  `SET LOCAL search_path` changes (Postgres re-plans), so every request plans its statements; the
+  512-entry cache applies to `shared` only.
+- **Lazy per-agent migrations** (a schema is migrated when first opened after an upgrade, under an
+  advisory lock, with a background migrator for the rest): measured 2.8-4.8 ms per schema, 23 s for
+  5,000, for metadata-only changes.
 
 ### 8.2 `schema_per_agent` details
 
@@ -1262,7 +1352,12 @@ per schema at 100, 1,000 and 5,000 agents. The spike either confirms the thresho
   memory's tier; a partial HNSW index (`vector_cosine_ops`) `WHERE hot` once the hot set exceeds
   50k rows, exact scan below. Each agent has its own index, so no agent filter degrades the ANN
   search.
-- Creating an agent runs the DDL in one transaction (tens of milliseconds; measured in S-PG).
+- Creating an agent runs the DDL in one transaction: **about 240 ms** with `fsync = on` (234 / 251
+  / 242 ms p50 at 100 / 1,000 / 5,000 agents), because Postgres 16 syncs every new index file (about
+  115 fsyncs per agent), so it scales with the disk's fsync latency, not the catalog. A `shared`
+  agent is a registry row (0.7 ms). Bulk creation floods the shared invalidation queue and appeared
+  to reset other backends' caches: create agents in batches off peak, or use `shared` when agents
+  are created often.
 
 ### 8.3 `shared` details
 
@@ -1388,10 +1483,11 @@ embedding. Budgets are targets the bench measures at phase exits.
 | `about` cold (§10.2) | ~10 indexed round trips | ≤ 8 ms | ≤ 12 ms | ≤ 20 ms |
 | `about` cached | O(1) | ≤ 1 ms | ≤ 1 ms | ≤ 1 ms |
 | `relations` depth 2 | resolution + H7 + node fetch | ≤ 5 ms | ≤ 6 ms | ≤ 10 ms |
-| `remember` ack (server side), Linux / macOS | O(log n) + one fsync, group commit | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
+| `remember` ack (server side), Linux / macOS | O(log n), group commit, one durable commit shared by the batch, off the CPU threads (§7.3) | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
 | Decay sweep | O(due rows) | 1,000 rows ≤ 50 ms | same | same |
 
-Disk, approximately: 2.5 KB per memory with indexes and mentions, + 1.6 KB per 384-dim f32 vector,
+Disk: 1.2-1.5 KB per memory with indexes and mentions (S-7 measured 11.9 MB for a 10k store
+without the outbox and the operation log, 14.8 MB with them; budget 2.5 KB), + 1.6 KB per 384-dim f32 vector,
 + 48 B per binary code; 1M memories with vectors ≈ 4-5 GB for that agent (S-3 measured a 4.9 GB
 SQLite file at 1M with its benchmark schema). RAM per open store: its share of the page cache plus
 its caches (§11), including the resident code index (about 57 MB at 1M memories, §10.3).
@@ -1509,7 +1605,7 @@ needs.
 | Operation | SQLite | Postgres |
 | --- | --- | --- |
 | Create | `agent create` (admin) or `enroll start` with `create` (§12.1): make the directory, create the file, run migrations, create the self node, register in `stores` | `CREATE SCHEMA` + DDL (`schema_per_agent`) or a registry row (`shared`) |
-| Back up | `VACUUM INTO <dir>/backups/memory.<ts>.db` per agent while it stays online; `maintain backup --all` iterates | Operator's backups; `pg_dump -n am_a_<hash>` per agent (`schema_per_agent`) |
+| Back up | `VACUUM INTO <dir>/backups/memory.<ts>.db` per agent while it stays online; `maintain backup --all` iterates | Operator's backups of the database; per agent, the export stream (§14): `pg_dump -n am_a_<hash>` reads the whole catalog (29 s per agent at 1,000 agents, S-PG) and is used only below about 100 agents |
 | Export / import | `agent export`: one stream per agent (§14); `agent upload` + `agent import` | Same |
 | Delete ("forget an agent") | `agent delete` (archive by default): drain the lane, close, move the directory to `trash/` (restorable for 30 days), registry `archived`, every credential of the agent revoked; `agent delete --purge`: delete files and backups, registry tombstone, index rows removed | Rename the schema to a trash name / `DROP SCHEMA ... CASCADE`; `shared`: batched delete |
 | Move between machines or servers | `agent move` (export, upload and import on the target with the same agent id, archive here; identity files get the new `server` block), or `agent detach` (drain the lane, `wal_checkpoint(TRUNCATE)`, close, registry `detached`) → copy the directory → `agent attach <dir>` on the target (verifies `store_meta`, schema version; re-embeds if the target's model differs) | Export/import stream (§8.4) |
@@ -1554,16 +1650,46 @@ is ever written into another agent's store. Fan-out happens only for the admin:
   durable backend, `migrations/<backend>/<store|registry>/NNNN_<name>.sql` and optionally a Rust
   step for data rewrites.
 - On open: newer than the binary supports → `version_unsupported` (never written to); older →
-  backup (`VACUUM INTO` for SQLite; Postgres requires the operator's backup and
-  `--i-have-a-backup`), then each step in its own transaction, then `integrity_check` (quick) and
-  `foreign_key_check`.
+  the pending steps, each in its own transaction, as below.
+- **What a migration costs** (spike S-7, 200 cold SQLite stores of 10k memories): 1.6 s p50 per store
+  (2.3 s p95): `ALTER TABLE memories ADD COLUMN` 1.05 s, the whole-store `quick_check` 0.50 s,
+  `foreign_key_check` 0.03 s; a `VACUUM INTO` backup another 0.36 s and 11.3 MB. 2,000 stores take
+  about 53 minutes in sequence (+12 minutes and 23 GB of backups). The "trivial" column is the
+  expensive part: on a `STRICT` table, or one with CHECK constraints, SQLite checks every existing
+  row for each `ADD COLUMN`, and `memories` is both, so the step is O(rows): about 1 s cold at 10k
+  memories, about 10 s warm and much more cold at 1M.
+- **Migration style** (to keep steps cheap):
+  - **No `ADD COLUMN` on a large table** (one that can exceed 10,000 rows in a store: `memories`,
+    `memory_details`, `mentions`, `mention_spans`, `links`, `memory_vectors`, `signals`,
+    `episode_messages`, `exposures`, `memory_events`, `ops_log`). New data for such a table goes into a **new table** keyed by the row's
+    `rid` (a sparse one-to-one extension holding only the rows that have a value) or into a table
+    for the new concept. A new table is empty, so its own `STRICT` types and CHECK constraints cost
+    nothing to add, and the core enforces the same rules on write. `ADD COLUMN` stays allowed on
+    small tables.
+  - Reshaping a large table is rare and grouped into a schema major, done by create-copy-swap in the
+    background migrator.
+  - Why not drop `STRICT` and CHECK from the large tables, which would make `ADD COLUMN`
+    metadata-only: it would give up the database's own type and constraint checks on the most
+    important tables to save migration time; extension tables keep both, at the cost of a join for
+    data that is sparse anyway.
+- **Stores stay usable while they migrate.** Each step declares whether the engine can serve a store
+  that has not run it yet (additive steps can: the features that need the new table are degraded
+  until it exists). A store whose pending steps can all be served before opens at once on its old
+  schema, and the background migrator applies them as short transactions in the store's lane at
+  background priority. Only a store with a step that cannot be served before answers `unavailable`
+  (retryable) while it is migrated on first open.
+- **Checks and backups per step**: `quick_check` and `foreign_key_check` of the tables the step
+  touched, not of the whole store (the whole-store check is `maintain check`); a `VACUUM INTO` backup
+  (SQLite; Postgres requires the operator's backup and `--i-have-a-backup`) only before a step that
+  rewrites existing rows, not before a step that only adds tables or indexes.
 - **Per agent, lazy**: after an upgrade the registry migrates at server start; each agent store
-  migrates when first opened, and a background migrator walks the rest at low priority, so
-  thousands of agents do not delay start-up. A store being migrated answers `unavailable`
-  (retryable).
-- Forward-only; additive where possible; destructive changes by create-copy-swap; derived indexes
-  (FTS, vector, trigram, `entity_stats`) are rebuilt by `maintain reindex`; every migration ships a
-  fixture store of the previous version and a test that migrates it and runs the conformance subset.
+  migrates when first opened or when the background migrator reaches it (low priority, a rate cap,
+  yielding to foreground work), so thousands of agents do not delay start-up. In Postgres an
+  `ADD COLUMN` without a default is metadata-only (S-PG: 2.8-4.8 ms per schema, 23 s for 5,000), but
+  the same style applies, so both backends share their migrations' shape.
+- Forward-only; derived indexes (FTS, vector, trigram, `entity_stats`) are rebuilt by `maintain
+  reindex`; every migration ships a fixture store of the previous version and a test that migrates
+  it, serves it before migration where the step allows, and runs the conformance subset.
 
 ## 14. Export and import
 
@@ -1630,4 +1756,5 @@ both layouts in a separate CI job, and a Turso backend once it meets the entry c
 | Job coalescing | An update arriving while a job for the same target is leased is not lost (a new ready job runs after it); stage processors refuse to apply a result computed on an older `row_version` |
 | Side effects | Under lane back-pressure, read side effects are dropped and counted; reads never wait for them |
 | Export/import | Round trip memory → SQLite → Postgres (both layouts) → memory yields identical dumps; layout migration under concurrent writes loses nothing |
-| Crash (SQLite) | Kill the process 50 times during a multi-agent write loop; every store opens, passes `integrity_check`, holds every acknowledged write and no partial request (S-3 ran this for both engines: 50 kills, 0 failures). Power loss is not covered by `kill -9`; a power-loss test (for example LazyFS) is added before the first release |
+| Crash (SQLite) | Kill the process 50 times during a multi-agent write loop; every store opens, passes `integrity_check`, holds every acknowledged write and no partial request (S-3 ran this for both engines: 50 kills, 0 failures) |
+| Power loss (SQLite) | The LazyFS suite of [evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks): ≥ 50 faults with zero lost acknowledged operations, partial batches or FTS inconsistencies, with the design that runs (§7.3), including WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation; the `NORMAL`-without-sync and spool-without-fsync negative controls must lose data. S-7 passed it (0 of 36,944 operations and 0 of 16,270 spool records lost); lost metadata is covered by the block-level test |

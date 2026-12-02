@@ -1,0 +1,68 @@
+{
+  "agents": 5000,
+  "backend_after_first_touch": {
+    "backend_rss_anon_kib": 4572,
+    "backend_rss_kib": 85092,
+    "cache_memory_context_kib": 1024,
+    "contexts_total_kib": 2109,
+    "index_info_contexts": 121,
+    "index_info_kib": 244,
+    "plan_contexts": 2
+  },
+  "backend_after_warm": {
+    "backend_rss_anon_kib": 4568,
+    "backend_rss_kib": 239272,
+    "cache_memory_context_kib": 1024,
+    "contexts_total_kib": 2111,
+    "index_info_contexts": 122,
+    "index_info_kib": 246,
+    "plan_contexts": 2
+  },
+  "backend_fresh": {
+    "backend_rss_anon_kib": 3408,
+    "backend_rss_kib": 26608,
+    "cache_memory_context_kib": 512,
+    "contexts_total_kib": 1341,
+    "index_info_contexts": 86,
+    "index_info_kib": 151,
+    "plan_contexts": 2
+  },
+  "db": "sh5000",
+  "first_touch_agents": 500,
+  "first_touch_h16": {
+    "max_ms": 95.601428,
+    "mean_ms": 2.017279851999999,
+    "n": 500,
+    "p50_ms": 1.1429669999999998,
+    "p95_ms": 3.422507,
+    "p99_ms": 12.391212
+  },
+  "first_touch_request": {
+    "max_ms": 158.739779,
+    "mean_ms": 3.885990608000002,
+    "n": 500,
+    "p50_ms": 2.1159719999999997,
+    "p95_ms": 8.0266,
+    "p99_ms": 27.066314000000002
+  },
+  "layout": "shared",
+  "load1": 2.94,
+  "load1_end": 3.1,
+  "populated": 100,
+  "warm_h16": {
+    "max_ms": 9.381504999999999,
+    "mean_ms": 2.0382765636666624,
+    "n": 3000,
+    "p50_ms": 1.86651,
+    "p95_ms": 2.76042,
+    "p99_ms": 3.4567349999999997
+  },
+  "warm_request": {
+    "max_ms": 76.55685399999999,
+    "mean_ms": 3.3809314529999956,
+    "n": 3000,
+    "p50_ms": 2.936487,
+    "p95_ms": 5.7115610000000006,
+    "p99_ms": 10.101399
+  }
+}

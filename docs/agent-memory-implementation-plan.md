@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. No production code exists yet.
@@ -244,7 +244,8 @@ its subset.
 | S-2 | **Closed** | Embedding runtime ([results](../spikes/embed-candle/RESULTS.md)) | `candle` f32 with our ModernBERT port, `pread` loader, 2 + 1 threads; latency and throughput re-budgeted by the owner; `ort` is the owner-selectable alternative ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)) |
 | S-3 | **Closed** | Embedded engine: Turso vs SQLite ([results](../spikes/turso/RESULTS.md)) | SQLite now, Turso later behind the port (the owner's preference, deferred); frequent-term lexical shape and core-resident binary codes ([storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3), [§10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | S-5 | **Linux half closed** ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Credentials and keystores with **unsigned** binaries (folds in the round-3 OS-authentication spike): login-Keychain generic-password items from an unsigned (ad-hoc-signed) CLI, their access list across upgrades and how often the person is prompted (macOS, paused); the `0600` file fallback; TPM 2.0; Secret Service; kernel-keyring token cache; signing latency of each; polkit admin presence from the server. Secure Enclave, Keychain access groups and Touch ID are out of scope until signed builds | Every Linux row of [access §6.2](agent-memory-access.md#62-device-keys) works unsigned or moves (met: file P0, keyring cache P1a, Secret Service P1b after a soak test, TPM P2 in a helper); signing latency ≤ 100 ms (met: p95 2.1 ms file, 10.2 ms TPM on swtpm); the polkit clause, restated as "**polkit presence cannot be answered without the user's password**" (met; "through a pty" failed: a same-user process that knows the password answers through its own agent). Follow-up: report the polkitd 124 crash on a `unix-session` subject upstream (S-5 results §3.5.5) |
-| S-PG | P4 (or when Postgres is pulled forward) | Postgres `schema_per_agent` at 100 / 1,000 / 5,000 agents (catalog, backend memory, `pg_dump`, create time, migrations) | Confirms or moves the 1,000-agent threshold ([storage §8.1](agent-memory-storage.md#81-layout-strategies)) |
+| S-PG | **Closed** by spike S-7 ([results](../spikes/fleet-durability/RESULTS.md)) | Postgres `schema_per_agent` at 100 / 1,000 / 5,000 agents (catalog, backend memory, `pg_dump`, create time, migrations) | Confirmed: 1,000 agents per database is the `schema_per_agent` ceiling, with agent affinity, recycling by schemas touched, the lock-table setting and export-stream backups made mandatory ([storage §8.1](agent-memory-storage.md#81-layout-strategies)); what remains is the P4 regression bench |
+| S-7 | **Closed** ([results](../spikes/fleet-durability/RESULTS.md)) | Power loss, a fleet of 2,000 stores, write concurrency, S-PG | Power loss passes with LazyFS; the fleet holds structurally but cold opens miss the warm budget (now budgeted separately); durable commits must run off the CPU writer threads, many in flight (a `FULL` commit pool by default, the WAL-sync stage if the P1b bench shows a clear gain); lazy migrations need the cheap migration style ([storage §7, §13](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
 
 S-4 (socket activation) is dropped: launchd and socket activation are out of scope (owner decision,
 round 4).
@@ -275,10 +276,15 @@ Admin presence arrives in P1a; P0 tests use an unprotected admin key.
 ### P1a - Live memory, network access and credentials (5 weeks)
 
 Scope:
-- SQLite backend (file per agent, registry, schema v1, lazy migrations; no sqlite-vec), store
-  manager, writer lanes with group commit and short background transactions, caches including the
-  resident binary-code vector index (built lazily on open, PK rerank); conformance suite and plan
-  tests for the hot queries P1a uses.
+- SQLite backend (file per agent, registry, schema v1, lazy migrations in the cheap style and
+  served on the old schema where a step allows; no sqlite-vec), store manager (readers sized against
+  `max_open`, the page-cache split and parsed-schema RSS budget, the descriptor formula with deferred
+  closes, a closer thread for eviction and idle close, prefetch on open), writer lanes with group
+  commit (no collection window) and short background transactions, **durable commits off the CPU
+  threads** (design A, `FULL` commits on a commit pool of up to 64, by default; design B, `NORMAL`
+  commits and the WAL-sync stage with `PERSIST_WAL`, the directory fsync and the inode check, built
+  for the decision bench and the default only with a clear gain), caches including the resident binary-code vector index (built lazily on open,
+  PK rerank); conformance suite and plan tests for the hot queries P1a uses.
 - Live write path: intake, acknowledgement, stages `encode`, `link` (exact and identity resolution,
   kind hints and predicate-implied kinds, claim and mention edges, **mention spans**, dedupe,
   supersession at the new `valid_from`) and `consolidate` (tier `hot`; the decay sweep that moves
@@ -320,7 +326,7 @@ Scope:
 | A1a-3 | S3 P1a subset: lexical + vector ≥ lexical-only + 10 points Recall@10 on paraphrases; S11 P1a subset |
 | A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end within [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) over the Unix socket and loopback TLS |
 | A1a-5 | Export → upload → import memory ↔ embedded identical; `agent move` between two servers keeps the agent id and the identity file works after the `server` update |
-| A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once |
+| A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once. The LazyFS power-loss suite with its negative controls ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) passes with each durable-commit design, including the cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation |
 | A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 and AC-16 (AC-11 with the `0600` key file and, on an unsigned Mac build, the login Keychain; its Secret Service part in P1b and its TPM part in P2); interfaces I-5, I-7 to I-10, I-15; `context` byte-identical for identical state; S4 and S10 P1a subsets (roles and credentials) |
 
 Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines, including from
@@ -346,7 +352,7 @@ its soak test (10,000 fresh-process calls without a daemon abort, gnome-keyring 
 | A1b-2 | S8 P1b subset: retention curves within ±10 %; shown-not-used does not strengthen; S3 with R and I ≥ without − 1 point |
 | A1b-3 | S7 P1b subset (capture, side effects under load); S10 P1b subset (hook capture trust) |
 | A1b-4 | Interfaces I-11, I-12, I-17; FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)): forgetting residue 0 with every memory kept; S9 P1b subset (admin edits, lineage, change feed, revert) |
-| A1b-5 | Fleet bench of 2,000 agents within budgets; engine capacity ≥ 2,000 acks/s for one agent with rate limits raised |
+| A1b-5 | Fleet bench of 2,000 agents within budgets, warm and cold opens measured separately on the reference runner; engine capacity ≥ 2,000 acks/s for one agent with rate limits raised and ≥ 10,000/s across 100 agents with one writer each; the block-level power-loss test (`dm-log-writes`) passes |
 | A1b-6 | AC-11 Secret Service part: the soak test passes against gnome-keyring and KWallet before the keystore ships; never prompts; falls back to the file |
 
 ### P2 - Consolidation, extraction and documents (4-5 weeks)
@@ -402,7 +408,7 @@ manifest indexer; `maintain consolidate|anchors|requeue`.
 
 | Item | Acceptance |
 | --- | --- |
-| Postgres backend, both layouts, S-PG | Conformance and plan suites 100 % in both layouts (FORCE RLS, non-owner role, advisory-lock single writer across servers, physical erasure); online layout migration under writes; threshold confirmed |
+| Postgres backend, both layouts | Conformance and plan suites 100 % in both layouts (FORCE RLS, non-owner role, advisory-lock single writer across servers, physical erasure); online layout migration under writes; the S-PG conditions in place (agent-affinity pooling, recycling after 200 distinct schemas, `max_locks_per_transaction` set by the installer, export-stream per-agent backups); the S-PG regression bench ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) |
 | Personalized PageRank option | Adopted only if S3 improves by ≥ 2 points NDCG@10 within budget |
 | Counterfactual upgrade auditor | Golden tests; admin-authored lessons only suggested; reversible |
 | Chunked detail embeddings; a smaller or quantized embedder | S3 gain or footprint gain, measured; any embedder must pass the S-2 accuracy gate (min cosine ≥ 0.999), which IBM's int8 ONNX and `tract` int8 failed |
@@ -414,7 +420,7 @@ The owner's preferred embedded engine, deferred behind the storage port by spike
 dropped. **Entry criteria** (all): Turso 1.0; its FTS stable, with stemming, diacritics folding and
 acknowledgement throughput within our budgets; `WITHOUT ROWID` with `UPDATE`, `DELETE`, secondary
 indexes and foreign keys; an fsync failure reported as an error instead of a panic; a power-loss
-test passed. Work: `agent-memory-store-turso` with the design changes of
+test passed (the S-7 LazyFS harness with the Turso schema, and the block-level test). Work: `agent-memory-store-turso` with the design changes of
 [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3)
 (rowid tables for the `WITHOUT ROWID` ones, FTS indexes `USING fts` and a tantivy query dialect,
 multi-row group commit, literal partial-index predicates, the fsync-panic catch, the per-store
@@ -490,7 +496,7 @@ Proposed files (placement subject to the lead):
 | Quality suites | S1-S11 by phase subset ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)) | CI |
 | Forgetting | FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)), including the byte scan | CI |
 | Adversarial | Redaction vectors, injection transcripts, fence escapes, forged sources, admin operations attempted without the user's password (a pty-driven polkit agent with a wrong password) or without a FIDO2 touch, pre-authorized polkit actions and empty passwords flagged, replayed device proofs, forged and expired tokens, identity files with secrets, path validator, socket peers, spool files, oversized inputs, ambiguous refs and names | CI |
-| Crash and recovery | Kill-9 loops, lease expiry, migration interruption, interrupted model download, interrupted forget job, spool replay | CI |
+| Crash and recovery | Kill-9 loops, lease expiry, migration interruption, interrupted model download, interrupted forget job, spool replay; the LazyFS power-loss suite with its negative controls (Linux runners with `/dev/fuse`, about 10 minutes), each with the explicit cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation | CI; the block-level metadata test (`dm-log-writes`, the same cases) on the reference runner |
 | Performance | Per agent 10k/100k (1M from P2), fleet, concurrency, light CLI over the Unix socket and TLS (fresh processes, interleaved), model (2-thread query latency, tokens/s per background thread), pipeline, forgetting; Apple Silicon with `accelerate` | Nightly on the reference runner; phase exits |
 | Integration (Agentic Org) | AO-1 to AO-12 | Agentic Org CI |
 
@@ -510,7 +516,10 @@ Proposed files (placement subject to the lead):
 | A same-OS-user agent uses another agent's credentials or reads the store files | high (standalone) | Documented plainly ([access §8](agent-memory-access.md#8-threat-model)); hardware-bound keys; audit; real isolation through a dedicated server user or a host sandbox |
 | Pseudonymisation misses a name variant | medium | Mention spans plus the residual pass over every text; FP-1 byte scan; the re-identification caveat stated |
 | Harness hook names or payloads change | high | Versioned adapters, setup verifies the harness version, unknown payloads rejected clearly |
-| Thousands of per-agent files exhaust descriptors or page cache | medium | Store manager LRU, cache division, idle close, fleet bench in P1b |
+| Thousands of per-agent files exhaust descriptors or page cache | medium (S-7: descriptors fine, the page cache is the limit) | About 1,080 descriptors at 256 open with 64 readers; a fleet larger than RAM makes closed-store requests cold (+21 / 76 ms p50 / p95 on S-7's VM): cold opens budgeted separately, readers kept with recently used stores, prefetch on open, eviction off the request path, fleet bench in P1b on the reference runner |
+| Many agents writing at once are fsync-bound | high while fsyncs are held by the CPU threads (S-7: 730 acks/s, ack p95 292 ms for 100 agents) | Durable commits off the CPU threads with many in flight: a `FULL` commit pool by default, the WAL-sync stage if the bench shows a clear gain; one writer per agent in the 100-agent bench; budgets re-measured on the reference runner's NVMe |
+| The WAL-sync stage misses a metadata or inode case (design B) | medium if B is chosen | `PERSIST_WAL`, a directory fsync per new WAL inode, the `(st_dev, st_ino)` check, `syncfs` only on a dedicated file system; the explicit power-loss cases in LazyFS and `dm-log-writes`; design A stays the default unless B clearly wins |
+| A schema migration that alters a large table stalls stores | high on SQLite (S-7: 1.6 s per 10k store, about 53 minutes for 2,000) | The migration style of [storage §13](agent-memory-storage.md#13-migrations-and-versioning): no `ADD COLUMN` on large tables, extension tables, stores served on the old schema where a step allows, per-table checks, backups only before rewrites |
 | Appraisal weights mis-rank memories (salience noise) | medium | Bounded ranking factors; calibration with S6 and S8; weights are configuration |
 | Identity changes too fast or from bad evidence | medium | Gates (projections, hooks and external-derived memories cannot satisfy them alone), lineage on every change, rate limits, probation, the weekly drift budget, the admin's change feed, edits and exact reverts |
 | Self-reported emotion misused or anthropomorphized | medium | Calibration and caps; derived labels; primer and UI wording |
@@ -518,6 +527,6 @@ Proposed files (placement subject to the lead):
 | Pipeline lag under bursts makes fresh memories invisible to graph and vector search | medium | Lexical at ack; priorities; back-pressure; `meta.pending`; S7 |
 | Binary-code vector recall on real embeddings is lower than needed at 1M (S-3 measured only synthetic vectors: 0.65 at 1M) | medium | Recall gate in S3 on real embeddings; raise k' or rerank a larger set in f32; else re-budget H17 at 1M |
 | FTS5 frequent-term queries at 1M (122 ms p95 against 25 ms) | high (measured) | The windowed frequent-term shape (storage §10.3), gated by the P2 bench; else an owner re-budget |
-| Postgres `schema_per_agent` catalog costs earlier than expected | low | `shared` layout and online migration; S-PG spike |
+| Postgres `schema_per_agent` catalog costs earlier than expected | certain above ~1,000 agents; medium below (S-PG) | 1,000 agents per database as a ceiling; agent affinity and recycling by schemas touched (1.4 GiB per backend at 5,000 schemas without them); `max_locks_per_transaction` for whole-database dumps; export-stream per-agent backups (`pg_dump -n` took 29 s per agent at 1,000); `shared` when agents are created often (240 ms per `schema_per_agent` creation) and above 1,000 |
 | Agentic Org does not approve shipping `agent-memoryd`, the hooks or the sandbox rule | medium | Out-of-process design; null adapter lets Agentic Org ship without it |
 | Scope creep toward an agent runtime, shared knowledge base or richer access model | medium | Non-goals ([architecture §1.2](agent-memory-architecture.md#12-non-goals)); AM-ADR-26; two roles only (AM-ADR-37) |

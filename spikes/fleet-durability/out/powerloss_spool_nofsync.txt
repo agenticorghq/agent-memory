@@ -1,0 +1,23 @@
+# spool power-loss test: tmp/ write, NO fsync of the record (negative control), rename into new/, fsync of new/; LazyFS clear-cache after SIGKILL; 20 faults
+iter  0: ran  241 ms,  147 acked records; in new/ 147; lost or torn acked 147; torn in new/ 147 00000000000000000119.amp: no header; tmp/ leftovers 0; FAIL
+iter  1: ran  833 ms,  324 acked records; in new/ 325; lost or torn acked 324; torn in new/ 325 00000000000000001308.amp: no header; tmp/ leftovers 0; FAIL
+iter  2: ran  268 ms,  145 acked records; in new/ 146; lost or torn acked 145; torn in new/ 146 00000000000000002590.amp: no header; tmp/ leftovers 0; FAIL
+iter  3: ran  490 ms,  265 acked records; in new/ 265; lost or torn acked 265; torn in new/ 265 00000000000000003873.amp: no header; tmp/ leftovers 0; FAIL
+iter  4: ran  600 ms,  279 acked records; in new/ 280; lost or torn acked 279; torn in new/ 280 00000000000000004895.amp: no header; tmp/ leftovers 0; FAIL
+iter  5: ran  714 ms,  502 acked records; in new/ 502; lost or torn acked 502; torn in new/ 502 00000000000000006202.amp: no header; tmp/ leftovers 1; FAIL
+iter  6: ran  522 ms,  538 acked records; in new/ 538; lost or torn acked 538; torn in new/ 538 00000000000000008125.amp: no header; tmp/ leftovers 1; FAIL
+iter  7: ran  835 ms,  614 acked records; in new/ 614; lost or torn acked 614; torn in new/ 614 00000000000000009223.amp: no header; tmp/ leftovers 1; FAIL
+iter  8: ran  211 ms,  195 acked records; in new/ 195; lost or torn acked 195; torn in new/ 195 00000000000000010851.amp: no header; tmp/ leftovers 1; FAIL
+iter  9: ran  406 ms,  298 acked records; in new/ 298; lost or torn acked 298; torn in new/ 298 00000000000000012219.amp: no header; tmp/ leftovers 1; FAIL
+iter 10: ran  365 ms,  207 acked records; in new/ 207; lost or torn acked 207; torn in new/ 207 00000000000000013472.amp: no header; tmp/ leftovers 1; FAIL
+iter 11: ran  517 ms,  205 acked records; in new/ 206; lost or torn acked 205; torn in new/ 206 00000000000000014546.amp: no header; tmp/ leftovers 0; FAIL
+iter 12: ran  797 ms,  350 acked records; in new/ 350; lost or torn acked 350; torn in new/ 350 00000000000000015963.amp: no header; tmp/ leftovers 1; FAIL
+iter 13: ran   73 ms,   27 acked records; in new/ 27; lost or torn acked 27; torn in new/ 27 00000000000000017100.amp: no header; tmp/ leftovers 1; FAIL
+iter 14: ran  978 ms,  765 acked records; in new/ 766; lost or torn acked 765; torn in new/ 766 00000000000000018828.amp: no header; tmp/ leftovers 0; FAIL
+iter 15: ran  385 ms,  166 acked records; in new/ 166; lost or torn acked 166; torn in new/ 166 00000000000000020012.amp: no header; tmp/ leftovers 0; FAIL
+iter 16: ran  495 ms,  340 acked records; in new/ 340; lost or torn acked 340; torn in new/ 340 00000000000000021184.amp: no header; tmp/ leftovers 1; FAIL
+iter 17: ran  818 ms,  608 acked records; in new/ 609; lost or torn acked 608; torn in new/ 609 00000000000000022437.amp: no header; tmp/ leftovers 0; FAIL
+iter 18: ran  669 ms,  661 acked records; in new/ 661; lost or torn acked 661; torn in new/ 661 00000000000000024005.amp: no header; tmp/ leftovers 1; FAIL
+iter 19: ran  713 ms,  911 acked records; in new/ 911; lost or torn acked 911; torn in new/ 911 00000000000000025684.amp: no header; tmp/ leftovers 1; FAIL
+
+summary: spool fsync=false: 20 power-loss faults, 20 failed iterations, 20 iterations lost acknowledged records (7547 lost, 7553 torn files in new/), 7547 acknowledged records

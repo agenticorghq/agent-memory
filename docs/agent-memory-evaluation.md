@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -133,11 +133,22 @@ Each phase exit gates the subset its features support ([implementation plan §4]
   per agent (100k entities at 1M); vectors from the default model, or a fixed random-projection fake
   on runners without it (reported separately).
 - **Fleet** (P1b): 2,000 agent stores of 10k memories on one server with `max_open = 256`; a request mix
-  across agents with a Zipf distribution; measures open cost, cache hit rates, file descriptors and
-  RSS.
+  across agents with a Zipf distribution at exponents 0.8, 1.0 and 1.2, reporting the hit rate of
+  each (S-7: 45 / 66 / 82 %); open cost and closed-store requests measured **cold** (each file
+  dropped from the OS page cache with `posix_fadvise(DONTNEED)`) and **warm** separately; reader
+  opens on hits; file descriptors (deferred ones included) and RSS (parsed schemas included). The
+  fleet needs about 30 GB of disk without vectors and about 60 GB with them.
 - **Concurrency**: 16 instances and sub-agents writing to one agent (group-commit throughput and
-  ack latency; engine capacity is measured with the per-agent rate limits raised); 100 agents writing
-  at once; foreground acks while background batches and read side effects run.
+  ack latency; engine capacity is measured with the per-agent rate limits raised); **100 agents
+  writing at once with one writer per agent**, in a closed loop and in an open loop at 2,000, 5,000
+  and 10,000 acks/s offered (latency from the scheduled arrival, so queueing counts), reporting
+  fsyncs in flight and batch sizes; foreground acks while background batches and read side effects
+  run. **The durable-commit decision bench**: the same runs with design A (`FULL` commits on the
+  commit pool, sized 16, 32 and 64) and design B (the WAL-sync stage in `files` and `syncfs` modes;
+  macOS: `F_FULLFSYNC` rounds against `fullfsync` per commit). B becomes the default only with a clear
+  gain over A: at least 25 % more acknowledgements per second within the ack p95 budget, or a 25 %
+  lower ack p95 at the same offered load, in the 100-agent case, with no loss in the one-agent case
+  ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)).
 - **Operations**: 200 warm-up queries, then 1,000 per operation (`recall` lexical, entity,
   paraphrase, mixed; `about` cold and cached; `relations` depth 1 and 2; `check`; `context`; `list`),
   single client and 4 concurrent clients; p50, p95, p99, max.
@@ -161,13 +172,38 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 - **Pipeline**: time to each stage at nominal and 5× load; worker queue drain with recorded outputs.
 - **Vector and lexical at 1M** (P2): resident code-index build time on open, its memory per store,
   H17 and H32 p95 with the PK rerank, frequent-only H16 p95 (≤ 25 ms) with the windowed shape.
-- **Recovery and migration**: kill-and-restart recovery time; lazy migration of 2,000 stores; a
-  power-loss test of the durability design (`kill -9` keeps the page cache; S-3 did not test power
-  loss);
-  Postgres spike **S-PG** (catalog size, backend memory, `pg_dump` time, create-agent time) at 100,
-  1,000 and 5,000 agents in `schema_per_agent`.
+- **Recovery and migration**: kill-and-restart recovery time; lazy migration of 2,000 stores with
+  per-step timing (open, step, the checks, backup) and of a 1M-memory store, a step on `memories`
+  being the worst case; the time a store serves on its old schema before the background migrator
+  reaches it.
+- **Power loss** (CI on Linux runners with `/dev/fuse`, about 10 minutes): the LazyFS harness of
+  spike S-7 (`spikes/fleet-durability`, `scripts/run_powerloss.sh`), which drops every write not yet
+  synced at random points of a group-commit loop. Passes with **≥ 50 faults during
+  savepoint-per-operation group commits and zero** lost acknowledged operations, partial batches,
+  integrity, foreign-key or FTS inconsistencies, with the durable-commit design that runs (and with
+  each design while both are candidates); and ≥ 50 spool faults with zero lost acknowledged records. **Mandatory negative controls**: the same writer committing
+  with `NORMAL` and acknowledging without a sync, and the spool without its record fsync, **must**
+  lose acknowledged data; a run where a control loses nothing fails (the harness would be blind).
+  S-7 passed it: 0 of 36,944 operations and 0 of 16,270 records lost; the controls lost 1,666
+  operations in 17 of 20 faults and every record.
+- **Power loss, metadata** (the reference runner, before the P1b exit): LazyFS does not simulate
+  lost metadata (the directory fsync after the spool's rename, WAL creation and truncation) or torn
+  sectors, so a block-level test records the writes under ext4 with `dm-log-writes`, replays the log
+  to every flush and FUA point and runs the same verifier; on macOS, a VM with `cache=none` and a
+  hard power-off.
+- **Durability cases** that both power-loss tests run explicitly, for the design that runs: WAL
+  creation (the first write after a store opens); reopen after eviction; `wal_checkpoint(TRUNCATE)`
+  followed by writes; `journal_size_limit` truncation; and for design B a WAL deleted and recreated
+  under an open store (the inode check must sync the new file and the directory before any
+  acknowledgement).
+- **Postgres** (P4 regression bench; spike S-PG is closed by S-7): hot-request p95 at first touch and
+  warm, per scale; backend memory per schema touched; `pg_dump` whole and `-n` per scale;
+  create-agent time with `fsync = on`; migration of every schema; at 100, 1,000 and 5,000 agents in
+  `schema_per_agent` and in `shared`.
 - **Reference runner**: one fixed machine class (8 cores, AVX2 or Apple M-series, NVMe, 16 GB);
-  results recorded with hardware, versions and features.
+  results recorded with hardware, versions and features. S-7's latencies come from a shared VM
+  whose virtual disk's fsync p50 moved between 1 and 4 ms: every fsync-bound budget (acknowledgements,
+  the spool, eviction, create-agent) is re-measured here before it is accepted or re-budgeted.
 
 ## 6. External datasets
 

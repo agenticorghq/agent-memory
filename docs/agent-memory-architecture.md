@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-02, rounds 2 to 8). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-02, rounds 2 to 9). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -285,12 +285,12 @@ registry: `stores`, `identity_index`, `source_index`, `rule_index`, `devices`, `
 | Concern | Design |
 | --- | --- |
 | Runtime | No async runtime in the core or the light CLI. Server threads: one reader per connection, a read pool, a writer pool running one lane per open agent store, pipeline workers, a sleep scheduler. `tokio` only in the optional HTTP edge (AM-ADR-16, AM-ADR-49) |
-| Writes | All writes of one request are one transaction in the agent's writer lane; lanes group-commit (≤ 64 operations or 2 ms when busy, a savepoint per operation). Background transactions hold the lane ≤ 5 ms (Linux) / 10 ms (macOS) while foreground work waits. No LLM, embedding, network or filesystem walk inside a write transaction |
+| Writes | All writes of one request are one transaction in the agent's writer lane; lanes group-commit what is queued (≤ 64 operations, no collection window, a savepoint per operation) and hand the transaction to a durable commit off the CPU threads, many in flight: by default `FULL` commits on a commit pool of up to 64 threads, optionally `NORMAL` commits and a WAL-sync stage if the reference bench shows a clear gain; the acknowledgements follow the durable commit, and a writer thread never waits on an fsync ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)). Background transactions hold the lane ≤ 5 ms (Linux) / 10 ms (macOS) while foreground work waits. No LLM, embedding, network or filesystem walk inside a write transaction |
 | Read side effects | Exposures, use events, `recalled` events and stale anchors from reads go to the lane as fire-and-forget, coalesced, lowest-priority writes, outside read latency, droppable under back-pressure, not in `ops_log` ([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads)) |
 | Single writer per agent | The server is the only writer of each agent store (`store.lock`); one server per data root (`serve.lock`). All instances and sub-agents of an agent are serialized by its lane; different agents commit in parallel |
 | Readers | Each read runs on one snapshot of one agent store (WAL readers never block on the writer) |
 | Multi-host | Postgres backend; one writer per agent across servers through `pg_advisory_xact_lock(agent)` (and an optional per-agent lease); job claims with `FOR UPDATE SKIP LOCKED` |
-| Durability | WAL; acknowledgements and admin operations with `synchronous = FULL` (macOS `fullfsync`), background pipeline commits with `NORMAL` (their jobs re-run after a power loss); `normal` for everything is configurable |
+| Durability | WAL. Nothing that answers a caller (an acknowledgement, an admin operation, an idempotency row, a spool replay) is released before its commit is durable (a `FULL` commit, or the WAL-sync stage's sync with its directory and inode rules; macOS `F_FULLFSYNC`); background pipeline commits use `NORMAL` without waiting (their jobs re-run after a power loss). Power loss tested by spike S-7 with LazyFS: 0 of 36,944 acknowledged operations lost in 60 faults; lost metadata and torn sectors are covered by a block-level test ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)). `normal` for everything is configurable, and then acknowledgements are not power-loss safe |
 | Crash recovery | Requests are atomic; acknowledged writes are durable; job leases expire and are reclaimed with new tokens; spooled offline writes are replayed by the light CLI exactly once |
 | Derived data | FTS, trigram, vector indexes, `entity_stats` and caches are rebuildable from canonical tables (`maintain reindex`) |
 | Idempotency | `idempotency_key` on every write, replayed within 24 h; content duplicates merged at the link stage |
@@ -308,6 +308,7 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 | Operation | 10k | 100k | 1M |
 | --- | --- | --- | --- |
 | `remember` acknowledgement (server), Linux / macOS | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
+| `remember` acknowledgement (server, Linux) with 100 agents writing one at a time at 2,000 acks/s in total | ≤ 10 ms | ≤ 10 ms | ≤ 12 ms |
 | `capture` (≤ 10 events) | ≤ 8 ms | ≤ 8 ms | ≤ 10 ms |
 | `context` (cache miss / hit) | ≤ 5 / 1 ms | ≤ 5 / 1 ms | ≤ 8 / 1 ms |
 | `check` (depth 3) | ≤ 5 ms | ≤ 10 ms | ≤ 20 ms |
@@ -320,7 +321,8 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 | `about` (cold / cached) | ≤ 8 / 1 ms | ≤ 12 / 1 ms | ≤ 20 / 1 ms |
 | `relations` depth 2 | ≤ 5 ms | ≤ 6 ms | ≤ 10 ms |
 | `list`, `get` | ≤ 2 ms | ≤ 3 ms | ≤ 5 ms |
-| First request to a closed store (open cost) | + ≤ 5 ms | + ≤ 5 ms | + ≤ 10 ms |
+| First request to a closed store, file in the OS page cache (warm open) | + ≤ 5 ms | + ≤ 5 ms | + ≤ 10 ms |
+| First request to a closed store, file not cached (cold open) | + ≤ 25 ms | + ≤ 30 ms | + ≤ 50 ms |
 
 The rows including the query embedding are derived from the parts: `recall` starts the query
 embedding at once and runs the lexical and graph generators while it computes, so the total is the
@@ -332,8 +334,16 @@ hold on an AVX2 laptop (an estimate) and are unmeasured on Apple Silicon (an imp
 check).
 
 Fleet: 2,000 agent stores of 10k memories on one server with 256 open: the budgets above hold for
-requests to open stores, plus the open cost for closed ones. Write throughput: ≥ 2,000 acks/s for
-one agent and ≥ 10,000/s across agents ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)).
+requests to open stores, plus the open cost for closed ones. A fleet larger than RAM (2,000 × 10k
+memories is about 24-30 GB without vectors) makes most closed-store requests cold opens: spike S-7
+measured +3.2 / 4.2 ms p50 / p95 warm, +21 / 76 ms cold and 12-20 ms p50, 26-78 ms p95 for
+closed-store requests in a Zipf mix, on a virtual disk whose random reads take 0.3-1 ms. The cold
+budget assumes NVMe random reads and a prefetch of the schema and FTS structure on open; it is
+re-measured on the reference runner, not loosened before. Hit rates with 256 of 2,000 stores open:
+45 / 66 / 82 % at Zipf 0.8 / 1.0 / 1.2. Write throughput: ≥ 2,000 acks/s for one agent and
+≥ 10,000/s across 100 agents with one writer each
+([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)); every
+fsync-bound budget is re-measured on the reference runner's NVMe.
 
 Size limits (configurable, enforced in the dispatcher): request 1 MiB (frame 4 MiB); gist 2,000
 bytes; detail 64 KiB; episode 256 KiB and 200 messages; 16 mentions per memory; 50 memories per
@@ -453,7 +463,11 @@ data_root = "~/.local/share/agent-memory"    # macOS: ~/Library/Application Supp
 backend = "sqlite"                          # sqlite (default; Turso later behind the port, S-3) | postgres
 postgres_url = ""                           # feature postgres
 postgres_layout = "schema_per_agent"        # schema_per_agent | shared
-durability = "full"                         # full | normal
+durability = "full"                         # full (nothing answers a caller before its commit is durable) | normal (not power-loss safe)
+durability_mode = "commit_pool"             # commit_pool (FULL commits on an I/O pool of up to 64; default) | stage (NORMAL + WAL-sync stage;
+                                            #   default only if the reference bench shows a clear gain, storage §7.3)
+durability_sync = "files"                   # stage only: files (fdatasync per dirty WAL, up to 64 in flight) | syncfs (refused unless
+                                            #   the data root is its own file system: st_dev differs from its parent's); macOS: F_FULLFSYNC per round
 listen = ["unix:default", "tls://127.0.0.1:7720"]   # unix:<path>|default, tls://<addr>:<port>
 
 [http]                                      # HTTP/JSON API on the TLS listeners (feature http, P3b; server and CLI §4.5)
@@ -476,9 +490,10 @@ enrollment_minutes = 10
 keystore = "auto"                           # auto | secure-enclave | keychain | tpm | secret-service | file
 
 [stores]
-max_open = 256
+max_open = 256                              # lowered to (RLIMIT_NOFILE - reserve - 2 x readers) / 5
+readers = 128                               # global reader connections; default max_open / 2
 idle_close_minutes = 10
-page_cache_mib = 256
+page_cache_mib = 256                        # readers 1.5 MiB each, writers 256 KiB each (storage §7.2)
 cache_budget_mib = 512                      # includes the resident binary-code vector indexes (~57 MB per 1M-memory agent)
 
 [embedding]

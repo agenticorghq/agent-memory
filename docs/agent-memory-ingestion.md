@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -68,13 +68,22 @@ neutralizes fence tokens. It runs at intake and again in the renderer.
                  agent's writer lane (priority: ack) ──group commit──▶ one transaction:
                    INSERT memories (stage received, tier hot) + memory_details + signals
                    + session upsert + enqueue(encode) + memory_events(received) + ops_log
-                          │ commit (one fsync per batch)
+                          │ the lane thread hands the transaction over and moves on
+                          ▼
+                 durable commit, off the CPU threads, many stores in flight:
+                 A (default) COMMIT with synchronous = FULL on the commit pool, or
+                 B COMMIT with NORMAL, then the stage's WAL sync (fdatasync, syncfs or F_FULLFSYNC)
+                          │ batch durable
                           ▼
                  ack { ref, stage: received, status }        ← durable and lexically searchable
 ```
 
 Collecting a memory costs the agent one CLI call; the server does nothing slow before
-acknowledging: no embedding, no entity resolution, no deduplication, no LLM.
+acknowledging: no embedding, no entity resolution, no deduplication, no LLM. The acknowledgement
+still means durable: it is released only after the batch's commit is durable
+([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)), and a writer
+thread never waits on an fsync, so many agents writing at once keep many fsyncs in flight (spike
+S-7).
 
 ### 3.2 States
 
@@ -111,7 +120,8 @@ their budgets and only `encoded` lags (§3.2). Budgets are p95 targets measured 
 
 | Milestone | Budget |
 | --- | --- |
-| Acknowledgement (server side) | ≤ 5 ms on Linux (group commit, `synchronous = FULL`), ≤ 15 ms on macOS (`F_FULLFSYNC`); end to end from the light CLI ≤ 10 ms on Linux, ≤ 20 ms on macOS. A foreground ack waits for at most one short background batch (≤ 5 ms Linux, ≤ 10 ms macOS; [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
+| Acknowledgement (server side) | ≤ 5 ms on Linux NVMe (group commit, then the durable commit off the CPU threads), ≤ 15 ms on macOS (`F_FULLFSYNC`); end to end from the light CLI ≤ 10 ms on Linux, ≤ 20 ms on macOS. A foreground ack waits for at most one short background batch (≤ 5 ms Linux, ≤ 10 ms macOS; [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
+| Acknowledgement, many agents (server side) | ≤ 10 ms p95 on Linux NVMe with 100 agents writing one at a time at the nominal 2,000 acks/s in total (20/s each); capacity ≥ 10,000 acks/s across 100 agents with one writer each. S-7's VM, with one fsync per acknowledgement held by a writer thread, measured 730 acks/s and a 292 ms p95: the reason durable commits run off the CPU threads, many in flight. Every fsync-bound budget is re-measured on the reference runner's NVMe before it is accepted or re-budgeted |
 | Lexically searchable | At acknowledgement (same transaction) |
 | `encoded` (vector searchable) | ≤ 1 s after ack at nominal load; above it, deferred to a `reembed` job (§3.2) |
 | `appraised` | ≤ 1 s after ack |
@@ -154,7 +164,7 @@ one busy agent cannot starve the others.
 | --- | --- |
 | Request invalid | Refused before the lane (`invalid_input`); nothing written |
 | One operation fails inside a batch | Rolled back to its savepoint; the rest of the batch commits |
-| Process crash | Committed transactions are durable; uncommitted requests were never acknowledged; in-process job leases (60 s, renewed every 20 s) expire and jobs are reclaimed with new lease tokens |
+| Process crash or power loss | Acknowledged transactions are durable (their commit was durable before the acknowledgement; S-7 lost none in 60 power-loss faults); background `NORMAL` commits not yet synced may be lost on power loss, as a whole, and their jobs run again; uncommitted requests were never acknowledged; in-process job leases (60 s, renewed every 20 s) expire and jobs are reclaimed with new lease tokens |
 | Stage job error | Retries after 1 s, 10 s, 1 min, 10 min, 1 h; after 5 attempts the job is dead, the memory stays retrievable at its stage, `status` lists dead jobs |
 | Embedder unavailable | Encode completes without a vector (§3.2) |
 | Worker (extraction, projection, reflection) unavailable | Jobs wait; episodes and sources stay searchable as stored; nothing on a read path waits |
@@ -197,7 +207,7 @@ produce bookkeeping: exposures (for utility), use events (`get`, `about` drill-d
 | Priority | Lowest in the lane, below maintenance |
 | Coalescing | Per memory and kind within a lane batch (100 exposures of one memory are one row update) |
 | Back-pressure | Dropped first when the lane queue passes 1,024 operations; the drop count is in `status` and an event |
-| Durability | Ordinary background commits (`synchronous = NORMAL`); a crash may lose the last ones |
+| Durability | Ordinary background commits (`synchronous = NORMAL`, no sync awaited); a power cut may drop the last ones, each as a whole, never part of one (S-7) |
 | Accounting | Not rate-limited as writes; never in `ops_log`; never part of idempotent replay; never changes a read's `revision` |
 
 Losing a side effect costs a little utility or activation evidence, never correctness.

@@ -1,0 +1,1 @@
+{"create_agent":{"max_ms":535.491394,"mean_ms":241.48211043999996,"n":50,"p50_ms":233.708168,"p95_ms":324.62423600000005,"p99_ms":535.491394},"db":"s100","from":100,"layout":"per_agent","load1_end":3.03,"load1_start":3.06,"to":150,"wall_s":12.074566961,"load1_gate":"3.06(flagged)"}
