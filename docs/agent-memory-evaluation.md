@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -38,6 +38,11 @@ vendors (embedding retrieval scores) are inputs to choose candidates, never gate
   memories of a query, graded by authority, never rules.
 - Several agents per trace: each step names its agent; suites assert that no step affects another
   agent's store.
+- **Model-dependent tests never pass silently.** Tests and suite steps that need the embedding model
+  (the reference vectors, token parity, vector generators, the binary-code gates) skip with a
+  printed reason when the model is not cached, except with `AGENT_MEMORY_REQUIRE_MODEL=1`, where a
+  missing model is a failure. CI sets it on every runner that caches the model and on the
+  reference runner, so a phase exit is never gated on a run that skipped the vectors.
 
 Trace format (JSON lines, abridged; the full format, matchers and harness defaults are in the
 fixtures' README, `crates/agent-memory-testkit/fixtures/README.md`):

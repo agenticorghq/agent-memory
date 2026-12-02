@@ -3,44 +3,47 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+2. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
+   runtime POPCNT scan (AM-ADR-74) and E1a's storage readings (link-hint triples, foreign-key
+   indexes, triggers, port additions, `ops_log` BLOB, store ids, background commits).
+3. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
    build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
    hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
-3. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+4. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-4. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+5. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-5. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+6. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-6. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+7. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-7. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+8. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-8. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+9. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-9. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+10. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-10. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+11. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-11. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+12. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-12. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+13. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-13. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+14. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-14. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+15. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -75,7 +78,7 @@ This file is the single decision ledger. Read it top down:
 | Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten. Writes hint entity kinds from P1a (`entity_kinds`); predicates that allow one kind imply it | AM-ADR-29, AM-ADR-54, [recall §5](agent-memory-recall.md#5-about-an-entity) |
 | Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores (readers `max_open / 2`, measured descriptor and memory budgets, warm and cold open costs budgeted separately); one writer lane per agent with group commit and the durability stage; lazy per-agent migrations in a cheap style (no `ADD COLUMN` on large tables; stores served on their old schema where a step allows). **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3). Backend history: sqlite-vec dropped (S-3); libSQL, Turso's C fork, measured and not adopted (S-8: parity at best, an older SQLite without recent WAL and FTS5 fixes, a vector index that loses on recall at equal latency) | AM-ADR-27, AM-ADR-46, AM-ADR-61, AM-ADR-62, AM-ADR-65, AM-ADR-69, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
 | Postgres layout | `schema_per_agent` by default, **at most 1,000 agents per database** (S-PG: 202 relations, 0.68 MiB of catalog and 202 files per agent; hot requests flat at 2.2-2.7 ms), with agent-affinity pooling, recycling after 200 distinct schemas, the lock-table setting and export-stream per-agent backups mandatory; `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) above 1,000 and when agents are created often (240 ms per schema against 0.7 ms); one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream | AM-ADR-28, AM-ADR-63, [storage §8](agent-memory-storage.md#8-postgres-backend) |
-| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. Lexical: a term in more than max(2 % of an agent's memories, 500) is left out of the FTS5 `MATCH` but scored in the core on its candidates (FTS5's BM25 and an FTS5-compatible tokenizer with a parity test), so small stores run plain BM25; terms that occur in no memory are dropped and returned as `unmatched_terms`; frequent-only queries take the newest 2,000 matches without `bm25()`; H16 at 1M ≤ 70 ms p95 for questions with non-frequent terms (owner re-budget; S-6 65.7 ms mixed, 68.8 ms rare-only with 300 questions) and ≤ 25 ms for frequent-only; `recall` at 1M lexical + graph ≤ 80 ms, full ≤ 100 ms; a pruning lexical engine is a later option with that measured trigger. Vectors: **centred binary codes** (the sign of `v − μ`, `μ` a fixed per-model centre shipped in the model manifest; centring is required) resident in the core, about 57 MB per 1M-memory agent, the hardware popcount, 32 candidates per result (64 as the fallback) and a primary-key rerank; recall@50 **measured at 1M: 0.977, and 0.969 for questions**, 22.7 ms p95; the codes live in their own table (`memory_codes`), so the index builds within ≤ 1 s after a cold open at 1M; f16 rerank vectors are a gated candidate | AM-ADR-47, AM-ADR-48, AM-ADR-66 to 68, AM-ADR-70 to 72, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
+| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. Lexical: a term in more than max(2 % of an agent's memories, 500) is left out of the FTS5 `MATCH` but scored in the core on its candidates (FTS5's BM25 and an FTS5-compatible tokenizer with a parity test), so small stores run plain BM25; terms that occur in no memory are dropped and returned as `unmatched_terms`; frequent-only queries take the newest 2,000 matches without `bm25()`; H16 at 1M ≤ 70 ms p95 for questions with non-frequent terms (owner re-budget; S-6 65.7 ms mixed, 68.8 ms rare-only with 300 questions) and ≤ 25 ms for frequent-only; `recall` at 1M lexical + graph ≤ 80 ms, full ≤ 100 ms; a pruning lexical engine is a later option with that measured trigger. Vectors: **centred binary codes** (the sign of `v − μ`, `μ` a fixed per-model centre shipped in the model manifest; centring is required) resident in the core, about 57 MB per 1M-memory agent, the hardware popcount picked at run time (the core's one documented `unsafe`, AM-ADR-74), 32 candidates per result (64 as the fallback) and a primary-key rerank; recall@50 **measured at 1M: 0.977, and 0.969 for questions**, 22.7 ms p95; the codes live in their own table (`memory_codes`), so the index builds within ≤ 1 s after a cold open at 1M; f16 rerank vectors are a gated candidate | AM-ADR-47, AM-ADR-48, AM-ADR-66 to 68, AM-ADR-70 to 72, AM-ADR-74, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
@@ -161,6 +164,7 @@ by the round-4 decisions.
 | 66-69 | Round 10 | Accepted ([below](#new-decisions-am-adr-66-to-69)): centred binary codes and 32 candidates per result (amends 48), frequent terms scored in the core and H16 re-budgeted at 1M (amends 47), the pruning lexical engine as a later option, libSQL not adopted (confirms 46); in round 11: 66 amended by 70, 67 by 71 and 72, 68 given its measured trigger |
 | 70-72 | Round 11 | Accepted ([below](#new-decisions-am-adr-70-to-72)): binary codes in their own table with a cold-open budget (amends 48 and 66), a floor for frequent terms and absent terms dropped (amends 67), lexical search at 1M budgeted at 70 ms (amends 67) |
 | 73 | Round 12 | Accepted ([below](#new-decision-am-adr-73)): eval-first phase order (owner decision; amends the phase plan of R3-06) |
+| 74 | Round 14 | Accepted ([below](#round-14-2026-12-02-what-e1a-found)): documented `unsafe` for the runtime POPCNT scan (owner decision; amends the plan §3 rule and AM-ADR-48's "no `unsafe`") |
 
 ### Spikes and questions that still need the owner
 
@@ -175,6 +179,62 @@ by the round-4 decisions.
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine is phase E2; QA pending (the owner asked to spend LLM tokens only once the pipeline is stable): E2's gated part | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 14 (2026-12-02): what E1a found
+
+E1a (the SQLite backend, durable commits with design A, the link stage, the embedder and the code
+index) is committed on `eval-first-build` (`a4de937`). This round records the owner's decision on
+`unsafe` and the readings E1a marked `SPEC:`. Read-path semantics (`recall`, `check`, `about`,
+`relations`, `context`, `list`) are unchanged: E1b is building them now.
+
+### Owner decision: documented `unsafe` for special cases
+
+**AM-ADR-74 Documented `unsafe` for the runtime POPCNT scan** (owner decision; amends the
+engineering rule of implementation plan §3 and the "no `unsafe`" consequence of AM-ADR-48).
+*Context*: storage §10.3 picks the popcount instruction at run time (8.5 ms against 28 ms for the 1M
+scan), which needs a call into a `#[target_feature(enable = "popcnt")]` function after
+`is_x86_feature_detected!`, an `unsafe` call; plan §3 said vector search used "a scalar popcount
+scan" with no `unsafe`. *Decision*: the owner allows documented `unsafe` for special cases. The
+allow-list gains `agent-memory-core/src/runtime/codes/popcount.rs`: on x86-64 the detected scan,
+otherwise a scalar fallback; on aarch64 `count_ones` (baseline `cnt`, no `unsafe`). The core is
+`deny(unsafe_code)` with `allow` on that module only, listed in `.github/unsafe.allow`; the
+engineering test fails on `unsafe` anywhere else and on any crate that relaxes `forbid` without a
+listed file. *Alternatives*: an x86-64-v2 build target (no `unsafe`, but no binary for older CPUs);
+the scalar scan (3× slower at 1M). *Consequences*: one audited `unsafe` call in the core; every
+further case needs the owner and a row in the allow-list.
+
+### Decisions on E1a's readings
+
+| # | Reading | Decision | Where |
+| --- | --- | --- | --- |
+| a | A written triple before linking | `memory_link_hints.triple` (JSON, as written): the claim columns are all set or all null, so the names wait there. `Memory.triple` reports it as written until the link stage, then the claim's node names (canonical), on every backend (as built) | storage §5 (`LinkHints`), §7.4 |
+| b | Indexes for foreign-key deletes | Rule: every foreign key whose parent is deleted in bulk has an index on its child column. Added `memory_vectors(memory_rid)`, `memory_codes(rid)` (as built) and **`memories(supersedes_rid)` (partial, not null) and `exposures(memory_rid)`** (new). Small tables and node references, whose deletes are rare, scan | storage §7.4 DDL and notes |
+| c | Triggers | Written into the DDL as built: `mentions.current` and `salience` follow the memory (a time-bounded memory's own `valid_to` does not clear `current`, an index filter that readers re-check); `memory_codes.flags` mirror tier and status (bits 0-1 tier, 2-4 status, 5 has `valid_to`); spans deleted with their memory or message; FTS triggers for details and messages spelled out | storage §7.4 |
+| d | Port additions | `by_text_hash` (H23), `set_node_kind`, `put_vectors(space, &[VectorWrite]) -> Vec<VecRid>` (codes computed by the core), `prepare_commit` with `CommitStep` (design A), `spaces`, `codes`, `codes_of`, `vectors`, and the error kinds `Busy` and `VersionUnsupported` | storage §5 |
+| e | Link-stage choices | As built: several exact matches → the node whose own name has the key, then no disambiguation, then the oldest; dedupe only into a linked, live twin valid now with the same `valid_to` (the oldest); a claim with the same object is the same value and supersedes nothing | ingestion §3.7, §11; storage §3.3 |
+| f | Storage readings | Without a vector: the flag is the pending `reembed` job (as built). **`ops_log.response` is a BLOB** (the encoded output; the build stores hex in TEXT). **`store_id` is a UUIDv7 from the core's `IdSource`, passed in `NewStore`** (the build derives it from blake3 because `create` had no id source). **Last use is `stores.last_used_at`**, written at most every 10 minutes per store and on close (the build keeps a `touch` row in `registry_log`). A failed job with a ready twin is dropped (as built) | storage §5, §7.4, §7.5; ingestion §3.2, §5 |
+| g | Background commits | Confirmed: under design A only foreground batches go to the commit pool with `FULL`; pipeline, maintenance and read-side-effect batches commit on the lane with `NORMAL`, and losing the last of them on power loss is fine because their jobs run again. Added: anything handed out as permanent must be durable first, so the event stream (P3b) serves events only up to the last durable sequence | storage §7.1 |
+| - | Model-dependent tests | They skip with a reason when the model is absent and **fail** with `AGENT_MEMORY_REQUIRE_MODEL=1`, set wherever the model is cached and on the reference runner | evaluation §2; plan §6 |
+
+### Differences from the E1a build
+
+| # | Built | Spec now | Change in crates/ |
+| --- | --- | --- | --- |
+| b | No index on `memories(supersedes_rid)` or `exposures(memory_rid)` | Both indexes | Two `CREATE INDEX` lines in schema v1 (not released, so no migration) |
+| f | `ops_log.response` TEXT holding hex | BLOB holding the bytes | Column type and the read/write mapping |
+| f | `store_id` = blake3(agent, created_at) | UUIDv7 from the core's `IdSource` in `NewStore.store_id` | One field; the backend stores it |
+| f | Last use as a `touch` row in `registry_log` | `stores.last_used_at`, throttled to once per 10 minutes per store and on close | Column and the `Touch` change |
+| others | As built | Unchanged | None |
+
+No IDL change. No requirement change.
+
+### Document changes (round 14)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [agent-memory-architecture.md](agent-memory-architecture.md) | §3 the `unsafe` rule, the allow-list row and the vector-search sentence; §6 the `AGENT_MEMORY_REQUIRE_MODEL` rule; architecture §11 the `unsafe` sentence |
+| [agent-memory-storage.md](agent-memory-storage.md) | §3.3 same-object claims; §5 port additions, `CommitStep`, `StoreErrorKind`, `LinkHints.triple`, `NewStore.store_id`; §7.1 background commits and the durable-only event stream; §7.4 link-hint triple, FTS, mention, span and code-flag triggers, the new indexes and the foreign-key index rule, `ops_log.response` BLOB; §7.5 `store_id` and `last_used_at`; §10.3 the popcount `unsafe` |
+| [agent-memory-ingestion.md](agent-memory-ingestion.md), [agent-memory-evaluation.md](agent-memory-evaluation.md) | The `reembed` flag, dedupe conditions, dropped failed jobs, exact-match preference; the model-dependent test rule |
 
 ## Round 13 (2026-12-02): spec gaps found by the E0 build
 

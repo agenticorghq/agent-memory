@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-02, rounds 2 to 13). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-02, rounds 2 to 14). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -467,9 +467,11 @@ parsed with `lexopt`; `agent-memoryd`'s small admin grammar is too), no `regex` 
 `agent-memory-embed` only), one hash (`blake3`) for anchors, etags, exports, text hashes, identity
 hashing and model files; TLS key pins use SHA-256 (SPKI), the form TLS clients and browsers share.
 `unsafe` is confined to `agent-memory-platform` (including the keystore bindings and
-`malloc_trim`, the kernel keyring system calls and `PR_SET_DUMPABLE`), and the macOS helper once
-signed builds are scheduled; the `agent-memory-keys` helper uses the `unsafe` inside `tss-esapi` and
-its libfido2 binding only; the model loader and the vector search need none ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
+`malloc_trim`, the kernel keyring system calls and `PR_SET_DUMPABLE`), one documented module of the
+core (the runtime-detected POPCNT scan of vector search; owner decision, round 14), and the macOS
+helper once signed builds are scheduled; the `agent-memory-keys` helper uses the `unsafe` inside
+`tss-esapi` and its libfido2 binding only; the model loader needs none
+([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
 
 ## 12. Configuration
 

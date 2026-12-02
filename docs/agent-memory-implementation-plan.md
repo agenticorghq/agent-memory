@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -191,13 +191,17 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
 ## 3. Engineering rules (adopted from the host repository)
 
 - File size: production `.rs` ≤ 800 lines target, 1,000 hard cap, enforced by a ratchet test.
-- `#![forbid(unsafe_code)]` in every crate except these, each `unsafe` block with a `SAFETY:`
-  comment and listed in `.github/unsafe.allow`:
+- `#![forbid(unsafe_code)]` in every crate except the files and crates below, each `unsafe` block
+  with a `SAFETY:` comment and listed in `.github/unsafe.allow`. The owner allows documented
+  `unsafe` for special cases only (round 14, AM-ADR-74): a crate that holds one such file uses
+  `#![deny(unsafe_code)]` with `#[allow(unsafe_code)]` on that module alone. The engineering test
+  fails on `unsafe` anywhere else and on any crate that relaxes `forbid` without a listed file:
 
 | Where | Why |
 | --- | --- |
 | `agent-memory-platform` | libc calls: peer credentials (`SO_PEERCRED`, `SO_PEERPIDFD`), `O_NOFOLLOW` opens, `renameat2`, `flock`, `RLIMIT_NOFILE`, thread priority, kernel keyring (`add_key`, `keyctl`), `prctl(PR_SET_DUMPABLE)`, `malloc_trim` after the model loads; Security.framework calls for login-Keychain generic-password items (no entitlements). TPM device access and FIDO2 are in the `agent-memory-keys` helper, through `tss-esapi` and the libfido2 binding |
 | `apps/agent-memory-auth` (signed-builds milestone only) | Secure Enclave keys and LocalAuthentication through the Objective-C runtime |
+| `agent-memory-core/src/runtime/codes/popcount.rs` | Runtime POPCNT for the code-index scan ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)): on x86-64, `is_x86_feature_detected!("popcnt")` selects a scan compiled with `#[target_feature(enable = "popcnt")]`, otherwise a scalar fallback; aarch64 uses `count_ones` (its `cnt` instruction is baseline, no `unsafe`). The core is `deny(unsafe_code)` with `allow` on this module only |
 
 - No `regex` in our code. The dependency exception, inside `agent-memory-embed` only, names
   `tokenizers`, `regex` (with `regex-automata`, `regex-syntax`, `aho-corasick`), `fancy-regex`,
@@ -205,8 +209,9 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
   itself (S-2). A closure test checks that no other crate depends on them. `candle` and `tokenizers`
   are pinned exactly; the reference-vector test and the token-id parity test against the Python
   tokenizer are mandatory, because `tokenizers`' `fancy-regex` feature is implicit.
-- The model loader and vector search use no `unsafe`: a `pread` loader (no `mmap`) and a scalar
-  popcount scan. `candle`'s `QTensor::quantize` ignores a tensor's layout offset; we do not quantize,
+- The model loader uses no `unsafe`: a `pread` loader (no `mmap`). Vector search's only `unsafe`
+  is the call into the POPCNT scan after the CPU feature is detected (the allow-list row above);
+  everything else in the scan is safe code. `candle`'s `QTensor::quantize` ignores a tensor's layout offset; we do not quantize,
   and never quantize views.
 - One choke-point each for: dispatch, redaction, model-output validation, workspace paths, rendering
   (including the memory fence), authentication (credentials and presence), text rewriting for
@@ -603,6 +608,12 @@ Proposed files (placement subject to the lead):
 | Crash and recovery | Kill-9 loops, lease expiry, migration interruption, interrupted model download, interrupted forget job, spool replay; the LazyFS power-loss suite with its negative controls (Linux runners with `/dev/fuse`, about 10 minutes), each with the explicit cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation | CI; the block-level metadata test (`dm-log-writes`, the same cases) on the reference runner |
 | Performance | Per agent 10k/100k (1M from P2), fleet, concurrency, light CLI over the Unix socket and TLS (fresh processes, interleaved), model (2-thread query latency, tokens/s per background thread), pipeline, forgetting; Apple Silicon with `accelerate` | Nightly on the reference runner; phase exits |
 | Integration (Agentic Org) | AO-1 to AO-12 | Agentic Org CI |
+
+Model-dependent tests (embedding reference vectors, token parity, the vector path of the suites,
+the binary-code gates) skip with a printed reason when the model is not cached, and **fail** with
+`AGENT_MEMORY_REQUIRE_MODEL=1`, which CI sets wherever the model is cached and the reference runner
+always sets ([evaluation §2](agent-memory-evaluation.md#2-harness)); no phase exit counts a run
+that skipped them.
 
 ## 7. Risks
 

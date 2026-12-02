@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -156,7 +156,8 @@ kinds. Unknown predicates are accepted as family `custom`, cardinality `many`, n
 | `LOCATED_IN` | attribute | one | — | any → place, repo, file | `Rounding_Logic LOCATED_IN billing/rounding.rs` | no |
 
 Cardinality `one` drives supersession at link time (a new current value supersedes the old one when
-the writer's trust allows) and collapse in recall. The supersession time is the new memory's
+the writer's trust allows; a claim with the same object is the same value, not a new one, and
+supersedes nothing: dedupe and recall's collapse handle such twins) and collapse in recall. The supersession time is the new memory's
 `valid_from`, not the time the link stage runs: of two current values, the one with the later
 `valid_from` wins (on a tie, the later `recorded_at`) and the other gets `valid_to` = that
 `valid_from`, so `as_of` answers do not depend on pipeline lag, and a back-dated value never cuts a
@@ -258,7 +259,7 @@ pub trait Backend: Send + Sync + 'static {
     fn registry(&self) -> &dyn Registry;
     /// Opens one agent store. The store manager (§7.2) owns caching of open handles.
     fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError>;
-    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError>;
+    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError>;   // spec.store_id: a UUIDv7 from the core's IdSource
     fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError>; // archive | purge
 }
 
@@ -295,6 +296,8 @@ pub trait ReadTxn {
     fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
     fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;   // several on a short-ref collision
     fn by_id(&self, id: &Uuid) -> Result<Option<MemRid>, StoreError>;         // inputs take a ref or an id (interfaces §3.3)
+    /// H23: live rows (staged, active, probation, suspect) with this gist hash, for the link stage's dedupe.
+    fn by_text_hash(&self, hash: u64) -> Result<Vec<MemRid>, StoreError>;
     /// Details by memory (`get --detail`, packing); `memories` never loads them.
     fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError>;
     /// `about` names and kind hints awaiting the link stage (`memory_link_hints`).
@@ -311,6 +314,14 @@ pub trait ReadTxn {
     fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
     /// `Err(Unsupported)` without a vector capability.
     fn vector(&self, f: &MemoryFilter, space: SpaceId, v: &[f32], k: u32) -> Result<Vec<Hit>, StoreError>;
+    // vectors and codes: the embedded backend leaves vector search to the core (§10.3)
+    fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError>;
+    /// The whole code table of a space, one sequential read: the resident index's source.
+    fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError>;
+    /// The code rows of the given memories (to refresh resident flags after a change).
+    fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError>;
+    /// Canonical vectors by primary key: the exact rerank of H17.
+    fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError>;
     // graph
     /// `per_node_limit: None` returns every edge (used by `check`; the caller bounds the walk).
     fn edges(&self, f: &MemoryFilter, nodes: &[NodeRid], preds: Option<&[Predicate]>,
@@ -357,7 +368,8 @@ pub trait WriteTxn: ReadTxn {
     fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError>;     // stage, tier, appraisal, status, activation, stale
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError>;
     fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError>;
-    fn put_nodes(&mut self, n: &[NewNode]) -> Result<Vec<NodeRid>, StoreError>;
+    fn put_nodes(&mut self, n: &[NewNode]) -> Result<Vec<NodeRid>, StoreError>;      // idempotent by (name_key, disambig)
+    fn set_node_kind(&mut self, node: NodeRid, kind: &str, at: Millis) -> Result<(), StoreError>; // a hint upgrades a `concept` node
     fn put_aliases(&mut self, a: &[Alias]) -> Result<(), StoreError>;
     fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError>;
     fn merge_node(&mut self, from: NodeRid, into: NodeRid) -> Result<(), StoreError>;
@@ -366,7 +378,9 @@ pub trait WriteTxn: ReadTxn {
     fn put_source(&mut self, s: &SourceWrite, chunks: &[ChunkWrite]) -> Result<SourceDiff, StoreError>;
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError>;
-    fn put_vectors(&mut self, space: SpaceId, rows: &[(MemRid, &[f32])]) -> Result<(), StoreError>;
+    /// Vectors with their codes, computed by the core (one implementation of centring for every
+    /// backend); replaces a memory's vector in the space; returns the new rows' ids for the resident index.
+    fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError>;
     fn set_hot(&mut self, space: SpaceId, rids: &[MemRid], hot: bool) -> Result<(), StoreError>;
     fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError>;
     fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;                // coalesces duplicates
@@ -395,13 +409,30 @@ pub trait WriteTxn: ReadTxn {
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
     fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;                       // drop = rollback
+    /// Design A (§7.3): everything but the durable `COMMIT` runs here, on the lane thread; a
+    /// foreground batch returns `CommitStep::Durable` for the commit pool, a background batch commits
+    /// here with `NORMAL` and returns `CommitStep::Committed`.
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError>;
 }
 
-/// Inputs of the link stage recorded at intake (`memory_link_hints`; round 13). The memory backend
+pub enum CommitStep {
+    Committed(Revision),                                                   // background, or a non-durable backend
+    Durable(Box<dyn FnOnce() -> Result<Revision, StoreError> + Send>),     // run on the commit pool
+}
+
+/// Typed storage failures; messages never carry row content.
+pub enum StoreErrorKind {
+    NotFound, Conflict, Unsupported, Io, Integrity,
+    Busy,               // no connection within the wait (a reader within 100 ms, §7.2); retryable
+    VersionUnsupported, // the store's schema is newer than this build (§13): never written to
+}
+
+/// Inputs of the link stage recorded at intake (`memory_link_hints`; rounds 13 and 14). The memory backend
 /// may keep them on its memory record; the link stage clears them either way.
 pub struct LinkHints {
     pub about: Vec<String>,                   // names, n- refs and identities as written (interfaces §8.1)
     pub entity_kinds: Vec<(String, String)>,  // name -> kind hint
+    pub triple: Option<RawTriple>,            // the claim as written, until its nodes are resolved
 }
 
 pub struct MemoryFilter {
@@ -544,7 +575,11 @@ power-loss entry criterion by passing the same harness with its schema.
   read-side-effect batches commit with `NORMAL` and nothing waits for their sync: in WAL mode a crash
   loses no committed data, and a power loss drops the last such commits as a whole, never part of
   one (S-7), so their jobs simply run again. A later synced commit of the same WAL covers every
-  earlier frame.
+  earlier frame. Under design A these batches commit on the lane thread with `NORMAL`, and only
+  foreground batches go to the commit pool with `FULL` (confirmed in round 14). Nothing derived from
+  a background commit may be handed out as permanent before it is durable: the event stream (P3b)
+  serves events only up to the last durable sequence, so a resume token never names an event a
+  power loss could take back.
 - No SQLite extension is loaded or registered: vector search runs in the core (§10.3), so
   sqlite-vec is not a dependency. Bundled SQLite ≥ 3.45 (FTS5 `contentless_delete` and `trigram`,
   generated columns, `STRICT`); S-3 used 3.54.1.
@@ -863,6 +898,7 @@ CREATE INDEX mem_dedupe     ON memories(text_hash) WHERE status IN (1,2,3,4);
 CREATE INDEX mem_valid_to   ON memories(valid_to) WHERE valid_to IS NOT NULL AND status IN (2,3,4);
 CREATE INDEX mem_source     ON memories(source_rid, source_anchor) WHERE source_rid IS NOT NULL;
 CREATE INDEX mem_episode    ON memories(source_episode_rid) WHERE source_episode_rid IS NOT NULL;
+CREATE INDEX mem_supersedes ON memories(supersedes_rid) WHERE supersedes_rid IS NOT NULL;  -- the foreign key's child column
 
 -- Contentless FTS keyed by memories.rid: O(log n) maintenance; covers superseded memories for as-of.
 CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_delete = 1,
@@ -882,9 +918,13 @@ END;
 CREATE TABLE memory_link_hints (                       -- inputs of the link stage, recorded at intake; sparse
   memory_rid   INTEGER PRIMARY KEY REFERENCES memories(rid) ON DELETE CASCADE,
   about        TEXT NOT NULL DEFAULT '[]',              -- JSON array: the `about` names and refs as written
-  entity_kinds TEXT NOT NULL DEFAULT '{}'               -- JSON object: name -> kind hint (interfaces §8.1)
+  entity_kinds TEXT NOT NULL DEFAULT '{}',              -- JSON object: name -> kind hint (interfaces §8.1)
+  triple       TEXT                                     -- JSON [subject, predicate, object] as written (round 14)
 ) STRICT;
--- Written in the intake transaction only when `about` or `entity_kinds` is non-empty; the link stage
+-- The claim columns of memories must be all set or all null, so a written triple waits here until
+-- the link stage resolves its nodes; until then `Memory.triple` reports it as written, afterwards
+-- the claim's node names (canonical, after merges), on every backend.
+-- Written in the intake transaction only when `about`, `entity_kinds` or `triple` is given; the link stage
 -- reads it and deletes the row in its applying transaction (a re-run after a lost lease finds it
 -- again). Identities and n- refs in `about` are checked at intake; names wait for the link stage.
 
@@ -896,7 +936,16 @@ CREATE TABLE memory_details (
 ) STRICT;
 CREATE VIRTUAL TABLE detail_fts USING fts5(detail, content = '', contentless_delete = 1,
                                            tokenize = 'porter unicode61 remove_diacritics 2');
--- triggers as for memory_fts (insert, update of detail, delete)
+CREATE TRIGGER detail_fts_ai AFTER INSERT ON memory_details BEGIN
+  INSERT INTO detail_fts(rowid, detail) VALUES (new.memory_rid, new.detail);
+END;
+CREATE TRIGGER detail_fts_au AFTER UPDATE OF detail ON memory_details BEGIN
+  DELETE FROM detail_fts WHERE rowid = old.memory_rid;
+  INSERT INTO detail_fts(rowid, detail) VALUES (new.memory_rid, new.detail);
+END;
+CREATE TRIGGER detail_fts_ad AFTER DELETE ON memory_details BEGIN
+  DELETE FROM detail_fts WHERE rowid = old.memory_rid;
+END;
 
 CREATE TABLE mentions (
   node_rid   INTEGER NOT NULL REFERENCES nodes(rid) ON DELETE CASCADE,
@@ -912,6 +961,15 @@ CREATE TABLE mentions (
 CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);
 CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);
 CREATE INDEX mentions_memory  ON mentions(memory_rid);
+-- `current` and `salience` follow the memory in the same transaction. `current` is an index filter,
+-- not the truth: a time-bounded memory's own `valid_to` does not clear it (readers re-check validity
+-- on the rows they fetch, and the hourly purge clears it once the memory has expired).
+CREATE TRIGGER memory_mentions_au AFTER UPDATE OF status, valid_to, salience ON memories BEGIN
+  UPDATE mentions SET
+    current  = (new.status IN (2,3,4) AND (new.valid_to IS NULL OR new.time_bounded = 1)),
+    salience = new.salience
+  WHERE memory_rid = new.rid;
+END;
 
 CREATE TABLE mention_spans (                            -- where a name or alias occurs; offsets only, never the text
   node_rid   INTEGER NOT NULL REFERENCES nodes(rid) ON DELETE CASCADE,
@@ -923,7 +981,11 @@ CREATE TABLE mention_spans (                            -- where a name or alias
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX spans_target ON mention_spans(target, target_rid);
 -- Written by the link stage (gists, details) and at capture (episode messages, authors and spotted
--- names); recomputed whenever a text is rewritten; deleted by triggers with their memory or message.
+-- names); recomputed whenever a text is rewritten; deleted by triggers with their memory (below) or
+-- message (episode_fts_ad).
+CREATE TRIGGER memory_spans_ad AFTER DELETE ON memories BEGIN
+  DELETE FROM mention_spans WHERE target IN (1, 2) AND target_rid = old.rid;
+END;
 
 CREATE TABLE links (
   from_rid   INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
@@ -967,11 +1029,20 @@ CREATE TABLE memory_codes (                             -- derived: the resident
   space_id   INTEGER NOT NULL,                          -- the active space's codes are one contiguous range
   rid        INTEGER NOT NULL REFERENCES memory_vectors(rid) ON DELETE CASCADE,
   code       BLOB NOT NULL,                             -- 1-bit code (dims / 8 bytes = 48 B): sign of each dimension of vec - code_center
-  flags      INTEGER NOT NULL,                          -- the memory's tier and status bits that H17 and H32 filter on, mirrored by the writer lane
+  flags      INTEGER NOT NULL,                          -- bits 0-1 tier, 2-4 status, 5 has valid_to: what H17 and H32 filter on
   PRIMARY KEY (space_id, rid)
 ) STRICT, WITHOUT ROWID;                                -- about 60 B per row: an open reads about 60 MB at 1M, not the 2 GB of memory_vectors
 -- No vector index in the database. The core keeps the active space's codes resident per open store
 -- (§10.3): a popcount scan picks k' = 32k candidates, reranked exactly by `memory_vectors.rid` here.
+-- Child-column indexes for the foreign keys: a memory's delete cascades to its vectors and codes,
+-- and the flags trigger finds the codes by vector rid.
+CREATE INDEX memory_vectors_memory ON memory_vectors(memory_rid);
+CREATE INDEX memory_codes_rid      ON memory_codes(rid);
+-- The codes' flags mirror the memory in the same transaction as the change.
+CREATE TRIGGER memory_codes_au AFTER UPDATE OF status, tier, valid_to ON memories BEGIN
+  UPDATE memory_codes SET flags = (new.tier | (new.status << 2) | ((new.valid_to IS NOT NULL) << 5))
+  WHERE rid IN (SELECT rid FROM memory_vectors WHERE memory_rid = new.rid);
+END;
 
 CREATE TABLE episodes (
   rid           INTEGER PRIMARY KEY,
@@ -1005,7 +1076,17 @@ CREATE TABLE episode_messages (
 CREATE INDEX episode_messages_author ON episode_messages(author_rid, episode_rid) WHERE author_rid IS NOT NULL;
 CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,
                                             tokenize = 'porter unicode61 remove_diacritics 2');
--- triggers as for memory_fts
+CREATE TRIGGER episode_fts_ai AFTER INSERT ON episode_messages BEGIN
+  INSERT INTO episode_fts(rowid, text) VALUES (new.rid, new.text);
+END;
+CREATE TRIGGER episode_fts_au AFTER UPDATE OF text ON episode_messages BEGIN
+  DELETE FROM episode_fts WHERE rowid = old.rid;
+  INSERT INTO episode_fts(rowid, text) VALUES (new.rid, new.text);
+END;
+CREATE TRIGGER episode_fts_ad AFTER DELETE ON episode_messages BEGIN
+  DELETE FROM episode_fts WHERE rowid = old.rid;
+  DELETE FROM mention_spans WHERE target = 3 AND target_rid = old.rid;
+END;
 
 CREATE TABLE pipeline_jobs (
   rid              INTEGER PRIMARY KEY,
@@ -1176,6 +1257,7 @@ CREATE TABLE exposures (                               -- written as read side e
   shown_at      INTEGER NOT NULL,
   PRIMARY KEY (scope, memory_rid)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX exposures_memory ON exposures(memory_rid);  -- the foreign key's child column
 
 CREATE TABLE memory_events (                            -- outbox, written in the same transaction as the change
   seq        INTEGER PRIMARY KEY,                       -- resume token of the event stream
@@ -1197,7 +1279,7 @@ CREATE TABLE ops_log (
   idempotency_key TEXT,                                 -- set only on successful, non-dry-run writes (ingestion §3.7)
   input_hash      TEXT,                                 -- blake3 of the op, input and write-shaping meta; a repeat with another hash: conflict
   result          TEXT NOT NULL,                        -- 'ok' or an error code
-  response        TEXT                                  -- stored response for idempotent replay, <= 4 KiB
+  response        BLOB                                  -- stored response for idempotent replay: the encoded XOutput, <= 4 KiB
 ) STRICT;
 CREATE UNIQUE INDEX ops_idem ON ops_log(caller, idempotency_key) WHERE idempotency_key IS NOT NULL;
 -- The hourly purge sets idempotency_key and response to NULL after 24 h, so a key is unique only
@@ -1220,10 +1302,18 @@ Notes:
   supersede, retire, delete and when the decay sweep moves them to `cold`; time-bounded memories
   whose `valid_to` passes are removed by the hourly purge and, until then, filtered after KNN with
   oversampling.
-- `mentions.current`, `mentions.salience` and `mentions.class` are maintained by the engine in the
-  same transaction as the memory change (status, supersession, re-appraisal). A time-bounded memory
-  whose `valid_to` passes changes no row by itself: readers of `mentions` re-check validity on the
-  memory rows they fetch, and the hourly purge flips `current` for expired rows.
+- `mentions.current`, `mentions.salience` and `mentions.class` are maintained in the same
+  transaction as the memory change (status, supersession, re-appraisal), by the
+  `memory_mentions_au` trigger in SQLite. `current` is an index filter, never the answer: a
+  time-bounded memory keeps it while its own `valid_to` is ahead, readers of `mentions` re-check
+  validity on the memory rows they fetch, and the hourly purge clears it for expired rows.
+- **Every foreign key whose parent rows are deleted in bulk has an index on its child column**
+  (plain, or partial on `IS NOT NULL`, which an equality lookup can use), so a purge never scans a
+  large table per deleted row: `memory_vectors(memory_rid)`, `memory_codes(rid)`,
+  `memories(supersedes_rid)` and `exposures(memory_rid)` were added in round 14 to the ones the hot
+  queries already had. Small tables (`core_memories`, `identity_log`, `watchpoints`, `forget_log`)
+  and the claim columns' references to nodes, whose deletes are rare (pseudonymisation re-points
+  them first), are scanned instead.
 - Foreign keys declare their delete behaviour, so purges never stall: derived and dependent rows
   cascade (mentions, spans, links, details, vectors, signals, core memories, watchpoints on a purged
   entity), and references that must survive become `NULL` (`supersedes_rid`, `author_rid`,
@@ -1246,7 +1336,7 @@ The registry is metadata about stores, never memory content.
 ```sql
 CREATE TABLE stores (
   rid            INTEGER PRIMARY KEY,
-  store_id       TEXT NOT NULL UNIQUE,                  -- UUIDv7
+  store_id       TEXT NOT NULL UNIQUE,                  -- UUIDv7 from the core's IdSource (NewStore.store_id); backends mint no ids
   agent_id       TEXT NOT NULL UNIQUE,                  -- opaque: 'agt_01je8q3v7w…' or chosen by the admin
   display_name   TEXT NOT NULL,
   location       TEXT NOT NULL UNIQUE,                  -- relative dir (embedded) or schema name (Postgres)
@@ -1255,7 +1345,8 @@ CREATE TABLE stores (
   schema_version INTEGER NOT NULL,
   settings       TEXT NOT NULL DEFAULT '{}',            -- quotas, optional retention, high-stakes entities
   created_at     INTEGER NOT NULL,
-  archived_at    INTEGER
+  archived_at    INTEGER,
+  last_used_at   INTEGER                                -- `agent list|show`; written at most every 10 minutes per store and on close
 ) STRICT;
 
 -- Which stores reference an identity, a source or an applied rule key. Rebuildable from the stores.
@@ -1693,7 +1784,9 @@ and the codes in a table of their own.**
   costs about 3.6 ms per 1,000 candidates at 1M. The first run's 1M estimates were within ±0.02 of
   these measurements.
 - **Popcount**: the scan uses the hardware popcount instruction, picked at run time
-  (`is_x86_feature_detected!("popcnt")`, or a build for x86-64-v2; Apple Silicon has `cnt`). S-3's
+  (`is_x86_feature_detected!("popcnt")` selects a scan compiled with the `popcnt` target feature,
+  else a scalar fallback; Apple Silicon has `cnt` in its baseline). Calling that scan is the core's
+  one documented `unsafe` (owner decision, round 14; [implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)). S-3's
   28 ms scan at 1M was a software popcount; with the instruction it takes 8.5 ms.
 - **Structure**: per open store and active embedding space, an array of 48-byte codes (384 bits) with
   the `memory_vectors.rid` (8 B) and a tier and status byte per entry: about 57 B per memory with a

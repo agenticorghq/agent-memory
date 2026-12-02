@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -106,8 +106,9 @@ S-7).
 
 Stage is monotonic and independent of status (`staged`, `active`, `retired`, ...) and of tier
 (`hot`, `warm`, `cold`). When the model is not loaded, the embedding backlog exceeds 5,000 jobs, or
-a memory has waited more than 1 s for its vector, `encode` completes without a vector, flags the
-memory, and a `reembed` job adds the vector later: the pipeline never blocks on the model, so
+a memory has waited more than 1 s for its vector, `encode` completes without a vector and flags
+the memory, the flag being the memory's pending `reembed` job (kind 11, claimed only while the
+embedder is ready), which adds the vector later: the pipeline never blocks on the model, so
 appraisal, linking and consolidation keep their budgets even when embedding falls behind; only
 vector retrieval of those memories (and their cosine-based related links, added when the vector
 arrives) lags, reported in `meta.pending`. Saving a memory never waits for an embedding.
@@ -193,8 +194,11 @@ one busy agent cannot starve the others.
 - **Content duplicates** are merged at the link stage, not at intake. Two memories are duplicates
   when their normalized gists are equal (NFKC, Unicode case folding, whitespace runs folded to one
   space, trimmed), with the same kind, the same trust, the same triple after entity resolution (or
-  neither has one) and no detail or the same detail hash; anything else is kept apart (recall's
-  collapse still hides the lower-scoring of two near twins). The newer memory is retired as `merged`
+  neither has one) and no detail or the same detail hash; and the existing memory is linked
+  (stage ≥ `linked`), live (`staged`, `active`, `probation` or `suspect`), valid now and has the
+  same `valid_to`, so a restated value never disappears into a superseded or expired twin (the
+  oldest such twin is kept). Anything else is kept apart (recall's collapse still hides the
+  lower-scoring of two near twins). The newer memory is retired as `merged`
   with a `SAME_EVENT` link to the existing one, which gains `support_count + 1`, a use event and a
   repetition signal. `get` on the merged ref shows the surviving memory.
 - Worker submissions are lease-guarded: at most one application per job.
@@ -272,7 +276,9 @@ All background work of an agent is in its store's `pipeline_jobs` table
   a random 128-bit lease token; in-process workers lease for 60 s and renew every 20 s; external
   workers lease for 5 minutes (default) and renew every lease/3.
 - Finish checks the lease token inside the applying transaction; a late or duplicate finish answers
-  `conflict` and applies nothing: at-most-once application, at-least-once attempts.
+  `conflict` and applies nothing: at-most-once application, at-least-once attempts. A job that fails
+  while a ready job for the same `(kind, target)` was enqueued behind it is dropped rather than
+  rescheduled (`jobs_once` allows one ready job per pair, and the newer one covers the target).
 - Done jobs are deleted (their effect is in `memory_events`); dead jobs stay until requeued or
   purged after 30 days.
 
@@ -590,7 +596,10 @@ nothing outside the provided refs is superseded; nothing is written outside the 
 ## 11. Entity resolution
 
 1. **Identity**: an author or entity with an external identity resolves through `node_identities`.
-2. **Exact**: name key or alias key; `merged_into` followed.
+2. **Exact**: name key or alias key; `merged_into` followed. When several nodes match (two people
+   with one name, told apart by `disambig`), the link stage takes the node whose own name has the
+   key over one that matches by alias, then the node without a disambiguation, then the oldest; a
+   person it should not be is told apart by identity (`entity link`) or an `n-` ref.
 3. **Fuzzy** (P2): candidates from the trigram index (`node_names`, top 50), accepted when the
    Jaccard similarity of 3-character shingle sets is ≥ 0.82 and the kinds agree (or one is
    `concept`); keys shorter than 6 characters match exactly only. Bounded: one indexed query.
