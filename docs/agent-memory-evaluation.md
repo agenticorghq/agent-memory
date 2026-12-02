@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 12, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -109,6 +109,11 @@ tested here (prompt management is a non-goal).
 ### 4.1 Suite subsets by phase
 
 Each phase exit gates the subset its features support ([implementation plan §4](agent-memory-implementation-plan.md#4-phases)).
+In the eval-first order (owner decision, round 12) the P1a column is gated in two steps. The **E1
+exit** gates the P1a subsets of S1, S2, S3, S4, S5 and S11, run in process by the bench on the memory
+and SQLite backends, except S3's binary-code gate at 100k, which needs the bench corpus. The **P1a
+exit** gates that gate, S7, S10 and every P1a subset again through the server. From E0 the bench
+runs all the P1a traces, and E0's exit requires the steps its operations cover to pass.
 
 | Suite | P1a | P1b | P2 | P3b |
 | --- | --- | --- | --- | --- |
@@ -170,7 +175,7 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 - **Forgetting**: `forget --person` on a 100k-memory store with a person mentioned in 2,000 memories
   and 500 episode messages: job duration, lane impact on foreground acknowledgements.
 - **Pipeline**: time to each stage at nominal and 5× load; worker queue drain with recorded outputs.
-- **Lexical at 10k** (P1a): H16 p95 per query class with the frequent-term floor of 500 rows
+- **Lexical at 10k** (E1, again at P1a): H16 p95 per query class with the frequent-term floor of 500 rows
   (≤ 3 ms), the case the floor was sized for ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 - **Vector and lexical at 1M** (P2): resident code-index build time on open, its memory per store,
   H17 and H32 p95 with the PK rerank of 32k candidates, with the hardware popcount; H16 p95 per
@@ -266,7 +271,9 @@ officially). `recall_all@k`:
 - **Data facts**: 211 of the 500 S histories are not in date order in the file, contrary to the
   dataset's description; the adapter sorts by parsed date. The ShareGPT and UltraChat filler
   sessions' own terms must be verified before any number is published.
-- **QA accuracy is pending** (the owner asked to spend LLM tokens only once the pipeline is stable). The recommendation, not yet decided: run it on the real engine through the
+- **Retrieval through the engine** is phase E2's first deliverable (implementation plan §4): the same
+  rows from the engine, each difference from this table explained.
+- **QA accuracy is pending** (the owner asked to spend LLM tokens only once the pipeline is stable): it is E2's gated part. The recommendation, not yet decided: run it on the real engine through the
   official runner with an API key (a pinned reader and the dataset's judge, [longmemeval.md §3.2](../crates/agent-memory-testkit/fixtures/external/longmemeval.md)),
   not through sub-agents, whose harness differs from the official protocol.
 

@@ -15,7 +15,8 @@ for the browser UI, scripts and other languages. Each agent is named by a commit
 file in its repository; an agent sees only its own memory and the admin manages everything. Hosts
 such as Agentic Org are admin clients of its protobuf contract; it depends on no host.
 
-Status: design. Start with [docs/README.md](docs/README.md) and the
+Status: design complete; the build has started in the eval-first order (the engine and its
+evaluation harness first, then the server, CLI and access layers). Start with [docs/README.md](docs/README.md) and the
 [current decisions](docs/REVIEW.md#current-decisions); the build phases are in the
 [implementation plan](docs/agent-memory-implementation-plan.md).
 

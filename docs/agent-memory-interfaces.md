@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 11, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 12, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -93,7 +93,7 @@ writes:
 A descriptor snapshot is committed per release. A test fails, within a protocol major, on: a removed
 or renumbered field, a changed field type, a renamed field (JSON names are part of the contract), a
 removed enum value or method, a changed default, or a reused `reserved` number. Additions (fields,
-enum values, methods) are allowed. Before P0 starts, the IDL of §14 must compile, the catalogue of
+enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of §14 must compile, the catalogue of
 §7 must equal the methods of `service.proto`, and every example in this document must decode
 (I-14).
 
@@ -261,7 +261,10 @@ metadata field starts with `meta.` (`meta.act_as`).
 
 ## 7. Operation catalogue
 
-`P` is the delivery phase ([implementation plan §4](agent-memory-implementation-plan.md#4-phases)).
+`P` is the delivery phase: the phase whose exit makes the operation available to agents through the
+server and the CLI ([implementation plan §4](agent-memory-implementation-plan.md#4-phases)). In the
+eval-first order (round 12) the engine implements the P0 and P1a operations earlier, in phases E0
+and E1, where the bench drives them in process.
 `Role`: `agent` = an agent on its own store, or an admin on any agent; `admin` = admin only; `none`
 = before authentication. "Side effects" means fire-and-forget bookkeeping writes after a read
 (exposures, use events, `recalled` events, anchor staleness), queued outside the read's latency and
