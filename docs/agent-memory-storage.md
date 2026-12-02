@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -1156,7 +1156,7 @@ CREATE TABLE enrollments (
   code_hash   TEXT NOT NULL UNIQUE,                      -- blake3 of the user code
   agent_id    TEXT,                                      -- or NULL with create_spec
   create_spec TEXT,                                      -- JSON {handle, display_name} for init
-  public_key  BLOB NOT NULL, protection TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL,
+  public_key  BLOB NOT NULL, protection TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL,   -- protection: as devices, or fido2 for an admin key
   source      TEXT NOT NULL,                             -- peer address or 'unix'
   nonce       BLOB NOT NULL,
   state       TEXT NOT NULL CHECK (state IN ('pending','approved','denied','expired')),
@@ -1164,9 +1164,11 @@ CREATE TABLE enrollments (
 ) STRICT;
 CREATE TABLE admin_credentials (
   id          TEXT PRIMARY KEY,                          -- adm_<ulid>
-  kind        TEXT NOT NULL CHECK (kind IN ('presence','polkit','service','unprotected')),
+  kind        TEXT NOT NULL CHECK (kind IN ('fido2','polkit','service','unprotected')),
   name        TEXT NOT NULL,
   public_key  BLOB,                                      -- NULL for polkit (no key)
+  fido2_credential BLOB,                                 -- fido2: the authenticator's credential id
+  sign_count  INTEGER,                                   -- fido2: last signature counter seen; must increase
   created_at  INTEGER NOT NULL, revoked_at INTEGER
 ) STRICT;
 CREATE TABLE access_tokens (
@@ -1200,7 +1202,7 @@ CREATE TABLE auth_log (                                  -- kept one year; never
   seq INTEGER PRIMARY KEY, at INTEGER NOT NULL,
   event TEXT NOT NULL,                                   -- enroll_requested | enroll_approved | enroll_auto | enroll_denied | enroll_expired |
                                                          -- token_issued | token_renewed | token_revoked | device_revoked | proof_failed | admin_op
-  credential_id TEXT, agent_id TEXT, presence TEXT,      -- presence: touch_id | password | polkit | service | none
+  credential_id TEXT, agent_id TEXT, presence TEXT,      -- presence: polkit-password | fido2 | service | unprotected | touch-id (signed builds)
   source TEXT, detail TEXT NOT NULL DEFAULT '{}'
 ) STRICT;
 
