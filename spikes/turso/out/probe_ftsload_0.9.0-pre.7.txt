@@ -1,0 +1,8 @@
+# probe ftsload — turso 0.9.0-pre.7 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## ftsload (insert cost with an FTS index)
+
+- turso, no FTS index, 1 row per INSERT: 5000 rows in one transaction: 0.03 s (159452 rows/s), 255 pages
+- turso, FTS index, 1 row per INSERT: 5000 rows in one transaction: 8.62 s (580 rows/s), 581 pages
+- turso, FTS index, 500 rows per INSERT statement: 5000 rows in one transaction: 0.14 s (34727 rows/s), 536 pages
+- sqlite FTS5 contentless + trigger, 1 row per INSERT: 5000 rows: 0.19 s (26351 rows/s), 462 pages

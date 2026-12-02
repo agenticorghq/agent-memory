@@ -171,3 +171,14 @@ while len(items) < 100:
 assert len(items) == 100, len(items)
 OUT.write_text(json.dumps(items, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(f"wrote {len(items)} inputs to {OUT}")
+
+# Long inputs (about 1,000 to 2,500 tokens) for the long-context check at 2,048 tokens.
+long_items = [
+    {"id": 0, "cat": "long-en", "text": " ".join([PARA_EN] * 25)},
+    {"id": 1, "cat": "long-mixed", "text": " ".join([PARA_EN, PARA_DE, PARA_ZH, PARA_ES, PARA_CODE] * 6)},
+    {"id": 2, "cat": "long-code", "text": "\n".join([PARA_CODE] * 14)},
+    {"id": 3, "cat": "long-de", "text": " ".join([PARA_DE] * 12)},
+]
+LONG = OUT.with_name("inputs_long.json")
+LONG.write_text(json.dumps(long_items, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+print(f"wrote {len(long_items)} long inputs to {LONG}")

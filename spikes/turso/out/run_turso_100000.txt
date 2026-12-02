@@ -1,0 +1,67 @@
+engine: "turso 0.8.4"
+cpu: "Intel(R) Xeon(R) Processor @ 2.30GHz"
+cores: 4
+[load] 20000 nodes + aliases (+ name index) in 1.5 s
+[load] 100000 memories, 31 s elapsed (memories+lexical 15 s, vectors+mentions 7 s)
+[load] 100000 memories in 30.7 s (3261 memories/s incl. FTS, 3 vector rows, mentions; memories 100 rows per INSERT); memory rows+lexical 14.6 s, vectors+mentions 7.0 s
+[load] 200000 edges in 5.0 s (39827/s)
+load: {"checkpoint_truncate_ms":10.616707,"counts(memories,mentions,edges,nodes,aliases,vectors)":[100000,198995,200000,20000,30042,100000],"db_bytes":551632896,"edges":200000,"edges_s":5.021752659,"memories":100000,"memories_per_s":3260.5637731376046,"memories_s":30.669542741,"memory_rows_lexical_s":14.619956776,"nodes":20000,"nodes_s":1.52107511,"page_size":4096,"total_s":37.269087288,"vectors_mentions_s":6.99525136,"wal_bytes_after":0,"wal_bytes_before_checkpoint":15437672}
+[query] fts_design shape on turso, one run, rare: 2602.5 ms
+[query] fts_design shape on turso, one run, frequent: 25073.3 ms
+[load] 1-min load 2.53 >= 1.5; waiting before fts_single
+[load] 1-min load 2.22 >= 1.5; waiting before fts_single
+[load] 1-min load 2.10 >= 1.5; waiting before fts_single
+[load] 1-min load 1.93 >= 1.5; waiting before fts_single
+[load] 1-min load 1.79 >= 1.5; waiting before fts_single
+[load] 1-min load 1.67 >= 1.5; waiting before fts_single
+[load] 1-min load 1.57 >= 1.5; waiting before fts_single
+[load] 1-min load 1.55 >= 1.5; waiting before fts_single
+[query] fts_single frequent: p50 10.806 ms, p95 14.154 ms, p99 16.933 ms (n=300) (hits 50) | rare: p50 0.154 ms, p95 0.213 ms, p99 0.231 ms (n=300)
+[query] fts_two_step frequent: p50 0.828 ms, p95 0.949 ms, p99 1.085 ms (n=300) (hits 50) | rare: p50 0.157 ms, p95 0.226 ms, p99 0.263 ms (n=300)
+[query] vector exact top-50 (hot index: table scan, vector_distance_cos): p50 90.558 ms, p95 114.056 ms, p99 127.866 ms (n=100)
+[load] 1-min load 1.77 >= 1.5; waiting before vec_scan_canonical
+[load] 1-min load 1.81 >= 1.5; waiting before vec_scan_canonical
+[load] 1-min load 1.68 >= 1.5; waiting before vec_scan_canonical
+[load] 1-min load 1.73 >= 1.5; waiting before vec_scan_canonical
+[load] 1-min load 1.62 >= 1.5; waiting before vec_scan_canonical
+[load] 1-min load 1.52 >= 1.5; waiting before vec_scan_canonical
+[query] vector exact top-50 by scanning memory_vectors (same SQL shape both engines): p50 101.634 ms, p95 121.039 ms, p99 131.589 ms (n=50)
+[query] binary scan top-400 + f32 rerank top-50: p50 27.163 ms, p95 39.387 ms, p99 42.663 ms (n=100) (recall@50 vs exact 1.000)
+[query] core-resident binary codes (popcount scan in Rust) top-400 + SQL rerank top-50: p50 2.575 ms, p95 3.663 ms, p99 3.855 ms (n=100) (scan alone p50 1.067 ms, p95 1.438 ms, p99 1.692 ms (n=100); loading 100000 codes 98 ms, 4.8 MB; recall@50 1.000)
+[query] rerank 400 rows by PK: p50 0.958 ms, p95 1.045 ms, p99 1.045 ms (n=10) | by (space_id = 1 AND memory_rid IN list): p50 279.900 ms, p95 280.338 ms, p99 280.338 ms (n=5)
+[load] 1-min load 1.53 >= 1.5; waiting before entities
+[query] H1 name_key: p50 0.005 ms, p95 0.006 ms, p99 0.010 ms (n=2000) | H2 alias: p50 0.005 ms, p95 0.006 ms, p99 0.009 ms (n=2000)
+[query] H5 out-edges+predicate: p50 0.008 ms, p95 0.021 ms, p99 0.047 ms (n=2000) | hub nodes: p50 0.019 ms, p95 0.023 ms, p99 0.065 ms (n=500) | H6 in-edges+predicate: p50 0.008 ms, p95 0.021 ms, p99 0.043 ms (n=2000)
+[query] H5 written without the explicit `subject_rid IS NOT NULL`: p50 8.141 ms, p95 8.296 ms, p99 8.437 ms (n=30)
+[query] H7 depth-2 (out+in, ≤64 nodes, IN lists): p50 1.233 ms, p95 2.141 ms, p99 2.453 ms (n=500) (last visits 4057)
+[query] H8 entity recent mentions: p50 0.031 ms, p95 0.040 ms, p99 0.073 ms (n=2000) | H11 recent memories: p50 0.011 ms, p95 0.011 ms, p99 0.026 ms (n=1000)
+[query] fetch 50 memories by rid: p50 0.177 ms, p95 0.244 ms, p99 0.759 ms (n=500)
+query: {"H11_recent":{"max_ms":0.035413999999999994,"mean_ms":0.010901537000000008,"n":1000,"p50_ms":0.010546000000000002,"p95_ms":0.011346,"p99_ms":0.025504},"H1_name_key":{"max_ms":0.049766,"mean_ms":0.004899228500000012,"n":2000,"p50_ms":0.004614,"p95_ms":0.006476,"p99_ms":0.009597},"H2_alias":{"max_ms":0.828187,"mean_ms":0.005417610499999996,"n":2000,"p50_ms":0.004628,"p95_ms":0.005829,"p99_ms":0.008569},"H5_out_pred":{"max_ms":0.079208,"mean_ms":0.011573144999999993,"n":2000,"p50_ms":0.007825,"p95_ms":0.021324000000000003,"p99_ms":0.047479},"H5_out_pred_hubs":{"max_ms":0.07588900000000001,"mean_ms":0.020562977999999982,"n":500,"p50_ms":0.019164999999999998,"p95_ms":0.023131,"p99_ms":0.064602},"H5_without_explicit_not_null":{"max_ms":8.436639,"mean_ms":7.0811481333333335,"n":30,"p50_ms":8.140855,"p95_ms":8.296176,"p99_ms":8.436639},"H6_in_pred":{"max_ms":0.073619,"mean_ms":0.010602485499999996,"n":2000,"p50_ms":0.007546000000000001,"p95_ms":0.020727,"p99_ms":0.04341},"H7_depth2":{"max_ms":4.972541,"mean_ms":1.3699601300000004,"n":500,"p50_ms":1.233182,"p95_ms":2.140652,"p99_ms":2.452673},"H8_mentions_recent":{"max_ms":0.11101599999999999,"mean_ms":0.030239864999999998,"n":2000,"p50_ms":0.030903,"p95_ms":0.040332,"p99_ms":0.073046},"fetch50_by_rid":{"max_ms":0.821295,"mean_ms":0.19833867200000013,"n":500,"p50_ms":0.177135,"p95_ms":0.24411800000000003,"p99_ms":0.759289},"fts_design_one_shot_frequent_ms":25073.255806999998,"fts_design_one_shot_rare_ms":2602.534573,"fts_match_counts_frequent(engine vs generator df)":["bifo: 9947 vs 9947","bifa: 10300 vs 10300","biga: 9565 vs 9565"],"fts_match_counts_rare(engine vs generator df)":["bufavo: 10 vs 10","gafafo: 10 vs 10","pofala: 10 vs 10"],"fts_single_frequent":{"max_ms":20.172866000000003,"mean_ms":11.12455478666667,"n":300,"p50_ms":10.805883,"p95_ms":14.154321,"p99_ms":16.93289},"fts_single_rare":{"max_ms":0.277131,"mean_ms":0.16681642666666666,"n":300,"p50_ms":0.154423,"p95_ms":0.212537,"p99_ms":0.230547},"fts_two_step_frequent":{"max_ms":1.1965249999999998,"mean_ms":0.8367075300000004,"n":300,"p50_ms":0.827701,"p95_ms":0.9488679999999999,"p99_ms":1.0847630000000001},"fts_two_step_rare":{"max_ms":0.313946,"mean_ms":0.17187927000000003,"n":300,"p50_ms":0.15697899999999998,"p95_ms":0.22608099999999998,"p99_ms":0.262691},"rerank400_composite_in":{"max_ms":280.33773699999995,"mean_ms":279.9301896,"n":5,"p50_ms":279.900171,"p95_ms":280.33773699999995,"p99_ms":280.33773699999995},"rerank400_pk":{"max_ms":1.044887,"mean_ms":0.9641190000000001,"n":10,"p50_ms":0.958313,"p95_ms":1.044887,"p99_ms":1.044887},"rss_kib_after_fts":127940,"rss_kib_after_vectors":205412,"rss_kib_end":226860,"rss_kib_start":136072,"vec_bits400_rerank50":{"max_ms":43.045445,"mean_ms":28.468292849999997,"n":100,"p50_ms":27.163296,"p95_ms":39.387432999999994,"p99_ms":42.662595},"vec_bits_recall_at_50":1.0,"vec_core_bits400_rerank50":{"max_ms":4.1803099999999995,"mean_ms":2.6946422200000004,"n":100,"p50_ms":2.5747370000000003,"p95_ms":3.6634499999999997,"p99_ms":3.8552809999999997},"vec_core_bits_load_ms":98.18146,"vec_core_bits_recall_at_50":1.0,"vec_core_bits_scan_only":{"max_ms":1.7633219999999998,"mean_ms":1.0989464699999998,"n":100,"p50_ms":1.066527,"p95_ms":1.43826,"p99_ms":1.691995},"vec_exact_top50":{"max_ms":137.98942399999999,"mean_ms":93.51605549000003,"n":100,"p50_ms":90.558187,"p95_ms":114.05566800000001,"p99_ms":127.865827},"vec_scan_canonical_top50":{"max_ms":131.589487,"mean_ms":103.50978973999997,"n":50,"p50_ms":101.63445599999999,"p95_ms":121.03900300000001,"p99_ms":131.589487}}
+plans: {"H1":"SEARCH nodes USING COVERING INDEX nodes_key (name_key=? AND disambig=?)","H11":"SCAN memories USING COVERING INDEX mem_recent","H2":"SEARCH node_aliases USING COVERING INDEX sqlite_autoindex_node_aliases_1 (alias_key=?)","H5":"SEARCH edges USING COVERING INDEX edges_out (subject_rid=? AND predicate=?)","H5_implicit_not_null":"SCAN edges","H6":"SEARCH edges USING COVERING INDEX edges_in (object_rid=? AND predicate=?)","H7_hop2_out":"SEARCH edges USING COVERING INDEX edges_out (subject_rid=?)","H8":"SEARCH mentions USING INDEX mentions_recent (node_rid=? AND current=?)","fts_design":"SCAN memories AS m / SCAN f / QUERY INDEX METHOD fts / USE SORTER FOR ORDER BY","fts_single":"QUERY INDEX METHOD fts / USE SORTER FOR ORDER BY","rerank_composite":"SEARCH memory_vectors USING INDEX sqlite_autoindex_memory_vectors_1 (space_id=?) / USE SORTER FOR ORDER BY","rerank_pk":"SEARCH memory_vectors USING INTEGER PRIMARY KEY (rowid=?) / USE SORTER FOR ORDER BY","vec_bits":"SCAN vec_bits / USE SORTER FOR ORDER BY","vec_exact":"SCAN vec_hot / USE SORTER FOR ORDER BY","vec_scan_canonical":"SCAN memory_vectors / USE SORTER FOR ORDER BY"}
+[write] raw 4 KiB write + fsync on this disk: p50 0.222 ms, p95 0.275 ms, p99 0.383 ms (n=200)
+[write] single-row durable ack (memory + lexical + event, 1 txn, FULL): p50 4.361 ms, p95 18.523 ms, p99 31.283 ms (n=300)
+[write] single-row ack with synchronous = NORMAL: p50 4.295 ms, p95 23.172 ms, p99 34.494 ms (n=300)
+[load] 1-min load 1.61 >= 1.5; waiting before group_commit
+[load] 1-min load 1.52 >= 1.5; waiting before group_commit
+[load] 1-min load 1.68 >= 1.5; waiting before group_commit
+[load] 1-min load 1.57 >= 1.5; waiting before group_commit
+[load] 1-min load 1.72 >= 1.5; waiting before group_commit
+[load] 1-min load 1.69 >= 1.5; waiting before group_commit
+[load] 1-min load 1.58 >= 1.5; waiting before group_commit
+[write] group commit, 64 acks/txn with savepoints: 173 acks/s; batch p50 368.971 ms, p95 426.107 ms, p99 472.353 ms (n=50)
+[write] group commit, 64 acks as one multi-row INSERT (no savepoints): 2317 acks/s; batch p50 15.614 ms, p95 41.300 ms, p99 486.160 ms (n=50)
+[load] 1-min load 1.60 >= 1.5; waiting before pipeline_commit
+[load] 1-min load 1.59 >= 1.5; waiting before pipeline_commit
+[load] 1-min load 1.82 >= 1.5; waiting before pipeline_commit
+[load] 1-min load 1.54 >= 1.5; waiting before pipeline_commit
+[write] pipeline group commit (3 vector rows + mentions + UPDATE, 64/txn): 2509 ops/s
+[write] read-after-write: fresh ack found by FTS = 1
+write: {"ack_single_row_full":{"max_ms":63.159913,"mean_ms":6.2355261833333335,"n":300,"p50_ms":4.3605290000000005,"p95_ms":18.523075000000002,"p99_ms":31.282860000000003},"ack_single_row_normal":{"max_ms":49.479344000000005,"mean_ms":6.5235671733333325,"n":300,"p50_ms":4.294802000000001,"p95_ms":23.171751,"p99_ms":34.494440000000004},"checkpoint_truncate_ms":1.229702,"db_bytes_after_writes":569245696,"group_commit_acks_per_s":173.0936372024157,"group_commit_batch64":{"max_ms":472.35295900000006,"mean_ms":369.74153764000005,"n":50,"p50_ms":368.97107400000004,"p95_ms":426.10723099999996,"p99_ms":472.35295900000006},"group_commit_multirow_acks_per_s":2316.661363515091,"group_commit_multirow_batch64":{"max_ms":486.159573,"mean_ms":27.62118696,"n":50,"p50_ms":15.613859,"p95_ms":41.299549,"p99_ms":486.159573},"pipeline_ops_per_s":2509.309550193607,"raw_fsync_4k":{"max_ms":0.757348,"mean_ms":0.22975256500000005,"n":200,"p50_ms":0.221791,"p95_ms":0.274544,"p99_ms":0.38298000000000004},"read_after_write_fts_hits":1,"small_commits_since_load":790}
+[query_after_small_commits] fts_single frequent: p50 10.586 ms, p95 14.884 ms, p99 16.961 ms (n=300) (hits 50) | rare: p50 0.500 ms, p95 0.584 ms, p99 0.716 ms (n=300)
+[query_after_small_commits] fts_two_step frequent: p50 1.174 ms, p95 1.531 ms, p99 1.570 ms (n=300) (hits 50) | rare: p50 0.469 ms, p95 0.568 ms, p99 0.727 ms (n=300)
+query_after_small_commits: {"fts_match_counts_frequent(engine vs generator df)":["bifo: 10588 vs 9947","bifa: 11037 vs 10300","biga: 10240 vs 9565"],"fts_match_counts_rare(engine vs generator df)":["bufavo: 11 vs 10","gafafo: 12 vs 10","pofala: 16 vs 10"],"fts_single_frequent":{"max_ms":20.622964,"mean_ms":10.960926970000001,"n":300,"p50_ms":10.585623000000002,"p95_ms":14.884497,"p99_ms":16.961458},"fts_single_rare":{"max_ms":1.051833,"mean_ms":0.5036447433333336,"n":300,"p50_ms":0.49995300000000004,"p95_ms":0.584178,"p99_ms":0.7164429999999999},"fts_two_step_frequent":{"max_ms":3.399032,"mean_ms":1.2593490900000008,"n":300,"p50_ms":1.1737430000000002,"p95_ms":1.531254,"p99_ms":1.570335},"fts_two_step_rare":{"max_ms":1.543278,"mean_ms":0.46933054000000046,"n":300,"p50_ms":0.46908,"p95_ms":0.567639,"p99_ms":0.726851},"rss_kib_after_fts":106032}
+[open] open + pragmas + schema check + close: p50 0.944 ms, p95 1.154 ms, p99 1.440 ms (n=100)
+[open] open + pragmas + first FTS query (rare term) + close: p50 22.164 ms, p95 26.434 ms, p99 28.160 ms (n=30)
+[open] open + pragmas + first FTS query (frequent term) + close: p50 35.691 ms, p95 41.593 ms, p99 42.375 ms (n=30)
+[open] RSS: +2048 KiB after open, +2844 KiB after one frequent-term FTS query (cache_size 2 MiB)
+open: {"open_first_fts_close":{"max_ms":28.160132,"mean_ms":22.394048666666663,"n":30,"p50_ms":22.164469,"p95_ms":26.434361,"p99_ms":28.160132},"open_first_fts_frequent_close":{"max_ms":42.37527600000001,"mean_ms":35.84100653333333,"n":30,"p50_ms":35.690765,"p95_ms":41.59286,"p99_ms":42.37527600000001},"open_pragmas_query_close":{"max_ms":1.520724,"mean_ms":0.9742435099999996,"n":100,"p50_ms":0.943643,"p95_ms":1.153711,"p99_ms":1.439759},"rss_kib_delta_after_fts":2844,"rss_kib_delta_open":2048}

@@ -1,0 +1,12 @@
+# probe mvcc — turso 0.9.0-pre.7 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## mvcc (experimental)
+
+- PRAGMA journal_mode = mvcc: mvcc
+- create table: Ok(())
+- FTS index under MVCC: Ok(())
+- BEGIN CONCURRENT, 1 writer thread(s), 10 rows/txn: 41345 rows/s, 0 retries; count = 2000
+- BEGIN CONCURRENT, 4 writer thread(s), 10 rows/txn: 93935 rows/s, 0 retries; count = 8000
+- same-row conflict: a.commit=Ok(()) b.update=Err("Write-write conflict") b.commit=Err("update refused")
+- sqlite3 CLI on the MVCC file after close: Error: in prepare, file is not a database (26)
+- files: ["mvcc.db", "mvcc.db-wal", "mvcc.db-log"]

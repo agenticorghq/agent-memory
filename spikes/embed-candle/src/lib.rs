@@ -1,5 +1,6 @@
 pub mod backends;
 pub mod granite;
+pub mod stfile;
 
 use std::path::Path;
 
@@ -40,6 +41,17 @@ pub mod sys {
     /// Peak resident set size so far, MB.
     pub fn hwm_mb() -> f64 {
         status_kb("VmHWM:") as f64 / 1024.0
+    }
+    /// glibc heap bytes in use (malloc'd, including mmap'd chunks), MB.
+    pub fn heap_in_use_mb() -> f64 {
+        // SAFETY: mallinfo2 only reads allocator statistics.
+        let mi = unsafe { libc::mallinfo2() };
+        (mi.uordblks + mi.hblkhd) as f64 / 1048576.0
+    }
+    /// Returns free heap pages to the OS (what a server can do once after loading).
+    pub fn malloc_trim() {
+        // SAFETY: malloc_trim has no preconditions.
+        unsafe { libc::malloc_trim(0) };
     }
     pub fn loadavg1() -> f64 {
         std::fs::read_to_string("/proc/loadavg")

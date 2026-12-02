@@ -2,11 +2,14 @@
 
 use std::path::Path;
 
-use anyhow::{Result, anyhow, bail};
+#[cfg(feature = "ort")]
+use anyhow::anyhow;
+use anyhow::{Result, bail};
 use candle_core::{DType, Device, IndexOp, Tensor};
 use candle_nn::VarBuilder;
 
-use crate::granite::{Config, Granite, pack};
+use crate::granite::{Config, Granite, LoadOpts, TOK_EMB, pack};
+use crate::stfile::StFile;
 
 pub trait Embedder {
     /// `batch`: token id sequences with CLS/SEP, already truncated.
@@ -38,19 +41,45 @@ pub struct CandlePort {
 }
 
 impl CandlePort {
-    /// `mmap`: map the safetensors file (needs `unsafe`); otherwise read it into memory (safe) and
-    /// drop the buffer once the tensors are built. `emb_dtype`: dtype the token table is kept in.
-    pub fn load(dir: &Path, dtype: DType, emb_dtype: DType, mmap: bool, max_len: usize) -> Result<Self> {
+    /// `load`: "mmap" maps the safetensors file (needs `unsafe`); "read" reads it into memory and
+    /// drops the buffer once the tensors are built (safe); "pread" reads the encoder tensors with
+    /// pread and leaves the token table on disk, reading rows on demand (safe, table not resident).
+    /// `quant`: "none", "q8_0" or "q4_0" quantization of the linear layers (candle QMatMul, which
+    /// also quantizes activations per 32-value block); a "-w" suffix keeps weight rounding only.
+    pub fn load(dir: &Path, dtype: DType, emb_dtype: DType, load: &str, quant: &str, max_len: usize) -> Result<Self> {
+        use candle_core::quantized::GgmlDType;
+        use std::sync::Arc;
         let cfg: Config = serde_json::from_slice(&std::fs::read(dir.join("config.json"))?)?;
         let st = dir.join("model.safetensors");
-        let model = if mmap {
-            // SAFETY: the mapped file must not change while mapped. In the server it is a
-            // hash-verified, read-only copy in the model cache; here it is a local spike file.
-            let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[st], dtype, &Device::Cpu)? };
-            Granite::load(vb, &cfg, emb_dtype, max_len)?
-        } else {
-            let vb = VarBuilder::from_buffered_safetensors(std::fs::read(st)?, dtype, &Device::Cpu)?;
-            Granite::load(vb, &cfg, emb_dtype, max_len)?
+        let weights_only = quant.ends_with("-w");
+        let quant = match quant.trim_end_matches("-w") {
+            "none" => None,
+            "q8_0" => Some(GgmlDType::Q8_0),
+            "q4_0" => Some(GgmlDType::Q4_0),
+            q => bail!("unknown quantization {q}"),
+        };
+        let mut o = LoadOpts { emb_dtype, quant, weights_only, max_len, tok_file: None };
+        let model = match load {
+            "mmap" => {
+                // SAFETY: the mapped file must not change while mapped. In the server it is a
+                // hash-verified, read-only copy in the model cache; here it is a local spike file.
+                let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[st], dtype, &Device::Cpu)? };
+                Granite::load(vb, &cfg, &o)?
+            }
+            "read" => {
+                let vb = VarBuilder::from_buffered_safetensors(std::fs::read(st)?, dtype, &Device::Cpu)?;
+                Granite::load(vb, &cfg, &o)?
+            }
+            "pread" => {
+                let f = Arc::new(StFile::open(&st)?);
+                let mut ts = std::collections::HashMap::new();
+                for name in f.names().filter(|n| n.as_str() != TOK_EMB) {
+                    ts.insert(name.clone(), f.tensor(name)?);
+                }
+                o.tok_file = Some(f);
+                Granite::load(VarBuilder::from_tensors(ts, dtype, &Device::Cpu), &cfg, &o)?
+            }
+            l => bail!("unknown load mode {l}"),
         };
         Ok(Self { model, pad: cfg.pad_token_id })
     }
@@ -178,7 +207,8 @@ impl Embedder for Tract {
         let ids = Tensor::from_shape(&[b, s], &ids)?;
         let mask = Tensor::from_shape(&[b, s], &mask)?;
         let out = self.plan.run(tvec![ids.into_tvalue(), mask.into_tvalue()])?;
-        let h = out[0].as_slice::<f32>()?;
+        let h = out[0].to_plain_array_view::<f32>()?;
+        let h = h.as_slice().ok_or_else(|| anyhow::anyhow!("non-contiguous output"))?;
         Ok(cls_rows(h, b, s, out[0].shape()[2]))
     }
 }

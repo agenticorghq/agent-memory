@@ -480,10 +480,12 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "candle-transformers",
+ "libc",
  "ort",
  "serde",
  "serde_json",
  "tokenizers",
+ "tract-linalg",
  "tract-onnx",
 ]
 
@@ -2100,6 +2102,7 @@ dependencies = [
  "minijinja",
  "num-traits",
  "pastey",
+ "rayon",
  "tract-data",
  "walkdir",
 ]

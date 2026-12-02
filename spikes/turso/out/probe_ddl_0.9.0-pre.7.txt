@@ -1,0 +1,60 @@
+# probe ddl — turso 0.9.0-pre.7 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## ddl
+
+
+### baseline SQLite: store_v1.sql: 76/76 statements OK
+
+
+### baseline SQLite: registry_v1.sql: 6/6 statements OK
+
+
+### turso 0.9.0-pre.7 default flags: store_v1.sql: 57/76 statements OK
+
+- FAIL `CREATE TABLE node_aliases (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX node_aliases_node ON node_aliases(node_rid);` → no such table: main.node_aliases
+- FAIL `CREATE TABLE node_identities (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX node_identities_node ON node_identities(node_rid);` → no such table: main.node_identities
+- FAIL `CREATE VIRTUAL TABLE node_names USING fts5(names, content = '', contentless_delete = 1,` → no such module: fts5
+- FAIL `CREATE TABLE predicates (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE source_chunks (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_d…` → no such module: fts5
+- FAIL `CREATE VIRTUAL TABLE detail_fts USING fts5(detail, content = '', contentless_delete = 1,` → no such module: fts5
+- FAIL `CREATE TABLE mentions (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);` → no such table: main.mentions
+- FAIL `CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);` → no such table: main.mentions
+- FAIL `CREATE INDEX mentions_memory  ON mentions(memory_rid);` → no such table: main.mentions
+- FAIL `CREATE TABLE links (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE INDEX links_in ON links(to_rid, type);` → no such table: main.links
+- FAIL `CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,` → no such module: fts5
+- FAIL `CREATE TABLE self_report_stats (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE notes (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE exposures (` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+
+### turso 0.9.0-pre.7 default flags: registry_v1.sql: 3/6 statements OK
+
+- FAIL `CREATE TABLE identity_index (namespace TEXT NOT NULL, external_id TEXT NOT NULL,` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE source_index (uri_hash TEXT NOT NULL,` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+- FAIL `CREATE TABLE rule_index (rule_key TEXT NOT NULL,` → WITHOUT ROWID tables are an experimental feature. Enable with --experimental-without-rowid flag
+
+### turso 0.9.0-pre.7 + experimental generated_columns, without_rowid, index_method: store_v1.sql: 66/76 statements OK
+
+- FAIL `CREATE INDEX node_aliases_node ON node_aliases(node_rid);` → CREATE INDEX on WITHOUT ROWID tables is not supported
+- FAIL `CREATE INDEX node_identities_node ON node_identities(node_rid);` → CREATE INDEX on WITHOUT ROWID tables is not supported
+- FAIL `CREATE VIRTUAL TABLE node_names USING fts5(names, content = '', contentless_delete = 1,` → no such module: fts5
+- FAIL `CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_d…` → no such module: fts5
+- FAIL `CREATE VIRTUAL TABLE detail_fts USING fts5(detail, content = '', contentless_delete = 1,` → no such module: fts5
+- FAIL `CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);` → CREATE INDEX on WITHOUT ROWID tables is not supported
+- FAIL `CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);` → CREATE INDEX on WITHOUT ROWID tables is not supported
+- FAIL `CREATE INDEX mentions_memory  ON mentions(memory_rid);` → CREATE INDEX on WITHOUT ROWID tables is not supported
+- FAIL `CREATE INDEX links_in ON links(to_rid, type);` → CREATE INDEX on WITHOUT ROWID tables is not supported
+- FAIL `CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,` → no such module: fts5
+
+### turso 0.9.0-pre.7 + experimental generated_columns, without_rowid, index_method: registry_v1.sql: 6/6 statements OK
+
+
+### turso 0.9.0-pre.7 adapted bench schema: bench_turso.sql: 42/42 statements OK
+
+
+### baseline SQLite bench schema: bench_sqlite.sql: 45/45 statements OK
+

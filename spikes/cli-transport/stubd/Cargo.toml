@@ -1,6 +1,20 @@
 [package]
 name = "stubd"
+description = "Spike S-1 stub agent-memoryd: canned Remember and Recall over UDS, TCP, TLS (AMP frame) and gRPC/TLS"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
 [dependencies]
+amc = { path = "../amc", features = ["rustls"] }
+amc-grpc = { path = "../amc-grpc", features = ["server"] }
+prost.workspace = true
+rustls = { workspace = true, features = ["ring"] }
+rcgen.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }
+tonic = { workspace = true, features = ["transport", "router", "codegen", "tls-ring"] }
+libc.workspace = true
+
+[[bin]]
+name = "am-stubd"
+path = "src/main.rs"

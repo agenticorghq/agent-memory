@@ -1,0 +1,50 @@
+# probe fts — turso 0.8.4 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## fts (Turso tantivy FTS)
+
+- CREATE INDEX ... USING fts (text, search_extra): 
+- partial FTS index (WHERE status <> 5): ERROR Parse error: custom index module do not support partial indices
+- second FTS index on same table, other tokenizer: 
+- schema rows: table|__turso_internal_fts_dir_m_fts|__turso_internal_fts_dir_m_fts;index|__turso_internal_fts_dir_m_fts_key|__turso_internal_fts_dir_m_fts;table|__turso_internal_fts_dir_m_fts_ng|__turso_internal_fts_dir_m_fts_ng;index|__turso_internal_fts_dir_m_fts_ng_key|__turso_internal_fts_dir_m_fts_ng;table|m|m;index|m_fts|m;index|m_fts_ng|m
+- read-after-write (autocommit insert, then match 'billing'): 1
+- inside open transaction, match 'zebra' (own write): 2
+- after COMMIT, match 'zebra': 2
+- after UPDATE text→giraffe: match 'zebra': 
+- after UPDATE: match 'giraffe': 2
+- after DELETE: match 'giraffe': 
+- after ROLLBACK of insert: match 'ghost': 
+- stemming: match 'run': 
+- stemming: match 'running': 4
+- diacritics: match 'cafe': 
+- prefix: match 'runn*': 
+- phrase: match '"deploy pipeline"': 1
+- boolean: 'billing AND NOT café': 
+- column filter: 'search_extra:billing': 1
+- MATCH operator form: 1
+- bm25 score + ORDER BY + LIMIT: 4|0;1|0
+- default operator: 'billing nosuchword': 1
+- explicit OR: 'billing OR nosuchword': 1
+- NOT form 1: 'billing -running': 1
+- NOT form 2: '+billing -running': 1
+- NOT form 3: 'billing AND NOT running' (documented): 
+- score, unrounded, WHERE fts_match + ORDER BY score: 1|1.600055456161499;4|1.0594961643218994
+- score, pattern without WHERE: 1|1.600055456161499;4|1.0594961643218994
+- score in a subquery then joined (design H16 shape): 1|1.600055456161499;4|1.0594961643218994
+- unbalanced quote in query: ERROR Internal error: FTS parse error: SyntaxError("missing delimiter \\\" at position 8")
+- query with ':' and '-' (identifier-like): 
+- fts_highlight: The deploy pipeline failed on [billing] tests
+- EXPLAIN QUERY PLAN of filtered FTS query: 1|0|0|QUERY INDEX METHOD fts;20|0|0|USE SORTER FOR ORDER BY
+- FTS on a WITHOUT ROWID-free contentless variant: CREATE VIRTUAL TABLE ... USING fts5: ERROR Parse error: no such module: fts5
+
+### segment growth under single-row commits
+
+- backing tables: __turso_internal_fts_dir_m_fts
+- 10k rows in one transaction: db size 946 pages, query p50 0.081 ms, p95 0.236 ms, p99 4.154 ms (n=50)
+- after 500 single-row commits: db size 993 pages, query p50 0.077 ms, p95 0.130 ms, p99 0.719 ms (n=50)
+- after 1000 single-row commits: db size 1042 pages, query p50 0.067 ms, p95 0.106 ms, p99 0.507 ms (n=50)
+- after 1500 single-row commits: db size 1086 pages, query p50 0.085 ms, p95 0.131 ms, p99 0.558 ms (n=50)
+- after 2000 single-row commits: db size 1135 pages, query p50 0.092 ms, p95 0.180 ms, p99 8.352 ms (n=50)
+- OPTIMIZE INDEX m_fts: Ok(()) in 121.9 ms; db size 1135 pages, query p50 0.261 ms, p95 0.419 ms, p99 4.310 ms (n=50)
+- reopen 2.71 ms; first FTS query after reopen 3.11 ms (count 6910)
+- second FTS query 0.50 ms
+- integrity_check: ok

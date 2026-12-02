@@ -1,0 +1,6 @@
+load uds recall	procs=16	calls=4000	fail=0	load_before=0.07	calls_per_s=3031	server_cpu_us_per_call=68	tls_conn_cpu_us=-	tls_handshake_cpu_us=-	plain_conn_cpu_us=20	resumed=0.00	early=0.00
+load tcp recall	procs=16	calls=4000	fail=0	load_before=0.07	calls_per_s=2367	server_cpu_us_per_call=112	tls_conn_cpu_us=-	tls_handshake_cpu_us=-	plain_conn_cpu_us=34	resumed=0.00	early=0.00
+load tls-rustls recall	procs=16	calls=4000	fail=0	load_before=0.07	calls_per_s=1801	server_cpu_us_per_call=340	tls_conn_cpu_us=238	tls_handshake_cpu_us=206	plain_conn_cpu_us=34	resumed=0.00	early=0.00
+load tls-ossl-on recall	procs=16	calls=4000	fail=0	load_before=1.36	calls_per_s=683	server_cpu_us_per_call=360	tls_conn_cpu_us=242	tls_handshake_cpu_us=204	plain_conn_cpu_us=48	resumed=1.00	early=0.00
+load tls-ossl-0rtt recall	procs=16	calls=4000	fail=0	load_before=1.42	calls_per_s=752	server_cpu_us_per_call=360	tls_conn_cpu_us=254	tls_handshake_cpu_us=225	plain_conn_cpu_us=41	resumed=0.77	early=0.70
+load grpc recall	procs=16	calls=4000	fail=0	load_before=1.33	calls_per_s=1667	server_cpu_us_per_call=305	tls_conn_cpu_us=-	tls_handshake_cpu_us=-	plain_conn_cpu_us=61	resumed=0.00	early=0.00

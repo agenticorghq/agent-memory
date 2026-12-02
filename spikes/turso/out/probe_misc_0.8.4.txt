@@ -1,0 +1,15 @@
+# probe misc — turso 0.8.4 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## misc
+
+- VACUUM INTO on a database with an FTS index: Ok(())
+  - copy: rows Ok(500), FTS count for 'bado' Ok(273) (source Ok(273))
+  - copy integrity_check: Ok("ok")
+- WAL bytes after the last handle was dropped: 218392
+- reopen WITHOUT the index_method flag: ok
+  - plain query: Ok(500)
+  - FTS query: Ok(273)
+  - INSERT (index must be maintained): Ok(1)
+- DROP INDEX m_fts: Ok(())
+  - remaining schema: Ok("table|m")
+- sqlite3 CLI after DROP INDEX: ok / 501

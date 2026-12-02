@@ -1,0 +1,58 @@
+{
+  "cores": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "engine": "turso 0.8.4",
+  "fleet": {
+    "fds_per_store": 2.0,
+    "file_bytes": 5992448,
+    "first_queries": {
+      "max_ms": 6.925198999999999,
+      "mean_ms": 3.0481444687499986,
+      "n": 256,
+      "p50_ms": 2.860469,
+      "p95_ms": 4.040043999999999,
+      "p99_ms": 4.253745
+    },
+    "memories_per_store": 1000,
+    "open": {
+      "max_ms": 3.513998,
+      "mean_ms": 1.6977492031250005,
+      "n": 256,
+      "p50_ms": 1.779006,
+      "p95_ms": 3.159355,
+      "p99_ms": 3.326152
+    },
+    "rss_kib_after_close": 292340,
+    "rss_kib_per_store_after_queries": 4930.9375,
+    "rss_kib_per_store_open": 2286.640625,
+    "rss_kib_start": 81660,
+    "stores": 256
+  },
+  "load": {
+    "checkpoint_truncate_ms": 1.271526,
+    "counts(memories,mentions,edges,nodes,aliases,vectors)": [
+      1000,
+      1949,
+      2000,
+      500,
+      735,
+      1000
+    ],
+    "db_bytes": 5992448,
+    "edges": 2000,
+    "edges_s": 0.025847681,
+    "memories": 1000,
+    "memories_per_s": 7171.334049352791,
+    "memories_s": 0.139444069,
+    "memory_rows_lexical_s": 0.070014775,
+    "nodes": 500,
+    "nodes_s": 0.043376824,
+    "page_size": 4096,
+    "total_s": 0.265791172,
+    "vectors_mentions_s": 0.044803703,
+    "wal_bytes_after": 0,
+    "wal_bytes_before_checkpoint": 234872
+  },
+  "load1_before_fleet": 1.39,
+  "load1_before_load": 1.38
+}

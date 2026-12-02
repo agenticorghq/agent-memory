@@ -1,0 +1,10 @@
+# probe ftsmerge — turso 0.8.4 — rusqlite 0.43.0 (SQLite 3.54.1), sqlite-vec 0.1.9
+
+## ftsmerge (single-row INSERT cost vs PRAGMA fts_merge_threshold)
+
+- set threshold 32: Ok(())
+  - threshold 32 (default): 1000 single-row INSERTs in one txn: 291 rows/s; then one FTS count query 0.7 ms; pages 117
+- set threshold 0: Ok(())
+  - threshold 0: 1000 single-row INSERTs in one txn: 311 rows/s; then one FTS count query 30.4 ms; pages 697
+- set threshold 1000: Ok(())
+  - threshold 1000: 1000 single-row INSERTs in one txn: 294 rows/s; then one FTS count query 29.4 ms; pages 694

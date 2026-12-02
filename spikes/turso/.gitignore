@@ -1,6 +1,5 @@
 /target/
 /data/
-/out/
 *.db
 *.db-wal
 *.db-shm

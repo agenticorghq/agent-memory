@@ -11,8 +11,8 @@ publish.workspace = true
 default = ["lexopt"]
 lexopt = ["dep:lexopt"]                     # the default argument parser
 clap = ["dep:clap"]                         # V1-clap: build with --no-default-features --features clap
-rustls = ["dep:rustls", "rustls/ring"]      # V2: rustls + ring
-rustls-awslc = ["dep:rustls", "rustls/aws_lc_rs"]  # V2 with rustls' default provider
+rustls = ["dep:rustls", "rustls?/ring"]     # V2: rustls + ring ("?": do not enable this feature from rustls-awslc)
+rustls-awslc = ["dep:rustls", "rustls?/aws_lc_rs"]  # V2 with rustls' default provider
 openssl = ["dep:openssl", "dep:openssl-sys", "dep:foreign-types"]  # V2-ossl: system OpenSSL (resumption across processes, 0-RTT)
 
 [dependencies]

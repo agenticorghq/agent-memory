@@ -8,13 +8,25 @@ fn main() {
     let req = frame::client_request(cmd.op.method(), cli::request(&cmd), cli::token());
     let conf = Config::load();
     let addr = conf.addr("127.0.0.1:7443");
-    let pin = conf.pin().unwrap_or_else(|| cli::die("agent-memory.json", "cert_sha256 missing or not 64 hex digits"));
+    let pin = conf
+        .pin()
+        .unwrap_or_else(|| cli::die("agent-memory.json", "cert_sha256 missing or not 64 hex digits"));
     let resume = tls_ossl::Resume::from_env();
     let cache = tls_ossl::cache_path(conf.server_name());
-    let ctx = tls_ossl::context(pin, (resume != tls_ossl::Resume::Off).then(|| cache.clone())).unwrap_or_else(|e| cli::die("tls", e));
+    let (ctx, fresh) = tls_ossl::context(pin, resume != tls_ossl::Resume::Off).unwrap_or_else(|e| cli::die("tls", e));
     t.mark("args");
-    let out = tls_ossl::call(&ctx, &addr, conf.server_name(), &req, resume, &cache, cmd.op.idempotent(), &mut t)
-        .unwrap_or_else(|e| cli::die(&addr, e));
+    let out = tls_ossl::call(
+        &ctx,
+        &fresh,
+        &addr,
+        conf.server_name(),
+        &req,
+        resume,
+        &cache,
+        cmd.op.idempotent(),
+        &mut t,
+    )
+    .unwrap_or_else(|e| cli::die(&addr, e));
     let code = cli::finish(&out.result);
     t.mark("print");
     if std::env::var_os("AM_TRACE").is_some() {

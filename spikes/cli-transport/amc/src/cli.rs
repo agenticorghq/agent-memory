@@ -107,8 +107,16 @@ fn parse_args() -> Result<Cmd, String> {
     let a = Args::parse(); // clap prints its own errors and exits 2
     let json = a.json || a.format.as_deref() == Some("json") || json_from_env();
     Ok(match a.cmd {
-        Sub::Remember { text } => Cmd { op: Op::Remember, text, json },
-        Sub::Recall { query } => Cmd { op: Op::Recall, text: query, json },
+        Sub::Remember { text } => Cmd {
+            op: Op::Remember,
+            text,
+            json,
+        },
+        Sub::Recall { query } => Cmd {
+            op: Op::Recall,
+            text: query,
+            json,
+        },
     })
 }
 
@@ -128,16 +136,24 @@ pub fn request(cmd: &Cmd) -> Vec<u8> {
     let meta = Some(pb::RequestMeta {
         render: Some(render as i32),
         agent: agent(),
-        session: std::env::var("AGENT_MEMORY_SESSION").ok().map(|id| pb::Session { id, ..Default::default() }),
+        session: std::env::var("AGENT_MEMORY_SESSION")
+            .ok()
+            .map(|id| pb::Session { id, ..Default::default() }),
         ..Default::default()
     });
     match cmd.op {
         Op::Remember => {
-            let input = pb::RememberInput { text: cmd.text.clone(), ..Default::default() };
+            let input = pb::RememberInput {
+                text: cmd.text.clone(),
+                ..Default::default()
+            };
             pb::RememberRequest { meta, input: Some(input) }.encode_to_vec()
         }
         Op::Recall => {
-            let input = pb::RecallInput { query: Some(cmd.text.clone()), ..Default::default() };
+            let input = pb::RecallInput {
+                query: Some(cmd.text.clone()),
+                ..Default::default()
+            };
             pb::RecallRequest { meta, input: Some(input) }.encode_to_vec()
         }
     }
@@ -183,12 +199,35 @@ impl Trace {
             Some(t0) if on => (unix_ns() - t0) / 1000,
             _ => 0,
         };
-        Trace { on, start, main_us, marks: Vec::with_capacity(8) }
+        Trace {
+            on,
+            start,
+            main_us,
+            marks: Vec::with_capacity(8),
+        }
     }
     pub fn mark(&mut self, phase: &'static str) {
         if self.on {
             self.marks.push((phase, Instant::now()));
         }
+    }
+    /// Record a phase that ended at `at` (measured elsewhere, e.g. inside an async connector).
+    pub fn mark_at(&mut self, phase: &'static str, at: Instant) {
+        if self.on {
+            self.marks.push((phase, at));
+        }
+    }
+    /// (phase, duration since the previous mark), for in-process measurements.
+    pub fn phases(&self) -> Vec<(&'static str, std::time::Duration)> {
+        let mut prev = self.start;
+        self.marks
+            .iter()
+            .map(|(p, t)| {
+                let d = *t - prev;
+                prev = *t;
+                (*p, d)
+            })
+            .collect()
     }
     pub fn done(&self) {
         if !self.on {
@@ -206,5 +245,8 @@ impl Trace {
 }
 
 pub fn unix_ns() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as i64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos() as i64)
+        .unwrap_or(0)
 }

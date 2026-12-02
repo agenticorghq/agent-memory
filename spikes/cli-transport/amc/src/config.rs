@@ -12,7 +12,9 @@ pub struct Config {
 impl Config {
     /// `$AGENT_MEMORY_CONFIG`, else `./agent-memory.json`; missing file = empty config.
     pub fn load() -> Config {
-        let path = std::env::var_os("AGENT_MEMORY_CONFIG").map(PathBuf::from).unwrap_or("agent-memory.json".into());
+        let path = std::env::var_os("AGENT_MEMORY_CONFIG")
+            .map(PathBuf::from)
+            .unwrap_or("agent-memory.json".into());
         Config::parse(&std::fs::read_to_string(path).unwrap_or_default())
     }
 
@@ -76,6 +78,8 @@ pub fn socket_path() -> PathBuf {
     if let Some(p) = std::env::var_os("AGENT_MEMORY_SOCKET") {
         return p.into();
     }
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
     dir.join("agent-memory/agent-memoryd.sock")
 }

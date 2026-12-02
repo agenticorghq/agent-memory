@@ -33,9 +33,25 @@ pub fn take(buf: &[u8]) -> io::Result<Option<(pb::Frame, usize)>> {
 pub fn client_request(method: &str, request: Vec<u8>, session_token: String) -> Vec<u8> {
     let mut buf = Vec::with_capacity(request.len() + 160);
     buf.extend_from_slice(&PREFACE);
-    let input = pb::HelloInput { client: CLIENT.into(), protocol: vec![1] };
-    put(&mut buf, 0, Body::Hello(pb::Hello { input: Some(input), session_token, host_token: String::new() }));
-    let call = pb::Call { method: method.into(), request, json_request: String::new(), deadline_ms: 0 };
+    let input = pb::HelloInput {
+        client: CLIENT.into(),
+        protocol: vec![1],
+    };
+    put(
+        &mut buf,
+        0,
+        Body::Hello(pb::Hello {
+            input: Some(input),
+            session_token,
+            host_token: String::new(),
+        }),
+    );
+    let call = pb::Call {
+        method: method.into(),
+        request,
+        json_request: String::new(),
+        deadline_ms: 0,
+    };
     put(&mut buf, 1, Body::Call(call));
     buf
 }

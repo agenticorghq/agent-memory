@@ -133,7 +133,7 @@ pub struct TursoOpts {
 
 impl TursoOpts {
     pub fn bench() -> Self {
-        TursoOpts { generated_columns: true, ..Default::default() }
+        TursoOpts { generated_columns: true, index_method: true, ..Default::default() }
     }
     pub fn all_experimental() -> Self {
         TursoOpts {
@@ -412,16 +412,19 @@ pub fn loadavg() -> (f64, f64, f64) {
     (it.next().unwrap_or(99.0), it.next().unwrap_or(99.0), it.next().unwrap_or(99.0))
 }
 
-/// Waits until the 1-minute load average is below `max` (checked every 10 s, up to 30 min).
+/// Waits until the 1-minute load average is below `max` (checked every 10 s, up to 4 h).
 pub fn wait_for_quiet(max: f64, what: &str) -> f64 {
     let start = Instant::now();
+    if std::env::var("SPIKE_NO_LOAD_WAIT").is_ok() {
+        return loadavg().0; // smoke tests only; results are not reported
+    }
     loop {
         let (l1, _, _) = loadavg();
         if l1 < max {
             return l1;
         }
-        if start.elapsed() > Duration::from_secs(1800) {
-            eprintln!("[load] still {l1:.2} after 30 min; measuring {what} anyway (flagged)");
+        if start.elapsed() > Duration::from_secs(4 * 3600) {
+            eprintln!("[load] still {l1:.2} after 4 h; measuring {what} anyway (flagged)");
             return l1;
         }
         eprintln!("[load] 1-min load {l1:.2} >= {max}; waiting before {what}");

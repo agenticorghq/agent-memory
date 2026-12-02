@@ -8,7 +8,8 @@
 Writes out/ref_ids.json, out/ref_st_f32.f32, out/ref_ortpy_f32.f32, out/ref_ortpy_q8.f32
 (row-major float32, N x 384).
 
-Run: .venv/bin/python -I py/reference.py models/granite
+Run: .venv/bin/python -I py/reference.py models/granite [inputs.json 512 tag]
+(the optional arguments write out/ref_<tag>_* instead, e.g. for the long-input check)
 """
 import json
 import pathlib
@@ -22,10 +23,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = pathlib.Path(sys.argv[1]).resolve()
 OUT = ROOT / "out"
 OUT.mkdir(exist_ok=True)
-MAX_TOKENS = 512
+INPUTS = ROOT / (sys.argv[2] if len(sys.argv) > 2 else "inputs.json")
+MAX_TOKENS = int(sys.argv[3]) if len(sys.argv) > 3 else 512
+TAG = f"ref_{sys.argv[4]}_" if len(sys.argv) > 4 else "ref_"
 
 torch.set_num_threads(4)
-texts = [x["text"] for x in json.loads((ROOT / "inputs.json").read_text(encoding="utf-8"))]
+texts = [x["text"] for x in json.loads(INPUTS.read_text(encoding="utf-8"))]
 
 st = SentenceTransformer(str(MODEL), device="cpu", model_kwargs={"dtype": torch.float32})
 st.max_seq_length = MAX_TOKENS
@@ -38,7 +41,7 @@ print("rope:", getattr(hf.config, "rope_parameters", None))
 tok = st.tokenizer
 enc = tok(texts, truncation=True, max_length=MAX_TOKENS)
 ids = enc["input_ids"]
-(OUT / "ref_ids.json").write_text(json.dumps(ids))
+(OUT / f"{TAG}ids.json").write_text(json.dumps(ids))
 print("token lengths: min", min(map(len, ids)), "max", max(map(len, ids)))
 
 with torch.inference_mode():
@@ -46,7 +49,7 @@ with torch.inference_mode():
 ref = ref.astype(np.float32)
 print("ref norms (should be 1):", float(np.linalg.norm(ref, axis=1).min()),
       float(np.linalg.norm(ref, axis=1).max()))
-ref.tofile(OUT / "ref_st_f32.f32")
+ref.tofile(OUT / f"{TAG}st_f32.f32")
 
 # Batched reference (padding path) vs unbatched: shows padding does not change results.
 with torch.inference_mode():
@@ -67,6 +70,6 @@ for name, fname in [("f32", "model.onnx"), ("q8", "model_quint8_avx2.onnx")]:
         v = h[0, 0]
         rows.append(v / np.linalg.norm(v))
     e = np.stack(rows).astype(np.float32)
-    e.tofile(OUT / f"ref_ortpy_{name}.f32")
+    e.tofile(OUT / f"{TAG}ortpy_{name}.f32")
     c = (ref * e).sum(1)
     print(f"onnxruntime-py {name} vs st: min {c.min():.6f} mean {c.mean():.6f} argmin {int(c.argmin())}")

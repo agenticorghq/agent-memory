@@ -51,10 +51,20 @@ impl ServerCertVerifier for Pinned {
             Err(Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure))
         }
     }
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer<'_>, _: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer<'_>,
+        _: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
         Err(Error::General("TLS 1.2 is not offered".into()))
     }
-    fn verify_tls13_signature(&self, msg: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
+    fn verify_tls13_signature(
+        &self,
+        msg: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
         rustls::crypto::verify_tls13_signature(msg, cert, dss, &self.algs)
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -113,5 +123,9 @@ pub fn call(cfg: &Arc<ClientConfig>, addr: &str, name: &str, request: &[u8], ear
     let resumed = conn.handshake_kind() == Some(rustls::HandshakeKind::Resumed);
     let result = frame::client_reply(&mut rustls::Stream::new(&mut conn, &mut tcp))?;
     t.mark("rr");
-    Ok(Outcome { result, resumed, early_accepted })
+    Ok(Outcome {
+        result,
+        resumed,
+        early_accepted,
+    })
 }

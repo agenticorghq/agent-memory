@@ -1,6 +1,6 @@
 # agent-memory: memory model
 
-Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 4, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the cognitive model: layers, memory records, appraisal and salience, consolidation,
 forgetting, identity and the human-to-agent translation. Mechanics live in the companion specs:
 the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-write-path), ranking in
@@ -70,10 +70,10 @@ Knowledge reaches an agent the way it reaches a person:
 | --- | --- | --- |
 | Knowledge that is not about the agent: handbooks, specs, standards, repository docs | **Documents**, outside agent-memory. The agent (or the host's worker on its behalf) reads them | The agent's own **projection**: what it took from the document, how it understood it, what it found salient, how it links to its work, plus the source reference and content hashes (§3.3). Two agents reading the same document hold different, independent memories of it |
 | What a person or another agent said to this agent | A conversation, captured by the host or remembered by the agent | The agent's episodic memory of that interaction, with the speaker as an entity (`author`), the speaker's trust and provenance. Not a sharing channel: the speaker's own memory is untouched |
-| A person's rule for this agent | `rule add` for that agent over a principal-trusted channel | A rule (principal trust) in the agent's store |
-| A rule or standard for many agents | A principal applies it (through the host) **to each agent** with one stable rule key and source reference, so it can be updated and retracted everywhere ([interfaces §8.9](agent-memory-interfaces.md#89-rules)); or it is stated in a document the host marks as authoritative, and the rule enters each reading agent's store only if it passes the verbatim-quote check (§3.3) | A rule in each agent's store, with its key and source |
+| A rule for this agent | The admin's `rule add` for that agent (a host records which person asked, as data) | A rule (`admin` trust) in the agent's store |
+| A rule or standard for many agents | The admin applies it (often through a host) **to each agent** with one stable rule key and source reference, so it can be updated and retracted everywhere ([interfaces §8.9](agent-memory-interfaces.md#89-rules)); or it is stated in a document the host marks as authoritative, and the rule enters each reading agent's store only if it passes the verbatim-quote check (§3.3) | A rule in each agent's store, with its key and source |
 
-Principal rules outrank everything in every agent's store, wherever they came from.
+Admin rules outrank everything in every agent's store, wherever they came from.
 
 ## 2. Layers
 
@@ -94,7 +94,7 @@ Principal rules outrank everything in every agent's store, wherever they came fr
  │ encode · appraise · link (entities, graph, related memories) ·         │
  │ extract (transcripts) · project (documents) · dedupe/support ·         │
  │ supersede · gist vs detail · replay salient memories ·                 │
- │ reflect (lessons) · decay sweep · promote                              │
+ │ reflect (lessons) · decay sweep · identity (form, evolve)              │
  └──────┬────────────────┬────────────────┬──────────────────┬───────────┘
         ▼                ▼                ▼                  ▼
    EPISODIC         SEMANTIC          PROCEDURAL          CORE IDENTITY
@@ -110,12 +110,12 @@ Principal rules outrank everything in every agent's store, wherever they came fr
 | Working memory | Prefrontal working memory | Notes (objective, plan), session focus (entities and refs touched in the last turns), the trajectory's staged items | The session | `context`; focus primes recall |
 | Short-term store | Hippocampal recent traces | The `hot` tier: memories not yet consolidated, or created or used within the last 72 h (the one definition, §6.2) | About 3 days after the last use | Full hybrid recall with recency weight |
 | Consolidation | Sleep, replay | Background jobs, prioritized by salience | Continuous; sleep cycles when idle | n/a (state visible in `status` and events) |
-| Episodic | Episodic memory | Events (what happened, outcomes) and episodes (transcripts) | Activation-governed; raw transcripts by retention | Recall EVENTS, `about`, timelines |
+| Episodic | Episodic memory | Events (what happened, outcomes) and episodes (transcripts) | Activation-governed; kept until forgotten | Recall EVENTS, `about`, timelines |
 | Semantic | Semantic memory | Facts, preferences, the entity graph | Bi-temporal; accessibility decays | Recall FACTS, `about`, `relations`, `check` |
 | Procedural | Procedural memory, habits | Lessons (heuristics), utility, epochs | Utility and epochs | Recall LESSONS |
-| Core identity | Self-concept, autobiographical memory | Core memories by facet; the self-model | Slow, governed change | `context` SELF block |
-| Rules | (none: social norms set by others) | Principal constraints in the agent's store (given directly, applied by the host, or adopted from an authoritative document) | Until a principal retracts | Always delivered; `check` |
-| Archive | (none: perfect storage) | Cold memories, archived detail, superseded history | Until `forget` or retention | `get`, `recall --deep`, `as_of` |
+| Core identity | Self-concept, autobiographical memory | Core memories by facet, emerging from the agent's memories; the self-model | Slow change, gated, with lineage | `context` SELF block |
+| Rules | (none: social norms set by others) | The admin's constraints in the agent's store (given directly, applied to many agents by key, or adopted from an authoritative document) | Until the admin retracts | Always delivered; `check` |
+| Archive | (none: perfect storage) | Cold memories, archived detail, superseded history | Until `forget` | `get`, `recall --deep`, `as_of` |
 
 How they play together:
 
@@ -130,8 +130,9 @@ How they play together:
 4. **Consolidation turns traces into organized memory**: entities resolved, claims linked into the
    graph, duplicates merged into support counts, contradictions turned into supersessions or
    proposals, salient memories replayed and generalized into lessons.
-5. **Core identity is fed only by consolidated, evidenced, trusted memories** through a governed
-   promotion (§8), and it feeds back into every session through the `context` block.
+5. **Core identity emerges only from consolidated, evidenced, trusted memories**, through automatic
+   gates and with a recorded lineage (§8), and it feeds back into every session through the
+   `context` block.
 
 ## 3. Memory records
 
@@ -142,8 +143,8 @@ How they play together:
 | Episodic | Something that happened, with time and outcome | `event` | `fact` (kind `experience`) | "2026-11-03: Ana stopped my migration; I had no backup." |
 | Semantic | A claim about the world, project or a person | `fact`, `preference` | `fact` (kind `world`), `preference` (kind `opinion`) | "Billing_Service owns invoice numbering." |
 | Procedural | How to do something; what works | `lesson` | `heuristic` (kind `procedure`) | "Back up the database before running a migration." |
-| Rule | A constraint set by a person | (principals only, `rule add`) | `rule` | "Never deploy on Fridays." |
-| Core | A memory promoted into the self-model | (promotion, §8) | any of the above | "I value correctness over speed where production data is involved." |
+| Rule | A constraint set by the admin | (admin only, `rule add`) | `rule` | "Never deploy on Fridays." |
+| Core | A memory that became part of the self-model | (identity formation, §8) | any of the above | "I value correctness over speed where production data is involved." |
 
 Episodes (transcripts captured by the host) are evidence records, not memories: they are searchable,
 cited as provenance, and distilled into memories by extraction
@@ -163,9 +164,10 @@ kept verbatim (after redaction).
   drift). Better summaries, extracted claims and lessons are new memories linked `DERIVED_FROM` the
   original. Corrections are supersessions or retractions.
 - Salience decides how long the detail stays in the searchable hot set (§4.6); storage is cheap, so
-  "less detail" means archived (excluded from default search), not deleted. Raw transcripts follow
-  the privacy retention policy regardless of salience; before a transcript is purged, salient
-  memories keep a bounded verbatim excerpt (≤ 4 KiB) of their evidence in their own detail.
+  "less detail" means archived (excluded from default search), not deleted. Raw transcripts are
+  kept until forgotten, like every memory; only an admin-configured retention
+  (`episode_retention_days`, off by default) purges them, and then salient memories first keep a
+  bounded verbatim excerpt (≤ 4 KiB) of their evidence in their own detail.
 
 ### 3.3 Document projections
 
@@ -175,10 +177,10 @@ the host's job, or the agent re-reads.
 
 | Element | What is kept |
 | --- | --- |
-| Source | A `document` (or `file`) entity plus a source record: id, URI or location, version label, content hash, the host-asserted authority (`none`, `system`, `principal`), and per-chunk anchors with their hashes. No document text |
+| Source | A `document` (or `file`) entity plus a source record: id, URI or location, version label, content hash, the authority an admin client asserted (`none`, `system`, `admin`), and per-chunk anchors with their hashes. No document text |
 | Whole-document memory | One semantic memory per read: what the document is, what it is for, and the agent's main takeaway for its own work |
 | Chunk-level memories | Facts, procedures, decisions and constraints the agent found salient in specific sections, each anchored to `source + chunk anchor + chunk hash`. Salience decides gist only vs gist plus a verbatim excerpt (≤ 4 KiB) as detail (§4.6); goal relevance makes the projection agent-specific |
-| Trust | A projection is the agent's understanding, so its memories carry `agent` trust, also for authoritative sources. Only a memory that is a verbatim quote of hash-verified text from a source the host asserts `system` or `principal` carries `system` trust, and only a rule that passes the same quote check in a `principal` source carries `principal` trust ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)). Projected memories never satisfy the core-memory evidence gate on their own (§8.2) |
+| Trust | A projection is the agent's understanding, so its memories carry `agent` trust, also for authoritative sources. Only a memory that is a verbatim quote of hash-verified text from a source asserted `system` or `admin` carries `system` trust, and only a rule that passes the same quote check in an `admin` source carries `admin` trust ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)). Projected memories never satisfy the core-memory evidence gate on their own (§8.4) |
 
 Re-reading is incremental: a new version's chunk hashes are compared with the anchors; memories
 anchored to changed or removed chunks are marked **stale** (down-weighted, rendered `(source
@@ -194,7 +196,7 @@ Each memory carries an **appraisal**: a small vector computed from evidence, plu
 
 | Field | Range | Meaning |
 | --- | --- | --- |
-| `salience` S | 0..1 | How much this memory matters: drives detail, decay, priority, retrieval weight, promotion |
+| `salience` S | 0..1 | How much this memory matters: drives detail, decay, priority, retrieval weight, identity formation |
 | `valence` v | -1..1 | Good or bad for the agent's goals (success, praise vs failure, loss, rebuke) |
 | `surprise` s | 0..1 | Prediction error: how far the outcome departed from what memory or the agent expected |
 | `emotion`, `emotion2` | label | Derived name for the appraisal (§4.5); never an input of record |
@@ -203,7 +205,7 @@ Each memory carries an **appraisal**: a small vector computed from evidence, plu
 ### 4.2 Channels and sources
 
 Signals arrive from the host (`capture` outcome and feedback events), from the agent (`remember
---felt/--intensity/--outcome`, `reflect`), from extraction (principal feedback found in a
+--felt/--intensity/--outcome`, `reflect`), from extraction (a person's feedback found in a
 transcript, cited by message) and from the engine itself (computed channels). Everything the
 agent says about its own work (`--felt`, `--intensity`, and `--outcome` on `remember` or
 `reflect`) enters the calibrated `self_report` channel, with its outcome tags kept for labels.
@@ -212,7 +214,7 @@ harness hooks (a test command's exit status) at the reduced `hook` factor below.
 
 | Channel | Weight `w` | Value `x` | Typical sources |
 | --- | --- | --- | --- |
-| `feedback` | 0.9 | Strength of a person's praise, correction or rebuke | Principal messages (host-verified or extracted with principal evidence) |
+| `feedback` | 0.9 | Strength of a person's (or the admin's) praise, correction or rebuke | `person` or `admin` messages (author verified by an admin client, or extracted from such messages) |
 | `outcome` | 0.8 | Intensity of an objective result (table below) | Tests, CI, review verdicts, merges, reverts, incidents, cost reports |
 | `stakes` | 0.6 | Cost of error of what the memory touches | Entities marked high-stakes in the agent's settings (production, security, customer data, money); an applicable rule; host severity |
 | `surprise` | 0.6 | Prediction error | Outcome contradicts a confident memory the agent used; a new claim supersedes or contradicts a trusted current one; an expected test result differs |
@@ -223,8 +225,8 @@ harness hooks (a test command's exit status) at the reduced `hook` factor below.
 | `novelty` | 0.3 | `1 − max cosine similarity` to current memories (lexical overlap without vectors) | Engine at encode |
 | `self_report` | 0.3 | Calibrated agent self-report (§4.3) | `--felt`, `--intensity` |
 
-Effective value: `x' = x · τ(source)` with `τ = principal 1.0, system 1.0, hook 0.7, agent 0.7,
-external 0.3` (`hook`: outcomes observed by a local harness hook, which runs with agent trust;
+Effective value: `x' = x · τ(source)` with `τ = admin 1.0, system 1.0, person 1.0, hook 0.7,
+agent 0.7, external 0.3` (`hook`: outcomes observed by a local harness hook, which runs with agent trust;
 weighted above the model's self-report, whose channel weight is 0.3 and which is calibrated, and
 below host or system outcomes). Signals from the host and from extraction carry their own source trust; channels the
 engine computes (`stakes`, `surprise`, `tag`, `goal`, `repetition`, `social`, `novelty`) take the
@@ -248,17 +250,17 @@ Default objective outcome intensities (the agent's settings may change them):
 | Permission or sandbox denial | 0.3 | -0.3 | `blocked` |
 | Review approved | 0.3 | +0.5 | `success` |
 
-Principal feedback: praise 0.6-0.9 (`praised`, valence +), correction 0.6 (`corrected`, valence -),
-rebuke or "never do that again" 0.9 (`corrected`, valence -1). Strength comes from the host's
-classification or the extractor's, cited by message; extraction cannot mark feedback from a
-non-principal message as principal.
+People's feedback (a person or the admin): praise 0.6-0.9 (`praised`, valence +), correction 0.6
+(`corrected`, valence -), rebuke or "never do that again" 0.9 (`corrected`, valence -1). Strength
+comes from the admin client's classification or the extractor's, cited by message; extraction
+cannot turn a message that is not `person` or `admin` into people's feedback.
 
 ### 4.3 Calibrating self-report
 
 Agent self-report is low-trust input: models over- or under-state importance, differently per
 model and prompt. Per agent and per self-report dimension (`intensity`, each `felt` label), the
 engine keeps running statistics (Welford mean and variance) and uses the z-score. A model label
-splits the statistics only when the host asserts it (a host knows which model ran the session); a
+splits the statistics only when an admin client asserts it (a host knows which model ran the session); a
 label the agent supplies itself is ignored, so changing it cannot reset the prior:
 
 ```
@@ -322,7 +324,7 @@ for the v2 UI. It never asserts that an agent feels; the help text and primer sa
 | `sadness` | Loss: abandoned or reverted work, wasted effort | `max(0, −v)` × (`loss`) |
 | `fear` | Risk, near miss, high stakes | `stakes` × (`near_miss` or risk, or `max(0, −v)`) |
 | `anger` | Blocked goal, violated constraint, repeated failure (≥ 3) | `max(0, −v)` × (`blocked` or rule conflict or repeated failure) |
-| `disgust` | Rejected approach, anti-pattern, harmful lesson | `max(0, −v)` × (`rejected` or harmful feedback on a lesson or a principal "don't") |
+| `disgust` | Rejected approach, anti-pattern, harmful lesson | `max(0, −v)` × (`rejected` or harmful feedback on a lesson or a person's or the admin's "don't") |
 | `surprise` | Prediction error | `s` |
 | `neutral` | Nothing notable | highest score < 0.3 |
 
@@ -333,12 +335,12 @@ Recall renders the label only for `S ≥ 0.6`, as one word (`[fear]`).
 
 | Effect | Rule (defaults) | Human analogue |
 | --- | --- | --- |
-| Detail retention | `S ≥ 0.6`: detail stays hot; evidence excerpt (≤ 4 KiB) copied before transcript purge. `0.3 ≤ S < 0.6`: detail archived after 30 days. `S < 0.3`: detail archived after 7 days. Archived detail is kept, searchable with `--deep` | Arousal enhances detail (McGaugh 2004) |
+| Detail retention | `S ≥ 0.6`: detail stays hot; evidence excerpt (≤ 4 KiB) copied before a configured transcript purge. `0.3 ≤ S < 0.6`: detail archived after 30 days. `S < 0.3`: detail archived after 7 days. Archived detail is kept, searchable with `--deep` | Arousal enhances detail (McGaugh 2004) |
 | Decay rate | `d = 0.5 · (1 − 0.6 · S)` in base-level activation (§6) | Emotional memories persist |
-| Consolidation priority | job priority `100 + 800 · S` (+100 for principal sources) | Prioritized replay (Mattar and Daw 2018) |
+| Consolidation priority | job priority `100 + 800 · S` (+100 for `admin` and `person` sources) | Prioritized replay (Mattar and Daw 2018) |
 | Replay | each sleep cycle replays the top 20 unreplayed memories by `S × recency` (§5) | Sleep replay of salient events |
 | Retrieval weight | factor `0.9 + 0.3 · S` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)), bounded so relevance dominates | Importance in Generative Agents |
-| Promotion | core candidates need mean evidence `S ≥ 0.5` (§8) | Formative experiences |
+| Identity formation | facet evidence needs mean `S ≥ 0.5` (`≥ 0.6` for values and purpose, §8) | Formative experiences |
 
 Valence has no effect on decay or ranking (no negativity bias): an equally intense success and
 failure are kept equally well. Retrieval never conditions on a current "mood" (no mood-congruent
@@ -368,7 +370,7 @@ for 2 minutes, at most every 30 minutes and at least daily, in time-boxed slices
 | Reflect | When the summed salience of unreflected consolidated memories of an agent exceeds 5.0, queue a reflection job for the extraction worker: derive lessons and insights that cite their evidence ([ingestion §8](agent-memory-ingestion.md#8-reflection-synthesis)); results are `procedural` or `semantic` memories with origin `reflection`, labelled as inferences |
 | Entity consolidation | Merge duplicate entities through `merged_into` (never rewriting history) |
 | Decay sweep | Recompute activation and tiers (§6); move cold vectors out of the hot index; archive details by the §4.6 rule |
-| Promote | Evaluate core-memory candidates and probation (§8) |
+| Identity | Form, evolve and demote facets through their gates, end probations, record lineage (§8) |
 | Re-embed | Build a new embedding space after a model change, in batches, then switch atomically |
 
 Reflection also runs **in the agent**: `reflect` without a lesson returns the most salient
@@ -378,8 +380,12 @@ learns.
 
 ## 6. Forgetting as accessibility
 
-Forgetting is a change in accessibility, not loss. Hard deletion happens only through `forget`
-(explicit) and retention (raw transcripts, ops logs); everything else stays in the store.
+Forgetting is a change in accessibility, not loss. **Memories are kept until the agent is told to
+forget** (`forget`, by the agent for its own memory or by the admin, [interfaces §8.6](agent-memory-interfaces.md#86-forget)).
+Nothing else deletes memory content: bookkeeping (operation logs, expired idempotency keys, events
+after 30 days) is trimmed, and an admin may opt into transcript retention
+(`episode_retention_days`, off by default). Forgetting a person pseudonymises them and keeps what
+the agent learned ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)).
 
 ### 6.1 Base-level activation
 
@@ -441,7 +447,7 @@ budgets and the entity profile (`about`): [recall](agent-memory-recall.md).
 
 ### 8.1 Facets and the self-model
 
-Core memories are ordinary memories promoted into the agent's identity, each with one facet:
+Core memories are ordinary memories that became part of the agent's identity, each with one facet:
 
 | Facet | Holds | Example |
 | --- | --- | --- |
@@ -459,46 +465,88 @@ always outrank identity. Relationship memories are also delivered on match: when
 spots the counterpart entity (a person, an agent, a team, a project), the agent's relationship
 memory for it is included. Every instance and sub-agent of the agent receives the same self-model.
 
-### 8.2 Promotion
+### 8.2 Formation and evolution: identity emerges from memories
+
+Nobody chooses or approves an agent's values, purpose or any other facet, and the agent does not
+"decide to change" them: **facets are created, formed and evolved as an emergent result of its
+memories**. The sleep cycle's `identity` job looks for themes in the agent's memories (clusters
+joined by `SUPPORTS`, `EXEMPLIFIES` and `DERIVED_FROM` links, shared entities, reflection lessons)
+that say what the work is for, what matters in trade-offs, how to work with a counterpart, which
+lessons were formative, how the agent works, and what it is good or bad at. Every change passes the
+automatic gates of §8.4 and carries its lineage (§8.3).
+
+| Change | When | Result |
+| --- | --- | --- |
+| `form` | A theme passes its facet's gates | A new core memory in probation. Its text is the reflection worker's synthesis, which must cite its evidence, or, without a worker, the gist of the heaviest supporting memory |
+| `activate` | Probation ends without contradiction | `active`; part of the self-model |
+| `evolve` | New evidence changes the theme: the synthesis differs, or the heaviest evidence changed, and the new version passes the gates | The new version supersedes the old one (`superseded`) and starts its own probation |
+| `demote` | The evidence falls below the gate (retractions, contradictions outweighing support, purges), the self-model budget, or a rule contradiction | `demoted`; leaves the self-model |
+| `revert` | The admin's `identity revert`, or an automatic probation reversal | The exact earlier self-model (same `etag`) |
+| `edit` | The admin's `identity edit` | The admin's statement is stored as an `admin`-trust memory about `self`; the core memory is formed, re-worded or removed with that memory in its lineage |
 
 ```
- candidate ──evidence ok, rate ok──▶ probation (14 d) ──no contradiction──▶ active
-     │            │ principal approval required (value, purpose)                │
-     │            └──rejected──▶ rejected                                       │ demote: evidence
-     │                                                                          │ retracted, budget,
-     └──fails gates──▶ (stays an ordinary memory)          reverted ◀──revert──┘ contradiction
+ theme ──gates ok──▶ form: probation (14 d; 28 d for value, purpose) ──no contradiction──▶ active
+                          │ correction or 2 contradicting outcomes                        │ evolve: new version
+                          ▼                                                              │ demote: evidence, budget, rule
+                       reverted ◀──────────── admin revert ───────────────────────────────┘ edit: admin statement
 ```
+
+### 8.3 Lineage
+
+Every facet change carries its lineage: which memories caused it, with ids and weights, so it is
+always explainable.
+
+- **Raw contribution** of a memory `i`: `r_i = S_i · τ(source_i) · q_i · c_i`, with salience `S`,
+  the source factor `τ` of §4.2, `q = 1` for direct evidence and `0.5` for a memory reached through
+  one `DERIVED_FROM` hop, and the memory's confidence `c`.
+- **Weights**: supporting memories `w_i = r_i / Σ r_support` (they sum to 1); contradicting memories
+  are listed with `w_j = −r_j / Σ r_support`.
+- **Strength** of the core memory: `1 − e^{−(Σ r_support − Σ r_contradict)}`, clamped at 0; it orders
+  entries within a facet and decides budget demotions.
+- **Triggers**: the memories that are new since the core memory's previous change are flagged
+  `trigger`; they are what caused this change.
+- An admin edit appears in the lineage as an `admin`-trust memory with role `edit`, flagged
+  `trigger`; the other evidence stays listed.
+- External content never appears: an `external`-trust memory, or a memory derived from one, has no
+  weight and blocks a candidate that depends on it (§8.4).
+- Stored per change in `identity_lineage` ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1));
+  memory ids survive a purge of the memory (its text does not).
+
+### 8.4 Gates (automatic integrity checks, not approvals)
 
 | Gate | Rule (defaults) |
 | --- | --- |
-| Source | Candidates come from the sleep cycle (`promote` job), a principal (`identity add`), or the agent's own nomination (`reflect --core`, a low-trust proposal) |
-| Evidence | Lesson, style, self-knowledge: ≥ 3 supporting memories from ≥ 2 trajectories spanning ≥ 3 days, mean evidence `S ≥ 0.5`, at least one `system` or verified `principal` source that is not a document projection or a hook observation; procedural lessons also utility `μ ≥ 0.6` with `u_obs ≥ 3`. Relationship: ≥ 5 interactions over ≥ 7 days, or stated by a verified principal. Value, purpose: stated or approved by a verified principal only. Projected memories (origin `projection`) may support a candidate but never satisfy the gate on their own |
-| Lineage | No `external`-trust memory anywhere in the evidence lineage (followed through `DERIVED_FROM`); no `personal`-sensitivity evidence; no retracted evidence; approvals and statements by a `principal_unverified` caller do not count |
-| Rules | A candidate that conflicts with an active rule (conflict check on its entities, or a principal-marked contradiction) is rejected |
-| Rate | ≤ 1 promotion per agent per day; ≤ 5 per facet per 30 days; principal-made changes are exempt |
-| Approval | Per facet policy: `value`, `purpose` → verified principal; others → `auto` with probation. Hosts may require principal approval for all facets (open question OQ-2) |
-| Probation | 14 days, rendered with `(new)`; reverted automatically by one principal correction or two objective outcomes that contradict it |
+| Evidence | Lesson, style, self-knowledge: ≥ 3 supporting memories from ≥ 2 trajectories spanning ≥ 3 days, mean `S ≥ 0.5`, at least one `admin`, `system` or `person` source that is not a document projection or a hook observation; procedural lessons also utility `μ ≥ 0.6` with `u_obs ≥ 3`. Relationship: ≥ 5 interactions with the counterpart over ≥ 7 days. Value and purpose: ≥ 5 supporting memories from ≥ 3 trajectories spanning ≥ 14 days, mean `S ≥ 0.6`, at least two independent `admin`, `system` or `person` sources that are not projections or hook observations. Projected memories and hook observations may support a candidate but never satisfy a gate on their own. An admin edit satisfies the evidence gate by itself |
+| Lineage (poisoning defence) | No `external`-trust content anywhere in the lineage (followed through `DERIVED_FROM`), so external-only or external-derived support never forms a facet; no `personal`-sensitivity evidence; no retracted evidence |
+| Rules | A version that conflicts with an active rule (conflict check on its entities) is not formed, and an active one is demoted |
+| Rate | ≤ 1 non-admin change per agent per day; ≤ 5 per facet per 30 days. Admin edits and reverts are exempt |
+| Probation | 14 days (28 for value and purpose), rendered with `(new)`; reverted automatically by a correction from a person or the admin citing it, or by two objective outcomes that contradict it |
+| Drift | Non-admin changes to the active core set (activations, evolutions, demotions and reverts, **excluding** demotions forced by the self-model token budget) are limited to **max(2, ⌊0.2 × n⌋) per week**, `n` being the size of the active core set; further changes wait for the next week (queued, not lost). An absolute floor keeps small sets workable, and budget demotions are bookkeeping, not drift. The identity suite gates the same number ([evaluation S9](agent-memory-evaluation.md#4-deterministic-quality-suites)) |
 
-### 8.3 Governance
+There is no approval gate and no approval operation: the admin acts after the fact through the
+change feed, edits and reverts (§8.5).
 
-- **Auditable.** Every change (propose, approve, reject, activate, demote, revert, revise) is a row
-  in `identity_log` with actor, reason, evidence ids and the self-model `etag` before and after.
-- **Explainable.** `identity explain <ref>` returns the evidence chain down to episodes and outcome
-  events; a core memory whose evidence falls below its gate is flagged `unsupported` and demoted at
-  the next sleep cycle.
-- **Reversible.** `identity revert <change>` restores the exact earlier self-model (same `etag`).
-- **Principal rules outrank.** Rules render first; a core memory that contradicts a rule is
-  suppressed from the self-model with a warning until a principal resolves it.
+### 8.5 Admin view, edits, reverts and the change feed
+
+- **Change feed.** `identity changes` lists every formation, activation, evolution, demotion, revert
+  and edit across agents (or for one agent), newest first, with the text before and after, the
+  lineage summary (the five heaviest memories and every trigger) and the actor; the same changes are
+  `core_*` events on the event stream ([interfaces §8.15](agent-memory-interfaces.md#815-identity-and-review)).
+- **View and explain.** `identity show` and `identity explain <ref> [--change <n>]` (the agent may
+  view its own).
+- **Edit.** `identity edit` creates, re-words or removes any facet entry. The edit is an
+  `admin`-sourced memory in the lineage, so it is explained like any other change and outranks
+  agent-derived evidence (`τ` and trust).
+- **Revert.** `identity revert <change>` restores the exact earlier self-model (same `etag`).
+- **Auditable.** Every change is a row in `identity_log` with actor, reason, lineage and the
+  self-model `etag` before and after.
+- **Rules outrank.** Rules render first; a core memory that contradicts a rule is suppressed from the
+  self-model with a warning until the evidence or the rule changes.
 - **Poisoning-resistant.** Untrusted content cannot create or influence core memories directly or
   through derived memories (lineage gate), cannot raise salience above 0.4, and cannot write rules.
   Repetition from external sources does not count as independent evidence. Agent self-nomination
-  is only a proposal.
-- **Slow.** Drift is the number of non-principal changes to the active core set in a week
-  (activations, demotions and reverts, **excluding** demotions forced by the self-model token
-  budget), gated at **≤ max(2, ⌊0.2 × |active core set|⌋) per week** in the identity suite
-  ([evaluation S9](agent-memory-evaluation.md#4-deterministic-quality-suites)). An absolute floor
-  keeps the gate workable for small sets (with three core memories, one promotion is not a
-  violation), and budget demotions are bookkeeping, not drift.
+  (`reflect --core`) only adds a supporting memory.
+- **Slow.** The drift gate and probation bound how fast an identity can move without the admin.
 
 ### 8.4 How memory shapes behaviour
 
@@ -509,7 +557,7 @@ memory for it is included. Every instance and sub-agent of the agent receives th
 | Workspace seed and `about .` | The conventions, pitfalls and history of the repository it is working in come first |
 | Work memories linked to projects and outcomes | What its work is for and how past attempts went inform the next attempt |
 | Activation and utility in ranking | Procedures that keep working surface first; unused ones fade |
-| Salience-weighted lessons | Near misses and principal corrections are remembered in detail and for long |
+| Salience-weighted lessons | Near misses and corrections from people are remembered in detail and for long |
 | Purpose facet in goal relevance | Work connected to the purpose is appraised as more relevant |
 | Epoch quarantine | Habits learned under an older model or stack are re-verified, not trusted blindly |
 
@@ -552,15 +600,15 @@ and are calibrated by evaluation suites S3 and S6-S9.
 | Parameter | Default | Calibrated by |
 | --- | --- | --- |
 | Channel weights | §4.2 | S6 salience ordering fixtures |
-| Source factors τ | principal 1.0, system 1.0, hook 0.7, agent 0.7, external 0.3 | S6, S10 |
+| Source factors τ | admin 1.0, system 1.0, person 1.0, hook 0.7, agent 0.7, external 0.3 | S6, S10 |
 | Self-report caps | `S ≤ 0.55` (self-only), `≤ 0.4` (external-only) | S6 inflation test, S10 |
 | Tag window | −30 min / +10 min, τ = 30 min | S6 |
 | Decay | `d0 = 0.5`, salience modulation 0.6 | S8 |
 | Cold threshold | `B < −2.3` | S8, S3 (no recall regression) |
 | Hot window | 72 h | S7 |
 | Reflection threshold | summed salience 5.0 | S8 golden runs |
-| Promotion gates | §8.2 | S9 |
-| Drift budget | ≤ max(2, ⌊0.2 × core set size⌋) non-principal changes per week, budget demotions excluded | S9 |
+| Identity gates and lineage weights | §8.3, §8.4 | S9 |
+| Drift budget | ≤ max(2, ⌊0.2 × core set size⌋) non-admin changes per week, budget demotions excluded | S9 |
 
 ## 11. References
 

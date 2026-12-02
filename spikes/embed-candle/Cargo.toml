@@ -22,6 +22,8 @@ anyhow = "=1.0.105"
 candle-core = "=0.11.1"
 candle-nn = "=0.11.1"
 candle-transformers = "=0.11.1"
+# Spike only: heap statistics (mallinfo2, malloc_trim) for the RSS measurements.
+libc = "=0.2.191"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 # No HTTP, no onig: fancy-regex for the pre-tokenizer (it uses a look-ahead).
@@ -34,6 +36,10 @@ tract-linalg = { version = "=0.23.11", optional = true, features = ["multithread
 [[bin]]
 name = "probe_base"
 path = "src/bin/probe_base.rs"
+
+[[bin]]
+name = "probe_tok"
+path = "src/bin/probe_tok.rs"
 
 [[bin]]
 name = "probe_candle"
