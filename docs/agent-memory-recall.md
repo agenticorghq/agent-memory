@@ -1,204 +1,390 @@
-# agent-memory: recall, rules, conflict checks and ranking
+# agent-memory: recall, entities, rules and ranking
 
-Status: revised design (review of 2026-12-02). Replaces the SQL recall query, the ontology CTE, the
-bandit formulas and the "query-side benchmark closers" of the earlier parts 00 and 02. Operation
-shapes are in [interfaces §5](agent-memory-interfaces.md#5-operation-catalogue); storage primitives
-in [storage §3](agent-memory-storage.md#3-storage-port).
+Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
+`relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
+structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
+storage primitives and indexes in [storage §5 and §10](agent-memory-storage.md#10-hot-queries-and-indexes);
+the cognitive model in [model §6-§7](agent-memory-model.md#7-retrieval).
 
 ## 1. Read paths
 
-| Op | Purpose | LLM | Embedding | Storage calls (typical) |
-| --- | --- | --- | --- | --- |
-| `context` | Pinned rules + notes, deltas, reminders | no | no | rules, notes, watchpoints |
-| `recall` | Relevant memory for a task step | no | query only, if a space is active | entity keys, lexical, vector (per bank), graph (≤ 2 steps), episodes, rules, watchpoints |
-| `check` | Rule conflicts for candidates | no | no | entity keys, rules, graph (≤ 3 steps) |
-| `list` | Structured listing, counts, timelines, history | no | no | one query |
-| `get` | Items and provenance by ref | no | no | one query |
+Every read is bound to one agent store and runs on a consistent snapshot of it. No read path calls
+an LLM or the network; the only model call is the query embedding (when a space is active).
 
-No read path calls an LLM or the network. All read paths take a consistent snapshot.
+Reads never write synchronously. Their bookkeeping (exposures, use events of `get` and `about`
+drill-downs, the `recalled` event, anchors found stale) is handed to the agent's writer lane as
+**side effects**: fire-and-forget, coalesced per memory, at the lowest priority, outside the read's
+latency, dropped and counted under back-pressure, and never recorded in `ops_log` or idempotency
+([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads)). A read returns as soon as its
+snapshot answer is rendered.
 
-## 2. Entity spotting
+| Op | Purpose | Storage calls (typical) |
+| --- | --- | --- |
+| `context` | Rules, self-model, notes, primer, reminders | Cached; rules, core memories, notes, watchpoints on a miss |
+| `recall` | Relevant memories for a question or task step | Resolution, lexical, vector, spreading activation (≤ 2 hops), episodes, rules, watchpoints |
+| `about` | Profile of one entity | ~10 indexed round trips or a cache hit ([storage §10.2](agent-memory-storage.md#102-about-query-plan)) |
+| `relations` | Graph neighbourhood | Resolution + one or two hops |
+| `check` | Rule conflicts for candidates | Resolution, rules, ≤ 3 hops |
+| `list`, `get` | Structured listing, counts, timelines, by source; by ref | One query |
 
-Turns query text into entity seeds without an LLM:
+## 2. Entity resolution
 
-1. Collect candidate keys: every word n-gram of length 1-4 of the query (words split on whitespace
-   and punctuation, identifiers kept whole and also split on `_`, `-`, `.` and camelCase), each
-   normalized to a name key; plus the explicit `entities` and `touched.entities`. At most 256 keys.
-2. One indexed lookup (`nodes_by_key`, plus aliases) within the view; follow `merged_into` to the
-   surviving node.
-3. Keep the longest match when n-grams overlap; at most 16 seeds. Explicit `entities` always win.
+### 2.1 Spotting entities in a query
 
-Cost: one query with an `IN` list; no dictionary cache is needed. `serve` may cache the alias
-dictionary per view, invalidated by `alias_delta` (optimization, P3).
+Turns query text into seeds without an LLM:
+
+1. Candidate keys: every word n-gram of length 1-4 of the query (split on whitespace and
+   punctuation; identifiers kept whole and also split on `_`, `-`, `.`, `/` and camelCase), each
+   normalized to a name key (NFKC, lower case, separator runs folded to `_`); plus the explicit
+   `about` and `touched.entities`. At most 256 keys.
+2. Lookup in the store's entity dictionary cache (names and aliases → node rids;
+   [storage §11](agent-memory-storage.md#11-server-side-caches)); on a cold cache, one indexed `IN`
+   query (H1, H2). `merged_into` is followed to the surviving node.
+3. Longest match wins where n-grams overlap; at most 16 seeds. Explicit entities always win.
+4. A key that matches several nodes (two "Alice"s) seeds all of them, splitting its weight.
+
+### 2.2 Resolving a named entity (`about`, `relations`, `check`)
+
+| Step | Match | Result |
+| --- | --- | --- |
+| 1 | `n-` ref | That node |
+| 2 | External identity `<namespace>:<id>` (H3) | That node |
+| 3 | Exact name or alias key (H1, H2) | One node → resolved; several → `ambiguous` with candidates |
+| 4 | Fuzzy (P2): trigram candidates (H4), Jaccard of 3-character shingles ≥ 0.82, kinds compatible | One candidate ≥ 0.9 of a non-person, non-agent kind → resolved with `meta.warnings: ["fuzzy_match"]`; a person or agent is never resolved by a fuzzy match alone (always `ambiguous` with candidates); otherwise `ambiguous` with up to 10 candidates |
+| 5 | Nothing | `not_found` (for `check`: listed as `unresolved`, never "clear") |
+
+Candidates carry ref, name, kind and a one-line summary (top fact or relationship line) so an agent
+can choose without another call. Special names: `self` (or `me`) is the agent's self node; `.` is
+the session's workspace repository.
+
+### 2.3 Weak seeds: workspace and session focus
+
+- The session's workspace (git root or host-declared repository) is a `repo` node; it seeds
+  spreading activation with weight 0.2, so memories about the current repository rank higher
+  without hard scoping.
+- Session focus: entities touched by the session's recent `recall`, `about` and `remember` calls,
+  with decaying weights (≤ 0.3, at most 20 entities), so recall follows the thread of the work.
 
 ## 3. Recall pipeline
 
 ```
-query ─┬─ entity spotting ─────────────── seeds ──┐
-       ├─ lexical (items FTS)     ─ ranked list L ─┤
-       ├─ vector (active space)   ─ ranked list V ─┤──▶ weighted RRF ──▶ multipliers ──▶ dedupe ─▶ pack ─▶ render
-       ├─ graph (seeds + top-5 endpoints) ─ list G ─┘           ▲
-       ├─ episodes (messages FTS) ─ evidence list E ───────────────────────────────────┘ (own budget share)
-       ├─ rules: on-match for seeds + conflict check from seeds ── never dropped
-       └─ watchpoints for seeds and touched ─ reminders
+query ─┬─ resolution & spotting ─────────── seeds (+ workspace, session focus) ──┐
+       ├─ lexical (memory FTS)                         ─ ranked list L ──────────┤
+       ├─ vector (hot index; cold with --deep)          ─ ranked list V ──────────┤─▶ weighted RRF ─▶ multipliers ─▶ collapse ─▶ pack ─▶ render
+       ├─ spreading activation from seeds and top L∪V   ─ ranked list G ──────────┘
+       ├─ episodes (messages FTS, seed authors boosted) ─ evidence list E ── (own budget share)
+       ├─ rules: on-match for seeds + conflict walk from seeds ── never dropped
+       ├─ relationship memories for spotted people, agents, teams ── after rules
+       └─ watchpoints for seeds and touched ── reminders
 ```
 
 ### 3.1 Candidate generators
 
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
-| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped | `ItemFilter` (view, current or `as_of`, statuses, own staged) applied before `LIMIT` | 50 | BM25 (`text` weight 1.0, `search_extra` 0.6) |
-| Vector (V) | Query embedding (`query_prefix` + text) in the active space | Current items only; one KNN per bank of the view; oversample `k' = 2k`, re-filter, merge by distance | 50 | cosine distance |
-| Graph (G) | Seeds ∪ subject/object of the top 5 of L ∪ V ("vector-seeded spreading activation") | Current; 1 hop from all seeds, a 2nd hop from explicit and spotted seeds only; ≤ 32 edges per node | 50 | hop depth, then `recorded_at` descending |
-| Episodes (E) | Same terms as L | View banks; episodes not purged | 10 | BM25 |
+| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); with `deep`, details too | 50 | BM25 (`text` 1.0, `search_extra` 0.6) |
+| Vector (V) | Query embedding in the active space | Current, non-cold (hot index, H17); `deep` adds the cold memories' binary codes (H32), with its own budget | 50 | Cosine (after rerank in `bit` format) |
+| Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
+| Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
+
+**Spreading activation.** A seed node `n` with weight `W_n` passes activation to each memory `m`
+that mentions it: `a(m) += W_n · r(role) / ln(e + fan(n))`, with role weights subject 1.0, author
+0.8, object 0.8, mention 0.6, source 0.5, and `fan(n)` the node's current mention count (ACT-R's fan
+effect: hub entities spread thinner). One claim-edge hop passes `0.5 · W_n` to each neighbouring
+node (≤ 32 per node), which spreads in turn. Memories that mention several seeds accumulate. Bounded
+to 2,000 visited mentions. Personalized PageRank over the same subgraph is a P4 option evaluated
+against this in S3.
 
 Disabled generators (no vector capability, no active space, `as_of` set) are skipped and listed in
 `meta.degraded`.
 
 ### 3.2 Fusion and multipliers
 
-Weighted reciprocal rank fusion over L, V and G (ranks start at 1, `k = 60`):
+Weighted reciprocal rank fusion over L, V and G (ranks from 1, `k = 60`):
 
 ```
-rrf(d)   = Σ_g  w_g / (60 + rank_g(d))           defaults: w_L = 1.0, w_V = 1.0, w_G = 0.8
-final(d) = rrf(d) · T(trust) · C(confidence) · U(utility) · S(status) · B(time-bounded) · A(anchor)
+rrf(d)   = Σ_g  w_g / (60 + rank_g(d))          defaults: w_L = 1.0, w_V = 1.0, w_G = 0.8
+final(d) = rrf(d) · T · C · U · S · B · X · R · I
 ```
 
-| Factor | Values |
+| Factor | Values | Meaning |
+| --- | --- | --- |
+| `T` trust | principal 1.0, system 1.0, agent 0.9, external 0.6 | Source credibility |
+| `C` confidence | `0.5 + 0.5 · confidence` | |
+| `U` utility | preferences and lessons with `u_obs ≥ 1`: `clamp((μ + 0.8·σ·c) / (μ₀ + 0.8·σ₀·c), 0.10, 1.35)` with `c = sqrt(ln(1 + N))` and the prior `μ₀ = 2/3, σ₀ = 0.2357` (§11); otherwise 1.0. Continuous: an unrated memory scores 1.0 and a helpful rating raises it | What keeps working |
+| `S` status | active 1.0, own staged 0.85, suspect 0.7, probation 0.5 | |
+| `B` time-bounded | 1.15 for a current time-bounded memory (plans, freezes) | |
+| `X` stale | 0.7 when the memory's source anchor is stale | Re-read before relying |
+| `R` activation | `0.75 + 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25 ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
+| `I` salience | `0.9 + 0.3 · S` | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
+
+Factors by phase: P1a uses `T`, `C`, `S` and `B`; P1b adds `R` and `I` (appraisal and activation);
+P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
+
+`R` and `I` are deliberately bounded (together at most ×1.5, at least ×0.68) so relevance decides
+and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
+relevance dominant. Valence does not enter the score. All weights are configuration, calibrated by
+suites S3 and S8 ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)). Rules
+are not ranked (§8).
+
+### 3.3 Collapse
+
+After scoring: memories with the same `(subject, predicate)` whose predicate has cardinality `one`
+collapse to one (higher trust wins, then the latest `valid_from`); identical normalized gists
+collapse to the highest score; a memory and its `SAME_EVENT` twin collapse to the one with higher
+trust.
+
+### 3.4 What is retrievable at each stage
+
+| Stage | Found by |
 | --- | --- |
-| `T` trust | principal 1.0, system 1.0, agent 0.9, external 0.6 |
-| `C` confidence | `0.5 + 0.5 · confidence` |
-| `U` utility | preferences and heuristics with `u_obs ≥ 1`: `clamp(μ + 0.8 · σ · sqrt(ln(1 + N_bank)), 0.10, 1.35)` (§7); otherwise 1.0 |
-| `S` status | active 1.0, own staged 0.85, suspect 0.7, probation 0.5 |
-| `B` time-bounded | 1.15 for a current time-bounded item (plans, freezes), else 1.0 |
-| `A` anchor | 0.7 when the item's content-hash anchor is stale, else 1.0 |
+| `received` (just acknowledged) | L (gist and detail lexical), `get` |
+| `encoded` | + V |
+| `appraised` | + salience factor `I` |
+| `linked` | + G, `about`, `relations`, collapse with duplicates |
+| `consolidated` | Everything; activation tiers apply |
 
-The earlier weights (lexical 1.15, graph 1.20, invariant ×2.0) were not derived from data. All
-weights are configuration with these defaults and are calibrated with the evaluation suite in P2
-([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)). Rules are not ranked
-(§5).
+`meta.pending` reports how many of the agent's memories are not yet consolidated
+([ingestion §3](agent-memory-ingestion.md#3-live-write-path)).
 
-### 3.3 Deduplication and bank precedence
+## 4. Worked example: what did Alice say about the deploy
 
-After scoring: items with the same `(subject, predicate)` whose predicate has cardinality `one`
-(predicate registry in bank settings; default `many`) collapse to one: the most specific bank of
-the view wins, then the latest `valid_from`. Identical normalized texts collapse to the highest
-score.
+Agent store (excerpt): `Alice_Martin` (person, alias `alice`, identity `agentic-org:member/…`),
+`Alice_Notifier` (service, alias `alice`), `Deploy_Process` (concept, aliases `deploy`, `deploys`),
+and these memories:
 
-## 4. Conflict check
+| Memory | Gist | Mentions | Trust | S | Activation `B` |
+| --- | --- | --- | --- | --- | --- |
+| m-2a3b4c5d6e | Deploys need a green canary for 30 min first | Alice_Martin (author), Deploy_Process (subject) | principal | 0.55 | -0.6 |
+| m-6e5d4c3b2a | 2026-11-21 Alice rolled back my Friday deploy: canary errors at 4% | Alice_Martin (subject), Deploy_Process (mention) | system | 0.82 | -0.8 |
+| m-7a7a7a7a7a | Alice prefers PRs under 300 lines | Alice_Martin (subject) | principal | 0.30 | -1.2 |
+| m-9b9b9b9b9b | The deploy script lives in ops/deploy.sh | Deploy_Process (mention) | agent | 0.10 | -2.0 |
 
-Deterministic, bounded, explainable. Replaces the recursive CTE that joined nodes by `lower(name)`
-across all banks (REVIEW F-09, F-16).
+1. **Spotting**: `alice` matches two nodes (weight 0.35 each); `deploy` matches `Deploy_Process`
+   (0.7); the workspace repo seeds at 0.2.
+2. **Generators**:
+   - L (terms `alice`, `say`, `deploy`; entity names are in `search_extra`): m-2a3b (1), m-6e5d (2),
+     m-9b9b (3).
+   - V: m-6e5d (1), m-2a3b (2), m-7a7a (5).
+   - G: m-2a3b gets `0.35·0.8 + 0.7·1.0 = 0.98` and m-6e5d `0.35·1.0 + 0.7·0.6 = 0.77` (before fan
+     normalization, which divides both seeds' contributions alike here): m-2a3b (1), m-6e5d (2),
+     m-9b9b (3), m-7a7a (4).
+   - E: message `e-1c2d3e4f5a` "never deploy billing on Fridays without the canary", authored by
+     Alice_Martin, boosted.
+3. **Fusion** (×1000):
+
+| Memory | L | V | G | rrf | T | I | R | final |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| m-6e5d4c3b2a | 2 | 1 | 2 | 45.4 | 1.0 | 1.15 | 1.03 | 53.3 |
+| m-2a3b4c5d6e | 1 | 2 | 1 | 45.6 | 1.0 | 1.07 | 1.05 | 51.0 |
+| m-7a7a7a7a7a | - | 5 | 4 | 27.9 | 1.0 | 0.99 | 0.98 | 26.9 |
+| m-9b9b9b9b9b | 3 | - | 3 | 28.6 | 0.9 | 0.93 | 0.88 | 21.1 |
+
+   Relevance alone is a near-tie (45.6 vs 45.4); salience and activation (P1b factors) put the
+   high-stakes rollback first. With only P1a factors, m-2a3b would rank first.
+4. **Pack and render**: m-2a3b under FACTS, m-6e5d under EVENTS (label `[fear]` because S ≥ 0.6),
+   the authored message under EVIDENCE, all inside the memory fence; m-7a7a and m-9b9b follow in
+   their sections (the output in
+   [interfaces §8.2](agent-memory-interfaces.md#82-recall) shows the top lines).
+
+No keyword routing is involved: "say" is not parsed; author mentions and the episode author boost
+make "what Alice said" rank first in any language.
+
+## 5. About an entity
+
+`about <entity>` answers "everything I know about this person, agent, project, repo, document or
+thing" in one bounded call.
+
+### 5.1 Algorithm
+
+1. **Resolve** (§2.2). Ambiguity returns candidates; nothing found returns `not_found`.
+2. **Profile**: name, kind, aliases, identities, derived summary; for a `document` or `file`, its
+   source record (URI, version last read, stale chunks).
+3. **Rules** (never dropped): rules whose target or `applies_to` is the entity, plus rules reached
+   from it through structural out-edges (the `check` walk, §7), with the path.
+4. **Facts**: current (or as-of) claim edges with the entity as subject or object in families
+   `attribute`, `work`, `structural`, plus semantic memories mentioning it (H5, H6, H9); collapsed by
+   cardinality; ordered by trust, then salience, then recency.
+5. **Relations**: claim edges in family `social` and `work`, grouped by predicate, inverse names for
+   in-edges (`LED_BY`), one hop.
+6. **Relationship** (people, agents, teams, projects): the agent's relationship core memory for the
+   entity (H27), `entity_stats` (interactions, first and last, feedback counts, valence mean, emotion
+   counts), and the latest feedback event from that person.
+7. **Episodes**: episodic memories mentioning the entity, merged from the most recent (H8) and most
+   salient (H9) lists: `score = 0.5 · recency_rank_score + 0.5 · S`; deduplicated.
+8. **Sources**: for a document or file, the agent's projection grouped by anchor ("what do I know
+   from X"), stale anchors flagged; for other entities, the documents their memories came from.
+9. **Timeline** (only when requested): every dated memory about the entity ordered by `valid_from`,
+   superseded versions included with their validity (history), paginated.
+10. **Appraisal** (P1b): the agent's appraisal history with the entity, from `entity_stats` and the
+    memories that mention it: emotion label counts, mean valence and its monthly trend (month,
+    mean valence, count; at most 12 months), and the three most salient memories involving it.
+11. **Pack**: rules first, outside the memory fence; then, inside the fence, the sections in order
+    with shares of the remaining budget (profile 10 %, facts 20 %, relations 15 %, relationship
+    15 %, episodes 25 %, sources 10 %, appraisal 5 %; unused share passes on); whole lines only; a
+    final `MORE` line with totals and the cursor for each cut section.
+
+All of it is filtered by the caller's view of the agent's store: personal memories only for
+callers allowed to read them, external-trust memories in their own UNTRUSTED lines, cold memories
+only with `include_cold`. `as_of` applies to facts, relations, rules and the timeline. The result is
+cached per (entity, sections, budget) and invalidated by events touching the entity.
+
+### 5.2 Special subjects
+
+- `about self`: the self-model, self-knowledge core memories, recent own outcomes and their
+  appraisal (what the agent knows about itself).
+- `about .`: the current workspace repository: structure facts, conventions, lessons, stale
+  anchors, recent events in it.
+- `about <document>`: the agent's projection of the document (whole-document memory first, then by
+  chunk), staleness, and what links it to the agent's work.
+
+## 6. Relations (graph neighbourhood)
+
+`relations` is the lower-level view for power users and the v2 UI:
+
+```
+input: entity, direction ∈ {out, in, both}, predicates (or families), edge_types ⊆ {claim, mention, link},
+       depth ∈ {1, 2}, limit_per_node ≤ 50, max_nodes ≤ 500, as_of?
+1. root := resolve(entity)
+2. frontier := {root}; for d in 1..=depth:
+     claim:   edges(filter(current or as_of), frontier, predicates, direction, limit_per_node)   (H5/H6)
+     mention: mentions_of(node, Recent) for each node in frontier (memory nodes returned)        (H8)
+     link:    links(memories reached, both, types)                                              (H30)
+     frontier := new nodes; stop at max_nodes (meta.truncated = true)
+3. return nodes (with depth), edges (with ref, predicate, trust, validity), next_cursor
+```
+
+External-trust edges are included and labelled unless `include_untrusted = false`. The text
+rendering prints one edge per line (`Alice_Martin -LEADS-> Team_Backend (since 2026-09-01)
+m-77c0de21aa`).
+
+## 7. Conflict check
+
+Deterministic, bounded and explainable. Unchanged in substance from the first round except that the
+graph is the agent's own store (REVIEW F-09, F-16).
 
 ```
 input: names N (≤ 32), proposed edges P (≤ 32), depth D ∈ 1..=3 (default 3)
-STRUCTURAL = {IS_A, CONTAINS, DEPENDS_ON, REQUIRES_RUNTIME, USES_PROTOCOL, MERGED_INTO, RENAMED_TO}
+STRUCTURAL = predicates with in_check = 1 (IS_A, CONTAINS, DEPENDS_ON, REQUIRES_RUNTIME,
+             USES_PROTOCOL, MERGED_INTO, RENAMED_TO, SPLIT_INTO)
 
-1. keys  := normalize(N ∪ subjects and objects of P)
-   nodes := nodes_by_key(view, keys) ∪ aliases, canonicalized through merged_into
-   unresolved := { n ∈ N : no node for n and n is not the subject of an edge in P }
-2. forbid := rules(view) with polarity forbid and status active (block-capable)
-             or proposed (warn-only), indexed by the name key of their target
-3. breadth-first over name keys (so one entity spread across banks of the view is one vertex):
-     frontier := keys of N; parent := {}
+1. nodes := resolve(N ∪ subjects and objects of P), canonicalized through merged_into
+   unresolved := { n ∈ N : no node and n is not the subject of an edge in P }
+2. forbid := rules with polarity forbid and status active (block-capable) or proposed (warn-only),
+             indexed by their target node
+3. breadth-first from nodes(N):
      for depth in 1..=D:
-       edges := edges_from(view ∧ current ∧ {active, probation, suspect}, nodes(frontier),
-                           STRUCTURAL, subject→object, ≤ 32 per node)
-                ∪ { p ∈ P : key(p.subject) ∈ frontier }
-                ∪ RENAMED_TO edges walked object→subject as well
-       for each edge e not yet visited: parent[key(e.object)] := (key(e.subject), e)
-       frontier := new keys; stop when 1,000 keys are visited (meta.warnings: "check_truncated")
-4. for every visited key k (depth 0 included) and every rule r in forbid[k]:
+       edges := edges(current ∧ {active, probation, suspect}, frontier, STRUCTURAL, out,
+                      per_node_limit = none)          -- every edge; no per-node cap
+                ∪ { p ∈ P : p.subject ∈ frontier }
+                ∪ RENAMED_TO edges walked in reverse as well
+       record parent pointers
+       truncated := true and stop if 5,000 nodes are visited or 20,000 edges are read
+4. for every visited node k (depth 0 included) and every rule r in forbid[k]:
      path := reconstruct(k) as [name, PREDICATE, name, ...]
-     severity := block  if r.status = active
-                         and no edge on path has trust external or status probation/suspect
-                 warn   otherwise
+     severity := block if r.status = active and no edge on the path is external-trust,
+                       stale-sourced, on probation or suspect; warn otherwise
 5. verdict := block if any block; else warn if any warn;
-              else clear if unresolved is empty; else unknown
+              else unknown if truncated or unresolved is not empty; else clear
+   truncated also sets meta.warnings: ["check_truncated"] (and `truncated: true`)
 ```
 
-- Matching is on the rule's **target** only. A component that depends on the rule's subject
-  (`Api_Gateway DEPENDS_ON Backend_Platform` where the rule is `Backend_Platform FORBIDS
-  Python_Runtime`) is not a conflict. `applies_to` is reported as context.
-- Proposed edges count as the caller's own claims (`via_proposed: true`); they can produce `block`.
-  This is how an agent checks a library the memory has never seen: it supplies what it knows
-  (`Docling REQUIRES_RUNTIME Python_Runtime`) and gets a deterministic answer.
-- `unresolved` is always reported. "No conflict" for an unknown entity is `unknown`, never `clear`.
-- Hosts may enforce `block` as a gate (for example, refusing a dependency change in review). The
-  engine itself never blocks an action; it reports.
+- Matching is on the rule's **target** only; depending on a rule's subject is not a conflict.
+- Proposed edges count as the caller's own claims (`via_proposed: true`) and can produce `block`.
+- `unresolved` is always reported; "no conflict" for an unknown entity is `unknown`, never `clear`.
+- No per-node cap: a hub with hundreds of structural edges is read completely, so a forbidden target
+  past any fixed position is found. If a walk bound is hit, a found `block` or `warn` is still
+  reported, but `clear` never is: the answer is `unknown` with `check_truncated`. The S2 suite has a
+  high-fan-out fixture (500 out-edges, the forbidden path through edge 400).
+- The engine reports; hosts that need enforcement gate on `block`.
 
-Cost: one entity lookup, one rules query, at most three graph queries of bounded size.
+Cost: one resolution, the rules cache, at most three graph queries (each bounded by the walk caps).
 
-## 5. Rules delivery
+## 8. Rules delivery
 
-| Rule scope | Delivered by | Budget |
+| Rule | Delivered by | Budget |
 | --- | --- | --- |
-| `always` | `context` pinned block (and `recall` when `include.rules = "all"`) | Write-time cap per bank (`rules_always_max_tokens_per_bank`, default 600); `rule.add` refuses beyond it |
-| `on_match` | `recall` when its target or `applies_to` is a seed or is reached by the conflict walk from the seeds; `check` | Never dropped |
-| `proposed` (from extraction) | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)` lines; `check` warns only | |
+| `always` | `context` pinned block | Write-time cap (`rules_always_max_tokens`, default 600); `rule add`/`rule apply` refuse beyond it |
+| `on_match` | `recall` and `about` when its target or `applies_to` is a seed or is reached by the conflict walk; `check` | Never dropped |
+| `proposed` | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`; `check` warns only | |
 
-- A forbid anywhere in the view applies. Two rules in the view that contradict each other
-  (`require X` in a project, `forbid X` in the org) are both delivered with
-  `meta.warnings: ["rule_contradiction"]`; a principal resolves it.
-- Rules are never truncated, never dropped for budget, never down-weighted by utility, never
-  quarantined by epochs, never evicted. If the delivered rules exceed `max_tokens`, they are still
-  delivered and `meta.warnings` contains `rules_over_budget`. This is the testable form of "a rule is
-  never forgotten" (Sovereign Invariant Recall = 1.0, [evaluation §3](agent-memory-evaluation.md#3-metrics)).
-- The engine guarantees delivery and checking. It cannot guarantee that a model obeys; hosts that
-  need enforcement use `check` verdicts as gates.
+- Every rule in the agent's store applies, whether added directly, applied by a principal with a
+  key, or adopted from an authoritative document (rendered with its source).
+- Rules are rendered outside the memory fence (they are the only memory text that is); a rule from
+  an unverified local principal is labelled `[principal, unverified]`
+  ([server and CLI §5.2](agent-memory-server-and-cli.md#52-local-principal-authentication)).
+- Two contradicting rules (`require X` and `forbid X`) are both delivered with
+  `meta.warnings: ["rule_contradiction"]`; if one is verified and the other unverified, the
+  verified rule wins and the other is shown as overridden; otherwise a principal resolves it.
+- Rules are never truncated, dropped for budget, down-weighted, quarantined, decayed or evicted. If
+  they exceed `max_tokens` they are still delivered with `meta.warnings: ["rules_over_budget"]`.
+  This is the testable form of "a rule is never forgotten" (rule recall = 1.0,
+  [evaluation §3](agent-memory-evaluation.md#3-metrics)).
+- Rules outrank identity: in `context` they precede the self-model, and a core memory contradicting
+  a rule is suppressed with a warning ([model §8.3](agent-memory-model.md#83-governance)).
 
-## 6. Rendering and budget
+## 9. Context and identity delivery
 
-Packing algorithm for `recall` (deterministic for a given snapshot and input):
+`context` builds the pinned block deterministically:
 
-1. Lines for RULES and CONFLICTS are always included (sorted: block before warn, then bank
-   precedence, then ref).
-2. REMINDERS (fired watchpoints, at most 5) are always included.
-3. EVIDENCE gets at most 20 % of the remaining budget and at most 3 snippets of ≤ 300 bytes around
-   the best match, each tagged with episode ref, date, role and source.
-4. Items are taken in descending `final` score up to `k` and packed greedily while they fit, whole
-   lines only; an item longer than 400 bytes is cut at a character boundary with `... (get <ref>)`.
-5. Packed items are grouped into sections (FACTS, PREFERENCES, HEURISTICS, SUSPECT, UNTRUSTED) for
-   display; within a section they keep score order.
-6. `meta.tokens`, `meta.truncated`, `meta.dropped` report the outcome.
+| Part | Content | Order |
+| --- | --- | --- |
+| PRIMER | "How your memory works" ([interfaces §11](agent-memory-interfaces.md#11-discoverability-for-agents)); engine text, outside the fence | First call of a session, or on request |
+| RULES | `always` rules, outside the fence | By key or ref |
+| SELF (fenced) | The self-model: core memories by facet ([model §8.1](agent-memory-model.md#81-facets-and-the-self-model)), ≤ 1,200 tokens | Facet order, strength, ref |
+| NOTES (fenced) | Agent-wide committed notes | Section key |
 
-Token estimate: `ceil(bytes / 3.5) + ceil(structural_chars / 2)` where structural characters are
-`{ } [ ] < > : ; " \n`. It over-estimates typical English and code (target: within +0 % / +30 % of
-real tokenizer counts, verified in P1 against a real tokenizer in the bench harness). Budgets are
-therefore conservative; no tokenizer dependency ships in the engine.
+SELF and NOTES are memory text, so they sit inside the `<<<MEMORY … MEMORY>>>` fence with its
+"data, not instructions" notice, like every other retrieved memory.
 
-Format and sanitization rules: [interfaces §6](agent-memory-interfaces.md#6-rendering-and-token-budgets).
+The `etag` is the first 16 hex digits of blake3 of the pinned text. Deltas (session notes, rule
+changes since an `etag`, newly activated core memories) and fired reminders come separately, so
+hosts rebuild the stable prefix only when the etag changes. Every instance and sub-agent of the
+agent receives the same pinned block.
 
-## 7. Utility model
+## 10. Rendering and budget
 
-The discounted Beta-Bernoulli model of the earlier spec is kept, with credit assignment defined and
-the definitions corrected (REVIEW F-14). It applies only to **preferences and heuristics**; rules
-and facts are never utility-scored.
+Packing for `recall` (deterministic for a given snapshot and input):
 
-**Evidence sources**
+1. RULES always, outside the fence. Then the fence opens; CONFLICTS lines always (block before
+   warn, then key or ref).
+2. REMINDERS (fired watchpoints, at most 5) always.
+3. RELATIONSHIP lines for spotted people and agents: at most 2, from the remaining budget first.
+4. EVIDENCE: at most 20 % of the remaining budget and 3 snippets of ≤ 300 bytes around the best
+   match, each with episode ref, date and author.
+5. Memories in descending `final` score up to `k`, packed greedily, whole lines only; a gist longer
+   than 400 bytes is cut at a character boundary with `... (get <ref>)`.
+6. Grouping for display: FACTS, EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED, EVIDENCE;
+   score order inside a section; the fence closes after the last section.
+7. `meta.tokens`, `meta.truncated`, `meta.dropped` report the outcome.
 
-| Event | Items | Weight `a` | Outcome `y` |
+Token estimate: `ceil(bytes / 3.5) + ceil(structural_chars / 2)` over `{ } [ ] < > : ; " \n`,
+conservative (target within +0 % / +30 % of a real tokenizer, verified in P1 by the bench). Format
+and sanitization: [interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets).
+
+## 11. Utility model
+
+The discounted Beta-Bernoulli model of the first round is kept (REVIEW F-14). It applies only to
+**preferences and lessons**; rules and facts are never utility-scored.
+
+| Event | Memories | Weight `a` | Outcome `y` |
 | --- | --- | --- | --- |
-| `feedback helpful` | listed refs | 1.0 (or 0.25 when the caller says "shown, not used") | 1 |
-| `feedback harmful` | listed refs | same | 0 |
-| `feedback irrelevant` | listed refs | no utility change (recorded for evaluation) | - |
-| `trajectory.resolve success` | `used` refs | 1.0 | 1 |
-| `trajectory.resolve failure` | `used` refs | 1.0 | 0 |
-| Exposure without use | items shown by `recall` in the trajectory but not in `used` | none | - |
+| `feedback helpful` / `reflect --helped` | listed refs | 1.0 (0.25 when "shown, not used") | 1 |
+| `feedback harmful` / `reflect --misled` | listed refs | same | 0 |
+| `feedback irrelevant` | listed refs | none (recorded for evaluation) | - |
+| `trajectory resolve success` | `used` refs | 1.0 | 1 |
+| `trajectory resolve failure` | `used` refs | 1.0 | 0 |
+| Shown without use | | none | - |
 
-**Update** (per event, defaults: `γ = 0.97`, `κ = 1.5`, prior `α₀ = 2, β₀ = 1` at commit):
+Update per event (defaults `γ = 0.97`, `κ = 1.5`, prior `α₀ = 2, β₀ = 1` at commit):
 
 ```
 α ← 1 + γ·(α − 1) + a·y
 β ← 1 + γ·(β − 1) + a·(1 − y)·κ
-u_obs ← u_obs + 1                       (events with a ≥ 0.25)
+u_obs ← u_obs + 1                        (events with a ≥ 0.25)
 μ = α / (α + β)       σ = sqrt( α·β / ((α + β)² · (α + β + 1)) )
 ```
-
-`u_obs` replaces the earlier `n_eff = (α + β) − 3`, which is not an observation count once
-discounting applies.
-
-**Transitions**
 
 | From | To | Condition |
 | --- | --- | --- |
@@ -206,10 +392,7 @@ discounting applies.
 | probation | active | two consecutive helpful events and `μ ≥ 0.45` |
 | active or probation | retired (`evicted`) | trust ≠ principal and `u_obs ≥ 3` and `μ + 0.8416·σ < 0.40` |
 
-Eviction is soft: the row stays (`status = retired`), is excluded from reads, and a principal (or
-the item's creator) can `revise restore` it. Principal-authored preferences go to probation at most.
-
-**Worked example** (heuristic committed at `α = 2, β = 1`, three full-weight harmful events):
+Worked example (lesson committed at `α = 2, β = 1`, three full-weight harmful events):
 
 | After | α | β | μ | σ | μ + 0.8416σ | u_obs | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -218,76 +401,85 @@ the item's creator) can `revise restore` it. Principal-authored preferences go t
 | loss 2 | 1.9409 | 3.9550 | 0.3292 | 0.1790 | 0.4798 | 2 | probation (μ < 0.45) |
 | loss 3 | 1.9127 | 5.3664 | 0.2628 | 0.1530 | 0.3915 | 3 | retired (evicted) |
 
-**Ranking multiplier** `U` (§3.2) uses `N_bank`, the bank's total utility events (replacing the
-deferred MemScene trial count), so exploration shrinks as a bank accumulates evidence.
+Eviction is soft and reversible (`revise restore`); principal-authored preferences go to probation
+at most. Helpful events and the `used` refs of a resolved trajectory are also activation use events;
+harmful ones are not ([model §6.1](agent-memory-model.md#61-base-level-activation)). Thresholds, `γ`
+and `κ` are calibrated in P2; until the utility model ships (P2), `U = 1.0`.
 
-Thresholds and `γ`, `κ` are configuration; the governance suite calibrates them in P3.
+**Ranking factor.** `U` compares a memory's optimistic utility with the prior's, so it is continuous
+at the first rating:
 
-## 8. Epochs and quarantine
+```
+c = sqrt(ln(1 + N))                          N = the agent's total utility events
+U = 1.0                                       when u_obs = 0
+U = clamp((μ + 0.8·σ·c) / (μ₀ + 0.8·σ₀·c), 0.10, 1.35)    otherwise; μ₀ = 2/3, σ₀ = 0.2357 (the prior)
+```
 
-- `epoch.bump { bank, label, stack? }` (principal or system): increments the bank's epoch and
-  records the label (`model:claude-opus-5.5`, `stack:svelte@5`).
-- Effect, in one transaction: heuristics in that bank with `epoch < new` and status `active` or
-  `probation` become `suspect`; with `stack` given, only heuristics whose `stack` starts with it
-  (`svelte@`). Rules, facts and preferences are never touched.
-- Suspect items rank at 0.7 and render under SUSPECT. Resolution: `revise restore` (re-stamps the
-  current epoch), `revise retract`, or the counterfactual auditor (P4,
-  [ingestion §11](agent-memory-ingestion.md#11-counterfactual-upgrade-auditor-p4)).
-- Agentic Org bumps the epoch of agent and role banks when an agent's model or provider changes
-  (P3 integration).
+With `N = 1`: one helpful rating (`α = 2.97, β = 1`) gives `U ≈ 1.07`; one harmful rating gives
+`U ≈ 0.71`. The first round's unnormalized form gave a helpful rating `U ≈ 0.88`, below an unrated
+memory.
 
-This replaces the global integer `creator_model_gen`, which assumed vendor-neutral, monotonically
-numbered model generations.
+## 12. Epochs and quarantine
 
-## 9. Time and structured queries
+- `epoch bump {label, stack?}` (principal or system) increments the agent's epoch
+  (`model:claude-opus-5.5`, `stack:svelte@5`).
+- In one transaction: lessons with `epoch < new` and status `active` or `probation` become `suspect`
+  (only those whose `stack` starts with the given prefix, when one is given). Rules, facts,
+  preferences and core memories are never touched; a core lesson whose memory becomes suspect is
+  flagged for review.
+- Suspect memories rank at 0.7 and render under SUSPECT. Resolution: `revise restore` (re-stamps the
+  epoch), `revise retract`, or the counterfactual auditor (P4).
+- **Auto-restore**: a suspect lesson that proves itself in the new epoch (one full-weight helpful
+  rating, or a `used` ref of a trajectory resolved `success`) returns to `active` with the current
+  epoch; a harmful rating keeps it suspect and counts toward probation. So, before the auditor
+  exists, lessons that still work recover by being used.
+- Agentic Org bumps an agent's epoch when that agent's model or provider changes.
 
-Replaces the natural-language "aggregation escape hatch" and "two-stage temporal anchor" closers
-(REVIEW F-17) with explicit, deterministic parameters an agent can call.
+## 13. Time and structured queries
 
-`list` input: `authority?`, `subject?`, `predicate?`, `object?` (names), `tags?`, `text?` (lexical
-filter), `as_of?`, `valid_between?` (`[from, to]`), `around?` (`{ref, before: "7d", after: "7d",
-edge: "start" | "end"}`), `status?` (retired only with admin), `mode` (`items` | `count` |
-`timeline`), `group_by?` (`predicate` | `subject` | `authority` | `bank` | `day` | `month`),
-`order?`, `limit`, `cursor`.
+Explicit, deterministic parameters replace natural-language intent routing (REVIEW F-17).
 
 | Need | Call |
 | --- | --- |
 | "How many times did the migration fail?" | `list --predicate FAILED --subject Prod_Migration --mode count` |
-| "List every deprecated service" | `list --predicate STATUS --object Deprecated --mode items` |
+| "Every deprecated service" | `list --predicate STATUS --object Deprecated` |
 | "What did we test the week after the Redis rollback?" | `recall "Redis rollback"` → ref → `list --around m-... --after 7d --edge end --mode timeline` |
-| "What was true on 1 March?" | `recall "<topic>" --as-of 2026-03-01` or `list --subject X --as-of 2026-03-01` |
-| "Show the history of how we sign JWTs" | `list --subject Auth_Service --predicate USES_ALGORITHM --mode timeline` (includes superseded items with their validity) |
+| "What was true on 1 March?" | `recall "<topic>" --as-of 2026-03-01`, `about X --as-of 2026-03-01` |
+| "History of how we sign JWTs" | `list --subject Auth_Service --predicate USES_ALGORITHM --mode timeline` |
+| "What do I know from the handbook?" | `about Engineering_Handbook` |
+| "Which of my memories came from the handbook's deploy section?" | `list --source Engineering_Handbook --anchor '#deploy'` |
+| "My most significant moments this month" | `list --min-salience 0.6 --valid-between 2026-11-01,2026-12-01 --order salience` |
 
-`mode: count` returns `{groups: [{key, count}], total}`; `mode: timeline` renders one line per item
-with `valid_from` (and `valid_to`) dates. An optional keyword router inside `recall` (`--route
-auto`) may be added later if evaluation shows agents fail to call `list`; it is not part of the
-contract.
+`mode: count` returns `{groups: [{key, count}], total}`; `mode: timeline` renders one line per memory
+with `valid_from` (and `valid_to`).
 
-## 10. Watchpoints and anchors
+## 14. Watchpoints and anchors
 
-- **Watchpoints** fire in `context` and `recall` when `touched.entities` (or spotted seeds) match
-  `on_entity_key`, `touched.files` match `on_file_glob` (core glob matcher: `*`, `?`, `**`, `[...]`,
-  workspace-relative, `/`-separated), or `touched.tools` equals `on_tool`. Fired watchpoints render
-  under REMINDERS with their ref; `watch.done` completes one-shot watchpoints.
-- **Anchors**: an item may carry `anchor_path` (workspace-relative), `anchor_hash` (blake3) and a
-  free-text `anchor_symbol`. When `recall` or `get` runs with `workspace_root` (local mode), the
-  engine checks the anchors of the returned items only: path validator → `(size, mtime)` cache →
-  blake3 of files ≤ 1 MiB. A changed hash marks `stale_anchor` (rendered `(file changed)`, factor
-  0.7). In host mode the host may pass `anchors: [{path, hash}]` it computed itself, since the
-  memory process may not see agent worktrees. `maintain anchors` sweeps all anchors of a bank. The
-  earlier "Merkle / AST" wording is dropped: these are per-file content hashes.
+- **Watchpoints** fire in `context`, `recall` and `about` when touched or spotted entities match
+  `on_entity`, `touched.files` match `on_file_glob` (core glob matcher: `*`, `?`, `**`, `[...]`,
+  workspace-relative), or `touched.tools` equals `on_tool`. Fired watchpoints render under
+  REMINDERS; `watch done` completes one-shot ones.
+- **Anchors**: a memory with a `file` source carries its path and blake3 hash. When `recall`, `get`
+  or `about` runs with a workspace root the server can read (local mode), the server verifies the
+  anchors of the returned memories only: path validator → `(size, mtime)` cache → blake3 of files
+  ≤ 1 MiB; a changed hash is shown as `(file changed)` in this answer and marks the memory `stale`
+  through a read side effect (§1). In host mode the host passes
+  `anchors: [{path, hash}]` it computed, since the server may not see agent worktrees. Document
+  sources become stale through `source changed` ([ingestion §9](agent-memory-ingestion.md#9-document-projections)).
 
-## 11. Cost per recall (SQLite, typical)
+## 15. Cost per recall (SQLite, typical)
 
 | Step | Queries | Notes |
 | --- | --- | --- |
-| Entity spotting | 1 | `IN` list on `nodes_by_key` and aliases |
+| Spotting | 0-1 | Entity dictionary cache; one `IN` query on a miss |
 | Lexical | 1 | FTS5 with join filter |
-| Vector | ≤ banks in view | exact scan; dominant cost above ~50k vectors |
-| Graph | ≤ 2 | indexed `subject_id` / `object_id` |
+| Vector | 1 (+ rerank) | f32 exact below 50k hot vectors; bit scan + rerank above |
+| Spreading activation | ≤ 2 per hop, 2 hops | H8, H9, H5/H6 |
 | Episodes | 1 | FTS5 |
-| Rules + conflict walk | 1 + ≤ 3 | |
-| Watchpoints | 1 | filtering in the core |
-| Anchors | ≤ k file stats | local mode only |
+| Rules + conflict walk | cache + ≤ 3 | |
+| Relationship | ≤ 2 | H27 per spotted person or agent |
+| Watchpoints | 0-1 | Cached active set |
+| Anchors | ≤ k file stats | Local mode only |
 
-Budgets: [architecture §8](agent-memory-architecture.md#8-scale-envelope-and-performance-budgets).
+Budgets per operation: [architecture §8](agent-memory-architecture.md#8-performance-budgets); per query
+and per store size: [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent).
