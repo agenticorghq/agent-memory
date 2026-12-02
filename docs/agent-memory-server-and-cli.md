@@ -1,6 +1,6 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-02, rounds 2 to 8, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the two binaries, the listeners and transports and their framing, deployments, the
 server lifecycle, offline behaviour, the embedding model's download and runtime, and the
 process-level budgets. Roles, agent identity files and credentials are in
@@ -426,6 +426,10 @@ Spool:
   version, server id, agent id and session, the working directory's git root for the workspace seed,
   the method, the encoded request, and the ulid as idempotency key). Written to `tmp/`, fsynced,
   renamed into `new/`, directory fsynced (maildir discipline, as in Agentic Org's `agent-os` spool).
+  The record fsync is load-bearing: spike S-7 cut power 60 times with LazyFS and lost none of 16,270
+  acknowledged records, while the spool without it lost every record (empty files under their final
+  names); the directory fsync is covered by the block-level test of
+  [evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks).
   Spool ids use the prefix `sp-`, distinct from source refs (`s-`).
 - Limits: each record ≤ 256 KiB; ≤ 1,000 records and ≤ 64 MiB in total. When full, writes answer
   `unavailable` ("memory server offline and spool full").
@@ -647,8 +651,8 @@ a 1.25 ms process start-up; see §4.4 and §9.2).
 | `agent-memory` dependency closure | ≤ 25 **linked** crates (build-time proc-macro crates excluded); none of SQLite or another database, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL (a closure test enforces it); `lexopt`, not `clap`. Keystore backends must fit in the same budget | 16 linked (24 in all) with TLS |
 | `agent-memory` overhead per call (fresh process, exec to exit, local, excluding server time) | p50 ≤ 3 ms, p95 ≤ 6 ms over the Unix socket and over `tls://` | `tls://` 2.17 / 2.83 ms, Unix socket 1.64 / 2.13 ms |
 | `agent-memory` peak memory | ≤ 10 MB | 2.8 MB |
-| Token renewal (once per token lifetime) | Signature by the device key plus one call; measured by S-5 (target ≤ 100 ms) | |
-| Spooled write | p95 ≤ 5 ms (Linux), ≤ 15 ms (macOS), including two fsyncs | |
+| Token renewal (once per token lifetime) | Signature by the device key plus one call; target ≤ 100 ms | S-5 (Linux): fresh-process signing p95 2.1 ms (file), 10.2 ms (TPM on swtpm) |
+| Spooled write | p95 ≤ 5 ms (Linux), ≤ 15 ms (macOS), including two fsyncs | S-7: 1.32 / 4.50 ms p50 / p95 on a virtual disk (met, with little margin; re-measured on the reference runner) |
 | `agent-memoryd` default build | ≤ 45 MB stripped (no model data); feature `http` (`axum`, `hyper`, `tokio`, `tokio-rustls`) adds ≤ 6 MB, measured in CI | embedding path +6.45 MB |
 | Server start to accepting calls | ≤ 150 ms (no migration) | |
 | Model verify and load (background, model cached) | ≤ 2 s | about 0.7 to 1.1 s |

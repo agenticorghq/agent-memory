@@ -3,27 +3,30 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+2. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+   power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
+   Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
+3. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-3. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+4. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-4. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+5. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-5. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+6. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-6. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+7. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-7. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+8. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-8. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+9. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-9. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+10. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -43,7 +46,7 @@ This file is the single decision ledger. Read it top down:
 | Async runtime | None in the core or the light CLI; `tokio` only in the optional HTTP edge crate `agent-memory-http` | AM-ADR-16 as amended by AM-ADR-49 |
 | Server lifecycle | `agent-memoryd serve` in the foreground, or supervision by a host or an operator; no socket activation and no shipped launchd or systemd units; the CLI never starts a server; offline only on a missing or refused connection (once connected, the CLI waits ≤ 2 s); offline writes spooled and replayed by the client with its own credential | AM-ADR-42, AM-ADR-17 |
 | Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0, 97M parameters, 384 dimensions, multilingual and code) on `candle` f32 with **our own ModernBERT port** (min cosine 1.000000), safe `pread` loader (RSS 172 MB), 2 query threads and 1 background thread; downloaded on demand (220.2 MB at revision `835ad140…`, pinned by hash, our own `LICENSE`/`NOTICE`), configurable mirror, `model install --from <file>` offline; lexical + graph (degraded) until ready. Query embedding p95 ≤ 45 ms (≤ 16 tokens) and ≤ 80 ms (≤ 64 tokens); ≥ 1,000 tokens/s per background thread (owner re-budget). `ort` is the owner-selectable alternative (spike S-2) | AM-ADR-45, AM-ADR-35, [server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model) |
-| Write path | Ack at intake: durable and lexically searchable, ≤ 5 ms server side on Linux (≤ 15 ms on macOS), ≤ 10 / 20 ms end to end; background transactions ≤ 5 ms while foreground work waits; then `received → encoded (≤ 1 s) → appraised (≤ 1 s) → linked (≤ 5 s) → consolidated (≤ 10 s)` p95 at nominal load; back-pressure, rate limits per agent and session, idempotency keys. Read side effects are fire-and-forget, droppable lane writes | AM-ADR-19, AM-ADR-33, [ingestion §3](agent-memory-ingestion.md#3-live-write-path) |
+| Write path | Ack at intake: durable and lexically searchable, ≤ 5 ms server side on Linux (≤ 15 ms on macOS), ≤ 10 / 20 ms end to end, ≤ 10 ms with 100 agents writing at once; the durable commit runs **off the CPU writer threads, many in flight** (by default `FULL` commits on a commit pool of up to 64; a `NORMAL` + WAL-sync stage only if the reference bench shows a clear gain) before acknowledgements are released (S-7; power loss verified with LazyFS, 0 of 36,944 acknowledged operations lost); background transactions ≤ 5 ms while foreground work waits; then `received → encoded (≤ 1 s) → appraised (≤ 1 s) → linked (≤ 5 s) → consolidated (≤ 10 s)` p95 at nominal load; back-pressure, rate limits per agent and session, idempotency keys. Read side effects are fire-and-forget, droppable lane writes | AM-ADR-19, AM-ADR-33, AM-ADR-61, AM-ADR-64, [ingestion §3](agent-memory-ingestion.md#3-live-write-path) |
 | Memory layers | Intake, working memory, short-term store (hot tier), consolidation ("sleep"), long-term episodic, semantic and procedural, rules, core identity, archive | [model §2](agent-memory-model.md#2-layers) |
 | Salience | Appraisal channels (feedback, outcome, stakes, surprise, tag, goal, repetition, social, novelty, self-report) combined by noisy-OR; objective outcomes and people's feedback outweigh harness-hook observations, which outweigh self-report (calibrated per agent); caps against inflation; valence-symmetric; derived labels joy, sadness, fear, anger, disgust, surprise | AM-ADR-20, [model §4](agent-memory-model.md#4-appraisal-and-salience) |
 | Forgetting | ACT-R base-level activation with salience-modulated decay `d = 0.5 · (1 − 0.6 · S)`; only real use strengthens; hot, warm, cold tiers; content immutable. **Memories are kept until the agent is told to forget**; forgetting is per agent (the admin can fan out); forgetting a person pseudonymises them and keeps everything learned | AM-ADR-21, AM-ADR-38, [model §6](agent-memory-model.md#6-forgetting-as-accessibility) |
@@ -56,8 +59,8 @@ This file is the single decision ledger. Read it top down:
 | Admin management API | One API for any host: create or register agents (with their identity file), list, show, delete; enrollment approval; devices; tokens for hosts to inject; admin keys; export, upload, import and move; TLS rotation; browser UI login codes (P3b); status | AM-ADR-42, [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api) |
 | Graph | A property graph inside each agent store: entity nodes (16 kinds), claim edges (memories with triples), mention edges with spans, memory links, source anchors; a predicate registry; traversal in the core over covering indexes; no graph database. `check` walks have no per-node cap; a truncated walk answers `unknown`, never `clear`. People and agents merge only on a shared identity or by the admin | AM-ADR-29, [storage §3](agent-memory-storage.md#3-the-graph) |
 | Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten. Writes hint entity kinds from P1a (`entity_kinds`); predicates that allow one kind imply it | AM-ADR-29, AM-ADR-54, [recall §5](agent-memory-recall.md#5-about-an-entity) |
-| Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores; one writer lane per agent with group commit; lazy per-agent migrations. **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3) | AM-ADR-27, AM-ADR-46, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
-| Postgres layout | `schema_per_agent` by default up to 1,000 agents per database (~185 relations each); `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) for larger fleets; one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream; spike S-PG sets the threshold | AM-ADR-28, [storage §8](agent-memory-storage.md#8-postgres-backend) |
+| Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores (readers `max_open / 2`, measured descriptor and memory budgets, warm and cold open costs budgeted separately); one writer lane per agent with group commit and the durability stage; lazy per-agent migrations in a cheap style (no `ADD COLUMN` on large tables; stores served on their old schema where a step allows). **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3) | AM-ADR-27, AM-ADR-46, AM-ADR-61, AM-ADR-62, AM-ADR-65, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
+| Postgres layout | `schema_per_agent` by default, **at most 1,000 agents per database** (S-PG: 202 relations, 0.68 MiB of catalog and 202 files per agent; hot requests flat at 2.2-2.7 ms), with agent-affinity pooling, recycling after 200 distinct schemas, the lock-table setting and export-stream per-agent backups mandatory; `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) above 1,000 and when agents are created often (240 ms per schema against 0.7 ms); one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream | AM-ADR-28, AM-ADR-63, [storage §8](agent-memory-storage.md#8-postgres-backend) |
 | Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. At 1M: frequent-term lexical queries rank a window of the newest matches; vector search runs over core-resident binary codes (about 57 MB per 1M-memory agent) with a primary-key rerank and a recall gate on real embeddings | AM-ADR-47, AM-ADR-48, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
@@ -112,6 +115,7 @@ by the round-4 decisions.
 | RC-51 and RC-52 | Accepted (round 6, below) |
 | RC-53 to RC-56 | Accepted (round 7, below) |
 | RC-57 to RC-59 | Accepted (round 8, below) |
+| RC-60 to RC-64 | Accepted (round 9, below) |
 
 ### Decision index (AM-ADR)
 
@@ -136,6 +140,7 @@ by the round-4 decisions.
 | 49-51 | Round 6 | Accepted ([below](#new-decisions-am-adr-49-to-51)): HTTP/JSON API instead of gRPC, browser sessions for the UI, frame rules and canonical proofs |
 | 52-57 | Round 7 | Accepted ([below](#new-decisions-am-adr-52-to-57)): typed read results, settle as an engine control, entity kind hints from P1a (amends 29), the conflict-walk path rule, deterministic rule delivery, link-stage supersession time (amends 06) |
 | 58-60 | Round 8 | Accepted ([below](#new-decisions-am-adr-58-to-60)): the polkit password check, FIDO2 strong presence and the `agent-memory-keys` helper, Linux keystores and the token cache (all amend 40) |
+| 61-65 | Round 9 | Accepted ([below](#new-decisions-am-adr-61-to-65)): durable commits off the CPU threads (amends 19 and 27), cheap migration steps (amends 27), `schema_per_agent` conditions (amends 28), the power-loss test policy, store manager corrections and a cold-open budget (amends 27) |
 
 ### Spikes and questions that still need the owner
 
@@ -144,10 +149,155 @@ by the round-4 decisions.
 | S-1 light CLI transport, S-2 embedding runtime, S-3 embedded engine | **Closed** in round 5 ([S-1](../spikes/cli-transport/RESULTS.md), [S-2](../spikes/embed-candle/RESULTS.md), [S-3](../spikes/turso/RESULTS.md)) | Nothing further; the S-2 re-budget is applied, `ort` remains the owner's option, Turso the owner's deferred preference |
 | S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | **Linux half closed** in round 8 ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Whether to make FIDO2 mandatory for admin (`auth.admin_presence = "fido2"`, from P2); when to resume the macOS half |
 | Turso backend (deferred) | When Turso meets the entry criteria of [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) | Whether to schedule it |
-| S-PG Postgres `schema_per_agent` threshold | P4 (or when Postgres is pulled forward) | Confirm or move the 1,000-agent default |
+| S-7 fleet, power loss, write concurrency; S-PG Postgres `schema_per_agent` threshold | **Closed** in round 9 ([results](../spikes/fleet-durability/RESULTS.md)) | Nothing further; fsync-bound budgets are re-measured on the reference runner |
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | Open questions for the owner | | None at present |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 9 (2026-12-02): spike S-7 (fleet, power loss, write concurrency, S-PG)
+
+Spike S-7 ([results](../spikes/fleet-durability/RESULTS.md)) tested the SQLite write path under
+simulated power loss, a fleet of 2,000 stores, writer lanes for one agent and for 100 agents, and
+the Postgres `schema_per_agent` threshold (S-PG). It ran on a shared 4-vCPU Firecracker VM with a
+virtio disk whose fsync p50 moved between 1 and 4 ms during the day, with other spikes' jobs often
+running: counts and sizes are firm, and every fsync-bound latency is re-measured on the reference
+runner's NVMe before a budget is accepted or re-budgeted. S-6 (search at scale) and S-8 (libSQL)
+are still running; nothing here touches search (storage §10.3) or the backend choice.
+
+### Results
+
+| Part | Result |
+| --- | --- |
+| Power loss (LazyFS, which discards unsynced data) | **Pass.** `synchronous = FULL`: 60 faults during savepoint-per-operation group commits, 0 of 36,944 acknowledged operations lost, 0 partial batches; `integrity_check`, foreign keys and FTS consistent every time. Spool: 60 faults, 0 of 16,270 acknowledged records lost. Negative controls lost data as they must: `NORMAL` lost 1,666 acknowledged operations in 17 of 20 faults (never atomicity); the spool without its record fsync lost every record. Spooled write on the real disk 1.32 / 4.50 ms p50 / p95. Not covered: lost metadata (directory fsync, WAL creation and truncation) and torn sectors |
+| Fleet (2,000 stores × 10k, LRU 256) | **Holds structurally**: about 1,080 descriptors and about 200 MiB of RSS with 64 readers; hit rates 45 / 66 / 82 % at Zipf 0.8 / 1.0 / 1.2. Open + schema check 1.3 / 1.7 ms warm, **7.6 / 20.6 ms cold**; first request to a closed store +3.2 / 4.2 ms warm, **+21 / 76 ms cold**; closed-store requests in the mix 12-20 ms p50, 26-78 ms p95, against "+ ≤ 5 ms". The page-cache rule did not add up (2 MiB × 320 connections > 256 MiB) and the parsed schema (0.5 MiB per connection) was in no budget. The fleet is 24-30 GB without vectors, about 60 GB with |
+| Lazy migration | 1.6 s per cold 10k store, about 53 minutes for 2,000, mostly SQLite checking every row of `memories` on `ADD COLUMN` to a `STRICT` table with CHECK constraints |
+| Write concurrency | (a) One agent, 16 writers: 1,501 acks/s, ack p95 19 ms (targets ≥ 2,000/s, ≤ 5 ms); limits: about 0.4 ms of CPU per `remember` and a bare fsync p95 of 5.5 ms on this disk; the 2 ms collection window only added latency. (b) 100 agents, one writer each: **730 acks/s, ack p50 110 ms, p95 292 ms**, because 4 writer threads each hold one fsync; fsync contention is not the cause (16 parallel fsyncs on 16 files: 8,494/s, one thread: 242/s); a `syncfs` syncer gave +43 to +131 % even under load |
+| S-PG (Postgres 16) | **Closed.** Hot requests flat from 100 to 5,000 schemas (2.2-2.7 ms p50 warm), the same as `shared` with RLS (2.9 ms). Per agent: 202 `pg_class` rows, 1,158 `pg_attribute` rows, 0.68 MiB of catalog, 1.9 MiB of disk, 202 files (5,000 agents: 1.01M relations, 3.4 GiB of catalog, a million files). Backend memory 0.28 MiB per schema touched on the hot path, 0.78 MiB with every table (1.4 GiB for one backend at 5,000). `pg_dump -n` of one agent 1.9 / 29 / 156 s at 100 / 1,000 / 5,000 (per-agent backup O(N²)); the whole-database dump failed at 1,000 with the default lock table. Creating an agent about 240 ms (`shared`: 0.7 ms); migrating all 5,000 schemas 23 s |
+| Disk per memory | 1.2-1.5 KB measured (budget 2.5 KB) |
+
+### Decisions
+
+| Area | Decision | Where |
+| --- | --- | --- |
+| Durable commits off the CPU threads | A lane thread never waits on an fsync. **Design A (default)**: the prepared transaction commits with `FULL` on a commit pool of up to 64 threads, relying on SQLite's own durability logic (directory sync included). **Design B (optional)**: `NORMAL` commits and a WAL-sync stage (Linux `files`, up to 64 in flight, or `syncfs`; macOS `F_FULLFSYNC` rounds), with `PERSIST_WAL`, a directory fsync per new WAL inode, a `(st_dev, st_ino)` check of its descriptor, and `syncfs` refused unless the data root is its own file system; B becomes the default only if the reference bench shows a clear gain (≥ 25 %). No collection window. Idempotent replays wait for their row's batch to be durable; with B readers may see a batch before it is durable (round 9 review) | storage §7.1, §7.2, §7.3; ingestion §3.1, §3.3, §3.6, §3.8; architecture §7, §12 |
+| Durability rule | An acknowledgement, an admin operation's answer, an idempotency row or a spool replay's answer is never released on a `NORMAL` commit alone (the stage's sync, or a `FULL` commit where no stage runs) | storage §7.1; architecture §7 |
+| Budgets | Kept, with the caveat that every fsync-bound number is re-measured on the reference NVMe: ack p95 ≤ 5 ms (one agent), new ≤ 10 ms with 100 agents writing one at a time at 2,000 acks/s; capacity ≥ 2,000/s for one agent and ≥ 10,000/s across 100 agents with **one writer per agent** | storage §7.3; ingestion §3.3; architecture §8 |
+| Fleet store manager | Descriptor formula (writer 3, the WAL-sync stage 1 with design B, each reader 2, 1 deferred); readers `max_open / 2`; a fixed page-cache split (readers 1.5 MiB, writers 256 KiB) and the parsed schema in the RSS budget; `malloc_trim` after evictions; eviction and idle close on a closer thread; prefetch on open; warm and cold open costs stated separately, with a cold budget (+ ≤ 25 ms at 10k on NVMe) | storage §7.2; architecture §8, §12 |
+| Migration style | No `ADD COLUMN` on large tables: new data in new tables keyed by `rid`, constraints on the new table and in the core; reshapes grouped into schema majors by create-copy-swap; stores served on their old schema when every pending step allows; per-table checks; backups only before rewrites | storage §13 |
+| Postgres `schema_per_agent` | Measured costs replace the estimates; 1,000 agents per database is a ceiling; agent affinity, recycling after 200 distinct schemas, maintenance on short-lived connections, `max_locks_per_transaction` ≥ 64 × agents / (`max_connections` + `max_prepared_transactions`) and export-stream per-agent backups (above about 100 agents) are mandatory; create-agent about 240 ms; `shared` recommended when agents are created often | storage §8.1, §8.2, §12 |
+| Power-loss test policy | The LazyFS suite in CI with mandatory negative controls, and a block-level metadata test (`dm-log-writes`) on the reference runner before the P1b exit; the Turso entry criterion reuses them | evaluation §5; storage §7.0, §15; plan §4, §6 |
+| Disk | 1.2-1.5 KB per memory; the fleet bench needs about 30 GB without vectors and 60 GB with | storage §10.1; evaluation §5 |
+
+### New requirement changes RC-60 to RC-64
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-60 | Writer lanes group-commit with one fsync per batch held by a writer thread | Durable commits run off the CPU writer threads, many in flight (a `FULL` commit pool by default, a WAL-sync stage if it clearly wins), and acknowledgements follow the durable commit; ack budgets for many agents with one writer each | S-7 (b) |
+| RC-61 | A power-loss test "before the first release", unspecified | A LazyFS power-loss suite with mandatory negative controls in CI, and a block-level metadata test before the P1b exit | S-7 power loss |
+| RC-62 | First request to a closed store + ≤ 5 ms | Warm and cold opens budgeted separately; a fleet larger than RAM is the normal case | S-7 fleet |
+| RC-63 | Lazy migrations on first open, the store `unavailable` meanwhile | Cheap migration steps (no `ADD COLUMN` on large tables), run in the background, the store served on its old schema where a step allows | S-7 migration |
+| RC-64 | `schema_per_agent` up to 1,000 agents, to be confirmed by S-PG, with optional mitigations | 1,000 agents per database confirmed as a ceiling, with its conditions mandatory | S-PG |
+
+### New decisions AM-ADR-61 to 65
+
+**AM-ADR-61 Durable commits off the CPU threads** (RC-60; amends AM-ADR-27 and AM-ADR-19; revised in
+the round-9 review). *Context*: with one fsync per acknowledgement held by a writer thread, at most
+`min(cores, 8)` fsyncs are in flight; 100 agents writing one at a time got 730 acks/s and an ack p95
+of 292 ms, while 16 parallel fsyncs on 16 files reached 8,494/s. *Decision*: the CPU work of a batch
+(statements, savepoints) runs on the lane threads, which never wait on an fsync; the durable commit
+runs elsewhere with many in flight, and acknowledgements follow it. **Design A, the default**: the
+prepared transaction commits with `synchronous = FULL` on a commit pool sized for I/O concurrency (up
+to 64 threads blocked in `COMMIT`); it relies entirely on SQLite's durability logic, including the
+directory sync of a newly created WAL, and touches no WAL internals. **Design B, an optional
+optimisation**: lanes commit with `NORMAL` and a stage makes the WAL durable (Linux `fdatasync` per
+dirty `-wal`, up to 64 in flight, or one `syncfs()` per round; macOS one `F_FULLFSYNC` per round),
+which coalesces several batches of one store into one sync and syncs many stores per round; it must
+set `SQLITE_FCNTL_PERSIST_WAL`, fsync the store directory before releasing anything that depends on
+a WAL inode it has not seen, open its descriptor only after SQLite created the WAL (never
+`O_CREAT`) and check `(st_dev, st_ino)` against the path at open, after `wal_checkpoint(TRUNCATE)` and
+after any reopen (on a mismatch: reopen, sync file and directory, then release), and run `syncfs`
+only when the data root's `st_dev` differs from its parent's (refused at startup otherwise).
+**Decision rule**: B becomes the default only if the reference runner's bench (evaluation §5) shows
+at least 25 % more acknowledgements per second within the ack p95 budget, or a 25 % lower ack p95 at
+the same offered load, in the 100-agent case, with no loss in the one-agent case; otherwise A stays
+the default and B an option. Whichever runs must pass the LazyFS suite and the `dm-log-writes`
+metadata test, with the cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)`
+followed by writes and `journal_size_limit` truncation. No collection window. *Alternatives*: fsyncs
+held by the CPU threads (S-7's failure); a fixed 2 ms collection window (only added latency).
+*Consequences*: an acknowledgement still means durable under both designs; A costs threads blocked
+in I/O, B costs WAL-level code that must get metadata and inode cases right (hence the explicit
+tests); with B readers can see a batch before it is durable, and a power cut in that window removes
+it as if never written. S-7 measured only B's `syncfs` form; A with a large pool is unmeasured.
+
+**AM-ADR-62 Cheap migration steps** (RC-63; amends AM-ADR-27). *Context*: SQLite checks every row of
+a `STRICT` table, or one with CHECK constraints, on each `ADD COLUMN`: 1.6 s per cold 10k store,
+about 53 minutes for 2,000, much more at 1M. *Decision*: no `ADD COLUMN` on a large table; new data
+goes into a new table keyed by `rid` (a sparse one-to-one extension) or a table for the new concept,
+with its constraints on the new, empty table and in the core; reshapes are grouped into rare schema
+majors done by create-copy-swap in the background; each step declares whether a store can be served
+before it, and such stores open at once on their old schema while the background migrator catches
+up; checks per touched table; backups only before rewrites. *Alternatives*: drop `STRICT` and CHECK
+from large tables (cheap `ADD COLUMN`, but the database's own type and constraint checks on the most
+important tables would be lost); accept O(rows) steps with the store `unavailable` meanwhile (minutes
+at 1M). *Consequences*: steps cost milliseconds per store; an occasional join for extension data;
+the same shape on Postgres, where `ADD COLUMN` is cheap anyway.
+
+**AM-ADR-63 `schema_per_agent` conditions** (RC-64; amends AM-ADR-28). *Decision*: 1,000 agents per
+database is a ceiling; agent-affinity pooling, backend recycling after 200 distinct schemas,
+maintenance on short-lived connections, `max_locks_per_transaction` sized by the installer and
+per-agent backup by the export stream (never `pg_dump -n` above about 100 agents) are part of the
+layout; `shared` is recommended when agents are created often and required above 1,000.
+*Alternatives*: move the threshold (nothing breaks abruptly below 1,000: every cost is linear);
+`shared` only (gives up per-agent schemas, `DROP SCHEMA` and per-agent dumps at small scale).
+*Consequences*: a pooled backend's memory stays bounded (0.28 MiB per schema touched); per-agent
+backup stays O(agent).
+
+**AM-ADR-64 Power-loss test policy** (RC-61). *Decision*: the LazyFS suite of S-7 runs in CI on
+Linux (≥ 50 faults, zero lost acknowledged operations, partial batches or inconsistencies, through
+the durable-commit design that runs, with the explicit cases of WAL creation, reopen after eviction,
+`wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation; the spool likewise),
+with **mandatory negative controls** that must lose data
+(`NORMAL` without a sync, the spool without its record fsync); a block-level test with
+`dm-log-writes`, replayed to every flush, covers metadata and runs on the reference runner before
+the P1b exit; macOS uses a VM power-off test. *Alternatives*: `kill -9` only (keeps the page cache:
+proves nothing about power loss); LazyFS alone (misses directory fsyncs and WAL creation).
+*Consequences*: a harness that cannot detect loss fails by itself; Turso's power-loss entry
+criterion is this same suite.
+
+**AM-ADR-65 Store manager corrections and a cold-open budget** (RC-62; amends AM-ADR-27).
+*Decision*: the measured descriptor formula; readers sized at `max_open / 2` and kept with recently
+used stores; a fixed page-cache split and the parsed schema in the RSS budget; eviction and idle
+close on a closer thread; prefetch on open; the first request to a closed store budgeted warm
+(+ ≤ 5 ms) and cold (+ ≤ 25 ms at 10k, on NVMe, to be measured). *Alternatives*: keep "+ ≤ 5 ms" for
+every closed store (true only when the file is cached, which a fleet larger than RAM is not); more
+RAM (does not scale with agents). *Consequences*: honest fleet budgets; more readers cost about
+0.5 MiB of parsed schema each.
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| Durable-commit design (revised after the coordinator's review) | A `FULL` commit pool by default; the WAL-sync stage only if the reference bench shows a ≥ 25 % gain | A relies on SQLite's own durability logic, directory sync included; B's advantages (coalescing per store, `syncfs` or `F_FULLFSYNC` rounds) must pay for the WAL-level code it adds. Within B, per-store `fdatasync` by default and `syncfs` only on a dedicated data file system (checked by `st_dev` at startup) |
+| The durability rule's wording | "Never released on a `NORMAL` commit alone" instead of "never commits with `NORMAL`" | With design B every lane commit is `NORMAL`; what matters is that nothing answers a caller before its commit is durable |
+| Registry writes | `FULL` commits | Low rate, one file; simpler |
+| Cold-open budget | + ≤ 25 ms p95 at 10k (30 at 100k, 50 at 1M) on NVMe | S-7's +76 ms came from 0.3-1 ms random reads on a virtual disk; about 60-100 such reads take 5-10 ms on NVMe; prefetch on open helps further. Re-measured before acceptance, not loosened before |
+| Many-agents ack budget | p95 ≤ 10 ms at 2,000 acks/s (100 agents × the nominal 20/s) | The case that needs cross-store fsync overlap; one agent keeps ≤ 5 ms |
+| Readers | `max_open / 2` (128) | 64 readers for 256 stores made 22-57 % of hits open a reader first; each reader costs 2 descriptors and about 0.5 MiB of parsed schema |
+| Extension tables over dropping `STRICT` | Extension tables | Keeps database-level checks on the hottest tables |
+
+### Open questions for the owner
+
+None.
+
+### Document changes (round 9)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-storage.md](agent-memory-storage.md) | §7.0 power-loss result and limits; §7.1 the durability rule; §7.2 descriptors, readers, page cache, parsed schema, closer thread, warm and cold open costs; §7.3 no collection window, the durability stage, budgets with the reference-runner caveat; §8.1 measured costs, the ceiling and mandatory conditions; §8.2 create-agent time; §10.1 disk per memory and the ack row; §12 per-agent Postgres backup; §13 migration cost and style; §15 power-loss row |
+| [agent-memory-ingestion.md](agent-memory-ingestion.md) | §3.1 diagram and the durability note; §3.3 many-agents ack budget; §3.6 power loss; §3.8 side-effect durability |
+| [agent-memory-architecture.md](agent-memory-architecture.md) | §7 writes and durability rows; §8 many-agents ack row, warm and cold open rows, fleet paragraph; §12 `durability_sync`, `readers`, page-cache comment |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | §5 fleet bench (Zipf hit rates, cold and warm, disk), concurrency bench (one writer per agent, open and closed loop), migration bench, the LazyFS power-loss suite with negative controls, the block-level metadata test, the Postgres regression bench, the reference-runner caveat |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | Spike table (S-PG and S-7 closed), P1a store manager and durability stage, A1a-6, A1b-5, P4 Postgres item, CI crash tests, Turso criterion, risks (fsync-bound writes, migrations, fleet, Postgres); the spool record fsync and the measured spool and renewal numbers; RC-60 to RC-64 |
 
 ## Round 8 (2026-12-02): spike S-5, Linux half
 
@@ -1091,7 +1241,9 @@ dependency of the server package (no model-less package; the lean build is never
 memory durably and lexically indexed in one group-committed transaction and acknowledges; encoding,
 appraisal, linking and consolidation run as jobs with stated budgets; the pipeline never blocks on
 the model; duplicates merge at the link stage. *Consequences*: millisecond saves; eventual
-consistency for vector and graph retrieval within seconds (`meta.pending`).
+consistency for vector and graph retrieval within seconds (`meta.pending`). *Round 9*: the
+acknowledgement waits for a durable commit that runs off the CPU writer threads (a `FULL` commit
+pool, or the WAL-sync stage if it clearly wins; AM-ADR-61).
 
 **AM-ADR-20 Appraisal-driven salience.** *Decision*: the channels, weights, noisy-OR, source-trust
 factors, self-report calibration and caps, tagging and re-appraisal, and the derived emotion
@@ -1159,7 +1311,9 @@ every foreign key declares its delete action; notes keep per-session staged delt
 only into ready jobs and stage results are applied only on an unchanged `row_version`.
 *Alternatives*: one file with an agent column
 (contention, no per-agent move or delete, one corruption domain). *Consequences*: per-agent backup,
-export, move and delete are file operations; fleet costs are bounded by the LRU.
+export, move and delete are file operations; fleet costs are bounded by the LRU. *Round 9*: amended by
+AM-ADR-61 (durable commits off the CPU threads), AM-ADR-62 (cheap migration steps) and AM-ADR-65 (store manager
+corrections, cold opens).
 
 **AM-ADR-28 Postgres layouts.** *Decision*: `schema_per_agent` by default up to 1,000 agents per
 database (one pool, `SET LOCAL search_path`, agent affinity, backend recycling, lazy migrations);
@@ -1169,6 +1323,8 @@ migration between layouts through export and incremental export. Spike S-PG conf
 *Round 3*: `FORCE ROW LEVEL SECURITY` with a non-owner role; `pg_advisory_xact_lock` per agent for
 one writer across servers; the `shared` layout's vector scan is not budgeted until measured.
 *Consequences*: per-agent dump and drop in the default layout; a documented path to large fleets.
+*Round 9*: S-PG confirmed 1,000 agents per database as a ceiling and made affinity, recycling by
+schemas touched, the lock-table setting and export-stream per-agent backups mandatory (AM-ADR-63).
 
 **AM-ADR-29 The graph lives in the store; entities are first-class.** *Decision*: a property graph
 in relational tables (nodes, aliases, identities, claim edges, mentions, links, sources), a

@@ -1,6 +1,6 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 8).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 9).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
@@ -11,7 +11,9 @@
 > first evaluation fixtures needed: typed read results, a bench-only settle control, entity kind
 > hints from P1a, and deterministic rule delivery. RC-57 to RC-59 (round 8) record the Linux half
 > of spike S-5: an honest polkit password check, FIDO2 as the strong admin presence, and the Linux
-> keystores and token cache.
+> keystores and token cache. RC-60 to RC-64 (round 9) record spike S-7: durable commits off the CPU threads, power
+> loss verified with negative controls, honest fleet budgets, cheap migrations, and the conditions of
+> Postgres `schema_per_agent`.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -46,7 +48,7 @@ read `[RC-28]`.
 - **In scope: the memory system.** `[RC-1]`
   - Storage with a swappable port: SQLite (default, one file per agent; Turso, the owner's
     preferred engine, later behind the same port once it meets explicit entry criteria), in-memory
-    (tests), Postgres (schema per agent by default, a shared layout for large fleets) `[RC-9]`
+    (tests), Postgres (schema per agent by default up to 1,000 agents, a shared layout for large fleets) `[RC-9]` `[RC-64]`
     `[RC-29]` `[RC-41]` `[RC-49]`.
   - Read services: session context (rules, self-model, notes) with a stable content hash; hybrid
     recall within a token budget; entity profiles and graph neighbourhoods `[RC-30]`; transitive
@@ -72,10 +74,12 @@ read `[RC-28]`.
   otherwise the call fails with `ambiguous_agent` and the agent asks the user. Instances and
   sub-agents resolve to the agent's one store; sessions separate only working memory and
   provenance.
-- **Concurrency** `[RC-6]` `[RC-22]` `[RC-29]`: the server is the single writer of each agent store;
+- **Concurrency** `[RC-6]` `[RC-22]` `[RC-29]` `[RC-60]`: the server is the single writer of each agent store;
   concurrent instances and sub-agents are serialized safely through one writer lane per agent with
   group commit; all writes of a request are atomic; readers never block; no LLM, embedding or
-  network call inside a write transaction. An acknowledged memory is searchable by the next request.
+  network call inside a write transaction. An acknowledged memory is searchable by the next request
+  and survives power loss; many agents writing at once must not be limited by one fsync per writer
+  thread.
 - **Embeddings** `[RC-8]` `[RC-19]` `[RC-36]`: a local embedding model is required, CPU only,
   downloaded on demand (not bundled), pinned by hash in the server binary, cached in the server's
   data directory, from a configurable mirror; `model install --from <file>` installs it offline.
@@ -257,9 +261,15 @@ read `[RC-28]`.
   an agent credential, forgetting residue = 0 (no erased name left anywhere in a store). The suites
   control read-after-write through the engine (drain the pipeline, or pause it at intake), never
   through a protocol field; contradiction leakage is measured on settled stores.
-- **Performance** `[RC-5]` `[RC-29]`: budgets per operation for one agent at 10k, 100k and 1M
-  memories (100k entities at 1M), for a fleet of thousands of agents per server, and for the light
-  CLI and the pipeline, measured on reference hardware at phase exits.
+- **Performance** `[RC-5]` `[RC-29]` `[RC-62]`: budgets per operation for one agent at 10k, 100k and 1M
+  memories (100k entities at 1M), for a fleet of thousands of agents per server (warm and cold opens
+  of closed stores budgeted separately), and for the light CLI and the pipeline, measured on
+  reference hardware at phase exits.
+- **Durability verified** `[RC-61]`: a power-loss suite with negative controls in CI and a
+  block-level metadata test before release; no acknowledged write may be lost.
+- **Upgrades** `[RC-63]`: a schema upgrade never makes thousands of stores unavailable for long:
+  migrations are cheap per store and run in the background, the store serving its old schema where
+  that is safe.
 - **External datasets** (LongMemEval, BEAM): tracked with retrieval and QA metrics against
   baselines; targets set by the owner after a first baseline.
 
