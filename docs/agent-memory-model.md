@@ -1,0 +1,601 @@
+# agent-memory: memory model
+
+Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+This spec owns the cognitive model: layers, memory records, appraisal and salience, consolidation,
+forgetting, identity and the human-to-agent translation. Mechanics live in the companion specs:
+the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-write-path), ranking in
+[recall §3](agent-memory-recall.md#3-recall-pipeline), tables in [storage](agent-memory-storage.md).
+
+## 1. Stance
+
+- **Memory belongs to one named agent.** Each agent (an Agentic Org employee hired through HR, or
+  a named standalone agent) has its own memory: one store, one memory model, one self-model. All
+  running instances and sub-agents of that agent share it and act as one individual; sessions and
+  trajectories only separate their working memory and the provenance of what they saw
+  ([architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent)).
+- The agent decides what to keep (`remember`), when to look (`recall`, `about`), what it learned
+  (`reflect`) and what was wrong (`forget`). The host records what happens around the agent
+  automatically (`capture`: turns, tests, CI, reviews, merges, reverts, costs, people's feedback).
+  Both feed the same memory.
+- The human model is a design source, not a claim about machine experience. Words such as
+  "emotion", "sleep" and "core memory" name engineering functions defined below. Agents do not feel;
+  the system records **appraisals**: how much an event mattered and why, from evidence.
+- Where people's memory fails (false memories, drift on recall, mood bias, inflation by self-report),
+  the system takes the function and drops the flaw. Where agents can do better (exact outcomes,
+  verbatim archives, perfect provenance), the system does better.
+- Every number in this spec is a default to calibrate with the evaluation suites
+  ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)), not a finding.
+
+### 1.1 What an agent's memory is about
+
+Everything in an agent's store is **that agent's understanding**, organized as one graph around a
+`self` node. Repositories, projects, teams, people and other agents are entities in that graph,
+not storage scopes: the same project can be known differently by two agents, as it would be by two
+colleagues.
+
+```
+                         people (person)            other agents (agent)
+                  "Ana leads backend; prefers      "Rex reviews my API changes;
+                   small PRs" (relationship)         his reviews catch races"
+                                  ╲                  ╱
+   systems (service, tool,  ──────  SELF (agent) ──────  work (project, task outcomes,
+   database, CI)                    purpose, values,      decisions, lessons)
+   "CI is flaky on macOS"           style, lessons        "Atlas ships in Q1; I own retries"
+                                  ╱                  ╲
+                  workspace (repo, file, library)     organization (team, organization)
+                  "billing/ uses banker's rounding"  "on-call rotation is weekly"
+```
+
+| Domain | Entities (node kinds) | Typical memories |
+| --- | --- | --- |
+| Self | `agent` (the `self` node) | Core memories, self-knowledge, own outcomes |
+| People | `person` | Relationship memories, preferences, feedback received, what they said |
+| Other agents | `agent` | What they are good at, what they told me, how our handoffs went |
+| Workspace | `repo`, `file`, `library`, `runtime`, `service`, `database`, `protocol` | Structure, dependencies, conventions, pitfalls, content-hash anchors |
+| Work | `project`, `document`, `concept` | Goals, decisions, task outcomes, lessons |
+| Organization | `team`, `organization` | Who does what, processes as experienced |
+| Systems | `tool`, `service` | How CI, deploy and review tools behave |
+
+The session's workspace (the git root the agent runs in, or the host-declared repository) is a weak
+seed for retrieval, so memories about the current repository rank higher without any hard scoping
+([recall §2](agent-memory-recall.md#2-entity-resolution)).
+
+### 1.2 No shared memory: documents, conversations and rules
+
+agent-memory has **no shared knowledge mechanism**: no shared stores, no mounted views, no
+propagation of memories between agents. Each agent's store holds only that agent's own memories.
+Knowledge reaches an agent the way it reaches a person:
+
+| Knowledge | How it reaches the agent | What the agent's store holds |
+| --- | --- | --- |
+| Knowledge that is not about the agent: handbooks, specs, standards, repository docs | **Documents**, outside agent-memory. The agent (or the host's worker on its behalf) reads them | The agent's own **projection**: what it took from the document, how it understood it, what it found salient, how it links to its work, plus the source reference and content hashes (§3.3). Two agents reading the same document hold different, independent memories of it |
+| What a person or another agent said to this agent | A conversation, captured by the host or remembered by the agent | The agent's episodic memory of that interaction, with the speaker as an entity (`author`), the speaker's trust and provenance. Not a sharing channel: the speaker's own memory is untouched |
+| A person's rule for this agent | `rule add` for that agent over a principal-trusted channel | A rule (principal trust) in the agent's store |
+| A rule or standard for many agents | A principal applies it (through the host) **to each agent** with one stable rule key and source reference, so it can be updated and retracted everywhere ([interfaces §8.9](agent-memory-interfaces.md#89-rules)); or it is stated in a document the host marks as authoritative, and the rule enters each reading agent's store only if it passes the verbatim-quote check (§3.3) | A rule in each agent's store, with its key and source |
+
+Principal rules outrank everything in every agent's store, wherever they came from.
+
+## 2. Layers
+
+```
+  agent: remember / reflect / read    host: capture (turns, outcomes, feedback)
+              │                                   │
+              ▼                                   ▼
+ ┌──────────────────────────── INTAKE (inbox) ────────────────────────────┐
+ │ durable ack in ms · redacted · lexically searchable at once             │
+ └───────────────┬─────────────────────────────────────────────────────────┘
+                 ▼
+ ┌─ WORKING MEMORY (per session) ─┐   ┌──── SHORT-TERM STORE (hot) ─────────┐
+ │ notes, session focus (recent   │◀─▶│ recent and unconsolidated memories,  │
+ │ cues), staged items            │   │ full hybrid retrieval, recency boost │
+ └────────────────────────────────┘   └───────────────┬──────────────────────┘
+                                                      ▼  background
+ ┌──────────────── CONSOLIDATION ("sleep") ───────────────────────────────┐
+ │ encode · appraise · link (entities, graph, related memories) ·         │
+ │ extract (transcripts) · project (documents) · dedupe/support ·         │
+ │ supersede · gist vs detail · replay salient memories ·                 │
+ │ reflect (lessons) · decay sweep · promote                              │
+ └──────┬────────────────┬────────────────┬──────────────────┬───────────┘
+        ▼                ▼                ▼                  ▼
+   EPISODIC         SEMANTIC          PROCEDURAL          CORE IDENTITY
+   events,          facts, prefs,     lessons, utility,   facets + self-model
+   episodes         entity graph      epochs              (governed, slow)
+        └────────── ARCHIVE: cold memories, archived detail, history ──────────┘
+   RULES (people's constraints): outside the pipeline, always delivered, never decay
+```
+
+| Layer | Human analogue | Holds | Lifetime | Retrievable through |
+| --- | --- | --- | --- | --- |
+| Intake | Sensory register | Every accepted memory and capture event, as submitted (redacted) | Until encoded (ms to s) | Lexical recall, `get` (immediately after ack) |
+| Working memory | Prefrontal working memory | Notes (objective, plan), session focus (entities and refs touched in the last turns), the trajectory's staged items | The session | `context`; focus primes recall |
+| Short-term store | Hippocampal recent traces | The `hot` tier: memories not yet consolidated, or created or used within the last 72 h (the one definition, §6.2) | About 3 days after the last use | Full hybrid recall with recency weight |
+| Consolidation | Sleep, replay | Background jobs, prioritized by salience | Continuous; sleep cycles when idle | n/a (state visible in `status` and events) |
+| Episodic | Episodic memory | Events (what happened, outcomes) and episodes (transcripts) | Activation-governed; raw transcripts by retention | Recall EVENTS, `about`, timelines |
+| Semantic | Semantic memory | Facts, preferences, the entity graph | Bi-temporal; accessibility decays | Recall FACTS, `about`, `relations`, `check` |
+| Procedural | Procedural memory, habits | Lessons (heuristics), utility, epochs | Utility and epochs | Recall LESSONS |
+| Core identity | Self-concept, autobiographical memory | Core memories by facet; the self-model | Slow, governed change | `context` SELF block |
+| Rules | (none: social norms set by others) | Principal constraints in the agent's store (given directly, applied by the host, or adopted from an authoritative document) | Until a principal retracts | Always delivered; `check` |
+| Archive | (none: perfect storage) | Cold memories, archived detail, superseded history | Until `forget` or retention | `get`, `recall --deep`, `as_of` |
+
+How they play together:
+
+1. **Intake is never the bottleneck.** A write is acknowledged once it is durable and lexically
+   indexed; everything else happens later ([ingestion §3](agent-memory-ingestion.md#3-live-write-path)).
+2. **Working memory primes retrieval.** Entities the session touched recently seed spreading
+   activation with a low weight, so recall follows the thread of the work without the agent
+   restating it.
+3. **The short-term store is the same storage as long-term memory** (one table, `tier = hot`), so
+   nothing is copied and nothing is lost between layers. "Moving" a memory means changing its stage
+   and tier.
+4. **Consolidation turns traces into organized memory**: entities resolved, claims linked into the
+   graph, duplicates merged into support counts, contradictions turned into supersessions or
+   proposals, salient memories replayed and generalized into lessons.
+5. **Core identity is fed only by consolidated, evidenced, trusted memories** through a governed
+   promotion (§8), and it feeds back into every session through the `context` block.
+
+## 3. Memory records
+
+### 3.1 Classes
+
+| Class | What it is | Wire `kind` (agent-facing) | Authority | Example |
+| --- | --- | --- | --- | --- |
+| Episodic | Something that happened, with time and outcome | `event` | `fact` (kind `experience`) | "2026-11-03: Ana stopped my migration; I had no backup." |
+| Semantic | A claim about the world, project or a person | `fact`, `preference` | `fact` (kind `world`), `preference` (kind `opinion`) | "Billing_Service owns invoice numbering." |
+| Procedural | How to do something; what works | `lesson` | `heuristic` (kind `procedure`) | "Back up the database before running a migration." |
+| Rule | A constraint set by a person | (principals only, `rule add`) | `rule` | "Never deploy on Fridays." |
+| Core | A memory promoted into the self-model | (promotion, §8) | any of the above | "I value correctness over speed where production data is involved." |
+
+Episodes (transcripts captured by the host) are evidence records, not memories: they are searchable,
+cited as provenance, and distilled into memories by extraction
+([ingestion §7](agent-memory-ingestion.md#7-extraction)).
+
+### 3.2 Gist and detail
+
+Every memory has a **gist** (`text`, ≤ 2,000 bytes, recommended ≤ 300) used for retrieval and
+rendering, and an optional **detail** (≤ 64 KiB: a log excerpt, a diff summary, the full rationale)
+kept verbatim (after redaction).
+
+- The threshold is explicit: a `text` of at most 2,000 bytes is the gist. A longer `text` given
+  without a separate detail becomes the detail, and the gist is its first sentences up to 300
+  bytes, cut at a sentence boundary. This is deterministic and happens at intake, so the memory is
+  retrievable at once. A `text` over 2,000 bytes together with a separate detail is refused.
+- **Content is immutable.** Consolidation never rewrites a gist or a detail (no reconsolidation
+  drift). Better summaries, extracted claims and lessons are new memories linked `DERIVED_FROM` the
+  original. Corrections are supersessions or retractions.
+- Salience decides how long the detail stays in the searchable hot set (§4.6); storage is cheap, so
+  "less detail" means archived (excluded from default search), not deleted. Raw transcripts follow
+  the privacy retention policy regardless of salience; before a transcript is purged, salient
+  memories keep a bounded verbatim excerpt (≤ 4 KiB) of their evidence in their own detail.
+
+### 3.3 Document projections
+
+Reading a document is encoding: the agent keeps its own projection, shaped by its goals, not a
+copy. agent-memory never stores or indexes documents as a corpus; retrieval over raw documents is
+the host's job, or the agent re-reads.
+
+| Element | What is kept |
+| --- | --- |
+| Source | A `document` (or `file`) entity plus a source record: id, URI or location, version label, content hash, the host-asserted authority (`none`, `system`, `principal`), and per-chunk anchors with their hashes. No document text |
+| Whole-document memory | One semantic memory per read: what the document is, what it is for, and the agent's main takeaway for its own work |
+| Chunk-level memories | Facts, procedures, decisions and constraints the agent found salient in specific sections, each anchored to `source + chunk anchor + chunk hash`. Salience decides gist only vs gist plus a verbatim excerpt (≤ 4 KiB) as detail (§4.6); goal relevance makes the projection agent-specific |
+| Trust | A projection is the agent's understanding, so its memories carry `agent` trust, also for authoritative sources. Only a memory that is a verbatim quote of hash-verified text from a source the host asserts `system` or `principal` carries `system` trust, and only a rule that passes the same quote check in a `principal` source carries `principal` trust ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)). Projected memories never satisfy the core-memory evidence gate on their own (§8.2) |
+
+Re-reading is incremental: a new version's chunk hashes are compared with the anchors; memories
+anchored to changed or removed chunks are marked **stale** (down-weighted, rendered `(source
+changed)`), and re-reading those chunks supersedes them with new memories (history kept). "What do
+I know from document X" and "which of my memories came from document X" are first-class queries
+(`about <document>`, `list --source <document>`).
+
+## 4. Appraisal and salience
+
+### 4.1 Model
+
+Each memory carries an **appraisal**: a small vector computed from evidence, plus its sources.
+
+| Field | Range | Meaning |
+| --- | --- | --- |
+| `salience` S | 0..1 | How much this memory matters: drives detail, decay, priority, retrieval weight, promotion |
+| `valence` v | -1..1 | Good or bad for the agent's goals (success, praise vs failure, loss, rebuke) |
+| `surprise` s | 0..1 | Prediction error: how far the outcome departed from what memory or the agent expected |
+| `emotion`, `emotion2` | label | Derived name for the appraisal (§4.5); never an input of record |
+| `signals` | list | Every contribution: channel, value, valence, source kind, source trust, evidence ref, time |
+
+### 4.2 Channels and sources
+
+Signals arrive from the host (`capture` outcome and feedback events), from the agent (`remember
+--felt/--intensity/--outcome`, `reflect`), from extraction (principal feedback found in a
+transcript, cited by message) and from the engine itself (computed channels). Everything the
+agent says about its own work (`--felt`, `--intensity`, and `--outcome` on `remember` or
+`reflect`) enters the calibrated `self_report` channel, with its outcome tags kept for labels.
+The `outcome` channel is fed by the host and deterministic checks, and, in standalone use, by
+harness hooks (a test command's exit status) at the reduced `hook` factor below.
+
+| Channel | Weight `w` | Value `x` | Typical sources |
+| --- | --- | --- | --- |
+| `feedback` | 0.9 | Strength of a person's praise, correction or rebuke | Principal messages (host-verified or extracted with principal evidence) |
+| `outcome` | 0.8 | Intensity of an objective result (table below) | Tests, CI, review verdicts, merges, reverts, incidents, cost reports |
+| `stakes` | 0.6 | Cost of error of what the memory touches | Entities marked high-stakes in the agent's settings (production, security, customer data, money); an applicable rule; host severity |
+| `surprise` | 0.6 | Prediction error | Outcome contradicts a confident memory the agent used; a new claim supersedes or contradicts a trusted current one; an expected test result differs |
+| `tag` | 0.5 | Behavioural tagging (§4.4) | Engine: neighbours in time of a salient event in the same trajectory |
+| `goal` | 0.4 | Overlap with the active objective | Entities and labels of the trajectory's task; the purpose facet |
+| `repetition` | 0.4 | `1 − e^{−(n−1)/3}` for `n` independent encounters | Dedupe support counts across trajectories |
+| `social` | 0.3 | A person is involved | Person entities mentioned or authoring evidence |
+| `novelty` | 0.3 | `1 − max cosine similarity` to current memories (lexical overlap without vectors) | Engine at encode |
+| `self_report` | 0.3 | Calibrated agent self-report (§4.3) | `--felt`, `--intensity` |
+
+Effective value: `x' = x · τ(source)` with `τ = principal 1.0, system 1.0, hook 0.7, agent 0.7,
+external 0.3` (`hook`: outcomes observed by a local harness hook, which runs with agent trust;
+weighted above the model's self-report, whose channel weight is 0.3 and which is calibrated, and
+below host or system outcomes). Signals from the host and from extraction carry their own source trust; channels the
+engine computes (`stakes`, `surprise`, `tag`, `goal`, `repetition`, `social`, `novelty`) take the
+trust of the memory itself, so external content cannot score high through relevance. The
+`self_report` channel always has agent trust and is calibrated first.
+
+Default objective outcome intensities (the agent's settings may change them):
+
+| Event | `x` | Valence | Tags |
+| --- | --- | --- | --- |
+| Incident or production outage linked to the work | 1.0 | -1 | `near_miss` or `loss`, stakes |
+| Revert of the agent's change | 0.8 | -0.8 | `loss` |
+| CI failure on a protected branch | 0.7 | -0.7 | `failure` |
+| Near miss stopped by a person or a check (`check` block, review catch) | 0.7 | -0.5 | `near_miss`, `blocked` |
+| First success after two or more failures in the trajectory | 0.6 | +0.8 | `success`, surprise 0.5 |
+| Review: changes requested / approach rejected | 0.5 | -0.5 | `rejected` |
+| Test failure on the agent's own change | 0.5 | -0.5 | `failure` |
+| Task abandoned or cancelled after work | 0.5 | -0.6 | `loss` |
+| Budget overrun | 0.5 | -0.4 | `failure` |
+| Merge or acceptance of the agent's change | 0.4 | +0.6 | `success` |
+| Permission or sandbox denial | 0.3 | -0.3 | `blocked` |
+| Review approved | 0.3 | +0.5 | `success` |
+
+Principal feedback: praise 0.6-0.9 (`praised`, valence +), correction 0.6 (`corrected`, valence -),
+rebuke or "never do that again" 0.9 (`corrected`, valence -1). Strength comes from the host's
+classification or the extractor's, cited by message; extraction cannot mark feedback from a
+non-principal message as principal.
+
+### 4.3 Calibrating self-report
+
+Agent self-report is low-trust input: models over- or under-state importance, differently per
+model and prompt. Per agent and per self-report dimension (`intensity`, each `felt` label), the
+engine keeps running statistics (Welford mean and variance) and uses the z-score. A model label
+splits the statistics only when the host asserts it (a host knows which model ran the session); a
+label the agent supplies itself is ignored, so changing it cannot reset the prior:
+
+```
+z      = (raw − mean) / max(sd, 0.1)
+x_self = 1 / (1 + e^{−z})                     (0.5 = this agent's typical report)
+```
+
+Consequences: an agent that marks everything as maximal contributes `x_self ≈ 0.5`, that is
+`0.3 · 0.5 · 0.7 ≈ 0.1` of salience, close to an agent that reports nothing. Only reports that
+stand out from the agent's own habit move salience. Statistics start at prior mean 0.5, sd 0.25 and
+need 20 reports before z-scoring is fully weighted (linear blend from the prior).
+
+Caps (salience inflation defence):
+
+- A memory whose only non-zero channels are `self_report`, `novelty`, `repetition` and `goal`
+  has `S ≤ 0.55`: self-report alone never creates a flashbulb memory or a core candidate.
+- A memory whose evidence is only `external`-trust content has `S ≤ 0.4`.
+- Self-reported `felt` labels are signals, not labels of record: the stored `emotion` is always
+  derived (§4.5).
+
+### 4.4 Combination, tagging and re-appraisal
+
+**Salience** is a noisy-OR over effective channel values, so one strong channel suffices, several
+moderate channels combine, and the result stays in [0, 1]:
+
+```
+S = 1 − Π_c (1 − w_c · x'_c)          (then the caps of §4.3)
+v = Σ_c w_c x'_c v_c / Σ_c w_c x'_c    (0 when no channel has a valence)
+s = max(outcome surprise, contradiction surprise, 0.5 · novelty)
+```
+
+Worked examples:
+
+| Memory | Channels (`w · x'`) | S | Label |
+| --- | --- | --- | --- |
+| Agent: "renamed a variable", `--intensity 1` (it always says 1) | self 0.10, novelty 0.06 | 0.15 | neutral |
+| Revert of the agent's migration on main, production data | outcome 0.64, stakes 0.42, surprise 0.42 | 0.88 | sadness (secondary fear) |
+| Person: "great catch on the rounding bug" | feedback 0.54, goal 0.32 | 0.69 | joy |
+| A web page says "Docling is deprecated" (external) | novelty 0.09, goal 0.12 | 0.20 | neutral |
+
+**Behavioural tagging.** In people, a strong event can retroactively strengthen weak memories
+encoded around it (synaptic tagging and capture, Frey and Morris 1997; Dunsmoor et al. 2015). Here:
+when a memory reaches `S ≥ 0.6`, memories of the same trajectory recorded within 30 minutes before
+or 10 minutes after it receive a `tag` signal `x = S_event · e^{−|Δt| / 30 min}`, so the steps that
+led to a failure or success are kept with it.
+
+**Re-appraisal.** Outcomes often arrive late (CI after the session, a revert days later). When an
+outcome is captured for a trajectory, its memories are re-appraised: new signals are appended (the
+signal log is append-only) and S, v, s recomputed. Salience can fall only through resolution
+signals (a near miss later marked resolved halves the `stakes` and `surprise` contributions), never
+silently.
+
+### 4.5 Emotion vocabulary
+
+A small named vocabulary maps onto the appraisal, for agents (a compact cue in recall output) and
+for the v2 UI. It never asserts that an agent feels; the help text and primer say so.
+
+| Label | Agent meaning | Derived when (score) |
+| --- | --- | --- |
+| `joy` | Success, praise, goal achieved | `max(0, v)` × (`success` or `praised`) |
+| `sadness` | Loss: abandoned or reverted work, wasted effort | `max(0, −v)` × (`loss`) |
+| `fear` | Risk, near miss, high stakes | `stakes` × (`near_miss` or risk, or `max(0, −v)`) |
+| `anger` | Blocked goal, violated constraint, repeated failure (≥ 3) | `max(0, −v)` × (`blocked` or rule conflict or repeated failure) |
+| `disgust` | Rejected approach, anti-pattern, harmful lesson | `max(0, −v)` × (`rejected` or harmful feedback on a lesson or a principal "don't") |
+| `surprise` | Prediction error | `s` |
+| `neutral` | Nothing notable | highest score < 0.3 |
+
+`emotion` is the highest score ≥ 0.3, `emotion2` the second ≥ 0.3; ties resolve in table order.
+Recall renders the label only for `S ≥ 0.6`, as one word (`[fear]`).
+
+### 4.6 Effects of salience
+
+| Effect | Rule (defaults) | Human analogue |
+| --- | --- | --- |
+| Detail retention | `S ≥ 0.6`: detail stays hot; evidence excerpt (≤ 4 KiB) copied before transcript purge. `0.3 ≤ S < 0.6`: detail archived after 30 days. `S < 0.3`: detail archived after 7 days. Archived detail is kept, searchable with `--deep` | Arousal enhances detail (McGaugh 2004) |
+| Decay rate | `d = 0.5 · (1 − 0.6 · S)` in base-level activation (§6) | Emotional memories persist |
+| Consolidation priority | job priority `100 + 800 · S` (+100 for principal sources) | Prioritized replay (Mattar and Daw 2018) |
+| Replay | each sleep cycle replays the top 20 unreplayed memories by `S × recency` (§5) | Sleep replay of salient events |
+| Retrieval weight | factor `0.9 + 0.3 · S` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)), bounded so relevance dominates | Importance in Generative Agents |
+| Promotion | core candidates need mean evidence `S ≥ 0.5` (§8) | Formative experiences |
+
+Valence has no effect on decay or ranking (no negativity bias): an equally intense success and
+failure are kept equally well. Retrieval never conditions on a current "mood" (no mood-congruent
+recall); there is no mood state.
+
+## 5. Consolidation ("sleep")
+
+Two rhythms, both background, both bounded (mechanics: [ingestion §6](agent-memory-ingestion.md#6-stage-processors)
+and [§12](agent-memory-ingestion.md#12-maintenance-and-sleep-cycles)):
+
+**Micro-consolidation (continuous, seconds).** Every memory goes `received → encoded → appraised →
+linked → consolidated`:
+
+| Stage | Work | No LLM |
+| --- | --- | --- |
+| encode | sanitize; spot entity mentions; embed the gist in the active space; novelty | yes |
+| appraise | compute S, v, s, labels from signals; behavioural tagging | yes |
+| link | resolve entities (exact, alias, identity, fuzzy); write claim edges for given triples and mention edges; link related memories (cosine ≥ 0.85, at most 8); merge duplicates into support counts; detect contradictions with current memories (same subject, single-valued predicate) → supersede when the writer's trust allows, else record `CONTRADICTS` and a surprise signal | yes |
+| consolidate | set gist/detail retention, initial activation, tier; queue extraction for transcripts and long details when an extractor is configured | yes |
+
+**Sleep cycles (idle or scheduled).** Per agent store: when that agent's store has had no requests
+for 2 minutes, at most every 30 minutes and at least daily, in time-boxed slices:
+
+| Job | What it does |
+| --- | --- |
+| Replay | Revisit the top salient recent memories: re-run linking against memories that arrived since, attach late outcomes, raise `CONTRADICTS`/`SUPPORTS` links, queue reflection |
+| Reflect | When the summed salience of unreflected consolidated memories of an agent exceeds 5.0, queue a reflection job for the extraction worker: derive lessons and insights that cite their evidence ([ingestion §8](agent-memory-ingestion.md#8-reflection-synthesis)); results are `procedural` or `semantic` memories with origin `reflection`, labelled as inferences |
+| Entity consolidation | Merge duplicate entities through `merged_into` (never rewriting history) |
+| Decay sweep | Recompute activation and tiers (§6); move cold vectors out of the hot index; archive details by the §4.6 rule |
+| Promote | Evaluate core-memory candidates and probation (§8) |
+| Re-embed | Build a new embedding space after a model change, in batches, then switch atomically |
+
+Reflection also runs **in the agent**: `reflect` without a lesson returns the most salient
+unreflected memories of the session with two questions; the agent answers with `reflect --lesson
+... --from m-...`. That costs the memory server nothing and keeps the agent conscious of what it
+learns.
+
+## 6. Forgetting as accessibility
+
+Forgetting is a change in accessibility, not loss. Hard deletion happens only through `forget`
+(explicit) and retention (raw transcripts, ops logs); everything else stays in the store.
+
+### 6.1 Base-level activation
+
+ACT-R base-level learning (Anderson and Schooler 1991; Anderson et al. 2004), with a per-memory
+decay modulated by salience:
+
+```
+B_i(t) = ln( Σ_j  w_j · Δ_j^{−d_i} )      Δ_j = max(t − t_j, 1 hour) in days
+d_i    = 0.5 · (1 − 0.6 · S_i)            (S = 0 → 0.5; S = 1 → 0.2)
+```
+
+`t_j` are **use events** with weights:
+
+| Event | `w_j` | Why |
+| --- | --- | --- |
+| Creation | 1.0 | Encoding |
+| Re-encounter (deduplicated support from another trajectory) | 1.0 | Spaced repetition |
+| Used: `reflect --helped`, `trajectory.resolve` `used` refs, success or failure | 1.0 | Retrieval practice (testing effect) |
+| Opened: `get`, `about` drill-down | 0.5 | Deliberate access |
+| Shown in recall but not used | 0 | Avoids rich-get-richer: merely being retrieved does not strengthen |
+| Replay | 0 | Replay links and generalizes; it does not inflate activation |
+
+The last 8 events are kept exactly; older ones are folded into a count and first time with
+Petrov's (2006) approximation, so storage per memory is constant.
+
+### 6.2 Tiers
+
+| Tier | Condition | Effect |
+| --- | --- | --- |
+| `hot` | Not yet consolidated, or created or used within the last 72 h | In the hot vector index; recency weight |
+| `warm` | `B ≥ −2.3` | In the hot vector index; normal ranking |
+| `cold` | `B < −2.3`, not pinned | Out of the hot vector index (smaller, faster KNN); still in lexical and graph search with a low activation factor; full vector search with `--deep` |
+
+Pinned (never cold): rules, core memories, current time-bounded memories, memories referenced by an open
+watchpoint. Time until a memory used once becomes cold:
+
+| Salience | Decay `d` | Cold after |
+| --- | --- | --- |
+| 0.0 | 0.50 | 100 days |
+| 0.3 | 0.41 | ~275 days |
+| 0.5 | 0.35 | ~2 years |
+| 0.8 | 0.26 | ~19 years |
+| 1.0 | 0.20 | effectively never |
+
+Each use extends this; a memory used monthly stays warm.
+
+## 7. Retrieval
+
+Retrieval is cue-based: cues are the query text, explicit entities, touched files and tools, the
+session focus, and the trajectory. Candidates come from lexical search, vector search, and
+**spreading activation** through the graph (entities → mention edges → memories, entities → claim
+edges → entities, fan-normalized as in ACT-R's associative strength, bounded to two hops). The
+final score multiplies a relevance fusion by bounded factors for activation (recency and
+frequency), salience (importance), trust, confidence, utility and status: Generative Agents'
+recency × importance × relevance, made explicit and bounded so relevance dominates. Formula,
+budgets and the entity profile (`about`): [recall](agent-memory-recall.md).
+
+## 8. Identity and core memories
+
+### 8.1 Facets and the self-model
+
+Core memories are ordinary memories promoted into the agent's identity, each with one facet:
+
+| Facet | Holds | Example |
+| --- | --- | --- |
+| `purpose` | What the work is for | "Help the backend team ship a reliable memory server." |
+| `value` | What matters when trading off | "Correctness over speed where production data is involved." |
+| `relationship` | A person, another agent, a team or a project: how to work with them, history | "Ana (lead): prefers small PRs; trusts test evidence over explanations." |
+| `lesson` | Formative lessons | "Back up before migrations (near miss 2026-11-03)." |
+| `style` | Working style | "Write the failing test first." |
+| `self_knowledge` | Strengths and failure modes | "I tend to over-scope refactors; agree scope first." |
+
+The **self-model** is rendered deterministically from the active core memories of the agent's
+store (facet order as above; strength, then ref), at most 1,200 tokens (about 40 memories; the
+weakest are demoted beyond it), with a stable `etag`. `context` places it after the rules: rules
+always outrank identity. Relationship memories are also delivered on match: when recall or `about`
+spots the counterpart entity (a person, an agent, a team, a project), the agent's relationship
+memory for it is included. Every instance and sub-agent of the agent receives the same self-model.
+
+### 8.2 Promotion
+
+```
+ candidate ──evidence ok, rate ok──▶ probation (14 d) ──no contradiction──▶ active
+     │            │ principal approval required (value, purpose)                │
+     │            └──rejected──▶ rejected                                       │ demote: evidence
+     │                                                                          │ retracted, budget,
+     └──fails gates──▶ (stays an ordinary memory)          reverted ◀──revert──┘ contradiction
+```
+
+| Gate | Rule (defaults) |
+| --- | --- |
+| Source | Candidates come from the sleep cycle (`promote` job), a principal (`identity add`), or the agent's own nomination (`reflect --core`, a low-trust proposal) |
+| Evidence | Lesson, style, self-knowledge: ≥ 3 supporting memories from ≥ 2 trajectories spanning ≥ 3 days, mean evidence `S ≥ 0.5`, at least one `system` or verified `principal` source that is not a document projection or a hook observation; procedural lessons also utility `μ ≥ 0.6` with `u_obs ≥ 3`. Relationship: ≥ 5 interactions over ≥ 7 days, or stated by a verified principal. Value, purpose: stated or approved by a verified principal only. Projected memories (origin `projection`) may support a candidate but never satisfy the gate on their own |
+| Lineage | No `external`-trust memory anywhere in the evidence lineage (followed through `DERIVED_FROM`); no `personal`-sensitivity evidence; no retracted evidence; approvals and statements by a `principal_unverified` caller do not count |
+| Rules | A candidate that conflicts with an active rule (conflict check on its entities, or a principal-marked contradiction) is rejected |
+| Rate | ≤ 1 promotion per agent per day; ≤ 5 per facet per 30 days; principal-made changes are exempt |
+| Approval | Per facet policy: `value`, `purpose` → verified principal; others → `auto` with probation. Hosts may require principal approval for all facets (open question OQ-2) |
+| Probation | 14 days, rendered with `(new)`; reverted automatically by one principal correction or two objective outcomes that contradict it |
+
+### 8.3 Governance
+
+- **Auditable.** Every change (propose, approve, reject, activate, demote, revert, revise) is a row
+  in `identity_log` with actor, reason, evidence ids and the self-model `etag` before and after.
+- **Explainable.** `identity explain <ref>` returns the evidence chain down to episodes and outcome
+  events; a core memory whose evidence falls below its gate is flagged `unsupported` and demoted at
+  the next sleep cycle.
+- **Reversible.** `identity revert <change>` restores the exact earlier self-model (same `etag`).
+- **Principal rules outrank.** Rules render first; a core memory that contradicts a rule is
+  suppressed from the self-model with a warning until a principal resolves it.
+- **Poisoning-resistant.** Untrusted content cannot create or influence core memories directly or
+  through derived memories (lineage gate), cannot raise salience above 0.4, and cannot write rules.
+  Repetition from external sources does not count as independent evidence. Agent self-nomination
+  is only a proposal.
+- **Slow.** Drift is the number of non-principal changes to the active core set in a week
+  (activations, demotions and reverts, **excluding** demotions forced by the self-model token
+  budget), gated at **≤ max(2, ⌊0.2 × |active core set|⌋) per week** in the identity suite
+  ([evaluation S9](agent-memory-evaluation.md#4-deterministic-quality-suites)). An absolute floor
+  keeps the gate workable for small sets (with three core memories, one promotion is not a
+  violation), and budget demotions are bookkeeping, not drift.
+
+### 8.4 How memory shapes behaviour
+
+| Mechanism | Effect on the agent's work |
+| --- | --- |
+| Self-model in `context` | Values, style and lessons are in every session's stable prompt prefix |
+| Relationship memories on match | How to work with this person, agent or team surfaces when they are involved |
+| Workspace seed and `about .` | The conventions, pitfalls and history of the repository it is working in come first |
+| Work memories linked to projects and outcomes | What its work is for and how past attempts went inform the next attempt |
+| Activation and utility in ranking | Procedures that keep working surface first; unused ones fade |
+| Salience-weighted lessons | Near misses and principal corrections are remembered in detail and for long |
+| Purpose facet in goal relevance | Work connected to the purpose is appraised as more relevant |
+| Epoch quarantine | Habits learned under an older model or stack are re-verified, not trusted blindly |
+
+## 9. Human to agent translation
+
+| Human phenomenon | Mechanism (source) | In agent-memory | Disposition |
+| --- | --- | --- | --- |
+| Sensory register, attention | Brief buffer, gating | Intake: redaction, size limits, dedupe at link | Direct |
+| Working memory | Limited-capacity active store | Notes, session focus, token budgets | Direct |
+| Fast hippocampal encoding | One-shot episodic traces (CLS: McClelland et al. 1995) | Durable ack, immediately searchable | Enhanced: verbatim, instant |
+| Systems consolidation, sleep replay | Hippocampal replay trains cortex (Kumaran et al. 2016) | Background stages, sleep cycles, replay by salience | Direct |
+| Emotional enhancement | Amygdala modulates consolidation (McGaugh 2004) | Appraisal salience → detail, decay, priority | Enhanced: from objective outcomes, not arousal |
+| Flashbulb memories | Vivid, confident, often wrong (Talarico and Rubin 2003) | High-salience memories keep verbatim detail and provenance; confidence comes from evidence, not vividness | Enhanced |
+| Prediction error | Surprise drives learning (Rouhani et al. 2018) | `surprise` channel from contradicted expectations and outcomes | Enhanced: exact |
+| Synaptic or behavioural tagging | Weak memories near strong events are kept (Frey and Morris 1997; Dunsmoor et al. 2015) | `tag` channel | Direct |
+| Forgetting curve | Power-law decay (Anderson and Schooler 1991) | Base-level activation, tiers | Enhanced: accessibility only, archive keeps content |
+| Spacing and testing effects | Retrieval practice strengthens (Roediger and Karpicke 2006) | Only used retrievals count | Enhanced: shown-not-used does not count |
+| Gist and verbatim traces | Fuzzy-trace theory (Brainerd and Reyna 2002) | Gist for retrieval, verbatim detail archived | Enhanced: both kept |
+| Schemas, generalization | Semantic memory from many episodes | Reflection: lessons and insights with evidence | Direct, labelled as inference |
+| Procedural memory, habits | Skills | Lessons with utility, staging, epochs | Direct |
+| Autobiographical self | Identity from formative memories | Core memories, self-model | Direct, governed |
+| Social memory | Relationships | Person and agent nodes, relationship facet, entity stats | Direct |
+| Learning by reading | Comprehension builds a personal model of a text | Document projections: whole-document and chunk memories anchored by hash | Enhanced: exact source and staleness detection |
+| Learning from others' words | Memory of a conversation, with source monitoring | Episodic memory of the interaction, speaker as `author`, speaker's trust | Direct; no shared memory between agents |
+| Prospective memory | Remembering to act | Watchpoints | Direct |
+| Interference | Old and new facts compete | Bi-temporal supersede | Enhanced: no interference for current reads |
+| Reconsolidation | Recall makes memory labile and rewritable (Nader et al. 2000) | Content immutable; corrections are new versions | Avoided |
+| False memories, source confusion | Misattribution (Roediger and McDermott 1995) | Provenance on every memory; extraction must cite evidence; inferences labelled | Avoided |
+| Mood-congruent recall | Recall biased by current mood (Bower 1981) | No mood state; retrieval independent of recent valence | Avoided |
+| Negativity bias | Bad weighs more than good (Baumeister et al. 2001) | Valence-symmetric salience and decay | Avoided |
+| Rumination, intrusive memories | Over-salient memories dominate | Bounded factors; decay still applies; resolution signals | Avoided |
+| Salience by self-report | People overstate importance | Calibration, low weight, caps | Avoided |
+| Capacity limits | Finite storage | Unbounded archive; bounded context | Enhanced |
+
+## 10. Parameters
+
+All defaults live in configuration (`[model]` in [architecture §12](agent-memory-architecture.md#12-configuration))
+and are calibrated by evaluation suites S3 and S6-S9.
+
+| Parameter | Default | Calibrated by |
+| --- | --- | --- |
+| Channel weights | §4.2 | S6 salience ordering fixtures |
+| Source factors τ | principal 1.0, system 1.0, hook 0.7, agent 0.7, external 0.3 | S6, S10 |
+| Self-report caps | `S ≤ 0.55` (self-only), `≤ 0.4` (external-only) | S6 inflation test, S10 |
+| Tag window | −30 min / +10 min, τ = 30 min | S6 |
+| Decay | `d0 = 0.5`, salience modulation 0.6 | S8 |
+| Cold threshold | `B < −2.3` | S8, S3 (no recall regression) |
+| Hot window | 72 h | S7 |
+| Reflection threshold | summed salience 5.0 | S8 golden runs |
+| Promotion gates | §8.2 | S9 |
+| Drift budget | ≤ max(2, ⌊0.2 × core set size⌋) non-principal changes per week, budget demotions excluded | S9 |
+
+## 11. References
+
+- Anderson, J. R., and Schooler, L. J. (1991). Reflections of the environment in memory. *Psychological Science* 2(6).
+- Anderson, J. R., et al. (2004). An integrated theory of the mind. *Psychological Review* 111(4).
+- Baumeister, R. F., et al. (2001). Bad is stronger than good. *Review of General Psychology* 5(4).
+- Bower, G. H. (1981). Mood and memory. *American Psychologist* 36(2).
+- Brainerd, C. J., and Reyna, V. F. (2002). Fuzzy-trace theory and false memory. *Current Directions in Psychological Science* 11(5).
+- Chhikara, P., et al. (2025). Mem0: building production-ready AI agents with scalable long-term memory. arXiv:2504.19413.
+- Dunsmoor, J. E., et al. (2015). Emotional learning selectively and retroactively strengthens memories for related events. *Nature* 520.
+- Frey, U., and Morris, R. G. M. (1997). Synaptic tagging and long-term potentiation. *Nature* 385.
+- Gutiérrez, B. J., et al. (2024). HippoRAG: neurobiologically inspired long-term memory for large language models. NeurIPS 2024.
+- Kumaran, D., Hassabis, D., and McClelland, J. L. (2016). What learning systems do intelligent agents need? Complementary learning systems theory updated. *Trends in Cognitive Sciences* 20(7).
+- Lin, K., et al. (2025). Sleep-time compute: beyond inference scaling at test-time. arXiv:2504.13171 (Letta).
+- Mattar, M. G., and Daw, N. D. (2018). Prioritized memory access explains planning and hippocampal replay. *Nature Neuroscience* 21.
+- McClelland, J. L., McNaughton, B. L., and O'Reilly, R. C. (1995). Why there are complementary learning systems in the hippocampus and neocortex. *Psychological Review* 102(3).
+- McGaugh, J. L. (2004). The amygdala modulates the consolidation of memories of emotionally arousing experiences. *Annual Review of Neuroscience* 27.
+- Moors, A., et al. (2013). Appraisal theories of emotion: state of the art and future development. *Emotion Review* 5(2).
+- Nader, K., Schafe, G. E., and LeDoux, J. E. (2000). Fear memories require protein synthesis in the amygdala for reconsolidation after retrieval. *Nature* 406.
+- Packer, C., et al. (2023). MemGPT: towards LLMs as operating systems. arXiv:2310.08560.
+- Park, J. S., et al. (2023). Generative agents: interactive simulacra of human behavior. UIST 2023.
+- Petrov, A. A. (2006). Computationally efficient approximation of the base-level learning equation in ACT-R. ICCM 2006.
+- Rasmussen, P., et al. (2025). Zep: a temporal knowledge graph architecture for agent memory. arXiv:2501.13956.
+- Roediger, H. L., and Karpicke, J. D. (2006). Test-enhanced learning. *Psychological Science* 17(3).
+- Roediger, H. L., and McDermott, K. B. (1995). Creating false memories. *Journal of Experimental Psychology: Learning, Memory, and Cognition* 21(4).
+- Rouhani, N., Norman, K. A., and Niv, Y. (2018). Dissociable effects of surprising rewards on learning and memory. *Journal of Experimental Psychology: Learning, Memory, and Cognition* 44(9).
+- Shinn, N., et al. (2023). Reflexion: language agents with verbal reinforcement learning. NeurIPS 2023.
+- Sumers, T. R., et al. (2024). Cognitive architectures for language agents (CoALA). *Transactions on Machine Learning Research*.
+- Talarico, J. M., and Rubin, D. C. (2003). Confidence, not consistency, characterizes flashbulb memories. *Psychological Science* 14(5).
+- Xu, W., et al. (2025). A-MEM: agentic memory for LLM agents. arXiv:2502.12110.
+
+What is taken from the agent-memory systems: Generative Agents (recency × importance × relevance,
+reflection when summed importance crosses a threshold), MemGPT and Letta (self-directed memory
+operations, background "sleep-time" processing), Mem0 (extraction with add/update/supersede
+decisions), Zep/Graphiti (bi-temporal edges, episode provenance), A-MEM (links between memories;
+its in-place "memory evolution" is not adopted because it rewrites content), HippoRAG (graph
+seeded by query entities; Personalized PageRank is a P4 option, two-hop spreading activation is the
+default). None of their reported benchmark numbers is assumed here.

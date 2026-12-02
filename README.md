@@ -1,7 +1,19 @@
 # agent-memory
 
-Long-term memory for AI agents: a local, lightweight memory service with a versioned JSON contract (CLI, stdio, socket and MCP transports) and swappable storage backends (SQLite by default; in-memory; Postgres + pgvector).
+Long-term memory for AI agents. Each named agent has its own memory, shared by all of its running
+instances and sub-agents: what it experienced, read and learned, the people and agents it works
+with, its workspace and its work. Agents save and look things up with a few verbs (`remember`,
+`recall`, `about`, `reflect`, `forget`); the host (or, standalone, harness hooks) records outcomes and feedback automatically; a
+background pipeline consolidates, appraises and links memories, lets unused ones fade from recall
+without losing them, and slowly forms the agent's identity under governance.
 
-It runs standalone. Agentic Org and other hosts use it through its contract; it does not depend on any host.
+Two binaries: `agent-memory`, a light CLI for agents and people, and `agent-memoryd`, the server
+with storage (SQLite by default, one file per agent; Postgres optional), a bundled local embedding
+model and the background pipeline. It runs fully locally and standalone. Agentic Org and other hosts
+use it through its protobuf contract; it depends on no host.
 
-Status: design. Start with [docs/README.md](docs/README.md); the architecture review and open decisions are in [docs/REVIEW.md](docs/REVIEW.md), and the build phases in [docs/agent-memory-implementation-plan.md](docs/agent-memory-implementation-plan.md).
+Status: design. Start with [docs/README.md](docs/README.md) and the
+[current decisions](docs/REVIEW.md#current-decisions); the build phases are in the
+[implementation plan](docs/agent-memory-implementation-plan.md).
+
+Licence: Apache-2.0 ([LICENSE](LICENSE)).

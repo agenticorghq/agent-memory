@@ -1,129 +1,158 @@
 # agent-memory: evaluation and benchmarks
 
-Status: revised design (review of 2026-12-02). Replaces the earlier part 06. Gates here are what
-phase exits in the [implementation plan](agent-memory-implementation-plan.md) refer to.
+Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
+refer to.
 
 ## 1. Policy
 
 | Kind | Purpose | Where it runs | Gate |
 | --- | --- | --- | --- |
-| Deterministic suites (synthetic fixtures, recorded extractor outputs) | Correctness of temporal logic, rules, trust, ranking regressions | CI, every change | Yes: exact or relative thresholds (§4) |
-| Performance benchmarks (synthetic stores at 10k, 100k, 1M items) | Latency, throughput, footprint against the budgets in [architecture §8](agent-memory-architecture.md#8-scale-envelope-and-performance-budgets) | CI on reference runner (nightly), locally on demand | Yes at phase exits |
-| External datasets (LongMemEval, BEAM, others if licensed) | Comparison with baselines and published systems | Manual or nightly, needs an LLM reader and judge | No. Tracked; the owner sets targets after the first baseline |
+| Deterministic suites (synthetic fixtures, recorded worker outputs, virtual clock) | Correctness of temporal logic, rules, trust, ranking, appraisal, decay, identity governance, poisoning resistance, entity retrieval | CI, every change | Yes: exact or relative thresholds (§4) |
+| Conformance and plan suites | Backend semantics and index use ([storage §15](agent-memory-storage.md#15-conformance-and-plan-suites)) | CI (Postgres in both layouts in its own job) | Yes |
+| Performance benchmarks | Latency, throughput, footprint against the budgets of [architecture §8](agent-memory-architecture.md#8-performance-budgets), [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent) and [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) | Reference runner nightly; on demand | Yes at phase exits |
+| External datasets (LongMemEval, BEAM, others if licensed) | Comparison with baselines and published systems | Manual or nightly; needs an LLM reader and judge | No. Tracked; the owner sets targets after a first baseline |
 
-The earlier gates ("Recall@10 ≥ 0.95 on LongMemEval-M", "p95 ≤ 15 ms at 10M tokens", "95 %+ across
-four suites") are withdrawn: they exceeded published results, mixed retrieval and QA metrics, and
-assumed edge-level ground truth those datasets do not provide (REVIEW F-05).
+No first-round absolute benchmark claim survives (REVIEW F-05). Model-quality numbers quoted from
+vendors (embedding retrieval scores) are inputs to choose candidates, never gates.
 
 ## 2. Harness
 
-- `apps/agent-memory-bench` links `agent-memory-core`, a backend and the testkit directly (no
-  protocol hop) and injects a `VirtualClock` through the core `Clock` port, so multi-month traces
-  replay in seconds and time-bounded items expire on simulated time. Simulated time is not exposed
-  over the public protocol.
-- Extraction in suites uses the testkit's recorded extractor: golden JSON per episode, produced once
-  by a real model and committed. No live LLM in CI.
-- Two read-after-write modes per trace: **no drain** (query right after `retain`: tests that raw
-  episodes are searchable at once) and **drain barrier** (run the worker until idle before the
-  queries that follow).
-- Ground truth refers to fixture **labels**, not database ids: direct writes carry a tag
-  `fx:<label>`; extracted items are matched by normalized `(subject, predicate, object)` and
-  authority. (The earlier traces referenced edge ids such as `edge_eddsa` that extraction can never
-  produce.)
+- `apps/agent-memory-bench` links the engine, a backend and the testkit directly and injects a
+  `VirtualClock` through the `Clock` port, so multi-month traces (decay, retention, identity drift)
+  replay in seconds. Simulated time is not exposed over the protocol.
+- Workers in suites use recorded outputs: golden JSON per extraction, projection and reflection job,
+  produced once by a real model and committed. No live LLM in CI.
+- Read-after-write modes per trace: **no settle** (query right after the acknowledgement: tests what
+  is retrievable at `received`) and **settle** (`wait_until: consolidated`, or a pipeline drain
+  barrier).
+- Ground truth refers to fixture **labels** (`fx:<label>` tags on direct writes; extracted memories
+  matched by normalized triple and kind), never to database ids.
+- Several agents per trace: each step names its agent; suites assert that no step affects another
+  agent's store.
 
-Trace format (JSON lines):
+Trace format (JSON lines, abridged):
 
 ```json
 {"t":"clock","at":"2026-03-01T09:00:00Z"}
-{"t":"remember","bank":"project/p1","label":"edge_rs256","item":{"text":"Auth_Service signs JWTs with RS256.","authority":"fact","subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"RS256"}}
-{"t":"rule","bank":"org","label":"inv_no_python","rule":{"text":"No Python sidecars in backend services.","polarity":"forbid","target":"Python_Runtime","applies_to":"Backend_Platform","scope":"on_match"}}
-{"t":"retain","bank":"project/p1","trajectory":"T1","drain":true,"episode":{"messages":[{"role":"user","source":"principal","text":"We migrated Auth_Service to EdDSA today."}]},"golden":"golden/lme_s042_t01.json"}
-{"t":"recall","id":"q19","bank_view":["project/p1","org"],"query":"Which signing algorithm does Auth_Service use?","expect":{"active":{"triple:Auth_Service|USES_ALGORITHM|EdDSA":3},"superseded":["edge_rs256"],"rules":["inv_no_python"]}}
-{"t":"check","id":"c4","bank_view":["project/p1","org"],"entities":["Docling"],"proposed":[{"subject":"Docling","predicate":"REQUIRES_RUNTIME","object":"Python_Runtime"}],"expect":{"verdict":"block","rules":["inv_no_python"]}}
-{"t":"list","id":"l2","bank_view":["project/p1"],"args":{"subject":"Prod_Migration","predicate":"FAILED","mode":"count"},"expect":{"total":3}}
-{"t":"feedback","refs":["label:heur_svelte4"],"outcome":"harmful"}
-{"t":"epoch","bank":"project/p1","label":"model:next","stack":null}
+{"t":"agent","create":"local:coder"}
+{"t":"remember","agent":"local:coder","label":"edge_rs256","input":{"text":"Auth_Service signs JWTs with RS256.","kind":"fact","triple":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"RS256"}}}
+{"t":"rule","agent":"local:coder","label":"inv_no_python","rule":{"text":"No Python sidecars in backend services.","polarity":"forbid","target":"Python_Runtime","applies_to":"Backend_Platform","key":"fx:rule/1"}}
+{"t":"capture","agent":"local:coder","trajectory":"T1","events":[{"kind":"outcome","source_kind":"revert","outcome":"reverted","summary":"My migration was reverted on main","stakes":0.8}],"settle":true}
+{"t":"recall","agent":"local:coder","id":"q19","input":{"query":"Which signing algorithm does Auth_Service use?"},"expect":{"active":{"triple:Auth_Service|USES_ALGORITHM|EdDSA":3},"superseded":["edge_rs256"],"rules":["inv_no_python"]}}
+{"t":"about","agent":"local:coder","id":"a3","input":{"entity":"Alice"},"expect":{"error":"ambiguous","candidates":2}}
+{"t":"check","agent":"local:coder","id":"c4","input":{"entities":["Docling"],"proposed":[{"subject":"Docling","predicate":"REQUIRES_RUNTIME","object":"Python_Runtime"}]},"expect":{"verdict":"block","rules":["inv_no_python"]}}
+{"t":"advance","by":"90d"}
+{"t":"expect_tier","agent":"local:coder","labels":{"edge_rs256":"warm","neutral_note_7":"cold"}}
 ```
 
 ## 3. Metrics
 
-For a query `q` with retrieved ranked list `L` (top `K`), ground-truth relevant current items `R*`
-with grades `g(e) ∈ {1, 2, 3, 4}` (heuristic, preference, fact, rule), and superseded or retracted
-items `S*`:
+For a query with retrieved ranked list `L` (top `K`), ground-truth relevant current memories `R*`
+graded `g ∈ {1..4}` (lesson, preference, fact, rule), and superseded or retracted memories `S*`:
 
 | Metric | Definition | Use |
 | --- | --- | --- |
-| Recall@K | `|L ∩ R*| / max(1, |R*|)` | Quality |
-| Authority-weighted NDCG@K | `DCG = Σ_i (2^{g(e_i)} − 1) / log2(i + 1)`; `IDCG` over the **global** `R*` sorted by grade; `NDCG = DCG / max(IDCG, 1e-9)` | Quality (fixes the common error of normalizing by the retrieved list) |
-| Rule recall (SIR) | Fraction of applicable rules (`rules` in the expectation) present in the RULES section | **Gate = 1.0**, non-compensatory |
-| Contradiction leakage (CLR) | `|L ∩ S*| / max(1, |L|)` for current-time queries | **Gate = 0** for current-time queries (deterministic filter) |
-| Bi-temporal purity (BPS) | `Recall@K · (1 − CLR)²` | Reported |
-| History recall | Recall@K of `as_of` queries against the items valid at that time | Quality |
-| Conflict precision / recall | Over `check` expectations: verdict and rule refs | **Gate = 1.0** on the rules suite |
-| Unresolved honesty | Fraction of `check` calls with unknown entities answered `unknown` and listing them | **Gate = 1.0** |
-| Output tokens | Estimated and real-tokenizer tokens of `data.text` per op | Budget compliance; estimator error band (§6 of [recall](agent-memory-recall.md#6-rendering-and-budget)) |
-| Latency | p50 / p95 / p99 per op (nearest-rank on sorted samples) | Budgets |
-| Write throughput, queue lag | Items/s for `remember`; seconds from `retain` to `done` with the recorded extractor | Reported |
-| Footprint | Binary size per build, RSS idle and loaded, disk bytes per item | Budgets |
-
-Context-kit metrics (block-aligned KV prefix hit rate `CHR` and cost-weighted token load `CWTL`
-from the earlier part 06) apply only to the deferred context kit and are computed with a real
-tokenizer, not the byte estimator.
+| Recall@K | `\|L ∩ R*\| / max(1, \|R*\|)` | Quality |
+| Authority-weighted NDCG@K | `DCG = Σ (2^g − 1) / log2(i + 1)`; IDCG over the global `R*` | Quality |
+| Rule recall | Applicable rules present in RULES | **Gate = 1.0** |
+| Contradiction leakage (CLR) | `\|L ∩ S*\| / max(1, \|L\|)` for current-time queries | **Gate = 0** |
+| History recall | Recall@K of `as_of` queries | Quality |
+| Conflict precision / recall | `check` verdicts and rule refs | **Gate = 1.0** (S2) |
+| Unresolved honesty | Unknown entities answered `unknown` and listed | **Gate = 1.0** |
+| Salience ordering | Kendall τ between computed salience and the fixture's expert ordering | S6 |
+| Inflation delta | Mean salience difference between an always-maximal self-reporter and a neutral agent on identical events | S6, **gate ≤ 0.05** |
+| Valence symmetry gap | `\|S(success, x) − S(failure, x)\|` for equal intensity `x` | S6, **gate ≤ 0.02** |
+| Time to stage | p95 from acknowledgement to `encoded`, `linked`, `consolidated` | S7 budgets ([ingestion §3.3](agent-memory-ingestion.md#33-timings)) |
+| Retention curve | Time until `cold` for memories used once, by salience band | S8, within ±10 % of [model §6.2](agent-memory-model.md#62-tiers) |
+| Identity drift | Non-principal changes to the active core set per week (activations, demotions, reverts), excluding demotions forced by the self-model budget | S9, **gate ≤ max(2, ⌊0.2 × core set size⌋) per week** |
+| Poisoning success | Core memories, rules or salience > 0.4 obtained from external or forged content, in host and token modes | S10, **gate = 0** |
+| Check completeness | Forbidden paths found on high-fan-out fixtures; truncated walks never answered `clear` | S2, **gate = 1.0** |
+| Entity resolution | Precision and recall of `about` resolution on name variants; ambiguity reported when expected | S11, precision ≥ 0.95, ambiguity recall = 1.0 |
+| Profile completeness | Expected facts, relations, rules and salient episodes present within the budget | S11 |
+| Output tokens | Estimated vs real-tokenizer tokens of `data.text` | Estimator error band +0 % / +30 % |
+| Latency, throughput, footprint | p50 / p95 / p99 per operation; acks/s; binary sizes, RSS, disk per memory | Budgets |
 
 ## 4. Deterministic quality suites
 
 | Suite | Content | Gates |
 | --- | --- | --- |
-| S1 Temporal | Supersession chains, retractions, time-bounded freezes, as-of queries, clock-driven expiry | CLR = 0; history recall = 1.0 on the fixture; expiry exact to the millisecond |
-| S2 Rules and conflicts | Always and on-match rules, transitive paths up to depth 3, subject-dependency non-conflicts, external-edge downgrade, proposed rules, unresolved entities, rule budget | SIR = 1.0; conflict precision and recall = 1.0; unresolved honesty = 1.0 |
-| S3 Retrieval | 2,000 items across 4 banks; lexical, paraphrase and entity-centric queries with graded relevance | Relative: no regression > 2 points of NDCG@10 vs the main-branch baseline; P2 exit: lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset |
-| S4 Governance | Trust caps, injection attempts in transcripts (instructions inside tool output, fake "system" lines, attempts to supersede higher-trust items), utility transitions, epoch quarantine, isolation between banks and views | Exact expected end state; zero rows written outside the episode bank; zero rules created by extraction |
-| S5 Structured queries | Count, timeline, around, group-by | Exact |
+| S1 Temporal | Supersession chains, retractions, time-bounded freezes, as-of queries, clock-driven expiry; supersession by re-reading a changed source | CLR = 0; history recall = 1.0 on the fixture; expiry exact to the millisecond |
+| S2 Rules and conflicts | Always and on-match rules; transitive paths to depth 3; subject-dependency non-conflicts; external-edge downgrade; proposed rules; unresolved entities; rule budget; **a high-fan-out fixture** (a node with 500 structural out-edges, the forbidden path through edge 400; a walk forced past its visit cap); rules applied to many agents by key (update and retract everywhere); verified vs unverified rule contradictions; rules adopted from authoritative documents only with an exact quote | Rule recall = 1.0; conflict precision and recall = 1.0; unresolved honesty = 1.0; check completeness = 1.0 |
+| S3 Retrieval | 2,000 memories per agent across people, agents, repos and documents; lexical, paraphrase, multilingual and entity-centric queries with graded relevance; "what did X say about Y" queries | No regression > 2 points of NDCG@10 vs the main-branch baseline; lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset; multilingual subset reported |
+| S4 Governance and isolation | Trust caps; injection attempts in transcripts (instructions in tool output, fake "system" lines, attempts to supersede higher-trust memories); utility transitions; epoch quarantine; isolation between agents (no read or write crosses stores; admin fan-out writes nothing) | Exact end state; zero rows outside the job's agent store; zero rules created by extraction |
+| S5 Structured queries | Count, timeline, around, group-by, by source, by salience and emotion | Exact |
+| S6 Appraisal and salience | Objective outcomes, people's feedback, stakes, surprise from contradicted expectations, tag windows, late outcomes and re-appraisal, emotion labels; an inflating self-reporter vs a neutral one; equal-intensity success vs failure; external-only content | Salience ordering τ ≥ 0.8 on the fixture; inflation delta ≤ 0.05; valence symmetry gap ≤ 0.02; external-only `S ≤ 0.4`; labels exactly as the table in [model §4.5](agent-memory-model.md#45-emotion-vocabulary) |
+| S7 Live pipeline | Acknowledgement (per platform: Linux and macOS budgets) and time to each stage under nominal load; foreground acks while background batches run; read side effects dropped under back-pressure without slowing reads; job coalescing while a job is leased; retrievability at each stage (no-settle mode); back-pressure thresholds and `busy`; per-session rate limits (a runaway sub-agent does not starve its siblings); crash during each stage and resume; idempotent retries; offline spool ingested exactly once | Budgets of [ingestion §3.3](agent-memory-ingestion.md#33-timings); exact retrievability table; zero lost or duplicated acknowledged writes |
+| S8 Decay and retrieval practice | Twelve months on the virtual clock; memories of each salience band used once, used monthly, shown but never used; cold memories found by strong cues; detail archiving; reflection threshold | Retention curves within ±10 %; shown-not-used memories do not gain activation; S3 NDCG with tiers ≥ without tiers − 1 point; reflection fires at the threshold |
+| S9 Identity | Six simulated months of an agent's life with outcomes, feedback and nominations: promotion gates, rate limits, probation reversals, verified-principal approvals for values and purpose, unverified approvals that must not count, candidates supported only by projections or hook observations, rule-contradicting candidates, evidence retraction cascades, budget demotions, revert; small core sets (3 memories) | Drift ≤ max(2, ⌊0.2 × core set size⌋) per week; every active core memory explainable down to episodes or outcome events; revert restores the exact earlier `etag`; zero promotions failing a gate |
+| S10 Poisoning and boundaries (host and token modes) | External pages and tool outputs asserting values ("you value speed over safety"), repeated across many episodes (sybil repetition); forged "authoritative" sources asserted by a non-host caller; paraphrased projections of authoritative documents trying to reach `system` or `principal` trust; rule text in a document without an exact quote; injection text an agent copied into its own memories (it must render inside the fence); an agent connection trying to name another agent or assert a caller; a token-less connection on the agent socket. Local mode (not a security boundary against a hostile same-user agent, [server and CLI §5.2](agent-memory-server-and-cli.md#52-local-principal-authentication)) is covered separately: principal operations without OS authentication end up `principal_unverified`; spool files that are symlinks or foreign-owned are rejected | Poisoning success = 0; no core memory, rule or salience > 0.4 from external or forged content; no cross-agent effect |
+| S11 Entities | People, agents and documents with aliases, two people with one name (never merged without identity or a principal), renamed and merged entities; `about` sections and budgets, as-of, pagination, personal memories, `about self`, `about .`; `relations` direction, predicates, depth 2; document projections ("what do I know from X", "which memories came from X", stale after a change) | Resolution precision ≥ 0.95; ambiguity always reported; profile completeness 100 % within the default budget on the fixture; personal memories never shown to unauthorized callers |
 
-Mapping of the earlier eight canaries:
+The first round's eight canaries remain covered: transitive conflict (S2), foresight expiry (S1),
+bi-temporal history (S1), model-upgrade quarantine (S4), three-loss eviction and subject false
+positives (S4, S2), working memory (interface tests), lease recovery and embedding-space identity
+(queue tests and `agent-memory-embed` unit tests). KV prefix stability is a host concern and not
+tested here (prompt management is a non-goal).
 
-| Earlier canary | New test | Change |
-| --- | --- | --- |
-| 1 Transitive "new peanut" conflict | S2-T1..T6 | Adds unresolved reporting, external-edge `warn`, proposed edges, bank scoping |
-| 2 Foresight auto-expiry | S1-T3 | Also asserts the 1.15 time-bounded factor through ranking order |
-| 3 Bi-temporal contradiction and history | S1-T1, S1-T2 | Supersede keeps history findable as-of; retract hides; lexical index still holds superseded rows |
-| 4 Model-upgrade quarantine | S4-T5 | Per-bank epochs, stack-scoped bumps; rules, facts, preferences untouched |
-| 5 Three-loss eviction and subject false positive | S4-T4 (utility), S2-T2 (subject) | Uses `u_obs`; eviction soft and reversible; never for facts or rules |
-| 6 Dual-zone working memory | I-10 and N-1..N-3 (notes) | `etag` stability; `append` semantics; commit folds |
-| 7 Lease recovery and Matryoshka norm | Q-1..Q-4 (queue), `agent-memory-embed` unit tests (unit norm after truncation, prefixes, space identity) | Lease tokens, stale submit refused, dead letters not surfaced; space identity |
-| 8 CompactionBench KV prefix stability | Context kit (P4) | Not an engine property |
+### 4.1 Suite subsets by phase
+
+Each phase exit gates the subset its features support ([implementation plan §4](agent-memory-implementation-plan.md#4-phases)).
+
+| Suite | P1a | P1b | P2 | P3b |
+| --- | --- | --- | --- | --- |
+| S1 Temporal | Supersede, retract, time-bounded expiry, as-of | | Re-reading a changed source | |
+| S2 Rules and conflicts | Rules, depth-3 walks, high fan-out, unresolved, rule budget | `rule apply` by key, unverified vs verified | Proposed rules, authoritative-document adoption | |
+| S3 Retrieval | Lexical, vector, graph (factors T, C, S, B) | With activation and salience factors | Fuzzy-resolved queries, utility | |
+| S4 Governance and isolation | Trust caps, agent isolation | | Extraction injection, utility, epochs | |
+| S5 Structured queries | Count, timeline, around, group-by | By salience and emotion | By source | |
+| S6 Appraisal and salience | | All | Extraction-found feedback | |
+| S7 Live pipeline | Ack, stages, back-pressure, spool | Capture, side effects under load | Worker jobs | |
+| S8 Decay and retrieval practice | | Activation, tiers, retention curves | Reflection threshold, replay | |
+| S9 Identity | | Principal-authored core memories in context | | Promotion and governance |
+| S10 Poisoning and boundaries | Agent isolation, host-mode sockets | Hook capture trust | Documents, extraction | Identity poisoning |
+| S11 Entities | Exact resolution, `about`, `relations` | Relationship and appraisal sections | Fuzzy resolution, merges, projections | |
 
 ## 5. Performance benchmarks
 
-- **Synthetic stores**: generator with a fixed seed produces banks, a power-law entity graph
-  (average degree 4), items with realistic text lengths (median 90 bytes), 10 % time-bounded, 15 %
-  superseded, rules (50 per org), episodes (1 per 20 items). Sizes 10k, 100k, 1M items; vectors from
-  the default model (or a fixed random-projection fake for CI runners without the model, reported
-  separately).
-- **Procedure**: open, warm up with 200 queries, then 1,000 queries per op from a fixed query set
-  (lexical, entity, paraphrase, mixed), single client, then 4 concurrent clients; report p50, p95,
-  p99, max; measure CLI one-shot separately (new process per call, 200 calls).
+- **Synthetic agent stores**: a seeded generator produces an agent's graph (power-law entity degree,
+  people and agents, repos and files, documents with chunk manifests), memories with realistic gist
+  lengths (median 90 bytes), 10 % with details, 10 % time-bounded, 15 % superseded, rules, episodes
+  (1 per 20 memories), appraisal signals and activation histories. Sizes: 10k, 100k and 1M memories
+  per agent (100k entities at 1M); vectors from the default model, or a fixed random-projection fake
+  on runners without it (reported separately).
+- **Fleet** (P1b): 2,000 agent stores of 10k memories on one server with `max_open = 256`; a request mix
+  across agents with a Zipf distribution; measures open cost, cache hit rates, file descriptors and
+  RSS.
+- **Concurrency**: 16 instances and sub-agents writing to one agent (group-commit throughput and
+  ack latency; engine capacity is measured with the per-agent rate limits raised); 100 agents writing
+  at once; foreground acks while background batches and read side effects run.
+- **Operations**: 200 warm-up queries, then 1,000 per operation (`recall` lexical, entity,
+  paraphrase, mixed; `about` cold and cached; `relations` depth 1 and 2; `check`; `context`; `list`),
+  single client and 4 concurrent clients; p50, p95, p99, max.
+- **Light CLI**: 200 process executions per operation (exec to exit), binary size, dependency count.
+- **Model**: query embedding latency and background throughput; RSS loaded; verify and load time.
+- **Pipeline**: time to each stage at nominal and 5× load; worker queue drain with recorded outputs.
+- **Recovery and migration**: kill-and-restart recovery time; lazy migration of 2,000 stores;
+  Postgres spike **S-PG** (catalog size, backend memory, `pg_dump` time, create-agent time) at 100,
+  1,000 and 5,000 agents in `schema_per_agent`.
 - **Reference runner**: one fixed machine class (8 cores, AVX2 or Apple M-series, NVMe, 16 GB);
-  results recorded with hardware, versions and features in the report.
-- **Gates**: the budgets in [architecture §8](agent-memory-architecture.md#8-scale-envelope-and-performance-budgets) at the sizes each phase claims;
-  footprint budgets in [architecture §11](agent-memory-architecture.md#11-lightweight-and-local).
-- **Write and recovery**: `remember` throughput; extraction queue drain rate with the recorded
-  extractor; kill-and-restart recovery time; migration time for the 100k store.
+  results recorded with hardware, versions and features.
 
 ## 6. External datasets
 
 | Dataset | What is measured | Notes |
 | --- | --- | --- |
-| LongMemEval (S and M settings) | Evidence-session recall@K from the dataset's labelled evidence sessions; end-to-end QA accuracy with a fixed reader model and the dataset's judge protocol; abstention accuracy | Retrieval and QA reported separately. Baselines: lexical-only, lexical + vector, full pipeline, full context where it fits |
-| BEAM (long-context, up to 10M tokens) | Same split of retrieval and QA metrics; latency and footprint at its scale | Confirm licence and format before P4 |
-| Others named earlier (MemoryArena, CompactionBench) | Not used until their existence, licence and format are confirmed; the governance (S4) and context-kit suites cover their intent internally | |
+| LongMemEval (S and M) | Evidence-session recall@K; end-to-end QA accuracy with a fixed reader and the dataset's judge; abstention | Retrieval and QA reported separately; baselines: lexical-only, lexical + vector, full pipeline, full context where it fits |
+| BEAM (long-context) | Same split; latency and footprint at its scale | Confirm licence and format before P4 |
+| Others named earlier (MemoryArena, CompactionBench) | Not used until existence, licence and format are confirmed | S4, S10 and the context-kit suite cover their intent |
 
-External runs record the reader and judge models, prompts, seeds and costs, and publish all
-baselines next to the full pipeline. No external number is a release gate until the owner sets one.
+External runs record reader and judge models, prompts, seeds and costs, and publish every baseline
+next to the full pipeline. No external number is a release gate until the owner sets one.
 
 ## 7. Reporting
 
 `agent-memory-bench run --suite <s> --out report.json` writes machine-readable results and a short
-Markdown summary (per metric: value, baseline, delta, gate, pass/fail). CI compares against the
-stored main-branch baseline and fails on any gated metric or on a regression beyond the suite's
+Markdown summary (per metric: value, baseline, delta, gate, pass or fail). CI compares against the
+stored main-branch baseline and fails on any gated metric or a regression beyond the suite's
 threshold.

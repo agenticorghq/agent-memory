@@ -1,386 +1,782 @@
-# agent-memory: storage port and backends
+# agent-memory: storage
 
-Status: revised design (review of 2026-12-02). Owner question answered here: *where do memory banks
-live, and how are backends swapped?* Concepts: [architecture §2](agent-memory-architecture.md#2-concepts).
+Status: design (revision of 2026-12-02, rounds 2 and 3, see [REVIEW.md](REVIEW.md#current-decisions)).
+Owner questions answered here: *where does an agent's memory live, what is the graph, how are
+backends swapped, and how do lookups stay fast at scale?* Concepts:
+[architecture §2](agent-memory-architecture.md#2-concepts); memory model:
+[model](agent-memory-model.md).
 
 ## 1. Decision
 
-Storage is a port (`Backend`) owned by `agent-memory-core`. Backends implement storage primitives
-and candidate generators; **ranking, fusion, graph walks, trust policy and rendering live in the
-core**, so every backend gives the same answers up to documented capability differences.
+| Topic | Decision |
+| --- | --- |
+| Unit of storage | The **agent store**: one named agent's memory. Every instance and sub-agent of the agent uses it. There is no shared store of any kind; a small **registry** lists agent stores and server-side indexes |
+| SQLite (default) | **One database file per agent** (`agents/<dir>/memory.db`) plus `registry.db`. The server is the only writer of each file: one writer lane per open store, group commit, an LRU of open stores |
+| Postgres (optional) | Two layouts behind the same port: **`schema_per_agent`** (default, up to 1,000 agents per database) and **`shared`** (`agent_rid` on every row, row-level security, optional hash partitioning) for large fleets. Database-per-agent is rejected (§8.1) |
+| Memory backend | In-process reference implementation for conformance tests and ephemeral use |
+| Graph | A **property graph inside each agent store**: entity nodes, claim edges (memories with a subject-predicate-object triple), mention edges (memory to entity), memory links (memory to memory), source anchors. No graph database (§3.1) |
+| Documents | Not stored. A store keeps the agent's projection of a document (its own memories) plus the source reference and content hashes (§3.6) |
+| Logic placement | Backends implement storage primitives and candidate generators; ranking, fusion, graph walks, trust policy and rendering stay in the core, so every backend gives the same answers |
+| Scale target | One agent with ≥ 1M memories and ≥ 100k entities; thousands of agents per server. Every hot query (H1-H32) has a named index (§10) checked by a plan test |
 
-| Backend | Role | Phase | Why |
+## 2. Stores and layout
+
+### 2.1 Agent stores and the registry
+
+| Store | Holds | Writers | Read by |
 | --- | --- | --- | --- |
-| **SQLite** (default) | Embedded, one file per store; FTS5 lexical; sqlite-vec exact vectors (feature `vector`) | P1 | Zero setup, local, single binary, proven durability, adequate to ~1M items |
-| **Memory** | In-process, non-durable reference implementation | P0 | Fast conformance tests, executable semantics, ephemeral sessions and benchmarks; mirrors the host's own memory-engine-plus-conformance-suite practice (`org-store` testkit) |
-| **Postgres + pgvector** (feature `postgres`) | Shared or server deployments, several hosts, concurrent writers, ANN vectors | P4 (pull to P3 if a shared deployment is needed) | The common server database; pgvector gives HNSW; row-level security adds isolation |
+| Agent store | Everything the agent experienced, read, learned and decided; its rules from its principals; its core memories and self-model | The agent (all instances and sub-agents), its host, its principals | The agent; its principals (people with authority over it); admin fan-out with a grant (§12.3) |
+| Registry | Agent catalogue; identity, source and rule-key indexes (which stores reference what); access tokens | The server | The server |
 
-Not supported, with reasons: separate graph databases (the graph is small, typed and bounded; two
-round trips beat a second service), dedicated vector databases (operational weight; pgvector covers
-server scale), LanceDB/DuckDB (no strong transactional story for this write pattern yet). The port
-does not preclude them.
+A request is bound to exactly one agent store. Nothing in a store comes from another agent's store.
 
-## 2. Logical schema
+### 2.2 Directory layout (SQLite)
 
-Backend-neutral entities. Names match the SQLite DDL (§5). Enumerations are integers in storage
-and words on the wire; the mapping lives only in `agent-memory-core::model`.
+```
+<data root>/                         0700   default $XDG_DATA_HOME/agent-memory (macOS: ~/Library/Application Support/agent-memory)
+  registry.db                        0600   agent catalogue and indexes (§7.5)
+  agents/
+    coder--3f9a1c2b7d0e/             0700   one directory per agent: <slug>--<hash12>
+      memory.db  memory.db-wal  memory.db-shm   0600
+      store.lock                     0600   flock held while the store is open (single writer)
+      backups/                       0700   VACUUM INTO copies
+    ana-reviewer--77c0de21aa41/
+  trash/                             0700   archived (deleted) agents, kept 30 days
+  models/<blake3-hex>/               0700   embedding model cache by content hash (§11.1)
+  run/serve.lock                     0600   one server per data root
+```
 
-| Entity | Key fields | Invariants |
+- `<slug>`: the agent's display name folded to `[a-z0-9-]`, at most 32 characters; `<hash12>`:
+  the first 12 hex digits of blake3 of the canonical `agent_id`. The registry maps `agent_id → dir`,
+  and `store_meta.agent_id` inside the file is checked on every open: a mismatch refuses to open,
+  so no store can be swapped in under another agent's name.
+- Agentic Org: the data root is `<office durable dir>/private/agent-memory/`, so office backups
+  include it.
+
+### 2.3 Agent identity in storage
+
+| Concept | Stored as | Notes |
 | --- | --- | --- |
-| `store_meta` | `schema_version`, `store_id`, `engine_version`, `active_space` | One row per key |
-| `banks` | `id`, `kind`, `epoch`, `settings`, `deleted_at` | Ids `[a-z]+(/[A-Za-z0-9._:-]{1,96})?`, ≤ 128 bytes |
-| `epochs` | (`bank_id`, `epoch`), `label`, `stack` | Monotonic per bank |
-| `nodes` | `id`, `bank_id`, `name`, `name_key`, `kind`, `merged_into` | One unmerged node per (`bank_id`, `name_key`) |
-| `node_aliases` | (`bank_id`, `alias_key`) → `node_id` | |
-| `node_lsh` | (`bank_id`, `band`, `bucket`, `node_id`) | Derived from `name_key` (P2) |
-| `items` | `id`, `ref`, `bank_id`, `authority`, `kind`, `trust`, `status`, `retired_reason`, `polarity`, `rule_scope`, `text`, `search_extra`, triple, `confidence`, `stack`, `epoch`, `trajectory_id`, `supersedes`, `valid_from`, `valid_to`, `time_bounded`, `recorded_at`, `retired_at`, utility counters, provenance, anchor, `tags` | Triple all-or-none; `valid_to > valid_from`; rules only with `principal` trust; `retired_at` set iff status `retired` |
-| `items_fts` | rowid = `items.rid` | Derived: all non-retired items |
-| `embedding_spaces` | `id`, `name`, `model`, `weights_hash`, `dims`, prefixes, `truncate_dims`, `state` | One `active` space at a time |
-| `item_vectors` | (`space_id`, `item_rid`), `vec` | Canonical vectors, f32 little-endian |
-| `item_vec_<space>` | rowid = `items.rid`, `bank_id` partition | Derived KNN index: current items of the active space only |
-| `episodes` | `id`, `bank_id`, `trajectory_id`, `state`, lease fields, `attempts`, `purged_at` | |
-| `episode_messages` | (`episode_rid`, `seq`), `role`, `source`, `name`, `text` | Redacted before insert |
-| `episode_fts` | rowid = `episode_messages.rid` | Derived |
-| `notes` | (`bank_id`, `section`), `committed`, `staged` | |
-| `watchpoints` | `id`, `bank_id`, trigger fields, `text`, `done_at` | At least one trigger |
-| `exposures` | (`trajectory_id`, `item_rid`), `first_rank`, `shown_at` | TTL 30 days |
-| `ops_log` | `seq`, `op`, `caller`, `bank_id`, affected ids, `idempotency_key`, `response` | Append-only; no item text |
-| `tombstones` | `id`, `kind`, `bank_id`, `deleted_at`, `reason` | |
+| `agent_id` | Registry `stores.agent_id`; `store_meta.agent_id` | Canonical `<namespace>:<id>`: `agentic-org:member/0193a5c0-…` (hired through HR), `local:coder` (standalone, configured per harness; there is no shared default, [server and CLI §5.3](agent-memory-server-and-cli.md#53-agent-identity-in-local-mode)). Immutable |
+| Instance or session | `sessions` row | Host or client session id; started, last seen, ended; model label |
+| Sub-agent | `sessions.parent_rid` and `label` | Uses its parent agent's store; distinguished only by session for working memory and provenance |
+| Self | The one `nodes` row with `is_self = 1` (kind `agent`) | Center of the agent's graph; identities link it to the host's member id |
 
-## 3. Storage port
+## 3. The graph
+
+### 3.1 What it is
+
+The memory graph is a **property graph stored in the same tables as the memories**, inside each
+agent store:
+
+| Element | Table | Endpoints | Time | Used by |
+| --- | --- | --- | --- | --- |
+| Entity node | `nodes` (+ `node_aliases`, `node_identities`, `node_names` trigram index) | n/a | created, updated | Resolution, `about`, spotting |
+| Claim edge | `memories` rows with `subject_rid`, `predicate`, `object_rid` | node → node | Bi-temporal (`valid_from/to`, `recorded_at/retired_at`), trust, provenance | `check`, `about`, `relations`, recall graph generator |
+| Mention edge | `mentions` | memory → node, with role (`subject`, `object`, `mention`, `author`, `source`) | Denormalized event time and salience | `about` (recent and salient memories of an entity), spreading activation, entity stats |
+| Memory link | `links` | memory → memory, typed | Created at; removed with the memories | Provenance (`DERIVED_FROM`), corroboration, contradiction, event sequences, lessons |
+| Source anchor | `memories.source_rid`, `source_anchor`, `source_hash` → `sources`, `source_chunks` | memory → document or file section | Hash at read time; `stale` flag | Document projections, staleness, "what do I know from X" |
+| Lineage pointer | `nodes.merged_into` | node → node | n/a | Canonicalization after entity merges |
+| Identity link | `node_identities` | node → external id | n/a | People and agents across systems (§3.5) |
+
+Traversal happens in the core: one indexed `edges` (or `mentions`, `links`) call per hop with an
+`IN` list of at most 64 nodes, bounded depth (2 for `about`, `relations` and recall; 3 for `check`),
+bounded fan-out (≤ 32 edges per node by default for recall, `about` and `relations`; no per-node
+cap for `check`, which reports `check_truncated` and answers `unknown` when its visit or edge cap is
+hit) and a visit cap. Each hop is served by a covering index (§10).
+
+**Why no graph database.** Every traversal we need is at most three hops from known seeds, and each
+hop is one covering-index range scan, budgeted at tens to hundreds of microseconds in SQLite (a
+target that spike S-3 and the bench measure, §10.1). A
+separate graph engine (a graph server or an embedded graph library) would add a second consistency
+domain, a second backup, and a second set of trust, bi-temporal and isolation filters that must
+agree with the first, against the "local, lightweight, one file per agent" goal. The same tables
+map one-to-one onto Postgres (§8), so both backends give identical graph answers. Personalized
+PageRank (HippoRAG) is a P4 option and runs in the core over a subgraph fetched with the same
+primitives.
+
+### 3.2 Node kinds
+
+Built-in kinds (custom kinds are allowed as `x-<name>`):
+
+| Kind | Meaning | Example |
+| --- | --- | --- |
+| `agent` | An AI agent, including the self node | `Rex_Reviewer`, self |
+| `person` | A human | `Ana_Ruiz` |
+| `team` | A team or group | `Team_Backend` |
+| `organization` | A company or org unit | `Acme` |
+| `project` | A body of work with goals | `Project_Atlas` |
+| `repo` | A source repository (workspace root) | `agent-memory` |
+| `file` | A workspace file or directory | `billing/rounding.rs` |
+| `document` | A spec, handbook, standard, ADR, ticket (a source the agent read) | `Engineering_Handbook` |
+| `service` | A running system or API | `Billing_Service` |
+| `library` | A dependency | `Docling` |
+| `tool` | A tool or command the agent uses | `GitHub_Actions`, `cargo` |
+| `runtime` | A language runtime or platform | `Python_Runtime` |
+| `database` | A data store | `Prod_Postgres` |
+| `protocol` | A protocol or format | `gRPC` |
+| `concept` | Anything else (default) | `Rounding_Mode` |
+| `place` | A physical or logical location | `Lisbon_Office` |
+
+Time is not a node kind: it is an attribute of memories (bi-temporal validity, event time) and is
+queried with `list --mode timeline` and `about --section timeline`.
+
+### 3.3 Predicate registry
+
+Predicates are upper snake case (≤ 48 characters). The registry (`predicates` table, seeded with the
+built-ins, extendable per store) gives each one a family, cardinality, inverse name and allowed
+kinds. Unknown predicates are accepted as family `custom`, cardinality `many`, not used by `check`.
+
+| Predicate | Family | Card. | Inverse | Subject → object kinds | Example | In `check` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `IS_A` | structural | many | — | any → concept | `Docling IS_A PDF_Parser` | yes |
+| `CONTAINS` | structural | many | `PART_OF` | any → any | `Monorepo CONTAINS Billing_Service` | yes |
+| `DEPENDS_ON` | structural | many | `DEPENDED_ON_BY` | repo, service, library → library, service | `Doc_Ingest DEPENDS_ON Docling` | yes |
+| `REQUIRES_RUNTIME` | structural | many | — | library, service → runtime | `Docling REQUIRES_RUNTIME Python_Runtime` | yes |
+| `USES_PROTOCOL` | structural | many | — | service, library → protocol | `Agent_Memory USES_PROTOCOL gRPC` | yes |
+| `MERGED_INTO`, `RENAMED_TO`, `SPLIT_INTO` | lineage | one / one / many | — | any → any | `Auth_Svc RENAMED_TO Auth_Service` | yes |
+| `MEMBER_OF` | social | many | `HAS_MEMBER` | person, agent → team, organization | `Ana_Ruiz MEMBER_OF Team_Backend` | no |
+| `LEADS` | social | many | `LED_BY` | person, agent → team, project | `Ana_Ruiz LEADS Project_Atlas` | no |
+| `REPORTS_TO` | social | one | `MANAGES` | person, agent → person | `self REPORTS_TO Ana_Ruiz` | no |
+| `COLLABORATES_WITH` | social | many | (symmetric) | person, agent → person, agent | `self COLLABORATES_WITH Rex_Reviewer` | no |
+| `WORKS_ON` | work | many | `WORKED_ON_BY` | person, agent → project, repo, service | `self WORKS_ON Project_Atlas` | no |
+| `OWNS` | work | many | `OWNED_BY` | person, team, agent → project, repo, service | `Team_Backend OWNS Billing_Service` | no |
+| `REVIEWS` | work | many | `REVIEWED_BY` | person, agent → repo, service | `Rex_Reviewer REVIEWS agent-memory` | no |
+| `DECIDED` | work | many | `DECIDED_BY` | person, agent → document, concept | `Ana_Ruiz DECIDED ADR-12` | no |
+| `DESCRIBES` | work | many | `DESCRIBED_IN` | document → any | `Engineering_Handbook DESCRIBES Deploy_Process` | no |
+| `PREFERS` | attribute | many | — | person, agent → concept | `Ana_Ruiz PREFERS Small_PRs` | no |
+| `HAS_ROLE` | attribute | many | — | person, agent → concept | `Ana_Ruiz HAS_ROLE Tech_Lead` | no |
+| `STATUS` | attribute | one | — | any → concept | `Billing_V1 STATUS Deprecated` | no |
+| `VERSION` | attribute | one | — | library, service, runtime → concept | `Svelte VERSION 5` | no |
+| `USES_ALGORITHM` | attribute | one | — | service → concept | `Auth_Service USES_ALGORITHM EdDSA` | no |
+| `LOCATED_IN` | attribute | one | — | any → place, repo, file | `Rounding_Logic LOCATED_IN billing/rounding.rs` | no |
+
+Cardinality `one` drives supersession at link time (a new current value supersedes the old one when
+the writer's trust allows) and collapse in recall. Inverse names are used only for rendering
+(`Project_Atlas LED_BY Ana_Ruiz`); one row stores each fact.
+
+### 3.4 Memory link types
+
+| Type | Meaning | Created by |
+| --- | --- | --- |
+| `DERIVED_FROM` | Extracted claim, reflection or lesson → its evidence | Extraction, reflection, `reflect --from` |
+| `SUPPORTS`, `CONTRADICTS` | Corroboration or conflict between memories | Link stage, replay |
+| `SUPERSEDES` | New version → old version (mirror of `supersedes_rid`) | Revise, link stage, re-reading a source |
+| `SAME_EVENT` | Two memories of one event (the agent's own note and the host capture) | Link stage |
+| `FOLLOWED_BY` | Sequence inside a trajectory | Link stage |
+| `EXEMPLIFIES` | Episode or event → the lesson it illustrates | Reflection |
+| `RELATED` | Semantic neighbour (cosine ≥ 0.85, at most 8 per memory) | Link stage |
+
+### 3.5 People and other agents
+
+- People (`person`) and agents (`agent`) are first-class nodes. A host links them to its own
+  identities through `node_identities` (`agentic-org:member/<uuid>`, `github:alice`); the host's
+  capture events carry author identities, so "who said it" becomes an `author` mention and the
+  author of each captured message is recorded (`episode_messages.author_rid`).
+- What another agent or a person said is this agent's episodic memory of the interaction, with the
+  speaker's trust; it never changes the speaker's memory.
+- Email addresses and other contact details are never stored in clear text; an `email` identity
+  stores the blake3 of the normalized address.
+- Two people with the same display name are two nodes: `disambig` holds the identity hash and the
+  unique key is `(name_key, disambig)`. Resolution returns candidates when a name is ambiguous.
+- Person and agent entities are merged only when they share an external identity or a principal
+  confirms the merge (`entity merge`); a similar name is never enough, so personal memories never
+  attach to the wrong person ([ingestion §11](agent-memory-ingestion.md#11-entity-resolution)).
+- Memories may carry `sensitivity = personal` (private matters, performance feedback about a
+  person): readable only by the agent itself, the person concerned through subject access, and
+  principals with the `people_admin` grant; never evidence for core memories.
+- The registry's `identity_index` records which stores know an identity, so subject access and
+  `forget --person` reach every agent store without scanning all of them (§12.3).
+
+### 3.6 Sources and anchors
+
+A **source** is external content the agent read: a document (handbook, spec, standard, ADR,
+ticket, web page) or a workspace file. agent-memory keeps only the reference and hashes:
+
+| Record | Fields | Notes |
+| --- | --- | --- |
+| `sources` | node (a `document` or `file` entity), `uri` (normalized: `https://…`, `repo:<repo>/<path>`, `agentic-org:doc/<id>`), version label, content hash, host-asserted `authority` (`none`, `system`, `principal`) and rule policy (`ignore`, `propose`, `adopt`), last read, state (`current`, `changed`, `gone`) | One row per source the agent has read |
+| `source_chunks` | anchor (section path, heading slug, or byte-range id), chunk hash, version first seen, state | The manifest of the version last read; no text |
+| `memories.source_*` | `source_rid`, `source_anchor`, `source_hash` (chunk hash at read time), `stale` | Every projected memory points at the chunk it came from; whole-document memories use anchor `#` |
+
+Content-hash anchors for code (a memory about `billing/rounding.rs`) use the same columns with a
+`file` source. A changed chunk or file hash marks anchored memories `stale`
+([ingestion §9](agent-memory-ingestion.md#9-document-projections)).
+
+## 4. Logical schema
+
+Backend-neutral entities of one agent store. Names match the SQLite DDL (§7.4). Enumerations are
+integers in storage and words on the wire; the mapping lives only in `agent-memory-core::model`.
+Internal foreign keys are integer `rid`s; public ids are UUIDv7 with short refs (`m-` memory,
+`n-` node, `e-` episode, `w-` watchpoint, `c-` core memory, `s-` source).
+
+| Entity | Purpose |
+| --- | --- |
+| `store_meta` | Schema version, store id, agent id, active embedding space |
+| `sessions` | Instances and sub-agents of the agent (provenance, working-memory scope) |
+| `epochs` | Model and stack epochs |
+| `nodes`, `node_aliases`, `node_identities`, `node_names` | Entities, aliases, external identities, trigram name index |
+| `predicates` | Predicate registry |
+| `sources`, `source_chunks` | Documents and files the agent read: references and hashes, no text |
+| `memories` | All memories: gist, authority, class, trust, status, stage, tier, triple, validity, appraisal, activation, utility, provenance, source anchor |
+| `memory_fts`, `memory_details`, `detail_fts` | Lexical index of gists; verbatim details and their index |
+| `mentions`, `links` | Mention edges and memory links |
+| `embedding_spaces`, `memory_vectors`, `vec_hot_<space>` | Spaces, canonical vectors, hot KNN index |
+| `episodes`, `episode_messages`, `episode_fts` | Captured transcripts with authors |
+| `pipeline_jobs` | Background work queue |
+| `signals`, `self_report_stats` | Appraisal evidence log; self-report calibration |
+| `core_memories`, `identity_log` | Identity layer and its audit trail |
+| `entity_stats` | Derived per-entity aggregates (interactions, valence trend, emotions, feedback) |
+| `notes`, `note_deltas`, `watchpoints`, `exposures` | Working memory (committed text, per-session staged deltas), prospective memory, recall exposures |
+| `memory_events` | Outbox of state changes (the v2 UI stream and audits) |
+| `ops_log`, `tombstones` | Operations, idempotent responses, deletion records |
+
+## 5. Storage port
 
 ```rust
-/// Non-empty, deduplicated, at most 16 banks. Every read takes one: there is no
-/// "all banks" read outside export, which takes an explicit admin-built set.
-pub struct BankSet(Vec<BankId>);
-
+/// A storage driver: a SQLite data root, a Postgres database (either layout), or memory.
 pub trait Backend: Send + Sync + 'static {
     fn capabilities(&self) -> Capabilities;
+    fn registry(&self) -> &dyn Registry;
+    /// Opens one agent store. The store manager (§7.2) owns caching of open handles.
+    fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError>;
+    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError>;
+    fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError>; // archive | purge
+}
+
+pub trait Registry: Send + Sync {
+    fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError>;
+    fn stores_knowing(&self, identity: &ExternalId) -> Result<Vec<StoreId>, StoreError>;
+    fn stores_reading(&self, source: &SourceUriHash) -> Result<Vec<StoreId>, StoreError>;
+    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<StoreId>, StoreError>;
+    fn token(&self, hash: &TokenHash) -> Result<Option<AccessToken>, StoreError>;
+    fn apply(&self, change: RegistryChange) -> Result<(), StoreError>; // create, archive, index updates
+}
+
+pub trait Store: Send + Sync {
+    fn id(&self) -> &StoreId;
+    fn agent(&self) -> &AgentId;
     fn schema_version(&self) -> Result<SchemaVersion, StoreError>;
     fn migrate(&self, plan: &MigrationPlan) -> Result<MigrationReport, StoreError>;
-    /// A consistent snapshot for the life of the transaction.
+    /// A consistent snapshot of this store for the life of the transaction.
     fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError>;
-    /// Serialized with every other writer (per process and, through the database, across them).
+    /// Called only by the store's writer lane (§7.3).
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
+    fn checkpoint(&self, mode: CheckpointMode) -> Result<(), StoreError>;
+    fn close(&self) -> Result<(), StoreError>;
 }
 
 pub trait ReadTxn {
-    // banks, spaces, revision
-    fn bank(&self, id: &BankId) -> Result<Option<Bank>, StoreError>;
-    fn banks(&self, page: PageReq) -> Result<Page<Bank>, StoreError>;
-    fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError>;
     fn revision(&self) -> Result<Revision, StoreError>;
-
-    // items
-    fn items_by_id(&self, banks: &BankSet, ids: &[ItemId]) -> Result<Vec<Item>, StoreError>;
-    fn items_by_ref(&self, banks: &BankSet, short: &ShortRef) -> Result<Vec<ItemId>, StoreError>;
-    fn query_items(&self, q: &ItemQuery) -> Result<Page<Item>, StoreError>;          // list, as_of
-    fn count_items(&self, q: &ItemQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError>;
-    fn rules(&self, banks: &BankSet, scope: Option<RuleScope>) -> Result<Vec<Item>, StoreError>;
-
-    // candidate generators: results best first; scores are backend-native and only ranks are used
-    fn lexical_items(&self, f: &ItemFilter, q: &LexQuery, limit: u32) -> Result<Vec<Hit>, StoreError>;
-    fn lexical_episodes(&self, banks: &BankSet, q: &LexQuery, limit: u32)
-        -> Result<Vec<EpisodeHit>, StoreError>;
-    /// `Err(StoreError::Unsupported)` without a vector capability.
-    fn vector_items(&self, f: &ItemFilter, space: SpaceId, v: &[f32], k: u32)
-        -> Result<Vec<Hit>, StoreError>;
-    /// One graph step: edges whose subject (or object) is in `nodes`, filtered by `f`.
-    fn edges_from(&self, f: &ItemFilter, nodes: &[NodeId], preds: Option<&[Predicate]>,
-                  dir: Direction, per_node_limit: u32) -> Result<Vec<Edge>, StoreError>;
-
-    // entities
-    fn nodes_by_key(&self, banks: &BankSet, keys: &[NameKey]) -> Result<Vec<Node>, StoreError>;
-    fn nodes_by_lsh(&self, banks: &BankSet, buckets: &[(u8, u64)], limit: u32)
-        -> Result<Vec<Node>, StoreError>;
-    /// Names and aliases changed since `since`, for the entity-spotting dictionary cache.
-    fn alias_delta(&self, banks: &BankSet, since: Option<Revision>) -> Result<AliasDelta, StoreError>;
-
-    // notes, watchpoints, episodes
-    fn notes(&self, bank: &BankId) -> Result<Vec<Note>, StoreError>;
-    fn watchpoints(&self, banks: &BankSet, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
-    fn episode(&self, banks: &BankSet, id: &EpisodeId) -> Result<Option<Episode>, StoreError>;
-    fn idempotent_response(&self, caller: &PrincipalId, key: &str)
-        -> Result<Option<StoredResponse>, StoreError>;
-
-    // export (streams in deterministic order; constant memory)
-    fn export(&self, banks: &BankSet, opts: &ExportOpts, sink: &mut dyn RecordSink)
-        -> Result<ExportStats, StoreError>;
+    // memories
+    fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
+    fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
+    fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError>;     // list, as_of, timelines, by source
+    fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError>;
+    fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError>;
+    fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError>;
+    fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    fn salient(&self, f: &MemoryFilter, min: f32, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    // candidate generators: best first; only ranks are used by fusion
+    fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<Hit>, StoreError>;
+    fn lexical_details(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<Hit>, StoreError>;
+    fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
+    /// `Err(Unsupported)` without a vector capability.
+    fn vector(&self, f: &MemoryFilter, space: SpaceId, v: &[f32], k: u32) -> Result<Vec<Hit>, StoreError>;
+    // graph
+    /// `per_node_limit: None` returns every edge (used by `check`; the caller bounds the walk).
+    fn edges(&self, f: &MemoryFilter, nodes: &[NodeRid], preds: Option<&[Predicate]>,
+             dir: Direction, per_node_limit: Option<u32>) -> Result<Vec<Edge>, StoreError>;
+    fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MentionFilter, page: PageReq)
+        -> Result<Page<Mention>, StoreError>;
+    fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError>;
+    fn links(&self, memories: &[MemRid], dir: Direction, types: Option<&[LinkType]>,
+             per_memory_limit: u32) -> Result<Vec<Link>, StoreError>;
+    // entities and sources
+    fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError>;
+    fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError>;      // names and aliases
+    fn node_by_identity(&self, id: &ExternalId) -> Result<Option<Node>, StoreError>;
+    fn nodes_fuzzy(&self, key: &NameKey, limit: u32) -> Result<Vec<(Node, f32)>, StoreError>; // trigram Jaccard
+    fn self_node(&self) -> Result<Option<Node>, StoreError>;
+    fn alias_delta(&self, since: Option<Revision>) -> Result<AliasDelta, StoreError>;
+    fn entity_stats(&self, node: NodeRid) -> Result<Option<EntityStats>, StoreError>;
+    fn source(&self, s: SourceSel) -> Result<Option<Source>, StoreError>;           // by rid, uri or node
+    fn source_chunks(&self, source: SourceRid) -> Result<Vec<SourceChunk>, StoreError>;
+    // identity, working memory, pipeline, events
+    fn core_memories(&self, statuses: &[CoreStatus]) -> Result<Vec<CoreMemory>, StoreError>;
+    fn relationship(&self, counterpart: NodeRid) -> Result<Option<CoreMemory>, StoreError>;
+    fn notes(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<Note>, StoreError>; // committed + this session's deltas
+    fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
+    fn episode(&self, id: &EpisodeId) -> Result<Option<Episode>, StoreError>;
+    fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
+    fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<MemoryEvent>, StoreError>;
+    fn idempotent_response(&self, caller: &PrincipalId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
+    fn export(&self, opts: &ExportOpts, sink: &mut dyn RecordSink) -> Result<ExportStats, StoreError>;
 }
 
 pub trait WriteTxn: ReadTxn {
-    fn put_bank(&mut self, b: &Bank) -> Result<(), StoreError>;
-    fn bump_epoch(&mut self, bank: &BankId, e: &NewEpoch) -> Result<u32, StoreError>;
-    fn insert_items(&mut self, items: &[NewItem]) -> Result<Vec<ItemRow>, StoreError>;
-    fn update_items(&mut self, changes: &[ItemChange]) -> Result<u64, StoreError>;
-    fn delete_items(&mut self, banks: &BankSet, ids: &[ItemId], t: &Tombstone) -> Result<u64, StoreError>;
-    fn put_nodes(&mut self, nodes: &[NewNode]) -> Result<Vec<NodeId>, StoreError>;
-    fn put_aliases(&mut self, aliases: &[Alias]) -> Result<(), StoreError>;
-    fn merge_node(&mut self, from: &NodeId, into: &NodeId) -> Result<(), StoreError>;
+    fn savepoint(&mut self) -> Result<Savepoint, StoreError>;       // per-op isolation inside a batch
+    fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError>;
+    fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError>;
+    fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError>;
+    fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError>;     // stage, tier, appraisal, status, activation, stale
+    fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError>;
+    fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError>;
+    fn put_nodes(&mut self, n: &[NewNode]) -> Result<Vec<NodeRid>, StoreError>;
+    fn put_aliases(&mut self, a: &[Alias]) -> Result<(), StoreError>;
+    fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError>;
+    fn merge_node(&mut self, from: NodeRid, into: NodeRid) -> Result<(), StoreError>;
+    fn put_mentions(&mut self, m: &[MentionWrite]) -> Result<(), StoreError>;
+    fn put_links(&mut self, l: &[LinkWrite]) -> Result<(), StoreError>;
+    fn put_source(&mut self, s: &SourceWrite, chunks: &[ChunkWrite]) -> Result<SourceDiff, StoreError>;
+    fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError>;
-    fn put_vectors(&mut self, space: SpaceId, rows: &[(ItemRid, &[f32])]) -> Result<(), StoreError>;
-    fn drop_vectors(&mut self, space: SpaceId, rows: Option<&[ItemRid]>) -> Result<u64, StoreError>;
-    fn enqueue_episode(&mut self, e: &NewEpisode) -> Result<EpisodeId, StoreError>;
-    fn claim_episodes(&mut self, w: &WorkerId, now: Millis, lease: Millis, max: u32)
+    fn put_vectors(&mut self, space: SpaceId, rows: &[(MemRid, &[f32])]) -> Result<(), StoreError>;
+    fn set_hot(&mut self, space: SpaceId, rids: &[MemRid], hot: bool) -> Result<(), StoreError>;
+    fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError>;
+    fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;                // coalesces duplicates
+    fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32)
         -> Result<Vec<Lease>, StoreError>;
-    /// Leases are checked by (episode, token): one claim call may share a token across its batch.
-    fn renew_lease(&mut self, e: &EpisodeId, l: &LeaseToken, until: Millis) -> Result<bool, StoreError>;
-    /// False when the lease was lost: the caller must not apply anything.
-    fn finish_episode(&mut self, e: &EpisodeId, l: &LeaseToken, outcome: &EpisodeOutcome)
-        -> Result<bool, StoreError>;
-    fn put_note(&mut self, n: &NoteWrite) -> Result<(), StoreError>;
-    fn commit_notes(&mut self, bank: &BankId, now: Millis) -> Result<u32, StoreError>;
-    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchId, StoreError>;
-    fn finish_watchpoint(&mut self, id: &WatchId, now: Millis) -> Result<bool, StoreError>;
-    fn log_exposures(&mut self, t: &TrajectoryId, rows: &[(ItemRid, u32)], now: Millis)
-        -> Result<(), StoreError>;
+    fn renew(&mut self, job: JobRid, token: &LeaseToken, until: Millis) -> Result<bool, StoreError>;
+    /// False when the lease was lost: the caller must apply nothing.
+    fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
+    fn put_core(&mut self, c: &CoreWrite) -> Result<(), StoreError>;
+    fn log_identity(&mut self, e: &IdentityLogEntry) -> Result<(), StoreError>;
+    fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError>;
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError>;          // per session, never shared
+    fn commit_notes(&mut self, scope: NoteScope, session: SessionRid, now: Millis)
+        -> Result<NoteCommitReport, StoreError>;                                    // only this session's deltas
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError>;
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError>;
+    fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError>; // trajectory or session
+    fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;      // same transaction as the change
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
     fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
-    fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
-    // Dropping without commit rolls back.
+    fn commit(self: Box<Self>) -> Result<Revision, StoreError>;                       // drop = rollback
 }
 
-pub struct ItemFilter<'a> {
-    pub banks: &'a BankSet,
-    pub at: TimeSel,                       // Current(now) | AsOf(t) | Any (audit only)
-    pub statuses: StatusSet,               // default: active, probation, suspect
-    pub own_trajectory: Option<&'a TrajectoryId>,  // adds this trajectory's staged items
+pub struct MemoryFilter {
+    pub at: TimeSel,                    // Current(now) | AsOf(t) (valid time) | BeliefAsOf(t) | Any (audit only)
+    pub statuses: StatusSet,            // a fixed set per query shape, emitted as SQL literals (§10)
+    pub own_trajectory: Option<TrajectoryId>,
     pub authorities: AuthoritySet,
     pub min_trust: Option<Trust>,
-}
-
-pub enum StoreError {
-    Busy { retry_after_ms: u64 }, Unsupported(&'static str), Conflict(&'static str),
-    VersionUnsupported { found: u32, max: u32 }, Corrupt(String), Io(String),
+    pub tiers: TierSet,                 // default hot, warm (+ cold with --deep or strong cues)
+    pub include_personal: bool,         // false unless the caller may read personal memories
+    pub source: Option<SourceRid>,      // "which memories came from this source"
 }
 ```
 
 Rules for every backend:
 
-1. Every method applies `BankSet` and `ItemFilter` exactly; no method returns rows outside them.
-2. Text arrives redacted; backends never log row content.
-3. Write transactions are short: the engine never calls an embedder, extractor, network or
-   filesystem walk while a `WriteTxn` is open.
-4. Idempotent where named (`put_*`, `import` with a policy, `finish_episode` keyed by lease).
-5. Errors are typed; storage failures are never turned into empty results or business refusals.
-6. Object safety: the traits are used as `Arc<dyn Backend>`; no generic methods.
+1. A read or write touches exactly one agent store; no method crosses stores. Fan-out across
+   agents (admin only, §12.3) is a loop in the core over separate store handles.
+2. Every method applies `MemoryFilter` exactly; storage failures are typed and never turned into
+   empty results.
+3. Text arrives redacted; backends never log row content.
+4. Write transactions are short: no embedder, extractor, network or filesystem walk while a
+   `WriteTxn` is open; only the store's writer lane opens one.
+5. Idempotent where named (`put_*`, `enqueue`, `import` with a policy, `finish` keyed by lease).
+6. Object-safe traits (`Arc<dyn Backend>`), no generic methods.
+7. Filters that a partial index depends on (status sets, `salience >= 0.3`, `subject_rid IS NOT
+   NULL`) are emitted as SQL literals matching the index predicate, never as bound parameters, so
+   the planner can use the partial index; other shapes (an own trajectory's staged rows, a lower
+   minimum salience) run as separate query shapes with their own index (§10).
 
-## 4. Capability matrix
+## 6. Capability matrix
 
 | Capability | SQLite | Postgres | Memory |
 | --- | --- | --- | --- |
-| Lexical | FTS5 BM25, porter + unicode61 | `tsvector` + GIN, `ts_rank_cd` (`english` or `simple` config) | Core BM25 over an in-memory inverted index, no stemming |
-| Vector | exact (sqlite-vec `vec0`, f32; int8 index P4), ≤ ~200k vectors per view for budgets | pgvector exact or HNSW (ANN, recall < 1) | exact brute force |
-| Graph step (`edges_from`) | indexed lookups | indexed lookups | maps |
-| As-of (history) reads | lexical + graph + structured | same | same |
-| Vector as-of | no (current only) | no | yes (not relied on) |
-| Transactions | serializable (single writer); reads see one WAL snapshot | reads `REPEATABLE READ READ ONLY` (one snapshot); writes `READ COMMITTED` + row locks, one transaction | serializable (lock) |
-| Concurrent writers | serialized (process thread + file lock) | yes | serialized |
-| Multi-process, one host | yes | yes | no |
-| Multi-host | no | yes | no |
-| Durable | yes (`FULL` default) | yes | no |
-| Isolation aid | file per store | schema per store; optional row-level security | instance per store |
-| Max item text | 2,000 bytes | 2,000 bytes | 2,000 bytes |
+| Agent isolation | File per agent | Schema per agent, or `agent_rid` + RLS (§8) | Instance per agent |
+| Lexical | FTS5 BM25, `porter unicode61` | `tsvector` + GIN, `ts_rank_cd` | Core BM25, no stemming |
+| Fuzzy names | FTS5 `trigram` tokenizer + Jaccard in core | `pg_trgm` GIN + Jaccard in core | Core trigram index |
+| Vector | sqlite-vec: exact f32 below 50k hot vectors; binary-quantized scan + f32 rerank above | pgvector: HNSW per schema (`schema_per_agent`); binary scan + rerank (`shared`) | Exact |
+| Graph hop | Covering index range scan | Index-only scan | Maps |
+| As-of reads | Lexical, graph, structured | Same | Same |
+| Vector as-of | No (current only) | No | Yes (not relied on) |
+| Concurrent writers per agent | Serialized by the server's writer lane | The writer lane, plus `pg_advisory_xact_lock(agent)` across servers (§8.5) | Serialized |
+| Multi-host | No | Yes | No |
+| Durable | Yes | Yes | No |
 
-Degradation: when a generator is missing the engine skips it and adds its name to
-`meta.degraded` (`vector`, `stemming`, `history_vector`). Ranking uses only ranks, so different
-native scores (BM25 vs `ts_rank_cd`) do not change the fusion arithmetic; result order may differ
-slightly between backends and the conformance suite asserts sets and rank bands, not exact order.
+Degradation: a missing generator is skipped and named in `meta.degraded` (`vector`, `stemming`,
+`fuzzy`). Fusion uses ranks only, so backend-specific scores do not change the arithmetic; the
+conformance suite asserts sets and rank bands, not exact order.
 
-## 5. SQLite backend (default)
+## 7. SQLite backend (default)
 
-### 5.1 Files, connections, pragmas
+### 7.1 Files and pragmas
 
-- Store directory (`0700`): `memory.db` (+ `-wal`, `-shm`), `backups/`, `models/` (if models are
-  installed per store; default models live in `$XDG_DATA_HOME/agent-memory/models`).
-- Per process: one writer connection on the writer thread; reader connections pooled (default 4),
-  opened with `SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only = 1`.
-- Pragmas: `journal_mode = WAL`, `synchronous = FULL` (or `NORMAL` by config), `foreign_keys = ON`,
-  `busy_timeout = 5000`, `trusted_schema = OFF`, `temp_store = MEMORY`, `cache_size = -16000`,
-  `mmap_size = 268435456` (readers), `wal_autocheckpoint = 1000`, `application_id = 0x414d454d`,
-  `user_version = <schema_version>`.
-- Writes use `BEGIN IMMEDIATE`; a `SQLITE_BUSY` after `busy_timeout` maps to `busy`.
-- sqlite-vec is compiled in and registered with `sqlite3_auto_extension` at startup (feature
-  `vector`); it is never loaded from a file path.
+- Per store file: `journal_mode = WAL`, `synchronous = FULL` (or `NORMAL` by configuration), on
+  macOS `fullfsync = ON` and `checkpoint_fullfsync = ON` when durability is `full`,
+  `foreign_keys = ON`, `busy_timeout = 5000`, `trusted_schema = OFF`, `temp_store = MEMORY`,
+  `wal_autocheckpoint = 1000`, `journal_size_limit = 67108864`, `application_id = 0x414d454d`,
+  `user_version = <schema_version>`. Cache and mmap sizes are set by the store manager (§7.2).
+- Durability per transaction class: acknowledgements and principal operations commit with
+  `synchronous = FULL`; pipeline and maintenance batches switch the writer connection to
+  `synchronous = NORMAL` (in WAL mode a crash loses no committed data; a power loss can lose the last
+  background commits, whose jobs then simply run again). The next `FULL` commit syncs everything
+  before it.
+- sqlite-vec is compiled in and registered with `sqlite3_auto_extension` (feature `vector`); never
+  loaded from a path. Bundled SQLite ≥ 3.45 (FTS5 `contentless_delete` and `trigram`, generated
+  columns, `STRICT`).
 
-### 5.2 DDL (schema version 1)
+### 7.2 Store manager: open handles, pools, idle close
+
+The store manager (in `agent-memory-core::runtime`) keeps an LRU of open agent stores.
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `stores.max_open` | 256 | Lowered automatically to fit the file-descriptor limit: each open store uses up to 3 connections × 3 files; the server raises `RLIMIT_NOFILE` to its hard limit at start |
+| Per open store | 1 writer connection (owned by its lane) + up to 2 reader connections, opened lazily | Readers are `SQLITE_OPEN_READ_ONLY`, `query_only = 1` |
+| Global readers | 64 connections | A request waits ≤ 100 ms for a reader, then answers `busy` |
+| Page cache | 256 MiB global, divided across open connections (min 2 MiB, max 32 MiB each) | `cache_size` reset when the open set changes by more than 25 % |
+| mmap | 64 MiB for the 32 most recently used stores, off for the rest | |
+| Idle close | 10 minutes without requests and no pending jobs | `wal_checkpoint(TRUNCATE)`, close, release `store.lock` |
+| Eviction | LRU when `max_open` is reached; a store with queued writes or leased jobs is never evicted | |
+| Open cost | ~1-3 ms (open, pragmas, schema check); the entity dictionary loads lazily (§11) | Measured in P1 |
+
+Checkpointing per file: automatic at 1,000 WAL pages; a passive checkpoint at the end of each
+sleep-cycle slice; `TRUNCATE` on idle close and on graceful shutdown. A WAL larger than
+`journal_size_limit` after a checkpoint is truncated.
+
+### 7.3 Writer lanes, batching and group commit
+
+The server is the only writer of each store file (`store.lock` is held while open, and
+`run/serve.lock` allows one server per data root). Every instance and sub-agent of an agent sends
+its writes to that agent's **writer lane**:
+
+- One lane per open store: a queue plus an in-progress flag. A shared pool of writer threads
+  (`min(cores, 8)`) runs lanes; a lane is run by at most one thread at a time, so one store has
+  exactly one writer and different agents commit in parallel.
+- **Group commit.** A lane thread drains up to 64 operations, 256 KiB of payload, or what arrives
+  within 2 ms while more requests are queued (no added wait when the lane is idle), runs them in one
+  transaction with a `SAVEPOINT` per operation (a refused or failing operation rolls back alone),
+  commits once (one fsync), then answers every operation.
+- **Priorities inside a lane**: acknowledgements of new memories and principal operations first,
+  then other foreground writes, then pipeline stage commits, then maintenance, then **read side
+  effects** (exposures, use events, `recalled` events, anchor staleness), which are fire-and-forget,
+  coalesced per memory, outside any read's latency, dropped (and counted) under back-pressure, and
+  never recorded in `ops_log` or idempotency ([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads)).
+- **Background transactions are short**: while a foreground operation is queued, a background
+  transaction holds the lane for at most 5 ms of work on Linux (10 ms on macOS) and commits early
+  (the lane thread checks the foreground queue between background operations); with no foreground
+  work waiting, maintenance batches may run up to 50 ms. A foreground acknowledgement therefore
+  waits at most about one short batch.
+- **Back-pressure**: lane queue ≤ 4,096 operations; beyond it writes answer `busy` with
+  `retry_after_ms` (pipeline thresholds and rate limits: [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)).
+- Acknowledgement budget (server side, p95): ≤ 5 ms on Linux NVMe (`synchronous = FULL`), ≤ 15 ms on
+  macOS (`F_FULLFSYNC`).
+- Engine capacity targets (P1b bench, NVMe, `synchronous = FULL`, **with the per-agent rate limits
+  raised**, because the defaults of [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)
+  deliberately cap a single agent far lower): ≥ 2,000 `remember` acks/s for one agent from 16
+  concurrent clients; ≥ 10,000/s across 100 agents.
+
+### 7.4 DDL (store schema version 1)
 
 ```sql
 CREATE TABLE store_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+-- schema_version, store_id, agent_id, engine_version, active_space, created_at
 
-CREATE TABLE banks (
-  id         TEXT PRIMARY KEY,
-  kind       TEXT NOT NULL,              -- org|team|project|role|agent|session|user|custom
-  epoch      INTEGER NOT NULL DEFAULT 1,
-  settings   TEXT NOT NULL DEFAULT '{}', -- JSON: quotas, retention, budgets
-  created_at INTEGER NOT NULL,
-  deleted_at INTEGER
+CREATE TABLE sessions (
+  rid           INTEGER PRIMARY KEY,
+  id            TEXT NOT NULL UNIQUE CHECK (length(id) <= 128),
+  parent_rid    INTEGER REFERENCES sessions(rid) ON DELETE SET NULL,  -- sub-agent of this session
+  label         TEXT,                                   -- instance or sub-agent label
+  model         TEXT,                                   -- model label reported by the host or client
+  workspace_rid INTEGER,                                -- the repo node of the session (nodes.rid)
+  started_at    INTEGER NOT NULL,
+  last_seen_at  INTEGER NOT NULL,
+  ended_at      INTEGER
 ) STRICT;
 
 CREATE TABLE epochs (
-  bank_id    TEXT NOT NULL REFERENCES banks(id),
-  epoch      INTEGER NOT NULL,
-  label      TEXT NOT NULL,              -- e.g. 'model:claude-opus-5.5'
-  stack      TEXT,                       -- e.g. 'svelte@' for a stack-scoped bump
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (bank_id, epoch)
+  epoch INTEGER PRIMARY KEY, label TEXT NOT NULL, stack TEXT, created_at INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE nodes (
   rid         INTEGER PRIMARY KEY,
-  id          TEXT NOT NULL UNIQUE,      -- UUIDv7
-  bank_id     TEXT NOT NULL REFERENCES banks(id),
+  id          TEXT NOT NULL UNIQUE,                     -- UUIDv7
+  ref         TEXT NOT NULL,                            -- 'n-' + last 10 hex
   name        TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 128),
-  name_key    TEXT NOT NULL,             -- normalized key (interfaces §2.4)
-  kind        TEXT NOT NULL DEFAULT 'concept',
-  summary     TEXT,                      -- observation text (P4)
-  merged_into TEXT REFERENCES nodes(id),
+  name_key    TEXT NOT NULL,                            -- NFKC, lower, separators folded
+  disambig    TEXT NOT NULL DEFAULT '',                 -- '' or identity hash
+  kind        TEXT NOT NULL,
+  is_self     INTEGER NOT NULL DEFAULT 0 CHECK (is_self IN (0,1)),
+  merged_into INTEGER REFERENCES nodes(rid) ON DELETE SET NULL,
+  summary     TEXT,
+  trust       INTEGER NOT NULL CHECK (trust IN (0,1,2,3)),
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL
 ) STRICT;
-CREATE UNIQUE INDEX nodes_key ON nodes(bank_id, name_key) WHERE merged_into IS NULL;
+CREATE UNIQUE INDEX nodes_key  ON nodes(name_key, disambig) WHERE merged_into IS NULL;
+CREATE INDEX        nodes_ref  ON nodes(ref);
+CREATE UNIQUE INDEX nodes_self ON nodes(is_self) WHERE is_self = 1;
 
 CREATE TABLE node_aliases (
-  bank_id   TEXT NOT NULL,
   alias_key TEXT NOT NULL,
-  node_id   TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
-  PRIMARY KEY (bank_id, alias_key)
+  node_rid  INTEGER NOT NULL REFERENCES nodes(rid) ON DELETE CASCADE,
+  alias     TEXT NOT NULL,
+  PRIMARY KEY (alias_key, node_rid)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX node_aliases_node ON node_aliases(node_rid);
+
+CREATE TABLE node_identities (
+  namespace   TEXT NOT NULL CHECK (length(namespace) BETWEEN 1 AND 32),
+  external_id TEXT NOT NULL CHECK (length(external_id) BETWEEN 1 AND 128),
+  node_rid    INTEGER NOT NULL REFERENCES nodes(rid) ON DELETE CASCADE,
+  asserted_by TEXT NOT NULL,
+  trust       INTEGER NOT NULL CHECK (trust IN (0,1,2,3)),
+  created_at  INTEGER NOT NULL,
+  PRIMARY KEY (namespace, external_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX node_identities_node ON node_identities(node_rid);
+
+-- Trigram index over each node's name and aliases (rowid = nodes.rid): fuzzy and substring search.
+CREATE VIRTUAL TABLE node_names USING fts5(names, content = '', contentless_delete = 1,
+                                           tokenize = 'trigram');
+
+CREATE TABLE predicates (
+  name          TEXT PRIMARY KEY CHECK (length(name) BETWEEN 2 AND 48),
+  family        TEXT NOT NULL CHECK (family IN ('structural','lineage','social','work','attribute','custom')),
+  cardinality   TEXT NOT NULL CHECK (cardinality IN ('one','many')),
+  inverse       TEXT,
+  symmetric     INTEGER NOT NULL DEFAULT 0 CHECK (symmetric IN (0,1)),
+  subject_kinds TEXT NOT NULL DEFAULT '*',
+  object_kinds  TEXT NOT NULL DEFAULT '*',
+  in_check      INTEGER NOT NULL DEFAULT 0 CHECK (in_check IN (0,1)),
+  builtin       INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0,1)),
+  description   TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE node_lsh (                  -- MinHash LSH buckets (P2)
-  bank_id TEXT NOT NULL,
-  band    INTEGER NOT NULL,              -- 0..15
-  bucket  INTEGER NOT NULL,              -- 64-bit band hash
-  node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
-  PRIMARY KEY (bank_id, band, bucket, node_id)
+CREATE TABLE sources (
+  rid           INTEGER PRIMARY KEY,
+  id            TEXT NOT NULL UNIQUE,
+  ref           TEXT NOT NULL,                          -- 's-' + last 10 hex
+  node_rid      INTEGER NOT NULL REFERENCES nodes(rid) ON DELETE CASCADE, -- the document or file entity
+  uri           TEXT NOT NULL UNIQUE CHECK (length(uri) <= 1024),
+  kind          TEXT NOT NULL CHECK (kind IN ('document','file','web','other')),
+  version       TEXT,                                   -- host or client version label
+  content_hash  TEXT NOT NULL,                          -- blake3 of the version last read
+  authority     INTEGER NOT NULL DEFAULT 0 CHECK (authority IN (0,1,2)),  -- none system principal (host-asserted)
+  rule_policy   INTEGER NOT NULL DEFAULT 1 CHECK (rule_policy IN (0,1,2)), -- ignore propose adopt
+  asserted_by   TEXT,
+  state         INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0,1,2)),       -- current changed gone
+  reads         INTEGER NOT NULL DEFAULT 0,
+  first_read_at INTEGER NOT NULL,
+  last_read_at  INTEGER NOT NULL
+) STRICT;
+CREATE INDEX sources_node ON sources(node_rid);
+
+CREATE TABLE source_chunks (
+  source_rid    INTEGER NOT NULL REFERENCES sources(rid) ON DELETE CASCADE,
+  anchor        TEXT NOT NULL CHECK (length(anchor) BETWEEN 1 AND 256),   -- '#' = whole document
+  hash          TEXT NOT NULL,                          -- blake3 of the chunk text at last read
+  seen_version  TEXT,
+  state         INTEGER NOT NULL DEFAULT 0 CHECK (state IN (0,1,2)),      -- current changed removed
+  PRIMARY KEY (source_rid, anchor)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE items (
-  rid            INTEGER PRIMARY KEY,    -- FTS and vector rowid
-  id             TEXT NOT NULL UNIQUE,   -- UUIDv7
-  ref            TEXT NOT NULL,          -- last 10 hex digits of id
-  bank_id        TEXT NOT NULL REFERENCES banks(id),
-  authority      INTEGER NOT NULL CHECK (authority IN (1,2,3,4)), -- 1 heuristic 2 preference 3 fact 4 rule
-  kind           INTEGER NOT NULL CHECK (kind IN (1,2,3,4)),      -- world experience opinion observation
-  trust          INTEGER NOT NULL CHECK (trust IN (0,1,2,3)),     -- principal system agent external
-  status         INTEGER NOT NULL CHECK (status IN (0,1,2,3,4,5)),-- proposed staged active probation suspect retired
+CREATE TABLE memories (
+  rid            INTEGER PRIMARY KEY,                   -- FTS and vector rowid
+  id             TEXT NOT NULL UNIQUE,                  -- UUIDv7
+  ref            TEXT NOT NULL,                         -- 'm-' + last 10 hex
+  authority      INTEGER NOT NULL CHECK (authority IN (1,2,3,4)),   -- heuristic preference fact rule
+  kind           INTEGER NOT NULL CHECK (kind IN (1,2,3,4,5)),      -- world experience opinion observation procedure
+  class          INTEGER GENERATED ALWAYS AS (CASE WHEN authority = 4 THEN 4
+                   WHEN authority = 1 THEN 3 WHEN kind IN (2,4) THEN 1 ELSE 2 END) VIRTUAL,
+  principal_verified INTEGER NOT NULL DEFAULT 1 CHECK (principal_verified IN (0,1)),
+                                                        -- 0 = principal_unverified (local mode without OS auth)
+  row_version    INTEGER NOT NULL DEFAULT 0,            -- bumped on every change; stage processors check it
+                                                        -- 1 episodic 2 semantic 3 procedural 4 rule
+  origin         INTEGER NOT NULL CHECK (origin BETWEEN 1 AND 8),
+                   -- 1 remember 2 capture 3 extracted 4 reflection 5 projection 6 import 7 manifest 8 principal
+  trust          INTEGER NOT NULL CHECK (trust IN (0,1,2,3)),       -- principal system agent external
+  status         INTEGER NOT NULL CHECK (status IN (0,1,2,3,4,5)),  -- proposed staged active probation suspect retired
   retired_reason TEXT CHECK (retired_reason IN
                    ('retracted','aborted','evicted','deprecated','rewritten','merged')),
-  polarity       INTEGER NOT NULL DEFAULT 0 CHECK (polarity IN (-1,0,1)), -- rules: -1 forbid, 1 require
-  rule_scope     INTEGER CHECK (rule_scope IN (1,2)),                     -- 1 always, 2 on_match
-  text           TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 2000),
-  search_extra   TEXT NOT NULL DEFAULT '', -- entity names, split identifiers, tags (core-computed)
-  subject_id     TEXT REFERENCES nodes(id),
+  stage          INTEGER NOT NULL DEFAULT 0 CHECK (stage BETWEEN 0 AND 4),
+                   -- 0 received 1 encoded 2 appraised 3 linked 4 consolidated
+  tier           INTEGER NOT NULL DEFAULT 0 CHECK (tier IN (0,1,2)),    -- hot warm cold
+  sensitivity    INTEGER NOT NULL DEFAULT 0 CHECK (sensitivity IN (0,1)), -- normal personal
+  polarity       INTEGER NOT NULL DEFAULT 0 CHECK (polarity IN (-1,0,1)),
+  rule_scope     INTEGER CHECK (rule_scope IN (1,2)),                   -- always on_match
+  rule_key       TEXT CHECK (length(rule_key) <= 128),                  -- host-stable key for applied rules
+  text           TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 2000), -- the gist
+  text_hash      INTEGER NOT NULL,                      -- 64-bit blake3 of the normalized gist
+  search_extra   TEXT NOT NULL DEFAULT '',              -- entity names, split identifiers, tags
+  subject_rid    INTEGER REFERENCES nodes(rid),
   predicate      TEXT,
-  object_id      TEXT REFERENCES nodes(id),
+  object_rid     INTEGER REFERENCES nodes(rid),
   confidence     REAL NOT NULL DEFAULT 1.0 CHECK (confidence BETWEEN 0.0 AND 1.0),
   stack          TEXT,
   epoch          INTEGER NOT NULL DEFAULT 1,
+  session_rid    INTEGER REFERENCES sessions(rid) ON DELETE SET NULL,
   trajectory_id  TEXT,
-  supersedes     TEXT,                   -- item id
+  supersedes_rid INTEGER REFERENCES memories(rid) ON DELETE SET NULL,
   valid_from     INTEGER NOT NULL,
   valid_to       INTEGER,
   time_bounded   INTEGER NOT NULL DEFAULT 0 CHECK (time_bounded IN (0,1)),
   recorded_at    INTEGER NOT NULL,
   retired_at     INTEGER,
+  salience       REAL NOT NULL DEFAULT 0 CHECK (salience BETWEEN 0 AND 1),
+  valence        REAL NOT NULL DEFAULT 0 CHECK (valence BETWEEN -1 AND 1),
+  surprise       REAL NOT NULL DEFAULT 0 CHECK (surprise BETWEEN 0 AND 1),
+  emotion        INTEGER NOT NULL DEFAULT 0 CHECK (emotion BETWEEN 0 AND 6),
+  emotion2       INTEGER NOT NULL DEFAULT 0 CHECK (emotion2 BETWEEN 0 AND 6),
+                   -- 0 neutral 1 joy 2 sadness 3 fear 4 anger 5 disgust 6 surprise
+  act_events     BLOB,                                  -- last 8 (i64 ms, f32 weight) use events
+  act_old_n      REAL NOT NULL DEFAULT 0,               -- folded older uses (Petrov approximation)
+  act_old_first  INTEGER,
+  decay          REAL NOT NULL DEFAULT 0.5,
+  tier_check_at  INTEGER,                               -- when activation next crosses a tier threshold
   u_alpha        REAL NOT NULL DEFAULT 2.0,
   u_beta         REAL NOT NULL DEFAULT 1.0,
   u_obs          INTEGER NOT NULL DEFAULT 0,
   u_probation_wins INTEGER NOT NULL DEFAULT 0,
   support_count  INTEGER NOT NULL DEFAULT 1,
   contradiction_count INTEGER NOT NULL DEFAULT 0,
-  source_episode_id TEXT,
-  extractor      TEXT,                   -- 'model/version' for extracted rows
-  created_by     TEXT NOT NULL,          -- opaque principal id
-  anchor_path    TEXT,
-  anchor_symbol  TEXT,
-  anchor_hash    TEXT,                   -- blake3 hex
+  source_episode_rid INTEGER,                           -- episodes.rid (transcript evidence)
+  source_rid     INTEGER REFERENCES sources(rid) ON DELETE SET NULL, -- document or file it came from
+  source_anchor  TEXT,                                  -- chunk anchor, '#' for whole document, or symbol
+  source_hash    TEXT,                                  -- chunk or file hash when read
+  stale          INTEGER NOT NULL DEFAULT 0 CHECK (stale IN (0,1)),
+  extractor      TEXT,
+  created_by     TEXT NOT NULL,                         -- opaque principal id
   tags           TEXT NOT NULL DEFAULT '',
-  CHECK ((subject_id IS NULL) = (predicate IS NULL) AND (predicate IS NULL) = (object_id IS NULL)),
+  CHECK ((subject_rid IS NULL) = (predicate IS NULL) AND (predicate IS NULL) = (object_rid IS NULL)),
   CHECK (valid_to IS NULL OR valid_to > valid_from),
   CHECK (authority <> 4 OR trust = 0),
-  CHECK (authority = 4 OR (polarity = 0 AND rule_scope IS NULL)),
+  CHECK (authority = 4 OR (polarity = 0 AND rule_scope IS NULL AND rule_key IS NULL)),
   CHECK ((status = 5) = (retired_at IS NOT NULL)),
-  CHECK (status <> 0 OR authority = 4)
+  CHECK (status <> 0 OR authority = 4),
+  CHECK (source_rid IS NULL OR source_anchor IS NOT NULL),
+  CHECK (principal_verified = 1 OR trust = 0)
 ) STRICT;
 
-CREATE INDEX items_current   ON items(bank_id, authority, status) WHERE status IN (2,3,4);
-CREATE INDEX items_rules     ON items(bank_id, rule_scope, status) WHERE authority = 4;
-CREATE INDEX items_subject   ON items(subject_id, predicate) WHERE status <> 5;
-CREATE INDEX items_object    ON items(object_id, predicate)  WHERE status <> 5;
-CREATE INDEX items_ref       ON items(bank_id, ref);
-CREATE INDEX items_staged    ON items(trajectory_id) WHERE status = 1;
-CREATE INDEX items_valid_to  ON items(bank_id, valid_to) WHERE valid_to IS NOT NULL AND status <> 5;
-CREATE INDEX items_anchor    ON items(bank_id, anchor_path) WHERE anchor_path IS NOT NULL AND status <> 5;
-CREATE INDEX items_episode   ON items(source_episode_id) WHERE source_episode_id IS NOT NULL;
-CREATE INDEX items_dedupe    ON items(bank_id, subject_id, predicate, object_id) WHERE status IN (1,2,3,4);
+CREATE INDEX mem_ref        ON memories(ref);
+CREATE INDEX mem_recent     ON memories(recorded_at DESC) WHERE status IN (1,2,3,4);
+CREATE INDEX mem_session    ON memories(session_rid, recorded_at DESC);
+CREATE INDEX mem_salient    ON memories(salience DESC, recorded_at DESC)
+                            WHERE status IN (2,3,4) AND salience >= 0.3;
+CREATE INDEX mem_class_time ON memories(class, valid_from) WHERE status IN (2,3,4);
+CREATE INDEX mem_edges_out  ON memories(subject_rid, predicate, valid_to, valid_from, object_rid, trust, status)
+                            WHERE subject_rid IS NOT NULL AND status IN (2,3,4);
+CREATE INDEX mem_edges_in   ON memories(object_rid, predicate, valid_to, valid_from, subject_rid, trust, status)
+                            WHERE object_rid IS NOT NULL AND status IN (2,3,4);
+CREATE INDEX mem_rules      ON memories(rule_scope, status) WHERE authority = 4;
+CREATE UNIQUE INDEX mem_rule_key ON memories(rule_key)
+                            WHERE rule_key IS NOT NULL AND status IN (0,2) AND valid_to IS NULL;
+CREATE INDEX mem_staged     ON memories(trajectory_id) WHERE status = 1;
+CREATE INDEX mem_pending    ON memories(stage) WHERE stage < 4;
+CREATE INDEX mem_tier_check ON memories(tier_check_at) WHERE tier_check_at IS NOT NULL;
+CREATE INDEX mem_dedupe     ON memories(text_hash) WHERE status IN (1,2,3,4);
+CREATE INDEX mem_valid_to   ON memories(valid_to) WHERE valid_to IS NOT NULL AND status IN (2,3,4);
+CREATE INDEX mem_source     ON memories(source_rid, source_anchor) WHERE source_rid IS NOT NULL;
+CREATE INDEX mem_episode    ON memories(source_episode_rid) WHERE source_episode_rid IS NOT NULL;
 
--- Contentless FTS with delete support (SQLite >= 3.43), keyed by items.rid: O(log n) maintenance.
-CREATE VIRTUAL TABLE items_fts USING fts5(
-  text, search_extra, content = '', contentless_delete = 1,
-  tokenize = 'porter unicode61 remove_diacritics 2'
-);
-CREATE TRIGGER items_fts_ai AFTER INSERT ON items WHEN new.status <> 5 BEGIN
-  INSERT INTO items_fts(rowid, text, search_extra) VALUES (new.rid, new.text, new.search_extra);
+-- Contentless FTS keyed by memories.rid: O(log n) maintenance; covers superseded memories for as-of.
+CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_delete = 1,
+                                           tokenize = 'porter unicode61 remove_diacritics 2');
+CREATE TRIGGER memory_fts_ai AFTER INSERT ON memories WHEN new.status <> 5 BEGIN
+  INSERT INTO memory_fts(rowid, text, search_extra) VALUES (new.rid, new.text, new.search_extra);
 END;
-CREATE TRIGGER items_fts_au AFTER UPDATE OF text, search_extra, status ON items BEGIN
-  DELETE FROM items_fts WHERE rowid = old.rid;
-  INSERT INTO items_fts(rowid, text, search_extra)
+CREATE TRIGGER memory_fts_au AFTER UPDATE OF text, search_extra, status ON memories BEGIN
+  DELETE FROM memory_fts WHERE rowid = old.rid;
+  INSERT INTO memory_fts(rowid, text, search_extra)
     SELECT new.rid, new.text, new.search_extra WHERE new.status <> 5;
 END;
-CREATE TRIGGER items_fts_ad AFTER DELETE ON items BEGIN
-  DELETE FROM items_fts WHERE rowid = old.rid;
+CREATE TRIGGER memory_fts_ad AFTER DELETE ON memories BEGIN
+  DELETE FROM memory_fts WHERE rowid = old.rid;
 END;
+
+CREATE TABLE memory_details (
+  memory_rid INTEGER PRIMARY KEY REFERENCES memories(rid) ON DELETE CASCADE,
+  detail     TEXT NOT NULL CHECK (length(detail) <= 65536),
+  archived   INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1)),
+  archive_at INTEGER                                    -- set by the salience rule (model §4.6)
+) STRICT;
+CREATE VIRTUAL TABLE detail_fts USING fts5(detail, content = '', contentless_delete = 1,
+                                           tokenize = 'porter unicode61 remove_diacritics 2');
+-- triggers as for memory_fts (insert, update of detail, delete)
+
+CREATE TABLE mentions (
+  node_rid   INTEGER NOT NULL REFERENCES nodes(rid) ON DELETE CASCADE,
+  memory_rid INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  role       INTEGER NOT NULL CHECK (role BETWEEN 1 AND 5),   -- subject object mention author source
+  at         INTEGER NOT NULL,       -- event time: valid_from for episodic, else recorded_at
+  salience   REAL NOT NULL,          -- copied from memories; refreshed on re-appraisal
+  class      INTEGER NOT NULL,       -- copied from memories
+  current    INTEGER NOT NULL CHECK (current IN (0,1)),  -- status in (2,3,4) and not superseded
+  sensitive  INTEGER NOT NULL DEFAULT 0 CHECK (sensitive IN (0,1)),
+  PRIMARY KEY (node_rid, memory_rid, role)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);
+CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);
+CREATE INDEX mentions_memory  ON mentions(memory_rid);
+
+CREATE TABLE links (
+  from_rid   INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  type       INTEGER NOT NULL CHECK (type BETWEEN 1 AND 8),
+             -- 1 DERIVED_FROM 2 SUPPORTS 3 CONTRADICTS 4 SUPERSEDES 5 SAME_EVENT
+             -- 6 FOLLOWED_BY 7 EXEMPLIFIES 8 RELATED
+  to_rid     INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  weight     REAL NOT NULL DEFAULT 1.0,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (from_rid, type, to_rid)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX links_in ON links(to_rid, type);
 
 CREATE TABLE embedding_spaces (
   id            INTEGER PRIMARY KEY,
-  name          TEXT NOT NULL UNIQUE,    -- 'bge-small-en-v1.5@<hash12>/384'
+  name          TEXT NOT NULL UNIQUE,                   -- 'granite-embedding-97m-multilingual-r2@<hash12>/384'
   model         TEXT NOT NULL,
-  weights_hash  TEXT NOT NULL,           -- blake3 of the weights file
+  weights_hash  TEXT NOT NULL,                          -- blake3 of the weights file
   dims          INTEGER NOT NULL CHECK (dims BETWEEN 8 AND 4096),
   metric        TEXT NOT NULL DEFAULT 'cosine',
-  pooling       TEXT NOT NULL,           -- cls | mean
+  pooling       TEXT NOT NULL,                          -- cls | mean
   query_prefix  TEXT NOT NULL DEFAULT '',
   doc_prefix    TEXT NOT NULL DEFAULT '',
-  truncate_dims INTEGER,                 -- Matryoshka truncation, then L2 re-normalization
+  truncate_dims INTEGER,
+  max_tokens    INTEGER NOT NULL,
+  hot_format    TEXT NOT NULL DEFAULT 'f32' CHECK (hot_format IN ('f32','bit')),
   state         TEXT NOT NULL CHECK (state IN ('building','active','retiring')),
   created_at    INTEGER NOT NULL
 ) STRICT;
 
-CREATE TABLE item_vectors (               -- canonical copy; source for rebuilds and export
-  space_id INTEGER NOT NULL REFERENCES embedding_spaces(id),
-  item_rid INTEGER NOT NULL REFERENCES items(rid) ON DELETE CASCADE,
-  vec      BLOB NOT NULL,                 -- f32 little-endian, dims * 4 bytes, unit L2 norm
-  PRIMARY KEY (space_id, item_rid)
-) STRICT, WITHOUT ROWID;
--- Derived KNN index per space, created by the engine when the space is created:
---   CREATE VIRTUAL TABLE item_vec_<space_id> USING vec0(
---     bank_id TEXT PARTITION KEY, embedding float[<dims>] distance_metric=cosine);
--- rowid = items.rid. Holds only current items. Queried once per bank of the view
--- (WHERE bank_id = ? AND embedding MATCH ? AND k = ?), results merged in the core.
+CREATE TABLE memory_vectors (                           -- canonical copy: rebuilds, rerank, export
+  rid        INTEGER PRIMARY KEY,                       -- rowid table: rows are ~1.5 KB (too large for WITHOUT ROWID)
+  space_id   INTEGER NOT NULL REFERENCES embedding_spaces(id),
+  memory_rid INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  vec        BLOB NOT NULL,                             -- f32 little-endian, unit L2 norm
+  code       BLOB NOT NULL,                             -- 1-bit code (dims / 8 bytes) for binary scans
+  UNIQUE (space_id, memory_rid)
+) STRICT;
+-- Hot KNN index (derived) for the active space: current, hot and warm memories only.
+--   hot_format 'f32' (< 50k rows):  CREATE VIRTUAL TABLE vec_hot_<space> USING vec0(embedding float[<dims>] distance_metric=cosine);
+--   hot_format 'bit' (>= 50k rows): CREATE VIRTUAL TABLE vec_hot_<space> USING vec0(embedding bit[<dims>]);
+--                                   KNN on Hamming distance with k' = 8k, then exact cosine rerank from memory_vectors.
+-- The engine switches format with hysteresis (up at 50k, down at 40k) by rebuilding the index in the background.
+-- Cold memories leave the hot index; `--deep` searches them with a binary-code scan of
+--   CREATE VIRTUAL TABLE vec_cold_<space> USING vec0(embedding bit[<dims>]);
+-- (k' = 8k, exact rerank from memory_vectors), within its own budget (§10.1).
 
 CREATE TABLE episodes (
-  rid              INTEGER PRIMARY KEY,
-  id               TEXT NOT NULL UNIQUE,
-  bank_id          TEXT NOT NULL REFERENCES banks(id),
-  trajectory_id    TEXT,
-  created_by       TEXT NOT NULL,
-  min_trust        INTEGER NOT NULL CHECK (min_trust IN (0,1,2,3)),
-  bytes            INTEGER NOT NULL,
-  occurred_at      INTEGER NOT NULL,
-  recorded_at      INTEGER NOT NULL,
-  state            INTEGER NOT NULL CHECK (state IN (0,1,2,3,4)), -- stored queued leased done dead
-  attempts         INTEGER NOT NULL DEFAULT 0,
-  next_attempt_at  INTEGER,
-  lease_token      TEXT,
-  lease_owner      TEXT,
-  lease_expires_at INTEGER,
-  last_error       TEXT,                 -- redacted, <= 1 KiB
-  extracted_at     INTEGER,
-  purged_at        INTEGER               -- message text removed by retention
+  rid           INTEGER PRIMARY KEY,
+  id            TEXT NOT NULL UNIQUE,
+  ref           TEXT NOT NULL,                          -- 'e-' + last 10 hex
+  session_rid   INTEGER REFERENCES sessions(rid),
+  trajectory_id TEXT,
+  created_by    TEXT NOT NULL,
+  min_trust     INTEGER NOT NULL CHECK (min_trust IN (0,1,2,3)),
+  bytes         INTEGER NOT NULL,
+  occurred_at   INTEGER NOT NULL,
+  recorded_at   INTEGER NOT NULL,
+  state         INTEGER NOT NULL CHECK (state IN (0,1,2,3)),   -- stored queued done dead
+  extracted_at  INTEGER,
+  purged_at     INTEGER                                 -- message text removed by retention
 ) STRICT;
-CREATE INDEX episodes_queue ON episodes(state, next_attempt_at) WHERE state IN (1,2);
-CREATE INDEX episodes_bank  ON episodes(bank_id, recorded_at);
+CREATE INDEX episodes_recent  ON episodes(recorded_at DESC);
+CREATE INDEX episodes_session ON episodes(session_rid, recorded_at DESC);
 
 CREATE TABLE episode_messages (
   rid         INTEGER PRIMARY KEY,
@@ -388,41 +784,135 @@ CREATE TABLE episode_messages (
   seq         INTEGER NOT NULL,
   role        TEXT NOT NULL CHECK (role IN ('user','assistant','tool','system')),
   source      INTEGER NOT NULL CHECK (source IN (0,1,2,3)),
-  name        TEXT,
+  author_rid  INTEGER REFERENCES nodes(rid) ON DELETE SET NULL, -- the person or agent who said it
+  name        TEXT,                                     -- tool name
   text        TEXT NOT NULL,
   UNIQUE (episode_rid, seq)
 ) STRICT;
-CREATE VIRTUAL TABLE episode_fts USING fts5(
-  text, content = '', contentless_delete = 1, tokenize = 'porter unicode61 remove_diacritics 2'
-);
-CREATE TRIGGER episode_fts_ai AFTER INSERT ON episode_messages BEGIN
-  INSERT INTO episode_fts(rowid, text) VALUES (new.rid, new.text);
-END;
-CREATE TRIGGER episode_fts_au AFTER UPDATE OF text ON episode_messages BEGIN
-  DELETE FROM episode_fts WHERE rowid = old.rid;
-  INSERT INTO episode_fts(rowid, text) SELECT new.rid, new.text WHERE new.text <> '';
-END;
-CREATE TRIGGER episode_fts_ad AFTER DELETE ON episode_messages BEGIN
-  DELETE FROM episode_fts WHERE rowid = old.rid;
-END;
+CREATE INDEX episode_messages_author ON episode_messages(author_rid, episode_rid) WHERE author_rid IS NOT NULL;
+CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,
+                                            tokenize = 'porter unicode61 remove_diacritics 2');
+-- triggers as for memory_fts
 
-CREATE TABLE notes (
-  bank_id          TEXT NOT NULL REFERENCES banks(id),
-  section          TEXT NOT NULL CHECK (length(section) BETWEEN 1 AND 64),
-  committed        TEXT NOT NULL DEFAULT '',
-  staged           TEXT,                 -- NULL: no pending change; '' : pending clear
-  committed_tokens INTEGER NOT NULL DEFAULT 0,
-  staged_tokens    INTEGER NOT NULL DEFAULT 0,
-  updated_at       INTEGER NOT NULL,
-  updated_by       TEXT NOT NULL,
-  PRIMARY KEY (bank_id, section)
+CREATE TABLE pipeline_jobs (
+  rid              INTEGER PRIMARY KEY,
+  kind             INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 13),
+    -- 1 encode 2 appraise 3 link 4 extract 5 reappraise 6 replay 7 reflect
+    -- 8 consolidate_entities 9 decay 10 promote 11 reembed 12 purge 13 project
+  target           TEXT NOT NULL,                       -- 'm:<rid>' | 'e:<rid>' | 's:<source rid>' | 't:<trajectory>' | '*'
+  priority         INTEGER NOT NULL,                    -- higher first; model §4.6
+  state            INTEGER NOT NULL CHECK (state IN (0,1,3)),  -- ready leased dead (done rows are deleted)
+  attempts         INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at  INTEGER NOT NULL,
+  lease_token      TEXT,
+  lease_owner      TEXT,
+  lease_expires_at INTEGER,
+  last_error       TEXT,                                -- redacted, <= 1 KiB
+  created_at       INTEGER NOT NULL
+) STRICT;
+CREATE INDEX jobs_ready ON pipeline_jobs(state, priority DESC, next_attempt_at) WHERE state IN (0,1);
+CREATE UNIQUE INDEX jobs_once ON pipeline_jobs(kind, target) WHERE state = 0;
+-- Coalescing only merges into a *ready* job. When a job for the same target is leased, a new ready
+-- job is enqueued behind it, so updates that arrive during processing are never lost.
+
+CREATE TABLE signals (                                  -- appraisal evidence, append-only
+  rid          INTEGER PRIMARY KEY,
+  memory_rid   INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  channel      INTEGER NOT NULL CHECK (channel BETWEEN 1 AND 10),
+    -- 1 feedback 2 outcome 3 stakes 4 surprise 5 tag 6 goal 7 repetition 8 social 9 novelty 10 self_report
+  value        REAL NOT NULL CHECK (value BETWEEN 0 AND 1),
+  valence      REAL CHECK (valence BETWEEN -1 AND 1),
+  tags         TEXT NOT NULL DEFAULT '',                -- success failure loss near_miss blocked rejected praised corrected
+  source_kind  TEXT NOT NULL,                           -- ci test review merge revert incident cost principal agent engine
+  source_trust INTEGER NOT NULL CHECK (source_trust IN (0,1,2,3)),
+  evidence     TEXT,                                    -- ref of the capture event, episode message or memory
+  at           INTEGER NOT NULL
+) STRICT;
+CREATE INDEX signals_memory ON signals(memory_rid);
+
+CREATE TABLE self_report_stats (                        -- calibration per reporting model and dimension
+  model TEXT NOT NULL, dimension TEXT NOT NULL,
+  n INTEGER NOT NULL, mean REAL NOT NULL, m2 REAL NOT NULL, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (model, dimension)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE core_memories (
+  rid             INTEGER PRIMARY KEY,
+  id              TEXT NOT NULL UNIQUE,
+  ref             TEXT NOT NULL,                        -- 'c-' + last 10 hex
+  memory_rid      INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  facet           INTEGER NOT NULL CHECK (facet BETWEEN 1 AND 6),
+    -- 1 purpose 2 value 3 relationship 4 lesson 5 style 6 self_knowledge
+  counterpart_rid INTEGER REFERENCES nodes(rid) ON DELETE CASCADE, -- relationship facet
+  status          INTEGER NOT NULL CHECK (status BETWEEN 0 AND 5),
+    -- 0 candidate 1 probation 2 active 3 demoted 4 rejected 5 reverted
+  strength        REAL NOT NULL,
+  evidence_count  INTEGER NOT NULL,
+  approval        TEXT NOT NULL,                        -- 'auto' | 'principal:<id>' | 'unverified:<id>' (never satisfies a gate)
+  proposed_at     INTEGER NOT NULL,
+  activated_at    INTEGER,
+  probation_until INTEGER,
+  ended_at        INTEGER,
+  CHECK (facet <> 3 OR counterpart_rid IS NOT NULL)
+) STRICT;
+CREATE UNIQUE INDEX core_memory      ON core_memories(memory_rid) WHERE status IN (0,1,2);
+CREATE INDEX        core_active      ON core_memories(status, facet, strength DESC);
+CREATE INDEX        core_counterpart ON core_memories(counterpart_rid, status) WHERE counterpart_rid IS NOT NULL;
+
+CREATE TABLE identity_log (
+  seq         INTEGER PRIMARY KEY,
+  at          INTEGER NOT NULL,
+  change      TEXT NOT NULL CHECK (change IN ('propose','approve','reject','activate','demote','revert','revise')),
+  core_rid    INTEGER REFERENCES core_memories(rid) ON DELETE SET NULL,   -- NULL after an erasure
+  actor       TEXT NOT NULL,
+  reason      TEXT NOT NULL,                            -- '[erased]' after forget --person touched this entry
+  evidence    TEXT NOT NULL,                            -- JSON array of memory ids (ids, never text)
+  etag_before TEXT NOT NULL,
+  etag_after  TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE entity_stats (                             -- derived; rebuildable from mentions and signals
+  node_rid      INTEGER PRIMARY KEY REFERENCES nodes(rid) ON DELETE CASCADE,
+  mentions      INTEGER NOT NULL DEFAULT 0,
+  interactions  INTEGER NOT NULL DEFAULT 0,             -- episodes the entity authored or took part in
+  first_at      INTEGER,
+  last_at       INTEGER,
+  valence_sum   REAL NOT NULL DEFAULT 0,
+  valence_n     INTEGER NOT NULL DEFAULT 0,
+  salience_max  REAL NOT NULL DEFAULT 0,
+  emotions      TEXT NOT NULL DEFAULT '[0,0,0,0,0,0,0]', -- counts by label
+  feedback_pos  INTEGER NOT NULL DEFAULT 0,
+  feedback_neg  INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+CREATE TABLE notes (                                    -- committed text
+  session_rid      INTEGER NOT NULL DEFAULT 0,          -- 0 = agent-wide (shared by all instances)
+  section          TEXT NOT NULL CHECK (length(section) BETWEEN 1 AND 64),
+  committed        TEXT NOT NULL DEFAULT '',
+  committed_tokens INTEGER NOT NULL DEFAULT 0,
+  etag             TEXT NOT NULL,                       -- blake3 prefix of the committed text
+  updated_at       INTEGER NOT NULL,
+  updated_by       TEXT NOT NULL,
+  PRIMARY KEY (session_rid, section)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE note_deltas (                              -- staged changes, one queue per writing session
+  rid          INTEGER PRIMARY KEY,
+  scope_rid    INTEGER NOT NULL,                        -- notes.session_rid of the target (0 = agent-wide)
+  section      TEXT NOT NULL,
+  session_rid  INTEGER NOT NULL REFERENCES sessions(rid) ON DELETE CASCADE,  -- the session that staged it
+  op           INTEGER NOT NULL CHECK (op IN (1,2,3)),  -- set append clear
+  text         TEXT NOT NULL DEFAULT '',
+  if_etag      TEXT,                                    -- set/clear: committed etag the session saw
+  created_at   INTEGER NOT NULL
+) STRICT;
+CREATE INDEX note_deltas_session ON note_deltas(session_rid, scope_rid, section, rid);
+
 CREATE TABLE watchpoints (
-  id            TEXT PRIMARY KEY,
+  rid           INTEGER PRIMARY KEY,
+  id            TEXT NOT NULL UNIQUE,
   ref           TEXT NOT NULL,
-  bank_id       TEXT NOT NULL REFERENCES banks(id),
-  on_entity_key TEXT,
+  on_entity_rid INTEGER REFERENCES nodes(rid) ON DELETE CASCADE,
   on_file_glob  TEXT,
   on_tool       TEXT,
   text          TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
@@ -431,191 +921,457 @@ CREATE TABLE watchpoints (
   created_at    INTEGER NOT NULL,
   created_by    TEXT NOT NULL,
   done_at       INTEGER,
-  CHECK (on_entity_key IS NOT NULL OR on_file_glob IS NOT NULL OR on_tool IS NOT NULL)
+  CHECK (on_entity_rid IS NOT NULL OR on_file_glob IS NOT NULL OR on_tool IS NOT NULL)
 ) STRICT;
-CREATE INDEX watch_active ON watchpoints(bank_id) WHERE done_at IS NULL;
+CREATE INDEX watch_active ON watchpoints(done_at) WHERE done_at IS NULL;
 
-CREATE TABLE exposures (
-  trajectory_id TEXT NOT NULL,
-  item_rid      INTEGER NOT NULL REFERENCES items(rid) ON DELETE CASCADE,
+CREATE TABLE exposures (                               -- written as read side effects
+  scope         TEXT NOT NULL,                          -- 't:<trajectory>' or 's:<session id>'
+  memory_rid    INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
   first_rank    INTEGER NOT NULL,
   shown_at      INTEGER NOT NULL,
-  PRIMARY KEY (trajectory_id, item_rid)
+  PRIMARY KEY (scope, memory_rid)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE memory_events (                            -- outbox, written in the same transaction as the change
+  seq        INTEGER PRIMARY KEY,                       -- resume token of the event stream
+  at         INTEGER NOT NULL,
+  kind       INTEGER NOT NULL,                          -- interfaces §10
+  subject    TEXT NOT NULL,                             -- 'm:<id>' | 'n:<id>' | 'e:<id>' | 'c:<id>' | 's:<id>' | 'j:<rid>'
+  session_id TEXT,
+  data       TEXT NOT NULL DEFAULT '{}'                 -- small JSON: stage, tier, salience, emotion, ids; never memory text
+) STRICT;
+CREATE INDEX events_at ON memory_events(at);
+
 CREATE TABLE ops_log (
-  seq             INTEGER PRIMARY KEY,   -- the store revision
+  seq             INTEGER PRIMARY KEY,                  -- the store revision
   at              INTEGER NOT NULL,
   op              TEXT NOT NULL,
   caller          TEXT NOT NULL,
-  bank_id         TEXT,
-  affected        TEXT NOT NULL,         -- JSON array of ids; never item text
+  session_id      TEXT,
+  affected        TEXT NOT NULL,                        -- JSON array of ids; never memory text
   idempotency_key TEXT,
-  result          TEXT NOT NULL,         -- 'ok' or an error code
-  response        TEXT                   -- stored response for idempotent replay, <= 4 KiB
+  result          TEXT NOT NULL,                        -- 'ok' or an error code
+  response        TEXT                                  -- stored response for idempotent replay, <= 4 KiB
 ) STRICT;
 CREATE UNIQUE INDEX ops_idem ON ops_log(caller, idempotency_key) WHERE idempotency_key IS NOT NULL;
+-- The hourly purge sets idempotency_key and response to NULL after 24 h, so a key is unique only
+-- inside its replay window and can be reused afterwards.
 
 CREATE TABLE tombstones (
   id         TEXT PRIMARY KEY,
-  kind       TEXT NOT NULL CHECK (kind IN ('item','episode','node','watchpoint','bank')),
-  bank_id    TEXT NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('memory','episode','node','watchpoint','core','source')),
   deleted_at INTEGER NOT NULL,
   reason     TEXT NOT NULL
 ) STRICT;
 ```
 
-Notes on the DDL:
+Notes:
 
-- `items_fts` covers every non-retired item, including superseded ones (they are still `active`
-  with a past `valid_to`), so lexical history queries work. Current-time filtering happens in the
-  join with `items` **before** `LIMIT`, so superseded rows cannot starve results.
-- The vector index holds current items only, because KNN applies `k` inside the virtual table.
-  Items are removed from it on supersede, retire or delete; items whose `valid_to` passes by the
-  clock are removed by `maintain purge` (hourly in `serve`) and, until then, filtered after KNN with
-  oversampling (`k' = 2k`).
-- `contentless_delete` needs SQLite 3.43+. If the pinned bundled SQLite lacks it (P1 spike checks),
-  the fallback is an external-content table over a `items_search(rid, text, search_extra)` side
-  table with the FTS5 `'delete'` command.
-- Entity names are joined by `name_key` within the view's banks only. There is no `lower(name)`
-  scan and no cross-bank name match (REVIEW F-09).
+- `memory_fts` covers every non-retired memory including superseded ones (they stay `active` with a
+  past `valid_to`), so lexical as-of queries work. Current-time filtering happens in the join with
+  `memories` before `LIMIT`.
+- The hot vector index holds current, non-cold memories of the active space. Memories leave it on
+  supersede, retire, delete and when the decay sweep moves them to `cold`; time-bounded memories
+  whose `valid_to` passes are removed by the hourly purge and, until then, filtered after KNN with
+  oversampling.
+- `mentions.current`, `mentions.salience` and `mentions.class` are maintained by the engine in the
+  same transaction as the memory change (status, supersession, re-appraisal). A time-bounded memory
+  whose `valid_to` passes changes no row by itself: readers of `mentions` re-check validity on the
+  memory rows they fetch, and the hourly purge flips `current` for expired rows.
+- Foreign keys declare their delete behaviour, so purges and `forget --person` never stall: derived
+  and dependent rows cascade (mentions, links, details, vectors, signals, core memories, watchpoints
+  on a purged entity), and references that must survive become `NULL` (`supersedes_rid`,
+  `author_rid`, `session_rid`, `source_rid`, `merged_into`, `identity_log.core_rid`). Claim memories
+  whose subject or object is a person are purged before the person's node, as `forget --person`
+  specifies.
+- `tier_check_at` is when a memory's activation will cross the next tier threshold if it is not
+  used again (solved from [model §6](agent-memory-model.md#6-forgetting-as-accessibility)), so the
+  decay sweep reads only due rows.
+- `mem_rule_key` keeps one current version of an applied rule per key; applying the same key again
+  supersedes it ([interfaces §8.9](agent-memory-interfaces.md#89-rules)).
 
-### 5.3 Query patterns (illustrative)
+### 7.5 Registry DDL (`registry.db`)
 
-Lexical candidates for `recall` (current time, view of banks `?1..?n`):
-
-```sql
-SELECT i.rid, bm25(items_fts, 1.0, 0.6) AS s
-FROM items_fts JOIN items i ON i.rid = items_fts.rowid
-WHERE items_fts MATCH :q                       -- core-built: quoted terms OR-ed, ≤ 24 terms
-  AND i.bank_id IN (:b1, :b2, :b3, :b4)
-  AND (i.status IN (2,3,4) OR (i.status = 1 AND i.trajectory_id = :traj))
-  AND i.valid_from <= :now AND (i.valid_to IS NULL OR i.valid_to > :now)
-ORDER BY s LIMIT 50;
-```
-
-One graph step for `check` (structural predicates, current):
+The registry is metadata about stores, never memory content.
 
 ```sql
-SELECT i.rid, i.subject_id, i.predicate, i.object_id, i.trust, i.status
-FROM items i
-WHERE i.subject_id IN (/* ≤ 64 node ids */)
-  AND i.predicate IN ('IS_A','CONTAINS','DEPENDS_ON','REQUIRES_RUNTIME','USES_PROTOCOL','MERGED_INTO','RENAMED_TO')
-  AND i.bank_id IN (/* view */)
-  AND i.status IN (2,3,4)
-  AND i.valid_from <= :now AND (i.valid_to IS NULL OR i.valid_to > :now)
-LIMIT :cap;
+CREATE TABLE stores (
+  rid            INTEGER PRIMARY KEY,
+  store_id       TEXT NOT NULL UNIQUE,                  -- UUIDv7
+  agent_id       TEXT NOT NULL UNIQUE,                  -- 'agentic-org:member/0193…' | 'local:coder'
+  display_name   TEXT NOT NULL,
+  location       TEXT NOT NULL UNIQUE,                  -- relative dir (SQLite) or schema name (Postgres)
+  layout         TEXT NOT NULL CHECK (layout IN ('sqlite','schema_per_agent','shared','memory')),
+  state          TEXT NOT NULL CHECK (state IN ('active','detached','migrating','archived')),
+  schema_version INTEGER NOT NULL,
+  settings       TEXT NOT NULL DEFAULT '{}',            -- quotas, retention, approval policy, high-stakes entities
+  created_at     INTEGER NOT NULL,
+  archived_at    INTEGER
+) STRICT;
+
+-- Which stores reference an identity, a source or an applied rule key. Rebuildable from the stores.
+CREATE TABLE identity_index (namespace TEXT NOT NULL, external_id TEXT NOT NULL,
+  store INTEGER NOT NULL REFERENCES stores(rid), PRIMARY KEY (namespace, external_id, store)) STRICT, WITHOUT ROWID;
+CREATE TABLE source_index (uri_hash TEXT NOT NULL,
+  store INTEGER NOT NULL REFERENCES stores(rid), PRIMARY KEY (uri_hash, store)) STRICT, WITHOUT ROWID;
+CREATE TABLE rule_index (rule_key TEXT NOT NULL,
+  store INTEGER NOT NULL REFERENCES stores(rid), PRIMARY KEY (rule_key, store)) STRICT, WITHOUT ROWID;
+
+CREATE TABLE access_tokens (
+  id         TEXT PRIMARY KEY,
+  hash       TEXT NOT NULL UNIQUE,                       -- blake3 of the secret; the secret is never stored
+  kind       TEXT NOT NULL CHECK (kind IN ('session','api','host')),
+  principal  TEXT NOT NULL,
+  agent_id   TEXT,                                       -- session tokens: the bound agent
+  trust      INTEGER NOT NULL CHECK (trust IN (0,1,2,3)),
+  scopes     TEXT NOT NULL,                              -- JSON: ops, read-only, cross-agent grant
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER
+) STRICT;
+
+CREATE TABLE registry_log (
+  seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL,
+  change TEXT NOT NULL, store INTEGER, detail TEXT NOT NULL DEFAULT '{}'
+) STRICT;
 ```
 
-Episode claim (one statement, compare-and-set):
+## 8. Postgres backend
 
-```sql
-UPDATE episodes
-SET state = 2, lease_token = :token, lease_owner = :worker, lease_expires_at = :now + :lease_ms,
-    attempts = attempts + 1
-WHERE rid IN (
-  SELECT rid FROM episodes
-  WHERE (state = 1 AND (next_attempt_at IS NULL OR next_attempt_at <= :now))
-     OR (state = 2 AND lease_expires_at <= :now)
-  ORDER BY recorded_at LIMIT :max)
-RETURNING id, lease_token, lease_expires_at, attempts;
-```
+### 8.1 Layout strategies
 
-### 5.4 Backup
+The owner's requirement: per-agent logical isolation that stays cheap, on one server, for as many
+agents as needed; migrating between layouts later is acceptable.
 
-`maintain backup` uses `VACUUM INTO '<dir>/backups/memory.<ts>.db'` (a consistent copy while
-readers and writers continue). Migrations take one first. Logical backups use `export`.
+| Layout | Runtime cost | Per-agent dump, move, drop | Limit | Decision |
+| --- | --- | --- | --- | --- |
+| Database per agent | Connections are bound to one database, so pools cannot be shared: thousands of agents mean thousands of pools and connections; each database carries its own catalog (several MB copied from `template1`) and autovacuum work; any fan-out needs a connection per database | Cheapest (`DROP DATABASE`) | Low hundreds | **Rejected** |
+| `schema_per_agent` | One pool serves every agent: each transaction runs `SET LOCAL search_path TO am_a_<hash12>, am_shared` (safe with transaction-mode pooling); statements cached per connection | `pg_dump -n`, `ALTER SCHEMA`, `DROP SCHEMA ... CASCADE` | Catalog growth (below) | **Default**, up to 1,000 agents per database |
+| `shared` | One set of tables; `agent_rid` leads every key and index; RLS per transaction | Bulk: export stream to move, batched deletes to drop | Row counts only (partitioning) | **Large fleets**: above 1,000 agents, or by choice |
 
-## 6. Postgres backend
+**Catalog cost of `schema_per_agent`, counted from the DDL in §7.4.** Per agent: 30 tables; about
+85 indexes (20 on `memories`, 6 on `nodes`, the rest one to five each, including GIN for `tsvector`
+and `pg_trgm` and one partial HNSW index); about 29 TOAST tables with their 29 TOAST indexes; about
+15 identity sequences. That is **about 185 relations** and roughly 1,000 `pg_attribute` rows per
+agent.
 
-| Aspect | Design |
-| --- | --- |
-| Layout | One schema per store (`am_<store_id>`), same logical tables; `uuid` for ids, `bigint` milliseconds for times (parity with SQLite), `jsonb` for settings and ops entries, `smallint` enums |
-| Lexical | `search tsvector GENERATED ALWAYS AS (to_tsvector(:cfg, text || ' ' || search_extra)) STORED` + GIN on items and episode messages; `websearch_to_tsquery`-compatible query built by the core |
-| Vector | `vector(<dims>)` column in `item_vectors_<space>`; exact scan below 50k rows per space, HNSW (`vector_cosine_ops`) above; bank filter with `bank_id = ANY($1)` and iterative index scans where available; oversampling `k' = 2k` |
-| Without pgvector | Backend starts lexical-only (`meta.degraded: ["vector"]`) |
-| Concurrency | Engine still serializes its own writes; across processes, row locks; episode claims with `FOR UPDATE SKIP LOCKED`; idempotency by unique index; migrations under `pg_advisory_lock(<store hash>)` |
-| Isolation | Optional row-level security: policy `bank_id = ANY (current_setting('am.banks')::text[])`, set with `SET LOCAL` per transaction by the backend from the `BankSet`; defense in depth behind the dispatcher |
-| Client | Synchronous `postgres` crate with rustls (feature `postgres` only); pool of 4-16 connections |
-| Durability | Postgres defaults (`synchronous_commit = on`) |
+| Agents per database | Relations | Expected effect |
+| --- | --- | --- |
+| 100 | ~19k | None measurable |
+| 1,000 | ~185k | `pg_dump` must lock every table (raise `max_locks_per_transaction`); a backend that touches every schema would cache ~100k relation entries (hundreds of MB): mitigated below |
+| 5,000 | ~925k | Catalog lookups, relcache memory, dumps and per-schema migrations dominate: use `shared` |
 
-## 7. Memory backend
+Mitigations that keep `schema_per_agent` cheap up to its threshold: **agent affinity** (the pool is
+sharded by `hash(agent_rid)`, so each backend serves a subset of schemas and caches only their
+relations); **backend recycling** (a connection is closed after 10,000 transactions or 30 minutes);
+a bounded statement cache per connection (512 entries); **lazy per-agent migrations** (a schema is
+migrated when first opened after an upgrade, under an advisory lock, with a background migrator for
+the rest). The 1,000-agent threshold is a default to confirm with spike **S-PG**
+([implementation plan §4](agent-memory-implementation-plan.md#4-phases)): catalog size, backend
+memory against schemas touched, `pg_dump` time, plan latency, create-agent time and migration time
+per schema at 100, 1,000 and 5,000 agents. The spike either confirms the threshold or moves it.
 
-- State in ordered maps behind one `RwLock`; a write transaction records mutations and applies them
-  on commit (rollback = discard), giving read-your-writes inside the transaction.
-- Lexical: the core's BM25 implementation (k1 = 1.2, b = 0.75) over an inverted index with the same
-  tokenizer the core uses to build FTS queries, without stemming.
-- Vector: exact cosine. Graph and filters: maps and scans.
-- Not durable; `export` and `import` work. Limits: intended for ≤ 100k items.
+### 8.2 `schema_per_agent` details
 
-## 8. Migrations and versioning
+- Registry tables live in schema `am_registry`; the built-in predicates in `am_shared` (read-only,
+  no memory content). Each agent is schema `am_a_<hash12>` with the tables of §7.4 translated:
+  `bigint generated always as identity` for `rid`, `uuid` ids, `bigint` milliseconds, `smallint`
+  enums, `jsonb` for JSON columns. The agent's own `predicates` table holds only its custom
+  predicates; the core reads the union of `am_shared` built-ins and the agent's table (in SQLite the
+  built-ins are seeded into each store).
+- Lexical: `search tsvector GENERATED ALWAYS AS (to_tsvector(<cfg>, text || ' ' || search_extra)) STORED`
+  with GIN; the core builds `websearch_to_tsquery`-compatible queries. Names: `pg_trgm` GIN on
+  `nodes.name_key` and `node_aliases.alias_key`.
+- Vectors: `vector(<dims>)` in `memory_vectors`, plus a `hot boolean` column maintained with the
+  memory's tier; a partial HNSW index (`vector_cosine_ops`) `WHERE hot` once the hot set exceeds
+  50k rows, exact scan below. Each agent has its own index, so no agent filter degrades the ANN
+  search.
+- Creating an agent runs the DDL in one transaction (tens of milliseconds; measured in S-PG).
 
-- **Logical schema version** (integer) shared by all backends. Each version has, per durable
-  backend, `migrations/<backend>/<NNNN>_<name>.sql` and optionally a Rust step
-  `fn(&mut dyn WriteTxn) -> Result<(), StoreError>` for data rewrites. The memory backend is always
-  at the latest version.
-- **On open**: read the version (`PRAGMA user_version` / `store_meta`).
-  - Newer than the binary supports → `version_unsupported`; the binary never writes to it.
-  - Older → migrate if `auto_migrate` (default `true` for SQLite, `false` for Postgres; `agent-memory
-    maintain migrate` otherwise). Steps: exclusive lock (SQLite `BEGIN EXCLUSIVE`, Postgres advisory
-    lock) → backup (`VACUUM INTO`; Postgres relies on the operator's backups and refuses without
-    `--i-have-a-backup`) → each step in its own transaction → `integrity_check` (quick) and
-    `foreign_key_check` → set version. A failed step rolls back that step and leaves the store at the
-    last good version.
-  - Other processes see `unavailable` (retryable) during a migration.
-- **Rules**: forward-only; additive where possible; destructive changes by create-copy-swap; derived
-  indexes (FTS, vec) are rebuilt by `maintain reindex` when their definition changes; every
-  migration ships with a fixture store of the previous version and a test that migrates it and runs
-  the conformance subset.
-- **Compatibility**: readers ignore unknown columns; a binary supports opening stores from the
-  previous two schema versions with automatic migration.
+### 8.3 `shared` details
 
-## 9. Export and import
+- Every table gains `agent_rid bigint NOT NULL` (the registry surrogate of the agent); every primary
+  key and index leads with it: `PRIMARY KEY (agent_rid, rid)`, `edges_out (agent_rid, subject_rid,
+  predicate, valid_to, valid_from) INCLUDE (object_rid, trust, status) WHERE ...`, and so on (§10).
+  GIN indexes that must lead with `agent_rid` use `btree_gin`.
+- Row-level security on every table: `USING (agent_rid = current_setting('am.agent')::bigint)` and
+  `WITH CHECK` the same, with `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, and the server connects as
+  a role that does not own the tables (owners and superusers bypass RLS otherwise); the backend sets
+  `am.agent` with `SET LOCAL` per transaction. Defence in depth behind the core, which already passes
+  one agent per call.
+- Optional `PARTITION BY HASH (agent_rid)` with 32 partitions (≈ 6k relations in total) when rows
+  exceed ~100M, for smaller per-partition indexes and parallel vacuum.
+- Vectors: a `bit(<dims>)` binary code column next to the f32 vector; per-agent search scans the
+  agent's hot rows by `(agent_rid, tier)` computing Hamming distance, keeps `8k`, and reranks with
+  exact cosine. This is a row-by-row scan: at 1M memories per agent it is **not expected to meet**
+  the vector budget of §10.1, and no budget is stated for it until P4 measures it (pgvector
+  iterative scans are measured then too). Vector-heavy large agents belong in `schema_per_agent`,
+  which has a per-agent HNSW index. A shared ANN index filtered to one agent among thousands is not
+  relied on.
+- Moving or deleting an agent: export stream; batched deletes of 10,000 rows per transaction.
 
-Format `agent-memory-export/1`: UTF-8 JSON lines, optionally gzip (`.jsonl.gz`), streamed.
+### 8.4 Online migration between layouts
+
+Per agent, without stopping other agents: (1) export the store at revision R (writes continue);
+(2) import into the target layout; (3) pause the agent's writer lane (requests queue for at most
+5 s, then `busy`); (4) export and apply the delta since R (incremental export from `ops_log`);
+(5) verify counts and the footer hash; (6) switch the registry `layout` and `location` atomically;
+(7) resume the lane; (8) drop the old schema or delete the old rows in the background. The same
+procedure moves an agent between SQLite and Postgres.
+
+### 8.5 Common Postgres settings
+
+Synchronous `postgres` crate with rustls (feature `postgres`); pool of 4-32 connections sharded by
+agent; reads `REPEATABLE READ READ ONLY`; writes from the agent's writer lane with
+`READ COMMITTED` and row locks; job claims with `FOR UPDATE SKIP LOCKED`; migrations under
+`pg_advisory_lock(<agent hash>)`; `synchronous_commit = on`.
+
+**One writer per agent across servers.** With several servers on one database, every write
+transaction of an agent first takes `pg_advisory_xact_lock(<agent hash>)`, so the single-writer
+guarantee of the writer lane holds across hosts. For efficiency a server may also hold a per-agent
+lease (`am_registry.agent_leases`: server id, expiry, renewed every 10 s) and forward that agent's
+writes to the lease holder; the advisory lock remains the correctness guarantee. `LISTEN/NOTIFY`
+wakes other servers when an agent's events advance.
+
+## 9. Memory backend
+
+State in ordered maps behind one `RwLock` per agent store; write transactions record mutations and
+apply them on commit. Core BM25 (k1 = 1.2, b = 0.75) without stemming; a core trigram index for
+names; exact cosine. Not durable; export and import work. Intended for ≤ 100k memories per agent.
+
+## 10. Hot queries and indexes
+
+Every query the engine runs on a request path, with the index that serves it. SQLite and
+`schema_per_agent` use the column lists below (one store per file or schema); `shared` prefixes
+every index with `agent_rid`. A **plan test** in the conformance suite runs `EXPLAIN QUERY PLAN`
+(SQLite) and `EXPLAIN` (Postgres, both layouts) for each row on a populated fixture and fails if the
+named index is not used or a full scan of `memories`, `mentions` or `nodes` appears. Hot queries are
+numbered H1-H32 (Q-numbers are reserved for the owner's questions in REVIEW).
+
+Two rules keep the partial indexes usable: status sets and thresholds that an index predicate names
+are emitted as SQL literals (storage port rule 7, §5), and queries that need rows outside a partial
+index (an own trajectory's staged rows, a minimum salience below 0.3, retired rows for audits) run as
+separate query shapes. **As-of** reads are valid-time reads with current belief: retracted and
+otherwise retired rows are excluded, exactly as in current reads. "What did we believe at time T"
+(transaction time, including rows retired after T) is an audit query (`TimeSel::BeliefAsOf`,
+admin only) with no latency budget.
+
+| # | Query | SQLite index | Postgres index | Rows touched |
+| --- | --- | --- | --- | --- |
+| H1 | Resolve name exactly | `nodes_key (name_key, disambig)` partial unmerged | unique btree, same | 1-3 |
+| H2 | Resolve alias | `node_aliases` PK `(alias_key, node_rid)` | btree PK | 1-5 |
+| H3 | Resolve external identity | `node_identities` PK `(namespace, external_id)` | btree PK | 1 |
+| H4 | Fuzzy or substring name | `node_names` FTS5 trigram, top 50, Jaccard in core | GIN `gin_trgm_ops` on `name_key`, `alias_key` | ≤ 50 |
+| H5 | Out-edges, predicate filter, current or as-of | `mem_edges_out (subject_rid, predicate, valid_to, valid_from, object_rid, trust, status)` covering, partial | btree `(subject_rid, predicate, valid_to, valid_from) INCLUDE (object_rid, trust, status)` partial | ≤ 32 per node; all for `check` |
+| H6 | In-edges, predicate filter | `mem_edges_in (object_rid, predicate, ...)` covering, partial | mirror of H5 | ≤ 32 per node; all for `check` |
+| H7 | Depth-2 neighbourhood | H5/H6 twice with `IN` lists of ≤ 64 nodes | same | ≤ 2,000 visits |
+| H8 | Recent memories mentioning an entity | `mentions_recent (node_rid, current, at DESC)` | same | `limit` |
+| H9 | Salient memories mentioning an entity | `mentions_salient (node_rid, current, salience DESC)` | same | `limit` |
+| H10 | What a person said (authored messages) | `episode_messages_author (author_rid, episode_rid)` + `episode_fts` | btree + GIN | ≤ 50 |
+| H11 | Recent memories (short-term set) | `mem_recent (recorded_at DESC)` partial | btree partial | `limit` |
+| H12 | A session's recent memories | `mem_session (session_rid, recorded_at DESC)` | btree | `limit` |
+| H13 | Salience-ordered (reflect, replay, UI) | `mem_salient (salience DESC, recorded_at DESC)` partial `salience >= 0.3` | btree partial | `limit` |
+| H14 | Time range or timeline by class | `mem_class_time (class, valid_from)` partial | btree partial | page |
+| H15 | As-of by entity | H5/H6 with `valid_from <= t AND (valid_to IS NULL OR valid_to > t)` on index columns | same | ≤ 32 per node |
+| H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by BM25 inside the FTS subquery, then joined and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive | GIN on `tsvector`, same oversampling | 200-3,200 |
+| H17 | Vector KNN | `vec_hot_<space>` (f32 or bit) + rerank by `memory_vectors` PK | HNSW per schema / binary scan by `(agent_rid, tier)` | k or 8k |
+| H18 | Rules | `mem_rules (rule_scope, status)` partial (and the rules cache) | btree partial | all rules |
+| H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
+| H20 | Memories from a source (or one chunk) | `mem_source (source_rid, source_anchor)` partial | btree partial | page |
+| H21 | Source by URI or entity | `sources` unique `uri`, `sources_node` | btree | 1 |
+| H22 | Pending pipeline work (inbox) | `jobs_ready (state, priority DESC, next_attempt_at)`; `mem_pending (stage)` | btree partial | `max` |
+| H23 | Dedupe on link | `mem_dedupe (text_hash)` partial; triple dedupe via H5 | btree partial | 1-3 |
+| H24 | Ref lookup | `mem_ref`, `nodes_ref`, `sources.ref` | btree | 1 |
+| H25 | Staged items of a trajectory | `mem_staged (trajectory_id)` partial | btree partial | page |
+| H26 | Decay sweep due rows | `mem_tier_check (tier_check_at)` partial | btree partial | batch |
+| H27 | Relationship core memory | `core_counterpart (counterpart_rid, status)` | btree | 1 |
+| H28 | Entity stats | `entity_stats` PK | btree PK | 1 |
+| H29 | Events since a sequence | `memory_events` PK `seq` | btree PK | page |
+| H30 | Links of memories | `links` PK `(from_rid, type, to_rid)`, `links_in (to_rid, type)` | btree | ≤ 8 per memory |
+| H31 | Idempotent replay | `ops_idem (caller, idempotency_key)` | unique btree | 1 |
+| H32 | `--deep` vector search over cold memories | `vec_cold_<space>` (bit) + rerank by `memory_vectors` | binary scan of the agent's cold rows / HNSW without `WHERE hot` | 8k |
+
+### 10.1 Complexity and budgets per agent
+
+Warm server, reference hardware ([architecture §8](agent-memory-architecture.md#8-performance-budgets)),
+p95, one agent store of the given size (memories; entities ≈ memories / 10), excluding query
+embedding. Budgets are targets the bench measures at phase exits.
+
+| Query or operation | Complexity | 10k | 100k | 1M |
+| --- | --- | --- | --- | --- |
+| H1-H3 exact resolution | O(log n) | ≤ 0.2 ms | ≤ 0.3 ms | ≤ 0.5 ms |
+| H4 fuzzy resolution | O(trigram postings), top 50 | ≤ 2 ms | ≤ 4 ms | ≤ 8 ms |
+| H5/H6 one hop | O(log n + k) | ≤ 0.5 ms | ≤ 1 ms | ≤ 2 ms |
+| H7 depth 2 (≤ 200 nodes) | two range scans with `IN` lists | ≤ 3 ms | ≤ 4 ms | ≤ 6 ms |
+| H8/H9 an entity's recent or salient memories | O(log n + limit) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
+| H11-H13 recent, session, salient | O(log n + limit) | ≤ 0.5 ms | ≤ 0.5 ms | ≤ 1 ms |
+| H16 lexical (oversampled top-N, then filter) | FTS posting lists, bounded by the top-N | ≤ 3 ms | ≤ 8 ms | ≤ 25 ms |
+| H17 vector KNN (hot) | f32 exact O(n) below 50k; bit scan O(n/32) + rerank 8k above | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
+| H32 `--deep` (cold vectors, binary codes) | bit scan of cold rows + rerank 8k | ≤ 10 ms | ≤ 40 ms | ≤ 150 ms |
+| H20 memories from a source | O(log n + page) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
+| `about` cold (§10.2) | ~10 indexed round trips | ≤ 8 ms | ≤ 12 ms | ≤ 20 ms |
+| `about` cached | O(1) | ≤ 1 ms | ≤ 1 ms | ≤ 1 ms |
+| `relations` depth 2 | resolution + H7 + node fetch | ≤ 5 ms | ≤ 6 ms | ≤ 10 ms |
+| `remember` ack (server side), Linux / macOS | O(log n) + one fsync, group commit | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
+| Decay sweep | O(due rows) | 1,000 rows ≤ 50 ms | same | same |
+
+Disk, approximately: 2.5 KB per memory with indexes and mentions, + 1.6 KB per 384-dim f32 vector,
++ 48 B per binary code; 1M memories with vectors ≈ 4-5 GB for that agent. RAM per open store: its
+share of the page cache plus its caches (§11).
+
+### 10.2 `about` query plan
+
+For one resolved entity with no cache hit (algorithm and output:
+[recall §5](agent-memory-recall.md#5-about-an-entity)):
+
+| Step | Query | Round trips |
+| --- | --- | --- |
+| Resolve | Entity dictionary cache (0), else H1/H2/H3 (1), else H4 (1) | 0-2 |
+| Node, aliases, identities, source record | `nodes` PK + `node_aliases_node` + `node_identities_node` (+ `sources_node` for documents and files) | 1-2 |
+| Facts and relations | H5 and H6 for the node, all predicates, `limit` per section | 2 |
+| Rules | Rules cache: target or `applies_to` equals the node; a structural walk only when the node has structural out-edges | 0-3 |
+| Recent and salient memories | H8 and H9 | 2 |
+| Memory rows | `memories` PK `IN` (≤ 60 rids) | 1 |
+| Relationship and stats | H27 and H28 | 1-2 |
+
+Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached (§11).
+
+## 11. Server-side caches
+
+All caches are per open store, bounded by a global memory budget (default 512 MiB), evicted LRU,
+and invalidated by the store's revision and events, never by time alone.
+
+| Cache | Key → value | Invalidation | Bound |
+| --- | --- | --- | --- |
+| Entity dictionary | name keys and alias keys → node rids | `alias_delta(since revision)` applied on each request that sees a newer revision | ~60 B per entity (100k entities ≈ 6 MB); per store ≤ 16 MiB, larger stores fall back to H1/H2 |
+| Rules | always-rules; on-match rules by target key | Any rule operation on the store | All rules (small) |
+| Hot short-term set | Last 72 h of memory rids with stage, tier, salience, session | Appended on write; trimmed by age | ≤ 5,000 per store |
+| Session focus | Recently touched entities per session (decaying weights) | Updated by each recall, about and remember | ≤ 20 entities per session; not durable |
+| Entity profiles (`about`) | (node, sections, budget) → rendered profile and revision | Events touching the node (mention, edge, stats, core change, source change) | ≤ 64 MiB global, TTL 10 min |
+| Context block | (agent, session) → rules, self-model, notes, etag | Rule, core memory or note changes | One per live session |
+| Query embeddings | (agent, blake3(query text), space) → vector, kept per agent store so one agent's queries cannot be timed by another | Space switch | ≤ 1,000 entries per open store |
+
+### 11.1 Model cache
+
+The embedding model lives in `<data root>/models/<blake3>/`, copied from the distribution on first
+use ([server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model)); stores reference spaces
+by weights hash, so a server upgrade never removes the weights an active space needs.
+
+## 12. Agent lifecycle operations
+
+| Operation | SQLite | Postgres |
+| --- | --- | --- |
+| Create | `agent create` (host mode) or first use (local mode, §12.1): make the directory, create the file, run migrations, create the self node, register in `stores` | `CREATE SCHEMA` + DDL (`schema_per_agent`) or a registry row (`shared`) |
+| Back up | `VACUUM INTO <dir>/backups/memory.<ts>.db` per agent while it stays online; `maintain backup --all` iterates | Operator's backups; `pg_dump -n am_a_<hash>` per agent (`schema_per_agent`) |
+| Export / import | `export --agent <id>`: one stream per agent (§14) | Same |
+| Delete ("forget an agent") | `agent delete` (archive by default): drain the lane, close, move the directory to `trash/` (restorable for 30 days), registry `archived`; `agent delete --purge`: delete files and backups, registry tombstone, index rows removed | Rename the schema to a trash name / `DROP SCHEMA ... CASCADE`; `shared`: batched delete |
+| Move between machines | `agent detach` (drain the lane, `wal_checkpoint(TRUNCATE)`, close, registry `detached`) → copy the directory → `agent attach <dir>` on the target (verifies `store_meta`, schema version; re-embeds if the target's model differs) | Export/import stream (§8.4) |
+| Move between backends or layouts | §8.4 | §8.4 |
+
+### 12.1 Creation policy
+
+- **Host mode**: agent stores are created only by `agent create` from the host (Agentic Org creates
+  one at hire). A request for an unknown agent fails closed (`not_found`), so a typo can never
+  create a store.
+- **Local mode**: there is no default agent id. The id is the one configured for the harness
+  (`AGENT_MEMORY_AGENT` in the harness's configuration, or the `[client.harness]` mapping); with
+  none, calls fail closed with the setup command ([server and CLI §5.3](agent-memory-server-and-cli.md#53-agent-identity-in-local-mode)).
+  The configured agent's store is created on first write; reads before that return empty results
+  with `meta.warnings: ["agent_not_found"]`.
+
+### 12.2 Concurrency of instances and sub-agents
+
+All instances and sub-agents of one agent write through its single lane (§7.3): their writes are
+serialized safely and batched; each carries its session id, so working memory (session notes,
+staged items of its trajectory) stays separate while long-term memory is shared by construction.
+
+### 12.3 Cross-agent operations
+
+The server never reads across agent stores on behalf of an agent, and nothing read across stores
+is ever written into another agent's store. Fan-out happens only for:
+
+| Purpose | Who may ask | Mechanism |
+| --- | --- | --- |
+| Admin search across agents | Principal with the `cross_agent_read` grant, or the v2 UI viewer role | `admin search {agents: [...] or all, query, budget}`: fan-out with concurrency 8 and a per-store time budget; results labelled by agent and returned to the caller only |
+| Subject access (memories about a person) | The person through the host, or a `people_admin` principal | `identity_index` → stores knowing the identity → `about` in each |
+| Forget a person | `people_admin` principal, or the host on an erasure request | `identity_index` → `forget --person` in each store ([interfaces §8.6](agent-memory-interfaces.md#86-forget)) |
+| Apply, update or retract a rule for many agents | Principal (or the host forwarding a principal's request) | `rule apply` / `rule retract --key` writes to each listed agent's store with the same rule key; `rule_index` finds them for updates ([interfaces §8.9](agent-memory-interfaces.md#89-rules)) |
+| A document changed | Host | `source_index` → stores that read it → mark anchored memories stale in each ([ingestion §9](agent-memory-ingestion.md#9-document-projections)) |
+| Fleet statistics (v2 UI) | Viewer role | Aggregates from each store's `entity_stats` and pipeline depth |
+
+## 13. Migrations and versioning
+
+- One logical schema version for agent stores and one for the registry. Each version has, per
+  durable backend, `migrations/<backend>/<store|registry>/NNNN_<name>.sql` and optionally a Rust
+  step for data rewrites.
+- On open: newer than the binary supports → `version_unsupported` (never written to); older →
+  backup (`VACUUM INTO` for SQLite; Postgres requires the operator's backup and
+  `--i-have-a-backup`), then each step in its own transaction, then `integrity_check` (quick) and
+  `foreign_key_check`.
+- **Per agent, lazy**: after an upgrade the registry migrates at server start; each agent store
+  migrates when first opened, and a background migrator walks the rest at low priority, so
+  thousands of agents do not delay start-up. A store being migrated answers `unavailable`
+  (retryable).
+- Forward-only; additive where possible; destructive changes by create-copy-swap; derived indexes
+  (FTS, vector, trigram, `entity_stats`) are rebuilt by `maintain reindex`; every migration ships a
+  fixture store of the previous version and a test that migrates it and runs the conformance subset.
+
+## 14. Export and import
+
+Format `agent-memory-export/1`: UTF-8 JSON lines, optionally gzip, streamed, one agent per stream.
 
 ```json
-{"type":"header","format":"agent-memory-export","version":1,"exported_at":"2026-12-02T10:00:00Z","source":{"engine":"agent-memory/0.4.1","backend":"sqlite","schema_version":3,"store_id":"..."},"banks":["org","project/0193a0..."],"includes":{"episodes":true,"vectors":false,"ops_log":false}}
-{"type":"bank","id":"project/0193a0...","kind":"project","epoch":2,"settings":{}}
-{"type":"epoch","bank":"project/0193a0...","epoch":2,"label":"model:claude-opus-5.5","stack":null,"created_at":"..."}
-{"type":"node","id":"0193...","bank":"project/0193a0...","name":"Auth_Service","kind":"service","merged_into":null,"aliases":["auth-service","AuthService"]}
-{"type":"item","id":"0193...","bank":"project/0193a0...","authority":"fact","kind":"world","trust":"agent","status":"active","text":"Auth_Service signs JWTs with EdDSA.","subject":"0193...","predicate":"USES_ALGORITHM","object":"0193...","valid_from":"2026-11-24T04:30:00Z","valid_to":null,"recorded_at":"...","supersedes":"0193...","utility":{"alpha":2.0,"beta":1.0,"obs":0},"provenance":{"episode":"0193...","extractor":null,"created_by":"member:..."},"anchor":null,"tags":[]}
-{"type":"episode","id":"0193...","bank":"session/...","trajectory":"...","state":"done","occurred_at":"...","messages":[{"role":"user","source":"principal","name":null,"text":"..."}]}
-{"type":"note","bank":"agent/...","section":"objective","committed":"...","staged":null}
-{"type":"watchpoint","id":"0193...","bank":"project/...","on_file_glob":"billing/**","text":"Update the rounding mode","one_shot":true,"done_at":null}
-{"type":"space","name":"bge-small-en-v1.5@3a9c.../384","model":"bge-small-en-v1.5","dims":384,"pooling":"cls","query_prefix":"","doc_prefix":"","truncate_dims":null}
-{"type":"vector","space":"bge-small-en-v1.5@3a9c.../384","item":"0193...","f32le_b64":"..."}
-{"type":"tombstone","id":"0193...","kind":"item","bank":"project/...","deleted_at":"...","reason":"forget"}
-{"type":"footer","counts":{"bank":2,"node":118,"item":2311,"episode":40},"blake3":"<hex of all preceding bytes>"}
+{"type":"header","format":"agent-memory-export","version":1,"exported_at":"2026-12-02T10:00:00Z","source":{"engine":"agent-memory/0.4.1","backend":"sqlite","schema_version":1,"store_id":"0193…"},"agent":{"agent_id":"agentic-org:member/0193a5c0-…","display_name":"coder"},"includes":{"episodes":true,"vectors":false,"events":false}}
+{"type":"session","id":"sess-41","parent":null,"label":null,"model":"claude-opus-5.5","started_at":"…"}
+{"type":"node","id":"0193…","name":"Ana_Ruiz","kind":"person","is_self":false,"merged_into":null,"aliases":["Ana","aruiz"],"identities":[{"namespace":"agentic-org","external_id":"member/0193…"}]}
+{"type":"source","id":"0193…","node":"0193…","uri":"agentic-org:doc/handbook","kind":"document","version":"v7","content_hash":"…","authority":"principal","rule_policy":"adopt","chunks":[{"anchor":"#deploy","hash":"…"}]}
+{"type":"memory","id":"0193…","authority":"fact","kind":"experience","origin":"capture","trust":"system","status":"active","text":"CI failed on PR 41: 3 billing tests.","valid_from":"2026-11-30T10:02:00Z","appraisal":{"salience":0.62,"valence":-0.7,"surprise":0.1,"emotion":"anger"},"activation":{"events":[["2026-11-30T10:02:00Z",1.0]],"old_n":0},"mentions":[{"node":"0193…","role":"subject"}],"source":null,"provenance":{"session":"sess-41","episode":null,"created_by":"agentic-org:office"},"detail":null}
+{"type":"signal","memory":"0193…","channel":"outcome","value":0.7,"valence":-0.7,"tags":["failure"],"source_kind":"ci","source_trust":"system","evidence":"cap-…","at":"…"}
+{"type":"link","from":"0193…","type":"DERIVED_FROM","to":"0193…"}
+{"type":"core","id":"0193…","memory":"0193…","facet":"relationship","counterpart":"0193…","status":"active","strength":0.81}
+{"type":"episode","id":"0193…","session":"sess-41","state":"done","messages":[{"role":"user","source":"principal","author":"0193…","text":"…"}]}
+{"type":"note","session":null,"section":"objective","committed":"…"}
+{"type":"tombstone","id":"0193…","kind":"memory","deleted_at":"…","reason":"forget"}
+{"type":"footer","counts":{"node":118,"source":12,"memory":2311,"episode":40},"blake3":"<hex of all preceding bytes>"}
 ```
 
-- **Order**: header, banks, epochs, spaces, nodes, items (by bank, then id), episodes, notes,
-  watchpoints, vectors, tombstones, footer. Deterministic for diffing and testing.
-- **Export options**: bank subset (admin builds the `BankSet`), `--episodes`, `--vectors`,
-  `--since <revision>` (incremental, from `ops_log`; P3).
-- **Import**: verifies header version and footer hash before committing; applies in batches of 1,000
-  records per transaction with a resumable checkpoint in `store_meta`; conflict policy
-  `skip | overwrite | fail` (default `skip`, by id); `--map-bank old=new`; tombstones win over items;
-  re-runs redaction on every text; recomputes `search_extra`, FTS and LSH; imports vectors only when
-  the space (name and weights hash) matches an installed model, otherwise queues `maintain reembed`.
-- **Moving between backends**: `agent-memory export --store A > dump.jsonl.gz && agent-memory import
-  --store B dump.jsonl.gz`, then `agent-memory maintain check --store B` compares counts per bank and
-  type with the footer.
+- Order: header, sessions, epochs, spaces, nodes, sources, memories (by id) with mentions, signals,
+  links and details, core memories and identity log, episodes, notes, watchpoints, vectors,
+  tombstones, footer. Deterministic for diffing and tests.
+- Import verifies the header and the footer hash before committing; applies in batches of 1,000
+  records with a resumable checkpoint; policy `skip | overwrite | fail` (default `skip`, by id);
+  tombstones win; redaction re-runs on every text; derived indexes (FTS, trigram, `entity_stats`,
+  hot vectors) are rebuilt; vectors are imported only when the space matches, otherwise
+  re-embedding is queued. Import always targets the agent named in the header, or a new agent id
+  given by an admin (restoring or cloning an agent); it never merges one agent's memories into
+  another's.
+- Incremental export (`--since <revision>`) re-exports memories, nodes and sources touched by
+  `ops_log` entries after the revision, and tombstones; used by layout migration (§8.4).
 
-## 10. Backend conformance suite
+## 15. Conformance and plan suites
 
-`agent-memory-testkit::conformance::run(backend_factory)` runs against every backend in CI
-(Postgres via a container in a separate job). It covers:
+`agent-memory-testkit::conformance::run(backend_factory)` runs against every backend (Postgres in
+both layouts in a separate CI job):
 
 | Area | Assertions |
 | --- | --- |
-| Isolation | No method returns rows outside the `BankSet`; name keys never resolve across banks outside the view |
-| Time | Current, as-of and audit filters; time-bounded expiry without writes; supersede vs retract semantics |
-| Status | Each transition of the state machine; staged visible only to its trajectory |
-| Lexical | Superseded items findable as-of, not current; retired never; deleted gone from FTS |
-| Vector | KNN returns only current items; space separation; degradation flag without capability |
-| Graph | `edges_from` direction, predicate filter, per-node limit |
-| Queue | Claim, concurrent claim exclusion, expiry reclaim, stale-lease finish refused, dead letter |
-| Idempotency | Stored responses; duplicate import skipped |
-| Export/import | Round trip memory → SQLite → Postgres → memory yields identical canonical dumps |
-| Crash (SQLite) | Kill the process during a write loop 50 times; store opens, integrity check passes, every acknowledged write present, no partial request visible |
+| Agent isolation | No method returns rows of another agent store; the registry holds no memory content; RLS refuses a mismatched `am.agent` (Postgres `shared`) |
+| Time | Current, as-of and audit filters; time-bounded expiry without writes; supersede vs retract |
+| Status and stage | Every status transition; staged visible only to its trajectory; stage monotonic |
+| Graph | `edges` direction, predicate filter, per-node limit, as-of; `mentions_of` ordering by time and salience; `links` both directions |
+| Entities | Exact, alias, identity, fuzzy (trigram Jaccard ≥ 0.82), ambiguity returns all candidates; merged nodes canonicalized |
+| Sources | Chunk diff marks the right memories stale; `source` filter returns exactly the projected memories; no document text stored |
+| Lexical and vector | Superseded findable as-of, not current; retired never; KNN current and non-cold only; f32 → bit switch keeps recall@10 ≥ 0.95 of exact on the S3 corpus |
+| Queue | Claim exclusion, expiry reclaim with a new token, stale finish refused, coalesced duplicates, dead jobs |
+| Writer lanes | 16 concurrent writers (instances and sub-agents) on one agent: every acknowledged write present once, per-op savepoint isolation, order preserved per client |
+| Store manager | LRU eviction never closes a store with queued writes; idle close checkpoints; reopen after eviction sees all writes; file-descriptor budget respected with 2,000 agents |
+| Plan tests | H1-H32 use the named index (SQLite `EXPLAIN QUERY PLAN`; Postgres `EXPLAIN` in both layouts on a populated fixture), with the literal predicates of rule 7; no full scan of `memories`, `mentions` or `nodes` |
+| Graph walks | A node with 500 structural out-edges and a forbidden target reached only through edge 400: `check` finds it; a walk that hits its visit cap answers `unknown` with `check_truncated`, never `clear` |
+| Deletion | Purging a memory, a source, a person and a whole agent succeeds under the declared foreign-key actions; no dangling reference; the identity log keeps ids with reasons `[erased]` |
+| Notes | Two sessions stage deltas on one agent-wide section concurrently; each `note commit` applies only its own deltas; a stale `if_etag` on `set` answers `conflict` |
+| Job coalescing | An update arriving while a job for the same target is leased is not lost (a new ready job runs after it); stage processors refuse to apply a result computed on an older `row_version` |
+| Side effects | Under lane back-pressure, read side effects are dropped and counted; reads never wait for them |
+| Export/import | Round trip memory → SQLite → Postgres (both layouts) → memory yields identical dumps; layout migration under concurrent writes loses nothing |
+| Crash (SQLite) | Kill the process 50 times during a multi-agent write loop; every store opens, passes `integrity_check`, holds every acknowledged write and no partial request |
