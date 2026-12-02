@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -125,8 +125,13 @@ their budgets and only `encoded` lags (§3.2). Budgets are p95 targets measured 
 Exactly as listed in [recall §3.4](agent-memory-recall.md#34-what-is-retrievable-at-each-stage):
 lexical and `get` from `received`; vector from `encoded`; salience weighting from `appraised`;
 graph, `about`, `relations` and deduplication from `linked`; activation tiers from `consolidated`.
-`meta.pending` tells the caller how many memories are still in flight. Tests and the bench can pass
-`wait_until: linked | consolidated` (bounded by `wait_ms` ≤ 60,000) to `remember` and `capture`.
+`meta.pending` tells the caller how many memories are still in flight. No protocol field waits for
+a stage: a host that needs a graph read right after a write checks `meta.pending` or the `stage` that
+`get` returns. Tests and the bench control the pipeline through the engine instead
+(`PipelineControl` in the testkit, [implementation plan §2.2](agent-memory-implementation-plan.md#22-port-signatures-core)):
+**drain** runs an agent's pending stage jobs until every memory is `consolidated` (the settle
+barrier), and **pause** holds every stage job after intake until the next drain, so what a read
+finds at `received` is exact ([evaluation §2](agent-memory-evaluation.md#2-harness)).
 
 ### 3.5 Back-pressure and rate limits
 
@@ -158,11 +163,24 @@ one busy agent cannot starve the others.
 ### 3.7 Idempotency
 
 - Every write accepts `idempotency_key`; the light CLI generates a ulid per invocation (reused on
-  its own retries and as the spool record name); hosts derive keys from turn and event ids. A
-  repeat by the same caller within 24 h returns the stored response (`ops_idem`).
-- Content duplicates are merged at the link stage, not at intake: the newer memory is retired as
-  `merged` with a `SAME_EVENT` link to the existing one, which gains `support_count + 1`, a use
-  event and a repetition signal. `get` on the merged ref shows the surviving memory.
+  its own retries and as the spool record name); hosts derive keys from turn and event ids.
+- **The caller** is the pair (credential, agent store): the device, admin key or issued token that
+  authenticated, not the short-lived access token, so a retry after a token renewal is the same
+  caller. Keys of different callers never collide.
+- `ops_log` keeps, per caller and key (unique index `ops_idem`), the operation, a blake3 hash of the
+  input and of the metadata that shapes the write (`session`, `trajectory`, `workspace`, `act_as`,
+  `content_trust`, `attribution`; not `render` or `deadline_ms`) and the response's typed data
+  ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)). A repeat within 24 h with the
+  same hash returns the stored response, rendered as the repeat asks; the same key with another
+  hash answers `conflict`. Refused calls (any error) and `dry_run` calls are not stored, so a
+  caller may retry them with the same key.
+- **Content duplicates** are merged at the link stage, not at intake. Two memories are duplicates
+  when their normalized gists are equal (NFKC, Unicode case folding, whitespace runs folded to one
+  space, trimmed), with the same kind, the same trust, the same triple after entity resolution (or
+  neither has one) and no detail or the same detail hash; anything else is kept apart (recall's
+  collapse still hides the lower-scoring of two near twins). The newer memory is retired as `merged`
+  with a `SAME_EVENT` link to the existing one, which gains `support_count + 1`, a use event and a
+  repetition signal. `get` on the merged ref shows the surviving memory.
 - Worker submissions are lease-guarded: at most one application per job.
 - The hourly purge clears `idempotency_key` and the stored response after 24 h, so a key is unique
   only within its replay window.
@@ -565,7 +583,13 @@ nothing outside the provided refs is superseded; nothing is written outside the 
    first round's custom MinHash LSH table: the same shingle Jaccard, maintained by SQLite FTS5 and
    by `pg_trgm` in Postgres.)
 4. **Worker choice**: a valid `match` from the worker.
-5. Otherwise create a node (kind from the hint, else `concept`), with the worker's aliases.
+5. Otherwise create a node with the worker's aliases. Its kind, in order: the write's hint
+   (`remember`'s `entity_kinds`, an author's `kind`, a worker's kind); else the kind the predicate
+   implies when its registry entry allows exactly one kind at that end
+   ([storage §3.3](agent-memory-storage.md#33-predicate-registry)); else `concept`. A hint on an
+   existing `concept` node upgrades it; a hint that disagrees with any other existing kind is
+   ignored (the node keeps its kind). Identities are never created here: an identity that no node
+   holds is refused at intake (`not_found`, interfaces §8.1).
 
 Merges (`consolidate_entities`, daily): candidate pairs of the same kind with Jaccard ≥ 0.82 and,
 when vectors exist, name-embedding cosine ≥ 0.88 → `merged_into` on the duplicate, aliases moved, a
@@ -613,12 +637,12 @@ Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are
 
 | Op | Semantics |
 | --- | --- |
-| `remember` | Intake (§3.1); `replaces` supersedes at intake when the caller's trust allows (old `valid_to` = new `valid_from`) |
+| `remember` | Intake (§3.1); `replaces` supersedes at intake when the caller's trust allows (old `valid_to` = new `valid_from`). Without `replaces`, a new current value of a single-valued predicate supersedes at the link stage, with the same rule: the memory with the later `valid_from` wins (on a tie, the later `recorded_at`), and the other gets `valid_to` = the winner's `valid_from` (never later than a `valid_to` it already has); when the winner's writer may not supersede the other's trust, both stay current with a `CONTRADICTS` link ([storage §3.3](agent-memory-storage.md#33-predicate-registry)) |
 | `revise supersede` | Old `valid_to = at`; new memory `valid_from = at`, `supersedes`; trust check |
 | `revise retract` / `forget` (retract) | `status = retired(retracted)`, `retired_at = now`; reversible by `revise restore` |
 | `forget --purge`, `--agent-wide` | Delete rows and derived rows (FTS, vectors, mentions, spans, links, signals, exposures, details) under the declared foreign-key actions; purge episode text; tombstones; `ops_log` keeps ids only; identity lineage keeps memory ids; `forget_log` entry |
 | `forget --person` | Pseudonymisation (§14.1): nothing learned is deleted |
-| `rule add` | Admin only; `authority = rule`, `status = active`; target entity resolved or created; always-rules budget |
+| `rule add` | Admin only; `authority = rule`, `status = active`; target and `applies_to` resolved or created in the same transaction, so the rule is delivered and checked as soon as it is acknowledged, before any link stage; always-rules budget |
 | `rule apply` | Admin only. Per listed agent, in its lane: upsert by key (supersede on change); `rule_index` updated |
 | `rule confirm` | Admin only; `proposed` → `active` |
 | `identity edit` | Admin only; an `admin`-trust memory about `self`, then the facet change with that memory in its lineage (role `edit`) |

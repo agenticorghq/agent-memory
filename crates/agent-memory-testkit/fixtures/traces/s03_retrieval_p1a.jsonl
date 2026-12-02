@@ -1,0 +1,428 @@
+{"t":"meta","suite":"S3","name":"s03_retrieval_p1a","phase":"P1a","modes":["settle"],"spec":["agent-memory-evaluation.md#3-metrics","agent-memory-evaluation.md#4-deterministic-quality-suites","agent-memory-evaluation.md#41-suite-subsets-by-phase","agent-memory-recall.md#3-recall-pipeline","agent-memory-recall.md#4-worked-example-what-did-alice-say-about-the-deploy","agent-memory-recall.md#21-spotting-entities-in-a-query"],"description":"Small P1a retrieval set: one agent's working memory in a software team, 300 memories (277 en, 9 es, 14 pt; 4 superseded) about people, agents, repositories, services and documents, and 62 queries with authority-graded relevance (12 entity, 16 lexical, 10 multilingual, 14 paraphrase, 10 said). P1a ranks with lexical, vector and graph generators and the factors T, C, S and B only. The harness runs every query three ways: lexical only, vector only, and the full hybrid.","gates":{"recall@10_paraphrase_hybrid_minus_lexical_only":">= 0.10","ndcg@10_regression_vs_main_baseline":"<= 0.02","contradiction_leakage":0,"rule_recall":1.0,"multilingual":"reported, not gated"},"metrics":{"k":10},"later":"Later sets, not in this file: the 2,000-memory store per agent of the full S3 suite; the binary-code vector path recall@50 >= 0.95 of exact cosine at 100k memories (P1a bench, real embeddings) and at 1M (P2), with the frequent-term lexical shape at 1M (P2); P1b adds the activation and salience factors (R, I), P2 fuzzy-resolved queries and utility (U).","generated_by":"tools/gen_s03_retrieval.py"}
+{"t":"clock","at":"2026-03-02T08:00:00.000Z"}
+{"t":"agent","create":"agt_s3_atlas","display_name":"Atlas coding agent"}
+{"t":"rule","agent":"agt_s3_atlas","label":"s3r_review_billing","rule":{"text":"Changes to Billing_Service need a second reviewer from Team_Payments.","polarity":"require","target":"Code_Review","applies_to":"Billing_Service"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au01","input":{"text":"Auth_Service signs JWTs with RS256 keys stored in Vault.","kind":"fact","about":["Vault"],"triple":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"RS256"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au02","input":{"text":"Auth_Service switched JWT signing from RS256 to EdDSA in February.","kind":"fact","triple":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"EdDSA"},"replaces":{"$ref":"au01"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au03","input":{"text":"Access tokens issued by Auth_Service expire after 15 minutes; refresh tokens after 30 days.","kind":"fact","about":["Auth_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au04","input":{"text":"Auth_Service rotates its signing keys every 90 days through a scheduled job in infra-live.","kind":"fact","about":["Auth_Service","infra-live"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au05","input":{"text":"When a JWT fails to verify in staging, first check clock skew between the pods; Auth_Service allows only 30 seconds of leeway.","kind":"lesson","about":["Auth_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"au06","input":{"text":"Auth_Service had a 20-minute outage on 2026-01-14 when the Vault token expired during key rotation.","kind":"event","about":["Auth_Service","Vault"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au07","input":{"text":"Farid_Haddad prefers short-lived tokens over long sessions, even if users must log in more often.","kind":"preference","about":["Farid_Haddad"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au08","input":{"text":"The login endpoint of Auth_Service is rate limited to 10 attempts per minute per IP address.","kind":"fact","about":["Auth_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au09","input":{"text":"Auth_Service stores password hashes with Argon2id.","kind":"fact","triple":{"subject":"Auth_Service","predicate":"HASHES_PASSWORDS_WITH","object":"Argon2id"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au10","input":{"text":"Most 401 errors in the API_Gateway logs come from Mobile_App clients with expired refresh tokens.","kind":"observation","about":["API_Gateway","Mobile_App"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"au11","input":{"text":"Never log full JWTs; log the token id (jti) instead.","kind":"lesson","about":["Auth_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"au12","input":{"text":"Mobile_App uses PKCE for the OAuth login flow with Auth_Service.","kind":"fact","about":["Mobile_App","Auth_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi01","input":{"text":"Billing_Service rounds invoice totals half-even to two decimals.","kind":"fact","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi02","input":{"text":"Billing tests fail on macOS because the default rounding mode differs from Linux; set RUST_TEST_THREADS=1 and pin the rounding mode.","kind":"lesson","about":["Billing_Service","macOS"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi03","input":{"text":"Billing_Service uses Rust_Decimal for all money amounts, never f64.","kind":"fact","triple":{"subject":"Billing_Service","predicate":"DEPENDS_ON","object":"Rust_Decimal"}}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi04","input":{"text":"Invoice numbers are generated by Ledger_Service and are gapless per legal entity.","kind":"fact","about":["Ledger_Service","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi05","input":{"text":"On 2026-02-03 Billing_Service sent 312 invoices with the wrong VAT because the tax table cache was stale.","kind":"event","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi06","input":{"text":"After changing the tax tables, flush the tax cache in Billing_Service or invoices keep using the old VAT rates.","kind":"lesson","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi07","input":{"text":"The postmortem Incident_2026_02_Billing names the stale tax cache as the root cause of the wrong VAT invoices.","kind":"fact","about":["Incident_2026_02_Billing","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi08","input":{"text":"Ana_Ruiz wants every Billing_Service change to come with a property test for rounding.","kind":"preference","about":["Ana_Ruiz","Billing_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi09","input":{"text":"Billing_Service supports EUR, GBP and BRL; BRL invoices need the CNPJ of the customer.","kind":"fact","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi10","input":{"text":"Team_Payments owns Billing_Service and Ledger_Service.","kind":"fact","about":["Ledger_Service"],"triple":{"subject":"Team_Payments","predicate":"OWNS","object":"Billing_Service"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi11","input":{"text":"Billing_Service p95 latency doubles at the start of each month when the invoice batches run.","kind":"observation","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi12","input":{"text":"Billing_Service runs release 2.3 in production.","kind":"fact","triple":{"subject":"Billing_Service","predicate":"VERSION","object":"2.3"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi13","input":{"text":"Billing_Service runs release 2.4 in production since 2026-02-20.","kind":"fact","triple":{"subject":"Billing_Service","predicate":"VERSION","object":"2.4"},"replaces":{"$ref":"bi12"}}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi14","input":{"text":"Use the billing-core fixtures generator instead of hand-written invoice JSON in tests; hand-written fixtures drift from the schema.","kind":"lesson","about":["billing-core"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi15","input":{"text":"Bruno_Costa fixed the half-even rounding bug in credit notes on 2026-01-22.","kind":"event","about":["Bruno_Costa","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi16","input":{"text":"Credit notes in Billing_Service must reference the original invoice number.","kind":"fact","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi17","input":{"text":"O Billing_Service gera as faturas mensais no primeiro dia útil de cada mês.","kind":"fact","about":["Billing_Service"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi18","input":{"text":"Antes de alterar a tabela de impostos, avisar o Hugo_Martins para ele rodar os testes de regressão de faturas.","kind":"lesson","about":["Hugo_Martins","Billing_Service"]},"note":"lang=pt"}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi19","input":{"text":"The /v1 invoices API of Billing_Service is deprecated and will be removed in June; clients must use /v2.","kind":"fact","about":["Billing_Service"],"triple":{"subject":"Billing_V1_API","predicate":"STATUS","object":"Deprecated"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi20","input":{"text":"Hugo_Martins found that BRL invoices round the ICMS tax wrongly for amounts above 10,000.","kind":"event","about":["Hugo_Martins","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi21","input":{"text":"For BRL invoices, compute taxes per line item and round each line, not the total.","kind":"lesson","about":["Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi22","input":{"text":"Billing_Service renders the invoice PDF template with a headless Chromium.","kind":"fact","about":["Billing_Service","Invoice_PDF"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi23","input":{"text":"Invoice PDF rendering takes about 800 ms per invoice and dominates the batch time.","kind":"observation","about":["Invoice_PDF","Billing_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi24","input":{"text":"Billing_Service retries calls to Payment_Provider at most twice.","kind":"fact","about":["Billing_Service","Payment_Provider"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi25","input":{"text":"Payment_Provider webhooks are verified with an HMAC signature.","kind":"fact","about":["Payment_Provider"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"bi26","input":{"text":"Payment_Provider sandbox webhooks arrive out of order; sort them by event timestamp before applying them.","kind":"lesson","about":["Payment_Provider"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"le01","input":{"text":"Ledger_Service is the system of record for invoice numbers and balances.","kind":"fact","about":["Ledger_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"le02","input":{"text":"Ledger_Service is written in Rust and uses Prod_Postgres with serializable transactions.","kind":"fact","about":["Ledger_Service","Prod_Postgres"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"le03","input":{"text":"Ledger_Service issued a duplicate invoice number on 2026-01-27 after a retry without an idempotency key.","kind":"event","about":["Ledger_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"le04","input":{"text":"Every write to Ledger_Service must carry an idempotency key.","kind":"lesson","about":["Ledger_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"le05","input":{"text":"Ledger_Service exposes balances to Report_Service through a read-only replica.","kind":"fact","about":["Ledger_Service","Report_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"le06","input":{"text":"Ledger_Service serializable transactions abort about 1% of the time under month-end load.","kind":"observation","about":["Ledger_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de01","input":{"text":"Production deploys go through the release pipeline in GitHub_Actions with a canary stage.","kind":"fact","about":["Deploy_Process","GitHub_Actions"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"de02","input":{"text":"The canary must stay green for 30 minutes before the full rollout.","kind":"fact","about":["Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de03","input":{"text":"Ana_Ruiz rolled back the Friday deploy of Billing_Service on 2026-01-30 after canary errors reached 4%.","kind":"event","about":["Ana_Ruiz","Billing_Service","Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de04","input":{"text":"Ana_Ruiz said there are no Billing_Service deploys on Fridays after 14:00 Lisbon time.","kind":"fact","about":["Ana_Ruiz","Deploy_Process","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de05","input":{"text":"Check the canary dashboard in Grafana before promoting a deploy; the pipeline does not block on latency regressions.","kind":"lesson","about":["Grafana","Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de06","input":{"text":"The Release_Checklist requires a changelog entry and a migration note for every release.","kind":"fact","about":["Release_Checklist"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"de07","input":{"text":"Dana_Okafor prefers releases on Tuesday mornings, when support is fully staffed.","kind":"preference","about":["Dana_Okafor","Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de08","input":{"text":"The 2026-02-11 release of atlas-web was delayed because Playwright tests timed out on the CI runners.","kind":"event","about":["atlas-web","Playwright"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de09","input":{"text":"Rollback is a one-click action in the release pipeline that redeploys the previous image tag.","kind":"fact","about":["Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de10","input":{"text":"Tag release images with the git SHA, not latest; a rollback to latest redeployed the broken build.","kind":"lesson","about":["Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de11","input":{"text":"Chen_Wei is the release manager for February and March.","kind":"fact","about":["Chen_Wei","Deploy_Process"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"de12","input":{"text":"Deploys that touch both atlas-api and Billing_Service fail the canary twice as often as single-service deploys.","kind":"observation","about":["atlas-api","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de13","input":{"text":"Isabel_Moreno pidió que los cambios visuales se desplieguen detrás de un feature flag.","kind":"fact","about":["Isabel_Moreno","Deploy_Process"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"de14","input":{"text":"Feature flags are managed in Flag_Service; stale flags are removed every quarter.","kind":"fact","about":["Flag_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"de15","input":{"text":"Ana_Ruiz said hotfixes still need one review, even during an incident.","kind":"fact","about":["Ana_Ruiz","Code_Review"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db01","input":{"text":"Prod_Postgres runs PostgreSQL 15 on the managed cluster.","kind":"fact","triple":{"subject":"Prod_Postgres","predicate":"VERSION","object":"15"}}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"db02","input":{"text":"Prod_Postgres was upgraded to PostgreSQL 16 on 2026-02-15.","kind":"fact","triple":{"subject":"Prod_Postgres","predicate":"VERSION","object":"16"},"replaces":{"$ref":"db01"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db03","input":{"text":"ADR-012 chose Postgres over MongoDB for all transactional data.","kind":"fact","about":["ADR-012","Prod_Postgres","MongoDB"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db04","input":{"text":"Run large migrations behind a feature flag and in batches of at most 10,000 rows.","kind":"lesson","about":["Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db05","input":{"text":"Take a replica snapshot before every production migration.","kind":"lesson","about":["Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db06","input":{"text":"The invoices table migration on 2026-01-19 hit a lock timeout and was rolled back.","kind":"event","about":["Prod_Postgres","Billing_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"db07","input":{"text":"atlas-api uses SQLx in offline mode; run cargo sqlx prepare after changing a query.","kind":"fact","about":["atlas-api","SQLx"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db08","input":{"text":"If SQLx compile errors mention a missing query file, set SQLX_OFFLINE=true and regenerate the .sqlx directory.","kind":"lesson","about":["SQLx"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db09","input":{"text":"Read replicas of Prod_Postgres lag up to 5 seconds during the nightly batch window.","kind":"fact","about":["Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db10","input":{"text":"Grace_Liu prefers explicit SQL over ORM query builders for reporting queries.","kind":"preference","about":["Grace_Liu"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db11","input":{"text":"The Data_Warehouse is refreshed from Prod_Postgres every night at 02:00 UTC.","kind":"fact","about":["Data_Warehouse","Prod_Postgres"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"db12","input":{"text":"Connection pool exhaustion in atlas-api correlates with the nightly invoice batch.","kind":"observation","about":["atlas-api","Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db13","input":{"text":"Schema migrations live in atlas-api/migrations and are applied by the release pipeline.","kind":"fact","about":["atlas-api"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db14","input":{"text":"Add new columns as nullable first, backfill them, then add the NOT NULL constraint in a later release.","kind":"lesson","about":["Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"db15","input":{"text":"O Bruno_Costa recomenda índices parciais na tabela de faturas para as consultas de faturas em aberto.","kind":"fact","about":["Bruno_Costa","Prod_Postgres"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe01","input":{"text":"atlas-web is built with Svelte 5 and SvelteKit.","kind":"fact","about":["atlas-web","Svelte"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe02","input":{"text":"In Svelte 5 use $state runes for form state instead of writable stores.","kind":"lesson","about":["Svelte"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe03","input":{"text":"Elif_Kaya prefers small, focused components over large page components.","kind":"preference","about":["Elif_Kaya"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe04","input":{"text":"Playwright tests are flaky when they wait for network idle; wait for a specific locator instead.","kind":"lesson","about":["Playwright"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe05","input":{"text":"Design tokens for atlas-web live in the design-tokens package maintained by Isabel_Moreno.","kind":"fact","about":["atlas-web","Isabel_Moreno"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe06","input":{"text":"atlas-web must meet WCAG 2.1 AA; every form field needs a visible label.","kind":"fact","about":["atlas-web"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe07","input":{"text":"Elif_Kaya found that the invoice table in atlas-web re-rendered on every keystroke and fixed it with a derived value.","kind":"event","about":["Elif_Kaya","atlas-web"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe08","input":{"text":"The atlas-web end-to-end suite runs on Playwright in three browsers.","kind":"fact","about":["atlas-web","Playwright"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe09","input":{"text":"Elif_Kaya wants screenshots in every pull request that changes the UI.","kind":"preference","about":["Elif_Kaya"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe10","input":{"text":"Isabel_Moreno definió que el color primario de la marca es azul petróleo #0F4C5C.","kind":"fact","about":["Isabel_Moreno"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe11","input":{"text":"Use the date helpers in atlas-web/src/lib/dates.ts; native Date parsing broke for Brazilian users.","kind":"lesson","about":["atlas-web"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"fe12","input":{"text":"The atlas-web bundle grew 30% after the charting library was added.","kind":"observation","about":["atlas-web"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in01","input":{"text":"infra-live holds the Terraform code for all production infrastructure.","kind":"fact","about":["infra-live","Terraform"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in02","input":{"text":"If terraform plan hangs, someone holds the state lock; check the DynamoDB lock table before forcing an unlock.","kind":"lesson","about":["Terraform"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in03","input":{"text":"CI runs on GitHub_Actions with self-hosted runners for the Rust workspaces.","kind":"fact","about":["GitHub_Actions"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in04","input":{"text":"Cache the cargo registry and the target directory keyed by Cargo.lock; it cut CI time from 22 to 7 minutes.","kind":"lesson","about":["GitHub_Actions"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"in05","input":{"text":"The self-hosted CI runners ran out of disk on 2026-02-06 and every Rust job failed for two hours.","kind":"event","about":["GitHub_Actions"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in06","input":{"text":"Jonas_Berg owns the CI runners and the build cache.","kind":"fact","about":["Jonas_Berg","GitHub_Actions"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in07","input":{"text":"Jonas_Berg prefers Terraform modules pinned to exact versions.","kind":"preference","about":["Jonas_Berg","Terraform"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in08","input":{"text":"Production runs in eu-central-1; disaster recovery is in eu-west-1.","kind":"fact","about":["Production"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in09","input":{"text":"Cloud costs are reviewed on the first Monday of each month by Jonas_Berg and Dana_Okafor.","kind":"fact","about":["Jonas_Berg","Dana_Okafor"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"in10","input":{"text":"Nightly CI runs cost about three times more than daytime runs because of the full matrix.","kind":"observation","about":["GitHub_Actions"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in11","input":{"text":"Never run terraform apply from a laptop; use the apply job in the pipeline.","kind":"lesson","about":["Terraform"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in12","input":{"text":"Container images are built once and promoted between environments, never rebuilt.","kind":"fact","about":["Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"in13","input":{"text":"Os runners de CI ficam na conta de infraestrutura e são recriados toda segunda-feira.","kind":"fact","about":["GitHub_Actions"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"in14","input":{"text":"Secrets are stored in Vault and injected at deploy time; there are no secrets in repositories.","kind":"fact","about":["Vault"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob01","input":{"text":"The on-call rotation hands over every Monday at 10:00 Lisbon time.","kind":"fact","about":["On_Call"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob02","input":{"text":"The on-call rotation now hands over every Tuesday at 10:00 Lisbon time.","kind":"fact","about":["On_Call"],"replaces":{"$ref":"ob01"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob03","input":{"text":"Ops_Sentinel pages the on-call engineer when the API_Gateway error rate stays above 2% for 5 minutes.","kind":"fact","about":["Ops_Sentinel","API_Gateway","On_Call"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob04","input":{"text":"When Ops_Sentinel pages for latency, check the Prod_Postgres slow query log first; 4 of the last 5 pages were slow queries.","kind":"lesson","about":["Ops_Sentinel","Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob05","input":{"text":"Grafana dashboards for every service live in infra-live/dashboards.","kind":"fact","about":["Grafana","infra-live"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob06","input":{"text":"Errors from atlas-api and atlas-web are reported to Sentry.","kind":"fact","about":["Sentry","atlas-api","atlas-web"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob07","input":{"text":"Chen_Wei prefers alerts on symptoms such as error rate and latency, not on causes such as CPU or memory.","kind":"preference","about":["Chen_Wei"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob08","input":{"text":"Ops_Sentinel paged three times on 2026-02-17 for Search_Service latency after the Redis cache was flushed.","kind":"event","about":["Ops_Sentinel","Search_Service","Redis"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob09","input":{"text":"Runbooks are linked from each alert and live in the Engineering_Handbook.","kind":"fact","about":["Engineering_Handbook"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob10","input":{"text":"Silence an alert only with an expiry and a ticket; permanent silences hid the disk alerts in February.","kind":"lesson","about":["Ops_Sentinel"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob11","input":{"text":"Chen_Wei leads the SRE guild.","kind":"fact","triple":{"subject":"Chen_Wei","predicate":"LEADS","object":"SRE_Guild"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ob12","input":{"text":"Most pages happen between 02:00 and 04:00 UTC, during the batch jobs.","kind":"observation","about":["On_Call"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se01","input":{"text":"Search_Service ranks results with BM25 plus a learned reranker.","kind":"fact","about":["Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se02","input":{"text":"Search_Service caches query results in Redis for 10 minutes.","kind":"fact","about":["Search_Service","Redis"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se03","input":{"text":"After a Redis flush, warm the Search_Service cache with the top 1,000 queries before traffic peaks.","kind":"lesson","about":["Search_Service","Redis"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"se04","input":{"text":"The full reindex of Search_Service on 2026-02-09 took 7 hours and blocked writes to the catalogue.","kind":"event","about":["Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se05","input":{"text":"Search_Service reindex jobs must run on weekends.","kind":"fact","about":["Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se06","input":{"text":"Grace_Liu owns the relevance evaluation dataset of Search_Service.","kind":"fact","about":["Grace_Liu","Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se07","input":{"text":"Grace_Liu prefers offline relevance metrics such as NDCG before any A/B test.","kind":"preference","about":["Grace_Liu"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se08","input":{"text":"Queries with accents, such as São Paulo or Málaga, return fewer results than their unaccented form.","kind":"observation","about":["Search_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"se09","input":{"text":"Search_Service depends on the Catalogue_Service event stream for updates.","kind":"fact","triple":{"subject":"Search_Service","predicate":"DEPENDS_ON","object":"Catalogue_Service"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"se10","input":{"text":"Normalize accents in both the index and the query, otherwise Portuguese and Spanish searches miss results.","kind":"lesson","about":["Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no01","input":{"text":"ADR-019 chose Kafka as the event bus between services.","kind":"fact","about":["ADR-019","Kafka"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no02","input":{"text":"Notification_Service consumes invoice events from Kafka and sends emails and push notifications.","kind":"fact","about":["Notification_Service","Kafka"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no03","input":{"text":"Make every Kafka consumer idempotent; redeliveries after rebalances sent duplicate invoice emails.","kind":"lesson","about":["Kafka","Notification_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"no04","input":{"text":"Notification_Service consumer lag reached 2 hours on 2026-02-24 after a partition rebalance.","kind":"event","about":["Notification_Service","Kafka"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no05","input":{"text":"Failed notifications go to a dead-letter topic and are retried three times with exponential backoff.","kind":"fact","about":["Notification_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no06","input":{"text":"Push notifications for Mobile_App go through Firebase Cloud Messaging.","kind":"fact","about":["Mobile_App","Notification_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no07","input":{"text":"Dana_Okafor wants customers to get at most one billing email per day.","kind":"preference","about":["Dana_Okafor"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"no08","input":{"text":"Kafka topics for invoices have 12 partitions, so a consumer group scales to at most 12 instances.","kind":"observation","about":["Kafka"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe01","input":{"text":"Ana_Ruiz leads Team_Payments.","kind":"fact","triple":{"subject":"Ana_Ruiz","predicate":"LEADS","object":"Team_Payments"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe02","input":{"text":"Bruno_Costa is a backend engineer on Team_Payments.","kind":"fact","triple":{"subject":"Bruno_Costa","predicate":"MEMBER_OF","object":"Team_Payments"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe03","input":{"text":"Chen_Wei is the SRE for Team_Payments and Team_Search.","kind":"fact","about":["Chen_Wei","Team_Payments","Team_Search"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe04","input":{"text":"Dana_Okafor is the product manager for billing.","kind":"fact","triple":{"subject":"Dana_Okafor","predicate":"HAS_ROLE","object":"Product_Manager"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe05","input":{"text":"Elif_Kaya is the frontend engineer for atlas-web.","kind":"fact","triple":{"subject":"Elif_Kaya","predicate":"WORKS_ON","object":"atlas-web"}}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe06","input":{"text":"Farid_Haddad is the security engineer and reviews every change to Auth_Service.","kind":"fact","triple":{"subject":"Farid_Haddad","predicate":"REVIEWS","object":"Auth_Service"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe07","input":{"text":"Grace_Liu is the data engineer for reporting and search relevance.","kind":"fact","about":["Grace_Liu"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe08","input":{"text":"Hugo_Martins runs QA for billing and owns the invoice regression suite.","kind":"fact","about":["Hugo_Martins"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe09","input":{"text":"Isabel_Moreno is the product designer for atlas-web and Mobile_App.","kind":"fact","about":["Isabel_Moreno","atlas-web","Mobile_App"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe10","input":{"text":"Jonas_Berg is the platform engineer for CI and infrastructure.","kind":"fact","about":["Jonas_Berg"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe11","input":{"text":"Ana_Ruiz prefers pull requests under 300 lines.","kind":"preference","about":["Ana_Ruiz"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe12","input":{"text":"Bruno_Costa is happy with review comments in Portuguese or English.","kind":"preference","about":["Bruno_Costa"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe13","input":{"text":"Chen_Wei wants incident updates in the incident channel, never in direct messages.","kind":"preference","about":["Chen_Wei"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe14","input":{"text":"Farid_Haddad asks for a threat model before a new public endpoint is built.","kind":"preference","about":["Farid_Haddad"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe15","input":{"text":"I report to Ana_Ruiz.","kind":"fact","triple":{"subject":"self","predicate":"REPORTS_TO","object":"Ana_Ruiz"}}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe16","input":{"text":"Ana_Ruiz is on vacation from 2026-03-16 to 2026-03-27; Bruno_Costa covers her code-owner reviews.","kind":"fact","about":["Ana_Ruiz","Bruno_Costa"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe17","input":{"text":"Hugo_Martins prefers bug reports with exact steps, the build number and a screenshot.","kind":"preference","about":["Hugo_Martins"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe18","input":{"text":"Dana_Okafor said the March priority is the BRL invoicing launch.","kind":"fact","about":["Dana_Okafor","BRL_Launch"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe19","input":{"text":"Farid_Haddad said Auth_Service must support WebAuthn before the mobile release.","kind":"fact","about":["Farid_Haddad","Auth_Service","WebAuthn"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe20","input":{"text":"Chen_Wei said the Redis cluster behind Search_Service needs a second replica before the March traffic peak.","kind":"fact","about":["Chen_Wei","Redis","Search_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe21","input":{"text":"Grace_Liu said the reporting queries on Prod_Postgres must move to the Data_Warehouse by April.","kind":"fact","about":["Grace_Liu","Prod_Postgres","Data_Warehouse"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe22","input":{"text":"Elif_Kaya said the invoice table should paginate on the server, not in the browser.","kind":"fact","about":["Elif_Kaya","atlas-web"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe23","input":{"text":"Jonas_Berg said the self-hosted runners will be replaced by larger machines in March.","kind":"fact","about":["Jonas_Berg","GitHub_Actions"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe24","input":{"text":"Bruno_Costa said Ledger_Service needs an index on (entity_id, number) before the BRL launch.","kind":"fact","about":["Bruno_Costa","Ledger_Service","BRL_Launch"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe25","input":{"text":"A Ana_Ruiz disse que o lançamento das faturas em BRL não pode atrasar por causa do Ledger_Service.","kind":"fact","about":["Ana_Ruiz","BRL_Launch","Ledger_Service"]},"note":"lang=pt"}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe26","input":{"text":"Isabel_Moreno dijo que la pantalla de facturas necesita un modo oscuro antes de abril.","kind":"fact","about":["Isabel_Moreno","atlas-web"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe27","input":{"text":"Dana_Okafor said customers complain that invoice PDFs are hard to read on phones.","kind":"fact","about":["Dana_Okafor","Invoice_PDF"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe28","input":{"text":"Ana_Ruiz said Billing_Service changes need a second reviewer from Team_Payments.","kind":"fact","about":["Ana_Ruiz","Billing_Service","Code_Review"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe29","input":{"text":"Hugo_Martins said the invoice regression suite takes 40 minutes and blocks the release pipeline.","kind":"fact","about":["Hugo_Martins","Deploy_Process"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pe30","input":{"text":"Farid_Haddad said every new service must use the shared Auth_Service, with no custom login.","kind":"fact","about":["Farid_Haddad","Auth_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag01","input":{"text":"Rex_Reviewer is the code review agent; it comments on style, tests and risky changes.","kind":"fact","about":["Rex_Reviewer"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag02","input":{"text":"Rex_Reviewer flags missing tests on any change to Billing_Service; add a property test before asking it for a review.","kind":"lesson","about":["Rex_Reviewer","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag03","input":{"text":"Doc_Bot updates the Engineering_Handbook from merged ADRs every night.","kind":"fact","about":["Doc_Bot","Engineering_Handbook"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag04","input":{"text":"Test_Pilot runs the flaky test detector and quarantines tests that fail more than 3 times in 20 runs.","kind":"fact","about":["Test_Pilot"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag05","input":{"text":"Test_Pilot quarantined billing::rounding::half_even on 2026-02-12 after 5 failures on the macOS runners.","kind":"event","about":["Test_Pilot","Billing_Service","macOS"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag06","input":{"text":"Rex_Reviewer prefers one logical change per commit and rejects commits that mix a refactor with a feature.","kind":"preference","about":["Rex_Reviewer"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag07","input":{"text":"Ops_Sentinel can restart pods but cannot roll back deploys.","kind":"fact","about":["Ops_Sentinel"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag08","input":{"text":"I work with Rex_Reviewer on every pull request I open.","kind":"fact","triple":{"subject":"self","predicate":"COLLABORATES_WITH","object":"Rex_Reviewer"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag09","input":{"text":"Rex_Reviewer is often wrong about index usage in SQL queries; verify its comments with EXPLAIN.","kind":"observation","about":["Rex_Reviewer"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag10","input":{"text":"Doc_Bot said the pagination section of the API_Style_Guide is out of date.","kind":"fact","about":["Doc_Bot","API_Style_Guide"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag11","input":{"text":"Ask Test_Pilot to unquarantine a test only after 20 consecutive green runs.","kind":"lesson","about":["Test_Pilot"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ag12","input":{"text":"Ops_Sentinel posts a daily summary of alerts in the operations channel at 08:00 UTC.","kind":"fact","about":["Ops_Sentinel"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc01","input":{"text":"The Engineering_Handbook describes the deploy process, the review policy and on-call.","kind":"fact","triple":{"subject":"Engineering_Handbook","predicate":"DESCRIBES","object":"Deploy_Process"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc02","input":{"text":"The API_Style_Guide requires cursor pagination and snake_case JSON fields.","kind":"fact","about":["API_Style_Guide"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc03","input":{"text":"The API_Style_Guide says error responses carry a stable code, a message and a request id.","kind":"fact","about":["API_Style_Guide"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc04","input":{"text":"The Onboarding_Guide lists the accounts a new engineer needs: GitHub, Vault, Grafana and Sentry.","kind":"fact","about":["Onboarding_Guide"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc05","input":{"text":"The Security_Policy requires two-factor authentication for all production access.","kind":"fact","about":["Security_Policy"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc06","input":{"text":"The Security_Policy grants production access for at most 8 hours at a time.","kind":"fact","about":["Security_Policy"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc07","input":{"text":"ADR-012 is the decision record for choosing Postgres, and ADR-019 the one for choosing Kafka.","kind":"fact","about":["ADR-012","ADR-019"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc08","input":{"text":"The Release_Checklist is in the Engineering_Handbook under Releases.","kind":"fact","about":["Release_Checklist","Engineering_Handbook"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc09","input":{"text":"Read the API_Style_Guide before designing a new endpoint; reviewers reject offset pagination.","kind":"lesson","about":["API_Style_Guide"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"dc10","input":{"text":"The Incident_2026_02_Billing postmortem assigned the tax cache fix to Bruno_Costa.","kind":"fact","about":["Incident_2026_02_Billing","Bruno_Costa"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo01","input":{"text":"Mobile_App is built with React Native and shares its API with atlas-web.","kind":"fact","about":["Mobile_App","atlas-web"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo02","input":{"text":"Mobile_App release 4.2 was rejected by the App Store on 2026-02-26 for a missing privacy label.","kind":"event","about":["Mobile_App"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo03","input":{"text":"Update the App Store privacy labels whenever Mobile_App adds a new SDK.","kind":"lesson","about":["Mobile_App"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo04","input":{"text":"Mobile_App shows invoices as PDFs downloaded from Billing_Service.","kind":"fact","about":["Mobile_App","Billing_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo05","input":{"text":"Isabel_Moreno prefers native date pickers in Mobile_App.","kind":"preference","about":["Isabel_Moreno","Mobile_App"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo06","input":{"text":"Mobile_App supports Portuguese, Spanish and English.","kind":"fact","about":["Mobile_App"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mo07","input":{"text":"Mobile_App crash reports spike on Android 12 devices with little memory.","kind":"observation","about":["Mobile_App"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc01","input":{"text":"Dependabot alerts for critical CVEs must be fixed within 7 days.","kind":"fact","about":["Security_Policy"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc02","input":{"text":"Run cargo audit in CI; it caught the vulnerable time crate before a release.","kind":"lesson","about":["Cargo_Audit"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc03","input":{"text":"A leaked test API key was found in a public gist on 2026-02-02 and rotated within an hour.","kind":"event","about":["Security_Incident"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc04","input":{"text":"API_Gateway enforces mTLS between internal services.","kind":"fact","about":["API_Gateway"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc05","input":{"text":"Farid_Haddad prefers deny-by-default network policies.","kind":"preference","about":["Farid_Haddad"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc06","input":{"text":"An external firm runs penetration tests every six months; the next one is in May.","kind":"fact","about":["Security_Policy"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc07","input":{"text":"Never paste production customer data into tickets; use the anonymized copy in staging.","kind":"lesson","about":["Security_Policy"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"sc08","input":{"text":"Customer PII in Prod_Postgres is encrypted at the column level with keys from Vault.","kind":"fact","about":["Prod_Postgres","Vault"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"gw01","input":{"text":"API_Gateway routes /api/* to atlas-api and /search/* to Search_Service.","kind":"fact","about":["API_Gateway","atlas-api","Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"gw02","input":{"text":"API_Gateway enforces a limit of 100 requests per second per API key.","kind":"fact","about":["API_Gateway"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"gw03","input":{"text":"When API_Gateway returns 502, check the upstream health checks before the gateway config.","kind":"lesson","about":["API_Gateway"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"gw04","input":{"text":"An API_Gateway config change on 2026-02-19 dropped the CORS headers for atlas-web for 25 minutes.","kind":"event","about":["API_Gateway","atlas-web"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"gw05","input":{"text":"API_Gateway is built on Envoy.","kind":"fact","triple":{"subject":"API_Gateway","predicate":"DEPENDS_ON","object":"Envoy"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"gw06","input":{"text":"Jonas_Berg wants gateway config changes reviewed by two people.","kind":"preference","about":["Jonas_Berg","API_Gateway"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rp01","input":{"text":"Report_Service generates the monthly revenue reports for finance.","kind":"fact","about":["Report_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rp02","input":{"text":"Report_Service reads from the Data_Warehouse, not from Prod_Postgres.","kind":"fact","about":["Report_Service","Data_Warehouse"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"rp03","input":{"text":"Report_Service missed the February close report deadline because the warehouse refresh failed.","kind":"event","about":["Report_Service","Data_Warehouse"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rp04","input":{"text":"Check the warehouse refresh job before regenerating a Report_Service report.","kind":"lesson","about":["Report_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rp05","input":{"text":"Finance prefers reports as CSV files rather than PDFs.","kind":"preference","about":["Finance"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap01","input":{"text":"atlas-api is the main backend, written in Rust with Axum and SQLx.","kind":"fact","about":["SQLx"],"triple":{"subject":"atlas-api","predicate":"DEPENDS_ON","object":"Axum"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap02","input":{"text":"atlas-api serves OpenAPI docs at /docs, generated from the handlers.","kind":"fact","about":["atlas-api"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap03","input":{"text":"Add a contract test for every new atlas-api endpoint; clients broke twice from silent changes.","kind":"lesson","about":["atlas-api"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap04","input":{"text":"atlas-api memory usage grew to 3 GB on 2026-02-21 because of an unbounded cache.","kind":"event","about":["atlas-api"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap05","input":{"text":"Bound every in-process cache with a size limit and an eviction policy.","kind":"lesson"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap06","input":{"text":"The atlas-api health check endpoint is /healthz and readiness is /readyz.","kind":"fact","about":["atlas-api"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap07","input":{"text":"Most atlas-api p99 latency spikes come from the invoice search endpoint.","kind":"observation","about":["atlas-api"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ap08","input":{"text":"atlas-api runs Tokio with 8 worker threads per pod.","kind":"fact","about":["atlas-api","Tokio"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rd01","input":{"text":"The Redis cluster runs version 7.2 with three primaries.","kind":"fact","about":["Redis"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rd02","input":{"text":"Do not run FLUSHALL on the shared Redis; it also empties the Search_Service cache.","kind":"lesson","about":["Redis","Search_Service"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rd03","input":{"text":"Someone ran FLUSHALL on the shared Redis on 2026-02-17 during a debugging session.","kind":"event","about":["Redis"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"rd04","input":{"text":"Session data is not kept in Redis; Auth_Service uses stateless tokens.","kind":"fact","about":["Redis","Auth_Service"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr01","input":{"text":"The code owners of billing-core are Ana_Ruiz and Bruno_Costa.","kind":"fact","about":["billing-core","Ana_Ruiz","Bruno_Costa"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr02","input":{"text":"Pull requests need green CI and one approval; billing-core needs two.","kind":"fact","about":["Code_Review","billing-core"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr03","input":{"text":"Rebase on main before asking for a review; reviewers skip pull requests with merge conflicts.","kind":"lesson","about":["Code_Review"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr04","input":{"text":"Sprints last two weeks and start on Wednesdays.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr05","input":{"text":"Ana_Ruiz prefers a design doc for changes that touch more than two services.","kind":"preference","about":["Ana_Ruiz"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr06","input":{"text":"The definition of done includes updated docs and a changelog entry.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr07","input":{"text":"Write the migration note in the pull request description; the release manager copies it into the changelog.","kind":"lesson","about":["Release_Checklist"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"pr08","input":{"text":"Architecture decisions are recorded as ADRs in the docs/adr directory of atlas-api.","kind":"fact","about":["atlas-api"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"da01","input":{"text":"Grace_Liu built the invoice analytics pipeline in the Data_Warehouse with dbt.","kind":"fact","about":["Grace_Liu","Data_Warehouse"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"da02","input":{"text":"dbt models that read invoices must filter out test customers with is_test = true.","kind":"lesson","about":["Data_Warehouse"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"da03","input":{"text":"The Data_Warehouse refresh failed on 2026-02-28 because a Prod_Postgres replica was being upgraded.","kind":"event","about":["Data_Warehouse","Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"da04","input":{"text":"Personal data in the Data_Warehouse is pseudonymized.","kind":"fact","about":["Data_Warehouse"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"da05","input":{"text":"Ad hoc Data_Warehouse query costs spike on Mondays, when finance runs its reports.","kind":"observation","about":["Data_Warehouse"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml01","input":{"text":"Quando o pipeline de deploy falhar no estágio canário, verificar primeiro o painel de erros no Grafana.","kind":"lesson","about":["Deploy_Process","Grafana"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml02","input":{"text":"O Hugo_Martins mantém a suíte de testes de regressão de faturas no repositório billing-core.","kind":"fact","about":["Hugo_Martins","billing-core"]},"note":"lang=pt"}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml03","input":{"text":"El Mobile_App debe mostrar las facturas en pesos mexicanos a partir de junio.","kind":"fact","about":["Mobile_App","Billing_Service"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml04","input":{"text":"Para depurar la sincronización de facturas en el Mobile_App, activar el registro detallado desde el menú oculto.","kind":"lesson","about":["Mobile_App"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml05","input":{"text":"A escala de plantão é organizada pelo Chen_Wei e a passagem acontece toda terça-feira.","kind":"fact","about":["On_Call","Chen_Wei"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml06","input":{"text":"Segundo o Bruno_Costa, o Ledger_Service precisa de um índice em (entity_id, number) antes do lançamento em BRL.","kind":"fact","about":["Bruno_Costa","Ledger_Service","BRL_Launch"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml07","input":{"text":"Os testes de faturamento falham no macOS por causa do modo de arredondamento; usar RUST_TEST_THREADS=1.","kind":"lesson","about":["Billing_Service","macOS"]},"note":"lang=pt"}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml08","input":{"text":"Isabel_Moreno prefiere selectores de fecha nativos en la aplicación móvil.","kind":"preference","about":["Isabel_Moreno"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml09","input":{"text":"La guía de estilo de la API exige paginación por cursor.","kind":"fact","about":["API_Style_Guide"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml10","input":{"text":"O Farid_Haddad exige um modelo de ameaças antes de qualquer novo endpoint público.","kind":"fact","about":["Farid_Haddad"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml11","input":{"text":"Em 2026-02-24 o atraso dos consumidores do Notification_Service chegou a duas horas.","kind":"event","about":["Notification_Service"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml12","input":{"text":"Antes de una migración en producción, tomar una instantánea de la réplica.","kind":"lesson","about":["Prod_Postgres"]},"note":"lang=es"}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml13","input":{"text":"O Chen_Wei pediu uma segunda réplica no Redis antes do pico de tráfego de março.","kind":"fact","about":["Chen_Wei","Redis"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml14","input":{"text":"Dana_Okafor quiere que los clientes reciban como máximo un correo de facturación al día.","kind":"fact","about":["Dana_Okafor"]},"note":"lang=es"}
+{"t":"remember","agent":"agt_s3_atlas","label":"ml15","input":{"text":"A janela de deploy do Billing_Service termina às 14:00 de sexta-feira, horário de Lisboa.","kind":"fact","about":["Billing_Service","Deploy_Process"]},"note":"lang=pt"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi01","input":{"text":"The Lisbon office closes at 19:00 on Fridays.","kind":"fact","about":["Lisbon_Office"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi02","input":{"text":"Team retrospectives are every other Thursday at 15:00.","kind":"fact"}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi03","input":{"text":"The coffee machine on floor 2 is broken; use the one on floor 3.","kind":"fact","about":["Lisbon_Office"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi04","input":{"text":"I prefer to write the failing test before the fix when I reproduce a bug.","kind":"preference","about":["self"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi05","input":{"text":"Run cargo clippy with --all-targets before pushing; CI fails on warnings in tests.","kind":"lesson"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi06","input":{"text":"The monorepo uses rustfmt with max_width 110.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi07","input":{"text":"Weekly planning is on Monday at 11:00 with Dana_Okafor.","kind":"fact","about":["Dana_Okafor"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi08","input":{"text":"Use git worktrees for parallel branches instead of stashing.","kind":"lesson"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi09","input":{"text":"The staging environment is reset every Sunday night.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi10","input":{"text":"The company holiday calendar follows the Portuguese national holidays.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi11","input":{"text":"Friday builds take longer because the cache is cold after the Thursday dependency update.","kind":"observation"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi12","input":{"text":"Renovate opens dependency update pull requests every Thursday.","kind":"fact"}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi13","input":{"text":"The design review meeting is on Wednesdays at 14:00 with Isabel_Moreno.","kind":"fact","about":["Isabel_Moreno"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi14","input":{"text":"When a Rust build fails with a linker error on macOS, reinstall the Xcode command line tools.","kind":"lesson","about":["macOS"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi15","input":{"text":"The internal package registry mirrors crates.io and npm.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi16","input":{"text":"Hackathon week is planned for the last week of April.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi17","input":{"text":"I prefer small commits with descriptive messages.","kind":"preference","about":["self"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi18","input":{"text":"Customer support uses Zendesk; engineering gets tickets through the support-escalations channel.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi19","input":{"text":"The legal team must approve any change to the invoice PDF layout.","kind":"fact","about":["Invoice_PDF"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi20","input":{"text":"The VPN disconnects every 12 hours; reconnect before long-running database sessions.","kind":"observation"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi21","input":{"text":"Laptops are replaced every three years through the IT portal.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi22","input":{"text":"Pin the Node version with .nvmrc in atlas-web; mismatched versions broke the lockfile.","kind":"lesson","about":["atlas-web"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi23","input":{"text":"The architecture review board meets on the first Thursday of each month.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi24","input":{"text":"The analytics events schema is versioned in the events-schema repository.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi25","input":{"text":"Mobile_App beta builds are distributed through TestFlight and Firebase App Distribution.","kind":"fact","about":["Mobile_App"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi26","input":{"text":"Use structured logging with a request id; grep-friendly logs saved hours during the February incident.","kind":"lesson"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi27","input":{"text":"Load tests use k6 scripts stored in infra-live/loadtests.","kind":"fact","about":["infra-live"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi28","input":{"text":"The default branch is main and force pushes to it are disabled.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi29","input":{"text":"Pull requests opened after 16:00 usually wait until the next morning for a review.","kind":"observation"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi30","input":{"text":"The Data_Warehouse runs on BigQuery.","kind":"fact","about":["Data_Warehouse"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi31","input":{"text":"Feature work is tracked in Linear, and incidents in the incident tracker.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi32","input":{"text":"Dana_Okafor prefers written proposals over meetings for product decisions.","kind":"preference","about":["Dana_Okafor"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi33","input":{"text":"Team_Search owns Search_Service and Catalogue_Service.","kind":"fact","about":["Catalogue_Service"],"triple":{"subject":"Team_Search","predicate":"OWNS","object":"Search_Service"}}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi34","input":{"text":"The quarterly business review is in the first week of April.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi35","input":{"text":"When docker compose fails with port in use, stop the Postgres container left over from the previous project.","kind":"lesson"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi36","input":{"text":"The reporting dashboards of Grace_Liu are in Metabase.","kind":"fact","about":["Grace_Liu"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi37","input":{"text":"The support rotation for engineering questions changes every two weeks.","kind":"fact"}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi38","input":{"text":"Catalogue_Service publishes product changes to Kafka.","kind":"fact","about":["Catalogue_Service","Kafka"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi39","input":{"text":"The staging database is restored from an anonymized Prod_Postgres snapshot every week.","kind":"fact","about":["Prod_Postgres"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi40","input":{"text":"The office Wi-Fi is slow for large Docker image pulls; use the wired network.","kind":"observation","about":["Lisbon_Office"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi41","input":{"text":"Interview loops for backend engineers include a pairing session on a Rust exercise.","kind":"fact"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi42","input":{"text":"When tests pass locally but fail in CI, compare the TZ and LANG environment variables first.","kind":"lesson"}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi43","input":{"text":"The shared on-call laptop is kept in the SRE cabinet in the Lisbon office.","kind":"fact","about":["On_Call","Lisbon_Office"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi44","input":{"text":"Bruno_Costa works from São Paulo, three hours behind Lisbon.","kind":"fact","about":["Bruno_Costa"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi45","input":{"text":"Isabel_Moreno works from Málaga.","kind":"fact","about":["Isabel_Moreno"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi46","input":{"text":"Hugo_Martins works from Porto.","kind":"fact","about":["Hugo_Martins"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi47","input":{"text":"I prefer to ask Grace_Liu before writing new warehouse queries.","kind":"preference","about":["self","Grace_Liu"]}}
+{"t":"advance","by":"5m"}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi48","input":{"text":"The yearly security training is due by the end of March.","kind":"fact","about":["Security_Policy"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi49","input":{"text":"Rust compile times on the M1 laptops are 40% faster than on the CI runners.","kind":"observation","about":["GitHub_Actions"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi50","input":{"text":"The Engineering_Handbook is hosted on the docs site and rebuilt on every merge.","kind":"fact","about":["Engineering_Handbook"]}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi51","input":{"text":"Prefer feature flags over long-lived branches for work that spans several sprints.","kind":"lesson"}}
+{"t":"remember","agent":"agt_s3_atlas","label":"mi52","input":{"text":"Elif_Kaya runs the frontend guild every second Tuesday.","kind":"fact","about":["Elif_Kaya"]}}
+{"t":"advance","by":"5m"}
+{"t":"settle","agent":"agt_s3_atlas"}
+{"t":"clock","at":"2026-03-09T09:00:00.000Z"}
+{"t":"recall","id":"lx01","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"RUST_TEST_THREADS macOS billing tests","k":20,"max_tokens":4000},"expect":{"active":{"bi02":1,"ml07":1,"ag05":3}}}
+{"t":"recall","id":"lx02","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"terraform state lock DynamoDB","k":20,"max_tokens":4000},"expect":{"active":{"in02":1}}}
+{"t":"recall","id":"lx03","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"SQLX_OFFLINE cargo sqlx prepare","k":20,"max_tokens":4000},"expect":{"active":{"db07":3,"db08":1}}}
+{"t":"recall","id":"lx04","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"FLUSHALL on the shared Redis","k":20,"max_tokens":4000},"expect":{"active":{"rd02":1,"rd03":3,"se03":1,"ob08":3}}}
+{"t":"recall","id":"lx05","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"Argon2id password hashes","k":20,"max_tokens":4000},"expect":{"active":{"au09":3}}}
+{"t":"recall","id":"lx06","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"dead-letter topic retries","k":20,"max_tokens":4000},"expect":{"active":{"no05":3}}}
+{"t":"recall","id":"lx07","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"WCAG 2.1 AA visible label","k":20,"max_tokens":4000},"expect":{"active":{"fe06":3}}}
+{"t":"recall","id":"lx08","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"PKCE OAuth login flow","k":20,"max_tokens":4000},"expect":{"active":{"au12":3}}}
+{"t":"recall","id":"lx09","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"k6 load test scripts","k":20,"max_tokens":4000},"expect":{"active":{"mi27":3}}}
+{"t":"recall","id":"lx10","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"invoices table migration lock timeout","k":20,"max_tokens":4000},"expect":{"active":{"db06":3}}}
+{"t":"recall","id":"lx11","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"Dependabot critical CVEs","k":20,"max_tokens":4000},"expect":{"active":{"sc01":3}}}
+{"t":"recall","id":"lx12","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"Envoy gateway","k":20,"max_tokens":4000},"expect":{"active":{"gw05":3}}}
+{"t":"recall","id":"lx13","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"cargo audit vulnerable crate","k":20,"max_tokens":4000},"expect":{"active":{"sc02":1}}}
+{"t":"recall","id":"lx14","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"TestFlight beta builds","k":20,"max_tokens":4000},"expect":{"active":{"mi25":3}}}
+{"t":"recall","id":"lx15","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"Which PostgreSQL version does Prod_Postgres run?","k":20,"max_tokens":4000},"expect":{"active":{"db02":3},"superseded":["db01"]}}
+{"t":"recall","id":"lx16","agent":"agt_s3_atlas","subset":"lexical","input":{"query":"Which release of Billing_Service runs in production?","k":20,"max_tokens":4000},"expect":{"active":{"bi13":3},"superseded":["bi12"]}}
+{"t":"recall","id":"pp01","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"why do money calculation checks break on Apple laptops but pass on the build servers?","k":20,"max_tokens":4000},"expect":{"active":{"bi02":1,"ml07":1,"ag05":3}}}
+{"t":"recall","id":"pp02","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"how long can someone stay signed in before needing a new credential?","k":20,"max_tokens":4000},"expect":{"active":{"au03":3,"au07":2}}}
+{"t":"recall","id":"pp03","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"what went wrong with the tax amounts on customer bills last month?","k":20,"max_tokens":4000},"expect":{"active":{"bi05":3,"bi06":1,"bi07":3,"dc10":3,"bi20":3,"bi21":1}}}
+{"t":"recall","id":"pp04","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"who gets woken up when the website throws lots of errors at night?","k":20,"max_tokens":4000},"expect":{"active":{"ob03":3,"ob02":3,"ob12":3,"ml05":3},"superseded":["ob01"]}}
+{"t":"recall","id":"pp05","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"how do I safely change the structure of a huge table in production?","k":20,"max_tokens":4000},"expect":{"active":{"db04":1,"db05":1,"db14":1,"ml12":1,"db06":3}}}
+{"t":"recall","id":"pp06","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"looking up city names with special letters finds almost nothing","k":20,"max_tokens":4000},"expect":{"active":{"se08":3,"se10":1}}}
+{"t":"recall","id":"pp07","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"what should I prepare before the review bot looks at a payments change?","k":20,"max_tokens":4000},"expect":{"active":{"ag02":1,"bi08":2,"pe28":3,"pr02":3}}}
+{"t":"recall","id":"pp08","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"make the slow continuous integration builds quicker","k":20,"max_tokens":4000},"expect":{"active":{"in04":1,"pe23":3}}}
+{"t":"recall","id":"pp09","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"customers received the same email twice, why?","k":20,"max_tokens":4000},"expect":{"active":{"no03":1,"no04":3,"ml11":3}}}
+{"t":"recall","id":"pp10","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"how do we make sure bill numbering never skips a value?","k":20,"max_tokens":4000},"expect":{"active":{"bi04":3,"le01":3,"le03":3,"le04":1}}}
+{"t":"recall","id":"pp11","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"why did Apple refuse our phone app update?","k":20,"max_tokens":4000},"expect":{"active":{"mo02":3,"mo03":1}}}
+{"t":"recall","id":"pp12","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"which UI framework powers the browser front end?","k":20,"max_tokens":4000},"expect":{"active":{"fe01":3}}}
+{"t":"recall","id":"pp13","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"the finance numbers for the month end were late, what happened?","k":20,"max_tokens":4000},"expect":{"active":{"rp03":3,"da03":3,"rp04":1}}}
+{"t":"recall","id":"pp14","agent":"agt_s3_atlas","subset":"paraphrase","input":{"query":"a proxy tweak broke cross-origin requests from the browser","k":20,"max_tokens":4000},"expect":{"active":{"gw04":3}}}
+{"t":"recall","id":"en01","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Ledger_Service","k":20,"max_tokens":4000},"expect":{"active":{"le01":3,"le02":3,"le03":3,"le04":1,"le05":3,"le06":3,"bi04":3,"bi10":3,"pe24":3,"pe25":3,"ml06":3}}}
+{"t":"recall","id":"en02","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Rex_Reviewer","k":20,"max_tokens":4000},"expect":{"active":{"ag01":3,"ag02":1,"ag06":2,"ag08":3,"ag09":3}}}
+{"t":"recall","id":"en03","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Test_Pilot","k":20,"max_tokens":4000},"expect":{"active":{"ag04":3,"ag05":3,"ag11":1}}}
+{"t":"recall","id":"en04","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Grace_Liu","k":20,"max_tokens":4000},"expect":{"active":{"db10":2,"pe07":3,"pe21":3,"se06":3,"se07":2,"da01":3,"mi36":3,"mi47":2}}}
+{"t":"recall","id":"en05","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Notification_Service","k":20,"max_tokens":4000},"expect":{"active":{"no02":3,"no03":1,"no04":3,"no05":3,"no06":3,"ml11":3}}}
+{"t":"recall","id":"en06","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Payment_Provider","k":20,"max_tokens":4000},"expect":{"active":{"bi24":3,"bi25":3,"bi26":1}}}
+{"t":"recall","id":"en07","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Flag_Service","k":20,"max_tokens":4000},"expect":{"active":{"de14":3}}}
+{"t":"recall","id":"en08","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Ops_Sentinel","k":20,"max_tokens":4000},"expect":{"active":{"ob03":3,"ob04":1,"ob08":3,"ob10":1,"ag07":3,"ag12":3}}}
+{"t":"recall","id":"en09","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Report_Service","k":20,"max_tokens":4000},"expect":{"active":{"rp01":3,"rp02":3,"rp03":3,"rp04":1,"le05":3}}}
+{"t":"recall","id":"en10","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Data_Warehouse","k":20,"max_tokens":4000},"expect":{"active":{"db11":3,"rp02":3,"rp03":3,"da01":3,"da02":1,"da03":3,"da04":3,"da05":3,"mi30":3,"pe21":3}}}
+{"t":"recall","id":"en11","agent":"agt_s3_atlas","subset":"entity","input":{"query":"Mobile_App","k":20,"max_tokens":4000},"expect":{"active":{"mo01":3,"mo02":3,"mo03":1,"mo04":3,"mo05":2,"mo06":3,"mo07":3,"au10":3,"au12":3,"no06":3,"ml03":3,"ml04":1,"ml08":2,"mi25":3,"pe09":3}}}
+{"t":"recall","id":"en12","agent":"agt_s3_atlas","subset":"entity","input":{"query":"What do I know about Auth_Service?","k":20,"max_tokens":4000},"expect":{"active":{"au02":3,"au03":3,"au04":3,"au05":1,"au06":3,"au08":3,"au09":3,"au11":1,"au12":3,"pe06":3,"pe19":3,"pe30":3,"rd04":3},"superseded":["au01"]}}
+{"t":"recall","id":"sd01","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Ana_Ruiz say about deploys on Fridays?","k":20,"max_tokens":4000},"expect":{"active":{"de04":3,"de03":3}}}
+{"t":"recall","id":"sd02","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Farid_Haddad say about Auth_Service?","k":20,"max_tokens":4000},"expect":{"active":{"pe19":3,"pe30":3}}}
+{"t":"recall","id":"sd03","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Chen_Wei say about Redis?","k":20,"max_tokens":4000},"expect":{"active":{"pe20":3,"ml13":3}}}
+{"t":"recall","id":"sd04","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Grace_Liu say about the reporting queries?","k":20,"max_tokens":4000},"expect":{"active":{"pe21":3}}}
+{"t":"recall","id":"sd05","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Bruno_Costa say about Ledger_Service?","k":20,"max_tokens":4000},"expect":{"active":{"pe24":3,"ml06":3}}}
+{"t":"recall","id":"sd06","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Dana_Okafor say about the invoice PDFs?","k":20,"max_tokens":4000},"expect":{"active":{"pe27":3}}}
+{"t":"recall","id":"sd07","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Hugo_Martins say about the regression suite?","k":20,"max_tokens":4000},"expect":{"active":{"pe29":3}}}
+{"t":"recall","id":"sd08","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Doc_Bot say about the API_Style_Guide?","k":20,"max_tokens":4000},"expect":{"active":{"ag10":3}}}
+{"t":"recall","id":"sd09","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Ana_Ruiz say about reviews of Billing_Service changes?","k":20,"max_tokens":4000},"expect":{"active":{"pe28":3,"bi08":2,"de15":3},"rules":["s3r_review_billing"]}}
+{"t":"recall","id":"sd10","agent":"agt_s3_atlas","subset":"said","input":{"query":"What did Isabel_Moreno say about the invoice screen?","k":20,"max_tokens":4000},"expect":{"active":{"pe26":3}}}
+{"t":"recall","id":"ml01","agent":"agt_s3_atlas","subset":"multilingual","lang":"pt","input":{"query":"Por que os testes de faturamento falham no macOS?","k":20,"max_tokens":4000},"expect":{"active":{"bi02":1,"ml07":1,"ag05":3}}}
+{"t":"recall","id":"ml02","agent":"agt_s3_atlas","subset":"multilingual","lang":"pt","input":{"query":"Quem organiza a escala de plantão e quando é a passagem?","k":20,"max_tokens":4000},"expect":{"active":{"ob02":3,"ml05":3},"superseded":["ob01"]}}
+{"t":"recall","id":"ml03","agent":"agt_s3_atlas","subset":"multilingual","lang":"es","input":{"query":"¿Qué dijo Isabel_Moreno sobre la pantalla de facturas?","k":20,"max_tokens":4000},"expect":{"active":{"pe26":3}}}
+{"t":"recall","id":"ml04","agent":"agt_s3_atlas","subset":"multilingual","lang":"es","input":{"query":"¿Cómo hago una migración grande en producción de forma segura?","k":20,"max_tokens":4000},"expect":{"active":{"db04":1,"db05":1,"db14":1,"ml12":1,"db06":3}}}
+{"t":"recall","id":"ml05","agent":"agt_s3_atlas","subset":"multilingual","lang":"pt","input":{"query":"O que o Bruno_Costa disse sobre o Ledger_Service?","k":20,"max_tokens":4000},"expect":{"active":{"pe24":3,"ml06":3}}}
+{"t":"recall","id":"ml06","agent":"agt_s3_atlas","subset":"multilingual","lang":"es","input":{"query":"¿Qué tipo de paginación exige la guía de estilo de la API?","k":20,"max_tokens":4000},"expect":{"active":{"dc02":3,"ml09":3,"dc09":1,"ag10":3}}}
+{"t":"recall","id":"ml07","agent":"agt_s3_atlas","subset":"multilingual","lang":"pt","input":{"query":"Qual algoritmo o Auth_Service usa para assinar os JWTs?","k":20,"max_tokens":4000},"expect":{"active":{"au02":3},"superseded":["au01"]}}
+{"t":"recall","id":"ml08","agent":"agt_s3_atlas","subset":"multilingual","input":{"query":"When are the monthly invoices generated?","k":20,"max_tokens":4000},"expect":{"active":{"bi17":3,"bi11":3}}}
+{"t":"recall","id":"ml09","agent":"agt_s3_atlas","subset":"multilingual","lang":"es","input":{"query":"¿Cuántos correos de facturación puede recibir un cliente al día?","k":20,"max_tokens":4000},"expect":{"active":{"no07":2,"ml14":3}}}
+{"t":"recall","id":"ml10","agent":"agt_s3_atlas","subset":"multilingual","lang":"pt","input":{"query":"Quais são as preferências do Farid_Haddad sobre segurança?","k":20,"max_tokens":4000},"expect":{"active":{"au07":2,"pe14":2,"sc05":2,"ml10":3}}}

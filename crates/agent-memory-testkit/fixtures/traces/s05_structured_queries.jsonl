@@ -1,0 +1,67 @@
+{"t":"meta","suite":"S5","name":"s05_structured_queries","phase":"P1a","modes":["settle"],"spec":["agent-memory-evaluation.md#4-deterministic-quality-suites","agent-memory-evaluation.md#41-suite-subsets-by-phase","agent-memory-recall.md#13-time-and-structured-queries","agent-memory-interfaces.md#811-get-and-list","agent-memory-architecture.md#21-status-stage-tier-and-time"],"description":"Structured queries, P1a subset: counts with predicate and subject filters (current and as_of), timelines (history of a cardinality-one fact, events of one subject), around a memory (after and before), valid_between windows, items by object, and group_by kind, predicate, subject, month and day. 21 memories over February and March 2026: 2 superseded at the link stage and 1 retracted, so 18 are current on 2026-04-01. Expectations are exact; where the spec does not fix a semantic (window bounds, group keys, what a timeline includes) the step is marked assumed.","gates":{"exact":true},"later":"P1b: by salience and emotion (min_salience, emotion, order salience). P2: by source and anchor (list --source)."}
+{"t":"clock","at":"2026-02-20T09:00:00.000Z"}
+{"t":"agent","create":"agt_s5_ops","display_name":"S5 operations agent"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_feb_deploy","input":{"text":"Deployed Billing_Service release 2.2 to production.","kind":"event","triple":{"subject":"Billing_Service","predicate":"DEPLOYED","object":"Release_2_2"}}}
+{"t":"clock","at":"2026-02-25T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"l_feb_flags","input":{"text":"Run database migrations behind a feature flag so they can be switched off.","kind":"lesson"}}
+{"t":"clock","at":"2026-03-01T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_legacy_active","input":{"text":"Legacy_Notifier is active.","kind":"fact","triple":{"subject":"Legacy_Notifier","predicate":"STATUS","object":"Active"}}}
+{"t":"clock","at":"2026-03-02T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_mig_fail_1","input":{"text":"Prod_Migration failed: lock timeout on the invoices table.","kind":"event","triple":{"subject":"Prod_Migration","predicate":"FAILED","object":"Run_0302"}}}
+{"t":"clock","at":"2026-03-03T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_auth_rs256","input":{"text":"Auth_Service signs JWTs with RS256.","kind":"fact","triple":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"RS256"}}}
+{"t":"clock","at":"2026-03-05T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_billing_v1_dep","input":{"text":"Billing_V1 is deprecated.","kind":"fact","triple":{"subject":"Billing_V1","predicate":"STATUS","object":"Deprecated"}}}
+{"t":"clock","at":"2026-03-06T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_old_search_dep","input":{"text":"Old_Search is deprecated.","kind":"fact","triple":{"subject":"Old_Search","predicate":"STATUS","object":"Deprecated"}}}
+{"t":"advance","by":"30m"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_search_v2_active","input":{"text":"Search_V2 is active.","kind":"fact","triple":{"subject":"Search_V2","predicate":"STATUS","object":"Active"}}}
+{"t":"clock","at":"2026-03-08T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_redis_load","input":{"text":"Load-tested the Redis cluster before the failover drill.","kind":"event","about":["Redis_Cluster"]}}
+{"t":"clock","at":"2026-03-09T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_mig_fail_2","input":{"text":"Prod_Migration failed again: disk full on the replica.","kind":"event","triple":{"subject":"Prod_Migration","predicate":"FAILED","object":"Run_0309"}}}
+{"t":"clock","at":"2026-03-10T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_redis_rollback","input":{"text":"Rolled back the Redis 7.2 upgrade after replication lag alarms.","kind":"event","triple":{"subject":"Redis_Cluster","predicate":"ROLLED_BACK","object":"Redis_7_2"}}}
+{"t":"clock","at":"2026-03-12T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_redis_test_1","input":{"text":"Tested Redis failover with the new sentinel configuration.","kind":"event","about":["Redis_Cluster"]}}
+{"t":"clock","at":"2026-03-14T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_redis_test_2","input":{"text":"Tested the cache warm-up after the Redis rollback.","kind":"event","about":["Redis_Cluster"]}}
+{"t":"clock","at":"2026-03-16T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_mig_fail_3","input":{"text":"Prod_Migration failed: the foreign key check took over 30 minutes.","kind":"event","triple":{"subject":"Prod_Migration","predicate":"FAILED","object":"Run_0316"}}}
+{"t":"clock","at":"2026-03-19T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_redis_test_late","input":{"text":"Tested Redis memory limits for the reporting cache.","kind":"event","about":["Redis_Cluster"]}}
+{"t":"clock","at":"2026-03-20T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_legacy_dep","input":{"text":"Legacy_Notifier is deprecated as of today.","kind":"fact","triple":{"subject":"Legacy_Notifier","predicate":"STATUS","object":"Deprecated"}},"settle":true,"note":"Supersedes s_legacy_active at the link stage (STATUS has cardinality one), at its own valid_from, 2026-03-20 09:00 (storage §3.3, FX-43)."}
+{"t":"clock","at":"2026-03-23T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_mig_ok","input":{"text":"Prod_Migration succeeded after the foreign key check was split.","kind":"event","triple":{"subject":"Prod_Migration","predicate":"SUCCEEDED","object":"Run_0323"}}}
+{"t":"clock","at":"2026-03-24T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"s_auth_eddsa","input":{"text":"Auth_Service now signs JWTs with EdDSA.","kind":"fact","triple":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"EdDSA"}},"settle":true}
+{"t":"clock","at":"2026-03-25T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"p_batches","input":{"text":"I prefer migration batches of at most 10,000 rows.","kind":"preference","about":["Prod_Postgres"]}}
+{"t":"clock","at":"2026-03-26T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"l_snapshot","input":{"text":"Take a replica snapshot before every production migration.","kind":"lesson","about":["Prod_Postgres"]}}
+{"t":"clock","at":"2026-03-27T09:00:00.000Z"}
+{"t":"remember","agent":"agt_s5_ops","label":"e_mig_fail_wrong","input":{"text":"Prod_Migration failed on the staging copy.","kind":"event","triple":{"subject":"Prod_Migration","predicate":"FAILED","object":"Run_0327"}}}
+{"t":"advance","by":"1h"}
+{"t":"forget","agent":"agt_s5_ops","input":{"refs":{"refs":[{"$ref":"e_mig_fail_wrong"}]},"reason":"that run was on staging, not production"},"expect":{"data":{"retracted":1}}}
+{"t":"clock","at":"2026-04-01T09:00:00.000Z"}
+{"t":"get","id":"g01_link_supersession","agent":"agt_s5_ops","input":{"refs":[{"$ref":"s_legacy_active"},{"$ref":"s_auth_rs256"}]},"expect":{"memories":{"s_legacy_active":{"status":"active","valid_to":"2026-03-20T09:00:00.000Z"},"s_auth_rs256":{"status":"active","valid_to":"2026-03-24T09:00:00.000Z"}}}}
+{"t":"list","id":"l01_count_failures","agent":"agt_s5_ops","input":{"subject":"Prod_Migration","predicate":"FAILED","mode":"count"},"expect":{"total":3},"note":"How many times did the migration fail? (recall §13). The retracted staging run does not count."}
+{"t":"list","id":"l02_count_failures_asof","agent":"agt_s5_ops","input":{"subject":"Prod_Migration","predicate":"FAILED","mode":"count","as_of":"2026-03-10T00:00:00.000Z"},"expect":{"total":2}}
+{"t":"list","id":"l03_count_current","agent":"agt_s5_ops","input":{"mode":"count"},"expect":{"total":18},"note":"21 written, 2 superseded, 1 retracted."}
+{"t":"list","id":"l04_count_asof","agent":"agt_s5_ops","input":{"mode":"count","as_of":"2026-03-15T00:00:00.000Z"},"expect":{"total":13},"note":"Valid at 2026-03-15 00:00: everything written up to 2026-03-14 09:00, including the two versions superseded later."}
+{"t":"list","id":"l05_group_kind","agent":"agt_s5_ops","input":{"mode":"count","group_by":"kind"},"expect":{"total":18,"groups":{"event":10,"fact":5,"lesson":2,"preference":1}},"finding":"FX-14","note":"Group keys for kind are the memory kind words (interfaces §8.11, FX-14)."}
+{"t":"list","id":"l06_group_predicate","agent":"agt_s5_ops","input":{"mode":"count","group_by":"predicate","kinds":["fact"]},"expect":{"total":5,"groups":{"STATUS":4,"USES_ALGORITHM":1}},"finding":"FX-14","note":"Group keys for predicate are the predicate names (interfaces §8.11, FX-14)."}
+{"t":"list","id":"l07_group_subject","agent":"agt_s5_ops","input":{"mode":"count","group_by":"subject","kinds":["fact"]},"expect":{"total":5,"groups":{"Billing_V1":1,"Old_Search":1,"Search_V2":1,"Legacy_Notifier":1,"Auth_Service":1}},"finding":"FX-14","note":"Group keys for subject are the subject node's canonical name (interfaces §8.11, FX-14)."}
+{"t":"list","id":"l08_group_month","agent":"agt_s5_ops","input":{"mode":"count","group_by":"month"},"expect":{"total":18,"groups":{"2026-02":2,"2026-03":16}},"finding":"FX-14","note":"Month of valid_from in UTC, as YYYY-MM (interfaces §8.11, FX-14)."}
+{"t":"list","id":"l09_group_day","agent":"agt_s5_ops","input":{"mode":"count","group_by":"day","kinds":["event"],"valid_between":{"from":"2026-03-12T00:00:00.000Z","to":"2026-03-17T00:00:00.000Z"}},"expect":{"total":3,"groups":{"2026-03-12":1,"2026-03-14":1,"2026-03-16":1}},"finding":"FX-13","note":"Day of valid_from in UTC, as YYYY-MM-DD; valid_between selects valid_from in [from, to) (interfaces §8.11, FX-13, FX-14)."}
+{"t":"list","id":"l10_deprecated","agent":"agt_s5_ops","input":{"predicate":"STATUS","object":"Deprecated"},"expect":{"total":3,"items":["s_billing_v1_dep","s_old_search_dep","s_legacy_dep"],"items_absent":["s_legacy_active","s_search_v2_active"]},"note":"Every deprecated service (recall §13)."}
+{"t":"list","id":"l11_deprecated_asof","agent":"agt_s5_ops","input":{"predicate":"STATUS","object":"Deprecated","as_of":"2026-03-10T00:00:00.000Z"},"expect":{"total":2,"items":["s_billing_v1_dep","s_old_search_dep"],"items_absent":["s_legacy_dep"]}}
+{"t":"list","id":"l12_history_timeline","agent":"agt_s5_ops","input":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","mode":"timeline"},"expect":{"order":["s_auth_rs256","s_auth_eddsa"]},"finding":"FX-14","note":"History of how we sign JWTs (recall §13): a timeline includes superseded versions, ordered by valid_from ascending (interfaces §8.11, FX-14)."}
+{"t":"list","id":"l13_subject_timeline","agent":"agt_s5_ops","input":{"subject":"Prod_Migration","mode":"timeline"},"expect":{"order":["e_mig_fail_1","e_mig_fail_2","e_mig_fail_3","e_mig_ok"],"items_absent":["e_mig_fail_wrong"]},"finding":"FX-14","note":"Timeline order is ascending by valid_from; the retracted run is never listed unless statuses asks for retired (interfaces §8.11, FX-14)."}
+{"t":"list","id":"l14_around_after","agent":"agt_s5_ops","input":{"around":{"ref":{"$ref":"e_redis_rollback"},"after":"7d"},"kinds":["event"],"mode":"timeline"},"expect":{"items":["e_redis_test_1","e_redis_test_2","e_mig_fail_3"],"items_absent":["e_redis_load","e_mig_fail_2","e_redis_test_late"]},"finding":"FX-12","note":"What did we do in the week after the Redis rollback? after: 7d selects valid_from in (anchor, anchor + 7d], the anchor itself excluded (interfaces §8.11, FX-12)."}
+{"t":"list","id":"l15_around_before","agent":"agt_s5_ops","input":{"around":{"ref":{"$ref":"e_redis_rollback"},"before":"3d"},"kinds":["event"],"mode":"timeline"},"expect":{"items":["e_redis_load","e_mig_fail_2"],"items_absent":["e_mig_fail_1","e_redis_test_1"]},"finding":"FX-12","note":"before: 3d selects valid_from in [anchor - 3d, anchor) (interfaces §8.11, FX-12)."}
+{"t":"list","id":"l16_valid_between","agent":"agt_s5_ops","input":{"kinds":["event"],"valid_between":{"from":"2026-03-12T00:00:00.000Z","to":"2026-03-17T00:00:00.000Z"}},"expect":{"total":3,"items":["e_redis_test_1","e_redis_test_2","e_mig_fail_3"],"items_absent":["e_redis_rollback","e_redis_test_late","e_feb_deploy"]},"finding":"FX-13","note":"valid_between selects valid_from in [from, to), not overlapping validity (interfaces §8.11, FX-13)."}
+{"t":"list","id":"l17_lessons","agent":"agt_s5_ops","input":{"kinds":["lesson"]},"expect":{"total":2,"items":["l_feb_flags","l_snapshot"]}}
+{"t":"list","id":"l18_by_object_active","agent":"agt_s5_ops","input":{"predicate":"STATUS","object":"Active"},"expect":{"total":1,"items":["s_search_v2_active"],"items_absent":["s_legacy_active"]},"note":"Legacy_Notifier's Active status was superseded on 2026-03-20."}
+{"t":"list","id":"l19_by_object_active_asof","agent":"agt_s5_ops","input":{"predicate":"STATUS","object":"Active","as_of":"2026-03-07T00:00:00.000Z"},"expect":{"total":2,"items":["s_legacy_active","s_search_v2_active"]}}

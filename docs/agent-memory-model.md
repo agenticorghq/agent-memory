@@ -1,6 +1,6 @@
 # agent-memory: memory model
 
-Status: design (revision of 2026-12-02, rounds 2 to 4, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the cognitive model: layers, memory records, appraisal and salience, consolidation,
 forgetting, identity and the human-to-agent translation. Mechanics live in the companion specs:
 the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-write-path), ranking in
@@ -160,6 +160,11 @@ kept verbatim (after redaction).
   without a separate detail becomes the detail, and the gist is its first sentences up to 300
   bytes, cut at a sentence boundary. This is deterministic and happens at intake, so the memory is
   retrievable at once. A `text` over 2,000 bytes together with a separate detail is refused.
+- **Only the gist is embedded.** A detail is found lexically while it is in the hot set (and with
+  `deep` once archived), never by vector. Long content that must be found by meaning (a long chat
+  turn, a long note) is written as several memories of at most 2,000 bytes, one per idea or
+  paragraph, with a shared tag; that is the supported way today, and embedding chunked details is a
+  later option ([architecture §13](agent-memory-architecture.md#13-deferred-and-out-of-scope)).
 - **Content is immutable.** Consolidation never rewrites a gist or a detail (no reconsolidation
   drift). Better summaries, extracted claims and lessons are new memories linked `DERIVED_FROM` the
   original. Corrections are supersessions or retractions.
@@ -358,7 +363,7 @@ linked → consolidated`:
 | --- | --- | --- |
 | encode | sanitize; spot entity mentions; embed the gist in the active space; novelty | yes |
 | appraise | compute S, v, s, labels from signals; behavioural tagging | yes |
-| link | resolve entities (exact, alias, identity, fuzzy); write claim edges for given triples and mention edges; link related memories (cosine ≥ 0.85, at most 8); merge duplicates into support counts; detect contradictions with current memories (same subject, single-valued predicate) → supersede when the writer's trust allows, else record `CONTRADICTS` and a surprise signal | yes |
+| link | resolve entities (exact, alias, identity, fuzzy); write claim edges for given triples and mention edges; link related memories (cosine ≥ 0.85, at most 8); merge duplicates into support counts ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency) defines a duplicate); detect contradictions with current memories (same subject, single-valued predicate) → supersede when the writer's trust allows, at the new memory's `valid_from` (the later `valid_from` wins), else record `CONTRADICTS` and a surprise signal | yes |
 | consolidate | set gist/detail retention, initial activation, tier; queue extraction for transcripts and long details when an extractor is configured | yes |
 
 **Sleep cycles (idle or scheduled).** Per agent store: when that agent's store has had no requests
@@ -431,6 +436,9 @@ watchpoint. Time until a memory used once becomes cold:
 | 1.0 | 0.20 | effectively never |
 
 Each use extends this; a memory used monthly stays warm.
+
+Tiers move only in the decay sweep, which arrives in P1b. In P1a, `consolidate` sets `hot` and
+every memory stays `hot`.
 
 ## 7. Retrieval
 

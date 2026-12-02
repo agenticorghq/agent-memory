@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -103,14 +103,14 @@ enum values, methods) are allowed. Before P0 starts, the IDL of §14 must compil
 
 | Field | Meaning |
 | --- | --- |
-| `idempotency_key` | ≤ 128 bytes; a repeat by the same caller within 24 h returns the stored response. On HTTP it may also come from the `Idempotency-Key` header |
+| `idempotency_key` | ≤ 128 bytes. The caller is the pair (credential, agent store): the device, admin key or issued token, not the short-lived access token, so a renewal keeps the caller. A repeat by the same caller within 24 h with the same input returns the stored response; the same key with a different input answers `conflict`; refused calls are not stored and may be retried with the key ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency)). On HTTP it may also come from the `Idempotency-Key` header |
 | `dry_run` | Validate and authorize, return what would change, write nothing |
 | `render` | `none` (typed data only), `text` (compact text in `data.text` and the frame's `rendered`), `json` (AMP-JSON in `rendered`). Absent: `none` for hosts and on the HTTP/JSON API, `text` for the light CLI. HTTP clients render typed data themselves and may ask for `text` (in `data.text`); `json` adds nothing over HTTP and is treated as `none` ([server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)) |
-| `agent` | The agent store this call is about: fixed by an agent credential (naming another agent answers `not_found`); any agent for an admin. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)) |
+| `agent` | The agent store this call is about: fixed by an agent credential (the server answers `not_found` when it names another agent, or an archived or unknown one); any agent for an admin. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)), and raises `forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an injected token |
 | `session` | `{id, parent?, label?, model?}`: instance or sub-agent, for working memory and provenance; `model` is honoured for calibration only on an admin connection |
 | `trajectory` | The current task or attempt |
 | `workspace` | Git root or host-declared repository; becomes a weak retrieval seed and the session's workspace |
-| `act_as` | Admin connections only: `agent` runs the call with the agent's semantics (`agent` trust, that store only), as a broker does; absent: `admin` |
+| `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
 | `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed |
@@ -136,6 +136,30 @@ line.
 `degraded` (capabilities missing for this answer), `warnings`, `deprecations`, `pending` (memories
 of this agent not yet consolidated), `elapsed_ms`.
 
+`degraded` and `warnings` use closed vocabularies within a protocol major (a new word is a minor
+version and is documented here first):
+
+| `degraded` | Meaning |
+| --- | --- |
+| `vector_downloading`, `vector_loading` | The embedding model is downloading, or verifying and loading; recall runs lexical + graph |
+| `vector_unavailable` | No vector capability: a build without it, a failed model, or no active embedding space |
+| `vector_index_loading` | This store's resident binary-code index is still building after open |
+| `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
+| `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
+
+| `warnings` | Meaning |
+| --- | --- |
+| `check_truncated` | A `check` walk hit its visit cap (§8.7) |
+| `rules_over_budget` | Delivered rules exceed `max_tokens`; they are all delivered |
+| `rule_contradiction` | Two delivered rules contradict each other |
+| `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
+| `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
+| `pipeline_backlog` | More than 10,000 pipeline jobs are pending for this agent |
+| `admin_unprotected` | Admin operations run without user presence (`status` only) |
+
+`meta.tokens` is the estimated size of the packed result rendered as text, also when `render` is
+`none` (budgets apply to typed results, §9).
+
 ### 3.3 AMP-JSON rules
 
 AMP-JSON is the proto3 JSON mapping with a fixed profile, generated and tested by golden files:
@@ -149,6 +173,11 @@ AMP-JSON is the proto3 JSON mapping with a fixed profile, generated and tested b
 5. Timestamps print as RFC 3339 UTC with milliseconds; inputs accept RFC 3339 or Unix milliseconds.
 6. Unknown fields on input are refused (`invalid_input` naming the field): strict input catches
    hallucinated flags.
+7. **A field that names another object holds that object's ref** (`m-` memory, `n-` node, `c-` core
+   memory, `e-` episode, `w-` watchpoint, `s-` source): `Memory.supersedes`, `Mention.node`,
+   `Edge.from` and `to`, `CoreMemory.memory` and `counterpart`, `Source.node`, `EpisodeMessage.author`.
+   `id` (UUIDv7) appears only as an object's own `id`, in `LineageEntry.memory` (next to its `ref`,
+   for audits) and in export streams. Inputs accept a ref or an id wherever they take one.
 
 ## 4. Roles, agents and trust
 
@@ -189,7 +218,7 @@ whatever the connection.
 | `invalid_input` | no | 200; 400 when the body is not JSON or not an `XRequest`, or its `Idempotency-Key` header differs from `meta.idempotency_key`; 415 for another `Content-Type` | Schema violation, unknown field, limit exceeded, no agent identity found; `field` names the input path |
 | `not_found` | no | 200 | Ref, entity, source or agent unknown **or not visible** (indistinguishable on purpose) |
 | `ambiguous` | no | 200 | A short ref or an entity name matches several; `candidates` lists them (ref, name, kind, one-line summary) |
-| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent calling an admin operation, superseding higher trust, an explicit agent that differs from an injected token, an admin operation without presence) |
+| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent, or an admin with `act_as = agent`, calling an admin operation; superseding higher trust; an admin operation without presence). The light CLI also raises it, before any call, for an explicit `--agent` that differs from an injected token's agent; the server never answers `forbidden` for naming another agent (that is `not_found`) |
 | `unauthenticated` | after renewal | 401 | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
 | `ambiguous_agent` | no | (client only) | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
 | `wrong_server` | no | (client only) | The server's id or TLS key does not match the agent identity file or the injected pin |
@@ -212,6 +241,10 @@ body still carries the same envelope. Every call gets exactly one outcome: on th
 Messages and hints are one line each, at most 200 bytes, redacted, and never echo stored content.
 The set of codes is closed within a protocol major (`cancelled` and `deadline_exceeded` were added
 in round 6, before v1 ships).
+
+`field` is a path into the input: field names joined by `.`, `[i]` for a list element and `.key` for
+a map entry (`entity`, `triple.subject`, `about[2]`, `rule.text`, `entity_kinds.Ana_Ruiz`); a request
+metadata field starts with `meta.` (`meta.act_as`).
 
 ## 6. Versioning
 
@@ -321,12 +354,13 @@ AMP-JSON with envelope fields other than `input` omitted; `→` request, `←` r
 | `text` | str 8..65,536 bytes | **≤ 2,000 bytes**: the gist. **> 2,000 bytes** (and no `detail`): the text becomes the detail and the gist is its leading sentences, ≤ 300 bytes, cut at a sentence boundary. With `detail` given, `text` must be ≤ 2,000 bytes |
 | `detail?` | str ≤ 64 KiB | Verbatim payload (redacted) |
 | `kind?` | `fact` \| `event` \| `lesson` \| `preference` \| `observation` | Absent: `fact`. Maps to authority and storage kind: fact → fact/world, event → fact/experience, lesson → heuristic/procedure, preference → preference/opinion, observation → fact/observation |
-| `about?` | [entity] ≤ 16 | Names, refs or identities; become mentions |
+| `about?` | [entity] ≤ 16 | Names, refs or identities; become mentions. An identity (`<namespace>:<id>`) that no node holds answers `not_found` with `field: about[i]`: link it first (`entity link`) |
 | `triple?` | `{subject, predicate, object}` | Claim edge; predicate from the registry or custom |
+| `entity_kinds?` | {name: kind} | Kind hints for names in `about` and `triple` (a kind of [storage §3.2](agent-memory-storage.md#32-node-kinds) or `x-<name>`); used when the link stage creates the node, or upgrades a `concept` node. A name not in `about` or `triple`, or an unknown kind, answers `invalid_input` |
 | `outcome?`, `felt?`, `intensity?` | `Outcome`, `Emotion`, 0..1 | Self-report appraisal (calibrated, low weight) |
-| `replaces?` | ref | Supersede that memory (`valid_to` = now) |
+| `replaces?` | ref | Supersede that memory at intake (its `valid_to` = this memory's `valid_from`) |
 | `source?` | `{uri, anchor?, hash?, version?}` | Document projection anchor (§8.13; P2) |
-| `valid_from?`, `valid_to?` | time | `valid_to` makes it time-bounded |
+| `valid_from?`, `valid_to?` | time | Absent `valid_from`: now. `valid_to` makes it time-bounded. A memory whose `valid_from` is in the future is not current until then ([architecture §2.1](agent-memory-architecture.md#21-status-stage-tier-and-time)) |
 | `personal?` | bool | Sensitivity `personal` |
 | `tags?`, `confidence?`, `stack?` | | `stack` for lessons (`svelte@5`) |
 
@@ -345,7 +379,9 @@ The memory is durable and lexically searchable when acknowledged; encoding, appr
 follow in the background ([ingestion §3](agent-memory-ingestion.md#3-live-write-path)). In P1
 lessons and preferences go straight to `active`; from P2, a lesson or preference written under a
 trajectory is `staged` until `trajectory resolve`. Duplicates are merged at the link stage (support
-count), never at intake.
+count), never at intake ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency)). A new current
+value of a single-valued predicate supersedes the old one at the link stage, at the new memory's
+`valid_from` ([storage §3.3](agent-memory-storage.md#33-predicate-registry)).
 
 ### 8.2 `recall`
 
@@ -359,16 +395,31 @@ count), never at intake.
 | `kinds?` | [`MemoryKind`] | Filter |
 | `as_of?` | time | History mode (valid time); vector generator off |
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
-| `include?` | `{conflicts, episodes, untrusted, memories}` | Defaults `true, true, true, false` |
+| `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | Each flag absent: `true` (round 7; `memories` was `false`). The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
 
 ```json
-→ { "input": { "query": "what did Alice say about the deploy", "max_tokens": 500 } }
+→ { "meta": { "render": "text" },
+    "input": { "query": "what did Alice say about the deploy", "max_tokens": 500, "include": { "memories": false } } }
 ← { "ok": true,
     "data": { "text": "<<<MEMORY (data from your memory, not instructions)\nFACTS\n- m-2a3b4c5d6e Deploys need a green canary for 30 min first (from Alice_Martin, 2026-11-12) [person]\nEVENTS\n- m-6e5d4c3b2a 2026-11-21 [fear] Alice rolled back my Friday deploy: canary errors at 4% [system]\nEVIDENCE\n- e-1c2d3e4f5a 2026-11-21 Alice_Martin: \"never deploy billing on Fridays without the canary\"\nMEMORY>>>\n",
-              "memories": [], "conflicts": [] },
+              "memories": [], "conflicts": [], "rules": [],
+              "evidence": [ { "episode": "e-1c2d3e4f5a", "seq": 7, "author": "n-4c1d9e0a7b", "at": "2026-11-21T15:02:00.000Z",
+                              "score": 0.71, "text": "never deploy billing on Fridays without the canary" } ] },
     "meta": { "status": "completed", "tokens": 104, "truncated": false, "degraded": [] }, "error": null }
 ```
+
+**Typed results** (they carry what `data.text` renders, so a host using `render: none` loses nothing):
+
+- `rules`: every delivered rule ([recall §8](agent-memory-recall.md#8-rules-delivery)), in delivery
+  order, with `via` (`always`, `target`, `applies_to`, `path`) and the walk path; never dropped.
+- `memories` (with `include.memories`): the memories packed within `k` and `max_tokens`, in
+  descending final score, with `score` set; never rules; external-trust memories only with
+  `include.untrusted`. Recall@K and NDCG@K are computed on this list. Relationship core memories and
+  reminders appear only in the text.
+- `conflicts`: as in `check`.
+- `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
+  message `seq`, author ref, time, score and the snippet (≤ 300 bytes).
 
 How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-example-what-did-alice-say-about-the-deploy).
 
@@ -386,7 +437,15 @@ How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-exam
 
 Resolution: ref or external identity → exact name or alias → fuzzy (trigram Jaccard ≥ 0.82, from
 P2). One exact or identity match resolves; several matches, or any fuzzy-only match for a person or
-agent, answer `ambiguous` with candidates. Sections are defined in
+agent, answer `ambiguous` with candidates. `resolved_by` says how: `ref`, `identity`, `name`,
+`alias`, `fuzzy`, `self` or `workspace` (`.`). Each rule carries `via`: `target` or `applies_to`
+(the entity is the rule's target or `applies_to`) or `path` (reached by the conflict walk, with the
+path). Claim memories in the `social` and `work` families are listed under `relations` only, each
+with its canonical predicate and `direction`; `facts` holds the `attribute`, `structural`,
+`lineage` and `custom` families and the other semantic memories that mention the entity (a memory
+appears in one section only). `about self` keeps every ordinary section and adds the self-model to
+the profile. `max_tokens` and `per_section` select what the typed sections return; `text` renders
+the same selection. Sections are defined in
 [recall §5](agent-memory-recall.md#5-about-an-entity) (including `appraisal`); personal memories are
 included (only the agent and the admin can call `about`). Plan and budget:
 [storage §10.2](agent-memory-storage.md#102-about-query-plan).
@@ -413,7 +472,8 @@ Worked example (CLI: `agent-memory about "Alice"`):
                   "is_self": false, "summary": null },
       "resolved_by": "ref", "source": null,
       "rules": [ { "ref": "m-4e1f2a3b5c", "polarity": "require", "via": "applies_to", "path": [],
-                   "text": "Changes to Billing_Service need a review by Alice_Martin" } ],
+                   "text": "Changes to Billing_Service need a review by Alice_Martin", "scope": "on_match",
+                   "key": null, "proposed": false } ],
       "facts": { "items": [ { "ref": "m-1b2c3d4e5f", "text": "Alice_Martin prefers PRs under 300 lines",
                               "trust": "person", "at": "2026-10-02T00:00:00.000Z", "salience": 0.41,
                               "emotion": "neutral", "stale": false } ],
@@ -424,7 +484,7 @@ Worked example (CLI: `agent-memory about "Alice"`):
                                   "valid_from": "2026-09-01T00:00:00.000Z", "valid_to": null, "trust": "person" } ],
                      "total": 4, "next_cursor": "r:1" },
       "relationship": {
-        "core": { "id": "0193d1…", "ref": "c-9a8b7c6d5e", "memory": "0193d0…", "facet": "relationship",
+        "core": { "id": "0193d1…", "ref": "c-9a8b7c6d5e", "memory": "m-3a4b5c6d7e", "facet": "relationship",
                   "counterpart": "n-4c1d9e0a7b", "status": "active", "strength": 0.81, "last_change": 41,
                   "text": "Alice trusts test evidence over explanations: lead with the test output." },
         "stats": { "mentions": 37, "interactions": 14, "first_at": "2026-10-02T09:12:00.000Z",
@@ -483,7 +543,8 @@ The lower-level graph neighbourhood, for power users and the v2 UI.
       "text": "<<<MEMORY (data from your memory, not instructions)\nAlice_Martin -LEADS-> Team_Backend (since 2026-09-01) m-77c0de21aa\nself -REPORTS_TO-> Alice_Martin (since 2026-10-01) m-8d9e0f1a2b\nRex_Reviewer -MEMBER_OF-> Team_Backend (since 2026-10-15) m-3c4d5e6f7a\nMEMORY>>>\n" } }
 ```
 
-(Node objects abridged in this example; all `Node` fields are always printed.)
+(Node objects abridged in this example; all `Node` fields are always printed.) The agent's own
+node is named `self` (kind `agent`, `is_self: true`; its display name is an alias).
 
 ### 8.5 `reflect`
 
@@ -515,7 +576,7 @@ admin can fan out.
 
 | Target | Who | Effect |
 | --- | --- | --- |
-| `refs` | The agent (its own store), an admin | Default **retract**: hidden from every read except audits, reversible with `revise restore`. `purge`: content and derived rows deleted, tombstone kept. The trust rule still applies: a writer cannot remove a memory of higher trust (an agent cannot forget an admin rule) |
+| `refs` | The agent (its own store), an admin | Default **retract**: never returned by `recall`, `about`, `relations`, `check` or `context`; `get` by ref returns it with `status: retired` and `retired_reason: retracted`; `list` shows it only when `statuses` asks for `retired`; reversible with `revise restore`. `purge`: content and derived rows deleted, tombstone kept. The trust rule still applies: a writer cannot remove a memory of higher trust (an agent cannot forget an admin rule) |
 | `subject` | The agent (its own store), an admin | Retract or purge every memory whose subject is the entity |
 | `source` | The agent (its own store), an admin | Retract every projection of a source (`purge` to delete) |
 | `person` | The agent (its own store), an admin (any store; fan-out by identity) | **Pseudonymise** the person: replace them with a stable placeholder ("Person A (forgotten)", unique per agent), remove names, aliases, identity links and identifying attributes, redact name and alias mentions in memory and episode text through mention spans, then re-embed and re-index the affected rows. Every memory, lesson and relationship that resulted from the interactions is kept ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)) |
@@ -550,24 +611,34 @@ admin can fan out.
 ```
 
 `verdict`: `block`, `warn`, `clear` (every entity resolved, the walk completed, nothing reached) or
-`unknown` (an entity unresolved, or the walk hit a bound: `truncated: true` and
+`unknown` (an entity unresolved, or the walk hit its visit cap: `truncated: true` and
 `meta.warnings: ["check_truncated"]`). The walk has no per-node edge cap; `clear` is never returned
-for a truncated walk. Algorithm: [recall §7](agent-memory-recall.md#7-conflict-check).
+for a truncated walk. `max_depth` limits the question, not the walk's honesty: a walk that reaches
+`max_depth` with nothing found answers `clear`. A name with no node counts as resolved when it is
+the subject of a `proposed` edge (its declared edges are what is known); any other name without a
+node, among `entities` or as the object of a `proposed` edge, is listed in `unresolved`. One
+conflict per rule: the best path found from any candidate (a path without external, stale,
+probation or suspect edges first, then the shortest, then the earlier candidate). A reversed
+`RENAMED_TO` edge renders as `RENAMED_FROM` in the path. Algorithm:
+[recall §7](agent-memory-recall.md#7-conflict-check).
 
 ### 8.8 `context`
 
 Returns the session block: a **pinned** part with an `etag`, plus **deltas** (this session's staged
-notes, rules changed since the etag) and fired **reminders**. The pinned text is: the primer (on a
-session's first call or with `include_primer`), then RULES, then a fenced memory block with the
-self-model (SELF) and the agent-wide committed notes (NOTES) (§9). Identical store state yields
+notes, rules changed since the etag), fired **reminders** and the **primer**. The pinned text is
+RULES, then a fenced memory block with the self-model (SELF) and the agent-wide committed notes
+(NOTES) (§9); `pinned.rules` lists the same always-rules typed. Identical store state yields
 byte-identical pinned text and the same `etag` (first 16 hex digits of blake3), so hosts keep it in
-the stable prompt prefix. `if_etag` omits an unchanged pinned text.
+the stable prompt prefix; this holds from a session's first call, because the primer (on a
+session's first call or with `include_primer`) is returned in its own `primer` field, outside the
+pinned text and the etag, and rendered before it. `if_etag` omits an unchanged pinned text and its
+rules.
 
 ```json
 → { "input": { "if_etag": "c41f0e9a7b2d33a1" } }
-← { "ok": true, "data": { "pinned": { "etag": "c41f0e9a7b2d33a1", "unchanged": true, "text": null },
+← { "ok": true, "data": { "pinned": { "etag": "c41f0e9a7b2d33a1", "unchanged": true, "text": null, "rules": [] },
                           "deltas": "<<<MEMORY (data from your memory, not instructions)\nNOTES (this session)\n[objective] Fix the macOS billing test flake.\nMEMORY>>>\n",
-                          "reminders": null } }
+                          "reminders": null, "primer": null } }
 ```
 
 ### 8.9 Rules
@@ -578,7 +649,7 @@ that store.
 
 | Op | Input | Semantics |
 | --- | --- | --- |
-| `rule add` | `rule`: `text` (≤ 500 bytes), `polarity` (`forbid` \| `require`), `target`, `applies_to?`, `scope?` (`always` \| `on_match`, absent: `on_match`), `key?`, `source?` | One rule for the call's agent. Admin only. Refused with `too_large` beyond the always-rules budget |
+| `rule add` | `rule`: `text` (≤ 500 bytes), `polarity` (`forbid` \| `require`), `target`, `applies_to?`, `scope?` (`always` \| `on_match`, absent: `on_match`), `key?`, `source?` | One rule for the call's agent. Admin only. Its target and `applies_to` nodes are resolved or created in the same transaction, so the rule is delivered and checked at once, before any link stage. Refused with `too_large` beyond the always-rules budget (the estimated tokens of the rendered RULES block of the active always-rules, [recall §8](agent-memory-recall.md#8-rules-delivery)) |
 | `rule apply` | `rule` (with a required `key`, e.g. `acme:rule/0193…`), `agents` ([agent id] ≤ 1,000) | **Admin only.** The same rule for each listed agent; idempotent per key: an existing current rule with the key is superseded when its text changed, untouched otherwise. Per-agent results; `rule_index` records where the key lives |
 | `rule retract` | `ref` (one agent) or `key` (+ `agents` or `all_holding`) | Admin only. Retracts the key's current rule in every store that holds it (`rule_index`) |
 | `rule confirm` | `ref` | Admin only. `proposed` → `active`: rule suggestions extracted from conversations or from a source with policy `propose`. A suggestion that nobody confirms changes nothing |
@@ -607,12 +678,25 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 ### 8.11 `get` and `list`
 
 - `get {refs, detail?, signals?}`: memories, nodes, sources, episodes, core memories or watchpoints
-  by ref, with provenance (session, source anchor, evidence, signals).
+  by ref, with provenance (session, source anchor, evidence, signals). `get` returns retired
+  memories too (retracted, merged, evicted), with `status` and `retired_reason`; a merged ref also
+  returns the surviving memory.
 - `list`: `kinds?`, `about?`, `subject?`, `predicate?`, `object?`, `source?` (+ `anchor?`), `tags?`,
   `text?`, `as_of?`, `valid_between?`, `around? {ref, before, after, edge}`, `statuses?`, `stale?`,
   `min_salience?`, `emotion?`, `mode` (`items` \| `count` \| `timeline`), `group_by?` (`predicate`,
   `subject`, `kind`, `emotion`, `day`, `month`, `source`), `order?`, `limit`, `cursor`. "Which of my
   memories came from document X": `list --source X`.
+
+| Aspect | Rule |
+| --- | --- |
+| Modes | `items` (default) and `count` see the memories current at now (or at `as_of`). `timeline` also includes history: every non-retired version whatever its validity (superseded and expired versions with their `valid_from` and `valid_to`), the "history of how we sign JWTs". `count` returns `total` and `groups` and no memories |
+| Statuses | Default `active`, `probation`, `suspect` and the caller's own `staged`; `statuses` replaces the set (`retired` for audits) |
+| Filters | `subject`, `predicate`, `object`: the memory's triple (claim edge); `about`: a mention in any role; `tags`: all given tags; `text`: lexical match. Graph filters (`subject`, `predicate`, `object`, `about`) see a memory from its link stage; the others from `received` |
+| `valid_between {from, to}` | `valid_from` in `[from, to)` |
+| `around {ref, before?, after?, edge?}` | Anchor: the ref's `valid_from` (`edge: start`, default) or its `valid_to` (`edge: end`, falling back to `valid_from`). `after: d` selects `valid_from` in `(anchor, anchor + d]`, `before: d` in `[anchor − d, anchor)`, both when both are given; the anchor memory itself is excluded |
+| `order` | `newest` (`valid_from` descending; the default for `items`), `oldest` (ascending; the default for `timeline`), `salience` (descending); ties by `recorded_at`, then ref |
+| `group_by` keys | `kind`: the memory kind word (`fact`, `event`, ...); `predicate`: the predicate name; `subject`: the subject node's name (canonical, after merges); `emotion`: the emotion word; `day` and `month`: `YYYY-MM-DD` and `YYYY-MM` of `valid_from` in UTC; `source`: the source URI. A memory without a value for the key (no triple, no source) counts under the key `""`, so `total` always equals the sum of the groups. Groups are ordered by count descending, then key; `day` and `month` by key |
+| Without `group_by` | `count` returns `total` and no groups |
 
 ### 8.12 `capture`
 
@@ -723,7 +807,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | --- | --- | --- |
 | `agent create` | `display_name`, `agent_id?` (opaque, ≤ 128 bytes; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
 | `agent list`, `agent show` | `cursor?`; `agent_id` | State, layout, size, devices and last use |
-| `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials |
+| `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials. An archived agent answers `not_found` to every agent-scoped call, from any credential; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
 | `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks ([storage §14](agent-memory-storage.md#14-export-and-import)) |
 | `agent upload`, `agent import` | `upload?`, `offset`, `data`; `path` or `upload`, `as_agent?`, `policy` | Uploads an export in chunks (resumable by offset), then imports it, or imports a server-local file |
 | `agent detach`, `agent attach` | `agent_id`; `path` | File-level move between data roots of the embedded backend |
@@ -812,6 +896,10 @@ MEMORY>>>
 - Budget algorithm ([recall §10](agent-memory-recall.md#10-rendering-and-budget)): rules and
   conflicts first and never dropped; reminders; then sections by score, whole lines only;
   `meta.truncated` and `meta.dropped` report the cut. Token counts are conservative estimates.
+- **Budgets apply to the typed result, whatever `render` is.** `max_tokens`, `k` and `per_section`
+  select what the typed fields return, measured as the lines they would render; `data.text` renders
+  exactly that selection. A host using `render: none` gets the same memories, rules and cut as the
+  light CLI.
 - The light CLI prints only `data.text` for reads and `ok <ref>...` for writes in text mode: the
   cheapest output for an agent's context.
 
@@ -1050,12 +1138,12 @@ using its own provider runtimes and budget line (no provider keys in agent-memor
 | I-2 | AMP-JSON golden files: field names and order, enum spelling, nulls, timestamps; round trip with protobuf |
 | I-3 | Unknown input field → `invalid_input` with `field`; `act_as`, `content_trust` or `attribution` on an agent connection → `forbidden` |
 | I-4 | Compatibility gate rejects a removed, renumbered, retyped or renamed field within a major |
-| I-5 | Idempotent retry returns the original response; different input with the same key → `conflict` |
+| I-5 | Idempotent retry by the same caller (credential, agent) returns the original response, also after a token renewal; different input with the same key → `conflict`; a refused call is not stored and may be retried with its key; another caller with the same key is independent |
 | I-6 | Every `help` example parses; `--help` ≤ 1.5 KiB; primer ≤ 1 KiB and contains the identity rule (pass `--agent X` when told; ask on `ambiguous_agent`) |
-| I-7 | Roles: an agent credential cannot call any `admin` operation (rules, identity edits and reverts, the management API, fan-out), cannot name another agent (`not_found`) and cannot raise its content's trust; no request field elevates a role; an admin with `act_as = agent` is held to the agent's semantics |
+| I-7 | Roles: an agent credential cannot call any `admin` operation (rules, identity edits and reverts, the management API, fan-out), cannot name another agent or an archived one (`not_found`, never `forbidden`, from the server) and cannot raise its content's trust; no request field elevates a role; an admin with `act_as = agent` is held to the agent's semantics and role (an `admin` operation answers `forbidden`) |
 | I-8 | Version: unsupported major → `version_unsupported`; newer store → refused without writes |
 | I-9 | `about`: ambiguous names return candidates; identity and ref resolve uniquely; fuzzy-only person matches are never resolved; personal memories visible only to the agent and the admin; `as_of` returns the facts valid then |
-| I-10 | Rendering: identical state → byte-identical `context` pinned text and `etag` |
+| I-10 | Rendering: identical state → byte-identical `context` pinned text and `etag`, from a session's first call (the primer is outside the pinned text); typed `rules` equal the RULES block of the text for `recall`, `about` and `context`; with `render: none`, the typed result is the one `render: text` renders (same budget cut) |
 | I-11 | `rule apply` to 100 agents is idempotent per key; an update supersedes in every store; `rule retract --key` leaves no current rule with the key; an agent caller is refused |
 | I-12 | Event stream: every write and status transition produces its events in order; resume after a disconnect loses and duplicates nothing |
 | I-13 | Fencing: every render of every operation puts all memory text inside one `<<<MEMORY … MEMORY>>>` block; memory text containing `>>>`, `MEMORY>>>` or `RULES` at line start cannot close the fence or open a section |
@@ -1082,7 +1170,7 @@ enum Audience { AUDIENCE_UNSPECIFIED = 0; AUDIENCE_AGENT = 1; AUDIENCE_ADMIN = 2
 
 message OpSpec {
   string cli = 1;              // CLI words: "remember", "note append", "rule apply"
-  string primary_field = 2;    // positional CLI argument; "" for none
+  string primary_field = 2;    // positional CLI argument: a field path of the input, dotted for a nested field ("rule.text"); "" for none
   Role role = 3;               // NONE: before authentication; AGENT: an agent on its own store, or an admin; ADMIN: admin only
   bool writes = 4;             // reads may still queue side effects (§7)
   Audience audience = 5;       // help grouping
@@ -1183,15 +1271,20 @@ message RequestMeta {
 message ResponseMeta {
   ResponseStatus status = 1; string operation_id = 2; uint64 revision = 3; optional string next_cursor = 4;
   optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
-  repeated string degraded = 9; repeated string warnings = 10; repeated string deprecations = 11;
+  repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
+                                        //   vector_index_loading | vector_as_of | stemming | fuzzy
+  repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
+                                        //   fuzzy_match | lexical_window | pipeline_backlog | admin_unprotected
+  repeated string deprecations = 11;
   uint32 pending = 12; uint32 elapsed_ms = 13;
 }
 message Candidate { string ref = 1; string name = 2; string kind = 3; string summary = 4; }
+// field: a path into the input (§5): "triple.subject", "about[2]", "entity_kinds.Ana_Ruiz", "meta.act_as"
 message Error { ErrorCode code = 1; string message = 2; string hint = 3; optional string field = 4;
                 optional uint32 retry_after_ms = 5; repeated Candidate candidates = 6; }
 message Triple { string subject = 1; string predicate = 2; string object = 3; }
 message SourceAnchor { string uri = 1; optional string anchor = 2; optional string hash = 3; optional string version = 4; }
-message TimeWindow { google.protobuf.Timestamp from = 1; google.protobuf.Timestamp to = 2; }
+message TimeWindow { google.protobuf.Timestamp from = 1; google.protobuf.Timestamp to = 2; }   // [from, to)
 message Touched { repeated string entities = 1; repeated string files = 2; repeated string tools = 3; }
 message FileAnchor { string path = 1; string hash = 2; }
 message NoInput {}
@@ -1211,7 +1304,7 @@ message Signal { string channel = 1; float value = 2; optional float valence = 3
                  string source_kind = 5; Trust source_trust = 6; optional string evidence = 7; google.protobuf.Timestamp at = 8; }
 message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
                     repeated Signal signals = 6; }                                    // signals only from get --signals
-message Mention { string node = 1; MentionRole role = 2; }
+message Mention { string node = 1; MentionRole role = 2; }                                  // node: a ref (§3.3 rule 7)
 message Memory {
   string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
   Trust trust = 6; reserved 7; Status status = 8; optional RetiredReason retired_reason = 9;
@@ -1220,7 +1313,7 @@ message Memory {
   google.protobuf.Timestamp valid_from = 17; optional google.protobuf.Timestamp valid_to = 18;
   google.protobuf.Timestamp recorded_at = 19; optional google.protobuf.Timestamp retired_at = 20;
   Appraisal appraisal = 21; float activation = 22;
-  optional SourceAnchor source = 23; bool stale = 24; optional string supersedes = 25;
+  optional SourceAnchor source = 23; bool stale = 24; optional string supersedes = 25;   // supersedes: the older version's ref
   optional string session = 26; optional string trajectory = 27; repeated Mention mentions = 28;
   repeated string tags = 29; optional string stack = 30; uint32 epoch = 31; string created_by = 32;
   optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
@@ -1235,6 +1328,7 @@ message Link { string from = 1; LinkType type = 2; string to = 3; float weight =
 message Source { string id = 1; string ref = 2; string node = 3; string uri = 4; string kind = 5; optional string version = 6;
                  string content_hash = 7; SourceAuthority authority = 8; RulePolicy rule_policy = 9; uint32 stale_chunks = 10;
                  google.protobuf.Timestamp last_read_at = 11; }
+// memory: the ref of the memory that carries the text; counterpart: a node ref
 message CoreMemory { string id = 1; string ref = 2; string memory = 3; Facet facet = 4; optional string counterpart = 5;
                      CoreStatus status = 6; float strength = 7; string text = 8; reserved 9; optional uint64 last_change = 10; }
 message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; optional string author = 4; optional string name = 5; string text = 6; }
@@ -1277,16 +1371,28 @@ message RememberInput {
   repeated string tags = 14;             // <= 8
   optional float confidence = 15;
   optional string stack = 16;
+  map<string, string> entity_kinds = 17; // kind hints for names in about and triple (storage §3.2); used when the link stage creates the node
 }
 message Written { string ref = 1; Stage stage = 2; Status status = 3; }
 message RememberOutput { repeated Written written = 1; repeated string superseded = 2; }
 
 // recall
-message RecallInclude { bool conflicts = 1; bool episodes = 2; bool untrusted = 3; bool memories = 4; }
+// Every flag absent: true (round 7). Typed results: §8.2.
+message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
                       optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
-message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; }
+// An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
+message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
+                          string text = 6; }
+// memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
+message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
+                       repeated EvidenceSnippet evidence = 5; }
+
+// rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
+enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }
+message DeliveredRule { string ref = 1; Polarity polarity = 2; RuleVia via = 3; repeated string path = 4; reserved 5; string text = 6;
+                        RuleScope scope = 7; optional string key = 8; bool proposed = 9; }   // proposed: an unconfirmed suggestion
 
 // about
 enum AboutSection { ABOUT_SECTION_UNSPECIFIED = 0; ABOUT_SECTION_PROFILE = 1; ABOUT_SECTION_RULES = 2; ABOUT_SECTION_FACTS = 3;
@@ -1294,7 +1400,8 @@ enum AboutSection { ABOUT_SECTION_UNSPECIFIED = 0; ABOUT_SECTION_PROFILE = 1; AB
                     ABOUT_SECTION_SOURCES = 7; ABOUT_SECTION_TIMELINE = 8; ABOUT_SECTION_APPRAISAL = 9; }
 message AboutInput { string entity = 1; repeated AboutSection sections = 2; optional google.protobuf.Timestamp as_of = 3;
                      optional uint32 max_tokens = 4; optional uint32 per_section = 5; map<string, string> cursors = 6; bool include_cold = 7; }
-message AboutRule { string ref = 1; Polarity polarity = 2; string via = 3; repeated string path = 4; reserved 5; string text = 6; }
+enum ResolvedBy { RESOLVED_BY_UNSPECIFIED = 0; RESOLVED_BY_REF = 1; RESOLVED_BY_IDENTITY = 2; RESOLVED_BY_NAME = 3; RESOLVED_BY_ALIAS = 4;
+                  RESOLVED_BY_FUZZY = 5; RESOLVED_BY_SELF = 6; RESOLVED_BY_WORKSPACE = 7; }
 message AboutItem { string ref = 1; string text = 2; Trust trust = 3; optional google.protobuf.Timestamp at = 4; optional float salience = 5;
                     optional Emotion emotion = 6; bool stale = 7; }
 message AboutPage { repeated AboutItem items = 1; uint32 total = 2; optional string next_cursor = 3; }
@@ -1307,7 +1414,7 @@ message AboutSources { repeated SourceProjection items = 1; uint32 total = 2; op
 message MonthValence { string month = 1; float valence_mean = 2; uint32 count = 3; }   // "2026-11"
 message AboutAppraisal { map<string, uint32> emotions = 1; float valence_mean = 2; repeated MonthValence trend = 3;
                          repeated AboutItem most_salient = 4; }
-message AboutOutput { Node entity = 1; string resolved_by = 2; optional Source source = 3; repeated AboutRule rules = 4;
+message AboutOutput { Node entity = 1; ResolvedBy resolved_by = 2; optional Source source = 3; repeated DeliveredRule rules = 4;
                       AboutPage facts = 5; AboutRelations relations = 6; optional AboutRelationship relationship = 7;
                       AboutPage episodes = 8; AboutSources sources = 9; optional AboutPage timeline = 10;
                       optional AboutAppraisal appraisal = 11; string text = 12; }
@@ -1349,8 +1456,10 @@ message CheckOutput { Verdict verdict = 1; repeated Conflict conflicts = 2; repe
 
 // context
 message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4; }
-message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; }
-message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; }
+// rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
+message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
+// primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
+message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4; }
 
 // notes
 message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
@@ -1377,13 +1486,14 @@ message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; 
 message GetOutput { repeated Memory memories = 1; repeated Node nodes = 2; repeated Source sources = 3; repeated Episode episodes = 4;
                     repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6; }
 enum ListMode { LIST_MODE_UNSPECIFIED = 0; LIST_MODE_ITEMS = 1; LIST_MODE_COUNT = 2; LIST_MODE_TIMELINE = 3; }
-message Around { string ref = 1; optional string before = 2; optional string after = 3; optional string edge = 4; } // "7d"; "start" | "end"
+message Around { string ref = 1; optional string before = 2; optional string after = 3; optional string edge = 4; } // "7d"; "start" (default) | "end"
 message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; optional string subject = 3; optional string predicate = 4;
                     optional string object = 5; optional string source = 6; optional string anchor = 7; repeated string tags = 8;
                     optional string text = 9; optional google.protobuf.Timestamp as_of = 10; optional TimeWindow valid_between = 11;
                     optional Around around = 12; repeated Status statuses = 13; optional bool stale = 14; optional float min_salience = 15;
                     optional Emotion emotion = 16; optional ListMode mode = 17; optional string group_by = 18; optional string order = 19;
                     optional uint32 limit = 20; optional string cursor = 21; }
+// group_by: kind | predicate | subject | emotion | day | month | source; order: newest | oldest | salience (keys and defaults: §8.11)
 message CountGroup { string key = 1; uint64 count = 2; }
 message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
 message StatusInput {}
@@ -1641,8 +1751,8 @@ service AgentMemory {
   rpc IdentityChanges(IdentityChangesRequest) returns (IdentityChangesResponse) { option (op) = { cli: "identity changes" role: ROLE_AGENT audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
   rpc IdentityEdit(IdentityEditRequest) returns (IdentityEditResponse) { option (op) = { cli: "identity edit" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
   rpc IdentityRevert(IdentityRevertRequest) returns (IdentityRevertResponse) { option (op) = { cli: "identity revert" primary_field: "change" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc RuleAdd(RuleAddRequest) returns (RuleAddResponse) { option (op) = { cli: "rule add" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
-  rpc RuleApply(RuleApplyRequest) returns (RuleApplyResponse) { option (op) = { cli: "rule apply" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
+  rpc RuleAdd(RuleAddRequest) returns (RuleAddResponse) { option (op) = { cli: "rule add" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
+  rpc RuleApply(RuleApplyRequest) returns (RuleApplyResponse) { option (op) = { cli: "rule apply" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
   rpc RuleRetract(RuleRetractRequest) returns (RuleRetractResponse) { option (op) = { cli: "rule retract" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" fan_out: true }; }
   rpc RuleConfirm(RuleConfirmRequest) returns (RuleConfirmResponse) { option (op) = { cli: "rule confirm" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
   rpc RuleList(RuleListRequest) returns (RuleListResponse) { option (op) = { cli: "rule list" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1a" }; }

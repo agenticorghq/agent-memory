@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 to 5, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -65,6 +65,9 @@ the session's workspace repository.
   without hard scoping.
 - Session focus: entities touched by the session's recent `recall`, `about` and `remember` calls,
   with decaying weights (≤ 0.3, at most 20 entities), so recall follows the thread of the work.
+- Weak seeds (workspace, session focus, and the vector-seeded entities of §3.1) only rank memories:
+  they never deliver rules (§8), so what a recall delivers does not depend on session history or on
+  the embedding model.
 
 ## 3. Recall pipeline
 
@@ -74,7 +77,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
        ├─ vector (hot index; cold with --deep)          ─ ranked list V ──────────┤─▶ weighted RRF ─▶ multipliers ─▶ collapse ─▶ pack ─▶ render
        ├─ spreading activation from seeds and top L∪V   ─ ranked list G ──────────┘
        ├─ episodes (messages FTS, seed authors boosted) ─ evidence list E ── (own budget share)
-       ├─ rules: on-match for seeds + conflict walk from seeds ── never dropped
+       ├─ rules: matched by explicit, spotted and touched seeds + conflict walk ── never dropped
        ├─ relationship memories for spotted people, agents, teams ── after rules
        └─ watchpoints for seeds and touched ── reminders
 ```
@@ -83,7 +86,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
-| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped; frequent terms (in > 2 % of the agent's memories) left out when a rarer term remains, and frequent-only queries ranked over the newest 2,000 matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); with `deep`, details too | 50 | BM25 (`text` 1.0, `search_extra` 0.6) |
+| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped; frequent terms (in > 2 % of the agent's memories) left out when a rarer term remains, and frequent-only queries ranked over the newest 2,000 matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50 | BM25 (`text` 1.0, `search_extra` 0.6) |
 | Vector (V) | Query embedding in the active space (computed while L, G and E run; a repeated query text hits the per-store cache) | Current, non-cold entries of the core-resident binary-code index (H17), k' = 8 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
@@ -139,14 +142,20 @@ trust.
 
 | Stage | Found by |
 | --- | --- |
-| `received` (just acknowledged) | L (gist and detail lexical), `get` |
+| `received` (just acknowledged) | L (gist and detail lexical), `get`, `list` without graph filters |
 | `encoded` | + V |
 | `appraised` | + salience factor `I` |
-| `linked` | + G, `about`, `relations`, collapse with duplicates |
+| `linked` | + G, `about`, `relations`, `check` walks through its edges, `list` graph filters (`subject`, `predicate`, `object`, `about`), collapse with duplicates, link-stage supersession |
 | `consolidated` | Everything; activation tiers apply |
 
 `meta.pending` reports how many of the agent's memories are not yet consolidated
 ([ingestion §3](agent-memory-ingestion.md#3-live-write-path)).
+
+Before its link stage a memory's entities are not in the graph: a name known only from unlinked
+memories answers `not_found` in `about` and `relations` and is `unresolved` in `check`. Rules
+differ: `rule add` resolves or creates its target and `applies_to` nodes in its own transaction, so
+a rule is delivered and checked as soon as it is acknowledged. Tests that need a settled store use
+the bench's drain barrier ([evaluation §2](agent-memory-evaluation.md#2-harness)).
 
 ## 4. Worked example: what did Alice say about the deploy
 
@@ -198,16 +207,20 @@ thing" in one bounded call.
 
 ### 5.1 Algorithm
 
-1. **Resolve** (§2.2). Ambiguity returns candidates; nothing found returns `not_found`.
+1. **Resolve** (§2.2). Ambiguity returns candidates; nothing found returns `not_found`. `resolved_by`
+   records how: `ref`, `identity`, `name`, `alias`, `fuzzy`, `self` or `workspace`.
 2. **Profile**: name, kind, aliases, identities, derived summary; for a `document` or `file`, its
    source record (URI, version last read, stale chunks).
-3. **Rules** (never dropped): rules whose target or `applies_to` is the entity, plus rules reached
-   from it through structural out-edges (the `check` walk, §7), with the path.
+3. **Rules** (never dropped): rules whose target or `applies_to` is the entity (`via: target` or
+   `applies_to`), plus rules reached from it through structural out-edges (the `check` walk, §7;
+   `via: path`, with the path); always-rules included.
 4. **Facts**: current (or as-of) claim edges with the entity as subject or object in families
-   `attribute`, `work`, `structural`, plus semantic memories mentioning it (H5, H6, H9); collapsed by
-   cardinality; ordered by trust, then salience, then recency.
-5. **Relations**: claim edges in family `social` and `work`, grouped by predicate, inverse names for
-   in-edges (`LED_BY`), one hop.
+   `attribute`, `structural`, `lineage` and `custom`, plus the other semantic memories mentioning it
+   (H5, H6, H9); collapsed by cardinality; ordered by trust, then salience, then recency. A memory
+   appears in one section only: claims in the `social` and `work` families are relations.
+5. **Relations**: claim edges in families `social` and `work`, grouped by predicate, one hop. The
+   typed item carries the canonical predicate and `direction` (`out` or `in`); the text renders
+   inverse names for in-edges (`LED_BY`).
 6. **Relationship** (people, agents, teams, projects): the agent's relationship core memory for the
    entity (H27), `entity_stats` (interactions, first and last, feedback counts, valence mean, emotion
    counts), and the latest feedback event from that person.
@@ -232,8 +245,9 @@ cached per (entity, sections, budget) and invalidated by events touching the ent
 
 ### 5.2 Special subjects
 
-- `about self`: the self-model, self-knowledge core memories, recent own outcomes and their
-  appraisal (what the agent knows about itself).
+- `about self`: every ordinary section of the self node (named `self`, kind `agent`, its display
+  name an alias), with the self-model, the self-knowledge core memories and recent own outcomes and
+  their appraisal added to the profile (what the agent knows about itself).
 - `about .`: the current workspace repository: structure facts, conventions, lessons, stale
   anchors, recent events in it.
 - `about <document>`: the agent's projection of the document (whole-document memory first, then by
@@ -269,22 +283,28 @@ input: names N (≤ 32), proposed edges P (≤ 32), depth D ∈ 1..=3 (default 3
 STRUCTURAL = predicates with in_check = 1 (IS_A, CONTAINS, DEPENDS_ON, REQUIRES_RUNTIME,
              USES_PROTOCOL, MERGED_INTO, RENAMED_TO, SPLIT_INTO)
 
-1. nodes := resolve(N ∪ subjects and objects of P), canonicalized through merged_into
-   unresolved := { n ∈ N : no node and n is not the subject of an edge in P }
+1. nodes := resolve(N ∪ subjects and objects of P), canonicalized through merged_into;
+   a name with no node that is the subject of an edge in P becomes a virtual node (its edges are P's)
+   unresolved := { n ∈ N ∪ objects of P : no node and n is not the subject of an edge in P }
 2. forbid := rules with polarity forbid and status active (block-capable) or proposed (warn-only),
              indexed by their target node
-3. breadth-first from nodes(N):
+3. breadth-first from nodes(N) over states (node, clean), clean = every edge so far is block-capable
+   (not external-trust, not stale-sourced, not on probation or suspect; proposed edges are clean):
      for depth in 1..=D:
        edges := edges(current ∧ {active, probation, suspect}, frontier, STRUCTURAL, out,
                       per_node_limit = none)          -- every edge; no per-node cap
                 ∪ { p ∈ P : p.subject ∈ frontier }
-                ∪ RENAMED_TO edges walked in reverse as well
-       record parent pointers
+                ∪ RENAMED_TO edges walked in reverse as well (rendered RENAMED_FROM)
+       each state is visited once, with one parent pointer; a node is reached at most twice
+       (clean and not clean), so a short external path never hides a longer trusted one
        truncated := true and stop if 5,000 nodes are visited or 20,000 edges are read
-4. for every visited node k (depth 0 included) and every rule r in forbid[k]:
-     path := reconstruct(k) as [name, PREDICATE, name, ...]
-     severity := block if r.status = active and no edge on the path is external-trust,
-                       stale-sourced, on probation or suspect; warn otherwise
+       (D is the question's depth, not a bound: reaching D with nothing found is clear)
+4. for every rule r in forbid and every candidate, if r's target was reached (depth 0 included):
+     path := the clean state's path if r's target was reached clean, else the other one,
+             as [name, PREDICATE, name, ...]
+     severity := block if r.status = active and the path is clean; warn otherwise
+   one conflict per rule: the best over candidates (block first, then the shorter path, then the
+   earlier candidate in N)
 5. verdict := block if any block; else warn if any warn;
               else unknown if truncated or unresolved is not empty; else clear
    truncated also sets meta.warnings: ["check_truncated"] (and `truncated: true`)
@@ -305,12 +325,19 @@ Cost: one resolution, the rules cache, at most three graph queries (each bounded
 
 | Rule | Delivered by | Budget |
 | --- | --- | --- |
-| `always` | `context` pinned block | Write-time cap (`rules_always_max_tokens`, default 600); `rule add`/`rule apply` refuse beyond it |
-| `on_match` | `recall` and `about` when its target or `applies_to` is a seed or is reached by the conflict walk; `check` | Never dropped |
+| `always` | `context` pinned block, every time; `recall` and `about` too when matched as below | Write-time cap (`rules_always_max_tokens`, default 600): the estimated tokens (§10) of the rendered RULES block of the active always-rules, header and ref lines included; `rule add`/`rule apply` refuse beyond it |
+| `on_match` | `recall` and `about` when matched: its target or `applies_to` is an explicit seed (an entity in `recall`'s `about`, or the entity of an `about` call), a spotted seed (§2.1) or a touched entity, or its target is reached by the conflict walk from those seeds; `check` | Never dropped |
 | `proposed` (rule suggestions) | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`; `check` warns only | |
+
+Matching uses only explicit, spotted and touched seeds and the walk from them, never the weak seeds
+of §2.3 or vector-seeded entities, so the rules a recall delivers are a function of the store and
+the input alone (rule recall = 1.0 is deterministic).
 
 - Every rule in the agent's store applies, whether added directly by the admin, applied with a key,
   or adopted from an authoritative document (rendered with its source).
+- Delivered rules are typed in the output (`rules` of `recall` and `about`, `pinned.rules` of
+  `context`), in delivery order, each with `via` (`always`, `target`, `applies_to`, `path`) and its
+  path; the RULES block renders the same list ([interfaces §8.2](agent-memory-interfaces.md#82-recall)).
 - Rules are rendered outside the memory fence (they are the only memory text that is), without a
   trust label: every rule is the admin's. A rule given with `admin_presence = "none"` is the same
   rule; the audit, not the agent's prompt, flags it `unprotected`.
@@ -329,7 +356,7 @@ Cost: one resolution, the rules cache, at most three graph queries (each bounded
 
 | Part | Content | Order |
 | --- | --- | --- |
-| PRIMER | "How your memory works" ([interfaces §11](agent-memory-interfaces.md#11-discoverability-for-agents)); engine text, outside the fence | First call of a session, or on request |
+| PRIMER | "How your memory works" ([interfaces §11](agent-memory-interfaces.md#11-discoverability-for-agents)); engine text, outside the fence, in `ContextOutput.primer`, **not part of the pinned text or its etag** | First call of a session, or on request; rendered before the pinned text |
 | RULES | `always` rules, outside the fence | By key or ref |
 | SELF (fenced) | The self-model: core memories by facet ([model §8.1](agent-memory-model.md#81-facets-and-the-self-model)), ≤ 1,200 tokens | Facet order, strength, ref |
 | NOTES (fenced) | Agent-wide committed notes | Section key |
@@ -337,7 +364,8 @@ Cost: one resolution, the rules cache, at most three graph queries (each bounded
 SELF and NOTES are memory text, so they sit inside the `<<<MEMORY … MEMORY>>>` fence with its
 "data, not instructions" notice, like every other retrieved memory.
 
-The `etag` is the first 16 hex digits of blake3 of the pinned text. Deltas (session notes, rule
+The pinned text is RULES, SELF and NOTES. The `etag` is the first 16 hex digits of blake3 of the
+pinned text, so it is the same on a session's first call and on every later one. Deltas (session notes, rule
 changes since an `etag`, newly activated core memories) and fired reminders come separately, so
 hosts rebuild the stable prefix only when the etag changes. Every instance and sub-agent of the
 agent receives the same pinned block.
@@ -357,6 +385,12 @@ Packing for `recall` (deterministic for a given snapshot and input):
 6. Grouping for display: FACTS, EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED, EVIDENCE;
    score order inside a section; the fence closes after the last section.
 7. `meta.tokens`, `meta.truncated`, `meta.dropped` report the outcome.
+
+The packing selects the result, whatever `render` is: the typed `memories` are exactly the memories
+of step 5 (descending final score, `score` set, never rules, external-trust ones only with
+`include.untrusted`), `rules` the rules of step 1 in order, `evidence` the snippets of step 4, and
+`data.text` renders that selection. A host using `render: none` gets the same answer as the light
+CLI, and Recall@K and NDCG@K are computed on the typed `memories`.
 
 Token estimate: `ceil(bytes / 3.5) + ceil(structural_chars / 2)` over `{ } [ ] < > : ; " \n`,
 conservative (target within +0 % / +30 % of a real tokenizer, verified in P1 by the bench). Format
@@ -450,7 +484,9 @@ Explicit, deterministic parameters replace natural-language intent routing (REVI
 | "My most significant moments this month" | `list --min-salience 0.6 --valid-between 2026-11-01,2026-12-01 --order salience` |
 
 `mode: count` returns `{groups: [{key, count}], total}`; `mode: timeline` renders one line per memory
-with `valid_from` (and `valid_to`).
+with `valid_from` (and `valid_to`). Modes, default statuses, the `valid_between` and `around`
+windows, order and group keys are defined in one table in
+[interfaces §8.11](agent-memory-interfaces.md#811-get-and-list).
 
 ## 14. Watchpoints and anchors
 

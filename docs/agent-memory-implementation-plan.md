@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. No production code exists yet.
@@ -68,7 +68,7 @@ src/read/              context, check, list, get, about, relations,
                        recall/{spotting, generators, spread, fusion, pack}
 src/write/             intake, remember, capture, reflect, revise, forget, forget_person (pseudonymisation),
                        rules, identity_edit, notes, watch, trajectory, feedback, agents, sources, entities
-src/pipeline/          encode, appraise, link, consolidate, jobs (row_version checks)
+src/pipeline/          encode, appraise, link, consolidate, jobs (row_version checks), control (pause and drain for the testkit)
 src/ingest/            validate (V1-V18), apply, entities, worker_ops (claim, renew, submit, fail)
 src/upkeep/            decay, replay, identity, purge, retention (opt-in), reindex, reembed,
                        consolidate_entities, anchors, epochs, forget_person jobs
@@ -93,7 +93,18 @@ pub trait Embedder: Send + Sync {
 }
 pub enum Purpose { Query, Document }
 
+/// One clock for everything time-dependent: validity, stages, decay, and the server's token and
+/// enrollment expiry (a token is valid while now < expires_at). The bench injects a VirtualClock.
 pub trait Clock: Send + Sync { fn now_ms(&self) -> i64; }
+
+/// Read-after-write control for tests and the bench only (feature `testkit`, never on the wire):
+/// pause holds every stage job after intake; drain runs an agent's jobs until every memory is
+/// consolidated (or the deadline passes) and reports what is still pending.
+pub trait PipelineControl {
+    fn pause(&self, agent: Option<&AgentId>);
+    fn resume(&self, agent: Option<&AgentId>);
+    fn drain(&self, agent: Option<&AgentId>, deadline: Instant) -> Result<DrainReport, DrainError>;
+}
 
 pub trait IdSource: Send + Sync {
     fn uuid_v7(&self, now_ms: i64) -> Uuid;
@@ -261,9 +272,11 @@ Scope:
   resident binary-code vector index (built lazily on open, PK rerank); conformance suite and plan
   tests for the hot queries P1a uses.
 - Live write path: intake, acknowledgement, stages `encode`, `link` (exact and identity resolution,
-  claim and mention edges, **mention spans**, dedupe, supersession) and `consolidate` (tiers `hot`
-  and `warm` only), jobs with `row_version` checks, back-pressure, rate limits, idempotency,
-  `meta.pending`. No staging: lessons and preferences are `active` at intake.
+  kind hints and predicate-implied kinds, claim and mention edges, **mention spans**, dedupe,
+  supersession at the new `valid_from`) and `consolidate` (tier `hot`; the decay sweep that moves
+  tiers is P1b), jobs with `row_version` checks, back-pressure, rate limits, idempotency per
+  (credential, agent) with input hashes, `meta.pending`; `PipelineControl` (pause, drain) for the
+  bench. No staging: lessons and preferences are `active` at intake.
 - Embedding model downloaded on demand with progress, resumable, verified by hash (220.2 MB of
   safetensors, tokenizer and config at revision `835ad140…`; our `LICENSE` and `NOTICE`); `model
   list|install|use|gc` including `--from <file>`; degraded lexical + graph until ready. Our
@@ -278,9 +291,11 @@ Scope:
   keys; `token issue` for hosts; revocation; `auth_log`; `login`, `logout`.
 - Admin management API: `agent show|delete|export|upload|import|detach|attach`, `agent move`
   (client), `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
-- Reads: `recall` (lexical with oversampling, vector, spreading activation; factors T, C, S, B),
-  `context` (primer, rules, notes; fenced), `check` (no per-node cap, truncation → `unknown`),
-  `about` and `relations` with exact and identity resolution, `list`, `get`, `status`.
+- Reads: `recall` (lexical with oversampling, vector, spreading activation; factors T, C, S, B;
+  typed `rules`, `memories` and `evidence`), `context` (pinned rules and notes, typed rules, the
+  primer outside the etag; fenced), `check` (no per-node cap, clean-path-first walk, truncation →
+  `unknown`), `about` and `relations` with exact and identity resolution, `list` (the modes, windows
+  and group keys of interfaces §8.11), `get`, `status`.
 - Writes: `remember`, `forget` (retract, purge, agent-wide), `revise`, `rule add|retract|list`,
   `note …` with per-session deltas, `watch …`.
 - `maintain check|reindex|vacuum|purge|backup`; `setup --harness`; graceful shutdown; the

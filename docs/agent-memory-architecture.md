@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-02, rounds 2 to 6). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-02, rounds 2 to 7). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -65,7 +65,7 @@ nothing about Agentic Org and depends on no Agentic Org crate
 | **Role** | Who may call what: `agent` (its own store only) or `admin` (everything). Nothing else ([access §2](agent-memory-access.md#2-roles)) |
 | **Admin client** | A host (Agentic Org or any other) that manages agents with the admin credential and hands agent ids and credentials to its agents |
 | **Agent store** | The agent's memory: one embedded-database file (or one Postgres schema, or `agent_rid` rows). All of the agent's instances and sub-agents use it |
-| **Instance, session, sub-agent** | A running copy of the agent (`session`); a sub-agent is a session with a parent. They share long-term memory and differ only in working memory and provenance |
+| **Instance, session, sub-agent** | A running copy of the agent (`session`); a sub-agent is a session with a parent. They share long-term memory and differ only in working memory and provenance. A host may also use one session per conversation it relays (a replayed chat history, for example); the session then scopes that conversation's working memory and provenance |
 | **Registry** | The server's catalogue of agent stores and its indexes (identities, sources, rule keys), never memory content |
 | **Memory** | The unit of memory: a gist (≤ 2,000 bytes) with an optional verbatim detail (≤ 64 KiB), a class, authority, kind, trust, status, stage, tier, validity times, appraisal, activation and provenance. (The first round called it "item".) |
 | **Class** | Episodic (events), semantic (facts, preferences), procedural (lessons), rule; derived from authority and kind ([model §3.1](agent-memory-model.md#31-classes)) |
@@ -121,9 +121,16 @@ Three independent state dimensions, plus bi-temporal validity:
 
 - **Supersede** (the world changed): the old memory gets `valid_to = T` and stays `active` (true
   until T); the new one has `valid_from = T` and `supersedes` it.
-- **Retract** (the record was wrong): `retired(retracted)`; gone from every read except audits.
+- **Retract** (the record was wrong): `retired(retracted)`; never returned by `recall`, `about`,
+  `relations`, `check` or `context`; `get` by ref shows it with its status, and `list` only when
+  asked for retired statuses (audits).
 - **Current** at `now`: status in (`active`, `probation`, `suspect`) or (`staged` and the caller's
   own trajectory), `valid_from <= now`, `valid_to` null or `> now`.
+- **Future validity.** A memory whose `valid_from` is later than now is not current until then:
+  `recall` and `about` do not return it yet, while `list` with `as_of` or `valid_between` in the
+  future does. An upcoming plan the agent should recall now is written as current (the default
+  `valid_from` = now), with its dates in the text and `valid_to` at the plan's end, so it is recalled
+  at once and expires on time.
 - **As of** `T`: the same filter at `T`; served by lexical, graph and structured queries (vectors
   cover current memories only).
 
@@ -215,8 +222,9 @@ Module layout and port signatures: [implementation plan §2](agent-memory-implem
 ## 5. Key flows
 
 **Session start.** The host (or the agent) calls `context`: always-rules, the self-model,
-agent-wide notes and, on a session's first call, the primer, as one pinned block with an `etag`;
-session deltas and fired reminders separately.
+agent-wide notes as one pinned block with an `etag`, and on a session's first call the primer;
+session deltas, fired reminders and the primer separately (the primer is outside the pinned
+block and its `etag`).
 
 **Saving a memory.** `agent-memory remember "..."` → one frame round trip → dispatcher → the
 agent's writer lane → one group-committed transaction → ack `{ref, stage: received}` in
@@ -231,7 +239,8 @@ same events with the agent's credential at `agent` trust with source `hook` ([in
 **Before a task step.** `recall`: entity spotting and weak seeds (workspace, session focus) →
 lexical, vector and spreading-activation candidates → weighted RRF → bounded multipliers (trust,
 confidence, utility, status, staleness, activation, salience) → section-ordered rendering within the
-budget; on-match rules, conflicts and relationship memories included
+budget; rules matched by explicit, spotted and touched seeds or by the conflict walk, conflicts and
+relationship memories included; the same result typed for hosts that do not render text
 ([recall §3](agent-memory-recall.md#3-recall-pipeline)).
 
 **About someone or something.** `about <entity>`: resolve (ambiguity returns candidates) → profile,
@@ -505,7 +514,7 @@ self_model_max_tokens = 1200
 
 [limits]
 recall_max_tokens = 1000
-rules_always_max_tokens = 600
+rules_always_max_tokens = 600                # estimated tokens of the rendered RULES block of active always-rules (recall §8)
 notes_max_tokens = 1200
 episode_retention_days = 0                  # 0 = keep until forgotten (owner decision); > 0 purges transcript text
 staging_ttl_hours = 24
@@ -524,7 +533,7 @@ Data root `0700`, files `0600`.
 | Online scene clustering (MemScene) | Deferred (P4), only with a measured gain | Links and reflection cover grouping |
 | Personalized PageRank over the graph | P4, against spreading activation in S3 | Bounded two-hop activation first |
 | Counterfactual upgrade auditor | P4 | Needs an LLM and evaluation |
-| Embedding of details (chunked) and int8 runtimes | P4 | Gists cover v1 retrieval |
+| Embedding of details (chunked) and int8 runtimes | P4 | Gists cover v1 vector retrieval; hot details are searched lexically; long content meant to be found by meaning is written as several memories ([model §3.2](agent-memory-model.md#32-gist-and-detail)) |
 | Natural-language intent routing | Replaced by structured `list` | Brittle, English-only |
 | Visual UI | v2 ([UI vision](agent-memory-ui-v2.md)); the server exposes what it needs from v1 | |
 | AST-symbol hashing | Out of scope; anchors are file or chunk hashes | Per-language parsers |
