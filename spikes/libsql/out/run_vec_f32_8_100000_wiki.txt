@@ -1,0 +1,49 @@
+engine: "SQLite 3.47.0, libSQL 0.2.3"
+variant: {"column":"F32_BLOB(384)","index":"libsql_vector_idx(vec, 'metric=cosine', 'compress_neighbors=float8')","name":"f32_8"}
+vectors: "real: data/emb/wiki_c100k.f32 (100000 rows used) / queries ../search-scale/data/wiki/queries.f32 (1000 used)"
+[vec] loaded 100000 corpus + 1000 query vectors in 0.3 s
+[load] 1-min load 5.46 >= 1.5; waiting before vec_build
+[load] 1-min load 4.62 >= 1.5; waiting before vec_build
+[load] still 3.91 after 15 s; measuring vec_build anyway (flagged)
+[build] 10000 rows, 52 s, last 10000: 5.248 ms/row, load 2.30
+[build] 20000 rows, 123 s, last 10000: 7.056 ms/row, load 1.78
+[build] 30000 rows, 205 s, last 10000: 8.183 ms/row, load 2.78
+[build] 40000 rows, 297 s, last 10000: 9.197 ms/row, load 2.31
+[build] 50000 rows, 397 s, last 10000: 9.977 ms/row, load 2.27
+[build] 60000 rows, 504 s, last 10000: 10.756 ms/row, load 1.92
+[build] 70000 rows, 608 s, last 10000: 10.392 ms/row, load 3.53
+[build] 80000 rows, 712 s, last 10000: 10.390 ms/row, load 1.59
+[build] 90000 rows, 826 s, last 10000: 11.450 ms/row, load 1.84
+[build] 100000 rows, 995 s, last 10000: 16.836 ms/row, load 2.19
+build: {"bytes_by_object":["mv_idx_shadow: 2662907904","mv: 205307904","mv_idx_shadow_idx: 1306624","sqlite_schema: 4096","mv_idx: 4096","libsql_vector_meta_shadow: 4096"],"checkpoint_ms":1044.420875,"db_bytes":2869538816,"load1_before":3.91,"ms_per_row_curve(rows, ms/row over last step, load1)":[[10000,5.2482998610000005,2.3],[20000,7.0556872907,1.78],[30000,8.1829585427,2.78],[40000,9.1966055241,2.31],[50000,9.9769695089,2.27],[60000,10.7555413161,1.92],[70000,10.3917636506,3.53],[80000,10.390418891900001,1.59],[90000,11.450009237700002,1.84],[100000,16.835834588500003,2.19]],"rows":100000,"rows_per_s":100.51843215677793,"rss_kib_after_build":304428,"seconds":994.842417001,"wal_bytes_before_checkpoint":793380192}
+[query] ground truth (exact cosine top-50) for 1000 queries in 0.0 s
+[load] 1-min load 1.77 >= 1.5; waiting before vec_topk
+[load] 1-min load 1.50 >= 1.5; waiting before vec_topk
+[query] vector_top_k(50): recall@50 0.9939; p50 9.428 ms, p95 18.185 ms, p99 26.131 ms (n=1000)
+[load] 1-min load 2.28 >= 1.5; waiting before vec_topk
+[load] 1-min load 2.62 >= 1.5; waiting before vec_topk
+[load] still 2.91 after 15 s; measuring vec_topk anyway (flagged)
+[query] vector_top_k(100) + exact rerank by PK: recall@50 0.9940; p50 9.212 ms, p95 12.792 ms, p99 17.669 ms (n=1000)
+[load] 1-min load 3.46 >= 1.5; waiting before vec_topk
+[load] 1-min load 3.54 >= 1.5; waiting before vec_topk
+[load] still 3.61 after 15 s; measuring vec_topk anyway (flagged)
+[query] vector_top_k(200) + exact rerank by PK: recall@50 0.9940; p50 10.711 ms, p95 19.239 ms, p99 23.610 ms (n=1000)
+[load] 1-min load 3.83 >= 1.5; waiting before vec_core
+[load] 1-min load 3.24 >= 1.5; waiting before vec_core
+[load] still 2.74 after 15 s; measuring vec_core anyway (flagged)
+[query] core codes popcount top-400 + exact rerank by PK: recall@50 0.8761; p50 3.738 ms, p95 4.507 ms, p99 5.287 ms (n=1000) (scan alone p50 1.543 ms, p95 1.988 ms, p99 2.419 ms (n=1000))
+[load] 1-min load 2.60 >= 1.5; waiting before vec_core
+[load] 1-min load 2.20 >= 1.5; waiting before vec_core
+[load] still 1.86 after 15 s; measuring vec_core anyway (flagged)
+[query] core codes popcount top-800 + exact rerank by PK: recall@50 0.9424; p50 5.191 ms, p95 7.658 ms, p99 9.086 ms (n=1000) (scan alone p50 1.509 ms, p95 2.867 ms, p99 3.139 ms (n=1000))
+[load] 1-min load 1.79 >= 1.5; waiting before vec_core
+[load] 1-min load 1.52 >= 1.5; waiting before vec_core
+[load] still 1.52 after 15 s; measuring vec_core anyway (flagged)
+[query] core codes popcount top-1600 + exact rerank by PK: recall@50 0.9774; p50 11.254 ms, p95 16.890 ms, p99 23.288 ms (n=1000) (scan alone p50 2.441 ms, p95 3.464 ms, p99 4.890 ms (n=1000))
+query: {"core codes popcount top-1600 + exact rerank by PK":{"latency":{"max_ms":36.248844000000005,"mean_ms":11.790538340000001,"n":1000,"p50_ms":11.253865,"p95_ms":16.889611,"p99_ms":23.288135},"load1_before":1.52,"recall_at_50":0.9773600000000049,"recall_p05":0.9,"scan_only":{"max_ms":9.078289999999999,"mean_ms":2.53357844,"n":1000,"p50_ms":2.44115,"p95_ms":3.464485,"p99_ms":4.890453000000001}},"core codes popcount top-400 + exact rerank by PK":{"latency":{"max_ms":8.158057999999999,"mean_ms":3.7316885879999986,"n":1000,"p50_ms":3.7379059999999997,"p95_ms":4.507129,"p99_ms":5.286501},"load1_before":2.74,"recall_at_50":0.8760600000000013,"recall_p05":0.68,"scan_only":{"max_ms":3.0782130000000003,"mean_ms":1.5364060670000015,"n":1000,"p50_ms":1.542921,"p95_ms":1.988195,"p99_ms":2.419095}},"core codes popcount top-800 + exact rerank by PK":{"latency":{"max_ms":22.032603,"mean_ms":5.537566343,"n":1000,"p50_ms":5.191368000000001,"p95_ms":7.65804,"p99_ms":9.085587},"load1_before":1.86,"recall_at_50":0.9424200000000044,"recall_p05":0.8,"scan_only":{"max_ms":6.416451,"mean_ms":1.6627810170000008,"n":1000,"p50_ms":1.509093,"p95_ms":2.866526,"p99_ms":3.1388179999999997}},"core_codes_bytes":5600000,"core_codes_load_ms":160.663096,"rss_kib_after_index_queries":65056,"rss_kib_process_end":320212,"vector_top_k(100) + exact rerank by PK":{"latency":{"max_ms":30.650994999999998,"mean_ms":9.891037543000014,"n":1000,"p50_ms":9.212042,"p95_ms":12.792256,"p99_ms":17.669207999999998},"load1_before":2.91,"recall_at_50":0.9939600000000023,"recall_p05":0.96},"vector_top_k(200) + exact rerank by PK":{"latency":{"max_ms":25.740852000000004,"mean_ms":11.790997398000005,"n":1000,"p50_ms":10.711167999999999,"p95_ms":19.238507,"p99_ms":23.610405000000004},"load1_before":3.61,"recall_at_50":0.9939600000000024,"recall_p05":0.96},"vector_top_k(50)":{"latency":{"max_ms":43.510811000000004,"mean_ms":10.876576378999994,"n":1000,"p50_ms":9.427817999999998,"p95_ms":18.184849,"p99_ms":26.130946},"load1_before":1.35,"recall_at_50":0.9939000000000023,"recall_p05":0.96}}
+[load] 1-min load 1.60 >= 1.5; waiting before vec_insert
+[load] 1-min load 1.50 >= 1.5; waiting before vec_insert
+[insert] one vector row per durable transaction (FULL): p50 13.466 ms, p95 35.264 ms, p99 42.414 ms (n=300)
+[insert] 64 rows per transaction with a savepoint each: 69 rows/s; per row p50 8.348 ms, p95 12.074 ms, p99 24.693 ms (n=640)
+[insert] one-row durable DELETE: p50 1.331 ms, p95 1.795 ms, p99 2.791 ms (n=100)
+insert: {"bytes_by_object":["mv_idx_shadow: 2685812736","mv: 207077376","mv_idx_shadow_idx: 1323008","sqlite_schema: 4096","mv_idx: 4096","libsql_vector_meta_shadow: 4096"],"db_bytes":2897096704,"delete_single_row_txn_full":{"max_ms":2.9007540000000005,"mean_ms":1.39442256,"n":100,"p50_ms":1.3307930000000001,"p95_ms":1.7947379999999997,"p99_ms":2.7909179999999996},"group64_per_row":{"max_ms":32.126574,"mean_ms":8.766366203125003,"n":640,"p50_ms":8.348161999999999,"p95_ms":12.073992,"p99_ms":24.693218},"group64_rows_per_s":68.62999650354833,"integrity_check":"ok","load1_before":1.43,"single_row_txn_full":{"max_ms":66.20158900000001,"mean_ms":17.88292997999999,"n":300,"p50_ms":13.465895,"p95_ms":35.264036,"p99_ms":42.414118}}

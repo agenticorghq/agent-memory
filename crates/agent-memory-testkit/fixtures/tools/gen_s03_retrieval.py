@@ -500,9 +500,10 @@ def build():
                   "ndcg@10_regression_vs_main_baseline": "<= 0.02",
                   "contradiction_leakage": 0, "rule_recall": 1.0, "multilingual": "reported, not gated"},
         "metrics": {"k": 10},
-        "later": ("Later sets, not in this file: the 2,000-memory store per agent of the full S3 suite; the "
-                  "binary-code vector path recall@50 >= 0.95 of exact cosine at 100k memories (P1a bench, real "
-                  "embeddings) and at 1M (P2), with the frequent-term lexical shape at 1M (P2); P1b adds the "
+        "later": ("Later sets, not in this file: the 2,000-memory store per agent of the full S3 suite, with "
+                  "the frequent-term lexical shape gated on it and on a pinned BEIR NQ subset (P1a bench); the "
+                  "centred binary-code vector path recall@50 >= 0.95 of exact cosine at 100k memories (P1a bench, "
+                  "real embeddings) and at 1M on the pinned real-embedding fixture (P2); P1b adds the "
                   "activation and salience factors (R, I), P2 fuzzy-resolved queries and utility (U)."),
         "generated_by": "tools/gen_s03_retrieval.py",
     }]

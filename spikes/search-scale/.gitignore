@@ -1,0 +1,10 @@
+# Spike S-6: everything large or downloaded stays out of git.
+/target/
+/data/
+/.venv/
+__pycache__/
+*.f32
+*.u8
+*.db
+*.db-wal
+*.db-shm

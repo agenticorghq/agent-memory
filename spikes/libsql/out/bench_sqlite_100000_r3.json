@@ -1,0 +1,335 @@
+{
+  "cores": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "engine": "SQLite 3.54.1",
+  "load1_before_ack": 1.42,
+  "load1_before_entities": 1.45,
+  "load1_before_fsync": 1.42,
+  "load1_before_fts_design": 1.49,
+  "load1_before_fts_design_after_small_commits": 1.42,
+  "load1_before_fts_single": 1.45,
+  "load1_before_fts_single_after_small_commits": 1.46,
+  "load1_before_fts_two_step": 1.49,
+  "load1_before_fts_two_step_after_small_commits": 1.46,
+  "load1_before_graph": 1.45,
+  "load1_before_group_commit": 1.42,
+  "load1_before_open": 1.43,
+  "load1_before_pipeline_commit": 1.42,
+  "load1_before_vec_core": 1.45,
+  "open": {
+    "open_first_fts_close": {
+      "max_ms": 1.373939,
+      "mean_ms": 1.0274766999999998,
+      "n": 30,
+      "p50_ms": 0.9698190000000001,
+      "p95_ms": 1.352885,
+      "p99_ms": 1.373939
+    },
+    "open_first_fts_frequent_close": {
+      "max_ms": 14.949897,
+      "mean_ms": 10.383745,
+      "n": 30,
+      "p50_ms": 9.999384,
+      "p95_ms": 12.889113000000002,
+      "p99_ms": 14.949897
+    },
+    "open_pragmas_query_close": {
+      "max_ms": 3.300625,
+      "mean_ms": 0.5633970199999998,
+      "n": 100,
+      "p50_ms": 0.476685,
+      "p95_ms": 0.791861,
+      "p99_ms": 1.602711
+    },
+    "rss_kib_delta_after_fts": 5196,
+    "rss_kib_delta_open": 96
+  },
+  "plans": {
+    "H1": "SEARCH nodes USING INDEX nodes_key (name_key=? AND disambig=?)",
+    "H11": "SCAN memories USING INDEX mem_recent",
+    "H2": "SEARCH node_aliases USING PRIMARY KEY (alias_key=?)",
+    "H5": "SEARCH edges USING COVERING INDEX edges_out (subject_rid=? AND predicate=?)",
+    "H6": "SEARCH edges USING COVERING INDEX edges_in (object_rid=? AND predicate=?)",
+    "H7_hop2_out": "SEARCH edges USING COVERING INDEX edges_out (subject_rid=?)",
+    "H8": "SEARCH mentions USING COVERING INDEX mentions_recent (node_rid=? AND current=?)",
+    "fts_design": "CO-ROUTINE f / SCAN memory_fts VIRTUAL TABLE INDEX 32:M2 / SCAN f / SEARCH m USING INTEGER PRIMARY KEY (rowid=?)",
+    "fts_single": "SCAN f VIRTUAL TABLE INDEX 32:M2 / SEARCH m USING INTEGER PRIMARY KEY (rowid=?)"
+  },
+  "query": {
+    "H11_recent": {
+      "max_ms": 0.037144,
+      "mean_ms": 0.0058383060000000144,
+      "n": 1000,
+      "p50_ms": 0.005574000000000001,
+      "p95_ms": 0.0063019999999999994,
+      "p99_ms": 0.011026000000000001
+    },
+    "H1_name_key": {
+      "max_ms": 0.7345029999999999,
+      "mean_ms": 0.004268502499999997,
+      "n": 2000,
+      "p50_ms": 0.001685,
+      "p95_ms": 0.002818,
+      "p99_ms": 0.006809
+    },
+    "H2_alias": {
+      "max_ms": 0.460502,
+      "mean_ms": 0.0023915395000000035,
+      "n": 2000,
+      "p50_ms": 0.0018260000000000001,
+      "p95_ms": 0.002814,
+      "p99_ms": 0.005193000000000001
+    },
+    "H5_out_pred": {
+      "max_ms": 4.2621199999999995,
+      "mean_ms": 0.17105650850000012,
+      "n": 2000,
+      "p50_ms": 0.004099,
+      "p95_ms": 1.131074,
+      "p99_ms": 2.04374
+    },
+    "H5_out_pred_hubs": {
+      "max_ms": 2.646434,
+      "mean_ms": 0.14318356399999999,
+      "n": 500,
+      "p50_ms": 0.012192,
+      "p95_ms": 1.1729869999999998,
+      "p99_ms": 2.113308
+    },
+    "H6_in_pred": {
+      "max_ms": 5.341958,
+      "mean_ms": 0.17638073949999986,
+      "n": 2000,
+      "p50_ms": 0.00398,
+      "p95_ms": 1.129803,
+      "p99_ms": 1.887987
+    },
+    "H7_depth2": {
+      "max_ms": 38.794489999999996,
+      "mean_ms": 1.940314044,
+      "n": 500,
+      "p50_ms": 0.883624,
+      "p95_ms": 4.0510839999999995,
+      "p99_ms": 25.557742
+    },
+    "H8_mentions_recent": {
+      "max_ms": 1.7036589999999998,
+      "mean_ms": 0.01578445199999999,
+      "n": 2000,
+      "p50_ms": 0.010024,
+      "p95_ms": 0.017617999999999998,
+      "p99_ms": 0.134368
+    },
+    "fetch50_by_rid": {
+      "max_ms": 162.17651999999998,
+      "mean_ms": 3.346436650000001,
+      "n": 500,
+      "p50_ms": 0.542354,
+      "p95_ms": 9.062115000000002,
+      "p99_ms": 49.294061
+    },
+    "fts_design_frequent": {
+      "max_ms": 15.24046,
+      "mean_ms": 8.05182977,
+      "n": 300,
+      "p50_ms": 7.834987,
+      "p95_ms": 10.316685999999999,
+      "p99_ms": 11.498354
+    },
+    "fts_design_rare": {
+      "max_ms": 0.263188,
+      "mean_ms": 0.12167923999999997,
+      "n": 300,
+      "p50_ms": 0.113752,
+      "p95_ms": 0.162249,
+      "p99_ms": 0.214594
+    },
+    "fts_match_counts_frequent(engine vs generator df)": [
+      "bifo: 10469 vs 9947",
+      "bifa: 10877 vs 10300",
+      "biga: 10090 vs 9565"
+    ],
+    "fts_match_counts_rare(engine vs generator df)": [
+      "bufavo: 11 vs 10",
+      "gafafo: 12 vs 10",
+      "pofala: 14 vs 10"
+    ],
+    "fts_single_frequent": {
+      "max_ms": 53.563252999999996,
+      "mean_ms": 8.095500606666665,
+      "n": 300,
+      "p50_ms": 7.65891,
+      "p95_ms": 10.852687,
+      "p99_ms": 14.324401
+    },
+    "fts_single_rare": {
+      "max_ms": 0.133977,
+      "mean_ms": 0.08320714,
+      "n": 300,
+      "p50_ms": 0.07858200000000001,
+      "p95_ms": 0.11205200000000001,
+      "p99_ms": 0.125897
+    },
+    "fts_two_step_frequent": {
+      "max_ms": 16.413618000000003,
+      "mean_ms": 8.333244253333335,
+      "n": 300,
+      "p50_ms": 7.962232,
+      "p95_ms": 11.610273000000001,
+      "p99_ms": 13.630147000000001
+    },
+    "fts_two_step_rare": {
+      "max_ms": 0.6859850000000001,
+      "mean_ms": 0.12160438333333332,
+      "n": 300,
+      "p50_ms": 0.12629300000000002,
+      "p95_ms": 0.17495499999999997,
+      "p99_ms": 0.211309
+    },
+    "fts_window_frequent": {
+      "max_ms": 3.194331,
+      "mean_ms": 1.597049755,
+      "n": 200,
+      "p50_ms": 1.416986,
+      "p95_ms": 2.162808,
+      "p99_ms": 2.2481210000000003
+    },
+    "rerank400_pk": {
+      "max_ms": 0.681745,
+      "mean_ms": 0.6007276399999999,
+      "n": 100,
+      "p50_ms": 0.6013499999999999,
+      "p95_ms": 0.654046,
+      "p99_ms": 0.681077
+    },
+    "rss_kib_after_fts": 33760,
+    "rss_kib_after_vectors": 110692,
+    "rss_kib_end": 115872,
+    "rss_kib_start": 6308,
+    "vec_core_bits400_rerank50": {
+      "max_ms": 4.012861,
+      "mean_ms": 2.9757873600000004,
+      "n": 200,
+      "p50_ms": 2.9079990000000002,
+      "p95_ms": 3.745552,
+      "p99_ms": 3.954058
+    },
+    "vec_core_bits_load_ms": 3124.703249,
+    "vec_core_bits_scan_only": {
+      "max_ms": 1.8511300000000002,
+      "mean_ms": 1.2600208099999997,
+      "n": 200,
+      "p50_ms": 1.192029,
+      "p95_ms": 1.739667,
+      "p99_ms": 1.8265060000000002
+    }
+  },
+  "query_after_small_commits": {
+    "fts_design_frequent": {
+      "max_ms": 15.37581,
+      "mean_ms": 8.472306869999999,
+      "n": 300,
+      "p50_ms": 8.204809000000001,
+      "p95_ms": 11.186593,
+      "p99_ms": 13.827135
+    },
+    "fts_design_rare": {
+      "max_ms": 3.4143269999999997,
+      "mean_ms": 0.16389789999999985,
+      "n": 300,
+      "p50_ms": 0.12927699999999998,
+      "p95_ms": 0.23353200000000002,
+      "p99_ms": 0.39057099999999995
+    },
+    "fts_match_counts_frequent(engine vs generator df)": [
+      "bifo: 10846 vs 9947",
+      "bifa: 11229 vs 10300",
+      "biga: 10452 vs 9565"
+    ],
+    "fts_match_counts_rare(engine vs generator df)": [
+      "bufavo: 11 vs 10",
+      "gafafo: 12 vs 10",
+      "pofala: 15 vs 10"
+    ],
+    "fts_single_frequent": {
+      "max_ms": 18.089305,
+      "mean_ms": 8.171601786666672,
+      "n": 300,
+      "p50_ms": 7.902495000000001,
+      "p95_ms": 10.566007,
+      "p99_ms": 14.610602
+    },
+    "fts_single_rare": {
+      "max_ms": 0.237549,
+      "mean_ms": 0.09024184333333336,
+      "n": 300,
+      "p50_ms": 0.084063,
+      "p95_ms": 0.12329299999999999,
+      "p99_ms": 0.16864
+    },
+    "fts_two_step_frequent": {
+      "max_ms": 29.621477,
+      "mean_ms": 9.361302096666668,
+      "n": 300,
+      "p50_ms": 8.834747000000002,
+      "p95_ms": 13.706495,
+      "p99_ms": 15.445383
+    },
+    "fts_two_step_rare": {
+      "max_ms": 0.567202,
+      "mean_ms": 0.1048913666666667,
+      "n": 300,
+      "p50_ms": 0.096071,
+      "p95_ms": 0.147447,
+      "p99_ms": 0.19787000000000002
+    },
+    "fts_window_frequent": {
+      "max_ms": 2.3560730000000003,
+      "mean_ms": 1.4975706849999995,
+      "n": 200,
+      "p50_ms": 1.46422,
+      "p95_ms": 1.8627610000000001,
+      "p99_ms": 2.295583
+    },
+    "rss_kib_after_fts": 68092
+  },
+  "write": {
+    "ack_single_row_full": {
+      "max_ms": 12.781406,
+      "mean_ms": 1.3802624266666674,
+      "n": 300,
+      "p50_ms": 1.103627,
+      "p95_ms": 2.823603,
+      "p99_ms": 6.344647
+    },
+    "ack_single_row_normal": {
+      "max_ms": 14.891935,
+      "mean_ms": 0.5585064333333334,
+      "n": 300,
+      "p50_ms": 0.169988,
+      "p95_ms": 1.12224,
+      "p99_ms": 13.785004
+    },
+    "checkpoint_truncate_ms": 17.430694,
+    "db_bytes_after_writes": 361410560,
+    "group_commit_acks_per_s": 4440.59171922647,
+    "group_commit_batch64": {
+      "max_ms": 33.292397,
+      "mean_ms": 14.4119359,
+      "n": 50,
+      "p50_ms": 11.208609000000001,
+      "p95_ms": 29.820649,
+      "p99_ms": 33.292397
+    },
+    "pipeline_ops_per_s": 3117.605156261726,
+    "raw_fsync_4k": {
+      "max_ms": 1.480015,
+      "mean_ms": 0.4978712649999998,
+      "n": 200,
+      "p50_ms": 0.475719,
+      "p95_ms": 0.7198089999999999,
+      "p99_ms": 0.9253049999999999
+    },
+    "read_after_write_fts_hits": 1
+  }
+}

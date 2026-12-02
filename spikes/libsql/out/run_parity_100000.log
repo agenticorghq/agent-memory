@@ -1,0 +1,5 @@
+== 15:07:23 load 11.56 8.83 7.46 free 12G: sh -c ./target/sqlite/release/bench --n 100000 --rebuild --phases load --tag load > out/run_sqlite_100000_load.txt 2>&1
+== exit 0
+== 15:09:24 load 8.71 8.97 7.70 free 15G: sh -c ./target/libsql/release/bench --n 100000 --rebuild --phases load --tag load > out/run_libsql_100000_load.txt 2>&1
+== exit 0
+== 15:11:27 load 8.38 8.88 7.84 free 15G: sh -c ./target/sqlite/release/bench --n 100000 --phases query,write,open --tag r1 > out/run_sqlite_100000_r1.txt 2>&1

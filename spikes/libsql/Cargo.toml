@@ -1,0 +1,26 @@
+[package]
+name = "libsql-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Engineering spike S-8: libSQL (Turso's C fork of SQLite) vs rusqlite bundled SQLite for agent-memory stores"
+
+# Standalone: not a member of any workspace.
+[workspace]
+
+# Exactly one engine per build: both crates link a C library exporting the same sqlite3_* symbols, so
+# they cannot share a binary. Build twice into separate target dirs (see RESULTS.md, Reproduction).
+[features]
+sqlite = ["dep:rusqlite"]
+libsql = ["dep:libsql_rusqlite", "dep:libsql-ffi"]
+# libSQL with SQLite3MultipleCiphers (encryption at rest); needs cmake.
+libsql-mc = ["libsql", "libsql-ffi/multiple-ciphers"]
+
+[dependencies]
+rusqlite = { version = "=0.43.0", features = ["bundled"], optional = true }
+libsql_rusqlite = { package = "libsql-rusqlite", version = "=0.10.0", optional = true }
+libsql-ffi = { version = "=0.10.0", optional = true }
+serde_json = "1"
+
+[profile.release]
+debug = 1

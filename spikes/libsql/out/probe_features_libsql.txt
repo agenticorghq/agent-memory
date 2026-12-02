@@ -1,0 +1,50 @@
+## features (SQLite 3.47.0, libSQL 0.2.3)
+| CTE (non-recursive) | PASS 3 |
+| WITH RECURSIVE (graph walk, depth 3) | PASS 5 |
+| Partial index used by a literal predicate (EQP) | PASS 3\|0\|62\|SEARCH t USING INDEX t_p (a=?) |
+| Partial index with IS NOT NULL implied by equality (EQP) | PASS 2\|0\|56\|SEARCH t USING COVERING INDEX t_n (a=? AND s=?) |
+| Covering index (EQP says COVERING) | PASS 2\|0\|54\|SEARCH t USING COVERING INDEX t_c (a=?) |
+| DESC partial index serves ORDER BY ... DESC LIMIT | PASS 5\|0\|215\|SCAN t USING INDEX t_d |
+| Composite seek a = ? AND b IN (list) (EQP) | PASS 2\|0\|56\|SEARCH v USING COVERING INDEX sqlite_autoindex_v_1 (s=? AND m=?) |
+| WITHOUT ROWID: UPDATE, DELETE, secondary index, FK cascade | PASS bq |
+| FOREIGN KEY self-reference ON DELETE SET NULL | PASS 2\|NULL |
+| PRAGMA foreign_key_check | PASS c\|1\|p\|0 |
+| Triggers: AFTER INSERT ... WHEN, AFTER UPDATE OF, AFTER DELETE | PASS u\|1 |
+| UPSERT against a partial unique index (jobs_once coalescing) | PASS 1\|9 |
+| RETURNING on UPDATE | PASS 1\|b |
+| Generated column VIRTUAL + index on it | PASS 4,1,2 |
+| STRICT refuses text in INTEGER column | PASS refused as expected: cannot store TEXT value in INTEGER column s.n |
+| JSON: json_extract, ->>, json_each, json_group_array | PASS 2\|x\|3\|[3,4] |
+| SAVEPOINT / ROLLBACK TO / RELEASE inside BEGIN | PASS 1,3 |
+| Window: row_number() OVER (PARTITION BY ...) | PASS 4 |
+| UPDATE ... FROM | PASS 9 |
+| ALTER TABLE ADD / RENAME / DROP COLUMN | PASS a,bb |
+| VACUUM INTO (online backup) | PASS  |
+| PRAGMA application_id / user_version round trip | PASS 1095583053\|7 |
+| PRAGMA integrity_check | PASS ok |
+| PRAGMA journal_mode = WAL | PASS wal |
+| PRAGMA synchronous = FULL (reads back 2) | PASS 2 |
+| PRAGMA synchronous = NORMAL (reads back 1) | PASS 1 |
+| PRAGMA foreign_keys = ON (reads back 1) | PASS 1 |
+| PRAGMA foreign_keys default on a new connection | PASS 1 |
+| PRAGMA busy_timeout = 5000 (read back) | PASS 5000 |
+| PRAGMA trusted_schema = OFF | PASS 0 |
+| PRAGMA temp_store = MEMORY | PASS 2 |
+| PRAGMA wal_autocheckpoint = 1000 | PASS 1000 |
+| PRAGMA journal_size_limit = 67108864 | PASS 67108864 |
+| PRAGMA mmap_size = 67108864 | PASS 67108864 |
+| PRAGMA cache_size = -8192 | PASS -8192 |
+| PRAGMA fullfsync = ON (read back; effective on macOS only) | PASS 1 |
+| PRAGMA checkpoint_fullfsync = ON (read back; effective on macOS only) | PASS 1 |
+| PRAGMA query_only = 1 refuses writes | PASS refused as expected: attempt to write a readonly database |
+| PRAGMA wal_checkpoint(TRUNCATE) | PASS 0\|0\|0 |
+| FTS5 contentless + contentless_delete=1 + porter unicode61 remove_diacritics 2 | PASS 1 |
+| FTS5 trigram tokenizer (substring match) | PASS 7 |
+| FTS5 bm25(), rank, ORDER BY rowid DESC LIMIT (AM-ADR-47 window) | PASS 3,2 |
+| fts5vocab row mode (term document counts, AM-ADR-47) | PASS a\|3 |
+| FTS5 contentless_unindexed (SQLite 3.48+; not used by the design) | PASS  |
+| Native vector functions: vector32 / vector_distance_cos | PASS 1 |
+| F32_BLOB(n) column type in a STRICT table | FAIL error: unknown datatype for v.e: "F32_BLOB(4)" |
+| libsql_vector_idx on F32_BLOB(4) + vector_top_k | PASS 1,3 |
+
+compile_options: ATOMIC_INTRINSICS=1 COMPILER=gcc-13.3.0 DEFAULT_AUTOVACUUM DEFAULT_CACHE_SIZE=-2000 DEFAULT_FILE_FORMAT=4 DEFAULT_FOREIGN_KEYS DEFAULT_JOURNAL_SIZE_LIMIT=-1 DEFAULT_MMAP_SIZE=0 DEFAULT_PAGE_SIZE=4096 DEFAULT_PCACHE_INITSZ=20 DEFAULT_RECURSIVE_TRIGGERS DEFAULT_SECTOR_SIZE=4096 DEFAULT_SYNCHRONOUS=2 DEFAULT_WAL_AUTOCHECKPOINT=1000 DEFAULT_WAL_SYNCHRONOUS=2 DEFAULT_WORKER_THREADS=0 DIRECT_OVERFLOW_READ ENABLE_API_ARMOR ENABLE_COLUMN_METADATA ENABLE_DBSTAT_VTAB ENABLE_FTS3 ENABLE_FTS3_PARENTHESIS ENABLE_FTS5 ENABLE_LOAD_EXTENSION ENABLE_MEMORY_MANAGEMENT ENABLE_RTREE ENABLE_STAT4 MALLOC_SOFT_LIMIT=1024 MAX_ATTACHED=10 MAX_COLUMN=2000 MAX_COMPOUND_SELECT=500 MAX_DEFAULT_PAGE_SIZE=8192 MAX_EXPR_DEPTH=1000 MAX_FUNCTION_ARG=127 MAX_LENGTH=1000000000 MAX_LIKE_PATTERN_LENGTH=50000 MAX_MMAP_SIZE=0x7fff0000 MAX_PAGE_COUNT=0xfffffffe MAX_PAGE_SIZE=65536 MAX_SQL_LENGTH=1000000000 MAX_TRIGGER_DEPTH=1000 MAX_VARIABLE_NUMBER=32766 MAX_VDBE_OP=250000000 MAX_WORKER_THREADS=8 MUTEX_PTHREADS SOUNDEX SYSTEM_MALLOC TEMP_STORE=1 THREADSAFE=1 USE_URI

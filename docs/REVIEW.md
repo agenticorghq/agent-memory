@@ -3,30 +3,34 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+2. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+   S-8, which finish the storage and search design: centred binary codes with 32 candidates per
+   result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
+   as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
+3. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-3. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+4. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-4. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+5. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-5. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+6. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-6. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+7. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-7. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+8. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-8. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+9. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-9. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+10. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-10. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+11. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -59,9 +63,9 @@ This file is the single decision ledger. Read it top down:
 | Admin management API | One API for any host: create or register agents (with their identity file), list, show, delete; enrollment approval; devices; tokens for hosts to inject; admin keys; export, upload, import and move; TLS rotation; browser UI login codes (P3b); status | AM-ADR-42, [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api) |
 | Graph | A property graph inside each agent store: entity nodes (16 kinds), claim edges (memories with triples), mention edges with spans, memory links, source anchors; a predicate registry; traversal in the core over covering indexes; no graph database. `check` walks have no per-node cap; a truncated walk answers `unknown`, never `clear`. People and agents merge only on a shared identity or by the admin | AM-ADR-29, [storage §3](agent-memory-storage.md#3-the-graph) |
 | Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten. Writes hint entity kinds from P1a (`entity_kinds`); predicates that allow one kind imply it | AM-ADR-29, AM-ADR-54, [recall §5](agent-memory-recall.md#5-about-an-entity) |
-| Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores (readers `max_open / 2`, measured descriptor and memory budgets, warm and cold open costs budgeted separately); one writer lane per agent with group commit and the durability stage; lazy per-agent migrations in a cheap style (no `ADD COLUMN` on large tables; stores served on their old schema where a step allows). **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3) | AM-ADR-27, AM-ADR-46, AM-ADR-61, AM-ADR-62, AM-ADR-65, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
+| Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores (readers `max_open / 2`, measured descriptor and memory budgets, warm and cold open costs budgeted separately); one writer lane per agent with group commit and the durability stage; lazy per-agent migrations in a cheap style (no `ADD COLUMN` on large tables; stores served on their old schema where a step allows). **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3). Backend history: sqlite-vec dropped (S-3); libSQL, Turso's C fork, measured and not adopted (S-8: parity at best, an older SQLite without recent WAL and FTS5 fixes, a vector index that loses on recall at equal latency) | AM-ADR-27, AM-ADR-46, AM-ADR-61, AM-ADR-62, AM-ADR-65, AM-ADR-69, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
 | Postgres layout | `schema_per_agent` by default, **at most 1,000 agents per database** (S-PG: 202 relations, 0.68 MiB of catalog and 202 files per agent; hot requests flat at 2.2-2.7 ms), with agent-affinity pooling, recycling after 200 distinct schemas, the lock-table setting and export-stream per-agent backups mandatory; `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) above 1,000 and when agents are created often (240 ms per schema against 0.7 ms); one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream | AM-ADR-28, AM-ADR-63, [storage §8](agent-memory-storage.md#8-postgres-backend) |
-| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. At 1M: frequent-term lexical queries rank a window of the newest matches; vector search runs over core-resident binary codes (about 57 MB per 1M-memory agent) with a primary-key rerank and a recall gate on real embeddings | AM-ADR-47, AM-ADR-48, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
+| Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. Lexical: terms in more than 2 % of an agent's memories are left out of the FTS5 `MATCH` but scored in the core on its candidates (FTS5's BM25 and an FTS5-compatible tokenizer with a parity test); frequent-only queries take the newest 2,000 matches without `bm25()`; H16 at 1M ≤ 60 ms p95 for questions with non-frequent terms (owner re-budget; S-6 55.2 ms) and ≤ 25 ms for frequent-only, `recall` lexical + graph ≤ 70 ms at 1M; a pruning lexical engine is a later option. Vectors: **centred binary codes** (the sign of `v − μ`, `μ` a fixed per-model centre shipped in the model manifest) resident in the core, about 57 MB per 1M-memory agent, the hardware popcount, 32 candidates per result (64 as the fallback) and a primary-key rerank; recall@50 0.989 at 100k, about 0.97-0.98 at 1M (estimated, being confirmed by the P2 gate on a pinned 1M real-embedding fixture) | AM-ADR-47, AM-ADR-48, AM-ADR-66, AM-ADR-67, AM-ADR-68, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
@@ -111,11 +115,12 @@ by the round-4 decisions.
 | RC-17 to RC-31 | Accepted (round 2, below); RC-19 amended by RC-36, RC-20 by RC-40, RC-25 by RC-37 |
 | RC-32 to RC-35 | Round 3: RC-33 and RC-34 accepted; **RC-32 superseded by RC-42 and RC-45**; **RC-35 superseded by RC-44** |
 | RC-36 to RC-46 | Accepted (round 4, below); RC-41 settled by RC-49, and the pending transport choice of RC-42 by RC-47 |
-| RC-47 to RC-50 | Accepted (round 5, below); RC-47's gRPC clause replaced by RC-51 |
+| RC-47 to RC-50 | Accepted (round 5, below); RC-47's gRPC clause replaced by RC-51; RC-50 amended by RC-65 and RC-66 |
 | RC-51 and RC-52 | Accepted (round 6, below) |
 | RC-53 to RC-56 | Accepted (round 7, below) |
 | RC-57 to RC-59 | Accepted (round 8, below) |
 | RC-60 to RC-64 | Accepted (round 9, below) |
+| RC-65 and RC-66 | Accepted (round 10, below) |
 
 ### Decision index (AM-ADR)
 
@@ -136,11 +141,12 @@ by the round-4 decisions.
 | 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42; in round 6: the gRPC parts of 15, 16 and 24 superseded by 49 (16 now reads "`tokio` only in the optional HTTP edge crate"), 14 amended by 49; in round 7: 29 amended by 54 (entity kind hints) |
 | 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)); **31 superseded by 40**, **32 superseded by 39** |
 | 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49; 40 amended by 58, 59 and 60 (round 8: the polkit claim corrected) |
-| 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes; the gRPC clause of 44 superseded by 49 |
+| 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes; the gRPC clause of 44 superseded by 49; in round 10: 47 amended by 67, 48 by 66 |
 | 49-51 | Round 6 | Accepted ([below](#new-decisions-am-adr-49-to-51)): HTTP/JSON API instead of gRPC, browser sessions for the UI, frame rules and canonical proofs |
 | 52-57 | Round 7 | Accepted ([below](#new-decisions-am-adr-52-to-57)): typed read results, settle as an engine control, entity kind hints from P1a (amends 29), the conflict-walk path rule, deterministic rule delivery, link-stage supersession time (amends 06) |
 | 58-60 | Round 8 | Accepted ([below](#new-decisions-am-adr-58-to-60)): the polkit password check, FIDO2 strong presence and the `agent-memory-keys` helper, Linux keystores and the token cache (all amend 40) |
 | 61-65 | Round 9 | Accepted ([below](#new-decisions-am-adr-61-to-65)): durable commits off the CPU threads (amends 19 and 27), cheap migration steps (amends 27), `schema_per_agent` conditions (amends 28), the power-loss test policy, store manager corrections and a cold-open budget (amends 27) |
+| 66-69 | Round 10 | Accepted ([below](#new-decisions-am-adr-66-to-69)): centred binary codes and 32 candidates per result (amends 48), frequent terms scored in the core and H16 re-budgeted at 1M (amends 47), the pruning lexical engine as a later option, libSQL not adopted (confirms 46) |
 
 ### Spikes and questions that still need the owner
 
@@ -150,9 +156,135 @@ by the round-4 decisions.
 | S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | **Linux half closed** in round 8 ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Whether to make FIDO2 mandatory for admin (`auth.admin_presence = "fido2"`, from P2); when to resume the macOS half |
 | Turso backend (deferred) | When Turso meets the entry criteria of [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) | Whether to schedule it |
 | S-7 fleet, power loss, write concurrency; S-PG Postgres `schema_per_agent` threshold | **Closed** in round 9 ([results](../spikes/fleet-durability/RESULTS.md)) | Nothing further; fsync-bound budgets are re-measured on the reference runner |
+| S-6 search at scale on real data; S-8 libSQL | **Closed** in round 10 ([S-6](../spikes/search-scale/RESULTS.md), [S-8](../spikes/libsql/RESULTS.md)); the 1M vector recall is estimated and **pending confirmation** by the P2 gate on the pinned 1M fixture | Optional: whether to fund the pruning lexical engine before its entry criteria are met ([plan §4](agent-memory-implementation-plan.md#4-phases)) |
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
-| Open questions for the owner | | None at present |
+| Open questions for the owner | | One optional: the timing of the pruning lexical engine (round 10) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 10 (2026-12-02): spikes S-6 (search at scale) and S-8 (libSQL)
+
+Spike S-6 ([results](../spikes/search-scale/RESULTS.md)) measured search on real data: a scale set
+of 1M memory-length sentences from Simple English Wikipedia (median 83 bytes), and a quality set of
+100k BEIR NQ passages with relevance judgements. Embedding finished only 180k of the 1M sentences
+within the time-box, so vector recall is measured at 100k and 180k and **estimated at 1M**; the 1M
+vector latency ran on the real 100k vectors tiled ten times, and the 1M lexical numbers are complete.
+Spike S-8 ([results](../spikes/libsql/RESULTS.md)) measured libSQL, Turso's C fork of SQLite, against
+SQLite on the S-3 workloads and on real embeddings. Both ran on the shared 4-vCPU VM with other
+spikes' jobs running and every timed section gated on a load below 1.5: read ratios more than
+absolute numbers. This round finishes the storage and search design.
+
+### Results
+
+| Part | Result |
+| --- | --- |
+| Binary codes as designed (sign, k' = 8k) | recall@50 against exact **0.876 at 100k, 0.865 at 180k, about 0.83 at 1M** (estimated), against ≥ 0.95: **fail**. Cause: granite's embeddings are anisotropic (mean vector norm 0.83; 91 of 384 sign bits are set in more than 70 % or fewer than 30 % of memories), so plain sign codes waste capacity |
+| Centred codes | The sign of `v − μ` balances every bit (47-55 % set) at the same 48 bytes. With k' = 32k: **0.989 at 100k, 0.986 at 180k, about 0.97-0.98 at 1M** (estimated); 4.4 / 5.4 ms p50 / p95 at 100k, **17.3 / 22.3 ms at 1M** (budgets 15 and 40). With k' = 64k: 0.997 / 0.996 / about 0.99, 29.0 ms p95 at 1M. A centre from another corpus (cosine 0.997 with the first) gives the same recall |
+| Popcount and rerank | The 1M scan takes 28 ms with the default target's software popcount (S-3's number) and 8.5 ms with the instruction; the primary-key rerank costs about 3.6 ms per 1,000 candidates at 1M. Building the index on open: 0.92 s at 1M; recomputing centred codes from the f32 vectors: 2.1 s per 1M |
+| Vector alternatives | Plain codes with more candidates: 0.977 at k' = 1,600, 0.993 at 3,200 (passes, less margin). Centred Hamming then an int8 stage: 0.993 at 441 MB per 1M. Centred Hamming then a 2-bit stage: 0.991, 16 ms p95 at 1M, 153 MB per 1M. Full table-lookup scans: 53 / 122 ms p95 at 1M. HNSW (`hnsw_rs`, f32, M = 16): 0.977 at 4 ms p95 (ef 128) for about 4.4 KB per memory and a 99 s build per 100k |
+| Lexical shape as designed | **-8.64 points of NDCG@10** against the unwindowed shape on NQ (0.441 against 0.528): a term in 2 % of rows still carries ranking signal. Frequent-only queries 30.5 / **54.0 ms** at 1M, because FTS5's `bm25()` counts every match of each phrase for its IDF (26 / 47 ms of it); mixed questions 27.2 / 48.5 ms at 1M |
+| Lexical "complete" | Frequent terms left out of the `MATCH`, their BM25 added in the core to the top 200 candidates: **-0.35 points** (-0.19 with 400 candidates). Latency: ≤ 6.7 ms p95 for every class at 100k (budget 8); at 1M, frequent-only 6.9 ms, rare-only questions 53.2 ms and **mixed questions 55.2 ms** p95, because FTS5 scores every match of the 3-5 mid-frequency terms (median 21k rows) and has no top-k pruning. A 0.5 % threshold would reach 16.7 ms at a cost of 7 points |
+| Term statistics | `fts5vocab` per term (`term = ?`): 0.14 ms at 1M; reading the whole frequent set: 10.1 s at 1M. NQ passages are about 5× longer than memories (median 421 against 83 bytes): 454 terms cross 2 % there, 66-68 on memory-length text |
+| Hybrid | Lexical + vector against lexical only on NQ: **+15.7 points of Recall@10** overall (0.740 → 0.897) and **+20.8** on the paraphrase-like subset (0.634 → 0.842). On NQ the vector generator alone (0.932) beats the equal-weight fusion, so `w_L` and `w_V` are tuned on the S3 corpus |
+| S-8 relational and lexical parity | libSQL 0.10.0 (SQLite 3.47.0) accepted the whole DDL, every pragma and FTS5 option, with the same plans and file sizes; frequent-term FTS5 13-23 % slower; everything else equal within noise. The newest-2,000 window *with* `bm25()`: 3.9-4.4 ms p50, 5.8-6.5 ms p95 at 1M on S-3's synthetic store (one frequent term in 10 % of rows) |
+| S-8 vector index (DiskANN) | 100k real embeddings: `float1bit` neighbours 0.773 at 7.9 ms p95; with `search_l = 1000` 0.958 at 184 ms; `float8` 0.994 at 18.2 ms with 26.6 KB of index per memory (about 27 GB at 1M) and 8-14 ms per inserted row. A store with the index fails `integrity_check`, writes to the table and `VACUUM` in stock SQLite tools, and the index cannot live on a `STRICT` table |
+| S-8 maintenance | 7 SQLite minor versions behind, with no backport in the public record of the WAL-reset corruption fix or the 2025-2026 FTS5, FTS3 and R-Tree CVE fixes; its README sends new projects to Turso; crash test passed (SQLite's WAL); encryption via SQLite3MultipleCiphers costs 30-45 % on commits and needs `mmap_size = 0` |
+
+### Decisions
+
+| Area | Decision | Where |
+| --- | --- | --- |
+| Vector codes | **Centred codes**: a memory's code is the sign of each dimension of `v − μ`; the query's code the sign of `q − μ`. `μ` (384 f32, 1.5 KB) is a constant of the model, computed once per model revision as the mean embedding of a pinned reference corpus, shipped in the model manifest with its blake3, and copied into `embedding_spaces.code_center` (with `center_hash`) when a space is created. A centre never changes within a space: a new model is a new space with the manifest's centre; a new centre for the same model is a new space built by the `reembed` job from the stored f32 vectors (about 2.1 s per 1M, no model), switched atomically | storage §1, §6 DDL, §10.3, §11, §15; server and CLI §9.3, §9.4 |
+| Candidates and popcount | `search.code_candidates` = **32** (k' = 1,600 for 50 results); **64** (k' = 3,200) if the P2 gate at 1M reads below 0.95, then a 2-bit second stage. The hardware popcount is picked at run time (`popcnt` feature detection or an x86-64-v2 build; Apple Silicon `cnt`) | storage §10.1, §10.3; architecture §12; recall §3.1, §15 |
+| 1M recall | Written as "**about 0.97-0.98, estimated, being confirmed**"; the S3 gate at 1M runs on a **pinned 1M real-embedding fixture** (a pinned corpus revision embedded by the pinned default model), rebuilt by a script and cached on the bench runner, not committed | evaluation §4, §5; plan P2, A2-5 |
+| Lexical shape | Frequent terms (> 2 % of rows) **left out of candidate generation but kept for scoring**: candidates from a `MATCH` over the non-frequent terms (top `4 × limit` by FTS5's BM25), then the core adds each frequent term's BM25 with FTS5's formula (k1 1.2, b 0.75, column weights 1.0 / 0.6), cached per-term document counts (`fts5vocab`, `WHERE term = ?`) and the average row length. Frequent-only queries take the newest 2,000 matches **without `rank` or `bm25()`** and are scored the same way. The core's tokenizer is a port of FTS5's `porter unicode61 remove_diacritics 2`, with a parity test against FTS5. From P1a, since the 8 ms budget at 100k needs it | storage §1, §10.3; recall §3.1, §15; architecture §12; plan P1a, §6 |
+| Lexical budgets | **H16 at 1M ≤ 60 ms p95 for queries with non-frequent terms** (mixed and rare-only questions; owner re-budget; S-6 55.2 and 53.2 ms); frequent-only keeps ≤ 25 ms at 1M (6.9 ms); every class keeps ≤ 8 ms at 100k (≤ 6.7 ms). `recall` lexical + graph at 1M ≤ 70 ms (was 50); the full-recall rows at 1M are unchanged, because the lexical, graph and vector generators and the query embedding run concurrently | storage §10.1, §10.3; architecture §8; plan A2-5; REQ-01 |
+| Lexical quality gate | Within 1 point of NDCG@10 of the unwindowed shape **on the S3 corpus and on a pinned BEIR NQ subset** (rebuilt by script, not committed), with the caveat that NQ passages are about 5× longer than memories and overstate the loss | evaluation §4, §4.1 |
+| Pruning engine | A later option, not scheduled: a lexical engine with dynamic pruning (block-max WAND: a dedicated index such as tantivy, or a BM25 index kept by the core) behind the lexical port. Entry criteria: 1M-memory stores become common, or mixed H16 misses ≤ 60 ms p95 at 1M on the reference runner. The owner can fund it sooner. Not Turso's tantivy-based FTS, which S-3 found experimental | storage §10.3; plan §4 |
+| libSQL | Not adopted; SQLite stays the only embedded engine, Turso stays the deferred preference | storage §7.0, §10.3; plan spikes |
+
+### New requirement changes RC-65 and RC-66
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-65 | Vector search over binary codes (the sign of each dimension), k' = 8k, with a recall gate on real embeddings | Codes centred on a fixed per-model mean shipped in the model manifest; 32 candidates per result (64 as the fallback); the hardware popcount; the 1M recall gate on a pinned real-embedding fixture; the 1M figure an estimate until the gate reads it | S-6 vectors |
+| RC-66 | Frequent terms dropped from mixed queries; frequent-only queries ranked over the newest 2,000 matches; H16 ≤ 25 ms at 1M, unmeasured | Frequent terms kept for scoring in the core (FTS5-compatible tokenizer, parity test); the window without `bm25()`; the quality gate also on BEIR NQ; H16 at 1M ≤ 60 ms for queries with non-frequent terms and ≤ 25 ms for frequent-only; `recall` lexical + graph at 1M ≤ 70 ms | S-6 lexical, owner re-budget |
+
+### New decisions AM-ADR-66 to 69
+
+**AM-ADR-66 Centred binary codes, 32 candidates per result** (RC-65; amends AM-ADR-48). *Context*:
+on real embeddings from the default model, the plain sign codes with k' = 8k reached recall@50 0.876
+at 100k and about 0.83 at 1M (estimated), against 0.95; the model's embeddings are lopsided (mean
+norm 0.83). *Decision*: the code is the sign of `v − μ`, with `μ` a constant of the model's
+embedding space computed once from a pinned reference corpus, shipped in the manifest and stored in
+`embedding_spaces.code_center`; a different centre is a different space. `code_candidates` = 32
+(k' = 1,600), 64 as the documented fallback; the popcount instruction picked at run time. The 1M
+recall (about 0.97-0.98) is an estimate until the P2 gate measures it on a pinned 1M fixture.
+*Alternatives*: plain codes with 32-64 candidates (0.977-0.993 at 100k, less margin at the same
+cost); a centred Hamming stage followed by int8 (0.993, 441 MB per 1M) or 2-bit codes (0.991, 153 MB
+per 1M; kept as the second fallback); full table-lookup scans (53-122 ms at 1M); HNSW (0.977 at 4 ms,
+but about 4.4 GB per 1M and a 99 s build per 100k); libSQL's DiskANN index (S-8: 0.773 with
+`float1bit`, 0.994 with `float8` at 26.6 KB per memory and 8-14 ms per insert; files stock SQLite
+cannot check). *Consequences*: the same 57 B per memory and the same scan; a rerank of 1,600 rows
+(about 6 ms at 1M); a 1.5 KB centre per space; a release that changes the centre triggers a
+model-free recode, not a re-embedding.
+
+**AM-ADR-67 Frequent terms scored in the core; H16 re-budgeted at 1M** (RC-66; amends AM-ADR-47).
+*Context*: S-6 found the windowed shape losing 8.64 points of NDCG@10 on NQ and frequent-only
+queries at 54 ms p95 at 1M; and real questions at 1M cost about 55 ms whatever the shape, because
+FTS5 scores every match of their mid-frequency terms. *Decision*: frequent terms stay out of the
+`MATCH` and are scored in the core on the top 200 candidates with FTS5's BM25 and a ported
+FTS5-compatible tokenizer (parity test); frequent-only queries take the newest 2,000 matches without
+`bm25()`; per-term document counts looked up per term and cached. Owner re-budget: H16 at 1M ≤ 60 ms
+p95 for queries with non-frequent terms, ≤ 25 ms for frequent-only; `recall` lexical + graph at 1M
+≤ 70 ms; 100k budgets unchanged. *Alternatives*: a 0.5 % threshold (meets 25 ms, -7 points); a 10 %
+threshold (-0.84 points, but keeps 100k-match terms in the `MATCH`); a posting budget (-13.5
+points); a temporary FTS5 table as the tokenizer (exact but slow); a pruning engine now (AM-ADR-68).
+*Consequences*: -0.35 points against unrestricted ranking on NQ; about 600 lines of ported
+tokenizer kept at parity with the bundled SQLite; the 1M lexical budget is honest rather than
+aspirational.
+
+**AM-ADR-68 Pruning lexical engine as a later option**. *Decision*: a lexical engine with dynamic
+pruning (block-max WAND; a dedicated index such as tantivy, or a BM25 index kept by the core) may
+replace FTS5 ranking behind the lexical port when 1M-memory stores become common in deployments or
+mixed H16 misses ≤ 60 ms p95 at 1M on the reference runner; the owner can fund it sooner. Acceptance
+in [plan §4](agent-memory-implementation-plan.md#4-phases). *Alternatives*: Turso's tantivy-based FTS
+(experimental in S-3); nothing (the re-budget stands). *Consequences*: the lexical port keeps the
+ranking contract (BM25 over all query terms, the S3 and NQ gates) engine-neutral.
+
+**AM-ADR-69 libSQL not adopted** (confirms AM-ADR-46). *Decision*: SQLite (rusqlite, bundled) stays
+the only embedded engine; libSQL is recorded in the backend history. *Alternatives*: libSQL as the
+engine or as an optional backend; its vector index. *Consequences*: none for the design; if
+encryption at rest is ever needed, SQLCipher or SQLite3MultipleCiphers over a current SQLite do not
+require libSQL.
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| Which 1M lexical queries get the 60 ms budget | Every query with non-frequent terms (mixed and rare-only), not mixed alone; frequent-only keeps 25 ms | S-6 measured rare-only questions at 53.2 ms p95 at 1M; a 25 ms budget for them would be known to fail. The 100k budget stays 8 ms (met at ≤ 6.7 ms) |
+| S-8's window figure | Cited as measured: newest 2,000 **with** `bm25()`, 3.9-4.4 ms p50 at 1M, on one synthetic term in 10 % of rows | It is consistent with S-6: `bm25()`'s count grows with each term's matches, and S-6's frequent-only queries carry several terms matching up to 62 % of rows (26 / 47 ms) |
+| Where the centre lives | In the model manifest, copied into the space; a new centre is a new space | The centre is a property of the model (two corpora gave the same recall); codes and queries can never disagree, and a store needs no statistics pass |
+| Recode without a new job kind | The `reembed` job copies f32 vectors and recomputes codes when only the centre changed | No IDL or job-enum change; the switch is the same atomic space swap |
+| Embedding space name | Gains the centre hash prefix | `name` is `UNIQUE`; two spaces of one model with different centres must coexist during a recode |
+| When the lexical completion ships | P1a, with the tokenizer parity test; the NQ gate in the P1a S3 subset | Unrestricted ranking misses 8 ms at 100k (137 ms p95 for real questions), and the shape without completion fails quality |
+| Fallback order for vectors | k' = 64k before a 2-bit stage | No memory or schema change; 29 ms p95 at 1M is within 40 |
+| 1M fixture | Not committed; rebuilt by script from pinned inputs and cached on the bench runner | About 2 GB of vectors and CC BY-SA text; about 1.8 h of embedding on a quiet 4-vCPU machine |
+
+### Open questions for the owner
+
+One, optional: whether to fund the pruning lexical engine before its entry criteria are met. Nothing
+else waits on the owner; the 1M vector recall is confirmed by the P2 gate, not by a decision.
+
+### Document changes (round 10)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-storage.md](agent-memory-storage.md) | §1 vector and lexical rows; §7.0 libSQL paragraph; DDL (`code_center`, `center_hash`, space name, code comment, k' = 32k); H16, H17, H32 rows; §10.1 H16 split and the 1M re-budget, H17 and H32 rerank of 32k; §10.3 rewritten (lexical steps with S-6 numbers, the remaining 1M cost, the pruning option, centred codes, candidates, popcount, alternatives table); §11 cache row; §15 lexical and vector row |
+| [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md) | §9.3 the code centre in the pinned manifest; §9.4 centres per space and the model-free recode |
+| [agent-memory-architecture.md](agent-memory-architecture.md), [agent-memory-recall.md](agent-memory-recall.md) | §8 `recall` lexical + graph at 1M ≤ 70 ms and why full recall still fits; §12 `code_candidates = 32` and the frequent-term comments; recall §3.1 lexical and vector generators, §15 costs |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | S3 gates with S-6's measured values, the pinned 1M fixture, the NQ gate and the hybrid result; §4.1 subsets; §5 the 1M bench per query class |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md), [README.md](README.md) | Spike table (S-6, S-8 closed), P1a lexical completion and centred codes, A1a-3, P2 scope, A2-5, the pruning-engine option, the Turso milestone's tokenizer note, unit tests, risks (mitigated); RC-65 and RC-66; status |
+| [S3 fixture](../crates/agent-memory-testkit/fixtures/traces/s03_retrieval_p1a.jsonl) | The meta line's note on later sets (the frequent-term gate in the P1a bench with BEIR NQ, the 1M recall gate on the pinned fixture), regenerated by its generator; no step changed; the validator passes |
 
 ## Round 9 (2026-12-02): spike S-7 (fleet, power loss, write concurrency, S-PG)
 
@@ -803,6 +935,9 @@ reruns per Turso release; the owner's preference is recorded as deferred, not dr
 rank the newest 2,000 matches, with `meta.warnings: ["lexical_window"]`. *Alternatives*: re-budget
 H16 at 1M to S-3's measured 122 ms; a lexical engine outside SQLite. *Consequences*: FTS5 work bounded
 by the window; unmeasured until the P2 bench, which gates it, with a re-budget as the fallback.
+*Round 10*: amended by AM-ADR-67. S-6 found the shape failing on real data (-8.64 points of NDCG@10
+on BEIR NQ; frequent-only 54 ms p95 at 1M, because `bm25()` counts every match); frequent terms are
+now kept for scoring in the core, the window runs without `bm25()`, and H16 at 1M is re-budgeted.
 
 **AM-ADR-48 Vector search over core-resident binary codes** (amends H17 and H32). *Decision*: per
 open store, the active space's 48-byte codes, with row ids and flags, are held in the core. A
@@ -810,7 +945,11 @@ popcount scan picks k' = 8k candidates, reranked exactly by primary key in SQL. 
 tables are dropped. *Consequences*: H17 within budget at 100k and 1M on S-3's data; about 57 MB per
 1M-memory agent in the cache budget, rebuilt lazily on open; recall must pass a gate on real
 embeddings, with more candidates or a larger f32 rerank as the fallback; no `unsafe` extension
-registration.
+registration. *Round 10*: amended by AM-ADR-66. On real embeddings (S-6) these plain sign codes
+with k' = 8k failed the gate (0.876 at 100k); codes are now centred on a per-model mean, k' = 32k,
+and the popcount instruction is picked at run time. Alternatives measured since: libSQL's DiskANN
+index (S-8; recall@50 0.773 with `float1bit`, 0.994 with `float8` at 26.6 KB per memory and 8-14 ms
+per insert, against 0.977 for plain codes at k' = 32k), HNSW, int8 and 2-bit second stages (AM-ADR-66).
 
 ### Open questions for the owner
 

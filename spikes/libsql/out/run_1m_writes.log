@@ -1,0 +1,9 @@
+== 17:36:29 load 1.53 2.98 4.70: sh -c ./target/libsql/release/bench --n 1000000 --db data/bench/shared_1000000.db --phases write --tag w2 > out/run_libsql_1000000_w2.txt 2>&1
+== exit 0
+== 17:37:00 load 1.45 2.82 4.59: sh -c ./target/sqlite/release/bench --n 1000000 --db data/bench/shared_1000000.db --phases write --tag w2 > out/run_sqlite_1000000_w2.txt 2>&1
+== exit 0
+== 17:37:16 load 1.26 2.71 4.53: sh -c ./target/sqlite/release/bench --n 1000000 --db data/bench/shared_1000000.db --phases write --tag w3 > out/run_sqlite_1000000_w3.txt 2>&1
+== exit 0
+== 17:37:20 load 1.32 2.70 4.51: sh -c ./target/libsql/release/bench --n 1000000 --db data/bench/shared_1000000.db --phases write --tag w3 > out/run_libsql_1000000_w3.txt 2>&1
+== exit 0
+== done 17:37:25

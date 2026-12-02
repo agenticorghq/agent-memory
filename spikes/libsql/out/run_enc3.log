@@ -1,0 +1,15 @@
+== 17:48:14 load 1.36 1.60 2.96: sh -c SPIKE_CIPHER=aes256cbc SPIKE_KEY=spike-passphrase ./target/libsql-mc/release/bench --n 100000 --dir data/enc_aes --rebuild --phases load,query,write,open --tag enc_aes256cbc_r1 > out/run_enc_aes_r1.txt 2>&1
+== exit 0
+== 17:51:27 load 1.89 2.12 2.93: sh -c ./target/libsql-mc/release/bench --n 100000 --dir data/enc_plain --rebuild --phases load,query,write,open --tag enc_plain_r3 > out/run_enc_plain_r3.txt 2>&1
+== exit 0
+== 17:52:31 load 1.39 1.92 2.81: sh -c SPIKE_CIPHER=aes256cbc SPIKE_KEY=spike-passphrase ./target/libsql-mc/release/bench --n 100000 --dir data/enc_aes --phases query,write,open --tag enc_aes256cbc_r2 > out/run_enc_aes_r2.txt 2>&1
+== exit 0
+== 17:53:15 load 2.00 1.99 2.79: sh -c ./target/libsql-mc/release/bench --n 100000 --dir data/enc_plain --phases query,write,open --tag enc_plain_r4 > out/run_enc_plain_r4.txt 2>&1
+== exit 0
+== plaintext check (count of lines containing a known column value)
+data/enc_plain: 21571
+data/enc_aes: 0
+Error: in prepare, file is not a database (26)
+-rw-r--r-- 1 root root 350961664 Dec  2 17:52 data/enc_aes/libsql_100000.db
+-rw-r--r-- 1 root root 350961664 Dec  2 17:55 data/enc_plain/libsql_100000.db
+== done 17:56:00

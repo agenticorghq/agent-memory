@@ -1,0 +1,28 @@
+[load] 20000 nodes + aliases (+ trigram name index) in 0.6 s
+[load] 100000 memories in 25.1 s (3977 memories/s incl. FTS5, vector + code row, mentions; 100 memories per INSERT); memory rows+FTS5 6.9 s, vectors+mentions 5.0 s
+[load] 200000 edges in 6.3 s (31951/s)
+[query] fts_design frequent: p50 11.971 ms, p95 19.055 ms, p99 22.130 ms (n=300) (hits 50) | rare: p50 0.065 ms, p95 0.102 ms, p99 0.116 ms (n=300)
+[query] fts_single frequent: p50 10.414 ms, p95 18.602 ms, p99 23.990 ms (n=300) (hits 50) | rare: p50 0.048 ms, p95 0.083 ms, p99 0.121 ms (n=300)
+[query] fts_two_step frequent: p50 9.387 ms, p95 14.423 ms, p99 17.175 ms (n=300) (hits 50) | rare: p50 0.056 ms, p95 0.091 ms, p99 0.107 ms (n=300)
+[query] fts_window (AM-ADR-47 frequent-only: newest 2,000 matches + bm25) frequent: p50 1.576 ms, p95 2.443 ms, p99 2.616 ms (n=200)
+[query] core-resident binary codes top-400 + PK rerank top-50 (cosine in the core): p50 2.978 ms, p95 7.240 ms, p99 7.955 ms (n=200) (scan alone p50 1.210 ms, p95 2.034 ms, p99 5.644 ms (n=200); loading 100000 codes 109 ms)
+[query] rerank 400 rows by PK (fetch blobs + cosine in the core): p50 0.681 ms, p95 0.798 ms, p99 0.919 ms (n=100)
+[query] H1 name_key: p50 0.002 ms, p95 0.003 ms, p99 0.007 ms (n=2000) | H2 alias: p50 0.002 ms, p95 0.003 ms, p99 0.004 ms (n=2000)
+[query] H5 out-edges+predicate: p50 0.006 ms, p95 0.016 ms, p99 0.040 ms (n=2000) | hub nodes: p50 0.012 ms, p95 0.018 ms, p99 0.052 ms (n=500) | H6 in-edges+predicate: p50 0.005 ms, p95 0.014 ms, p99 0.030 ms (n=2000)
+[query] H7 depth-2 (out+in, ≤64 nodes, IN lists): p50 1.392 ms, p95 1.718 ms, p99 1.967 ms (n=500) (last visits 4057)
+[query] H8 entity recent mentions: p50 0.007 ms, p95 0.016 ms, p99 0.033 ms (n=2000) | H11 recent memories: p50 0.007 ms, p95 0.009 ms, p99 0.020 ms (n=1000)
+[query] fetch 50 memories by rid: p50 0.219 ms, p95 0.288 ms, p99 0.339 ms (n=500)
+[write] raw 4 KiB write + fsync on this disk: p50 3.999 ms, p95 4.165 ms, p99 8.002 ms (n=200)
+[write] single-row durable ack (memory + FTS5 + event, 1 txn, FULL): p50 4.004 ms, p95 11.177 ms, p99 20.453 ms (n=300)
+[write] single-row ack with synchronous = NORMAL: p50 0.148 ms, p95 0.494 ms, p99 16.503 ms (n=300)
+[write] group commit, 64 acks/txn with savepoints: 2607 acks/s; batch p50 17.946 ms, p95 60.042 ms, p99 119.740 ms (n=50)
+[write] pipeline group commit (vector + code row, mentions, UPDATE; 64/txn): 2099 ops/s
+[write] read-after-write: fresh ack found by FTS5 = 1
+[query_after_small_commits] fts_design frequent: p50 9.521 ms, p95 15.429 ms, p99 21.540 ms (n=300) (hits 50) | rare: p50 0.103 ms, p95 0.142 ms, p99 0.157 ms (n=300)
+[query_after_small_commits] fts_single frequent: p50 9.639 ms, p95 16.603 ms, p99 17.804 ms (n=300) (hits 50) | rare: p50 0.073 ms, p95 0.104 ms, p99 0.118 ms (n=300)
+[query_after_small_commits] fts_two_step frequent: p50 11.034 ms, p95 17.613 ms, p99 19.459 ms (n=300) (hits 50) | rare: p50 0.083 ms, p95 0.127 ms, p99 0.137 ms (n=300)
+[query_after_small_commits] fts_window (AM-ADR-47 frequent-only: newest 2,000 matches + bm25) frequent: p50 1.668 ms, p95 2.338 ms, p99 3.062 ms (n=200)
+[open] open + pragmas + schema check + close: p50 0.523 ms, p95 1.034 ms, p99 1.093 ms (n=100)
+[open] open + pragmas + first FTS query (rare term) + close: p50 1.073 ms, p95 1.532 ms, p99 1.600 ms (n=30)
+[open] open + pragmas + first FTS query (frequent term) + close: p50 11.253 ms, p95 13.519 ms, p99 14.423 ms (n=30)
+[open] RSS: +96 KiB after open, +5216 KiB after one frequent-term FTS query (cache_size 2 MiB)

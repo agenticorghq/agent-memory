@@ -1,0 +1,41 @@
+[lex] df cache for 5048 query terms filled in 522 ms
+[lex] 1000000 rows, threshold 20000 docs, 66 frequent terms (vocab read 6809 ms): [("the", 623370), ("of", 391590), ("in", 372901), ("and", 362848), ("a", 306068), ("is", 249541), ("to", 225967), ("wa", 197737), ("on", 146790), ("it", 126995), ("for", 113706), ("he", 109178), ("as", 94307), ("by", 92676), ("from", 86563), ("s", 81005), ("that", 80824), ("with", 79005), ("at", 69690), ("ar", 68830), ("an", 68708), ("hi", 59720), ("be", 50411), ("or", 48876), ("also", 47867), ("thei", 46578), ("thi", 45628), ("us", 42811), ("were", 40943), ("state", 40548), ("ha", 40407), ("american", 38449), ("first", 38447), ("which", 38409), ("peopl", 36562), ("she", 35528), ("have", 35395), ("not", 35206), ("after", 30983), ("other", 30269)]
+[lex] NQ query classes on this store: {"mixed": 3438, "rare_only": 14}
+[lat] frequent_only_derived: kept from an earlier run
+[load] 1-min load 1.51 >= 1.5; waiting before lexical mixed
+[load] 1-min load 4.06 >= 1.5; waiting before lexical mixed
+[load] 1-min load 7.48 >= 1.5; waiting before lexical mixed
+[load] 1-min load 9.56 >= 1.5; waiting before lexical mixed
+[load] 1-min load 11.63 >= 1.5; waiting before lexical mixed
+[load] 1-min load 11.92 >= 1.5; waiting before lexical mixed
+[load] 1-min load 11.84 >= 1.5; waiting before lexical mixed
+[load] 1-min load 11.56 >= 1.5; waiting before lexical mixed
+[load] 1-min load 11.56 >= 1.5; waiting before lexical mixed
+[load] 1-min load 10.75 >= 1.5; waiting before lexical mixed
+[load] 1-min load 9.17 >= 1.5; waiting before lexical mixed
+[load] 1-min load 7.76 >= 1.5; waiting before lexical mixed
+[load] 1-min load 6.64 >= 1.5; waiting before lexical mixed
+[load] 1-min load 5.62 >= 1.5; waiting before lexical mixed
+[load] 1-min load 4.76 >= 1.5; waiting before lexical mixed
+[load] 1-min load 4.18 >= 1.5; waiting before lexical mixed
+[load] 1-min load 3.62 >= 1.5; waiting before lexical mixed
+[load] 1-min load 3.06 >= 1.5; waiting before lexical mixed
+[load] 1-min load 2.59 >= 1.5; waiting before lexical mixed
+[load] 1-min load 2.19 >= 1.5; waiting before lexical mixed
+[load] 1-min load 1.85 >= 1.5; waiting before lexical mixed
+[load] 1-min load 1.65 >= 1.5; waiting before lexical mixed
+[load] 1.39 < 1.5: measuring lexical mixed
+[lat] mixed (n=60, median matches 710938): unwindowed 1286.481 / 1695.076 ms (p50 / p95, n=60) | windowed 27.230 / 48.505 ms (p50 / p95, n=60) | windowed+core-rank 27.368 / 48.031 ms (p50 / p95, n=60) | budget 1% 9.761 / 12.694 ms (p50 / p95, n=60) | budget 2% 18.557 / 30.153 ms (p50 / p95, n=60) | complete c200 27.734 / 55.180 ms (p50 / p95, n=60) | complete 0.5 % 8.790 / 16.729 ms (p50 / p95, n=60) | complete 1 % 19.036 / 39.803 ms (p50 / p95, n=60) | overlap@10 0.600 @50 0.580 | load 1.39
+[load] 1.49 < 1.5: measuring lexical rare_only
+[lat] rare_only (n=60, median matches 20936): unwindowed 29.413 / 53.390 ms (p50 / p95, n=60) | windowed 26.207 / 45.604 ms (p50 / p95, n=60) | windowed+core-rank 27.719 / 54.077 ms (p50 / p95, n=60) | budget 1% 9.134 / 11.907 ms (p50 / p95, n=60) | budget 2% 19.520 / 25.470 ms (p50 / p95, n=60) | complete c200 31.703 / 53.228 ms (p50 / p95, n=60) | complete 0.5 % 7.411 / 14.313 ms (p50 / p95, n=60) | complete 1 % 17.993 / 37.257 ms (p50 / p95, n=60) | overlap@10 1.000 @50 1.000 | load 1.49
+[load] 1.49 < 1.5: measuring lexical single_df_10_25pct
+[lat] single_df_10_25pct (n=7, median matches 146790): unwindowed 192.901 / 253.496 ms (p50 / p95, n=7) | windowed 5.228 / 7.340 ms (p50 / p95, n=7) | windowed+core-rank 0.773 / 0.800 ms (p50 / p95, n=7) | budget 1% 0.790 / 1.522 ms (p50 / p95, n=7) | budget 2% 0.841 / 1.453 ms (p50 / p95, n=7) | complete c200 5.901 / 6.435 ms (p50 / p95, n=7) | complete 0.5 % 4.651 / 6.020 ms (p50 / p95, n=7) | complete 1 % 4.798 / 5.890 ms (p50 / p95, n=7) | overlap@10 0.029 @50 0.011 | load 1.49
+[load] 1-min load 1.50 >= 1.5; waiting before lexical single_df_2_5pct
+[load] 1.26 < 1.5: measuring lexical single_df_2_5pct
+[lat] single_df_2_5pct (n=43, median matches 27996): unwindowed 32.049 / 54.579 ms (p50 / p95, n=43) | windowed 2.575 / 4.134 ms (p50 / p95, n=43) | windowed+core-rank 0.781 / 0.945 ms (p50 / p95, n=43) | budget 1% 0.788 / 0.854 ms (p50 / p95, n=43) | budget 2% 0.782 / 0.876 ms (p50 / p95, n=43) | complete c200 5.180 / 7.435 ms (p50 / p95, n=43) | complete 0.5 % 4.874 / 11.573 ms (p50 / p95, n=43) | complete 1 % 5.061 / 6.068 ms (p50 / p95, n=43) | overlap@10 0.035 @50 0.037 | load 1.26
+[load] 1.32 < 1.5: measuring lexical single_df_5_10pct
+[lat] single_df_5_10pct (n=11, median matches 79005): unwindowed 85.070 / 102.167 ms (p50 / p95, n=11) | windowed 3.791 / 4.658 ms (p50 / p95, n=11) | windowed+core-rank 0.778 / 0.935 ms (p50 / p95, n=11) | budget 1% 0.780 / 0.829 ms (p50 / p95, n=11) | budget 2% 0.751 / 0.806 ms (p50 / p95, n=11) | complete c200 4.237 / 4.695 ms (p50 / p95, n=11) | complete 0.5 % 4.280 / 4.890 ms (p50 / p95, n=11) | complete 1 % 5.974 / 6.422 ms (p50 / p95, n=11) | overlap@10 0.009 @50 0.011 | load 1.32
+[load] 1.38 < 1.5: measuring lexical single_df_over_25pct
+[lat] single_df_over_25pct (n=5, median matches 372901): unwindowed 447.534 / 967.408 ms (p50 / p95, n=5) | windowed 10.335 / 17.179 ms (p50 / p95, n=5) | windowed+core-rank 0.823 / 1.012 ms (p50 / p95, n=5) | budget 1% 0.970 / 8.219 ms (p50 / p95, n=5) | budget 2% 0.787 / 0.889 ms (p50 / p95, n=5) | complete c200 3.823 / 3.853 ms (p50 / p95, n=5) | complete 0.5 % 3.740 / 3.865 ms (p50 / p95, n=5) | complete 1 % 3.698 / 3.855 ms (p50 / p95, n=5) | overlap@10 0.000 @50 0.000 | load 1.38
+[load] 1.25 < 1.5: measuring window parts
+[lat] window parts: rowids only 0.580 / 0.878 ms (p50 / p95, n=60) | rowids + bm25 26.283 / 47.563 ms (p50 / p95, n=60)

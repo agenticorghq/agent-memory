@@ -1,0 +1,37 @@
+## vector (SQLite 3.47.0, libSQL 0.2.3)
+- create table: 
+- index with options: 
+- schema objects: table|libsql_vector_meta_shadow|CREATE TABLE libsql_vector_meta_shadow ( name TEXT PRIMARY KEY, metadata BLOB ) WITHOUT ROWID; table|v|CREATE TABLE v(rid INTEGER PRIMARY KEY, e F32_BLOB(4)); index|v_idx|CREATE INDEX v_idx ON v(libsql_vector_idx(e, 'metric=cosine', 'compress_neighbors=float1bit', 'max_neighbors=16')); table|v_idx_shadow|CREATE TABLE v_idx_shadow (index_key  INTEGER , data BLOB, PRIMARY KEY (index_key)); index|v_idx_shadow_idx|CREATE INDEX v_idx_shadow_idx ON v_idx_shadow (index_key)
+- insert 3: 
+- top_k: 1; 3; 2
+- top_k join + distance: 1|0; 3|0.0061; 2|1
+- rollback removes index entry: 1,3,2
+- savepoint rollback: 1,3,2,6
+- update moves vector: 1
+- delete: 2,3,6
+- NULL vector allowed (not indexed): 7
+- wrong dimension refused: ERROR vector index(insert): dimensions are different: 3 != 4
+- plain f32 blob accepted: 9
+- shadow row count vs table: 4|4
+- integrity_check: ok
+- index params (libsql_vector_meta_shadow): v_idx|99
+- vector index on STRICT table: ERROR unknown datatype for s.e: "F32_BLOB(4)"
+- vector index on BLOB column of a STRICT table: ERROR vector index: unexpected vector column type: BLOB
+- partial vector index (WHERE): ok
+- vector index on WITHOUT ROWID table: ok
+- filter needs a post-filter (top_k then WHERE): 9; 3
+- column type F32_BLOB(8) + index + insert: 1
+- column type F8_BLOB(8) + index + insert: ERROR vector index(insert): vector type differs from column type: 1 != 4
+- column type F1BIT_BLOB(8) + index + insert: ERROR vector index(insert): vector type differs from column type: 1 != 3
+- column type F16_BLOB(8) + index + insert: ERROR vector index(insert): vector type differs from column type: 1 != 5
+- column type FB16_BLOB(8) + index + insert: ERROR vector index(insert): vector type differs from column type: 1 != 6
+- column type F64_BLOB(8) + index + insert: ERROR vector index(insert): vector type differs from column type: 1 != 2
+- index option 'compress_neighbors=float8': ok
+- index option 'compress_neighbors=float1bit': ok
+- index option 'max_neighbors=8': ok
+- index option 'search_l=50': ok
+- index option 'insert_l=20': ok
+- index option 'alpha=1.4': ok
+- index option 'metric=l2': ok
+- index option 'metric=l2', 'compress_neighbors=float1bit': ERROR vector index: unable to initialize diskann: 1-bit compression available only for cosine metric
+- final integrity_check: ok

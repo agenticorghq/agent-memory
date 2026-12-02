@@ -1,0 +1,69 @@
+[lex] df cache for 5048 query terms filled in 357 ms
+[quality] 100000 rows, threshold 2000, 454 frequent terms
+[q] test0 "what is non controlling interest on balance sheet" class mixed rare ["interest", "balance", "sheet"]
+[q] test1 "how many episodes are in chicago fire season 4" class mixed rare ["chicago", "fire"]
+[q] test2 "who sings love will keep us alive by the eagles" class mixed rare ["sings", "keep", "alive", "eagles"]
+[quality] all/hybrid_design_windowed+sign_k400: {"n":3452,"ndcg10":0.6269,"recall10":0.8712}
+[quality] all/hybrid_unwindowed+exact: {"n":3452,"ndcg10":0.6705,"recall10":0.8968}
+[quality] all/hybrid_windowed+cent4000_adc: {"n":3452,"ndcg10":0.6273,"recall10":0.872}
+[quality] all/lex_budget_1pct: {"n":3452,"ndcg10":0.3273,"recall10":0.4999}
+[quality] all/lex_budget_2pct: {"n":3452,"ndcg10":0.3924,"recall10":0.5857}
+[quality] all/lex_budget_5pct: {"n":3452,"ndcg10":0.4625,"recall10":0.6729}
+[quality] all/lex_complete_2pct_c200: {"n":3452,"ndcg10":0.5241,"recall10":0.734}
+[quality] all/lex_complete_2pct_c400: {"n":3452,"ndcg10":0.5257,"recall10":0.7377}
+[quality] all/lex_fix_rarest2: {"n":3452,"ndcg10":0.4413,"recall10":0.6499}
+[quality] all/lex_rescore_2pct_c1000: {"n":3452,"ndcg10":0.5278,"recall10":0.7413}
+[quality] all/lex_rescore_2pct_c200: {"n":3452,"ndcg10":0.5245,"recall10":0.7345}
+[quality] all/lex_unwindowed: {"n":3452,"ndcg10":0.5276,"recall10":0.74}
+[quality] all/lex_windowed_10pct_w2000: {"n":3452,"ndcg10":0.5192,"recall10":0.7322}
+[quality] all/lex_windowed_2pct_w10000: {"n":3452,"ndcg10":0.4418,"recall10":0.6505}
+[quality] all/lex_windowed_2pct_w2000: {"n":3452,"ndcg10":0.4412,"recall10":0.6494}
+[quality] all/lex_windowed_2pct_w2000_core_rank: {"n":3452,"ndcg10":0.4409,"recall10":0.6491}
+[quality] all/lex_windowed_5pct_w2000: {"n":3452,"ndcg10":0.4979,"recall10":0.7122}
+[quality] all/vec_cent4000_adc_k400: {"n":3452,"ndcg10":0.7187,"recall10":0.9324}
+[quality] all/vec_centred_k400: {"n":3452,"ndcg10":0.7186,"recall10":0.932}
+[quality] all/vec_exact: {"n":3452,"ndcg10":0.7186,"recall10":0.9321}
+[quality] all/vec_sign_k400: {"n":3452,"ndcg10":0.7188,"recall10":0.9322}
+[quality] frequent_only/hybrid_design_windowed+sign_k400: {"n":29,"ndcg10":0.4523,"recall10":0.7184}
+[quality] frequent_only/hybrid_unwindowed+exact: {"n":29,"ndcg10":0.4667,"recall10":0.7874}
+[quality] frequent_only/hybrid_windowed+cent4000_adc: {"n":29,"ndcg10":0.4493,"recall10":0.7184}
+[quality] frequent_only/lex_budget_1pct: {"n":29,"ndcg10":0.0,"recall10":0.0}
+[quality] frequent_only/lex_budget_2pct: {"n":29,"ndcg10":0.0,"recall10":0.0}
+[quality] frequent_only/lex_budget_5pct: {"n":29,"ndcg10":0.0149,"recall10":0.0345}
+[quality] frequent_only/lex_complete_2pct_c200: {"n":29,"ndcg10":0.0345,"recall10":0.0345}
+[quality] frequent_only/lex_complete_2pct_c400: {"n":29,"ndcg10":0.0345,"recall10":0.0345}
+[quality] frequent_only/lex_fix_rarest2: {"n":29,"ndcg10":0.0489,"recall10":0.1034}
+[quality] frequent_only/lex_rescore_2pct_c1000: {"n":29,"ndcg10":0.0345,"recall10":0.0345}
+[quality] frequent_only/lex_rescore_2pct_c200: {"n":29,"ndcg10":0.0345,"recall10":0.0345}
+[quality] frequent_only/lex_unwindowed: {"n":29,"ndcg10":0.131,"recall10":0.2414}
+[quality] frequent_only/lex_windowed_10pct_w2000: {"n":29,"ndcg10":0.105,"recall10":0.2241}
+[quality] frequent_only/lex_windowed_2pct_w10000: {"n":29,"ndcg10":0.1137,"recall10":0.1724}
+[quality] frequent_only/lex_windowed_2pct_w2000: {"n":29,"ndcg10":0.0345,"recall10":0.0345}
+[quality] frequent_only/lex_windowed_2pct_w2000_core_rank: {"n":29,"ndcg10":0.0,"recall10":0.0}
+[quality] frequent_only/lex_windowed_5pct_w2000: {"n":29,"ndcg10":0.0743,"recall10":0.1552}
+[quality] frequent_only/vec_cent4000_adc_k400: {"n":29,"ndcg10":0.642,"recall10":0.8563}
+[quality] frequent_only/vec_centred_k400: {"n":29,"ndcg10":0.642,"recall10":0.8563}
+[quality] frequent_only/vec_exact: {"n":29,"ndcg10":0.642,"recall10":0.8563}
+[quality] frequent_only/vec_sign_k400: {"n":29,"ndcg10":0.642,"recall10":0.8563}
+[quality] low_overlap/hybrid_design_windowed+sign_k400: {"n":1563,"ndcg10":0.5397,"recall10":0.8068}
+[quality] low_overlap/hybrid_unwindowed+exact: {"n":1563,"ndcg10":0.5974,"recall10":0.8418}
+[quality] low_overlap/hybrid_windowed+cent4000_adc: {"n":1563,"ndcg10":0.5408,"recall10":0.81}
+[quality] low_overlap/lex_budget_1pct: {"n":1563,"ndcg10":0.2744,"recall10":0.4274}
+[quality] low_overlap/lex_budget_2pct: {"n":1563,"ndcg10":0.3107,"recall10":0.4759}
+[quality] low_overlap/lex_budget_5pct: {"n":1563,"ndcg10":0.363,"recall10":0.5451}
+[quality] low_overlap/lex_complete_2pct_c200: {"n":1563,"ndcg10":0.4254,"recall10":0.6112}
+[quality] low_overlap/lex_complete_2pct_c400: {"n":1563,"ndcg10":0.4289,"recall10":0.6192}
+[quality] low_overlap/lex_fix_rarest2: {"n":1563,"ndcg10":0.3432,"recall10":0.5196}
+[quality] low_overlap/lex_rescore_2pct_c1000: {"n":1563,"ndcg10":0.4346,"recall10":0.6277}
+[quality] low_overlap/lex_rescore_2pct_c200: {"n":1563,"ndcg10":0.4268,"recall10":0.6134}
+[quality] low_overlap/lex_unwindowed: {"n":1563,"ndcg10":0.4388,"recall10":0.6341}
+[quality] low_overlap/lex_windowed_10pct_w2000: {"n":1563,"ndcg10":0.4282,"recall10":0.6273}
+[quality] low_overlap/lex_windowed_2pct_w10000: {"n":1563,"ndcg10":0.3444,"recall10":0.5209}
+[quality] low_overlap/lex_windowed_2pct_w2000: {"n":1563,"ndcg10":0.343,"recall10":0.5183}
+[quality] low_overlap/lex_windowed_2pct_w2000_core_rank: {"n":1563,"ndcg10":0.3423,"recall10":0.5177}
+[quality] low_overlap/lex_windowed_5pct_w2000: {"n":1563,"ndcg10":0.4082,"recall10":0.6071}
+[quality] low_overlap/vec_cent4000_adc_k400: {"n":1563,"ndcg10":0.6412,"recall10":0.88}
+[quality] low_overlap/vec_centred_k400: {"n":1563,"ndcg10":0.6408,"recall10":0.879}
+[quality] low_overlap/vec_exact: {"n":1563,"ndcg10":0.641,"recall10":0.8793}
+[quality] low_overlap/vec_sign_k400: {"n":1563,"ndcg10":0.6413,"recall10":0.8797}
+AFTER_NQ_DONE

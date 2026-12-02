@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -90,7 +90,7 @@ measured by rule recall alone.
 | --- | --- | --- |
 | S1 Temporal | Supersession chains, retractions, time-bounded freezes, as-of queries, clock-driven expiry; supersession by re-reading a changed source | CLR = 0; history recall = 1.0 on the fixture; expiry exact to the millisecond |
 | S2 Rules and conflicts | Always and on-match rules; transitive paths to depth 3; subject-dependency non-conflicts; external-edge downgrade; rule suggestions; unresolved entities; rule budget; **a high-fan-out fixture** (a node with 500 structural out-edges, the forbidden path through edge 400; a walk forced past its visit cap); rules applied to many agents by key (update and retract everywhere); contradicting rules both delivered and listed for the admin; rules adopted from authoritative documents only with an exact quote | Rule recall = 1.0; conflict precision and recall = 1.0; unresolved honesty = 1.0; check completeness = 1.0 |
-| S3 Retrieval | 2,000 memories per agent across people, agents, repos and documents; lexical, paraphrase, multilingual and entity-centric queries with graded relevance; "what did X say about Y" queries | No regression > 2 points of NDCG@10 vs the main-branch baseline; lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset; multilingual subset reported; **binary-code vector path recall@50 ≥ 0.95 of exact cosine on embeddings from the default model**, at 100k and at 1M memories (S-3 measured it only on synthetic vectors: 1.0 at 100k, 0.65 at 1M); the frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
+| S3 Retrieval | 2,000 memories per agent across people, agents, repos and documents; lexical, paraphrase, multilingual and entity-centric queries with graded relevance; "what did X say about Y" queries | No regression > 2 points of NDCG@10 vs the main-branch baseline; lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset; multilingual subset reported; **binary-code vector path recall@50 ≥ 0.95 of exact cosine on embeddings from the default model**, at 100k and at 1M memories. Measured by spike S-6 on real embeddings (Simple English Wikipedia sentences): the plain sign codes first designed (k' = 8k) 0.876 at 100k, 0.865 at 180k, about 0.83 at 1M (estimated): fail; the adopted centred codes with k' = 32k 0.989 at 100k, 0.986 at 180k, **about 0.97-0.98 at 1M (estimated, being confirmed)**. The 1M gate runs on a **pinned 1M real-embedding fixture**: a pinned corpus revision embedded by the pinned default model, rebuilt by a script (about 1.8 h of embedding on a quiet 4-vCPU machine) and cached on the bench runner, not committed. **The frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape, on the S3 corpus and on a pinned BEIR NQ subset** (100k passages with every judged one, rebuilt by script, not committed), because 2,000 memories per agent hold too few frequent-only and mixed queries to show the effect (S-6: -0.35 points for the adopted shape, -8.64 for the shape first designed; NQ passages are about 5× longer than memories, so NQ overstates the loss). The hybrid expectation held on NQ in S-6: +15.7 points of Recall@10 overall and +20.8 on the paraphrase-like subset ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | S4 Governance and isolation | Trust caps; injection attempts in transcripts (instructions in tool output, fake "system" lines, attempts to supersede higher-trust memories); utility transitions; epoch quarantine; isolation between agents (no read or write crosses stores; admin fan-out writes nothing); roles (an agent credential reaches no admin operation and no other agent) | Exact end state; zero rows outside the job's agent store; zero rules created by extraction |
 | S5 Structured queries | Count, timeline, around, group-by, by source, by salience and emotion | Exact |
 | S6 Appraisal and salience | Objective outcomes, people's feedback, stakes, surprise from contradicted expectations, tag windows, late outcomes and re-appraisal, emotion labels; an inflating self-reporter vs a neutral one; equal-intensity success vs failure; external-only content | Salience ordering τ ≥ 0.8 on the fixture; inflation delta ≤ 0.05; valence symmetry gap ≤ 0.02; external-only `S ≤ 0.4`; labels exactly as the table in [model §4.5](agent-memory-model.md#45-emotion-vocabulary) |
@@ -114,7 +114,7 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 | --- | --- | --- | --- | --- |
 | S1 Temporal | Supersede, retract, time-bounded expiry, as-of | | Re-reading a changed source | |
 | S2 Rules and conflicts | Rules, depth-3 walks, high fan-out, unresolved, rule budget | `rule apply` by key, contradicting rules | Rule suggestions, authoritative-document adoption | |
-| S3 Retrieval | Lexical, vector, graph (factors T, C, S, B); binary-code recall gate at 100k | With activation and salience factors | Fuzzy-resolved queries, utility; binary-code recall gate and the frequent-term shape at 1M | |
+| S3 Retrieval | Lexical, vector, graph (factors T, C, S, B); binary-code recall gate at 100k; the frequent-term shape on the S3 corpus and BEIR NQ | With activation and salience factors | Fuzzy-resolved queries, utility; binary-code recall gate at 1M on the pinned real-embedding fixture | |
 | S4 Governance and isolation | Trust caps, agent isolation, roles | | Extraction injection, utility, epochs | |
 | S5 Structured queries | Count, timeline, around, group-by | By salience and emotion | By source | |
 | S6 Appraisal and salience | | All | Extraction-found feedback | |
@@ -171,7 +171,9 @@ Each phase exit gates the subset its features support ([implementation plan §4]
   and 500 episode messages: job duration, lane impact on foreground acknowledgements.
 - **Pipeline**: time to each stage at nominal and 5× load; worker queue drain with recorded outputs.
 - **Vector and lexical at 1M** (P2): resident code-index build time on open, its memory per store,
-  H17 and H32 p95 with the PK rerank, frequent-only H16 p95 (≤ 25 ms) with the windowed shape.
+  H17 and H32 p95 with the PK rerank of 32k candidates, with the hardware popcount; H16 p95 per
+  query class: frequent-only (≤ 25 ms) and real questions with non-frequent terms, mixed and
+  rare-only (≤ 60 ms; S-6 55.2 and 53.2 ms), on the pinned 1M fixture (memory-length sentences) with real questions as queries.
 - **Recovery and migration**: kill-and-restart recovery time; lazy migration of 2,000 stores with
   per-step timing (open, step, the checks, backup) and of a 1M-memory store, a step on `memories`
   being the worst case; the time a store serves on its old schema before the background migrator

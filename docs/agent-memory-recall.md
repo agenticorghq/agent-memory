@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -86,8 +86,8 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
-| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped; frequent terms (in > 2 % of the agent's memories) left out when a rarer term remains, and frequent-only queries ranked over the newest 2,000 matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50 | BM25 (`text` 1.0, `search_extra` 0.6) |
-| Vector (V) | Query embedding in the active space (computed while L, G and E run; a repeated query text hits the per-store cache) | Current, non-cold entries of the core-resident binary-code index (H17), k' = 8 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
+| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped; frequent terms (in > 2 % of the agent's memories) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()` ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50 | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer |
+| Vector (V) | Query embedding in the active space (computed while L, G and E run; a repeated query text hits the per-store cache) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
 
@@ -507,8 +507,8 @@ windows, order and group keys are defined in one table in
 | Step | Queries | Notes |
 | --- | --- | --- |
 | Spotting | 0-1 | Entity dictionary cache; one `IN` query on a miss |
-| Lexical | 1 (+ 1 cached vocabulary lookup) | FTS5 with join filter; frequent-term shape when needed |
-| Vector | 0 + 1 rerank | Popcount scan of the resident codes in the core, then one primary-key rerank query (8k rows) |
+| Lexical | 1 (+ cached per-term document counts) | FTS5 with join filter; frequent-term shape when needed, with the frequent terms scored in the core on the top 200 |
+| Vector | 0 + 1 rerank | Popcount scan of the resident codes in the core, then one primary-key rerank query (32k rows, 1,600 for k = 50) |
 | Spreading activation | ≤ 2 per hop, 2 hops | H8, H9, H5/H6 |
 | Episodes | 1 | FTS5 |
 | Rules + conflict walk | cache + ≤ 3 | |

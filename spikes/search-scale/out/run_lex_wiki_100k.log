@@ -1,0 +1,47 @@
+[lex] df cache for 5048 query terms filled in 163 ms
+[lex] 100000 rows, threshold 2000 docs, 68 frequent terms (vocab read 110 ms): [("the", 62297), ("of", 39084), ("in", 37174), ("and", 36280), ("a", 30380), ("is", 24936), ("to", 22574), ("wa", 19750), ("on", 14817), ("it", 12677), ("for", 11449), ("he", 10907), ("as", 9547), ("by", 9181), ("from", 8741), ("s", 8186), ("that", 7915), ("with", 7894), ("at", 7043), ("ar", 6913), ("an", 6803), ("hi", 5928), ("be", 5057), ("or", 4904), ("also", 4738), ("thei", 4646), ("thi", 4566), ("us", 4175), ("ha", 4088), ("were", 4085), ("state", 4058), ("which", 3841), ("american", 3819), ("first", 3789), ("peopl", 3664), ("not", 3587), ("have", 3529), ("she", 3520), ("other", 3086), ("after", 3067)]
+[lex] NQ query classes on this store: {"mixed": 3439, "rare_only": 13}
+[lat] frequent_only_derived: kept from an earlier run
+[lat] mixed: kept from an earlier run
+[load] 1.42 < 1.5: measuring lexical rare_only
+[lat] rare_only (n=300, median matches 2211): unwindowed 3.237 / 6.521 ms (p50 / p95, n=300) | windowed 2.802 / 5.764 ms (p50 / p95, n=300) | windowed+core-rank 2.937 / 6.082 ms (p50 / p95, n=300) | budget 1% 1.569 / 2.330 ms (p50 / p95, n=300) | budget 2% 2.515 / 4.359 ms (p50 / p95, n=300) | complete c200 3.388 / 6.389 ms (p50 / p95, n=300) | overlap@10 1.000 @50 1.000 | load 1.42
+[load] 1-min load 1.81 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1-min load 1.84 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1-min load 1.86 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1-min load 1.73 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1-min load 1.61 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1-min load 1.52 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1-min load 1.52 >= 1.5; waiting before lexical single_df_10_25pct
+[load] 1.44 < 1.5: measuring lexical single_df_10_25pct
+[lat] single_df_10_25pct (n=7, median matches 14817): unwindowed 12.956 / 21.029 ms (p50 / p95, n=7) | windowed 1.899 / 1.979 ms (p50 / p95, n=7) | windowed+core-rank 0.741 / 0.837 ms (p50 / p95, n=7) | budget 1% 0.908 / 1.023 ms (p50 / p95, n=7) | budget 2% 0.811 / 0.926 ms (p50 / p95, n=7) | complete c200 4.210 / 4.469 ms (p50 / p95, n=7) | overlap@10 0.043 @50 0.069 | load 1.44
+[load] 1.44 < 1.5: measuring lexical single_df_2_5pct
+[lat] single_df_2_5pct (n=45, median matches 2784): unwindowed 2.614 / 4.228 ms (p50 / p95, n=45) | windowed 1.648 / 1.918 ms (p50 / p95, n=45) | windowed+core-rank 0.718 / 0.877 ms (p50 / p95, n=45) | budget 1% 0.764 / 0.870 ms (p50 / p95, n=45) | budget 2% 0.662 / 0.793 ms (p50 / p95, n=45) | complete c200 4.943 / 5.955 ms (p50 / p95, n=45) | overlap@10 0.624 @50 0.607 | load 1.44
+[load] 1.44 < 1.5: measuring lexical single_df_5_10pct
+[lat] single_df_5_10pct (n=11, median matches 7894): unwindowed 6.702 / 9.025 ms (p50 / p95, n=11) | windowed 2.353 / 2.456 ms (p50 / p95, n=11) | windowed+core-rank 1.271 / 1.372 ms (p50 / p95, n=11) | budget 1% 0.718 / 0.767 ms (p50 / p95, n=11) | budget 2% 0.681 / 0.732 ms (p50 / p95, n=11) | complete c200 4.312 / 4.841 ms (p50 / p95, n=11) | overlap@10 0.218 @50 0.200 | load 1.44
+[load] 1.44 < 1.5: measuring lexical single_df_over_25pct
+[lat] single_df_over_25pct (n=5, median matches 37174): unwindowed 29.650 / 52.767 ms (p50 / p95, n=5) | windowed 2.444 / 3.537 ms (p50 / p95, n=5) | windowed+core-rank 0.755 / 0.831 ms (p50 / p95, n=5) | budget 1% 0.764 / 0.830 ms (p50 / p95, n=5) | budget 2% 0.915 / 1.172 ms (p50 / p95, n=5) | complete c200 3.804 / 4.003 ms (p50 / p95, n=5) | overlap@10 0.020 @50 0.032 | load 1.44
+[load] 1-min load 1.72 >= 1.5; waiting before window parts
+[load] 1-min load 1.84 >= 1.5; waiting before window parts
+[load] 1-min load 1.79 >= 1.5; waiting before window parts
+[load] 1-min load 1.66 >= 1.5; waiting before window parts
+[load] 1-min load 1.72 >= 1.5; waiting before window parts
+[load] 1-min load 1.98 >= 1.5; waiting before window parts
+[load] 1-min load 2.91 >= 1.5; waiting before window parts
+[load] 1-min load 3.76 >= 1.5; waiting before window parts
+[load] 1-min load 4.42 >= 1.5; waiting before window parts
+[load] 1-min load 4.71 >= 1.5; waiting before window parts
+[load] 1-min load 4.14 >= 1.5; waiting before window parts
+[load] 1-min load 3.74 >= 1.5; waiting before window parts
+[load] 1-min load 3.54 >= 1.5; waiting before window parts
+[load] 1-min load 3.55 >= 1.5; waiting before window parts
+[load] 1-min load 3.23 >= 1.5; waiting before window parts
+[load] 1-min load 2.96 >= 1.5; waiting before window parts
+[load] 1-min load 2.66 >= 1.5; waiting before window parts
+[load] 1-min load 2.40 >= 1.5; waiting before window parts
+[load] 1-min load 2.19 >= 1.5; waiting before window parts
+[load] 1-min load 2.08 >= 1.5; waiting before window parts
+[load] 1-min load 1.91 >= 1.5; waiting before window parts
+[load] 1-min load 1.77 >= 1.5; waiting before window parts
+[load] 1-min load 1.50 >= 1.5; waiting before window parts
+[load] 1.35 < 1.5: measuring window parts
+[lat] window parts: rowids only 0.501 / 0.871 ms (p50 / p95, n=300) | rowids + bm25 4.962 / 10.291 ms (p50 / p95, n=300)

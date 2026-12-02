@@ -1,0 +1,69 @@
+[vec] 1000000 rows, 1000 queries, phases ["build", "latency"]
+[build] load 1000000 codes from SQLite in 924 ms (+204.2 MiB RSS)
+[load] 1-min load 1.65 >= 1.5; waiting before sign scan + PK rerank k'=100
+[load] 1.47 < 1.5: measuring sign scan + PK rerank k'=100
+[lat] sign_popcnt/k100: total 11.398 / 14.076 ms (p50 / p95, n=500); scan 8.698 / 10.452 ms (p50 / p95, n=500); select 1.974 / 3.017 ms (p50 / p95, n=500); pk_rerank 0.680 / 0.875 ms (p50 / p95, n=500)
+[load] 1.43 < 1.5: measuring sign scan + PK rerank k'=200
+[lat] sign_popcnt/k200: total 12.080 / 15.490 ms (p50 / p95, n=500); scan 8.929 / 11.008 ms (p50 / p95, n=500); select 1.996 / 3.203 ms (p50 / p95, n=500); pk_rerank 1.125 / 1.534 ms (p50 / p95, n=500)
+[load] 1-min load 1.52 >= 1.5; waiting before sign scan + PK rerank k'=400
+[load] 1.44 < 1.5: measuring sign scan + PK rerank k'=400
+[lat] sign_popcnt/k400: total 12.437 / 15.340 ms (p50 / p95, n=500); scan 8.510 / 10.167 ms (p50 / p95, n=500); select 1.977 / 2.869 ms (p50 / p95, n=500); pk_rerank 1.899 / 2.395 ms (p50 / p95, n=500)
+[load] 1.48 < 1.5: measuring sign scan + PK rerank k'=800
+[lat] sign_popcnt/k800: total 13.954 / 17.441 ms (p50 / p95, n=500); scan 8.409 / 10.352 ms (p50 / p95, n=500); select 2.016 / 2.902 ms (p50 / p95, n=500); pk_rerank 3.502 / 4.320 ms (p50 / p95, n=500)
+[load] 1-min load 1.64 >= 1.5; waiting before sign scan + PK rerank k'=1600
+[load] 1.46 < 1.5: measuring sign scan + PK rerank k'=1600
+[lat] sign_popcnt/k1600: total 17.342 / 22.272 ms (p50 / p95, n=500); scan 8.599 / 10.797 ms (p50 / p95, n=500); select 2.171 / 3.293 ms (p50 / p95, n=500); pk_rerank 6.539 / 8.177 ms (p50 / p95, n=500)
+[load] 1.47 < 1.5: measuring sign scan + PK rerank k'=3200
+[lat] sign_popcnt/k3200: total 22.512 / 28.970 ms (p50 / p95, n=500); scan 8.518 / 10.699 ms (p50 / p95, n=500); select 2.372 / 3.429 ms (p50 / p95, n=500); pk_rerank 11.473 / 14.730 ms (p50 / p95, n=500)
+[load] 1-min load 1.59 >= 1.5; waiting before sign scan without POPCNT
+[load] 1-min load 1.50 >= 1.5; waiting before sign scan without POPCNT
+[load] 1.42 < 1.5: measuring sign scan without POPCNT
+[lat] sign_nopopcnt_scan/k400: scan_select 30.343 / 33.278 ms (p50 / p95, n=500); scan 27.941 / 30.825 ms (p50 / p95, n=500)
+[load] 1.47 < 1.5: measuring adc1 full scan k'=100
+[lat] adc1_full/k100: total 33.046 / 53.278 ms (p50 / p95, n=500); scan 27.369 / 45.685 ms (p50 / p95, n=500); select 4.862 / 6.490 ms (p50 / p95, n=500); pk_rerank 0.826 / 1.006 ms (p50 / p95, n=500)
+[load] 1-min load 1.56 >= 1.5; waiting before adc1 full scan k'=200
+[load] 1-min load 1.63 >= 1.5; waiting before adc1 full scan k'=200
+[load] 1-min load 1.53 >= 1.5; waiting before adc1 full scan k'=200
+[load] 1.45 < 1.5: measuring adc1 full scan k'=200
+[lat] adc1_full/k200: total 32.905 / 52.060 ms (p50 / p95, n=500); scan 26.655 / 44.939 ms (p50 / p95, n=500); select 4.845 / 6.288 ms (p50 / p95, n=500); pk_rerank 1.330 / 1.597 ms (p50 / p95, n=500)
+[load] 1-min load 1.60 >= 1.5; waiting before adc1 full scan k'=400
+[load] 1-min load 1.51 >= 1.5; waiting before adc1 full scan k'=400
+[load] 1.43 < 1.5: measuring adc1 full scan k'=400
+[lat] adc1_full/k400: total 33.316 / 52.244 ms (p50 / p95, n=500); scan 26.402 / 43.565 ms (p50 / p95, n=500); select 4.648 / 6.279 ms (p50 / p95, n=500); pk_rerank 2.229 / 2.662 ms (p50 / p95, n=500)
+[load] 1-min load 1.59 >= 1.5; waiting before 2-bit full scan
+[load] 1-min load 1.50 >= 1.5; waiting before 2-bit full scan
+[load] 1.27 < 1.5: measuring 2-bit full scan
+[lat] 2bit_full/k400: total 90.563 / 122.044 ms (p50 / p95, n=500); scan 82.981 / 113.753 ms (p50 / p95, n=500); select 5.171 / 6.744 ms (p50 / p95, n=500); pk_rerank 2.285 / 2.835 ms (p50 / p95, n=500)
+[load] 1-min load 1.56 >= 1.5; waiting before centred 2000 + 2bit k'=200
+[load] 1.32 < 1.5: measuring centred 2000 + 2bit k'=200
+[lat] cent2000+2bit/k200: total 12.227 / 16.250 ms (p50 / p95, n=500); scan_select 10.269 / 13.919 ms (p50 / p95, n=500); stage2 0.711 / 0.962 ms (p50 / p95, n=500); pk_rerank 1.191 / 1.553 ms (p50 / p95, n=500)
+[load] 1.37 < 1.5: measuring centred 2000 + int8 k'=200
+[lat] cent2000+int8/k200: total 13.084 / 16.655 ms (p50 / p95, n=500); scan_select 10.771 / 14.041 ms (p50 / p95, n=500); stage2 1.064 / 1.396 ms (p50 / p95, n=500); pk_rerank 1.211 / 1.538 ms (p50 / p95, n=500)
+[load] 1-min load 1.55 >= 1.5; waiting before centred 2000 + 2bit k'=400
+[load] 1-min load 1.61 >= 1.5; waiting before centred 2000 + 2bit k'=400
+[load] 1-min load 1.52 >= 1.5; waiting before centred 2000 + 2bit k'=400
+[load] 1.28 < 1.5: measuring centred 2000 + 2bit k'=400
+[lat] cent2000+2bit/k400: total 13.063 / 16.046 ms (p50 / p95, n=500); scan_select 10.243 / 12.856 ms (p50 / p95, n=500); stage2 0.715 / 0.904 ms (p50 / p95, n=500); pk_rerank 2.070 / 2.522 ms (p50 / p95, n=500)
+[load] 1.34 < 1.5: measuring centred 2000 + int8 k'=400
+[lat] cent2000+int8/k400: total 13.792 / 17.155 ms (p50 / p95, n=500); scan_select 10.662 / 13.459 ms (p50 / p95, n=500); stage2 1.032 / 1.404 ms (p50 / p95, n=500); pk_rerank 2.095 / 2.664 ms (p50 / p95, n=500)
+[load] 1-min load 1.52 >= 1.5; waiting before centred 4000 + 2bit k'=200
+[load] 1.44 < 1.5: measuring centred 4000 + 2bit k'=200
+[lat] cent4000+2bit/k200: total 13.026 / 16.418 ms (p50 / p95, n=500); scan_select 10.490 / 13.506 ms (p50 / p95, n=500); stage2 1.267 / 1.520 ms (p50 / p95, n=500); pk_rerank 1.280 / 1.524 ms (p50 / p95, n=500)
+[load] 1.49 < 1.5: measuring centred 4000 + int8 k'=200
+[lat] cent4000+int8/k200: total 13.486 / 17.086 ms (p50 / p95, n=500); scan_select 10.352 / 13.703 ms (p50 / p95, n=500); stage2 1.779 / 2.325 ms (p50 / p95, n=500); pk_rerank 1.213 / 1.502 ms (p50 / p95, n=500)
+[load] 1-min load 1.57 >= 1.5; waiting before centred 4000 + 2bit k'=400
+[load] 1.33 < 1.5: measuring centred 4000 + 2bit k'=400
+[lat] cent4000+2bit/k400: total 13.520 / 17.124 ms (p50 / p95, n=500); scan_select 10.162 / 13.175 ms (p50 / p95, n=500); stage2 1.234 / 1.520 ms (p50 / p95, n=500); pk_rerank 2.109 / 2.537 ms (p50 / p95, n=500)
+[load] 1.38 < 1.5: measuring centred 4000 + int8 k'=400
+[lat] cent4000+int8/k400: total 13.566 / 17.758 ms (p50 / p95, n=500); scan_select 9.833 / 13.272 ms (p50 / p95, n=500); stage2 1.699 / 2.338 ms (p50 / p95, n=500); pk_rerank 1.993 / 2.542 ms (p50 / p95, n=500)
+[load] 1.48 < 1.5: measuring centred 8000 + 2bit k'=200
+[lat] cent8000+2bit/k200: total 13.230 / 16.724 ms (p50 / p95, n=500); scan_select 9.953 / 12.865 ms (p50 / p95, n=500); stage2 2.130 / 2.601 ms (p50 / p95, n=500); pk_rerank 1.106 / 1.425 ms (p50 / p95, n=500)
+[load] 1-min load 1.52 >= 1.5; waiting before centred 8000 + int8 k'=200
+[load] 1.44 < 1.5: measuring centred 8000 + int8 k'=200
+[lat] cent8000+int8/k200: total 14.704 / 17.717 ms (p50 / p95, n=500); scan_select 10.057 / 12.616 ms (p50 / p95, n=500); stage2 3.413 / 4.072 ms (p50 / p95, n=500); pk_rerank 1.194 / 1.383 ms (p50 / p95, n=500)
+[load] 1-min load 1.52 >= 1.5; waiting before centred 8000 + 2bit k'=400
+[load] 1.44 < 1.5: measuring centred 8000 + 2bit k'=400
+[lat] cent8000+2bit/k400: total 14.484 / 18.757 ms (p50 / p95, n=500); scan_select 10.189 / 13.459 ms (p50 / p95, n=500); stage2 2.194 / 2.814 ms (p50 / p95, n=500); pk_rerank 2.077 / 2.557 ms (p50 / p95, n=500)
+[load] 1-min load 1.53 >= 1.5; waiting before centred 8000 + int8 k'=400
+[load] 1.45 < 1.5: measuring centred 8000 + int8 k'=400
+[lat] cent8000+int8/k400: total 15.746 / 18.928 ms (p50 / p95, n=500); scan_select 10.107 / 12.666 ms (p50 / p95, n=500); stage2 3.418 / 4.091 ms (p50 / p95, n=500); pk_rerank 2.060 / 2.476 ms (p50 / p95, n=500)

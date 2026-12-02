@@ -1,0 +1,34 @@
+engine: "SQLite 3.47.0, libSQL 0.2.3"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[load] 1-min load 5.88 >= 1.5; waiting before fts_design
+[load] 1-min load 6.22 >= 1.5; waiting before fts_design
+[load] still 6.50 after 15 s; measuring fts_design anyway (flagged)
+[query] fts_design frequent: p50 132.688 ms, p95 200.480 ms, p99 236.047 ms (n=300) (hits 50) | rare: p50 0.307 ms, p95 0.399 ms, p99 0.463 ms (n=300)
+[load] 1-min load 6.38 >= 1.5; waiting before fts_single
+[load] 1-min load 6.17 >= 1.5; waiting before fts_single
+[load] still 5.99 after 15 s; measuring fts_single anyway (flagged)
+[query] fts_single frequent: p50 133.294 ms, p95 198.568 ms, p99 246.094 ms (n=300) (hits 50) | rare: p50 0.223 ms, p95 0.287 ms, p99 0.311 ms (n=300)
+[load] 1-min load 6.96 >= 1.5; waiting before fts_two_step
+[load] 1-min load 6.73 >= 1.5; waiting before fts_two_step
+[load] still 6.62 after 15 s; measuring fts_two_step anyway (flagged)
+[query] fts_two_step frequent: p50 145.788 ms, p95 243.856 ms, p99 301.320 ms (n=300) (hits 50) | rare: p50 0.325 ms, p95 0.506 ms, p99 4.519 ms (n=300)
+[query] fts_window (AM-ADR-47 frequent-only: newest 2,000 matches + bm25) frequent: p50 3.844 ms, p95 9.355 ms, p99 10.800 ms (n=200)
+[load] 1-min load 6.81 >= 1.5; waiting before vec_core
+[load] 1-min load 6.53 >= 1.5; waiting before vec_core
+[load] still 6.29 after 15 s; measuring vec_core anyway (flagged)
+[query] core-resident binary codes top-400 + PK rerank top-50 (cosine in the core): p50 71.124 ms, p95 93.909 ms, p99 104.972 ms (n=60) (scan alone p50 29.394 ms, p95 34.727 ms, p99 37.517 ms (n=60); loading 1006400 codes 43794 ms)
+[query] rerank 400 rows by PK (fetch blobs + cosine in the core): p50 1.061 ms, p95 5.088 ms, p99 5.288 ms (n=100)
+[load] 1-min load 6.27 >= 1.5; waiting before entities
+[load] 1-min load 6.07 >= 1.5; waiting before entities
+[load] still 5.91 after 15 s; measuring entities anyway (flagged)
+[query] H1 name_key: p50 0.002 ms, p95 0.031 ms, p99 2.901 ms (n=2000) | H2 alias: p50 0.003 ms, p95 0.010 ms, p99 0.237 ms (n=2000)
+[load] 1-min load 5.91 >= 1.5; waiting before graph
+[load] 1-min load 5.85 >= 1.5; waiting before graph
+[load] still 5.40 after 15 s; measuring graph anyway (flagged)
+[query] H5 out-edges+predicate: p50 0.011 ms, p95 21.273 ms, p99 54.880 ms (n=2000) | hub nodes: p50 0.011 ms, p95 36.554 ms, p99 73.151 ms (n=500) | H6 in-edges+predicate: p50 0.007 ms, p95 5.486 ms, p99 46.472 ms (n=2000)
+[query] H7 depth-2 (out+in, ≤64 nodes, IN lists): p50 1.196 ms, p95 52.304 ms, p99 141.929 ms (n=500) (last visits 4055)
+[query] H8 entity recent mentions: p50 0.100 ms, p95 0.232 ms, p99 0.991 ms (n=2000) | H11 recent memories: p50 0.006 ms, p95 0.008 ms, p99 0.011 ms (n=1000)
+[query] fetch 50 memories by rid: p50 17.633 ms, p95 25.529 ms, p99 30.298 ms (n=500)
+query: {"H11_recent":{"max_ms":0.040515,"mean_ms":0.006019399999999996,"n":1000,"p50_ms":0.005656,"p95_ms":0.007727,"p99_ms":0.011366},"H1_name_key":{"max_ms":5.936218,"mean_ms":0.077977569,"n":2000,"p50_ms":0.0021500000000000004,"p95_ms":0.030754999999999998,"p99_ms":2.900712},"H2_alias":{"max_ms":4.076569999999999,"mean_ms":0.011492400000000003,"n":2000,"p50_ms":0.002617,"p95_ms":0.00987,"p99_ms":0.236548},"H5_out_pred":{"max_ms":108.828435,"mean_ms":2.7103307484999997,"n":2000,"p50_ms":0.011028,"p95_ms":21.272731,"p99_ms":54.880233},"H5_out_pred_hubs":{"max_ms":95.200728,"mean_ms":4.604866180000001,"n":500,"p50_ms":0.011305999999999998,"p95_ms":36.55407900000001,"p99_ms":73.151068},"H6_in_pred":{"max_ms":84.715762,"mean_ms":1.7220672125000003,"n":2000,"p50_ms":0.0073100000000000005,"p95_ms":5.486261000000001,"p99_ms":46.471909999999994},"H7_depth2":{"max_ms":648.371755,"mean_ms":10.267121444,"n":500,"p50_ms":1.196086,"p95_ms":52.304339999999996,"p99_ms":141.929107},"H8_mentions_recent":{"max_ms":71.610003,"mean_ms":0.25332354800000007,"n":2000,"p50_ms":0.100402,"p95_ms":0.232186,"p99_ms":0.990592},"fetch50_by_rid":{"max_ms":61.979206000000005,"mean_ms":18.138090445999996,"n":500,"p50_ms":17.633179,"p95_ms":25.528739,"p99_ms":30.29793},"fts_design_frequent":{"max_ms":260.18890400000004,"mean_ms":136.87665351666666,"n":300,"p50_ms":132.68795799999998,"p95_ms":200.480383,"p99_ms":236.046764},"fts_design_rare":{"max_ms":0.731136,"mean_ms":0.31663508333333334,"n":300,"p50_ms":0.30731600000000003,"p95_ms":0.399373,"p99_ms":0.463012},"fts_match_counts_frequent(engine vs generator df)":["bifa: 99782 vs 101058","bifo: 95823 vs 97012","bido: 102857 vs 104122"],"fts_match_counts_rare(engine vs generator df)":["volifo: 52 vs 53","kulilo: 54 vs 54","zilita: 52 vs 54"],"fts_single_frequent":{"max_ms":292.125736,"mean_ms":139.40765454,"n":300,"p50_ms":133.294379,"p95_ms":198.56811199999999,"p99_ms":246.093544},"fts_single_rare":{"max_ms":0.32982100000000003,"mean_ms":0.23030760666666675,"n":300,"p50_ms":0.223229,"p95_ms":0.287156,"p99_ms":0.311358},"fts_two_step_frequent":{"max_ms":315.861075,"mean_ms":156.1045938733334,"n":300,"p50_ms":145.78776,"p95_ms":243.856498,"p99_ms":301.319687},"fts_two_step_rare":{"max_ms":4.564292,"mean_ms":0.4946547233333331,"n":300,"p50_ms":0.325137,"p95_ms":0.506236,"p99_ms":4.519283},"fts_window_frequent":{"max_ms":11.507175,"mean_ms":4.498401020000001,"n":200,"p50_ms":3.8443940000000003,"p95_ms":9.354568,"p99_ms":10.799742},"rerank400_pk":{"max_ms":5.355357,"mean_ms":1.3904507500000003,"n":100,"p50_ms":1.0613650000000001,"p95_ms":5.087511999999999,"p99_ms":5.287559},"rss_kib_after_fts":47460,"rss_kib_after_vectors":66212,"rss_kib_end":90760,"rss_kib_start":6756,"vec_core_bits400_rerank50":{"max_ms":106.888935,"mean_ms":72.71131635,"n":60,"p50_ms":71.123979,"p95_ms":93.90897199999999,"p99_ms":104.971916},"vec_core_bits_load_ms":43794.436532,"vec_core_bits_scan_only":{"max_ms":39.363554,"mean_ms":29.266522983333335,"n":60,"p50_ms":29.393648000000002,"p95_ms":34.726766,"p99_ms":37.51740399999999}}
+plans: {"H1":"SEARCH nodes USING INDEX nodes_key (name_key=? AND disambig=?)","H11":"SCAN memories USING INDEX mem_recent","H2":"SEARCH node_aliases USING PRIMARY KEY (alias_key=?)","H5":"SEARCH edges USING COVERING INDEX edges_out (subject_rid=? AND predicate=?)","H6":"SEARCH edges USING COVERING INDEX edges_in (object_rid=? AND predicate=?)","H7_hop2_out":"SEARCH edges USING COVERING INDEX edges_out (subject_rid=?)","H8":"SEARCH mentions USING COVERING INDEX mentions_recent (node_rid=? AND current=?)","fts_design":"CO-ROUTINE f / SCAN memory_fts VIRTUAL TABLE INDEX 32:M2 / SCAN f / SEARCH m USING INTEGER PRIMARY KEY (rowid=?)","fts_single":"SCAN f VIRTUAL TABLE INDEX 32:M2 / SEARCH m USING INTEGER PRIMARY KEY (rowid=?)"}

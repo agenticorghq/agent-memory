@@ -1,0 +1,11 @@
+engine: "SQLite 3.54.1"
+cpu: "Intel(R) Xeon(R) Processor @ 2.10GHz"
+cores: 4
+[write] raw 4 KiB write + fsync on this disk: p50 0.552 ms, p95 1.106 ms, p99 1.480 ms (n=200)
+[write] single-row durable ack (memory + FTS5 + event, 1 txn, FULL): p50 1.471 ms, p95 3.784 ms, p99 9.169 ms (n=300)
+[write] single-row ack with synchronous = NORMAL: p50 0.435 ms, p95 3.216 ms, p99 14.616 ms (n=300)
+[write] group commit, 64 acks/txn with savepoints: 1373 acks/s; batch p50 45.376 ms, p95 63.485 ms, p99 88.969 ms (n=50)
+[load] 1-min load 1.50 >= 1.5; waiting before pipeline_commit
+[write] pipeline group commit (vector + code row, mentions, UPDATE; 64/txn): 1428 ops/s
+[write] read-after-write: fresh ack found by FTS5 = 1
+write: {"ack_single_row_full":{"max_ms":12.444527,"mean_ms":1.8715260266666662,"n":300,"p50_ms":1.4707520000000003,"p95_ms":3.783838,"p99_ms":9.169068000000001},"ack_single_row_normal":{"max_ms":16.016745999999998,"mean_ms":1.1056796233333337,"n":300,"p50_ms":0.434939,"p95_ms":3.215734,"p99_ms":14.615503},"checkpoint_truncate_ms":23.453507,"db_bytes_after_writes":3330510848,"group_commit_acks_per_s":1372.788154930352,"group_commit_batch64":{"max_ms":88.968864,"mean_ms":46.61945542000001,"n":50,"p50_ms":45.376008,"p95_ms":63.485219,"p99_ms":88.968864},"pipeline_ops_per_s":1427.5621580582947,"raw_fsync_4k":{"max_ms":2.134806,"mean_ms":0.6421342999999999,"n":200,"p50_ms":0.5518399999999999,"p95_ms":1.106064,"p99_ms":1.4797569999999998},"read_after_write_fts_hits":1}

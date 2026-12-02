@@ -1,0 +1,3 @@
+== 17:29:32 load 1.46 3.47 5.28: sh -c SPIKE_CIPHER=aes256cbc SPIKE_KEY=spike-passphrase ./target/libsql-mc/release/bench --n 100000 --dir data/enc_aes --rebuild --phases load,query,write,open --tag enc_aes256cbc_r1 > out/run_enc_aes_r1.txt 2>&1
+== exit 101
+== 17:29:34 load 1.46 3.47 5.28: sh -c ./target/libsql-mc/release/bench --n 100000 --dir data/enc_plain --rebuild --phases load,query,write,open --tag enc_plain_r3 > out/run_enc_plain_r3.txt 2>&1

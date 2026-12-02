@@ -1,0 +1,48 @@
+{
+  "cores": 4,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "engine": "SQLite 3.47.0, libSQL 0.2.3",
+  "load1_before_ack": 1.32,
+  "load1_before_fsync": 1.32,
+  "load1_before_group_commit": 1.32,
+  "load1_before_pipeline_commit": 1.38,
+  "write": {
+    "ack_single_row_full": {
+      "max_ms": 8.312528,
+      "mean_ms": 1.53379594,
+      "n": 300,
+      "p50_ms": 1.168559,
+      "p95_ms": 3.6030480000000003,
+      "p99_ms": 7.175062
+    },
+    "ack_single_row_normal": {
+      "max_ms": 15.012272999999999,
+      "mean_ms": 0.6857676733333333,
+      "n": 300,
+      "p50_ms": 0.192705,
+      "p95_ms": 1.652306,
+      "p99_ms": 14.04203
+    },
+    "checkpoint_truncate_ms": 8.613528,
+    "db_bytes_after_writes": 3351613440,
+    "group_commit_acks_per_s": 2440.0195518461687,
+    "group_commit_batch64": {
+      "max_ms": 66.88528,
+      "mean_ms": 26.228409059999997,
+      "n": 50,
+      "p50_ms": 22.113832,
+      "p95_ms": 44.374858,
+      "p99_ms": 66.88528
+    },
+    "pipeline_ops_per_s": 1469.327248655735,
+    "raw_fsync_4k": {
+      "max_ms": 6.419502,
+      "mean_ms": 0.5463229400000003,
+      "n": 200,
+      "p50_ms": 0.48835700000000004,
+      "p95_ms": 0.7778480000000001,
+      "p99_ms": 1.289181
+    },
+    "read_after_write_fts_hits": 1
+  }
+}
