@@ -1,13 +1,15 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 6).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 7).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
 > by RC-45 and RC-44. RC-47 to RC-50 (round 5) record the results of spikes S-1, S-2 and S-3: the
 > light CLI transport, the embedding runtime and its re-budget, SQLite now with Turso later, and
 > search at 1M memories. RC-51 and RC-52 (round 6) record the owner's HTTP/JSON API in place of
-> gRPC, and the wire-protocol rules folded into the IDL.
+> gRPC, and the wire-protocol rules folded into the IDL. RC-53 to RC-56 (round 7) record what the
+> first evaluation fixtures needed: typed read results, a bench-only settle control, entity kind
+> hints from P1a, and deterministic rule delivery.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -83,7 +85,8 @@ read `[RC-28]`.
   re-embeds in the background with an atomic switch.
 - **Entity resolution**: identity, exact name or alias, bounded fuzzy matching (trigram Jaccard
   ≥ 0.82), the worker's choice among offered candidates; ambiguity is reported with candidates
-  `[RC-30]`.
+  `[RC-30]`. Writes can hint an entity's kind (person, service, library, ...) from the first phase
+  `[RC-55]`.
 - **Day-0 manifest indexer**: seed an agent's understanding of a workspace from manifests and ADR
   titles with real parsers, bounded and path-safe, with zero LLM tokens.
 
@@ -138,9 +141,12 @@ read `[RC-28]`.
    `[RC-5]` `[RC-24]`.
 4. **Authority levels** `[RC-3]`: `rule` > `fact` > `preference` > `heuristic` (lesson), named on the
    wire. Rules are never dropped by a budget, down-weighted, quarantined, decayed or evicted.
-5. **Rule delivery and pre-action checks** `[RC-4]`: every applicable rule is delivered (`always`
-   in context, `on_match` when its entities are in play); a deterministic `check` reports conflicts.
-   Delivery and checking are guaranteed; obedience is the host's to enforce.
+5. **Rule delivery and pre-action checks** `[RC-4]` `[RC-56]`: every applicable rule is delivered
+   (`always` in context, and any rule when its entities are in play: named, spotted in the query,
+   touched, or reached by the conflict walk; never because of session history or the embedding
+   model); delivered rules are typed in every read result as well as rendered `[RC-53]`; a
+   deterministic `check` reports conflicts. Delivery and checking are guaranteed; obedience is the
+   host's to enforce.
 6. **Transitive conflict detection**: a bounded walk (depth ≤ 3) over current structural edges,
    matching forbid rules by target, with path traces; unknown entities reported, never "clear";
    proposed edges accepted.
@@ -178,6 +184,9 @@ read `[RC-28]`.
   trust-scoped, with as-of time travel; ambiguous names return candidates.
 - **Graph neighbourhood**: direction, predicate filter, depth ≤ 2, limits.
 - **Structured listing, counts and timelines**, including by source, salience and emotion.
+- **Typed results** `[RC-53]`: every read returns what its text renders as typed data (ranked
+  memories with scores, delivered rules, conflicts, evidence), within the same budget, so a host
+  that does not render text loses nothing.
 - **Search stays within budget at 1M memories per agent** `[RC-50]`: lexical queries made only of
   very frequent terms rank a bounded window of recent matches; vector search runs over compact
   binary codes held in memory, with an exact rerank and a recall gate on real embeddings.
@@ -231,14 +240,16 @@ read `[RC-28]`.
 
 ### 6. Verification
 
-- **Deterministic CI suites with no live LLM** `[RC-15]` `[RC-31]`: temporal, rules and conflicts,
+- **Deterministic CI suites with no live LLM** `[RC-15]` `[RC-31]` `[RC-54]`: temporal, rules and conflicts,
   retrieval, governance and isolation, structured queries, appraisal and salience, live pipeline,
   decay, identity, poisoning and boundaries, entities; plus interface, server, conformance, index
   plan, queue, crash and migration tests. Gates include rule recall = 1.0, contradiction leakage = 0,
   conflict precision and recall = 1.0 (including high-fan-out walks; a truncated walk is never
   "clear"), self-report inflation ≤ 0.05, identity drift ≤ max(2, ⌊0.2 × core set size⌋)
   non-admin changes per week, lineage completeness = 1.0, poisoning success = 0, no admin effect from
-  an agent credential, forgetting residue = 0 (no erased name left anywhere in a store).
+  an agent credential, forgetting residue = 0 (no erased name left anywhere in a store). The suites
+  control read-after-write through the engine (drain the pipeline, or pause it at intake), never
+  through a protocol field; contradiction leakage is measured on settled stores.
 - **Performance** `[RC-5]` `[RC-29]`: budgets per operation for one agent at 10k, 100k and 1M
   memories (100k entities at 1M), for a fleet of thousands of agents per server, and for the light
   CLI and the pipeline, measured on reference hardware at phase exits.

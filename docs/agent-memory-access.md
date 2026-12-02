@@ -1,6 +1,6 @@
 # agent-memory: access, agent identity and credentials
 
-Status: design (rounds 4 to 6, 2026-12-02, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
+Status: design (rounds 4 to 7, 2026-12-02, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
 who may call what (the two roles), how an agent is named and found (agent identity files and
 resolution), how the light CLI holds and uses credentials, enrollment, admin credentials, the admin
 management API at the access level, and the threat model. Listeners and framing are in
@@ -32,8 +32,10 @@ management API at the access level, and the threat model. Listeners and framing 
 | `admin` | The server: every agent | Everything: any operation on any agent (as admin, or acting as that agent), rules, identity edits and reverts, `forget` on any store and fanned out, agent lifecycle, enrollment approval, credential issue and revocation, export, import and move, models, maintenance, admin search, the event stream, status | (nothing is withheld) |
 
 Every operation is marked with the role it needs ([interfaces §7](agent-memory-interfaces.md#7-operation-catalogue)).
-An agent credential that names another agent gets `not_found`, indistinguishable from a missing
-agent.
+An agent credential that names another agent gets `not_found` from the server, indistinguishable
+from a missing or archived agent; the server never answers `forbidden` for it. The light CLI raises
+`forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an
+injected token (§4).
 
 ### 2.2 Roles and trust are different things
 
@@ -56,8 +58,9 @@ is believed ([architecture §2.2](agent-memory-architecture.md#22-trust-and-auth
 - A host is an admin client holding a service admin key (§6.5). It authenticates its own users
   however it likes; agent-memory sees only the admin credential and the attribution data.
 - **Acting as an agent**: an admin connection sets `meta.act_as = AGENT` to run a call with the
-  agent's semantics (`agent` trust, that agent's store only, the agent's rate limits). This is how a
-  broker forwards an agent's own `remember` or `recall` without giving the agent a credential.
+  agent's semantics and role (`agent` trust, that agent's store only, the agent's rate limits, and
+  `admin` operations refused with `forbidden`). This is how a broker forwards an agent's own
+  `remember` or `recall` without giving the agent a credential.
 
 ## 3. Agent identity files
 
@@ -292,7 +295,9 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
   expiry (never on disk); otherwise in a `0600` file under `$XDG_RUNTIME_DIR/agent-memory/` (a tmpfs).
   There is no TLS session resumption: every connection does a full TLS 1.3 handshake (spike S-1).
 - An expired or revoked token answers `unauthenticated`; the CLI renews once with the device key and
-  retries the call with the same idempotency key.
+  retries the call with the same idempotency key. A token is valid while the server's clock is
+  before `expires_at`; at `expires_at` it has expired. The server reads time through the engine's
+  `Clock` port, so the bench tests expiry on its virtual clock.
 - Tokens are never logged. `ops_log.caller` records the credential id (`dev_…`, `tok_…`, `adm_…`).
 
 ### 6.5 Admin credentials
@@ -455,7 +460,7 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | Id | Test |
 | --- | --- |
 | AC-1 | Identity file: the schema refuses unknown fields; a file with a token or key pattern fails the shipped `gitleaks` rule; `handle` must equal the directory name |
-| AC-2 | Resolution: each rule of §4 in order; a host token beats `--agent` naming another agent (`forbidden`); two files without a choice → `ambiguous_agent` with both candidates and the last-used hint, and nothing is called on the server |
+| AC-2 | Resolution: each rule of §4 in order; a host token beats `--agent` naming another agent (`forbidden`, raised by the light CLI before any call; the server answers `not_found` for another agent); two files without a choice → `ambiguous_agent` with both candidates and the last-used hint, and nothing is called on the server |
 | AC-3 | Transfer: the same identity file on a second machine (or container) logs in and reads the memory written from the first; a file whose `server.id` differs from the server's → `wrong_server` |
 | AC-4 | TLS pinning: a server key that matches no pin is refused before `Hello` is sent; rotation with a `next` pin works without editing the file |
 | AC-5 | Automatic enrollment only on the Unix socket from the server's OS user with `single_user = true`; never over TLS, loopback included |

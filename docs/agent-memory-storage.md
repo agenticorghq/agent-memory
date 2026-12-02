@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -137,7 +137,7 @@ kinds. Unknown predicates are accepted as family `custom`, cardinality `many`, n
 | `DEPENDS_ON` | structural | many | `DEPENDED_ON_BY` | repo, service, library → library, service | `Doc_Ingest DEPENDS_ON Docling` | yes |
 | `REQUIRES_RUNTIME` | structural | many | — | library, service → runtime | `Docling REQUIRES_RUNTIME Python_Runtime` | yes |
 | `USES_PROTOCOL` | structural | many | — | service, library → protocol | `Agent_Memory USES_PROTOCOL Server_Sent_Events` | yes |
-| `MERGED_INTO`, `RENAMED_TO`, `SPLIT_INTO` | lineage | one / one / many | — | any → any | `Auth_Svc RENAMED_TO Auth_Service` | yes |
+| `MERGED_INTO`, `RENAMED_TO`, `SPLIT_INTO` | lineage | one / one / many | — / `RENAMED_FROM` / — | any → any | `Auth_Svc RENAMED_TO Auth_Service` | yes |
 | `MEMBER_OF` | social | many | `HAS_MEMBER` | person, agent → team, organization | `Ana_Ruiz MEMBER_OF Team_Backend` | no |
 | `LEADS` | social | many | `LED_BY` | person, agent → team, project | `Ana_Ruiz LEADS Project_Atlas` | no |
 | `REPORTS_TO` | social | one | `MANAGES` | person, agent → person | `self REPORTS_TO Ana_Ruiz` | no |
@@ -155,8 +155,19 @@ kinds. Unknown predicates are accepted as family `custom`, cardinality `many`, n
 | `LOCATED_IN` | attribute | one | — | any → place, repo, file | `Rounding_Logic LOCATED_IN billing/rounding.rs` | no |
 
 Cardinality `one` drives supersession at link time (a new current value supersedes the old one when
-the writer's trust allows) and collapse in recall. Inverse names are used only for rendering
-(`Project_Atlas LED_BY Ana_Ruiz`); one row stores each fact.
+the writer's trust allows) and collapse in recall. The supersession time is the new memory's
+`valid_from`, not the time the link stage runs: of two current values, the one with the later
+`valid_from` wins (on a tie, the later `recorded_at`) and the other gets `valid_to` = that
+`valid_from`, so `as_of` answers do not depend on pipeline lag, and a back-dated value never cuts a
+newer one short ([ingestion §14](agent-memory-ingestion.md#14-direct-write-semantics)). Inverse names
+are used only for rendering (`Project_Atlas LED_BY Ana_Ruiz`, and `RENAMED_FROM` when `check` walks a
+`RENAMED_TO` edge backwards); one row stores each fact.
+
+Allowed kinds are **advisory**: they are never enforced (a mismatched claim is stored as given) and
+never change an existing node. When the link stage creates a node without a kind hint and the
+predicate allows exactly one kind at that end (`REQUIRES_RUNTIME` → `runtime`, `REPORTS_TO` →
+`person`), the node gets that kind; otherwise `concept` ([ingestion §11](agent-memory-ingestion.md#11-entity-resolution)).
+Kind hints come from the write (`remember`'s `entity_kinds`, capture authors, `entity link`).
 
 ### 3.4 Memory link types
 
@@ -423,8 +434,8 @@ Rules for every backend:
 | Durable | Yes | Yes | No |
 | Physical erasure (rule 8) | `secure_delete`, FTS `optimize`, `VACUUM`, WAL truncate | `VACUUM` of touched tables (`VACUUM FULL` of the agent's schema in `schema_per_agent` when configured) | Immediate |
 
-Degradation: a missing generator is skipped and named in `meta.degraded` (`vector`, `stemming`,
-`fuzzy`). Fusion uses ranks only, so backend-specific scores do not change the arithmetic; the
+Degradation: a missing generator is skipped and named in `meta.degraded` (`vector_unavailable`,
+`stemming`, `fuzzy`; the closed list is in [interfaces §3.2](agent-memory-interfaces.md#32-response)). Fusion uses ranks only, so backend-specific scores do not change the arithmetic; the
 conformance suite asserts sets and rank bands, not exact order.
 
 ## 7. SQLite backend (default)
@@ -1056,7 +1067,8 @@ CREATE TABLE ops_log (
   caller          TEXT NOT NULL,
   session_id      TEXT,
   affected        TEXT NOT NULL,                        -- JSON array of ids; never memory text
-  idempotency_key TEXT,
+  idempotency_key TEXT,                                 -- set only on successful, non-dry-run writes (ingestion §3.7)
+  input_hash      TEXT,                                 -- blake3 of the op, input and write-shaping meta; a repeat with another hash: conflict
   result          TEXT NOT NULL,                        -- 'ok' or an error code
   response        TEXT                                  -- stored response for idempotent replay, <= 4 KiB
 ) STRICT;
@@ -1501,6 +1513,11 @@ needs.
 | Move between machines or servers | `agent move` (export, upload and import on the target with the same agent id, archive here; identity files get the new `server` block), or `agent detach` (drain the lane, `wal_checkpoint(TRUNCATE)`, close, registry `detached`) → copy the directory → `agent attach <dir>` on the target (verifies `store_meta`, schema version; re-embeds if the target's model differs) | Export/import stream (§8.4) |
 | Move between backends or layouts | §8.4 | §8.4 |
 
+An archived agent answers `not_found` to every agent-scoped call, from any credential (its own
+were revoked by `agent delete`, so they answer `unauthenticated` first); `agent list` and
+`agent show` report `state: archived` until the 30 days pass. Restoring is `agent attach` of the
+directory in `trash/`; its revoked credentials stay revoked, so its machines enroll again.
+
 ### 12.1 Creation policy
 
 - Agent stores are created only on purpose: by the admin (`agent create`, which hosts call when they
@@ -1555,7 +1572,7 @@ Format `agent-memory-export/1`: UTF-8 JSON lines, optionally gzip, streamed, one
 {"type":"session","id":"sess-41","parent":null,"label":null,"model":"claude-opus-5.5","started_at":"…"}
 {"type":"node","id":"0193…","name":"Ana_Ruiz","kind":"person","is_self":false,"merged_into":null,"aliases":["Ana","aruiz"],"identities":[{"namespace":"acme","external_id":"member/0193…"}]}
 {"type":"source","id":"0193…","node":"0193…","uri":"acme:doc/handbook","kind":"document","version":"v7","content_hash":"…","authority":"admin","rule_policy":"adopt","chunks":[{"anchor":"#deploy","hash":"…"}]}
-{"type":"memory","id":"0193…","authority":"fact","kind":"experience","origin":"capture","trust":"system","status":"active","text":"CI failed on PR 41: 3 billing tests.","valid_from":"2026-11-30T10:02:00Z","appraisal":{"salience":0.62,"valence":-0.7,"surprise":0.1,"emotion":"anger"},"activation":{"events":[["2026-11-30T10:02:00Z",1.0]],"old_n":0},"mentions":[{"node":"0193…","role":"subject"}],"spans":[{"node":"0193…","target":"gist","start":0,"len":2}],"source":null,"provenance":{"session":"sess-41","episode":null,"created_by":"adm_01je8s0z1y2x"},"detail":null}
+{"type":"memory","id":"0193…","authority":"fact","kind":"experience","origin":"capture","trust":"system","status":"active","stage":"consolidated","text":"CI failed on PR 41: 3 billing tests.","valid_from":"2026-11-30T10:02:00Z","appraisal":{"salience":0.62,"valence":-0.7,"surprise":0.1,"emotion":"anger"},"activation":{"events":[["2026-11-30T10:02:00Z",1.0]],"old_n":0},"mentions":[{"node":"0193…","role":"subject"}],"spans":[{"node":"0193…","target":"gist","start":0,"len":2}],"source":null,"provenance":{"session":"sess-41","episode":null,"created_by":"adm_01je8s0z1y2x"},"detail":null}
 {"type":"signal","memory":"0193…","channel":"outcome","value":0.7,"valence":-0.7,"tags":["failure"],"source_kind":"ci","source_trust":"system","evidence":"cap-…","at":"…"}
 {"type":"link","from":"0193…","type":"DERIVED_FROM","to":"0193…"}
 {"type":"core","id":"0193…","memory":"0193…","facet":"relationship","counterpart":"0193…","status":"active","strength":0.81}
@@ -1576,6 +1593,13 @@ Format `agent-memory-export/1`: UTF-8 JSON lines, optionally gzip, streamed, one
   re-embedding is queued. Import always targets the agent named in the header, or a new agent id
   given by an admin (restoring or cloning an agent); it never merges one agent's memories into
   another's.
+- **Pipeline on import.** An imported memory keeps the stage, status, appraisal, links, mentions and
+  activation it was exported with: it is not re-appraised or re-linked, and a memory exported before
+  `consolidated` gets its remaining stage jobs queued. A memory record without `stage` (a stream
+  written by a tool, such as the bench's loaders for external datasets) enters at `received` and runs
+  the whole pipeline, as an intake write would. Import is an admin bulk path: it applies in batches
+  of 1,000 through the agent's lane at background priority, without the per-agent and per-session
+  rate limits of intake; back-pressure pauses it rather than refusing it.
 - Incremental export (`--since <revision>`) re-exports memories, nodes and sources touched by
   `ops_log` entries after the revision, and tombstones; used by layout migration (§8.4).
 

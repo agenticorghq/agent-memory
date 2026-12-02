@@ -3,21 +3,24 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+2. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+   evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
+   AM-ADR-52 to 57).
+3. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-3. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+4. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-4. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+5. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-5. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+6. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-6. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+7. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-7. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+8. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -44,10 +47,12 @@ This file is the single decision ledger. Read it top down:
 | Identity | Core memories in six facets, **emerging from the agent's memories with no approval**; every change (form, activate, evolve, demote, revert, edit) carries its lineage (memory ids and weights, triggers); automatic gates: evidence thresholds, no external content in the lineage, rules, rate, probation, a weekly drift budget ≤ max(2, ⌊0.2 × core set size⌋) non-admin changes; the admin views, edits (an `admin`-sourced memory in the lineage) and reverts, and follows a change feed | AM-ADR-36, AM-ADR-22, [model §8](agent-memory-model.md#8-identity-and-core-memories) |
 | Agent verbs | `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`, `relations`, `note`, `watch`, `whoami`; a primer of 1,005 bytes that tells the agent how to find out who it is and to ask the user rather than guess; capture by admin clients and by Claude Code and Codex hooks with the agent's credential | AM-ADR-23, [interfaces §7-§8](agent-memory-interfaces.md#7-operation-catalogue) |
 | Rendering | Every retrieved memory text except rules is inside one `<<<MEMORY … MEMORY>>>` fence marked as data, not instructions, in every render | AM-ADR-34, [interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets) |
+| Typed results | Every read returns its result typed as well as rendered, within the same budget: `recall` gives ranked `memories` with scores, delivered `rules`, `conflicts` and `evidence`; `about` and `context` give their rules typed; the primer is outside the pinned text, so the etag is stable from a session's first call | AM-ADR-52, [interfaces §8.2](agent-memory-interfaces.md#82-recall) |
+| Rule delivery | `context` delivers always-rules every time; `recall` and `about` deliver any rule matched by an explicit, spotted or touched seed or by the conflict walk from them, never by weak or vector-seeded entities; rules are never dropped. The conflict walk keeps a clean and an any-trust path per node, gives one conflict per rule and treats `max_depth` as the question, not a bound | AM-ADR-56, AM-ADR-55, [recall §7-§8](agent-memory-recall.md#8-rules-delivery) |
 | Contract completeness | The full IDL is in [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1): 79 methods (`ui login` added in round 6), each with a role; a closed set of 17 error codes with retry rules and HTTP statuses; one `Outcome` enum; explicit 2,000-byte gist threshold; every operation with `XInput`/`XOutput` | AM-ADR-14 |
 | Admin management API | One API for any host: create or register agents (with their identity file), list, show, delete; enrollment approval; devices; tokens for hosts to inject; admin keys; export, upload, import and move; TLS rotation; browser UI login codes (P3b); status | AM-ADR-42, [interfaces §8.16](agent-memory-interfaces.md#816-admin-management-api) |
 | Graph | A property graph inside each agent store: entity nodes (16 kinds), claim edges (memories with triples), mention edges with spans, memory links, source anchors; a predicate registry; traversal in the core over covering indexes; no graph database. `check` walks have no per-node cap; a truncated walk answers `unknown`, never `clear`. People and agents merge only on a shared identity or by the admin | AM-ADR-29, [storage §3](agent-memory-storage.md#3-the-graph) |
-| Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten | AM-ADR-29, [recall §5](agent-memory-recall.md#5-about-an-entity) |
+| Entity retrieval | `about <entity>` (profile, rules, facts, relations, relationship, salient episodes, sources, timeline; ambiguity returns candidates; as-of; paginated) and `relations` (direction, predicates, depth ≤ 2). People are first-class, linked to host identities, with pseudonymisation when forgotten. Writes hint entity kinds from P1a (`entity_kinds`); predicates that allow one kind imply it | AM-ADR-29, AM-ADR-54, [recall §5](agent-memory-recall.md#5-about-an-entity) |
 | Embedded layout | **SQLite**: one file per agent plus `registry.db`; LRU of open stores; one writer lane per agent with group commit; lazy per-agent migrations. **Turso later** behind the storage port, the owner's preference, deferred until it meets the entry criteria (spike S-3) | AM-ADR-27, AM-ADR-46, [storage §7](agent-memory-storage.md#7-sqlite-backend-default) |
 | Postgres layout | `schema_per_agent` by default up to 1,000 agents per database (~185 relations each); `shared` (`agent_rid`, forced RLS for a non-owner role, optional hash partitions) for larger fleets; one writer per agent across servers by advisory lock; database-per-agent rejected; online migration per agent through the export stream; spike S-PG sets the threshold | AM-ADR-28, [storage §8](agent-memory-storage.md#8-postgres-backend) |
 | Scale | ≥ 1M memories and ≥ 100k entities per agent; thousands of agents per server; every hot query (H1-H32) has a named index checked by plan tests. At 1M: frequent-term lexical queries rank a window of the newest matches; vector search runs over core-resident binary codes (about 57 MB per 1M-memory agent) with a primary-key rerank and a recall gate on real embeddings | AM-ADR-47, AM-ADR-48, [storage §10](agent-memory-storage.md#10-hot-queries-and-indexes) |
@@ -55,6 +60,7 @@ This file is the single decision ledger. Read it top down:
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
 | MVP | P0 + P1a + P1b: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase | [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided
 
@@ -101,6 +107,7 @@ by the round-4 decisions.
 | RC-36 to RC-46 | Accepted (round 4, below); RC-41 settled by RC-49, and the pending transport choice of RC-42 by RC-47 |
 | RC-47 to RC-50 | Accepted (round 5, below); RC-47's gRPC clause replaced by RC-51 |
 | RC-51 and RC-52 | Accepted (round 6, below) |
+| RC-53 to RC-56 | Accepted (round 7, below) |
 
 ### Decision index (AM-ADR)
 
@@ -111,18 +118,19 @@ by the round-4 decisions.
 | 03 | Agentic Org over `serve --stdio` per office | Superseded by 30, then 42 |
 | 04 | Storage port with primitives; fusion in the core | Amended by 25 and 27 (one agent store per call instead of bank sets) |
 | 05 | Trust from the caller; named enums | Accepted; access part replaced by 37 (two roles) and 40 (credentials) |
-| 06 | Bi-temporal supersede vs retract | Accepted |
+| 06 | Bi-temporal supersede vs retract | Accepted; amended by 57 (link-stage supersession at the new `valid_from`) |
 | 07 | Embeddings optional, installed explicitly | Superseded by 18 and 35 |
 | 08 | Extraction outside the engine (claim and submit) | Accepted; generalized to projection and reflection jobs |
 | 09 | No async runtime in the core; one writer thread per process | Amended by 16 (`tokio` at one edge only: gRPC until round 6, now the HTTP edge crate) and 27 (one writer lane per agent store replaces the single writer thread) |
 | 10 | Episodes durable and searchable on commit (the removed `retain` verb; episodes now arrive through `capture`) | Amended by 19 and 33 |
 | 11 | Separate repository | Accepted; the nested-workspace interim option is dropped |
 | 12 | Structured queries over intent routing | Accepted |
-| 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42; in round 6: the gRPC parts of 15, 16 and 24 superseded by 49 (16 now reads "`tokio` only in the optional HTTP edge crate"), 14 amended by 49 |
+| 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42; in round 6: the gRPC parts of 15, 16 and 24 superseded by 49 (16 now reads "`tokio` only in the optional HTTP edge crate"), 14 amended by 49; in round 7: 29 amended by 54 (entity kind hints) |
 | 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)); **31 superseded by 40**, **32 superseded by 39** |
 | 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49 |
 | 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes; the gRPC clause of 44 superseded by 49 |
 | 49-51 | Round 6 | Accepted ([below](#new-decisions-am-adr-49-to-51)): HTTP/JSON API instead of gRPC, browser sessions for the UI, frame rules and canonical proofs |
+| 52-57 | Round 7 | Accepted ([below](#new-decisions-am-adr-52-to-57)): typed read results, settle as an engine control, entity kind hints from P1a (amends 29), the conflict-walk path rule, deterministic rule delivery, link-stage supersession time (amends 06) |
 
 ### Spikes and questions that still need the owner
 
@@ -135,6 +143,196 @@ by the round-4 decisions.
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | Open questions for the owner | | None at present |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 7 (2026-12-02): fixture findings
+
+The P1a evaluation fixtures were written test-first, before any engine code
+([fixtures README](../crates/agent-memory-testkit/fixtures/README.md)): traces for S1, S2 (with a
+generated high-fan-out trace), S3 (300 memories, 62 graded queries), S4, S5, S7, S10 and S11, a
+validator that checks every operation and field against the IDL of interfaces §14 and every spec
+anchor against these documents, and the LongMemEval adapter design. Writing them exposed places
+where the specs were silent, ambiguous or contradictory. They are recorded here as **FX-01 to
+FX-43** (the author's numbers; REVIEW's F-01 to F-32 are the first round's), with the LongMemEval
+gaps G1 to G7. Every one is resolved in the specs, and no fixture step is `assumed` any more.
+
+Four spikes are still running (S-5, S-6, S-7, S-8); nothing here touches the credential rows, the
+vector and lexical decisions at 1M, the durability claims or the backend choice beyond what a
+finding required.
+
+### Inputs
+
+| Input | Source |
+| --- | --- |
+| 43 findings (no FX-08: the author's list skips that number), each with where, problem, proposed fix and what the fixtures assumed; top: FX-01, 02, 06, 19, 25, 26, 34, 43 | The fixture author's report, relayed by the coordinator |
+| LongMemEval gaps G1 to G7 (G1, G2 and G4 to resolve) | `crates/agent-memory-testkit/fixtures/external/longmemeval.md` §5 |
+| Lean for FX-06: kind hints (`EntityRef {name, kind?}`, `Triple.subject_kind/object_kind`), and "two people with one name" in S11's P1b subset; for FX-01: IDL fields or a bench-only engine call | Coordinator |
+
+### Resolutions
+
+Severity as reported: high = blocked a gate or made a fixture impossible; medium = changed
+expectations; low = wording.
+
+| FX | Sev. | Finding | Resolution | Changed |
+| --- | --- | --- | --- | --- |
+| FX-01 | high | The settle mode (`wait_until`, `wait_ms`) had no protocol form | **Bench-only engine control**, not IDL fields: `PipelineControl` (pause, resume, drain) in the testkit; no protocol field waits for a stage; hosts read `meta.pending` or `get`'s stage (AM-ADR-53, RC-54) | ingestion §3.4, evaluation §2, plan §2.1-§2.2 |
+| FX-02 | high | Delivered rules existed only as lines of the RULES text | Typed `rules` (`DeliveredRule`, with `via` and path) in `RecallOutput`, `AboutOutput` and `PinnedBlock`, in delivery order; the gate reads them (AM-ADR-52, RC-53) | interfaces §8.2, §8.8, §14.4; recall §8; evaluation §3 |
+| FX-03 | medium | `RecallInclude` defaults could not be expressed with plain bools | `optional bool` flags, each absent = `true` (`memories` was `false`: with `render: none` a recall returned nothing) | interfaces §8.2, §14.4 |
+| FX-04 | medium | What `RecallOutput.memories` holds, and its order | The memories packed within `k` and `max_tokens`, descending final score, `score` set, never rules, external ones only with `include.untrusted` | interfaces §8.2; recall §10 |
+| FX-05 | medium | Rules in graded relevance | R* holds memories only, graded 1-3; rules are measured by rule recall (the validator now refuses a rule in `active`) | evaluation §3 |
+| FX-06 | high | P1a could not type entities, add aliases or create two people with one name | **Kind hints**: `RememberInput.entity_kinds` `{name: kind}` for names in `about` and `triple`, plus kinds implied by a predicate that allows one kind at an end; "two people with one name" stays in S11's P1b subset (it needs identities, `entity link`, P1b). One map instead of `EntityRef` and two `Triple` fields, see AM-ADR-54 (RC-55) | interfaces §8.1, §14.4; ingestion §11; storage §3.3; evaluation §4.1; plan P1a |
+| FX-07 | medium | A memory valid only in the future is invisible to current reads | Stated: not current until `valid_from`; `list` with a future `as_of` or `valid_between` shows it; plans to recall now are written current, with dates in the text and `valid_to` at their end | architecture §2.1; interfaces §8.1 |
+| FX-08 | — | (number not used in the report) | — | — |
+| FX-09 | medium | `forbidden` or `not_found` for an agent credential naming another agent | The server always answers `not_found`; `forbidden` is the light CLI's, raised before any call when `--agent` differs from an injected token | interfaces §3.1, §5, I-7; access §2.1, AC-2 |
+| FX-10 | medium | What the always-rules budget measures | The estimated tokens of the rendered RULES block of the active always-rules, header and ref lines included | recall §8; interfaces §8.9; architecture §12 |
+| FX-11 | low | Reading a retracted memory | `get` returns it with `status` and `retired_reason`; `recall`, `about`, `relations`, `check`, `context` never; `list` only when `statuses` asks | interfaces §8.6, §8.11; architecture §2.1 |
+| FX-12 | medium | `list --around` | Anchor = the ref's `valid_from` (`edge: start`, default) or `valid_to` (`end`, falling back); `after` → `(anchor, anchor + d]`, `before` → `[anchor − d, anchor)`; anchor excluded | interfaces §8.11 |
+| FX-13 | medium | `valid_between` | `valid_from` in `[from, to)`, not overlapping validity | interfaces §8.11, §14.2 |
+| FX-14 | medium | `list` modes, filters and group keys | One table: `items`/`count` current, `timeline` with history ascending; default statuses; filter meanings; `order` words; group keys per `group_by`; memories without a key under `""` so `total` = the sum of groups | interfaces §8.11, §14.4; recall §13 |
+| FX-15 | low | `AboutOutput.resolved_by` vocabulary | Enum `ResolvedBy`: `ref`, `identity`, `name`, `alias`, `fuzzy`, `self`, `workspace` | interfaces §8.3, §14.4; recall §5.1 |
+| FX-16 | low | `AboutRule.via` vocabulary | Enum `RuleVia`: `always`, `target`, `applies_to`, `path` | interfaces §8.3, §14.4 |
+| FX-17 | low | The `work` family in `about`; inverse names | `social` and `work` claims are relations only, typed with the canonical predicate and `direction`; the text renders inverse names; a memory appears in one section | recall §5.1; interfaces §8.3 |
+| FX-18 | low | What `about self` returns | Every ordinary section plus the self-model in the profile; the self node is named `self` (kind `agent`, display name an alias) | recall §5.2; interfaces §8.3, §8.4 |
+| FX-19 | high | The primer broke pinned-text determinism | The primer is `ContextOutput.primer`, outside the pinned text and its etag; the etag is the same from a session's first call (AM-ADR-52) | interfaces §8.8, §14.4, I-10; recall §9; architecture §5 |
+| FX-20 | low | Cross-references: id or ref? | AMP-JSON rule 7: a field naming another object holds its ref; ids only as an object's own `id`, in `LineageEntry.memory` and in exports | interfaces §3.3, §14.3 |
+| FX-21 | low | `Error.field` path format | Dot path relative to the input, `[i]` for list elements, `.key` for map entries, `meta.` for metadata | interfaces §5, §14.2 |
+| FX-22 | low | Open vocabularies of `meta.degraded` and `meta.warnings` | Closed lists, in a table and in the IDL comments (`vector_as_of` names the generator `as_of` turns off) | interfaces §3.2, §14.2; storage §6 |
+| FX-23 | medium | Lexical search of details: at intake, or only with `deep`? | Details are searched lexically while hot, by default; archived details only with `deep` | recall §3.1; model §3.2 |
+| FX-24 | medium | Entities and rules before the link stage | A name known only from unlinked memories: `not_found` in `about` and `relations`, `unresolved` in `check`; `rule add` resolves or creates its target and `applies_to` in its own transaction, so a rule works at once | recall §3.4; ingestion §14; interfaces §8.9 |
+| FX-25 | high | Contradiction leakage without settling | CLR is measured on settled stores; in no-settle mode only intake supersessions (`replaces`, `revise supersede`) count (RC-54) | evaluation §3 |
+| FX-26 | high | The conflict path: reversed edges, first discovery, conflicts per rule | The walk visits states (node, clean): a node is reached at most twice, so a short external path never hides a longer trusted one; a reversed `RENAMED_TO` renders `RENAMED_FROM`; one conflict per rule, the best over candidates (AM-ADR-55) | recall §7; interfaces §8.7; storage §3.3 |
+| FX-27 | low | The trace example of evaluation §2 | Example made IDL-exact; `active` kept and defined as R*; labels bind to returned refs, `fx:` tags only on remembered memories | evaluation §2 |
+| FX-28 | low | `remember` about an unknown identity | `not_found` with `field: about[i]` at intake; link the identity first | interfaces §8.1; ingestion §11 |
+| FX-29 | medium | Token expiry and the virtual clock | The server reads time through the `Clock` port; a token is valid while now < `expires_at` | access §6.4; plan §2.2 |
+| FX-30 | low | `primary_field` of `rule add` and `rule apply` | A dotted field path (`rule.text`); the validator follows it | interfaces §14.1, §14.8 |
+| FX-31 | medium | `act_as = agent` and admin operations | The call runs with the agent's role: admin operations answer `forbidden` | interfaces §3.1, §5, I-7; access §2.3 |
+| FX-32 | medium | Idempotency: "the same caller", conflicts | Caller = (credential, agent store); an input hash is stored with the response; another hash → `conflict`; refused and dry-run calls are not stored | interfaces §3.1, I-5; ingestion §3.7; storage §7.4 (`ops_log.input_hash`) |
+| FX-33 | medium | Are always-rules delivered by `recall`? | `context` delivers them every time; `recall` and `about` deliver any rule, always-rules included, only when matched (AM-ADR-56) | recall §8 |
+| FX-34 | high | Which seeds deliver on-match rules | Explicit, spotted and touched seeds and the conflict walk from them only; never workspace, session focus or vector-seeded entities, so delivery is a function of store and input (AM-ADR-56, RC-56) | recall §2.3, §3, §8; evaluation §3 |
+| FX-35 | medium | Budgets with `render: none` | Budgets select the typed result; the text renders the same selection; `meta.tokens` is estimated either way (AM-ADR-52) | interfaces §3.2, §9; recall §10 |
+| FX-36 | low | Predicate kinds | Advisory: never enforced; a predicate that allows exactly one kind at an end sets the kind of a new or `concept` node there; an explicit hint wins | storage §3.3; ingestion §11 |
+| FX-37 | low | `check` with names only in proposed edges | A name without a node that is the subject of a proposed edge counts as resolved; any other unknown name, proposed objects included, is `unresolved` | recall §7; interfaces §8.7 |
+| FX-38 | low | Is `max_depth` a walk bound? | No: it limits the question; reaching it with nothing found is `clear`; only the visit caps truncate | recall §7; interfaces §8.7 |
+| FX-39 | low | What a content duplicate is | Equal normalized gist (NFKC, case-folded, whitespace folded), same kind, trust and triple (or none), no detail or the same detail | ingestion §3.7; model §5 |
+| FX-40 | low | Tiers in P1a | Tiers move only in the decay sweep (P1b); in P1a every memory stays `hot` | model §6.2; plan P1a |
+| FX-41 | medium | No-settle must pause the pipeline | `PipelineControl.pause` holds every stage job after intake until a drain step (AM-ADR-53) | evaluation §2; ingestion §3.4 |
+| FX-42 | low | Calls naming an archived agent | `not_found` to every agent-scoped call from any credential (its own were revoked); `state: archived` in `agent show` and `agent list`; restore by `agent attach` | storage §12; interfaces §8.16 |
+| FX-43 | high | Which `valid_to` link-stage supersession sets | The new memory's `valid_from`; of two current values the later `valid_from` wins (tie: later `recorded_at`), so `as_of` answers do not depend on pipeline lag (AM-ADR-57) | storage §3.3; ingestion §14; model §5; interfaces §8.1 |
+| G1 | | Only the gist of a long text is embedded | Writing long content as several memories is the supported way (model §3.2); chunked detail embedding stays P4 | model §3.2; architecture §13; evaluation §6 |
+| G2 | | No typed list of the episodes recall used | `RecallOutput.evidence` (`EvidenceSnippet`) | interfaces §8.2, §14.4 |
+| G3 | | A session is an instance, not a conversation | A host may use one session per conversation it relays | architecture §2 |
+| G4 | | `agent import`'s pipeline behaviour | Imported memories keep their stage; records without `stage` run the whole pipeline; an admin bulk path without intake rate limits | storage §14 |
+| G5 | | Graded NDCG vs binary relevance | External datasets keep their own metric definitions | evaluation §6 |
+| G6, G7 | | Time zones; recall cannot abstain | Adapter choice (UTC) and by design; no spec change | longmemeval.md §5 |
+
+### New requirement changes RC-53 to RC-56
+
+| Id | Before | Now | Reason |
+| --- | --- | --- | --- |
+| RC-53 | Read results were defined by their rendered text; rules existed only as RULES lines; `include.memories` defaulted to false; the primer was part of the pinned text | Every read returns its result typed as well as rendered, within the same budget: ranked memories with scores, delivered rules, conflicts, evidence; the primer is outside the pinned block | FX-02, 03, 04, 19, 35, G2 |
+| RC-54 | Suites could pass `wait_until` and `wait_ms` to writes | Read-after-write in suites is an engine control (drain, pause), never a protocol field; contradiction leakage is measured on settled stores | FX-01, 25, 41 |
+| RC-55 | Entity kinds came only from workers, capture authors and `entity link` (P1b and later) | Writes can hint entity kinds from P1a; predicates that allow one kind imply it | FX-06, 36 |
+| RC-56 | On-match rules were delivered when any seed matched, weak and vector-seeded ones included | Delivery depends only on the store and the input: explicit, spotted and touched seeds and the conflict walk | FX-33, 34 |
+
+### New decisions AM-ADR-52 to 57
+
+**AM-ADR-52 Typed read results** (RC-53; complements AM-ADR-34). *Context*: hosts and the HTTP API
+default to `render: none`, and the rule-recall gate parsed text. *Decision*: `recall` returns
+`rules`, `memories` (the packed list, in score order), `conflicts` and `evidence`; `about` and
+`context` return their rules typed (`DeliveredRule`, with `via` and the walk path); every
+`include` flag defaults to true; budgets select the typed result and the text renders the same
+selection; the primer moves to `ContextOutput.primer`, outside the pinned text and its etag.
+*Alternatives*: parse rendered text (nothing to parse under `render: none`); typed results only on
+request (an empty answer by default). *Consequences*: typed and rendered answers cannot diverge
+(I-10); the etag is stable from a session's first call; responses are larger for hosts that ask
+for typed data, and the light CLI's text-only path omits the response as before.
+
+**AM-ADR-53 Settle mode is a bench-only engine control** (RC-54). *Decision*: `PipelineControl`
+(pause, resume, drain until consolidated) in the testkit, compiled only with the `testkit` feature;
+no protocol field waits for a stage. *Alternatives*: `wait_until` and `wait_ms` on `remember` and
+`capture` or in `RequestMeta` (a test hook in the wire contract, a parked server thread per waiting
+call, and no way to express a paused pipeline, which the no-settle mode needs). *Consequences*:
+the protocol stays free of test hooks; server-layer traces run the server in process with the
+same control; hosts that need graph reads right after a write use `meta.pending` or `get`.
+
+**AM-ADR-54 Entity kind hints from P1a** (RC-55; amends AM-ADR-29). *Decision*:
+`RememberInput.entity_kinds` maps names in `about` and `triple` to a kind; the link stage uses the
+hint when it creates a node or finds a `concept` node, then the kind a predicate implies when it
+allows exactly one kind at that end, else `concept`; allowed kinds stay advisory. `entity link`
+stays P1b, and so do two people with one name. *Alternatives*: move `entity link` to P1a (an admin
+operation, needed anyway for identities, but it does not let an agent type its own entities);
+`EntityRef {name, kind?}` objects in `about` plus `subject_kind` and `object_kind` on `Triple` (two
+mechanisms, a breaking JSON shape for `about`, and kind fields on a message that `check` and `list`
+also use, where a kind means nothing). *Consequences*: one optional map, the CLI flag
+`--kind-of Name=kind`; P1a graphs carry useful kinds; S11 asserts a hinted kind at P1a.
+
+**AM-ADR-55 Conflict-walk path rule**. *Decision*: the walk visits states (node, clean), clean
+meaning every edge so far is block-capable; each node is reached at most twice, so the shortest
+clean path and the shortest path of any kind are both found; severity follows the path chosen;
+one conflict per rule, the best over candidates (block, then shorter, then earlier candidate); a
+reversed `RENAMED_TO` renders `RENAMED_FROM`; `max_depth` is the question's depth, not a bound
+(only the visit caps truncate); names without nodes are resolved when they are the subject of a
+proposed edge and `unresolved` otherwise, proposed objects included. *Alternatives*: one parent
+pointer per node (a short external path hid a longer trusted one: `warn` where `block` was due);
+walking trusted edges first and the rest after (two walks, the same answer). *Consequences*: the
+verdict no longer depends on discovery order; at most twice the visited states, within the same
+caps.
+
+**AM-ADR-56 Deterministic rule delivery** (RC-56). *Decision*: `context` delivers always-rules
+every time; `recall` and `about` deliver any rule (always-rules included) whose target or
+`applies_to` is an explicit, spotted or touched seed, or whose target the conflict walk reaches
+from them; weak seeds and vector-seeded entities never deliver rules. *Alternatives*: deliver from
+every seed (delivery depended on session history and the embedding model, so the rule-recall gate
+could not be deterministic); deliver every always-rule in every recall (the pinned context already
+carries them). *Consequences*: rule recall = 1.0 is a property of the store and the input.
+
+**AM-ADR-57 Link-stage supersession time** (amends AM-ADR-06). *Decision*: when a new current value
+of a single-valued predicate supersedes the old one at the link stage, the old memory's `valid_to`
+is the new memory's `valid_from`; of two current values the one with the later `valid_from` wins
+(tie: later `recorded_at`), and a back-dated value never cuts a newer one short. *Alternatives*: the
+link time (later under load, much later for back-dated writes, so `as_of` answers would depend on
+pipeline lag). *Consequences*: `as_of` answers are the same whether or not the pipeline lagged;
+`replaces` at intake and link-stage supersession set the same boundary.
+
+### Judgement calls
+
+| Call | Choice | Why |
+| --- | --- | --- |
+| FX-01 | Engine control, not IDL fields | Keeps the contract free of test hooks; the no-settle mode needs a pause that no field can express |
+| FX-06 | One `entity_kinds` map instead of `EntityRef` and two `Triple` fields | One mechanism for every name a write introduces; `about` and `Triple` keep their shape; `Triple` is also a `check` and `list` input, where kinds mean nothing |
+| FX-03 | `include.memories` defaults to true | With the HTTP and host default `render: none`, a recall otherwise returned nothing; the light CLI omits the response in text mode, so it costs it nothing |
+| FX-14 | Memories without a group key count under `""` | `total` always equals the sum of groups; nothing is dropped silently (the fixture's numbers agree under both readings) |
+| FX-26 | Two states per node rather than two walks | The same answer as a trusted-first walk, in one pass, within the same caps |
+| FX-36 | Implied kinds also upgrade `concept` nodes | The outcome does not depend on which claim was linked first, except between two conflicting implied kinds |
+| FX-37 | Unknown objects of proposed edges are `unresolved` | Unresolved honesty: an unknown entity is never part of a `clear` |
+| FX-08 | Not used | The author's report skips the number; the ids keep the author's numbering |
+
+### Fixtures updated
+
+- Every `"finding": "F-nn"` is now `FX-nn`, and the 14 assumed expectations are decided: the
+  `assumed` flags are removed (S2 r06; S4 w11; S5 l05-l09, l12-l16; S11 a08, a15). Every decision
+  matched the author's assumption, so no expectation changed; notes now cite the deciding section.
+- Expectations the spec now decides were strengthened: context etags compared from a session's
+  first call (S2 ctx02, ctx06; FX-19); the reversed-rename path asserted as
+  `["Pad_Kit", "RENAMED_FROM", "Left_Pad_Legacy"]` (S2 c18; FX-26); the detail query runs without
+  `deep` (S7 r04; FX-23); a P1a kind hint is written and asserted (S11 `priya_style`, a17; FX-06).
+- `trace.schema.json` takes `FX-nn`; the validator follows dotted `primary_field` paths (FX-30) and
+  refuses a rule in `active` (FX-05). The generators' output is unchanged.
+- The fixture README points to this section instead of a findings file; `external/longmemeval.md`
+  §5 lists G1 to G7 as resolved or by design.
+
+### Open questions for the owner
+
+None.
+
+### Document changes (round 7)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | §3.1 idempotency caller, agent naming, `act_as` role; §3.2 closed `degraded` and `warnings` lists, `meta.tokens`; §3.3 rule 7 (refs); §5 `forbidden` row and `field` paths; §8.1 `entity_kinds`, unknown identities, future validity, link-stage supersession; §8.2 include defaults and typed results; §8.3 `resolved_by`, `via`, sections, `about self`; §8.4 self node; §8.6 retracted reads; §8.7 check rules; §8.8 primer outside the etag; §8.9 rule add; §8.11 the `list` table; §8.16 archived agents; §9 budgets on typed results; I-5, I-7, I-10; IDL: `entity_kinds`, `RecallInclude`, `EvidenceSnippet`, `DeliveredRule`, `RuleVia`, `ResolvedBy`, `PinnedBlock.rules`, `ContextOutput.primer`, comments, dotted `primary_field` |
+| [agent-memory-recall.md](agent-memory-recall.md) | §2.3 weak seeds deliver no rules; §3 diagram; §3.1 details; §3.4 before linking; §5.1-§5.2; §7 the walk; §8 delivery and budget; §9 primer; §10 typed selection; §13 |
+| [agent-memory-ingestion.md](agent-memory-ingestion.md), [agent-memory-storage.md](agent-memory-storage.md), [agent-memory-model.md](agent-memory-model.md) | Settle control; idempotency and duplicates; kind hints and implied kinds; supersession time; rule add at once; `ops_log.input_hash`; `RENAMED_FROM`; degraded words; archived agents; import pipeline; gist-only embedding and long content; P1a tiers |
+| [agent-memory-architecture.md](agent-memory-architecture.md), [agent-memory-evaluation.md](agent-memory-evaluation.md), [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [agent-memory-access.md](agent-memory-access.md), [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | Sessions per conversation, future validity, retract visibility, rules budget; harness modes, labels, example, R*, CLR, S11 phases, external metrics; `Clock` and `PipelineControl`, P1a scope; `not_found` vs `forbidden`, `act_as` role, token expiry; RC-53 to RC-56 |
+| [../crates/agent-memory-testkit/fixtures/](../crates/agent-memory-testkit/fixtures/README.md) | Traces, schema, validator, README and the LongMemEval design, as listed above |
 
 ## Round 6 (2026-12-02): HTTP/JSON API and protocol rules
 

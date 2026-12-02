@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 6, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -23,22 +23,28 @@ vendors (embedding retrieval scores) are inputs to choose candidates, never gate
   replay in seconds. Simulated time is not exposed over the protocol.
 - Workers in suites use recorded outputs: golden JSON per extraction, projection and reflection job,
   produced once by a real model and committed. No live LLM in CI.
-- Read-after-write modes per trace: **no settle** (query right after the acknowledgement: tests what
-  is retrievable at `received`) and **settle** (`wait_until: consolidated`, or a pipeline drain
-  barrier).
-- Ground truth refers to fixture **labels** (`fx:<label>` tags on direct writes; extracted memories
-  matched by normalized triple and kind), never to database ids.
+- Read-after-write modes per trace, through the engine's `PipelineControl` (a testkit control, not
+  a protocol field; [ingestion §3.4](agent-memory-ingestion.md#34-what-is-retrievable-at-each-state)):
+  **settle** drains the agent's pipeline before every read (every memory `consolidated`), and **no
+  settle** pauses every stage job after intake until an explicit drain step, so a read sees exactly
+  what is retrievable at `received`. In both modes a trace can place a drain barrier anywhere.
+- Ground truth refers to fixture **labels**, never to database ids: a label binds the ref a write
+  returns (`remember`, `rule add`, `revise`, `capture`); the bench also tags remembered memories
+  `fx:<label>`, so labels survive export and import (rules carry no tags); extracted memories are
+  matched by normalized triple and kind. `expect.active` is R* of §3: the relevant current
+  memories of a query, graded by authority, never rules.
 - Several agents per trace: each step names its agent; suites assert that no step affects another
   agent's store.
 
-Trace format (JSON lines, abridged):
+Trace format (JSON lines, abridged; the full format, matchers and harness defaults are in the
+fixtures' README, `crates/agent-memory-testkit/fixtures/README.md`):
 
 ```json
 {"t":"clock","at":"2026-03-01T09:00:00Z"}
 {"t":"agent","create":"agt_coder"}
 {"t":"remember","agent":"agt_coder","label":"edge_rs256","input":{"text":"Auth_Service signs JWTs with RS256.","kind":"fact","triple":{"subject":"Auth_Service","predicate":"USES_ALGORITHM","object":"RS256"}}}
 {"t":"rule","agent":"agt_coder","label":"inv_no_python","rule":{"text":"No Python sidecars in backend services.","polarity":"forbid","target":"Python_Runtime","applies_to":"Backend_Platform","key":"fx:rule/1"}}
-{"t":"capture","agent":"agt_coder","trajectory":"T1","events":[{"kind":"outcome","source_kind":"revert","outcome":"reverted","summary":"My migration was reverted on main","stakes":0.8}],"settle":true}
+{"t":"capture","agent":"agt_coder","phase":"P1b","meta":{"trajectory":"T1"},"input":{"events":[{"at":"2026-03-01T09:05:00Z","outcome":{"source_kind":"revert","outcome":"reverted","summary":"My migration was reverted on main","stakes":0.8}}]},"labels":["revert_t1"],"settle":true}
 {"t":"recall","agent":"agt_coder","id":"q19","input":{"query":"Which signing algorithm does Auth_Service use?"},"expect":{"active":{"triple:Auth_Service|USES_ALGORITHM|EdDSA":3},"superseded":["edge_rs256"],"rules":["inv_no_python"]}}
 {"t":"about","agent":"agt_coder","id":"a3","input":{"entity":"Alice"},"expect":{"error":"ambiguous","candidates":2}}
 {"t":"check","agent":"agt_coder","id":"c4","input":{"entities":["Docling"],"proposed":[{"subject":"Docling","predicate":"REQUIRES_RUNTIME","object":"Python_Runtime"}]},"expect":{"verdict":"block","rules":["inv_no_python"]}}
@@ -48,15 +54,18 @@ Trace format (JSON lines, abridged):
 
 ## 3. Metrics
 
-For a query with retrieved ranked list `L` (top `K`), ground-truth relevant current memories `R*`
-graded `g ∈ {1..4}` (lesson, preference, fact, rule), and superseded or retracted memories `S*`:
+For a query with retrieved ranked list `L` (top `K`: the typed `memories` of `recall`, in order),
+ground-truth relevant current memories `R*` graded by authority `g ∈ {1..3}` (lesson 1, preference
+2, fact, event or observation 3), and superseded or retracted memories `S*`. `R*` holds memories
+only: rules are never ranked ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)) and are
+measured by rule recall alone.
 
 | Metric | Definition | Use |
 | --- | --- | --- |
 | Recall@K | `\|L ∩ R*\| / max(1, \|R*\|)` | Quality |
 | Authority-weighted NDCG@K | `DCG = Σ (2^g − 1) / log2(i + 1)`; IDCG over the global `R*` | Quality |
-| Rule recall | Applicable rules present in RULES | **Gate = 1.0** |
-| Contradiction leakage (CLR) | `\|L ∩ S*\| / max(1, \|L\|)` for current-time queries | **Gate = 0** |
+| Rule recall | Applicable rules (recall §8: matched by explicit, spotted or touched seeds or the conflict walk; always-rules in `context`) present in the typed `rules` | **Gate = 1.0** |
+| Contradiction leakage (CLR) | `\|L ∩ S*\| / max(1, \|L\|)` for current-time queries, in settle mode; in no-settle mode only supersessions made at intake (`replaces`, `revise supersede`) count, since link-stage supersession has not run | **Gate = 0** |
 | History recall | Recall@K of `as_of` queries | Quality |
 | Conflict precision / recall | `check` verdicts and rule refs | **Gate = 1.0** (S2) |
 | Unresolved honesty | Unknown entities answered `unknown` and listed | **Gate = 1.0** |
@@ -113,7 +122,7 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 | S8 Decay and retrieval practice | | Activation, tiers, retention curves | Reflection threshold, replay | |
 | S9 Identity | | Admin edits and reverts, lineage, the change feed, the self-model in context | | Emergent formation and evolution, gates, drift budget |
 | S10 Poisoning and boundaries | Agent isolation, roles and credentials (tokens, device proofs, admin presence) | Hook capture trust | Documents, extraction | Identity poisoning |
-| S11 Entities | Exact resolution, `about`, `relations` | Relationship and appraisal sections, forgetting a person | Fuzzy resolution, merges, projections | |
+| S11 Entities | Exact resolution, kind hints, `about`, `relations` | Two people with one name (needs `entity link`), relationship and appraisal sections, forgetting a person | Fuzzy resolution, merges, projections | |
 
 ## 5. Performance benchmarks
 
@@ -169,7 +178,13 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 | Others named earlier (MemoryArena, CompactionBench) | Not used until existence, licence and format are confirmed | S4 and S10 cover their intent (prompt compaction is a non-goal) |
 
 External runs record reader and judge models, prompts, seeds and costs, and publish every baseline
-next to the full pipeline. No external number is a release gate until the owner sets one.
+next to the full pipeline. No external number is a release gate until the owner sets one. External
+datasets keep their own metric definitions (LongMemEval's relevance is binary; the authority-graded
+NDCG of §3 is for our suites), and each report says which definition it uses. Long content in
+external data is loaded as several memories per text, as [model §3.2](agent-memory-model.md#32-gist-and-detail)
+describes, and large corpora may be loaded with `agent import` of a generated stream
+([storage §14](agent-memory-storage.md#14-export-and-import)). The LongMemEval adapter design is in
+`crates/agent-memory-testkit/fixtures/external/longmemeval.md`.
 
 ## 7. Reporting
 
