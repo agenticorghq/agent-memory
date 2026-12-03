@@ -124,6 +124,21 @@ macro_rules! read_impl {
             fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
                 self.reads().idempotent_response(caller, key)
             }
+            fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError> {
+                crate::episodes::leased_job(self.reads().0, job)
+            }
+            fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
+                crate::episodes::episode(self.reads().0, rid)
+            }
+            fn episode_by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<EpisodeRid>, StoreError> {
+                crate::episodes::episode_by_id(self.reads().0, id)
+            }
+            fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError> {
+                crate::episodes::evidence_of(self.reads().0, memories)
+            }
+            fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
+                crate::episodes::evidence_in(self.reads().0, episode)
+            }
         }
     };
 }

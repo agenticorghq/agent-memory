@@ -117,6 +117,8 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
                     JobKind::Appraise => appraise::run(txn, &lease, now),
                     JobKind::Link => link::run(txn, &lease, &ctx),
                     JobKind::Consolidate => consolidate::run(txn, &lease, now),
+                    // Never claimed here: extraction belongs to workers (ingestion §7).
+                    JobKind::Extract => Ok(()),
                 };
                 finish(txn, &lease, sp, result, now)?;
             }

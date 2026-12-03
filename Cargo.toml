@@ -9,6 +9,7 @@ members = [
     "crates/agent-memory-store-memory",
     "crates/agent-memory-store-sqlite",
     "crates/agent-memory-embed",
+    "crates/agent-memory-extract",
     "crates/agent-memory-testkit",
     "apps/agent-memory-bench",
 ]
@@ -28,6 +29,7 @@ agent-memory-core = { path = "crates/agent-memory-core", default-features = fals
 agent-memory-store-memory = { path = "crates/agent-memory-store-memory" }
 agent-memory-store-sqlite = { path = "crates/agent-memory-store-sqlite" }
 agent-memory-embed = { path = "crates/agent-memory-embed" }
+agent-memory-extract = { path = "crates/agent-memory-extract", default-features = false }
 agent-memory-testkit = { path = "crates/agent-memory-testkit" }
 prost = { version = "=0.14.6", default-features = false, features = ["std", "derive"] }
 prost-types = { version = "=0.14.6", default-features = false, features = ["std"] }
@@ -53,6 +55,12 @@ tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy
 # The embedder's two pools (2 query threads, 1 background thread; server and CLI §9.2), the same
 # rayon that candle already links.
 rayon = { version = "=1.12.0", default-features = false }
+
+# Budget note (I2): blocking HTTPS for the extractor adapters, agent-memory-extract only (feature
+# `http`, never in core, the stores or the CLI). ureq 3 with rustls (ring) and the bundled web
+# roots; adds ureq, ureq-proto, rustls, rustls-webpki, ring, webpki-roots, flate2, http, httparse
+# and their small dependencies. No tokio, no regex.
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "gzip"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

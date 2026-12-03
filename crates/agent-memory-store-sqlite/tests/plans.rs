@@ -193,7 +193,11 @@ fn schema_v1_shape() {
     };
     let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
-    assert_eq!((v, app), (1, agent_memory_store_sqlite::APPLICATION_ID));
+    assert_eq!(
+        (v, app),
+        (2, agent_memory_store_sqlite::APPLICATION_ID),
+        "0001 plus 0002 (episode evidence, I2)"
+    );
     assert!(count("table") >= 33, "tables: {}", count("table"));
     assert!(count("trigger") >= 12, "triggers: {}", count("trigger"));
     let preds: i64 = c

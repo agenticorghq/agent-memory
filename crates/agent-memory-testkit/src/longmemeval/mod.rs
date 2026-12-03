@@ -13,6 +13,7 @@
 pub mod agent;
 pub mod cache;
 pub mod data;
+pub mod episodes;
 pub mod metrics;
 pub mod report;
 
@@ -56,6 +57,10 @@ pub struct Options {
     /// I1 recall levers: when non-empty the run is `hybrid` plus one condition per spec
     /// ([`agent::parse_tuning`]) and no grid.
     pub tune: Vec<String>,
+    /// Capture every session as an episode (I2).
+    pub episodes: bool,
+    /// Replay extraction outputs recorded here (needs `episodes`).
+    pub extract_cache: Option<PathBuf>,
 }
 
 /// The seed of the calibration split (E2-3), recorded with the run.
@@ -228,6 +233,8 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
                     conditions: &conditions,
                     grid: &grid,
                     tags: o.tags,
+                    episodes: o.episodes,
+                    extract_cache: o.extract_cache.as_deref(),
                 };
                 let r = agent::run(&questions[i], &settings);
                 if let Ok(r) = &r {

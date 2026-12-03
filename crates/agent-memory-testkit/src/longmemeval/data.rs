@@ -34,6 +34,13 @@ pub struct Turn {
     pub has_answer: bool,
 }
 
+/// One message of a session as the dataset has it (user or assistant), for episodes.
+#[derive(Debug, Clone)]
+pub struct Message {
+    pub role: String,
+    pub text: String,
+}
+
 /// One session of a history.
 #[derive(Debug, Clone)]
 pub struct Session {
@@ -44,6 +51,8 @@ pub struct Session {
     /// Its position in the file's haystack (the official corpus order).
     pub pos: usize,
     pub user_turns: Vec<Turn>,
+    /// Every turn in order (the session as an episode, improvement cycle I2).
+    pub messages: Vec<Message>,
 }
 
 /// One question with its history, sessions in chronological order (ties in file order).
@@ -167,7 +176,12 @@ pub fn load(data: &Path) -> Result<(Vec<Question>, FileCheck), String> {
         for (pos, ((d, sid), sess)) in dates.iter().zip(ids).zip(sessions).enumerate() {
             let date = d.as_str().ok_or("date")?.to_string();
             let mut user_turns = Vec::new();
+            let mut messages = Vec::new();
             for (i, t) in sess.as_array().ok_or("session")?.iter().enumerate() {
+                messages.push(Message {
+                    role: str_of(t, "role")?.to_string(),
+                    text: str_of(t, "content")?.to_string(),
+                });
                 if str_of(t, "role")? != "user" {
                     continue;
                 }
@@ -183,6 +197,7 @@ pub fn load(data: &Path) -> Result<(Vec<Question>, FileCheck), String> {
                 date,
                 pos,
                 user_turns,
+                messages,
             });
         }
         let unsorted_in_file = ss.windows(2).any(|w| w[0].date_ms > w[1].date_ms);

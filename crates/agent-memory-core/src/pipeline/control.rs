@@ -88,7 +88,7 @@ pub fn drain(engine: &Engine, agent: Option<&AgentId>, deadline: Instant) -> Res
     Ok(report)
 }
 
-fn all_agents(engine: &Engine) -> Result<Vec<AgentId>, ApiError> {
+pub(crate) fn all_agents(engine: &Engine) -> Result<Vec<AgentId>, ApiError> {
     let registry = engine.stores.backend().registry();
     let mut out = Vec::new();
     let mut after: Option<AgentId> = None;

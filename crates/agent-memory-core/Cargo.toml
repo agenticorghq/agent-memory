@@ -18,6 +18,8 @@ dbg_macro = "deny"
 default = []
 # AMP-JSON requests (`json_request`) and `render: json`.
 json = ["agent-memory-proto/json", "dep:serde_json"]
+# Extraction (improvement cycle I2): the worker protocol, the validator and apply, over JSON.
+extraction = ["dep:serde_json"]
 # The bench-only pipeline control (AM-ADR-53): pause, resume and drain. Never on the wire.
 testkit = []
 

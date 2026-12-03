@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use crate::model::enums::RuleScope;
+pub use crate::model::episode::*;
 pub use crate::model::graph::*;
 pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
@@ -274,6 +275,16 @@ pub trait ReadTxn {
     // pipeline and idempotency
     fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
+    /// A leased job (any worker) with the token it is leased under; `None` when it is not leased.
+    fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;
+    // episodes (ingestion §4)
+    /// An episode with its messages in order.
+    fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError>;
+    fn episode_by_id(&self, id: &crate::ports::Uuid) -> Result<Option<EpisodeRid>, StoreError>;
+    /// The evidence of the memories (extracted memories → messages), ordered by memory, episode, seq.
+    fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
+    /// The memories whose evidence cites any message of the episode.
+    fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -286,10 +297,26 @@ pub enum JobKind {
     Encode = 1,
     Appraise = 2,
     Link = 3,
+    /// Extraction of an episode by a worker (ingestion §7); target `e:<rid>`.
+    Extract = 4,
     /// Adds the vector of a memory encoded without one (ingestion §3.2).
     Reembed = 11,
     /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
     Consolidate = 15,
+}
+
+impl JobKind {
+    pub fn from_int(i: i64) -> Option<JobKind> {
+        Some(match i {
+            1 => JobKind::Encode,
+            2 => JobKind::Appraise,
+            3 => JobKind::Link,
+            4 => JobKind::Extract,
+            11 => JobKind::Reembed,
+            15 => JobKind::Consolidate,
+            _ => return None,
+        })
+    }
 }
 
 /// A job to enqueue; enqueue coalesces into a ready job with the same `(kind, target)`.
@@ -396,6 +423,13 @@ pub trait WriteTxn: ReadTxn {
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError>;
     /// False when the lease was lost: the caller must apply nothing.
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
+    /// Extends a held lease to `now + lease`; `None` when the lease was lost.
+    fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError>;
+    /// Inserts an episode and its messages (and the memories of each message).
+    fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError>;
+    fn set_episode_state(&mut self, rid: EpisodeRid, state: EpisodeState, extracted_at: Option<Millis>) -> Result<(), StoreError>;
+    /// Records that `memory` is supported by messages `seqs` of `episode`.
+    fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError>;
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
     /// Drop = rollback.

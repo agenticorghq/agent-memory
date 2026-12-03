@@ -141,6 +141,44 @@ macro_rules! read_impl {
             fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
                 Ok(self.st().idem.get(&(caller.clone(), key.to_string())).cloned())
             }
+            fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError> {
+                Ok(self
+                    .st()
+                    .jobs
+                    .get(&job)
+                    .filter(|j| j.state == crate::state::JobState::Leased)
+                    .and_then(|j| {
+                        Some(Lease {
+                            job,
+                            kind: j.kind,
+                            target: j.target.clone(),
+                            token: j.lease_token.clone()?,
+                            attempts: j.attempts,
+                        })
+                    }))
+            }
+            fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
+                Ok(self.st().episodes.get(&rid).cloned())
+            }
+            fn episode_by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<EpisodeRid>, StoreError> {
+                Ok(self.st().episode_ids.get(id).copied())
+            }
+            fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError> {
+                let mut out: Vec<Evidence> = self
+                    .st()
+                    .evidence
+                    .iter()
+                    .filter(|e| memories.contains(&e.memory))
+                    .copied()
+                    .collect();
+                out.sort();
+                Ok(out)
+            }
+            fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
+                let mut out: Vec<Evidence> = self.st().evidence.iter().filter(|e| e.episode == episode).copied().collect();
+                out.sort();
+                Ok(out)
+            }
         }
     };
 }

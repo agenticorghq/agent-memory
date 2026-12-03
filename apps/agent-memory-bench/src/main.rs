@@ -22,11 +22,13 @@
 //! SQLite stores) go under `--out`. `--grid` adds the fusion calibration of evaluation §4.2.
 #![forbid(unsafe_code)]
 
+mod extract;
 mod lexical;
 
-const USAGE: &str = "usage: agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
+const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>]
+       agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
-       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]...";
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -62,6 +64,8 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
         extra_emb: vec![],
         tags: true,
         tune: vec![],
+        episodes: false,
+        extract_cache: None,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
@@ -82,6 +86,8 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
             "--extra-emb" => o.extra_emb.push(val().into()),
             "--no-tags" => o.tags = false,
             "--tune" => o.tune.push(val()),
+            "--episodes" => o.episodes = true,
+            "--extract-cache" => o.extract_cache = Some(val().into()),
             _ => fail(USAGE, 2),
         }
     }
@@ -107,6 +113,7 @@ fn main() {
     match it.next().map(String::as_str) {
         Some("run") => {}
         Some("longmemeval") => return longmemeval(it),
+        Some("extract-sessions") => return extract::run(it),
         Some("lexical") => {
             let (mut rows, mut queries, mut backend) = (10_000usize, 300usize, "sqlite".to_string());
             while let Some(a) = it.next() {
@@ -178,7 +185,7 @@ fn main() {
     print!("{summary}");
 }
 
-fn fail(msg: &str, code: i32) -> ! {
+pub(crate) fn fail(msg: &str, code: i32) -> ! {
     eprintln!("agent-memory-bench: {msg}");
     std::process::exit(code)
 }

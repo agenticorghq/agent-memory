@@ -465,6 +465,57 @@ impl WriteTxn for Txn<'_> {
         Ok(true)
     }
 
+    fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
+        let Some(mut j) = self.st().jobs.get(&job).cloned() else {
+            return Ok(None);
+        };
+        if j.state != JobState::Leased || j.lease_token.as_deref() != Some(token.as_str()) {
+            return Ok(None);
+        }
+        j.lease_expires_at = Some(now + lease);
+        self.log(|st| st.set_job(job, Some(j)));
+        Ok(Some(now + lease))
+    }
+
+    fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError> {
+        self.counters_undo();
+        let rid = {
+            let st = self.st_mut();
+            st.counters.episode += 1;
+            EpisodeRid(st.counters.episode)
+        };
+        let mut ep = e.episode.clone();
+        ep.rid = rid;
+        let value = (ep, e.messages.clone());
+        self.log(|st| st.set_episode(rid, Some(value)));
+        Ok(rid)
+    }
+
+    fn set_episode_state(&mut self, rid: EpisodeRid, state: EpisodeState, extracted_at: Option<Millis>) -> Result<(), StoreError> {
+        let Some(mut v) = self.st().episodes.get(&rid).cloned() else {
+            return Err(not_found("episode"));
+        };
+        v.0.state = state;
+        if extracted_at.is_some() {
+            v.0.extracted_at = extracted_at;
+        }
+        self.log(|st| st.set_episode(rid, Some(v)));
+        Ok(())
+    }
+
+    fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError> {
+        let len = self.st().evidence.len();
+        self.undo.push(Undo::Evidence(len));
+        let st = self.st_mut();
+        for &seq in seqs {
+            let e = Evidence { memory, episode, seq };
+            if !st.evidence.contains(&e) {
+                st.evidence.push(e);
+            }
+        }
+        Ok(())
+    }
+
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError> {
         self.counters_undo();
         let len = self.st().events.len();

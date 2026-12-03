@@ -296,6 +296,11 @@ pub struct Settings<'a> {
     /// Tag memories with their session and turn (off: the tag ablation; turns are then mapped
     /// through the refs `remember` returned).
     pub tags: bool,
+    /// Capture every session as an episode (I2), next to the raw user-turn memories.
+    pub episodes: bool,
+    /// Extract the episodes by replaying the outputs recorded in this directory (the worker loop
+    /// with a `RecordedExtractor`); needs `episodes`.
+    pub extract_cache: Option<&'a Path>,
 }
 
 /// Runs one question end to end.
@@ -312,6 +317,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let cfg = EngineConfig {
         commit_threads: 2,
         max_open_stores: 4,
+        extract_jobs: s.episodes && s.extract_cache.is_some(),
         ..EngineConfig::default()
     };
     let engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
@@ -327,6 +333,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let mut by_ref: HashMap<String, usize> = HashMap::new();
     let (mut refused, mut codes): (usize, HashMap<String, usize>) = (0, HashMap::new());
     let (mut ingest_ms, mut settle_ms, mut jobs) = (0.0, 0.0, 0u64);
+    let mut extraction = Value::Null;
     if !reused {
         let t0 = Instant::now();
         let create = AgentCreateRequest {
@@ -382,6 +389,24 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
                 let code = reply.code.map(|c| c.as_str_name().to_string()).unwrap_or_default();
                 *codes.entry(code).or_default() += 1;
             }
+        }
+        if s.episodes {
+            for sess in &q.sessions {
+                super::episodes::capture_session(&engine, &admin(), &agent, sess)?;
+            }
+        }
+        if let (true, Some(dir)) = (s.episodes, s.extract_cache) {
+            let rec = agent_memory_extract::RecordedExtractor::replay(dir);
+            let worker = agent_memory_extract::Worker::new(&engine, &rec, "lme");
+            let (stats, reports) = worker.run(1, std::slice::from_ref(&agent));
+            if let Some(e) = reports.iter().find_map(|r| r.error.as_ref()) {
+                return Err(format!(
+                    "{agent}: extraction replay failed ({} of {} jobs): {e}",
+                    stats.failed, stats.jobs
+                ));
+            }
+            extraction = json!({"jobs": stats.jobs, "memories": stats.memories, "rejected": stats.rejected,
+                "invalid_payloads": stats.invalid_payloads, "superseded": stats.superseded});
         }
         ingest_ms = t0.elapsed().as_secs_f64() * 1e3;
         let t1 = Instant::now();
@@ -508,7 +533,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         "ingest_ms": ingest_ms, "settle_ms": settle_ms, "settle_jobs": jobs,
         "question_before_last_session": q.question_date_ms < last_at,
         "tag_misses": tag_misses, "ref_mismatches": ref_mismatch,
-        "conditions": cond_records,
+        "conditions": cond_records, "episodes": s.episodes, "extraction": extraction,
     });
     Ok(out)
 }

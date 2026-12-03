@@ -105,7 +105,7 @@ pub fn valid_predicate(p: &str) -> bool {
         && p.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
 
-fn search_extra(names: &[&str], tags: &[String]) -> String {
+pub(crate) fn search_extra(names: &[&str], tags: &[String]) -> String {
     let mut parts: Vec<String> = Vec::new();
     for n in names {
         parts.push(n.to_string());

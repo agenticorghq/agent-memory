@@ -13,3 +13,5 @@ workspace = true
 agent-memory-testkit.workspace = true
 agent-memory-core.workspace = true
 serde_json.workspace = true
+# The live extractor adapters (feature `http`) live in this crate's closure only.
+agent-memory-extract = { workspace = true, features = ["http"] }

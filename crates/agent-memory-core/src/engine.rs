@@ -36,6 +36,12 @@ pub struct EngineConfig {
     pub lexical: crate::read::lexical::LexConfig,
     /// Recall's fusion weights and RRF `k` (recall §3.2, calibrated by evaluation §4.2).
     pub fusion: crate::read::recall::rank::FusionConfig,
+    /// Enqueue an extraction job for every captured episode (ingestion §4: "when a worker is
+    /// configured"). Off by default: a store without a worker would only collect jobs.
+    pub extract_jobs: bool,
+    /// The agent's purpose as the extraction prompt shows it (ingestion §7.2); the self-model
+    /// that would supply it is not built yet.
+    pub extraction_purpose: String,
     /// Optional answer-quality levers of `recall` (improvement cycle I1); all off by default.
     pub tuning: crate::read::recall::tuning::RecallTuning,
 }
@@ -53,6 +59,8 @@ impl Default for EngineConfig {
             lexical: Default::default(),
             fusion: Default::default(),
             tuning: Default::default(),
+            extract_jobs: false,
+            extraction_purpose: "Remember what the people it talks to say about themselves, their lives, plans, preferences and the things they ask for, so later conversations can build on it.".into(),
         }
     }
 }
@@ -81,6 +89,9 @@ pub struct Engine {
     /// Bench only: other recall levers (the I1 ablations).
     tuning_override: Mutex<Option<crate::read::recall::tuning::RecallTuning>>,
     op_seq: AtomicU64,
+    /// The local ids handed out with each claimed extraction job, read back at submit.
+    #[cfg(feature = "extraction")]
+    pub(crate) extract_claims: Mutex<HashMap<(String, u64), crate::ingest::input::Built>>,
 }
 
 impl Engine {
@@ -105,6 +116,8 @@ impl Engine {
             fusion_override: Mutex::new(None),
             tuning_override: Mutex::new(None),
             op_seq: AtomicU64::new(0),
+            #[cfg(feature = "extraction")]
+            extract_claims: Mutex::new(HashMap::new()),
         }
     }
 

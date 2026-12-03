@@ -2,6 +2,7 @@
 //! path is `intake`.
 
 pub mod agents;
+pub mod capture;
 pub mod forget;
 pub mod intake;
 pub mod remember;
