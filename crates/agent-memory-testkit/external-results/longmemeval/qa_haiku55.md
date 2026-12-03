@@ -35,3 +35,21 @@ Run of 2026-12-03, through the Anthropic API with `crates/agent-memory-testkit/t
   spreading contributes; it returned nothing on this data), time-aware retrieval for temporal
   questions, more or session-grouped context for multi-session questions, and the open preference
   tuning item (evaluation §6.2).
+
+## Re-judged with the official judge (GPT-4o)
+
+The same 1,030 Haiku 5.5 answers, re-judged with `gpt-4o-2024-08-06` (the official
+`evaluate_qa.py` judge: temperature 0, max_tokens 10, "yes" in the reply), 2026-12-03, about $1.09:
+
+| Condition | Overall | Task-averaged | Abstention | single-session-user | single-session-assistant | single-session-preference | multi-session | temporal-reasoning | knowledge-update |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hybrid (engine) | **82.6** [79.0, 85.7] | 84.5 | 86.7 | 95.7 | 89.3 | 80.0 | 67.7 | 83.5 | 91.0 |
+| oracle | 95.0 [92.7, 96.6] | 94.8 | 90.0 | 94.3 | 100.0 | 90.0 | 91.0 | 98.5 | 94.9 |
+| full context (sample of 30) | 93.3 [78.7, 98.2] | 95.3 | 66.7 | 100.0 | 100.0 | - | 88.9 | 100.0 | 87.5 |
+
+Haiku as judge was stricter than GPT-4o: raw agreement 95.3 %, Cohen's kappa 0.80 overall
+(hybrid 0.85, oracle 0.64). The largest difference is on preference questions (56.7 with Haiku as
+judge, 80.0 with GPT-4o), whose official rubric accepts answers that use the user's preferences
+without exact wording. **The official-judge number for the engine with a Haiku 5.5 reader is 82.6 %**;
+the reader still differs from published runs (most use GPT-4o), which the GPT-4o reader run after I1
+addresses.

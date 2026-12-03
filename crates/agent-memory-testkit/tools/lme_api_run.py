@@ -5,7 +5,9 @@ under --root, calls the model once per item, and saves each result with the spik
 (atomic part files; a batch file is assembled when its last item arrives). Items already saved
 are skipped, so an interrupted run resumes. Token usage goes to usage_<kind>.jsonl.
 
-The API key comes from ANTHROPIC_API_KEY (never written to disk by this script).
+Providers: anthropic (key from ANTHROPIC_API_KEY) or openai (key from OPENAI_API_KEY, or injected by
+a proxy). Keys are never written to disk by this script. --out picks the output directory (for example
+judged_gpt4o for a second, independent judge run).
 """
 import argparse
 import concurrent.futures as cf
@@ -19,24 +21,50 @@ import time
 
 import anthropic
 
+try:
+    import openai
+except ImportError:  # only needed for --provider openai
+    openai = None
+
 sys.path.insert(0, "/home/user/agent-memory/spikes/lme-baseline/py")
 import agent_io as A  # noqa: E402
 
 LOCK = threading.Lock()
 
 
-def items(root, kind, conds, limit):
+def out_dir(b, args):
+    return pathlib.Path(args.root) / args.out if args.out else A.default_out(b)
+
+
+def items(root, kind, conds, limit, args):
     sub = "batches" if kind == "reader" else "judge_batches"
     out = []
     for cond in conds:
         for b in sorted(glob.glob(str(root / sub / f"{cond}_[0-9][0-9].jsonl"))):
             rows = A.load_batch(b)
-            done = A.done_ids(b, A.default_out(b))
+            done = A.done_ids(b, out_dir(b, args))
             out += [(b, rows, r) for r in rows if r["question_id"] not in done]
     return out[:limit] if limit else out
 
 
+class _Usage:
+    def __init__(self, i, o):
+        self.input_tokens, self.output_tokens, self.cache_read_input_tokens = i, o, 0
+
+
+class _Resp:
+    def __init__(self, stop, usage):
+        self.stop_reason, self.usage = stop, usage
+
+
 def call(client, args, prompt):
+    if args.provider == "openai":
+        # the official LongMemEval runners: temperature 0; the judge uses max_tokens 10
+        r = client.chat.completions.create(model=args.model, temperature=0, max_tokens=args.max_tokens,
+                                           messages=[{"role": "user", "content": prompt}])
+        text = (r.choices[0].message.content or "").strip()
+        stop = "refusal" if getattr(r.choices[0].message, "refusal", None) else r.choices[0].finish_reason
+        return _Resp(stop, _Usage(r.usage.prompt_tokens, r.usage.completion_tokens)), text
     kw = dict(model=args.model, max_tokens=args.max_tokens, messages=[{"role": "user", "content": prompt}])
     if args.effort:
         kw["output_config"] = {"effort": args.effort}
@@ -55,7 +83,9 @@ def work(client, args, kind, b, rows, row, usage_f):
         try:
             r, text = call(client, args, row["prompt"])
             break
-        except (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.InternalServerError) as e:
+        except Exception as e:  # rate limits, connection and server errors of either SDK
+            if not any(k in type(e).__name__ for k in ("RateLimit", "Connection", "InternalServer", "Timeout")):
+                raise
             time.sleep(10 * (attempt + 1))
             last = e
     else:
@@ -66,7 +96,7 @@ def work(client, args, kind, b, rows, row, usage_f):
         value = "yes" if "yes" in text.lower() else "no"   # the official evaluate_qa.py rule
     else:
         value = text or "I cannot answer this question."
-    out = A.default_out(b)
+    out = out_dir(b, args)
     err, n_done, _ = A.put_value(b, qid, value, out, rows)
     u = r.usage
     rec = {"qid": qid, "batch": pathlib.Path(b).stem, "stop": r.stop_reason, "in": u.input_tokens, "out": u.output_tokens,
@@ -87,13 +117,19 @@ def main():
     ap.add_argument("--max-tokens", type=int, default=8000)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--provider", choices=["anthropic", "openai"], default="anthropic")
+    ap.add_argument("--out", help="output directory name under --root (default: answers/ or judged/)")
+    ap.add_argument("--tag", default="", help="suffix for the usage log name")
     args = ap.parse_args()
     root = pathlib.Path(args.root)
-    todo = items(root, args.kind, args.conds.split(","), args.limit)
+    if args.provider == "openai" and args.effort == "low":
+        args.effort = None
+    todo = items(root, args.kind, args.conds.split(","), args.limit, args)
     print(f"{args.kind}: {len(todo)} items to do ({args.conds})", flush=True)
-    client = anthropic.Anthropic(max_retries=3, timeout=600)
+    client = (openai.OpenAI(max_retries=3, timeout=600) if args.provider == "openai"
+              else anthropic.Anthropic(max_retries=3, timeout=600))
     ok = fail = 0
-    with open(root / f"usage_{args.kind}.jsonl", "a") as uf, cf.ThreadPoolExecutor(args.workers) as ex:
+    with open(root / f"usage_{args.kind}{args.tag}.jsonl", "a") as uf, cf.ThreadPoolExecutor(args.workers) as ex:
         futs = [ex.submit(work, client, args, args.kind, b, rows, r, uf) for b, rows, r in todo]
         for i, f in enumerate(cf.as_completed(futs), 1):
             qid, status = f.result()
