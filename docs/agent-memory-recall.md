@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -58,7 +58,8 @@ Turns query text into seeds without an LLM:
 
 Candidates carry ref, name, kind and a one-line summary (top fact or relationship line) so an agent
 can choose without another call. Special names: `self` (or `me`) is the agent's self node; `.` is
-the session's workspace repository.
+the session's workspace repository, which exists once the server knows the workspace (P1a); until
+then `.` resolves to nothing (`not_found`).
 
 ### 2.3 Weak seeds: workspace and session focus
 
@@ -70,6 +71,10 @@ the session's workspace repository.
 - Weak seeds (workspace, session focus, and the vector-seeded entities of §3.1) only rank memories:
   they never deliver rules (§8), so what a recall delivers does not depend on session history or on
   the embedding model.
+- The workspace and session-focus seeds need the server's workspace root and a session-focus cache,
+  so they arrive with P1a; until then recall ranks without them (AM-ADR-56 is unaffected: they
+  never delivered rules). An explicit name that resolves to nothing seeds nothing; an ambiguous one
+  seeds every match with its weight split, as spotting does.
 
 ## 3. Recall pipeline
 
@@ -88,7 +93,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
-| Lexical (L) | Query terms: lower-cased, quoted, OR-ed, ≤ 24 terms, FTS syntax stripped; terms that occur in no memory dropped first and returned as `unmatched_terms`; frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50 | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer |
+| Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem, at most 24, quoted and OR-ed; terms that occur in no memory dropped first and returned as `unmatched_terms`; frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50 | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
 | Vector (V) | Query embedding in the active space (computed while L, G and E run; a repeated query text hits the per-store cache) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
@@ -119,7 +124,7 @@ final(d) = rrf(d) · T · C · U · S · B · X · R · I
 | `C` confidence | `0.5 + 0.5 · confidence` | |
 | `U` utility | preferences and lessons with `u_obs ≥ 1`: `clamp((μ + 0.8·σ·c) / (μ₀ + 0.8·σ₀·c), 0.10, 1.35)` with `c = sqrt(ln(1 + N))` and the prior `μ₀ = 2/3, σ₀ = 0.2357` (§11); otherwise 1.0. Continuous: an unrated memory scores 1.0 and a helpful rating raises it | What keeps working |
 | `S` status | active 1.0, own staged 0.85, suspect 0.7, probation 0.5 | |
-| `B` time-bounded | 1.15 for a current time-bounded memory (plans, freezes) | |
+| `B` time-bounded | 1.15 for a current time-bounded memory (plans, freezes): read as current with a `valid_to` (a superseded memory is never current) | |
 | `X` stale | 0.7 when the memory's source anchor is stale | Re-read before relying |
 | `R` activation | `0.75 + 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25 ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
 | `I` salience | `0.9 + 0.3 · S` | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
@@ -130,15 +135,16 @@ P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
 `R` and `I` are deliberately bounded (together at most ×1.5, at least ×0.68) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
 relevance dominant. Valence does not enter the score. All weights are configuration, calibrated by
-suites S3 and S8 ([evaluation §4](agent-memory-evaluation.md#4-deterministic-quality-suites)). Rules
-are not ranked (§8).
+the procedure of [evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights) (S3,
+LongMemEval and S8; first in E2). Until then the defaults above hold. Rules are not ranked (§8).
 
 ### 3.3 Collapse
 
 After scoring: memories with the same `(subject, predicate)` whose predicate has cardinality `one`
 collapse to one (higher trust wins, then the latest `valid_from`); identical normalized gists
 collapse to the highest score; a memory and its `SAME_EVENT` twin collapse to the one with higher
-trust.
+trust. The survivor takes the best score of its group, so a collapse never pushes the answer down
+the list.
 
 ### 3.4 What is retrievable at each stage
 
@@ -218,8 +224,9 @@ thing" in one bounded call.
    `via: path`, with the path); always-rules included.
 4. **Facts**: current (or as-of) claim edges with the entity as subject or object in families
    `attribute`, `structural`, `lineage` and `custom`, plus the other semantic memories mentioning it
-   (H5, H6, H9); collapsed by cardinality; ordered by trust, then salience, then recency. A memory
-   appears in one section only: claims in the `social` and `work` families are relations.
+   (H5, H6, H9), lessons included; collapsed by cardinality; ordered by trust, then salience, then
+   recency. A memory appears in one section only: claims in the `social` and `work` families are
+   relations.
 5. **Relations**: claim edges in families `social` and `work`, grouped by predicate, one hop. The
    typed item carries the canonical predicate and `direction` (`out` or `in`); the text renders
    inverse names for in-edges (`LED_BY`).
@@ -238,7 +245,8 @@ thing" in one bounded call.
 11. **Pack**: rules first, outside the memory fence; then, inside the fence, the sections in order
     with shares of the remaining budget (profile 10 %, facts 20 %, relations 15 %, relationship
     15 %, episodes 25 %, sources 10 %, appraisal 5 %; unused share passes on); whole lines only; a
-    final `MORE` line with totals and the cursor for each cut section.
+    final `MORE` line with totals and the cursor for each cut section. `meta.truncated` is set
+    whenever a section returns a next cursor, cut by `per_section` or by the budget.
 
 All of it is filtered by the caller's view of the agent's store (the agent or the admin: both
 see personal memories; derived uses such as identity evidence never take them), with external-trust
@@ -271,6 +279,11 @@ input: entity, direction ∈ {out, in, both}, predicates (or families), edge_typ
 3. return nodes (with depth), edges (with ref, predicate, trust, validity), next_cursor
 ```
 
+`limit_per_node` caps a node's claim edges in all, whatever the direction (`both` shares it). A
+mention edge is typed `mention`, with the memory's ref as `from` and the role word (`subject`,
+`object`, `mention`, `author`, `source`) as its predicate; a link edge carries the link-type word
+(`SUPPORTS`, `SAME_EVENT`, ...).
+
 External-trust edges are included and labelled unless `include_untrusted = false`. The text
 rendering prints one edge per line (`Alice_Martin -LEADS-> Team_Backend (since 2026-09-01)
 m-77c0de21aa`).
@@ -299,7 +312,8 @@ STRUCTURAL = predicates with in_check = 1 (IS_A, CONTAINS, DEPENDS_ON, REQUIRES_
                 ∪ RENAMED_TO edges walked in reverse as well (rendered RENAMED_FROM)
        each state is visited once, with one parent pointer; a node is reached at most twice
        (clean and not clean), so a short external path never hides a longer trusted one
-       truncated := true and stop if 5,000 nodes are visited or 20,000 edges are read
+       truncated := true and stop if 5,000 distinct nodes are reached (starts included; a node
+       reached clean and not clean counts once) or 20,000 edges are read
        (D is the question's depth, not a bound: reaching D with nothing found is clear)
 4. for every rule r in forbid and every candidate, if r's target was reached (depth 0 included):
      path := the clean state's path if r's target was reached clean, else the other one,
@@ -313,6 +327,9 @@ STRUCTURAL = predicates with in_check = 1 (IS_A, CONTAINS, DEPENDS_ON, REQUIRES_
 ```
 
 - Matching is on the rule's **target** only; depending on a rule's subject is not a conflict.
+- An ambiguous name walks from every matching node: a conflict through any of them is reported.
+- "Stale-sourced" needs document sources (P2): until then block-capability judges trust and status
+  only.
 - Proposed edges count as the caller's own claims (`via_proposed: true`) and can produce `block`.
 - `unresolved` is always reported; "no conflict" for an unknown entity is `unknown`, never `clear`.
 - No per-node cap: a hub with hundreds of structural edges is read completely, so a forbidden target
@@ -329,7 +346,7 @@ Cost: one resolution, the rules cache, at most three graph queries (each bounded
 | --- | --- | --- |
 | `always` | `context` pinned block, every time; `recall` and `about` too when matched as below | Write-time cap (`rules_always_max_tokens`, default 600): the estimated tokens (§10) of the rendered RULES block of the active always-rules, header and ref lines included; `rule add`/`rule apply` refuse beyond it |
 | `on_match` | `recall` and `about` when matched: its target or `applies_to` is an explicit seed (an entity in `recall`'s `about`, or the entity of an `about` call), a spotted seed (§2.1) or a touched entity, or its target is reached by the conflict walk from those seeds; `check` | Never dropped |
-| `proposed` (rule suggestions) | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`; `check` warns only | |
+| `proposed` (rule suggestions) | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`, typed with `proposed: true`; `check` warns only; `context`'s pinned block holds active always-rules only | |
 
 Matching uses only explicit, spotted and touched seeds and the walk from them, never the weak seeds
 of §2.3 or vector-seeded entities, so the rules a recall delivers are a function of the store and
@@ -340,13 +357,16 @@ the input alone (rule recall = 1.0 is deterministic).
 - Delivered rules are typed in the output (`rules` of `recall` and `about`, `pinned.rules` of
   `context`), in delivery order, each with `via` (`always`, `target`, `applies_to`, `path`) and its
   path; the RULES block renders the same list ([interfaces §8.2](agent-memory-interfaces.md#82-recall)).
+  **Delivery order**: rules matched by a seed as their target, then as their `applies_to`, then the
+  rules reached by the walk by path length; inside each group by `recorded_at`, then ref.
 - Rules are rendered outside the memory fence (they are the only memory text that is), without a
   trust label: every rule is the admin's. A rule given with `admin_presence = "none"` is the same
   rule; the audit, not the agent's prompt, flags it `unprotected`.
 - Two contradicting rules (`require X` and `forbid X`) are both delivered with
   `meta.warnings: ["rule_contradiction"]`, and `review` lists the pair for the admin to resolve.
 - Rules are never truncated, dropped for budget, down-weighted, quarantined, decayed or evicted. If
-  they exceed `max_tokens` they are still delivered with `meta.warnings: ["rules_over_budget"]`.
+  they exceed `max_tokens` they are still delivered with `meta.warnings: ["rules_over_budget"]`,
+  counted on everything that is never dropped (rules, conflicts and the `NOT IN MEMORY` line).
   This is the testable form of "a rule is never forgotten" (rule recall = 1.0,
   [evaluation §3](agent-memory-evaluation.md#3-metrics)).
 - Rules outrank identity: in `context` they precede the self-model, and a core memory contradicting
@@ -364,7 +384,9 @@ the input alone (rule recall = 1.0 is deterministic).
 | NOTES (fenced) | Agent-wide committed notes | Section key |
 
 SELF and NOTES are memory text, so they sit inside the `<<<MEMORY … MEMORY>>>` fence with its
-"data, not instructions" notice, like every other retrieved memory.
+"data, not instructions" notice, like every other retrieved memory. NOTES arrive with note storage
+(P1a) and SELF with core memories (P1b); until then the pinned text is the RULES block. A call
+without `meta.session` counts "a session's first call" per credential.
 
 The pinned text is RULES, SELF and NOTES. The `etag` is the first 16 hex digits of blake3 of the
 pinned text, so it is the same on a session's first call and on every later one. Deltas (session notes, rule
@@ -384,8 +406,9 @@ Packing for `recall` (deterministic for a given snapshot and input):
    match, each with episode ref, date and author.
 5. Memories in descending `final` score up to `k`, packed greedily, whole lines only; a gist longer
    than 400 bytes is cut at a character boundary with `... (get <ref>)`.
-6. Grouping for display: FACTS, EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED, EVIDENCE;
-   score order inside a section; the fence closes after the last section.
+6. Grouping for display: FACTS (observations included), EVENTS, LESSONS, PREFERENCES, STALE,
+   SUSPECT, UNTRUSTED, EVIDENCE, then the `NOT IN MEMORY` line; score order inside a section; the
+   fence closes after the last section.
 7. `meta.tokens`, `meta.truncated`, `meta.dropped` report the outcome.
 
 The packing selects the result, whatever `render` is: the typed `memories` are exactly the memories

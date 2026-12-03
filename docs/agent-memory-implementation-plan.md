@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -267,9 +267,9 @@ round 4).
 
 | Order | Phase | Rough size | What it delivers | Status |
 | --- | --- | --- | --- | --- |
-| 1 | E0 - Foundation | about 2 weeks | Contract, generated code, the core skeleton over the memory backend, the trace runner and the bench | **In progress** (branch `eval-first-build`) |
-| 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | |
-| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; QA gated | |
+| 1 | E0 - Foundation | about 2 weeks | Contract, generated code, the core skeleton over the memory backend, the trace runner and the bench | **Done** (`f84fbcd`) |
+| 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | **Done**, merged to `main` (`4fb1d8f`); A1a-8 and the BEIR NQ gate pending their corpora |
+| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **In progress** |
 | 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | |
 | 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | |
 | 6 | P1b | 3 weeks | As before | |
@@ -280,7 +280,7 @@ work, and the harness is built before the features it measures. The content of t
 unchanged. Each acceptance id keeps its number and moves to the phase that now delivers it; new
 ids `E0-n`, `E1-n` and `E2-n` cover what the new phases add.
 
-### E0 - Foundation (about 2 weeks, in progress)
+### E0 - Foundation (done)
 
 Scope: workspace and CI; the protos extracted from [interfaces §14](agent-memory-interfaces.md#14-full-idl-agentmemoryv1),
 code generation with `protox` and `prost` (`agent-memory-codegen`), the generated code committed
@@ -302,7 +302,7 @@ and `apps/agent-memory-bench`, which run every trace in process.
 
 Exit: every check clean; the bench runs all 9 traces; every E0-only step passes.
 
-### E1 - Retrieval engine (about 4 weeks)
+### E1 - Retrieval engine (done)
 
 Scope:
 - `store-sqlite`: file per agent, registry, schema v1 (including `memory_codes` and `memory_link_hints`; the decisions of REVIEW round 13), FTS5 and trigram
@@ -341,6 +341,12 @@ Scope:
 Exit: the P1a subsets of S1, S2, S3, S4, S5 and S11 pass on memory and SQLite (A1a-2, A1a-3 and
 E1-1), and the conformance suite for the E1 hot queries (A1a-1).
 
+**Result (round 15).** Met on both backends: rule recall 1.0, contradiction leakage 0, conflict
+precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0, S3 paraphrase hybrid
++0.335 Recall@10 over lexical alone, S11 precision 1.0; E1-1 and E1-2 met. Pending their corpora:
+A1a-3's BEIR NQ gate and A1a-8 (the 100k binary-code gate). Found: frequent-only H16 at 10k missed
+3 ms (re-budgeted to 10 ms, storage §10.3), and the fusion weights need calibrating (E2-3).
+
 ### E2 - External evaluation (about 1 week; the QA run when approved)
 
 Scope: the LongMemEval adapter ([longmemeval.md](../crates/agent-memory-testkit/fixtures/external/longmemeval.md))
@@ -355,8 +361,9 @@ the recommendation is an API key and the official runner (a pinned reader, the d
 | --- | --- |
 | E2-1 | Retrieval report through the engine: every metric of the spike baseline, at turn and session level and per question type, next to the spike's rows, each difference explained (the round-11 floor and absent-term rule, the graph generator and multipliers the spike lacked); the run recorded (data revision and hashes, engine commit, model revision) |
 | E2-2 | When approved: QA accuracy overall, per question type and for abstention, with the oracle and full-context baselines where they fit (evaluation §6) |
+| E2-3 | The first fusion-weight calibration by [evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights): the grid, the seeded LongMemEval split, both halves' numbers; the defaults change only if the confirming half improves and every S3 gate holds |
 
-Exit: E2-1; E2-2 when approved. Neither is a release gate until the owner sets one (evaluation §6).
+Exit: E2-1 and E2-3; E2-2 when approved. None is a release gate until the owner sets one (evaluation §6).
 
 ### P0 - Transport, server and CLI (about 1 week, after E2)
 
@@ -423,7 +430,7 @@ sandboxes over TLS.
 
 ### P1b - Appraisal, decay, capture, forgetting people, identity admin (3 weeks)
 
-Scope: appraisal and emotions (every deterministic channel, self-report calibration per agent and
+Scope: the fusion weights recalibrated with `R` and `I` ([evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights)); appraisal and emotions (every deterministic channel, self-report calibration per agent and
 caps, emotion labels, tag windows, re-appraisal on late outcomes); activation, tiers including
 `cold`, the decay sweep, detail archiving by salience, factors R and I in ranking; `capture` (admin
 clients and harness hooks with the `claude-code/1` and `codex/1` adapters, `need_file` for remote

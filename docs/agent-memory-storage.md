@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -308,9 +308,15 @@ pub trait ReadTxn {
     fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError>;
     fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
     fn salient(&self, f: &MemoryFilter, min: f32, limit: u32) -> Result<Vec<MemRid>, StoreError>;
-    // candidate generators: best first; only ranks are used by fusion
-    fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<Hit>, StoreError>;
-    fn lexical_details(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<Hit>, StoreError>;
+    // lexical search (§10.3, H16): the core chooses the shape, the backend runs it
+    fn lexical_stats(&self, index: LexIndex) -> Result<LexStats, StoreError>;          // indexed rows and tokens (avgdl)
+    fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError>; // fts5vocab `term = ?`
+    /// One method for gists and details (`q.index`): the candidates of an OR-ed `MATCH` of `q.terms`.
+    /// `Ranked`: the top `4 × limit` by FTS5's BM25, retried at 16× and 64× while fewer than `limit`
+    /// pass the filter. `Newest(n)`: the newest `n` matches, without `bm25()`. A hit carries the
+    /// row id, FTS5's score (0 for `Newest`) and the indexed text columns the core scores frequent
+    /// terms on; the core reads full rows only for the candidates it keeps (round 15).
+    fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError>;
     fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
     /// `Err(Unsupported)` without a vector capability.
     fn vector(&self, f: &MemoryFilter, space: SpaceId, v: &[f32], k: u32) -> Result<Vec<Hit>, StoreError>;
@@ -326,7 +332,9 @@ pub trait ReadTxn {
     /// `per_node_limit: None` returns every edge (used by `check`; the caller bounds the walk).
     fn edges(&self, f: &MemoryFilter, nodes: &[NodeRid], preds: Option<&[Predicate]>,
              dir: Direction, per_node_limit: Option<u32>) -> Result<Vec<Edge>, StoreError>;
-    fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MentionFilter, page: PageReq)
+    /// H8 recent / H9 salient: an entity's mentions whose memories pass the read's filter, at most
+    /// `limit`; the page's total is the node's fan under that filter (recall §3.1; round 15).
+    fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32)
         -> Result<Page<Mention>, StoreError>;
     fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError>;
     fn links(&self, memories: &[MemRid], dir: Direction, types: Option<&[LinkType]>,
@@ -425,6 +433,13 @@ pub enum StoreErrorKind {
     NotFound, Conflict, Unsupported, Io, Integrity,
     Busy,               // no connection within the wait (a reader within 100 ms, §7.2); retryable
     VersionUnsupported, // the store's schema is newer than this build (§13): never written to
+}
+
+pub struct LexQuery {
+    pub index: LexIndex,                      // Memories (gist and search_extra) | Details
+    pub terms: Vec<String>,                   // unicode61 tokens, quoted and OR-ed; FTS5 stems them
+    pub shape: LexShape,                      // Ranked | Newest(n)
+    pub exclude_rules: bool,                  // recall never ranks rules
 }
 
 /// Inputs of the link stage recorded at intake (`memory_link_hints`; rounds 13 and 14). The memory backend
@@ -580,6 +595,9 @@ power-loss entry criterion by passing the same harness with its schema.
   a background commit may be handed out as permanent before it is durable: the event stream (P3b)
   serves events only up to the last durable sequence, so a resume token never names an event a
   power loss could take back.
+- Term statistics come from `fts5vocab` tables (`row` mode) that each connection creates in its
+  own `temp` schema on open (`temp.memory_fts_vocab`, `temp.detail_fts_vocab`), so the store's
+  schema is unchanged and nothing is persisted for them.
 - No SQLite extension is loaded or registered: vector search runs in the core (§10.3), so
   sqlite-vec is not a dependency. Bundled SQLite ≥ 3.45 (FTS5 `contentless_delete` and `trigram`,
   generated columns, `STRICT`); S-3 used 3.54.1.
@@ -1306,7 +1324,11 @@ Notes:
   transaction as the memory change (status, supersession, re-appraisal), by the
   `memory_mentions_au` trigger in SQLite. `current` is an index filter, never the answer: a
   time-bounded memory keeps it while its own `valid_to` is ahead, readers of `mentions` re-check
-  validity on the memory rows they fetch, and the hourly purge clears it for expired rows.
+  validity on the memory rows they fetch, and the hourly purge clears it for expired rows. H8 and
+  H9 apply the read's filter through the join with `memories`, which stays the authority (round 15);
+  `current = 1` may narrow the index range first, and give the fan count from the index alone, for
+  reads at now without staged rows (staging arrives in P2), when the P1a bench needs it at 100k or
+  1M. The memory backend keeps no such column.
 - **Every foreign key whose parent rows are deleted in bulk has an index on its child column**
   (plain, or partial on `IS NOT NULL`, which an equality lookup can use), so a purge never scans a
   large table per deleted row: `memory_vectors(memory_rid)`, `memory_codes(rid)`,
@@ -1619,7 +1641,7 @@ embedding. Budgets are targets the bench measures at phase exits.
 | H7 depth 2 (≤ 200 nodes) | two range scans with `IN` lists | ≤ 3 ms | ≤ 4 ms | ≤ 6 ms |
 | H8/H9 an entity's recent or salient memories | O(log n + limit) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
 | H11-H13 recent, session, salient | O(log n + limit) | ≤ 0.5 ms | ≤ 0.5 ms | ≤ 1 ms |
-| H16 lexical, frequent-only queries | the newest-matches window without `bm25()`, then core scoring of the 2,000 candidates | ≤ 3 ms | ≤ 8 ms | ≤ 25 ms |
+| H16 lexical, frequent-only queries | the newest-matches window without `bm25()`, then core scoring of the 2,000 candidates: a fixed cost, whatever the store's size | **≤ 10 ms** (round 15: E1 5.5-10 ms) | **≤ 10 ms** (S-6 5.9 ms) | ≤ 25 ms |
 | H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (FTS5 scores every match), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 70 ms** (owner re-budget, round 11: S-6 65.7 ms p95 mixed, 68.8 ms rare-only with 300 real questions) |
 | H17 vector KNN (hot) | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
 | H32 `--deep` (cold vectors, binary codes) | the same scan including cold entries + rerank 32k | ≤ 10 ms | ≤ 40 ms | ≤ 150 ms |
@@ -1709,7 +1731,13 @@ of candidate generation but kept for scoring.**
 5. **Frequent-only queries**: `... MATCH ? ORDER BY rowid DESC LIMIT search.frequent_term_window`
    (default 2,000), **without `rank` or `bm25()`** (which would count every match), scored in the core
    as in step 4, then filtered; `meta.warnings: ["lexical_window"]` reports the cut. Older matches
-   remain reachable through rarer terms, the graph and vectors.
+   remain reachable through rarer terms, the graph and vectors. Reading and scoring the window is a
+   fixed cost of about 2,000 rows at any store size (E1: 5.5-10 ms p95 at 10k on SQLite, about
+   1.5 µs per matched row in FTS5 plus the core's scoring; S-6: 5.9 ms at 100k, 6.3 ms at 1M), so its
+   budget is ≤ 10 ms at 10k and 100k (round 15) rather than the 3 and 8 ms of the other classes. The
+   window is not scaled down for small stores: with the 500-row floor a frequent term is in more than
+   5 % of a 10k store, a 2,000-row window covers most of its matches, and a smaller one would trade
+   answers for milliseconds on a rare query class.
 6. **The core's tokenizer** equals FTS5's `porter unicode61 remove_diacritics 2`: a port of SQLite's
    `unicode61` and `fts5_porter` (public domain, about 600 lines of C), checked by a parity test
    against FTS5's own tokenization on a corpus, like the embedding tokenizer's parity test
