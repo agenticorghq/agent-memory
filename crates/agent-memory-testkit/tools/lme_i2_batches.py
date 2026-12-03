@@ -206,7 +206,7 @@ def dry_run(a, conds, loaded, manifest, Sq, C, MB, T, VP, A, P, out):
     split = json.load(open(a.split))
     R.check(not set(want) & set(split["fit"]), "a fit-half question is in the batches")
     # Negative controls on the last condition that has a facts item.
-    last = [c for c, v in conds.items() if v[3] > 0][-1]
+    last = [c for c, v in conds.items() if v[3] > 0 and v[2].get("n", 0) > 0][-1]
     _, _, lp, lf = conds[last]
     lrank, lfacts = loaded[last]
     rows = C.read_jsonl(batches / f"{last}_01.jsonl")

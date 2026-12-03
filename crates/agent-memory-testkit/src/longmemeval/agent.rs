@@ -478,25 +478,46 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let mut tag_misses = 0usize;
     let mut ref_mismatch = 0usize;
     let mut recall = |engine: &Engine| -> Result<(Vec<usize>, Vec<Value>, Value, f64), String> {
-        let req = RecallRequest {
-            meta: Some(meta(&agent)),
-            input: Some(RecallInput {
-                query: Some(q.question.clone()),
-                k: Some(s.k),
-                max_tokens: Some(s.max_tokens),
-                ..Default::default()
-            }),
+        // The hit list under the budget, then (episodes) a second list of facts, preferences and
+        // lessons alone: raw turns are events, so this one is extracted facts only, and the facts
+        // item of a context is not limited to the few that fit the first list beside the turns.
+        let passes: Vec<Vec<i32>> = if s.episodes {
+            vec![
+                vec![],
+                vec![MemoryKind::Fact as i32, MemoryKind::Preference as i32, MemoryKind::Lesson as i32],
+            ]
+        } else {
+            vec![vec![]]
         };
-        let bytes = req.encode_to_vec();
-        let t = Instant::now();
-        let reply = engine.handle(&user, "Recall", &bytes);
-        let ms = t.elapsed().as_secs_f64() * 1e3;
-        let resp = RecallResponse::decode(reply.response.as_slice()).map_err(|e| e.to_string())?;
-        if let Some(e) = resp.error {
-            return Err(format!("{agent}: recall failed: {} {}", e.code, e.message));
+        let (mut mems, mut m, mut ms) = (Vec::new(), Default::default(), 0.0);
+        for (pass, kinds) in passes.into_iter().enumerate() {
+            let req = RecallRequest {
+                meta: Some(meta(&agent)),
+                input: Some(RecallInput {
+                    query: Some(q.question.clone()),
+                    k: Some(s.k),
+                    max_tokens: Some(s.max_tokens),
+                    kinds,
+                    ..Default::default()
+                }),
+            };
+            let bytes = req.encode_to_vec();
+            let t = Instant::now();
+            let reply = engine.handle(&user, "Recall", &bytes);
+            ms += t.elapsed().as_secs_f64() * 1e3;
+            let resp = RecallResponse::decode(reply.response.as_slice()).map_err(|e| e.to_string())?;
+            if let Some(e) = resp.error {
+                return Err(format!("{agent}: recall failed: {} {}", e.code, e.message));
+            }
+            if pass == 0 {
+                m = resp.meta.unwrap_or_default();
+            }
+            for mem in resp.data.map(|d| d.memories).unwrap_or_default() {
+                if !mems.iter().any(|x: &agent_memory_core::proto::v1::Memory| x.r#ref == mem.r#ref) {
+                    mems.push(mem);
+                }
+            }
         }
-        let m = resp.meta.unwrap_or_default();
-        let mems = resp.data.map(|d| d.memories).unwrap_or_default();
         let mut ranked: Vec<usize> = Vec::new();
         let mut facts: Vec<Value> = Vec::new();
         for mem in &mems {

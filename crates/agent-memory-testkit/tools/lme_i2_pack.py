@@ -27,7 +27,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lme_i1_pack as P  # noqa: E402
 
 HEADER = "Notes from earlier conversations with the user (date: note):"
-FACTS_KEY = (-1, 0, 0)
+FACTS_KEY = (datetime.datetime.min, -1, -1)
 
 
 def day(ms):
