@@ -373,12 +373,18 @@ clock never goes back, so they see the whole history, as the official protocol r
 bench-only generator switch, since `recall` offers no generator choice, and the grid uses a
 bench-only `Engine::set_fusion_config`.
 
-**QA**: the pipeline is stable. Batches built from the engine's ranking pass the spike's dry run; the
-hybrid prompts hold at least one evidence turn for 94.8 % of the scored questions and every evidence
-turn for 81.2 %; all conditions together are about 10.2M input tokens, about $2.84 at Haiku list
-prices for one call per question. **Still gated** on the owner's approval of the cost and an API
-key; the recommendation stands: the official runner with an API key, not sub-agents, whose harness
-differs from the official protocol ([longmemeval.md §3.2](../crates/agent-memory-testkit/fixtures/external/longmemeval.md)).
+**QA** (E2-2, run on 2026-12-03 with the owner's approval and API key; details and caveats in
+[qa_haiku55.md](../crates/agent-memory-testkit/external-results/longmemeval/qa_haiku55.md)): reader and
+judge `claude-haiku-5-5` at effort `low`, the official reader template and per-type judge prompts, one
+call per question. **Engine hybrid 78.8 %** [75.0, 82.2] overall (n = 500, task-averaged 79.0);
+**oracle 90.6 %** (perfect retrieval, same reader); **full context 90.0 %** on a seeded sample of 30.
+The gap to the oracle is in multi-session (63.2 vs 82.7), temporal reasoning (79.7 vs 97.0) and
+preference questions (56.7 vs 73.3); single-session questions are at or above it. The official judge
+is GPT-4o, so these numbers are internal until a GPT-4o re-judge, and the filler-session licence check
+still gates publication. On LongMemEval-S a modern long-context reader does as well with the whole
+history; the engine's advantage there is cost (about 6k instead of about 180k tokens per question) and
+latency. Next levers: P2 extraction (graph spreading returned nothing on this data), time-aware
+retrieval, multi-session context, and the preference tuning item. Cost of the run: about $4.
 
 ## 7. Reporting
 
