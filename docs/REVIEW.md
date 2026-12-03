@@ -3,47 +3,50 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
+2. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
+   10k and 100k re-budgeted to 10 ms (AM-ADR-75), how the fusion weights are calibrated
+   (AM-ADR-76), `mentions.current` kept, and E1b's read-path readings written into the specs.
+3. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
    runtime POPCNT scan (AM-ADR-74) and E1a's storage readings (link-hint triples, foreign-key
    indexes, triggers, port additions, `ops_log` BLOB, store ids, background commits).
-3. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+4. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
    build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
    hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
-4. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+5. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-5. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+6. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-6. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+7. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-7. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+8. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-8. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+9. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-9. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+10. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-10. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+11. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-11. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+12. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-12. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+13. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-13. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+14. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-14. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+15. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-15. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+16. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -82,7 +85,7 @@ This file is the single decision ledger. Read it top down:
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0 is in progress** | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0 and E1 are done** (E1 merged to `main`, every engine-level P1a gate met); **E2 is in progress** | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 | Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided
@@ -165,6 +168,7 @@ by the round-4 decisions.
 | 70-72 | Round 11 | Accepted ([below](#new-decisions-am-adr-70-to-72)): binary codes in their own table with a cold-open budget (amends 48 and 66), a floor for frequent terms and absent terms dropped (amends 67), lexical search at 1M budgeted at 70 ms (amends 67) |
 | 73 | Round 12 | Accepted ([below](#new-decision-am-adr-73)): eval-first phase order (owner decision; amends the phase plan of R3-06) |
 | 74 | Round 14 | Accepted ([below](#round-14-2026-12-02-what-e1a-found)): documented `unsafe` for the runtime POPCNT scan (owner decision; amends the plan §3 rule and AM-ADR-48's "no `unsafe`") |
+| 75-76 | Round 15 | Accepted ([below](#round-15-2026-12-03-e1-done-and-what-e1b-found)): frequent-only H16 ≤ 10 ms at 10k and 100k; the fusion-weight calibration procedure (evaluation §4.2) |
 
 ### Spikes and questions that still need the owner
 
@@ -179,6 +183,94 @@ by the round-4 decisions.
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine is phase E2; QA pending (the owner asked to spend LLM tokens only once the pipeline is stable): E2's gated part | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 15 (2026-12-03): E1 done, and what E1b found
+
+E1 is complete and merged to `main` (`4fb1d8f`): the engine-level P1a subsets of S1, S2, S3, S4, S5
+and S11 pass on the memory and SQLite backends, with every gate met (rule recall 1.0,
+contradiction leakage 0, conflict precision and recall 1.0, unresolved honesty 1.0, check
+completeness 1.0, S3 paraphrase hybrid +0.335 Recall@10 over lexical alone, S11 precision 1.0).
+A1a-3's BEIR NQ gate and A1a-8 (the 100k binary-code gate) wait for their corpora. E2 (LongMemEval
+through the engine) is being built. This round decides three findings and writes E1b's readings
+into the specs; read-path behaviour is recorded as built.
+
+### Decisions
+
+**AM-ADR-75 Frequent-only H16 at 10k and 100k: ≤ 10 ms.** *Context*: E1 measured 0.5-0.9 ms p95
+at 10k for mixed and rare-only queries (budget 3 ms) but 5.5-10 ms for frequent-only ones on
+SQLite: the newest-2,000 window alone is about 3 ms in FTS5 (about 1.5 µs per matched row, as in
+S-6), and the core scores the 2,000 candidates. *Decision*: re-budget frequent-only H16 to ≤ 10 ms
+p95 at 10k and 100k; the other classes keep 3 and 8 ms, and 1M keeps 25 ms. *Why not a window
+scaled to the store*: the cost is a fixed ~2,000-row read and score at every size (S-6: 5.9 ms at
+100k, 6.3 ms at 1M), and the budget was never measured at 10k; with the 500-row floor a frequent
+term is in more than 5 % of a 10k store, where a 2,000-row window covers most of its matches; a
+smaller window would cut every such query to save a few milliseconds on a rare class (none of
+3,452 real questions was frequent-only on memory-length text in S-6). `recall` at 10k (lexical +
+graph ≤ 15 ms) still holds. *Consequences*: storage §10.1 and §10.3, evaluation §5; the 100k figure
+is measured in the P1a bench.
+
+**AM-ADR-76 How the fusion weights are calibrated.** *Context*: E1 meets every gate with the default
+weights (1.0 / 1.0 / 0.8, `k` = 60), but the S3 lexical subset drops from 0.972 (lexical alone) to
+0.880 NDCG@10 in the hybrid while the entity subset rises from 0.901 to 0.967; the LongMemEval spike
+found vector alone ahead of fusion on multi-session questions. *Decision*: the procedure of
+[evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights): objective, the macro
+average of NDCG@10 over query subsets weighted equally, under the S3 gates; one setting from a coarse
+grid (weights in {0.5, 0.75, 1, 1.5, 2}, `k` in {20, 60}); fit on a seeded half of the LongMemEval-S
+questions (and the full S3 corpus once built), confirm on the other half and the S3 P1a trace, which
+never drives the choice; the defaults change only if the confirming half improves and every gate
+holds. First in E2 (E2-3), again at the P1b exit with `R`, `I` and S8, and at P2 with `U`.
+*Alternatives*: tuning on the S3 P1a trace (64 queries written to the design: overfits); per-query
+weights (a read-path change, and more to overfit). *Consequences*: E2 gains E2-3; P1b's scope
+includes the recalibration.
+
+**`mentions.current`: kept and maintained; the join stays the authority.** E1b's note that the
+column is "not maintained after insert" does not hold for SQLite: E1a's `memory_mentions_au`
+trigger (round 14) updates it on every change of status, `valid_to` and salience, so supersession,
+retraction and restore all reach it. E1b's H8 and H9 filter through the join with `memories`, which
+is exact and stays: `current = 1` is an index filter that may narrow the range and give the fan
+count from the index alone, for reads at now without staged rows, once the P1a bench at 100k or 1M
+needs it (hub entities make the join's fan count O(mentions)). The memory backend keeps no such
+column. No change to the build.
+
+### E1b's readings, confirmed and written into the specs
+
+| Reading | Where |
+| --- | --- |
+| The port's `lexical` is one method with the index in `LexQuery`; hits carry the indexed text columns, not full rows; `lexical_stats` and `term_docs` give BM25's statistics | storage §5 |
+| `mentions_of(node, order, &MemoryFilter, limit)`; the page's total is the fan | storage §5 |
+| Query terms are `unicode61` tokens, unique by stem, at most 24; unmatched terms in the caller's spelling | recall §3.1; interfaces §8.2 |
+| A memory's lexical score is the better of its gist's and its detail's BM25 | recall §3.1 |
+| A collapse survivor takes its group's best score | recall §3.3 |
+| `B` means current with a `valid_to` | recall §3.2 |
+| Rule delivery order: target, then `applies_to`, then walk path by length; each group by `recorded_at`, then ref | recall §8 |
+| The walk judges trust and status only until sources (P2); its 5,000-node cap counts distinct nodes; an ambiguous name in `check` walks from every match | recall §7 |
+| `.` resolves to nothing until the server knows the workspace (P1a); weak seeds arrive with P1a | recall §2.2, §2.3 |
+| Observations render under FACTS | recall §10; interfaces §9 |
+| `rules_over_budget` counts the never-dropped part (rules, conflicts, `NOT IN MEMORY`) | recall §8 |
+| Proposed rules typed `proposed: true` with the `PROPOSED RULE (unconfirmed)` label; `context` pins active always-rules only | recall §8 |
+| `about`: lessons in facts; `truncated` whenever a section returns a next cursor | recall §5.1; interfaces §8.3 |
+| `context`: no SELF (P1b) or NOTES (P1a) yet; without `meta.session` the first call is counted per credential | recall §9 |
+| `relations`: `limit_per_node` covers both directions; mention edges typed `mention` (memory ref as `from`, role word as predicate); link edges carry the link-type word | recall §6; interfaces §8.4 |
+| `fts5vocab` tables in each connection's `temp` schema: the store schema is unchanged | storage §7.1 |
+
+One edge case of the `B` reading, noted rather than changed: a memory superseded by a replacement
+that starts in the future has a `valid_to` while still current, so it gets `B` until then. Carrying
+`time_bounded` in the model's `Memory` would remove it; it changes ranking only, and only in that
+case, so it waits for a read-path change that needs it.
+
+### Differences from the build
+
+None in code. The specs now describe what E1 built; the two process decisions (AM-ADR-75, AM-ADR-76)
+need no code change in E1, and E2 gains E2-3. No IDL change, no requirement change.
+
+### Document changes (round 15)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-storage.md](agent-memory-storage.md) | §5 the lexical port (`lexical_stats`, `term_docs`, one `lexical` with `LexQuery` and `LexHit`) and `mentions_of`; §7.1 `fts5vocab` in `temp`; §7.4 notes on `mentions.current`; §10.1 and §10.3 the frequent-only budget |
+| [agent-memory-recall.md](agent-memory-recall.md), [agent-memory-interfaces.md](agent-memory-interfaces.md) | E1b's readings listed above; the calibration pointer in recall §3.2 |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | §4.2 calibrating fusion weights (new); §5 the 10k lexical bench |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md), [README.md](README.md) | E0 and E1 done with E1's result, E2 in progress with E2-3, P1b recalibration |
 
 ## Round 14 (2026-12-02): what E1a found
 

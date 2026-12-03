@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -140,6 +140,35 @@ runs all the P1a traces, and E0's exit requires the steps its operations cover t
 | S10 Poisoning and boundaries | Agent isolation, roles and credentials (tokens, device proofs, the polkit password check and its self-checks) | Hook capture trust | Documents, extraction, FIDO2 presence | Identity poisoning |
 | S11 Entities | Exact resolution, kind hints, `about`, `relations` | Two people with one name (needs `entity link`), relationship and appraisal sections, forgetting a person | Fuzzy resolution, merges, projections | |
 
+### 4.2 Calibrating fusion weights
+
+What is calibrated: the RRF weights `w_L`, `w_V`, `w_G` and `k` of
+[recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers), and later the constants of the
+bounded factors `R` and `I` when they ship. Never the gates. Why: E1 runs the defaults
+(1.0 / 1.0 / 0.8, `k` = 60) and meets every gate, but on the S3 P1a set the hybrid's NDCG@10 is
+0.880 on the lexical subset against 0.972 for lexical alone, while the entity subset rises from
+0.901 to 0.967; and the LongMemEval spike found vector alone ahead of fusion on multi-session
+questions (§6.1).
+
+- **Objective**: the macro average of NDCG@10 over query subsets, each subset weighted equally (the
+  S3 subsets: lexical, paraphrase, entity, "what did X say", multilingual; the LongMemEval question
+  types), so no subset dominates. Constraints: every S3 gate holds (the paraphrase gain of
+  ≥ 10 points of Recall@10 over lexical alone included), and each subset should stay within 2 points
+  of NDCG@10 of its better single generator; a subset that cannot is reported, not hidden.
+- **Search**: one setting for every query (no per-query or per-subset weights), from a coarse grid:
+  each weight in {0.5, 0.75, 1.0, 1.5, 2.0}, `k` in {20, 60}. No continuous optimisation.
+- **Against overfitting**: fit and confirm on different queries. Fit on half of the 419 scored
+  LongMemEval-S questions (a seeded split) and, once it exists, the full S3 suite's 2,000-memory
+  corpus; confirm on the other LongMemEval half and on the S3 P1a trace, which never drives the
+  choice. A setting replaces the defaults only if it beats them on the confirming half and keeps
+  every S3 gate; a tie keeps the defaults. BEIR NQ is not used (not memory-shaped). The grid, the
+  split seed, both halves' numbers and the chosen setting are recorded in the evaluation report and
+  in REVIEW.
+- **When**: first in E2, once LongMemEval runs through the engine; again at the P1b exit, when the
+  `R` and `I` factors change scores (with S8), and at P2 when `U` lands. Each recalibration is a
+  configuration change measured against the previous one, and the S3 no-regression gate (2 points of
+  NDCG@10 against the main-branch baseline) catches drift between them.
+
 ## 5. Performance benchmarks
 
 - **Synthetic agent stores**: a seeded generator produces an agent's graph (power-law entity degree,
@@ -186,8 +215,10 @@ runs all the P1a traces, and E0's exit requires the steps its operations cover t
 - **Forgetting**: `forget --person` on a 100k-memory store with a person mentioned in 2,000 memories
   and 500 episode messages: job duration, lane impact on foreground acknowledgements.
 - **Pipeline**: time to each stage at nominal and 5× load; worker queue drain with recorded outputs.
-- **Lexical at 10k** (E1, again at P1a): H16 p95 per query class with the frequent-term floor of 500 rows
-  (≤ 3 ms), the case the floor was sized for ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
+- **Lexical at 10k** (E1, again at P1a): H16 p95 per query class with the frequent-term floor of 500 rows,
+  the case the floor was sized for: ≤ 3 ms for mixed and rare-only queries (E1: 0.5-0.9 ms) and
+  ≤ 10 ms for frequent-only ones, whose 2,000-row window is a fixed cost (E1: 5.5-10 ms on SQLite;
+  round 15, [storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 - **Vector and lexical at 1M** (P2): resident code-index build time on open, its memory per store,
   H17 and H32 p95 with the PK rerank of 32k candidates, with the hardware popcount; H16 p95 per
   query class: frequent-only (≤ 25 ms; S-6 6.3 ms) and real questions with non-frequent terms, mixed

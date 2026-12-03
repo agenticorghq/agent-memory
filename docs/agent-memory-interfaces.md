@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -437,7 +437,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 - `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
   message `seq`, author ref, time, score and the snippet (≤ 300 bytes).
 - `unmatched_terms`: the query's terms that occur in no memory of the store (document count 0 in
-  every lexical index the call searched), dropped before the lexical query runs
+  every lexical index the call searched), in the caller's own spelling, dropped before the lexical query runs
   ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3));
   rendered as a last `NOT IN MEMORY` line inside the fence, so an agent can tell "my memory has no
   word for this" from a list of loosely related memories.
@@ -452,7 +452,7 @@ How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-exam
 | `sections?` | [`profile`, `rules`, `facts`, `relations`, `relationship`, `episodes`, `sources`, `timeline`, `appraisal`] | Default: all but `timeline` |
 | `as_of?` | time | Time travel: facts, relations, rules and timeline as valid then |
 | `max_tokens?` | int, default 800, max 8,000 | Rules are never dropped |
-| `per_section?` | int, default 5, max 50 | |
+| `per_section?` | int, default 5, max 50 | A section cut by it (or by the budget) returns a next cursor and sets `meta.truncated` |
 | `cursors?` | `{section: cursor}` | Page one section |
 | `include_cold?` | bool | |
 
@@ -540,7 +540,7 @@ The lower-level graph neighbourhood, for power users and the v2 UI.
 | `predicates?` | [str] | Filter; families also accepted (`social`, `structural`, ...) |
 | `edge_types?` | [`claim`, `mention`, `link`] | Absent: `claim` |
 | `depth?` | 1 (default) \| 2 | |
-| `limit_per_node?` | int, default 20, max 50 | |
+| `limit_per_node?` | int, default 20, max 50 | A node's claim edges in all, whatever the direction (`both` shares it) |
 | `max_nodes?` | int, default 100, max 500 | |
 | `as_of?` | time | |
 | `include_untrusted?` | bool, default true | External edges are labelled |
@@ -565,7 +565,10 @@ The lower-level graph neighbourhood, for power users and the v2 UI.
 ```
 
 (Node objects abridged in this example; all `Node` fields are always printed.) The agent's own
-node is named `self` (kind `agent`, `is_self: true`; its display name is an alias).
+node is named `self` (kind `agent`, `is_self: true`; its display name is an alias). With
+`edge_types` including `mention`, a mention edge has `type: "mention"`, the memory's ref as `from`
+and the role word (`subject`, `object`, `mention`, `author`, `source`) as `predicate`; a `link`
+edge carries the link-type word (`SUPPORTS`, `SAME_EVENT`, ...) as `predicate`.
 
 ### 8.5 `reflect`
 
@@ -912,6 +915,7 @@ MEMORY>>>
 ```
 
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
+  Observations render under FACTS (there is no section of their own).
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
   Rules carry no trust label (every rule is the admin's); other trust labels appear only when not
