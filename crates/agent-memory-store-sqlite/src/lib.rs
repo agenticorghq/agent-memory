@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod json;
+mod lexical;
 mod migrate;
 mod query;
 mod read;
@@ -145,9 +146,11 @@ impl Backend for SqliteBackend {
         if self.registry.store_by_agent(&spec.agent)?.is_some() {
             return Err(StoreError::new(StoreErrorKind::Conflict, "the agent exists"));
         }
-        // SPEC: storage §7.5 says `store_id` is a UUIDv7, but `Backend::create` has no id source;
-        // E1a derives 32 hex digits from blake3 of the agent id and creation time.
-        let id = blake3::hash(format!("store:{}:{}", spec.agent, spec.created_at).as_bytes()).to_hex()[..32].to_string();
+        // The store id is the core's UUIDv7 (round 14): backends mint no ids.
+        let id = spec.store_id.clone();
+        if id.is_empty() || self.registry.by_store_id(&id)?.is_some() {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the store id is empty or taken"));
+        }
         let location = store_dir_name(&spec.agent, &spec.display_name);
         let dir = self.cfg.root.join("agents").join(&location);
         if dir.exists() {

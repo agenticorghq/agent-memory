@@ -16,6 +16,7 @@ pub(super) fn isolation_and_registry(kind: BackendKind) -> Result<(), String> {
     let mut stores = Vec::new();
     for a in ["agt_b", "agt_a"] {
         let id = s(b.create(&NewStore {
+            store_id: format!("st-{a}"),
             agent: a.into(),
             display_name: format!("Agent {a}"),
             settings: vec![],
@@ -24,6 +25,7 @@ pub(super) fn isolation_and_registry(kind: BackendKind) -> Result<(), String> {
         stores.push(s(b.open(&id))?);
     }
     let dup = b.create(&NewStore {
+        store_id: "st-dup".into(),
         agent: "agt_a".into(),
         display_name: "again".into(),
         settings: vec![],

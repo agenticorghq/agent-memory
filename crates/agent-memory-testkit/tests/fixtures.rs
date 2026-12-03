@@ -1,6 +1,7 @@
 //! The fixtures are the executable spec: every trace validates against `trace.schema.json` and
 //! runs to completion in each of its modes. The steps that still fail are pinned, so a regression
-//! anywhere else fails this test and a fix shows up as a change to the list.
+//! anywhere else fails this test and a fix shows up as a change to the list. The E1 exit's gates
+//! that need no model are asserted here; `s3_vectors.rs` asserts the S3 gate that needs one.
 #![forbid(unsafe_code)]
 
 use agent_memory_testkit::runner::Status;
@@ -56,7 +57,15 @@ fn check(kind: BackendKind) {
         .collect();
     assert!(fixed.is_empty(), "known failures now pass, drop them from the list: {fixed:?}");
     let t = report.totals();
-    assert!(t.pass > 6_500, "{t:?}");
+    assert!(t.pass > 6_700, "{t:?}");
+    // The E1 exit's gates that need no model pass; the others are n/a without one, never failing.
+    for g in report.gates() {
+        assert_ne!(g.verdict, "fail", "{}: {:?} against {}", g.name, g.value, g.threshold);
+        let needs_model_or_corpus = g.name.contains("hybrid") || g.name.contains("ambiguity") || g.threshold.is_empty();
+        if !needs_model_or_corpus {
+            assert_eq!(g.verdict, "pass", "{}: {:?}", g.name, g.value);
+        }
+    }
 }
 
 #[test]

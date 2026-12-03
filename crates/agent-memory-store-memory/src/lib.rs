@@ -4,6 +4,7 @@
 //! transaction rolls back exactly. Not durable. Intended for tests, the bench and small stores.
 #![forbid(unsafe_code)]
 
+mod lexical;
 mod query;
 mod read;
 mod state;
@@ -101,7 +102,10 @@ impl Backend for MemoryBackend {
         if registry.contains_key(&spec.agent) {
             return Err(StoreError::new(StoreErrorKind::Conflict, "the agent exists"));
         }
-        let id: StoreId = spec.agent.clone();
+        let id: StoreId = spec.store_id.clone();
+        if id.is_empty() || self.stores.read().map_err(poisoned)?.contains_key(&id) {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the store id is empty or taken"));
+        }
         let store = Arc::new(MemoryStore {
             id: id.clone(),
             agent: spec.agent.clone(),

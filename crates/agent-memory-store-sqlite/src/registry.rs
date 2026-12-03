@@ -28,8 +28,7 @@ fn state(w: &str) -> AgentState {
     }
 }
 
-const SELECT: &str =
-    "SELECT store_id, agent_id, display_name, state, layout, created_at, location, (SELECT max(at) FROM registry_log l WHERE l.store = stores.rid AND l.change = 'touch') FROM stores";
+const SELECT: &str = "SELECT store_id, agent_id, display_name, state, layout, created_at, location, last_used_at FROM stores";
 
 fn record(r: &Row<'_>) -> rusqlite::Result<(StoreRecord, String)> {
     Ok((
@@ -134,15 +133,10 @@ impl Registry for SqliteRegistry {
                 }
             }
             RegistryChange::Touch { agent, at } => {
-                // SPEC: storage §7.5 has no last-used column for `RegistryChange::Touch`; E1a keeps one
-                // `touch` row per store in `registry_log`.
+                // `stores.last_used_at` (round 14); the core throttles touches to one per store every
+                // 10 minutes and one on close, so this is a rare one-row update.
                 c.execute(
-                    "DELETE FROM registry_log WHERE change = 'touch' AND store = (SELECT rid FROM stores WHERE agent_id = ?)",
-                    [&agent],
-                )
-                .map_err(|e| err("registry touch", e))?;
-                c.execute(
-                    "INSERT INTO registry_log(at, actor, change, store) SELECT ?, 'engine', 'touch', rid FROM stores WHERE agent_id = ?",
+                    "UPDATE stores SET last_used_at = max(coalesce(last_used_at, ?1), ?1) WHERE agent_id = ?2",
                     params![at, agent],
                 )
                 .map_err(|e| err("registry touch", e))?;

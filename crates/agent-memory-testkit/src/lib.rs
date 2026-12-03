@@ -5,6 +5,7 @@
 //! every step as pass, fail or unsupported, with the metrics of evaluation §3.
 #![forbid(unsafe_code)]
 
+pub mod ablation;
 pub mod backends;
 pub mod conformance;
 pub mod expect;
@@ -20,6 +21,39 @@ use report::{FileResult, Report};
 
 pub use backends::BackendKind;
 
+/// How the harness runs: the backend, and the embedder when the model is available (the vector
+/// generator is skipped, and reported, without one).
+#[derive(Clone)]
+pub struct RunOptions {
+    pub backend: BackendKind,
+    pub embedder: Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>,
+}
+
+impl RunOptions {
+    pub fn new(backend: BackendKind) -> Self {
+        Self { backend, embedder: None }
+    }
+}
+
+/// Loads the real embedder for the harness: `AGENT_MEMORY_MODEL_DIR` (relative paths from the
+/// workspace root), else `None` with the reason; `AGENT_MEMORY_REQUIRE_MODEL=1` turns a missing
+/// model into an error.
+pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>, String> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    match agent_memory_embed::locate_model(&root, None) {
+        Ok(dir) => {
+            let cfg = agent_memory_embed::EmbedConfig {
+                model_dir: Some(dir),
+                ..Default::default()
+            };
+            let e = agent_memory_embed::GraniteEmbedder::load(&cfg).map_err(|e| e.to_string())?;
+            Ok(Some(std::sync::Arc::new(e)))
+        }
+        Err(why) if agent_memory_embed::model_required() => Err(format!("the model is required: {why}")),
+        Err(_) => Ok(None),
+    }
+}
+
 /// Runs one trace in each of its modes on the memory backend.
 pub fn run_trace(t: &trace::Trace, schema: &schema::Schema) -> FileResult {
     run_trace_on(t, schema, BackendKind::Memory)
@@ -27,12 +61,17 @@ pub fn run_trace(t: &trace::Trace, schema: &schema::Schema) -> FileResult {
 
 /// Runs one trace in each of its modes, each on a fresh backend of the given kind.
 pub fn run_trace_on(t: &trace::Trace, schema: &schema::Schema, backend: BackendKind) -> FileResult {
+    run_trace_with(t, schema, &RunOptions::new(backend))
+}
+
+/// As [`run_trace_on`], with the options' embedder.
+pub fn run_trace_with(t: &trace::Trace, schema: &schema::Schema, opts: &RunOptions) -> FileResult {
     let mut schema_errors = Vec::new();
     schema_errors.extend(schema.errors(&t.meta).into_iter().map(|e| format!("line 1: {e}")));
     for (line, step) in &t.steps {
         schema_errors.extend(schema.errors(step).into_iter().map(|e| format!("line {line}: {e}")));
     }
-    let modes = t.modes().iter().map(|m| runner::Runner::on(t, m, backend).run()).collect();
+    let modes = t.modes().iter().map(|m| runner::Runner::with(t, m, opts).run()).collect();
     FileResult {
         suite: t.suite().into(),
         file: t.name.clone(),
@@ -51,14 +90,21 @@ pub fn run_suite(dir: &std::path::Path, suite: &str) -> Result<Report, String> {
 
 /// As [`run_suite`], on the given backend.
 pub fn run_suite_on(dir: &std::path::Path, suite: &str, backend: BackendKind) -> Result<Report, String> {
+    run_suite_with(dir, suite, &RunOptions::new(backend))
+}
+
+/// As [`run_suite`], with the given options.
+pub fn run_suite_with(dir: &std::path::Path, suite: &str, opts: &RunOptions) -> Result<Report, String> {
+    let backend = opts.backend;
     let schema = schema::Schema::load(&dir.join("trace.schema.json"))?;
     let traces = trace::all(dir)?;
     let files = traces
         .iter()
         .filter(|t| suite == "all" || t.suite().eq_ignore_ascii_case(suite))
-        .map(|t| run_trace_on(t, &schema, backend))
+        .map(|t| run_trace_with(t, &schema, opts))
         .collect();
     Ok(Report {
+        vectors: opts.embedder.is_some(),
         backend: backend.name().into(),
         suite_filter: suite.into(),
         files,

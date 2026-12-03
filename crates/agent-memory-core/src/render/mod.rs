@@ -8,22 +8,34 @@ use crate::sanitize::{for_render, FENCE_CLOSE, FENCE_OPEN};
 /// The RULES header (outside the fence).
 pub const RULES_HEADER: &str = "RULES (set by your admin; they apply to you)";
 
-/// Fenced sections in their fixed order (interfaces §9).
+/// Fenced sections in their fixed order (interfaces §9, with `about`'s, `context`'s and the
+/// structured reads' sections in place). A name starting with `_` is a block without a header line.
 pub const SECTIONS: &[&str] = &[
     "CONFLICTS",
     "REMINDERS",
     "RELATIONSHIP",
+    "_PROFILE",
+    "SELF",
+    "NOTES",
     "FACTS",
+    "RELATIONS",
+    "RELATIONSHIP (yours)",
     "EVENTS",
+    "EPISODES",
     "LESSONS",
     "PREFERENCES",
+    "SOURCES",
+    "TIMELINE",
+    "APPRAISAL",
     "STALE",
     "SUSPECT",
     "UNTRUSTED",
     "EVIDENCE",
     "LIST",
     "COUNT",
-    "NOT IN MEMORY",
+    "_GRAPH",
+    "_CHECK",
+    "_NOT_IN_MEMORY",
 ];
 
 /// A rendered answer under construction: rule lines and fenced section lines.
@@ -31,6 +43,8 @@ pub const SECTIONS: &[&str] = &[
 pub struct Text {
     rules: Vec<String>,
     sections: Vec<(&'static str, Vec<String>)>,
+    /// Engine lines after the fence (`about`'s `MORE` line).
+    after: Vec<String>,
 }
 
 impl Text {
@@ -52,8 +66,20 @@ impl Text {
         }
     }
 
+    /// Adds an engine line after the fence (never memory text).
+    pub fn after(&mut self, line: String) {
+        self.after.push(line);
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.rules.is_empty() && self.sections.is_empty()
+        self.rules.is_empty() && self.sections.is_empty() && self.after.is_empty()
+    }
+
+    /// The rendered RULES block alone (the `context` pinned text's first part).
+    pub fn rules_block(&self) -> String {
+        let mut t = Text::new();
+        t.rules = self.rules.clone();
+        t.render()
     }
 
     /// RULES, then the fence with the non-empty sections in order; the fence is omitted when
@@ -68,23 +94,28 @@ impl Text {
                 s.push('\n');
             }
         }
-        if self.sections.is_empty() {
-            return s;
-        }
-        s.push_str(FENCE_OPEN);
-        s.push('\n');
-        for name in SECTIONS {
-            if let Some((_, lines)) = self.sections.iter().find(|(n, _)| n == name) {
-                s.push_str(name);
-                s.push('\n');
-                for l in lines {
-                    s.push_str(l);
-                    s.push('\n');
+        if !self.sections.is_empty() {
+            s.push_str(FENCE_OPEN);
+            s.push('\n');
+            for name in SECTIONS {
+                if let Some((_, lines)) = self.sections.iter().find(|(n, _)| n == name) {
+                    if !name.starts_with('_') {
+                        s.push_str(name);
+                        s.push('\n');
+                    }
+                    for l in lines {
+                        s.push_str(l);
+                        s.push('\n');
+                    }
                 }
             }
+            s.push_str(FENCE_CLOSE);
+            s.push('\n');
         }
-        s.push_str(FENCE_CLOSE);
-        s.push('\n');
+        for l in &self.after {
+            s.push_str(l);
+            s.push('\n');
+        }
         s
     }
 }

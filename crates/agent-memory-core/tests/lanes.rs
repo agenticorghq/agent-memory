@@ -14,6 +14,7 @@ fn store() -> Arc<dyn Store> {
     let b = MemoryBackend::new();
     let id = b
         .create(&NewStore {
+            store_id: "st-agt".into(),
             agent: "agt".into(),
             display_name: "a".into(),
             settings: vec![],

@@ -28,6 +28,55 @@ pub use manifest::{Manifest, GRANITE_R2};
 /// The environment variable naming the model directory.
 pub const MODEL_DIR_ENV: &str = "AGENT_MEMORY_MODEL_DIR";
 
+/// `AGENT_MEMORY_REQUIRE_MODEL=1`: tests and the bench fail when the model is missing instead of
+/// skipping what needs it.
+pub const REQUIRE_MODEL_ENV: &str = "AGENT_MEMORY_REQUIRE_MODEL";
+
+/// Whether `AGENT_MEMORY_REQUIRE_MODEL` asks for the model.
+pub fn model_required() -> bool {
+    std::env::var(REQUIRE_MODEL_ENV).is_ok_and(|v| !v.is_empty() && v != "0")
+}
+
+/// The model directory for tests and the bench: `AGENT_MEMORY_MODEL_DIR`, a relative path taken
+/// from `root` (the workspace root: `cargo test` runs each crate in its own directory), else
+/// `default` (relative to `root`). `Err` says why there is no usable model there.
+pub fn locate_model(root: &Path, default: Option<&Path>) -> Result<PathBuf, String> {
+    let (dir, from) = match std::env::var_os(MODEL_DIR_ENV) {
+        Some(v) if !v.is_empty() => (PathBuf::from(v), MODEL_DIR_ENV),
+        _ => match default {
+            Some(d) => (d.to_path_buf(), "the default model directory"),
+            None => return Err(format!("{MODEL_DIR_ENV} is not set")),
+        },
+    };
+    let dir = if dir.is_relative() { root.join(dir) } else { dir };
+    let weights = dir.join("model.safetensors");
+    if weights.is_file() {
+        Ok(dir)
+    } else {
+        Err(format!("{from} names {}, which holds no model.safetensors", dir.display()))
+    }
+}
+
+/// For tests: the model directory, or `None` after a `SKIPPED: <reason>` line written straight to
+/// the process's stderr (the test harness captures `eprintln!` of passing tests, so a skip would
+/// otherwise pass silently). With `AGENT_MEMORY_REQUIRE_MODEL=1` a missing model panics.
+pub fn model_or_skip(root: &Path, default: Option<&Path>, what: &str) -> Option<PathBuf> {
+    match locate_model(root, default) {
+        Ok(d) => Some(d),
+        Err(reason) => {
+            if model_required() {
+                panic!("{what}: the model is required ({REQUIRE_MODEL_ENV}=1) but {reason}");
+            }
+            use std::io::Write;
+            let _ = writeln!(
+                std::io::stderr(),
+                "SKIPPED: {what}: {reason} (set {MODEL_DIR_ENV} to the model directory; {REQUIRE_MODEL_ENV}=1 fails instead)"
+            );
+            None
+        }
+    }
+}
+
 /// How to load the embedder.
 #[derive(Debug, Clone)]
 pub struct EmbedConfig {

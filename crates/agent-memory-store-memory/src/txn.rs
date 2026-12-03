@@ -37,7 +37,10 @@ impl<'a> Txn<'a> {
 
     /// Mutable state; clones it only when a reader still holds the previous snapshot.
     fn st_mut(&mut self) -> &mut State {
-        Arc::make_mut(&mut self.guard)
+        let st = Arc::make_mut(&mut self.guard);
+        // Any change invalidates the lexical index of this state version.
+        st.lex = std::sync::OnceLock::new();
+        st
     }
 
     fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {

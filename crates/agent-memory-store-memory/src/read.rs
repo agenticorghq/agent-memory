@@ -50,6 +50,24 @@ macro_rules! read_impl {
             fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError> {
                 Ok(crate::read::rule_by_key(self.st(), key))
             }
+            fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::lexical::recent(self.st(), f, since, limit))
+            }
+            fn salient(&self, f: &MemoryFilter, min: f32, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::lexical::salient(self.st(), f, min, limit))
+            }
+            fn lexical_stats(&self, index: LexIndex) -> Result<LexStats, StoreError> {
+                Ok(crate::lexical::stats(self.st(), index))
+            }
+            fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError> {
+                Ok(crate::lexical::term_docs(self.st(), index, stems))
+            }
+            fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError> {
+                Ok(crate::lexical::lexical(self.st(), f, q, limit))
+            }
+            fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError> {
+                Ok(crate::lexical::mentions_of(self.st(), node, order, f, limit))
+            }
             fn edges(
                 &self,
                 f: &MemoryFilter,

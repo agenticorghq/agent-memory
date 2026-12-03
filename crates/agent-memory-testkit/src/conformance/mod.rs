@@ -1,7 +1,7 @@
 //! The conformance suite (storage §15): one suite, every backend. Each case takes a fresh backend
 //! of the given kind and checks the storage port's contract: isolation, snapshots and rollback,
 //! the read filter and time selections, graph edges and links, entity lookups, mention spans,
-//! link hints, vectors and codes, the job queue, deletion under the foreign-key actions, writer
+//! link hints, vectors and codes, lexical search and an entity's mentions, the job queue, deletion under the foreign-key actions, writer
 //! lanes under concurrency, and reopening a durable backend. The SQLite plan tests live with the
 //! SQLite crate.
 
@@ -34,6 +34,10 @@ pub const CASES: &[(&str, Case)] = &[
     ("idempotency_and_events", idempotency_and_events),
     ("lanes_concurrent_writers", lanes_concurrent_writers),
     ("reopen_sees_every_write", reopen_sees_every_write),
+    ("lexical_stats_docs_and_shapes", lexical_stats_docs_and_shapes),
+    ("lexical_oversampling_retries", lexical_oversampling_retries),
+    ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
+    ("recent_and_salient", recent_and_salient),
 ];
 
 /// Runs every case on `kind`; returns the failures.
@@ -53,9 +57,11 @@ macro_rules! ensure {
 }
 
 mod graph_cases;
+mod lexical_cases;
 mod store_cases;
 
 use graph_cases::*;
+use lexical_cases::*;
 use store_cases::*;
 
 fn s<T, E: std::fmt::Display>(r: Result<T, E>) -> Result<T, String> {
@@ -73,6 +79,7 @@ struct Fixture {
 fn fixture(kind: BackendKind, agent: &str) -> Result<Fixture, String> {
     let inst = kind.make()?;
     let id = s(inst.backend.create(&NewStore {
+        store_id: format!("st-{agent}"),
         agent: agent.into(),
         display_name: agent.into(),
         settings: vec![],

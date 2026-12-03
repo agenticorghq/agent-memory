@@ -133,11 +133,18 @@ fn dispatch_unknown_garbage_unbuilt_and_paths() {
     assert_eq!(code(&r), Some(ErrorCode::InvalidInput));
     let r = f.call(
         &agent("agt_a"),
+        "agentmemory.v1.AgentMemory/Reflect",
+        meta("agt_a"),
+        ReflectInput::default(),
+    );
+    assert_eq!(code(&r), Some(ErrorCode::Unsupported), "an operation not built yet is unsupported");
+    let r = f.call(
+        &agent("agt_a"),
         "agentmemory.v1.AgentMemory/Recall",
         meta("agt_a"),
         RecallInput::default(),
     );
-    assert_eq!(code(&r), Some(ErrorCode::Unsupported), "an operation not built yet is unsupported");
+    assert_eq!(code(&r), Some(ErrorCode::InvalidInput), "recall needs a query or about");
     let r = f.call(&agent("agt_a"), "Recall", meta("agt_b"), RecallInput::default());
     assert_eq!(code(&r), Some(ErrorCode::NotFound), "binding is checked before routing");
     let r = f.call(

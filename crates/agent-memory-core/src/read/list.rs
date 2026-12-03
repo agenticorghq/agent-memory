@@ -39,7 +39,7 @@ fn group_by(word: &str) -> Result<GroupBy, ApiError> {
         "subject" => GroupBy::Subject,
         "day" => GroupBy::Day,
         "month" => GroupBy::Month,
-        "emotion" => return Err(unsupported("group_by", "emotion needs the appraise stage (E1)")),
+        "emotion" => return Err(unsupported("group_by", "emotion needs the appraise stage (P1b)")),
         "source" => return Err(unsupported("group_by", "source needs document projections (P2)")),
         _ => {
             return Err(ApiError::invalid(
@@ -56,10 +56,10 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
         return Err(unsupported("source", "needs document projections (P2)"));
     }
     if input.min_salience.is_some() {
-        return Err(unsupported("min_salience", "needs the appraise stage (E1)"));
+        return Err(unsupported("min_salience", "needs the appraise stage (P1b)"));
     }
     if input.emotion.is_some() {
-        return Err(unsupported("emotion", "needs the appraise stage (E1)"));
+        return Err(unsupported("emotion", "needs the appraise stage (P1b)"));
     }
     let mut filter = MemoryFilter::current(ctx.now);
     filter.own_trajectory = ctx.meta.trajectory.clone();
@@ -116,7 +116,7 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
         None if mode == ListMode::Timeline => Order::Oldest,
         None | Some("newest") => Order::Newest,
         Some("oldest") => Order::Oldest,
-        Some("salience") => return Err(unsupported("order", "salience needs the appraise stage (E1)")),
+        Some("salience") => return Err(unsupported("order", "salience needs the appraise stage (P1b)")),
         Some(_) => return Err(ApiError::invalid("order", "newest, oldest or salience")),
     };
     q.limit = input.limit.unwrap_or(DEFAULT_LIMIT);
