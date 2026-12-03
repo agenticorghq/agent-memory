@@ -1,0 +1,93 @@
+{
+ "metrics": {
+  "graph": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "hybrid_e1_weights": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "hybrid_no_floor": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "hybrid_repeat": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "hybrid": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "lexical_no_floor": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "lexical+vector": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "lexical": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 0.0
+  },
+  "vector": {
+   "n": 419,
+   "values_compared": 252,
+   "max_abs_diff": 1.1102230246251565e-16
+  }
+ },
+ "max_abs_diff": 1.1102230246251565e-16,
+ "list_overlap": {
+  "engine lexical vs spike lexical_full": {
+   "top10_overlap": 0.9579952267303102,
+   "top50_overlap": 0.9665871121718377,
+   "identical_top10": 93,
+   "questions": 419
+  },
+  "engine vector vs spike vector_full": {
+   "top10_overlap": 0.9842482100238663,
+   "top50_overlap": 0.9718377088305489,
+   "identical_top10": 373,
+   "questions": 419
+  },
+  "engine hybrid vs spike hybrid_unw50": {
+   "top10_overlap": 0.9035799522673031,
+   "top50_overlap": 0.8841527446300715,
+   "identical_top10": 22,
+   "questions": 419
+  },
+  "engine lexical_no_floor vs spike lexical": {
+   "top10_overlap": 0.6723150357995227,
+   "top50_overlap": 0.9744656546909811,
+   "identical_top10": 268,
+   "questions": 419
+  },
+  "engine hybrid_no_floor vs spike hybrid": {
+   "top10_overlap": 0.8887828162291169,
+   "top50_overlap": 0.9660143198090692,
+   "identical_top10": 39,
+   "questions": 419
+  }
+ },
+ "hybrid_vs_spike_rule_off_session_recall_all@10": {
+  "engine_wins": {
+   "multi-session / no chunked evidence": 2,
+   "single-session-preference / no chunked evidence": 1,
+   "temporal-reasoning / no chunked evidence": 3
+  },
+  "engine_losses": {
+   "multi-session / no chunked evidence": 3
+  },
+  "questions_with_a_chunked_evidence_turn": 1
+ }
+}

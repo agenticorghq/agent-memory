@@ -9,6 +9,7 @@ pub mod ablation;
 pub mod backends;
 pub mod conformance;
 pub mod expect;
+pub mod longmemeval;
 pub mod matchers;
 pub mod metrics;
 pub mod patterns;
@@ -21,17 +22,23 @@ use report::{FileResult, Report};
 
 pub use backends::BackendKind;
 
-/// How the harness runs: the backend, and the embedder when the model is available (the vector
-/// generator is skipped, and reported, without one).
+/// How the harness runs: the backend, the embedder when the model is available (the vector
+/// generator is skipped, and reported, without one), and the fusion weights (`None`: the engine's
+/// defaults; the calibration of evaluation §4.2 checks a candidate setting against the S3 gates).
 #[derive(Clone)]
 pub struct RunOptions {
     pub backend: BackendKind,
     pub embedder: Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>,
+    pub fusion: Option<agent_memory_core::read::recall::rank::FusionConfig>,
 }
 
 impl RunOptions {
     pub fn new(backend: BackendKind) -> Self {
-        Self { backend, embedder: None }
+        Self {
+            backend,
+            embedder: None,
+            fusion: None,
+        }
     }
 }
 

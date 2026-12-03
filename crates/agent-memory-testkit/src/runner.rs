@@ -114,12 +114,11 @@ impl<'a> Runner<'a> {
             .name
             .bytes()
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-        let mut engine = Engine::open(
-            EngineConfig::default(),
-            instance.backend,
-            clock.clone(),
-            Arc::new(SeqIds::new(seed)),
-        );
+        let mut cfg = EngineConfig::default();
+        if let Some(f) = opts.fusion {
+            cfg.fusion = f;
+        }
+        let mut engine = Engine::open(cfg, instance.backend, clock.clone(), Arc::new(SeqIds::new(seed)));
         if let Some(e) = &opts.embedder {
             engine = engine.with_embedder(e.clone());
         }

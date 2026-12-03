@@ -255,7 +255,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if gens.graph {
         let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
         // Vector-seeded entities: those mentioned by the top 5 of L ∪ V, at 0.3 (they rank only).
-        let fused = rank::rrf(&[(&l_list, 1.0), (&v_list, 1.0)], &ctx.engine.cfg.fusion);
+        let fused = rank::rrf(&[(&l_list, 1.0), (&v_list, 1.0)], &ctx.engine.fusion_config());
         let mut top: Vec<(MemRid, f64)> = fused.into_iter().collect();
         top.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         let top: Vec<MemRid> = top.into_iter().take(5).map(|x| x.0).collect();
@@ -276,7 +276,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for m in txn.memories(&missing)? {
         rows.insert(m.rid, m);
     }
-    let cfg = ctx.engine.cfg.fusion;
+    let cfg = ctx.engine.fusion_config();
     let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
     let mut seen = HashSet::new();
