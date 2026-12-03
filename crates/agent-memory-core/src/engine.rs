@@ -36,6 +36,8 @@ pub struct EngineConfig {
     pub lexical: crate::read::lexical::LexConfig,
     /// Recall's fusion weights and RRF `k` (recall §3.2, calibrated by evaluation §4.2).
     pub fusion: crate::read::recall::rank::FusionConfig,
+    /// Optional answer-quality levers of `recall` (improvement cycle I1); all off by default.
+    pub tuning: crate::read::recall::tuning::RecallTuning,
 }
 
 impl Default for EngineConfig {
@@ -50,6 +52,7 @@ impl Default for EngineConfig {
             commit_threads: 64,
             lexical: Default::default(),
             fusion: Default::default(),
+            tuning: Default::default(),
         }
     }
 }
@@ -75,6 +78,8 @@ pub struct Engine {
     lexical_override: Mutex<Option<crate::read::lexical::LexConfig>>,
     /// Bench only: other fusion weights (the calibration sweep of evaluation §4.2).
     fusion_override: Mutex<Option<crate::read::recall::rank::FusionConfig>>,
+    /// Bench only: other recall levers (the I1 ablations).
+    tuning_override: Mutex<Option<crate::read::recall::tuning::RecallTuning>>,
     op_seq: AtomicU64,
 }
 
@@ -98,6 +103,7 @@ impl Engine {
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
             fusion_override: Mutex::new(None),
+            tuning_override: Mutex::new(None),
             op_seq: AtomicU64::new(0),
         }
     }
@@ -201,6 +207,19 @@ impl Engine {
     #[cfg(feature = "testkit")]
     pub fn set_fusion_config(&self, c: Option<crate::read::recall::rank::FusionConfig>) {
         if let Ok(mut o) = self.fusion_override.lock() {
+            *o = c;
+        }
+    }
+
+    /// The recall levers `recall` uses (the configuration, or the bench's override).
+    pub fn recall_tuning(&self) -> crate::read::recall::tuning::RecallTuning {
+        self.tuning_override.lock().ok().and_then(|o| *o).unwrap_or(self.cfg.tuning)
+    }
+
+    /// Bench only: runs `recall` with other levers (`None`: the configured ones).
+    #[cfg(feature = "testkit")]
+    pub fn set_recall_tuning(&self, c: Option<crate::read::recall::tuning::RecallTuning>) {
+        if let Ok(mut o) = self.tuning_override.lock() {
             *o = c;
         }
     }

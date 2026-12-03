@@ -12,6 +12,8 @@
 pub mod graph;
 pub mod pack;
 pub mod rank;
+pub mod temporal;
+pub mod tuning;
 
 use std::collections::{HashMap, HashSet};
 
@@ -276,7 +278,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for m in txn.memories(&missing)? {
         rows.insert(m.rid, m);
     }
-    let cfg = ctx.engine.fusion_config();
+    let tuning = ctx.engine.recall_tuning();
+    let mut cfg = ctx.engine.fusion_config();
+    if tuning.advice_active() && tuning::is_advice_request(&query) {
+        cfg.w_vector *= tuning.advice.vector_scale;
+        cfg.w_lexical *= tuning.advice.lexical_scale;
+    }
+    let cues = if tuning.temporal_active() {
+        temporal::spot(&query, t)
+    } else {
+        temporal::TimeCues::default()
+    };
     let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
     let mut seen = HashSet::new();
@@ -287,7 +299,49 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         scored.push((m.clone(), r * rank::factors(m, t)));
     }
-    let ranked = rank::collapse(scored);
+    if tuning.neighbours.top > 0 {
+        let mut order: Vec<usize> = (0..scored.len()).collect();
+        order.sort_by(|&a, &b| scored[b].1.total_cmp(&scored[a].1).then(scored[a].0.rid.cmp(&scored[b].0.rid)));
+        let mut want: HashMap<MemRid, (Option<String>, f64)> = HashMap::new();
+        for &i in order.iter().take(tuning.neighbours.top) {
+            let (m, s) = &scored[i];
+            for rid in [m.rid.0.checked_sub(1), m.rid.0.checked_add(1)].into_iter().flatten() {
+                let e = want.entry(MemRid(rid)).or_insert((m.session.clone(), 0.0));
+                if e.1 < s * tuning.neighbours.decay {
+                    *e = (m.session.clone(), s * tuning.neighbours.decay);
+                }
+            }
+        }
+        want.retain(|r, _| !seen.contains(r));
+        let rids: Vec<MemRid> = want.keys().copied().collect();
+        for m in txn.memories(&rids)? {
+            let Some((session, s)) = want.get(&m.rid) else { continue };
+            if m.session.is_some()
+                && m.session == *session
+                && !m.is_rule()
+                && filter.admits(&m)
+                && (kinds.is_empty() || kinds.contains(&m.kind()))
+            {
+                let f = rank::factors(&m, t);
+                seen.insert(m.rid);
+                scored.push((m, s * f));
+            }
+        }
+    }
+    if tuning.temporal_active() && !cues.is_empty() {
+        let (lo, hi) = scored
+            .iter()
+            .fold((i64::MAX, i64::MIN), |a, x| (a.0.min(x.0.valid_from), a.1.max(x.0.valid_from)));
+        for (m, s) in scored.iter_mut() {
+            if tuning.temporal.window > 0.0 && !cues.windows.is_empty() {
+                *s *= temporal::window_boost(&cues, m.valid_from, tuning.temporal.window);
+            }
+            if let Some(o) = cues.order {
+                *s *= tuning::order_factor(o, m.valid_from, lo, hi, tuning.temporal.order);
+            }
+        }
+    }
+    let ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
     let packed = pack::pack(&delivered, &conflicts, ranked, &lex.unmatched, k as usize, max_tokens);
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());

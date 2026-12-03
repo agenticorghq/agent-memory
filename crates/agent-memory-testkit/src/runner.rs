@@ -118,6 +118,9 @@ impl<'a> Runner<'a> {
         if let Some(f) = opts.fusion {
             cfg.fusion = f;
         }
+        if let Some(t) = opts.tuning {
+            cfg.tuning = t;
+        }
         let mut engine = Engine::open(cfg, instance.backend, clock.clone(), Arc::new(SeqIds::new(seed)));
         if let Some(e) = &opts.embedder {
             engine = engine.with_embedder(e.clone());

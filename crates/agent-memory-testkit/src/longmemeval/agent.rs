@@ -17,6 +17,7 @@ use agent_memory_core::proto::v1::{
 };
 use agent_memory_core::read::lexical::LexConfig;
 use agent_memory_core::read::recall::rank::{FusionConfig, E1_FUSION};
+use agent_memory_core::read::recall::tuning::{Diversity, RecallTuning};
 use agent_memory_core::read::recall::Generators;
 use agent_memory_core::storage::Backend;
 use agent_memory_core::{Caller, Engine, EngineConfig};
@@ -43,6 +44,8 @@ pub struct Condition {
     pub generators: Generators,
     pub lexical: Option<LexConfig>,
     pub fusion: Option<FusionConfig>,
+    /// The I1 recall levers (`None`: the engine's, all off by default).
+    pub tuning: Option<RecallTuning>,
 }
 
 const fn gens(lexical: bool, vector: bool, graph: bool) -> Generators {
@@ -64,6 +67,7 @@ pub fn conditions() -> Vec<Condition> {
         generators: g,
         lexical,
         fusion: None,
+        tuning: None,
     };
     vec![
         c("hybrid", Generators::ALL, None),
@@ -80,6 +84,7 @@ pub fn conditions() -> Vec<Condition> {
             generators: Generators::ALL,
             lexical: None,
             fusion: Some(E1_FUSION),
+            tuning: None,
         },
         c("hybrid_repeat", Generators::ALL, None),
     ]
@@ -109,6 +114,57 @@ pub fn grid() -> Vec<FusionConfig> {
         out.push(E1_FUSION);
     }
     out
+}
+
+/// The I1 conditions: `hybrid` and one condition per `--tune` spec.
+pub fn tuned_conditions(specs: &[String]) -> Result<Vec<Condition>, String> {
+    let mut out = vec![Condition {
+        name: "hybrid".into(),
+        generators: Generators::ALL,
+        lexical: None,
+        fusion: None,
+        tuning: None,
+    }];
+    for s in specs {
+        let (name, t) = parse_tuning(s)?;
+        out.push(Condition {
+            name,
+            generators: Generators::ALL,
+            lexical: None,
+            fusion: None,
+            tuning: Some(t),
+        });
+    }
+    Ok(out)
+}
+
+/// `name:key=value,...` with keys `cap=N` / `decay=X` (session diversity), `tw=X` (time-window
+/// boost), `to=X` (ordering weight), `av=X` / `al=X` (advice: vector / lexical scale), `nb=N@X`
+/// (neighbours of the top N hits at X times their score).
+pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
+    let (name, rest) = spec
+        .split_once(':')
+        .ok_or_else(|| format!("--tune {spec}: expected name:key=value,..."))?;
+    let mut t = RecallTuning::default();
+    for kv in rest.split(',').filter(|x| !x.is_empty()) {
+        let (k, v) = kv.split_once('=').ok_or_else(|| format!("--tune {spec}: {kv}"))?;
+        let f = |v: &str| v.parse::<f64>().map_err(|e| format!("--tune {spec}: {kv}: {e}"));
+        match k {
+            "cap" => t.diversity = Diversity::SessionCap { cap: f(v)? as usize },
+            "decay" => t.diversity = Diversity::SessionDecay { decay: f(v)? },
+            "tw" => t.temporal.window = f(v)?,
+            "to" => t.temporal.order = f(v)?,
+            "av" => t.advice.vector_scale = f(v)?,
+            "al" => t.advice.lexical_scale = f(v)?,
+            "nb" => {
+                let (n, d) = v.split_once('@').ok_or_else(|| format!("--tune {spec}: nb=N@X"))?;
+                t.neighbours.top = f(n)? as usize;
+                t.neighbours.decay = f(d)?;
+            }
+            _ => return Err(format!("--tune {spec}: unknown key {k}")),
+        }
+    }
+    Ok((name.to_string(), t))
 }
 
 pub fn fusion_name(f: &FusionConfig) -> String {
@@ -415,6 +471,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         engine.set_recall_generators(c.generators);
         engine.set_lexical_config(c.lexical);
         engine.set_fusion_config(c.fusion);
+        engine.set_recall_tuning(c.tuning);
         let (ranked, rec, ms) = recall(&engine)?;
         out.metrics.push(metrics::metrics_for(&ranked, &ids));
         out.rankings.push(ranked.iter().map(|&i| ids[i].clone()).collect());
@@ -423,6 +480,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     }
     engine.set_recall_generators(Generators::ALL);
     engine.set_lexical_config(None);
+    engine.set_recall_tuning(None);
     for f in s.grid {
         engine.set_fusion_config(Some(*f));
         let (ranked, _, ms) = recall(&engine)?;

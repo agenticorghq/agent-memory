@@ -53,6 +53,9 @@ pub struct Options {
     pub extra_emb: Vec<PathBuf>,
     /// Tag memories (`--no-tags`: the ablation that measures what the tags' tokens do to BM25).
     pub tags: bool,
+    /// I1 recall levers: when non-empty the run is `hybrid` plus one condition per spec
+    /// ([`agent::parse_tuning`]) and no grid.
+    pub tune: Vec<String>,
 }
 
 /// The seed of the calibration split (E2-3), recorded with the run.
@@ -198,7 +201,11 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
         questions.truncate(n);
     }
     let (emb, cache, emb_info) = embedder(o)?;
-    let conditions = agent::conditions();
+    let conditions = if o.tune.is_empty() {
+        agent::conditions()
+    } else {
+        agent::tuned_conditions(&o.tune)?
+    };
     let grid = if o.grid { agent::grid() } else { vec![] };
     let stores = o.out.join("stores");
     let next = AtomicUsize::new(0);
@@ -303,6 +310,19 @@ mod tests {
             let nf = typed.iter().filter(|x| x.1 == t && f.contains(&x.0)).count();
             assert_eq!(nf, n / 2, "every type is halved");
         }
+    }
+
+    #[test]
+    fn tuning_specs_parse() {
+        let (n, t) = agent::parse_tuning("best:tw=1.5,av=2,nb=3@0.5,cap=2").unwrap();
+        assert_eq!(n, "best");
+        assert_eq!((t.temporal.window, t.advice.vector_scale, t.neighbours.top), (1.5, 2.0, 3));
+        assert_eq!(
+            t.diversity,
+            agent_memory_core::read::recall::tuning::Diversity::SessionCap { cap: 2 }
+        );
+        assert!(agent::parse_tuning("x:bogus=1").is_err());
+        assert_eq!(agent::parse_tuning("off:").unwrap().1, Default::default());
     }
 
     #[test]
