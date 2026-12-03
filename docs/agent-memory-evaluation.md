@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -152,18 +152,29 @@ questions (§6.1).
 
 - **Objective**: the macro average of NDCG@10 over query subsets, each subset weighted equally (the
   S3 subsets: lexical, paraphrase, entity, "what did X say", multilingual; the LongMemEval question
-  types), so no subset dominates. Constraints: every S3 gate holds (the paraphrase gain of
+  types), so no subset dominates. For LongMemEval, NDCG@10 is the official turn-level
+  `ndcg_any@10` (the turn is its retrieval unit, as the memory is in S3); session level is
+  reported next to it. Constraints: every S3 gate holds (the paraphrase gain of
   ≥ 10 points of Recall@10 over lexical alone included), and each subset should stay within 2 points
   of NDCG@10 of its better single generator; a subset that cannot is reported, not hidden.
 - **Search**: one setting for every query (no per-query or per-subset weights), from a coarse grid:
   each weight in {0.5, 0.75, 1.0, 1.5, 2.0}, `k` in {20, 60}. No continuous optimisation.
 - **Against overfitting**: fit and confirm on different queries. Fit on half of the 419 scored
-  LongMemEval-S questions (a seeded split) and, once it exists, the full S3 suite's 2,000-memory
-  corpus; confirm on the other LongMemEval half and on the S3 P1a trace, which never drives the
-  choice. A setting replaces the defaults only if it beats them on the confirming half and keeps
-  every S3 gate; a tie keeps the defaults. BEIR NQ is not used (not memory-shaped). The grid, the
+  LongMemEval-S questions (a seeded split **stratified by question type**, so every type is in both
+  halves) and, once it exists, the full S3 suite's 2,000-memory corpus; confirm on the other
+  LongMemEval half and on the S3 P1a trace, which never drives the choice. A setting replaces the
+  defaults only if it beats them on the confirming half and keeps every S3 gate; a tie with the
+  defaults keeps them, and ties among other settings break toward the defaults (the ratio
+  `w_G / w_L` first, then each value). A weight the data cannot measure (`w_G` on LongMemEval, where
+  the graph generator is empty) keeps its ratio to `w_L`. BEIR NQ is not used (not memory-shaped). The grid, the
   split seed, both halves' numbers and the chosen setting are recorded in the evaluation report and
   in REVIEW.
+- **First calibration (E2, round 16)**: the full 250-point grid, seed 20261203, fit 208 and confirm
+  211 questions. Best on the fit half: `w_L = 1.0, w_V = 0.75, k = 20` (`w_G = 0.75` by E1's
+  ratio). Confirming half: macro NDCG@10 0.754 against E1's 0.744 (paired bootstrap 95 % CI of the
+  gain +0.002 to +0.019); every S3 gate holds on both backends (paraphrase gain +0.352). The
+  defaults changed accordingly ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)); E1's
+  weights remain a named constant for comparison.
 - **When**: first in E2, once LongMemEval runs through the engine; again at the P1b exit, when the
   `R` and `I` factors change scores (with S8), and at P2 when `U` lands. Each recalibration is a
   configuration change measured against the previous one, and the S3 no-regression gate (2 points of
@@ -313,11 +324,61 @@ officially). `recall_all@k`:
 - **Data facts**: 211 of the 500 S histories are not in date order in the file, contrary to the
   dataset's description; the adapter sorts by parsed date. The ShareGPT and UltraChat filler
   sessions' own terms must be verified before any number is published.
-- **Retrieval through the engine** is phase E2's first deliverable (implementation plan §4): the same
-  rows from the engine, each difference from this table explained.
-- **QA accuracy is pending** (the owner asked to spend LLM tokens only once the pipeline is stable): it is E2's gated part. The recommendation, not yet decided: run it on the real engine through the
-  official runner with an API key (a pinned reader and the dataset's judge, [longmemeval.md §3.2](../crates/agent-memory-testkit/fixtures/external/longmemeval.md)),
-  not through sub-agents, whose harness differs from the official protocol.
+- **Retrieval through the engine** came next, in phase E2 (§6.2).
+
+### 6.2 LongMemEval-S through the engine (E2)
+
+The same data and protocol as §6.1, run through `Engine::handle` by the bench (one agent per
+question, user turns written with `remember` on an admin connection at `person` trust, sessions
+sorted by date, the pipeline drained, then `recall {k: 50}` at the question's date): 419 scored
+questions, **identical rankings on SQLite and the memory backend**, every metric recomputed by the
+spike's Python port (largest difference 1.1e-16). `recall_all@10`, turn / session level (from
+turns):
+
+| Row | Turn @10 | Session @10 |
+| --- | --- | --- |
+| **Engine hybrid, calibrated defaults** (1 / 0.75 / 0.75, `k` 20) | **0.821** | **0.881** |
+| Engine hybrid, E1 weights (1 / 1 / 0.8, `k` 60) | 0.807 | 0.874 |
+| Engine lexical alone (plain BM25: every store is under the 500-row floor) | 0.764 | 0.811 |
+| Engine vector alone | 0.723 | 0.826 |
+| Spike: hybrid as designed (§6.1) | 0.773 | 0.842 |
+| Official `flat-bm25`, same data | 0.592 | 0.644 |
+
+Causes, traced by ablations:
+
+- **The 500-row floor** accounts for the main gain over the spike's "as designed" row: every store
+  (209-313 memories) is below it, so lexical search is plain BM25 (+15.8 points turn @10 for lexical,
+  +3.1 for the hybrid); the floorless rule reproduces the spike's row.
+- **Tags indexed with the text** (`search_extra`) lengthen every row slightly and shift BM25's length
+  normalisation: +0.8 points turn @5 for lexical, -0.2 points turn @10 for the hybrid.
+- **The graph generator is empty** on this data: P1a creates entities only from `about` and triples,
+  not from chat turns (extraction is P2), so nothing is spotted or spread, and `w_G` cannot be
+  measured here.
+- **The factors `T`, `C`, `S`, `B` are 1.0 everywhere** (every turn is a current, active `person`
+  memory without `valid_to`), and **the binary codes are exact** at these sizes (k' = 1,600 exceeds
+  every store).
+- **Per question type**, the calibrated weights roughly halve the hybrid's loss against lexical alone
+  on single-session-user (-3.1 → -0.9 points of turn NDCG@10) and knowledge-update (-3.5 → -1.8), and
+  the hybrid now beats both generators overall and on multi-session questions. **Open tuning item**:
+  single-session-preference, the paraphrase-like type where vector leads, loses about 3 points
+  against E1's weights on the confirming half (0.505 against 0.535) and stays 9.5 points below vector
+  alone; one global setting cannot fix both, and per-type weights are excluded (AM-ADR-76).
+
+Adapter rules learned on the way (`crates/agent-memory-testkit/fixtures/external/longmemeval.md`):
+tags are opaque hashes (LongMemEval's session ids contain ground-truth tokens such as `answer_`,
+which BM25 would index); questions are asked with the clock at the question's date and no `as_of`,
+which would switch the vector generator off (76 questions are dated before their last session: the
+clock never goes back, so they see the whole history, as the official protocol ranks it); turns under
+8 bytes are refused by `remember`'s minimum (466 references, none of them evidence); ablations use a
+bench-only generator switch, since `recall` offers no generator choice, and the grid uses a
+bench-only `Engine::set_fusion_config`.
+
+**QA**: the pipeline is stable. Batches built from the engine's ranking pass the spike's dry run; the
+hybrid prompts hold at least one evidence turn for 94.8 % of the scored questions and every evidence
+turn for 81.2 %; all conditions together are about 10.2M input tokens, about $2.84 at Haiku list
+prices for one call per question. **Still gated** on the owner's approval of the cost and an API
+key; the recommendation stands: the official runner with an API key, not sub-agents, whose harness
+differs from the official protocol ([longmemeval.md §3.2](../crates/agent-memory-testkit/fixtures/external/longmemeval.md)).
 
 ## 7. Reporting
 

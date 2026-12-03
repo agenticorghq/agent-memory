@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -269,8 +269,8 @@ round 4).
 | --- | --- | --- | --- | --- |
 | 1 | E0 - Foundation | about 2 weeks | Contract, generated code, the core skeleton over the memory backend, the trace runner and the bench | **Done** (`f84fbcd`) |
 | 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | **Done**, merged to `main` (`4fb1d8f`); A1a-8 and the BEIR NQ gate pending their corpora |
-| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **In progress** |
-| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | |
+| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **Done** for retrieval (`4cb97c1`); QA pending the owner's approval |
+| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **Next** |
 | 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | |
 | 6 | P1b | 3 weeks | As before | |
 | 7 | P2, P3a, P3b, P4 | as below | As before | |
@@ -347,7 +347,7 @@ precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0, S3 par
 A1a-3's BEIR NQ gate and A1a-8 (the 100k binary-code gate). Found: frequent-only H16 at 10k missed
 3 ms (re-budgeted to 10 ms, storage §10.3), and the fusion weights need calibrating (E2-3).
 
-### E2 - External evaluation (about 1 week; the QA run when approved)
+### E2 - External evaluation (done for retrieval; the QA run when approved)
 
 Scope: the LongMemEval adapter ([longmemeval.md](../crates/agent-memory-testkit/fixtures/external/longmemeval.md))
 running through the engine in process, in its P1a form (direct writes with the virtual clock,
@@ -364,6 +364,15 @@ the recommendation is an API key and the official runner (a pinned reader, the d
 | E2-3 | The first fusion-weight calibration by [evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights): the grid, the seeded LongMemEval split, both halves' numbers; the defaults change only if the confirming half improves and every S3 gate holds |
 
 Exit: E2-1 and E2-3; E2-2 when approved. None is a release gate until the owner sets one (evaluation §6).
+
+**Result (round 16).** E2-1 and E2-3 met ([evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)):
+LongMemEval-S through the engine, 419 scored questions, identical rankings on SQLite and memory;
+the calibrated hybrid reaches turn / session `recall_all@10` 0.821 / 0.881 (E1's weights 0.807 /
+0.874, the spike's "as designed" 0.773 / 0.842). The calibration changed the fusion defaults to
+`w_L 1.0, w_V 0.75, w_G 0.75, k 20` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)).
+Open tuning item: single-session-preference questions, where vector leads. E2-2 (QA) is ready, the
+batches pass the dry run (about 10.2M input tokens, about $2.84), and waits for the owner's
+approval and an API key. P0 is next.
 
 ### P0 - Transport, server and CLI (about 1 week, after E2)
 
