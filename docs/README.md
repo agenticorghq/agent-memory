@@ -24,6 +24,7 @@ Status: design, revised on 2026-12-02; **the build has started** in the eval-fir
 | [Ingestion](agent-memory-ingestion.md) | Live write path (ack, stages, timings, back-pressure, failures, idempotency), capture, job queue, stage processors, extraction, reflection, document projections, validator, entity resolution, maintenance and sleep cycles, forgetting a person (pseudonymisation) |
 | [Evaluation](agent-memory-evaluation.md) | Gate policy, harness, metrics, suites S1-S11 with subsets by phase, performance and fleet benchmarks, external datasets and the first LongMemEval-S retrieval baseline. The P1a traces themselves are in [`crates/agent-memory-testkit/fixtures/`](../crates/agent-memory-testkit/fixtures/README.md) |
 | [Implementation plan](agent-memory-implementation-plan.md) | Crate and module layout, ports, engineering rules, spikes, phases in eval-first order E0, E1, E2, then P0, P1a, P1b, P2, P3a, P3b, P4 (MVP = E0 + E1 + E2 + P0 + P1a + P1b), Agentic Org increment, risks |
+| [I2 extraction plan](plans/i2-extraction.md) | Improvement cycle I2: extraction from conversations (targets, design, steps, risks) |
 | [I1 answer-quality plan](plans/i1-answer-quality.md) | Improvement cycle I1: closing the LongMemEval QA gap (targets, method, steps, risks) |
 | [v2 UI vision](agent-memory-ui-v2.md) | The visual memory UI for v2 and what the v1 server exposes for it |
 
