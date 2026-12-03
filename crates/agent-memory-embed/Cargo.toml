@@ -1,0 +1,23 @@
+[package]
+name = "agent-memory-embed"
+description = "The embedder (server and CLI §9): our ModernBERT port on candle f32, the pread loader, the HF tokenizer, the model manifest and its verification"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Plan §3's dependency exception lives here alone: tokenizers (with fancy-regex, regex,
+# regex-automata, regex-syntax, aho-corasick) and candle-core (zip, rand, rand_distr, float8).
+# serde_json is already in this closure through tokenizers; it parses the safetensors header and
+# config.json.
+[dependencies]
+agent-memory-core.workspace = true
+blake3.workspace = true
+candle-core.workspace = true
+candle-nn.workspace = true
+rayon.workspace = true
+serde_json.workspace = true
+tokenizers.workspace = true

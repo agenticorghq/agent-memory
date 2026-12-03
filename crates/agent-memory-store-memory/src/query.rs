@@ -1,0 +1,88 @@
+//! `query` and `count` over the memories of one store: the filter applied exactly, then the
+//! structured filters, order and grouping of interfaces §8.11.
+
+use agent_memory_core::model::query::{compare, group_counts, text_matches};
+use agent_memory_core::storage::*;
+use agent_memory_core::text::name_key;
+
+use crate::state::State;
+
+/// Whether node `rid` has the name key `key` (its name or an alias).
+fn node_has_key(st: &State, rid: NodeRid, key: &str) -> bool {
+    st.nodes
+        .get(&rid)
+        .is_some_and(|n| n.name_key == key || n.aliases.iter().any(|a| name_key(a) == key))
+}
+
+fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
+    if !q.filter.admits(m) || q.exclude == Some(m.rid) {
+        return false;
+    }
+    if !q.kinds.is_empty() && !q.kinds.contains(&m.kind()) {
+        return false;
+    }
+    let graph = q.subject.is_some() || q.predicate.is_some() || q.object.is_some() || q.about.is_some();
+    if graph {
+        // Graph filters see a memory from its link stage, through its claim edge and mention edges
+        // (interfaces §8.11).
+        if m.stage < q.graph_min_stage {
+            return false;
+        }
+        let claim = match (m.subject_rid, m.object_rid, &m.triple) {
+            (Some(s), Some(o), Some(t)) => Some((s, t.predicate.as_str(), o)),
+            _ => None,
+        };
+        if q.subject.as_ref().is_some_and(|k| claim.is_none_or(|c| !node_has_key(st, c.0, k))) {
+            return false;
+        }
+        if q.predicate.as_ref().is_some_and(|p| claim.is_none_or(|c| c.1 != p)) {
+            return false;
+        }
+        if q.object.as_ref().is_some_and(|k| claim.is_none_or(|c| !node_has_key(st, c.2, k))) {
+            return false;
+        }
+        if let Some(k) = &q.about {
+            let mentioned = st.mentions.get(&m.rid).into_iter().flatten().any(|x| node_has_key(st, x.node, k));
+            if !mentioned {
+                return false;
+            }
+        }
+    }
+    if !q.tags.iter().all(|t| m.tags.contains(t)) {
+        return false;
+    }
+    if let Some(text) = &q.text {
+        let detail = st.details.get(&m.rid).map(String::as_str).unwrap_or("");
+        if !text_matches(text, &[&m.text, &m.search_extra, detail]) {
+            return false;
+        }
+    }
+    if q.valid_from_in.is_some_and(|(from, to)| m.valid_from < from || m.valid_from >= to) {
+        return false;
+    }
+    if !q.around.is_empty() && !q.around.iter().any(|w| w.contains(m.valid_from)) {
+        return false;
+    }
+    q.stale.is_none_or(|s| m.stale == s)
+}
+
+fn sorted<'a>(st: &'a State, q: &MemoryQuery) -> Vec<&'a Memory> {
+    let mut v: Vec<&Memory> = st.memories.values().filter(|m| matches(st, m, q)).collect();
+    v.sort_by(|a, b| compare(a, b, q.order));
+    v
+}
+
+pub fn query(st: &State, q: &MemoryQuery) -> Page<Memory> {
+    let all = sorted(st, q);
+    let total = all.len() as u64;
+    let start = (q.offset as usize).min(all.len());
+    let end = start.saturating_add(q.limit as usize).min(all.len());
+    let items = all[start..end].iter().map(|m| (*m).clone()).collect();
+    let next_offset = (end < all.len()).then_some(end as u32);
+    Page { items, total, next_offset }
+}
+
+/// Groups ordered by count descending then key; `day` and `month` by key (interfaces §8.11).
+pub fn count(st: &State, q: &MemoryQuery, by: GroupBy) -> Vec<(String, u64)> {
+    group_counts(st.memories.values().filter(|m| matches(st, m, q)), by)
+}

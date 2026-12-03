@@ -1,0 +1,144 @@
+//! `query` and `count` (interfaces §8.11) in SQL: the read filter with literal status sets, kinds,
+//! graph filters through the claim columns and mention edges (from the link stage on), windows,
+//! order and paging. Tags and the exact-term text match run in the core's functions on the rows
+//! SQL selects, so both backends answer alike.
+
+use agent_memory_core::model::query::{group_counts, text_matches};
+use agent_memory_core::storage::*;
+use rusqlite::types::Value;
+use rusqlite::{params_from_iter, Connection};
+
+use crate::read::{filter_sql, Reads};
+use crate::rows::err;
+
+const NODE_KEY: &str = "(SELECT rid FROM nodes WHERE name_key = ? UNION SELECT node_rid FROM node_aliases WHERE alias_key = ?)";
+
+fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
+    let mut sql = String::from("1");
+    let mut args = Vec::new();
+    filter_sql(&q.filter, &mut sql, &mut args);
+    if let Some(x) = q.exclude {
+        sql.push_str(" AND m.rid <> ?");
+        args.push(Value::Integer(x.0 as i64));
+    }
+    if !q.kinds.is_empty() {
+        let parts: Vec<String> = q
+            .kinds
+            .iter()
+            .map(|k| match k {
+                agent_memory_core::model::enums::Kind::Rule => "m.authority = 4".to_string(),
+                k => format!("(m.authority <> 4 AND m.kind = {})", k.authority_and_stored().1 as i64),
+            })
+            .collect();
+        sql.push_str(&format!(" AND ({})", parts.join(" OR ")));
+    }
+    if q.subject.is_some() || q.predicate.is_some() || q.object.is_some() || q.about.is_some() {
+        sql.push_str(" AND m.stage >= ?");
+        args.push(Value::Integer(q.graph_min_stage.as_int()));
+        if let Some(k) = &q.subject {
+            sql.push_str(&format!(" AND m.subject_rid IN {NODE_KEY}"));
+            args.extend([Value::Text(k.clone()), Value::Text(k.clone())]);
+        }
+        if let Some(p) = &q.predicate {
+            sql.push_str(" AND m.predicate = ?");
+            args.push(Value::Text(p.clone()));
+        }
+        if let Some(k) = &q.object {
+            sql.push_str(&format!(" AND m.object_rid IN {NODE_KEY}"));
+            args.extend([Value::Text(k.clone()), Value::Text(k.clone())]);
+        }
+        if let Some(k) = &q.about {
+            sql.push_str(&format!(
+                " AND m.rid IN (SELECT memory_rid FROM mentions WHERE node_rid IN {NODE_KEY})"
+            ));
+            args.extend([Value::Text(k.clone()), Value::Text(k.clone())]);
+        }
+    }
+    if let Some((from, to)) = q.valid_from_in {
+        sql.push_str(" AND m.valid_from >= ? AND m.valid_from < ?");
+        args.extend([Value::Integer(from), Value::Integer(to)]);
+    }
+    if !q.around.is_empty() {
+        let parts: Vec<String> = q
+            .around
+            .iter()
+            .map(|w| {
+                args.extend([Value::Integer(w.lo), Value::Integer(w.hi)]);
+                format!(
+                    "(m.valid_from {} ? AND m.valid_from {} ?)",
+                    if w.lo_inclusive { ">=" } else { ">" },
+                    if w.hi_inclusive { "<=" } else { "<" }
+                )
+            })
+            .collect();
+        sql.push_str(&format!(" AND ({})", parts.join(" OR ")));
+    }
+    if let Some(s) = q.stale {
+        sql.push_str(" AND m.stale = ?");
+        args.push(Value::Integer(i64::from(s)));
+    }
+    (sql, args)
+}
+
+fn order_sql(o: Order) -> &'static str {
+    match o {
+        Order::Newest => " ORDER BY m.valid_from DESC, m.recorded_at DESC, m.ref DESC",
+        Order::Oldest => " ORDER BY m.valid_from ASC, m.recorded_at ASC, m.ref ASC",
+        Order::Salience => " ORDER BY m.salience DESC, m.recorded_at DESC, m.ref DESC",
+    }
+}
+
+/// Whether the query has filters SQL leaves to the core (tags, the exact-term text match).
+fn core_filters(q: &MemoryQuery) -> bool {
+    !q.tags.is_empty() || q.text.is_some()
+}
+
+/// Every matching row, ordered, the core's filters applied.
+fn all(c: &Connection, q: &MemoryQuery) -> Result<Vec<Memory>, StoreError> {
+    let (w, args) = where_sql(q);
+    let reads = Reads(c);
+    let mut rows = reads.memories_where("query", &format!("{w}{}", order_sql(q.order)), args)?;
+    rows.retain(|m| q.tags.iter().all(|t| m.tags.contains(t)));
+    if let Some(text) = &q.text {
+        let details = reads.details(&rows.iter().filter(|m| m.has_detail).map(|m| m.rid).collect::<Vec<_>>())?;
+        rows.retain(|m| {
+            let d = details.iter().find(|x| x.0 == m.rid).map(|x| x.1.as_str()).unwrap_or("");
+            text_matches(text, &[&m.text, &m.search_extra, d])
+        });
+    }
+    Ok(rows)
+}
+
+pub fn query(c: &Connection, q: &MemoryQuery) -> Result<Page<Memory>, StoreError> {
+    if core_filters(q) {
+        let rows = all(c, q)?;
+        let total = rows.len() as u64;
+        let start = (q.offset as usize).min(rows.len());
+        let end = start.saturating_add(q.limit as usize).min(rows.len());
+        let next_offset = (end < rows.len()).then_some(end as u32);
+        return Ok(Page {
+            items: rows[start..end].to_vec(),
+            total,
+            next_offset,
+        });
+    }
+    let (w, args) = where_sql(q);
+    let total: i64 = c
+        .prepare_cached(&format!("SELECT count(*) FROM memories m WHERE {w}"))
+        .and_then(|mut st| st.query_row(params_from_iter(args.iter()), |r| r.get(0)))
+        .map_err(|e| err("query count", e))?;
+    let mut page_args = args;
+    page_args.extend([Value::Integer(i64::from(q.limit)), Value::Integer(i64::from(q.offset))]);
+    let items = Reads(c).memories_where("query", &format!("{w}{} LIMIT ? OFFSET ?", order_sql(q.order)), page_args)?;
+    let end = u64::from(q.offset) + items.len() as u64;
+    Ok(Page {
+        items,
+        total: total as u64,
+        next_offset: (end < total as u64).then_some(end as u32),
+    })
+}
+
+pub fn count(c: &Connection, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError> {
+    let rows = all(c, q)?;
+    Ok(group_counts(rows.iter(), by))
+}

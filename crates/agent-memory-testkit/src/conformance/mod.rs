@@ -1,0 +1,180 @@
+//! The conformance suite (storage §15): one suite, every backend. Each case takes a fresh backend
+//! of the given kind and checks the storage port's contract: isolation, snapshots and rollback,
+//! the read filter and time selections, graph edges and links, entity lookups, mention spans,
+//! link hints, vectors and codes, lexical search and an entity's mentions, the job queue, deletion under the foreign-key actions, writer
+//! lanes under concurrency, and reopening a durable backend. The SQLite plan tests live with the
+//! SQLite crate.
+
+use std::sync::Arc;
+
+use agent_memory_core::model::enums::*;
+use agent_memory_core::model::memory::Origin;
+use agent_memory_core::ports::{IdSource, SeqIds};
+use agent_memory_core::storage::*;
+
+use crate::backends::{BackendKind, Instance};
+
+/// A conformance case.
+pub type Case = fn(BackendKind) -> Result<(), String>;
+
+/// Every case, by name.
+pub const CASES: &[(&str, Case)] = &[
+    ("isolation_and_registry", isolation_and_registry),
+    ("snapshots_and_rollback", snapshots_and_rollback),
+    ("savepoints_restore_rows_and_indexes", savepoints_restore_rows_and_indexes),
+    ("filters_windows_and_groups", filters_windows_and_groups),
+    ("time_supersede_and_retract", time_supersede_and_retract),
+    ("staged_visible_to_own_trajectory", staged_visible_to_own_trajectory),
+    ("graph_edges_and_links", graph_edges_and_links),
+    ("entities_exact_alias_identity_ambiguity", entities_exact_alias_identity_ambiguity),
+    ("link_hints_and_spans", link_hints_and_spans),
+    ("vectors_and_codes", vectors_and_codes),
+    ("queue_leases_and_coalescing", queue_leases_and_coalescing),
+    ("deletion_cascades", deletion_cascades),
+    ("idempotency_and_events", idempotency_and_events),
+    ("lanes_concurrent_writers", lanes_concurrent_writers),
+    ("reopen_sees_every_write", reopen_sees_every_write),
+    ("lexical_stats_docs_and_shapes", lexical_stats_docs_and_shapes),
+    ("lexical_oversampling_retries", lexical_oversampling_retries),
+    ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
+    ("recent_and_salient", recent_and_salient),
+];
+
+/// Runs every case on `kind`; returns the failures.
+pub fn run(kind: BackendKind) -> Vec<(&'static str, String)> {
+    CASES
+        .iter()
+        .filter_map(|(name, case)| case(kind).err().map(|e| (*name, e)))
+        .collect()
+}
+
+macro_rules! ensure {
+    ($c:expr, $($msg:tt)+) => {
+        if !$c {
+            return Err(format!("{}:{}: {}", file!(), line!(), format!($($msg)+)));
+        }
+    };
+}
+
+mod graph_cases;
+mod lexical_cases;
+mod store_cases;
+
+use graph_cases::*;
+use lexical_cases::*;
+use store_cases::*;
+
+fn s<T, E: std::fmt::Display>(r: Result<T, E>) -> Result<T, String> {
+    r.map_err(|e| e.to_string())
+}
+
+const DAY: i64 = 86_400_000;
+
+struct Fixture {
+    inst: Instance,
+    store: Arc<dyn Store>,
+    ids: SeqIds,
+}
+
+fn fixture(kind: BackendKind, agent: &str) -> Result<Fixture, String> {
+    let inst = kind.make()?;
+    let id = s(inst.backend.create(&NewStore {
+        store_id: format!("st-{agent}"),
+        agent: agent.into(),
+        display_name: agent.into(),
+        settings: vec![],
+        created_at: 0,
+    }))?;
+    let store = s(inst.backend.open(&id))?;
+    Ok(Fixture {
+        inst,
+        store,
+        ids: SeqIds::new(agent.len() as u64 + 11),
+    })
+}
+
+/// A plain memory to insert.
+pub fn mem(ids: &SeqIds, text: &str, kind: Kind, valid_from: i64) -> NewMemory {
+    let id = ids.uuid_v7(valid_from);
+    let (authority, stored_kind) = kind.authority_and_stored();
+    NewMemory {
+        memory: Memory {
+            rid: MemRid(0),
+            id,
+            r#ref: format!("m-{}", id.tail10()),
+            authority,
+            stored_kind,
+            origin: Origin::Remember,
+            trust: Trust::Agent,
+            status: Status::Active,
+            retired_reason: None,
+            stage: Stage::Received,
+            tier: Tier::Hot,
+            sensitivity: Sensitivity::Normal,
+            polarity: None,
+            rule_scope: None,
+            rule_key: None,
+            text: text.into(),
+            text_hash: agent_memory_core::text::text_hash(text),
+            search_extra: String::new(),
+            triple: None,
+            subject_rid: None,
+            object_rid: None,
+            confidence: 1.0,
+            stack: None,
+            epoch: 1,
+            session: None,
+            trajectory: None,
+            supersedes: None,
+            valid_from,
+            valid_to: None,
+            recorded_at: valid_from,
+            retired_at: None,
+            appraisal: Appraisal::default(),
+            tags: vec![],
+            created_by: "dev".into(),
+            has_detail: false,
+            stale: false,
+            row_version: 0,
+        },
+        link_hints: LinkHints::default(),
+    }
+}
+
+fn node(ids: &SeqIds, name: &str, kind: &str) -> NewNode {
+    let id = ids.uuid_v7(0);
+    Node {
+        rid: NodeRid(0),
+        id,
+        r#ref: format!("n-{}", id.tail10()),
+        name: name.into(),
+        name_key: agent_memory_core::text::name_key(name),
+        disambig: String::new(),
+        kind: kind.into(),
+        is_self: false,
+        aliases: vec![],
+        identities: vec![],
+        summary: None,
+        trust: Trust::Agent,
+        created_at: 0,
+        updated_at: 0,
+    }
+}
+
+fn current(now: i64) -> MemoryQuery {
+    MemoryQuery::new(MemoryFilter::current(now))
+}
+
+fn ops(at: i64, key: Option<&str>) -> OpsEntry {
+    OpsEntry {
+        at,
+        op: "remember".into(),
+        caller: "dev_1".into(),
+        session: None,
+        affected: vec!["x".into()],
+        idempotency_key: key.map(str::to_string),
+        input_hash: key.map(|_| "h1".to_string()),
+        result: "ok".into(),
+        response: key.map(|_| vec![1, 2, 3, 0, 255]),
+    }
+}

@@ -1,0 +1,197 @@
+//! The embedded backend (storage §7): one SQLite file per agent under `<root>/agents/<slug>--<hash12>/`
+//! plus `<root>/registry.db`; schema version 1 of §7.4 and §7.5 applied by the migrations runner
+//! (§13); WAL, foreign keys and the pragmas of §7.1; FTS5 (`porter unicode61 remove_diacritics 2`)
+//! for gists, details and messages and the `trigram` tokenizer for names. No SQLite extension is
+//! loaded: vector search runs in the core over `memory_codes` and `memory_vectors`.
+//!
+//! Durability (§7.1, §7.3 design A): a foreground batch commits with `synchronous = FULL` (or
+//! `NORMAL` by configuration) through the commit pool, off the lane thread; background batches
+//! commit with `NORMAL`. The store manager of the core owns handle caching; the fleet extras
+//! (global reader budget, idle close, `store.lock`, mmap and fadvise) arrive with P1a.
+#![forbid(unsafe_code)]
+
+mod json;
+mod lexical;
+mod migrate;
+mod query;
+mod read;
+mod registry;
+mod rows;
+mod store;
+mod write;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use agent_memory_core::storage::*;
+
+pub use migrate::{latest as latest_version, Step, REGISTRY as REGISTRY_STEPS, STORE as STORE_STEPS};
+pub use registry::SqliteRegistry;
+pub use store::{SqliteStore, APPLICATION_ID};
+
+/// The commit mode of acknowledged batches (storage §7.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Durability {
+    /// `synchronous = FULL`: an acknowledgement is durable (the default).
+    Full,
+    /// `synchronous = NORMAL`: by configuration only (tests, benches on throwaway data).
+    Normal,
+}
+
+/// Settings of the embedded backend.
+#[derive(Debug, Clone)]
+pub struct SqliteConfig {
+    /// The data root (§2.2).
+    pub root: PathBuf,
+    pub durability: Durability,
+    /// Reader connections per open store (§7.2: up to 2).
+    pub readers_per_store: usize,
+    /// Page cache per connection (§7.2: writers 256 KiB, readers 1.5 MiB).
+    pub writer_cache_kib: i64,
+    pub reader_cache_kib: i64,
+}
+
+impl SqliteConfig {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: root.into(),
+            durability: Durability::Full,
+            readers_per_store: 2,
+            writer_cache_kib: 256,
+            reader_cache_kib: 1536,
+        }
+    }
+}
+
+/// `<slug>--<hash12>`: the display name folded to `[a-z0-9-]` (at most 32), and the first 12 hex
+/// digits of blake3 of the agent id (§2.2).
+pub fn store_dir_name(agent: &str, display_name: &str) -> String {
+    let mut slug = String::new();
+    for c in display_name.chars().flat_map(char::to_lowercase) {
+        let c = if c.is_ascii_alphanumeric() { c } else { '-' };
+        if !(c == '-' && (slug.is_empty() || slug.ends_with('-'))) {
+            slug.push(c);
+        }
+        if slug.len() >= 32 {
+            break;
+        }
+    }
+    let slug = slug.trim_end_matches('-');
+    let slug = if slug.is_empty() { "agent" } else { slug };
+    let hash = blake3::hash(agent.as_bytes()).to_hex();
+    format!("{slug}--{}", &hash[..12])
+}
+
+/// The embedded backend over one data root.
+pub struct SqliteBackend {
+    cfg: Arc<SqliteConfig>,
+    registry: SqliteRegistry,
+    /// Serializes create, archive and purge (directory moves).
+    admin: Mutex<()>,
+}
+
+fn io(op: &str, e: std::io::Error) -> StoreError {
+    StoreError::new(StoreErrorKind::Io, format!("{op}: {}", e.kind()))
+}
+
+impl SqliteBackend {
+    /// Opens (creating) the data root and its registry.
+    pub fn open(cfg: SqliteConfig) -> Result<Self, StoreError> {
+        for d in [cfg.root.clone(), cfg.root.join("agents"), cfg.root.join("trash")] {
+            std::fs::create_dir_all(&d).map_err(|e| io("data root", e))?;
+        }
+        let registry = SqliteRegistry::open(&cfg.root.join("registry.db"))?;
+        Ok(Self {
+            cfg: Arc::new(cfg),
+            registry,
+            admin: Mutex::new(()),
+        })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.cfg.root
+    }
+
+    fn store_path(&self, location: &str) -> PathBuf {
+        self.cfg.root.join("agents").join(location).join("memory.db")
+    }
+}
+
+impl Backend for SqliteBackend {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            name: "sqlite".into(),
+            durable: true,
+            stemming: true,
+            fuzzy: true,
+            vector: true,
+        }
+    }
+
+    fn registry(&self) -> &dyn Registry {
+        &self.registry
+    }
+
+    fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError> {
+        let (rec, location) = self
+            .registry
+            .by_store_id(id)?
+            .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
+        let store = SqliteStore::open(self.cfg.clone(), self.store_path(&location), rec.id, rec.agent, rec.created_at)?;
+        Ok(Arc::new(store))
+    }
+
+    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError> {
+        let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
+        if self.registry.store_by_agent(&spec.agent)?.is_some() {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the agent exists"));
+        }
+        // The store id is the core's UUIDv7 (round 14): backends mint no ids.
+        let id = spec.store_id.clone();
+        if id.is_empty() || self.registry.by_store_id(&id)?.is_some() {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the store id is empty or taken"));
+        }
+        let location = store_dir_name(&spec.agent, &spec.display_name);
+        let dir = self.cfg.root.join("agents").join(&location);
+        if dir.exists() {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the store directory exists"));
+        }
+        std::fs::create_dir_all(&dir).map_err(|e| io("store directory", e))?;
+        // Create and migrate the file, then register it: a crash between leaves an unregistered
+        // directory, never a registered store without a schema.
+        let made = store::open_writer(&dir.join("memory.db"), &self.cfg, &spec.agent, &id, spec.created_at);
+        if let Err(e) = made {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(e);
+        }
+        drop(made);
+        self.registry.insert(&id, spec, &location, migrate::latest(migrate::STORE))?;
+        Ok(id)
+    }
+
+    fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError> {
+        let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
+        let (rec, location) = self
+            .registry
+            .by_store_id(id)?
+            .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
+        let dir = self.cfg.root.join("agents").join(&location);
+        match mode {
+            // SPEC (gap): archiving moves the directory to `trash/` (§2.2, kept 30 days) in P1a;
+            // E1a flips the registry state only, and the store manager refuses archived agents.
+            ArchiveMode::Archive => {
+                self.registry.apply(RegistryChange::SetState {
+                    agent: rec.agent,
+                    state: AgentState::Archived,
+                })?;
+            }
+            ArchiveMode::Purge => {
+                if dir.exists() {
+                    std::fs::remove_dir_all(&dir).map_err(|e| io("purge", e))?;
+                }
+                self.registry.remove(id)?;
+            }
+        }
+        Ok(())
+    }
+}

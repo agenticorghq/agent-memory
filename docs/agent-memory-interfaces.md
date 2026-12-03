@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 12, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -68,8 +68,8 @@ proto/agentmemory/v1/
   `XResponse { ResponseMeta meta = 1; Error error = 2; XOutput data = 3; }`. Business errors travel
   in `error` on every transport. The two streaming operations (`Subscribe`, `AgentExport`) take
   `XRequest` and stream `MemoryEvent` or `ExportChunk`.
-- Every method carries an `OpSpec` option (phase, role, CLI words, primary field, fan-out and
-  streaming markers); generators read it.
+- Every method carries an `OpSpec` option (phase, role, CLI words, primary field, fan-out,
+  streaming and store-scoped markers); generators read it.
 
 ### 2.3 Code generation
 
@@ -103,14 +103,14 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 
 | Field | Meaning |
 | --- | --- |
-| `idempotency_key` | ≤ 128 bytes. The caller is the pair (credential, agent store): the device, admin key or issued token, not the short-lived access token, so a renewal keeps the caller. A repeat by the same caller within 24 h with the same input returns the stored response; the same key with a different input answers `conflict`; refused calls are not stored and may be retried with the key ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency)). On HTTP it may also come from the `Idempotency-Key` header |
+| `idempotency_key` | ≤ 128 bytes. The caller is the pair (credential, agent store): the device, admin key or issued token, not the short-lived access token, so a renewal keeps the caller. A repeat by the same caller within 24 h with the same input returns the stored response; the same key with a different input answers `conflict`; refused calls are not stored and may be retried with the key ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency)). On HTTP it may also come from the `Idempotency-Key` header. Operations that act on no agent store are not replayed: `agent create` with an existing `agent_id` answers `conflict` (§8.16) |
 | `dry_run` | Validate and authorize, return what would change, write nothing |
 | `render` | `none` (typed data only), `text` (compact text in `data.text` and the frame's `rendered`), `json` (AMP-JSON in `rendered`). Absent: `none` for hosts and on the HTTP/JSON API, `text` for the light CLI. HTTP clients render typed data themselves and may ask for `text` (in `data.text`); `json` adds nothing over HTTP and is treated as `none` ([server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)) |
-| `agent` | The agent store this call is about: fixed by an agent credential (the server answers `not_found` when it names another agent, or an archived or unknown one); any agent for an admin. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)), and raises `forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an injected token |
+| `agent` | The agent store this call is about: fixed by an agent credential (the server answers `not_found` when it names another agent, or an archived or unknown one); any agent for an admin. An agent credential may leave it empty: empty means the credential's own agent. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)), and raises `forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an injected token |
 | `session` | `{id, parent?, label?, model?}`: instance or sub-agent, for working memory and provenance; `model` is honoured for calibration only on an admin connection |
 | `trajectory` | The current task or attempt |
 | `workspace` | Git root or host-declared repository; becomes a weak retrieval seed and the session's workspace |
-| `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; absent: `admin` |
+| `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; combined with `content_trust` it answers `forbidden` (`field: meta.content_trust`), since the agent itself could not raise its content's trust; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
 | `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed |
@@ -169,10 +169,14 @@ AMP-JSON is the proto3 JSON mapping with a fixed profile, generated and tested b
 
 1. Field names are the proto field names (`snake_case`), not lowerCamelCase.
 2. Enum values print lower-case without the enum prefix (`TRUST_AGENT` → `agent`); `*_UNSPECIFIED`
-   is never printed and refused on input.
+   is never printed and refused on input. On input an enum value is accepted only as that word, not
+   as a number or the full proto name.
 3. Every declared field is printed, in declaration order; unset `optional` fields print `null`,
-   empty repeated fields `[]`.
-4. 64-bit integers print as JSON numbers (all values are below 2^53).
+   empty repeated fields `[]`, empty maps `{}`; a non-optional enum field at its zero value prints
+   `null` (its `*_UNSPECIFIED` word is never printed), as does an unset message field; every member
+   of a `oneof` is printed, `null` for each member that is not the one set.
+4. 64-bit integers print as JSON numbers (all values are below 2^53). On input integers are accepted
+   only as JSON numbers, never as quoted strings (unlike the stock proto3 JSON mapping).
 5. Timestamps print as RFC 3339 UTC with milliseconds; inputs accept RFC 3339 or Unix milliseconds.
 6. Unknown fields on input are refused (`invalid_input` naming the field): strict input catches
    hallucinated flags.
@@ -190,7 +194,13 @@ AMP-JSON is the proto3 JSON mapping with a fixed profile, generated and tested b
   admin; a `none` operation (`hello`, `schema`, `enroll start`, `enroll poll`) before
   authentication. There is no other access concept.
 - **Every agent-scoped call is bound to exactly one agent store**, named by `meta.agent` and checked
-  against the credential. An agent never reads or writes another agent's store.
+  against the credential. An agent never reads or writes another agent's store. Every `agent`
+  operation is agent-scoped by its role; an `admin` operation is agent-scoped when its `OpSpec`
+  carries `store_scoped: true` (round 13): `rule add`, `rule retract` (by ref), `rule confirm`,
+  `entity link`, `entity merge`, `epoch bump`, `identity edit`, `identity revert`, `source read`,
+  `review` and `ingest manifests`. Such a call without `meta.agent` answers `invalid_input` (`field:
+  meta.agent`), unless the operation is also `fan_out` and its input names its agents. The other
+  `admin` operations act on the server (agents, credentials, models, maintenance, search).
 - **Fan-out** happens only for an admin: `rule apply`, `rule retract --key`, `forget --person`
   across agents, `source changed`, `admin search`, `identity changes` and `subscribe` across agents.
   They are marked `fan_out` in the IDL, write to each agent through that agent's own lane, and never
@@ -364,7 +374,7 @@ AMP-JSON with envelope fields other than `input` omitted; `→` request, `←` r
 | `triple?` | `{subject, predicate, object}` | Claim edge; predicate from the registry or custom |
 | `entity_kinds?` | {name: kind} | Kind hints for names in `about` and `triple` (a kind of [storage §3.2](agent-memory-storage.md#32-node-kinds) or `x-<name>`); used when the link stage creates the node, or upgrades a `concept` node. A name not in `about` or `triple`, or an unknown kind, answers `invalid_input` |
 | `outcome?`, `felt?`, `intensity?` | `Outcome`, `Emotion`, 0..1 | Self-report appraisal (calibrated, low weight) |
-| `replaces?` | ref | Supersede that memory at intake (its `valid_to` = this memory's `valid_from`) |
+| `replaces?` | ref | Supersede that memory at intake (its `valid_to` = this memory's `valid_from`; the same instant is allowed). Refused: below the memory's trust `forbidden`; a rule `invalid_input`; a retired memory `conflict`; a replacement starting before it `invalid_input` ([ingestion §14](agent-memory-ingestion.md#14-direct-write-semantics)) |
 | `source?` | `{uri, anchor?, hash?, version?}` | Document projection anchor (§8.13; P2) |
 | `valid_from?`, `valid_to?` | time | Absent `valid_from`: now. `valid_to` makes it time-bounded. A memory whose `valid_from` is in the future is not current until then ([architecture §2.1](agent-memory-architecture.md#21-status-stage-tier-and-time)) |
 | `personal?` | bool | Sensitivity `personal` |
@@ -438,7 +448,7 @@ How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-exam
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `entity` | str | Name, alias, `n-` ref, or identity `<namespace>:<id>` (`acme:member/0193…`, a namespace chosen by the host). `.` means the session's workspace (repo); `self` the agent itself |
+| `entity` | str | Name, alias, `n-` ref, or identity `<namespace>:<id>` (`acme:member/0193…`, a namespace chosen by the host: 1-32 characters of `[a-z0-9_-]`, then `:` and a non-empty id without whitespace; anything else is a name). `.` means the session's workspace (repo); `self` the agent itself |
 | `sections?` | [`profile`, `rules`, `facts`, `relations`, `relationship`, `episodes`, `sources`, `timeline`, `appraisal`] | Default: all but `timeline` |
 | `as_of?` | time | Time travel: facts, relations, rules and timeline as valid then |
 | `max_tokens?` | int, default 800, max 8,000 | Rules are never dropped |
@@ -593,6 +603,7 @@ admin can fan out.
 | `person` | The agent (its own store), an admin (any store; fan-out by identity) | **Pseudonymise** the person: replace them with a stable placeholder ("Person A (forgotten)", unique per agent), remove names, aliases, identity links and identifying attributes, redact name and alias mentions in memory and episode text through mention spans, then re-embed and re-index the affected rows. Every memory, lesson and relationship that resulted from the interactions is kept ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)) |
 | `agent_wide` | Admin | Purge the whole agent store's content (the agent remains); deleting the agent is `agent delete` |
 
+- `refs` holds at most 100 refs (as `get`), otherwise `invalid_input`.
 - `person` takes an `n-` ref, a name or an identity `<namespace>:<id>`. An admin fans out with
   `agents: [...]` or `all_agents`, which requires an identity (a name alone may be a different person
   in each store); a store where the name is ambiguous answers `ambiguous` with candidates and is left
@@ -660,7 +671,7 @@ that store.
 
 | Op | Input | Semantics |
 | --- | --- | --- |
-| `rule add` | `rule`: `text` (≤ 500 bytes), `polarity` (`forbid` \| `require`), `target`, `applies_to?`, `scope?` (`always` \| `on_match`, absent: `on_match`), `key?`, `source?` | One rule for the call's agent. Admin only. Its target and `applies_to` nodes are resolved or created in the same transaction, so the rule is delivered and checked at once, before any link stage. Refused with `too_large` beyond the always-rules budget (the estimated tokens of the rendered RULES block of the active always-rules, [recall §8](agent-memory-recall.md#8-rules-delivery)) |
+| `rule add` | `rule`: `text` (≤ 500 bytes), `polarity` (`forbid` \| `require`), `target`, `applies_to?`, `scope?` (`always` \| `on_match`, absent: `on_match`), `key?`, `source?` | One rule for the call's agent. Admin only. Its target and `applies_to` nodes are resolved or created in the same transaction (and stored as the rule's mention edges: target `object`, `applies_to` `subject`; storage §3.1), so the rule is delivered and checked at once, before any link stage. Refused with `too_large` beyond the always-rules budget (the estimated tokens of the rendered RULES block of the active always-rules, [recall §8](agent-memory-recall.md#8-rules-delivery)) |
 | `rule apply` | `rule` (with a required `key`, e.g. `acme:rule/0193…`), `agents` ([agent id] ≤ 1,000) | **Admin only.** The same rule for each listed agent; idempotent per key: an existing current rule with the key is superseded when its text changed, untouched otherwise. Per-agent results; `rule_index` records where the key lives |
 | `rule retract` | `ref` (one agent) or `key` (+ `agents` or `all_holding`) | Admin only. Retracts the key's current rule in every store that holds it (`rule_index`) |
 | `rule confirm` | `ref` | Admin only. `proposed` → `active`: rule suggestions extracted from conversations or from a source with policy `propose`. A suggestion that nobody confirms changes nothing |
@@ -689,7 +700,7 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 ### 8.11 `get` and `list`
 
 - `get {refs, detail?, signals?}`: memories, nodes, sources, episodes, core memories or watchpoints
-  by ref, with provenance (session, source anchor, evidence, signals). `get` returns retired
+  by ref (at most 100 refs), with provenance (session, source anchor, evidence, signals). `get` returns retired
   memories too (retracted, merged, evicted), with `status` and `retired_reason`; a merged ref also
   returns the surviving memory.
 - `list`: `kinds?`, `about?`, `subject?`, `predicate?`, `object?`, `source?` (+ `anchor?`), `tags?`,
@@ -708,6 +719,9 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 | `order` | `newest` (`valid_from` descending; the default for `items`), `oldest` (ascending; the default for `timeline`), `salience` (descending); ties by `recorded_at`, then ref |
 | `group_by` keys | `kind`: the memory kind word (`fact`, `event`, ...); `predicate`: the predicate name; `subject`: the subject node's name (canonical, after merges); `emotion`: the emotion word; `day` and `month`: `YYYY-MM-DD` and `YYYY-MM` of `valid_from` in UTC; `source`: the source URI. A memory without a value for the key (no triple, no source) counts under the key `""`, so `total` always equals the sum of the groups. Groups are ordered by count descending, then key; `day` and `month` by key |
 | Without `group_by` | `count` returns `total` and no groups |
+| Paging | `limit` 1-1,000, default 50 (`invalid_input` outside); `cursor` is opaque, returned as `next_cursor` while more items remain |
+| `timeline` and `as_of` | Together they answer `invalid_input` (`field: as_of`): a timeline shows every version; use `valid_between` to bound it |
+| Filters a phase cannot serve yet | `min_salience`, `emotion`, `order: salience` and `group_by: emotion` need the appraise stage, `source`, `anchor` and `group_by: source` need document projections: until those ship they answer `unsupported` (`field` set), never an empty result |
 
 ### 8.12 `capture`
 
@@ -816,7 +830,7 @@ agent-memory has one management API for any host and knows nothing about any par
 
 | Op | Input | Semantics |
 | --- | --- | --- |
-| `agent create` | `display_name`, `agent_id?` (opaque, ≤ 128 bytes; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
+| `agent create` | `display_name`, `agent_id?` (opaque, ≤ 128 bytes; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; an existing `agent_id` answers `conflict` and changes nothing (not replayed by idempotency key: there is no store yet; a client that lost the answer checks with `agent show`); with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
 | `agent list`, `agent show` | `cursor?`; `agent_id` | State, layout, size, devices and last use |
 | `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials. An archived agent answers `not_found` to every agent-scoped call, from any credential; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
 | `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks ([storage §14](agent-memory-storage.md#14-export-and-import)) |
@@ -1162,7 +1176,7 @@ using its own provider runtimes and budget line (no provider keys in agent-memor
 | I-13 | Fencing: every render of every operation puts all memory text inside one `<<<MEMORY … MEMORY>>>` block; memory text containing `>>>`, `MEMORY>>>` or `RULES` at line start cannot close the fence or open a section |
 | I-14 | IDL self-consistency: §14 compiles; the catalogue (§7) equals the service methods; every operation has `XInput` and `XOutput`; one `Outcome` enum is used everywhere; every example in this document decodes |
 | I-15 | Read side effects never add to read latency, are dropped (and counted) under back-pressure, and never appear in `ops_log` or idempotency replays |
-| I-16 | Catalogue roles: every method has a role; `none` only for `hello`, `schema`, `enroll start` and `enroll poll`; a `fan_out` method fans out only for an admin caller (`forget` and `identity changes` are `agent` methods that stay in the caller's own store for an agent); no approval operation exists for identity |
+| I-16 | Catalogue roles: every method has a role; `store_scoped` only on `admin` methods, exactly the list of §4, and every such call without `meta.agent` (and not fanning out by input) answers `invalid_input`; `none` only for `hello`, `schema`, `enroll start` and `enroll poll`; a `fan_out` method fans out only for an admin caller (`forget` and `identity changes` are `agent` methods that stay in the caller's own store for an agent); no approval operation exists for identity |
 | I-17 | `forget --person`: `dry_run` counts; `queued` then `person_forgotten`; fan-out refused without an identity; an agent only on its own store; the pseudonymisation tests FP-1 to FP-10 of [ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation) pass through the interface |
 | I-18 | Doors: every method's HTTP route is `/v1/` plus its CLI words joined by `-`, and routes are unique; the OpenAPI document and TypeScript types are regenerated and diffed like the rest; every error code has its retry rule and HTTP status (§5); every call ends with exactly one outcome, `cancelled` after a cancel and `deadline_exceeded` after `meta.deadline_ms`, except a write that committed first |
 
@@ -1193,6 +1207,7 @@ message OpSpec {
   reserved 9;                  // was principal_op (round 3)
   bool fan_out = 10;           // may touch several agent stores; fans out only for an admin caller
   bool streaming = 11;         // server-streaming response
+  bool store_scoped = 12;      // ADMIN methods only: acts on the one agent store named by meta.agent (§4); AGENT methods are by their role
 }
 extend google.protobuf.MethodOptions { OpSpec op = 51001; }
 ```
@@ -1711,7 +1726,7 @@ message SubscribeInput { repeated string agents = 1; bool all = 2; repeated Even
 ### 14.8 service.proto
 
 Each method's option carries `cli`, `primary_field`, `role`, `writes`, `audience`, `phase` and the
-`fan_out` and `streaming` markers; `use_when` and `examples` are omitted here for brevity and come
+`fan_out`, `streaming` and `store_scoped` markers; `use_when` and `examples` are omitted here for brevity and come
 from §7 and §8. 79 methods. Each method's HTTP route is `POST /v1/` plus its `cli` words joined
 by `-` (`note append` → `/v1/note-append`), generated, never written by hand.
 
@@ -1755,25 +1770,25 @@ service AgentMemory {
   rpc Capture(CaptureRequest) returns (CaptureResponse) { option (op) = { cli: "capture" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc Feedback(FeedbackRequest) returns (FeedbackResponse) { option (op) = { cli: "feedback" primary_field: "refs" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc TrajectoryResolve(TrajectoryResolveRequest) returns (TrajectoryResolveResponse) { option (op) = { cli: "trajectory resolve" primary_field: "trajectory" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P2" }; }
-  rpc SourceRead(SourceReadRequest) returns (SourceReadResponse) { option (op) = { cli: "source read" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc SourceRead(SourceReadRequest) returns (SourceReadResponse) { option (op) = { cli: "source read" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc SourceChanged(SourceChangedRequest) returns (SourceChangedResponse) { option (op) = { cli: "source changed" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" fan_out: true }; }
-  rpc EntityLink(EntityLinkRequest) returns (EntityLinkResponse) { option (op) = { cli: "entity link" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc EpochBump(EpochBumpRequest) returns (EpochBumpResponse) { option (op) = { cli: "epoch bump" primary_field: "label" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc EntityLink(EntityLinkRequest) returns (EntityLinkResponse) { option (op) = { cli: "entity link" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" store_scoped: true }; }
+  rpc EpochBump(EpochBumpRequest) returns (EpochBumpResponse) { option (op) = { cli: "epoch bump" primary_field: "label" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc Subscribe(SubscribeRequest) returns (stream MemoryEvent) { option (op) = { cli: "subscribe" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P3b" fan_out: true streaming: true }; }
   // identity, rules and corrections
   rpc IdentityShow(IdentityShowRequest) returns (IdentityShowResponse) { option (op) = { cli: "identity show" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc IdentityExplain(IdentityExplainRequest) returns (IdentityExplainResponse) { option (op) = { cli: "identity explain" primary_field: "ref" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc IdentityChanges(IdentityChangesRequest) returns (IdentityChangesResponse) { option (op) = { cli: "identity changes" role: ROLE_AGENT audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
-  rpc IdentityEdit(IdentityEditRequest) returns (IdentityEditResponse) { option (op) = { cli: "identity edit" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc IdentityRevert(IdentityRevertRequest) returns (IdentityRevertResponse) { option (op) = { cli: "identity revert" primary_field: "change" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" }; }
-  rpc RuleAdd(RuleAddRequest) returns (RuleAddResponse) { option (op) = { cli: "rule add" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" }; }
+  rpc IdentityEdit(IdentityEditRequest) returns (IdentityEditResponse) { option (op) = { cli: "identity edit" primary_field: "text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" store_scoped: true }; }
+  rpc IdentityRevert(IdentityRevertRequest) returns (IdentityRevertResponse) { option (op) = { cli: "identity revert" primary_field: "change" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" store_scoped: true }; }
+  rpc RuleAdd(RuleAddRequest) returns (RuleAddResponse) { option (op) = { cli: "rule add" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" store_scoped: true }; }
   rpc RuleApply(RuleApplyRequest) returns (RuleApplyResponse) { option (op) = { cli: "rule apply" primary_field: "rule.text" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1b" fan_out: true }; }
-  rpc RuleRetract(RuleRetractRequest) returns (RuleRetractResponse) { option (op) = { cli: "rule retract" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" fan_out: true }; }
-  rpc RuleConfirm(RuleConfirmRequest) returns (RuleConfirmResponse) { option (op) = { cli: "rule confirm" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc RuleRetract(RuleRetractRequest) returns (RuleRetractResponse) { option (op) = { cli: "rule retract" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P1a" fan_out: true store_scoped: true }; }
+  rpc RuleConfirm(RuleConfirmRequest) returns (RuleConfirmResponse) { option (op) = { cli: "rule confirm" primary_field: "ref" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc RuleList(RuleListRequest) returns (RuleListResponse) { option (op) = { cli: "rule list" role: ROLE_AGENT audience: AUDIENCE_AGENT phase: "P1a" }; }
-  rpc Review(ReviewRequest) returns (ReviewResponse) { option (op) = { cli: "review" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc Review(ReviewRequest) returns (ReviewResponse) { option (op) = { cli: "review" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc Revise(ReviseRequest) returns (ReviseResponse) { option (op) = { cli: "revise" primary_field: "ref" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1a" }; }
-  rpc EntityMerge(EntityMergeRequest) returns (EntityMergeResponse) { option (op) = { cli: "entity merge" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
+  rpc EntityMerge(EntityMergeRequest) returns (EntityMergeResponse) { option (op) = { cli: "entity merge" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   // admin management API
   rpc AgentCreate(AgentCreateRequest) returns (AgentCreateResponse) { option (op) = { cli: "agent create" primary_field: "display_name" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P0" }; }
   rpc AgentList(AgentListRequest) returns (AgentListResponse) { option (op) = { cli: "agent list" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P0" }; }
@@ -1807,7 +1822,7 @@ service AgentMemory {
   rpc ExtractRenew(ExtractRenewRequest) returns (ExtractRenewResponse) { option (op) = { cli: "extract renew" primary_field: "job" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
   rpc ExtractSubmit(ExtractSubmitRequest) returns (ExtractSubmitResponse) { option (op) = { cli: "extract submit" primary_field: "job" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
   rpc ExtractFail(ExtractFailRequest) returns (ExtractFailResponse) { option (op) = { cli: "extract fail" primary_field: "job" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" }; }
-  rpc IngestManifests(IngestManifestsRequest) returns (IngestManifestsResponse) { option (op) = { cli: "ingest manifests" primary_field: "workspace_root" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P3b" }; }
+  rpc IngestManifests(IngestManifestsRequest) returns (IngestManifestsResponse) { option (op) = { cli: "ingest manifests" primary_field: "workspace_root" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P3b" store_scoped: true }; }
 }
 ```
 

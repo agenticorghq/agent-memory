@@ -1,0 +1,113 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/memory.proto";
+import "agentmemory/v1/agent.proto";
+import "agentmemory/v1/access.proto";
+
+// agents (the admin management API, §8.16); AgentIdentity and DeviceInfo come from access.proto
+message AgentInfo { string agent_id = 1; string display_name = 2; string state = 3; string layout = 4; uint64 memories = 5;
+                    uint32 devices = 6; optional google.protobuf.Timestamp last_used_at = 7; }
+message AgentCreateInput { optional string agent_id = 1; string display_name = 2; optional string handle = 3; map<string, string> settings = 4; }
+message AgentCreateOutput { AgentInfo agent = 1; optional AgentIdentity identity = 2; }        // identity when a handle was given
+message AgentListInput { optional string cursor = 1; }
+message AgentListOutput { repeated AgentInfo agents = 1; optional string next_cursor = 2; }
+message AgentShowInput { string agent_id = 1; }
+message AgentShowOutput { AgentInfo agent = 1; repeated DeviceInfo devices = 2; }
+message AgentDeleteInput { string agent_id = 1; bool purge = 2; }
+message AgentDeleteOutput { AgentInfo agent = 1; uint32 credentials_revoked = 2; }
+message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; }
+message ExportChunk { bytes data = 1; bool last = 2; }                              // JSON lines (storage §14)
+message AgentUploadInput { optional string upload = 1; uint64 offset = 2; bytes data = 3; bool last = 4; }   // <= 1 MiB per chunk
+message AgentUploadOutput { string upload = 1; uint64 received = 2; }
+message AgentImportInput { oneof source { string path = 1; string upload = 2; } optional string as_agent = 3; string policy = 4; }  // skip | overwrite | fail
+message AgentImportOutput { uint64 records = 1; uint64 skipped = 2; AgentInfo agent = 3; }
+message AgentDetachInput { string agent_id = 1; }
+message AgentDetachOutput { string path = 1; }
+message AgentAttachInput { string path = 1; optional string agent_id = 2; }
+message AgentAttachOutput { AgentInfo agent = 1; }
+message EpochBumpInput { string label = 1; optional string stack = 2; }
+message EpochBumpOutput { uint32 epoch = 1; uint32 suspected = 2; }
+
+// rules
+message RuleSpec { string text = 1; Polarity polarity = 2; string target = 3; optional string applies_to = 4; optional RuleScope scope = 5;
+                   optional string key = 6; optional SourceAnchor source = 7; }
+message RuleAddInput { RuleSpec rule = 1; }
+message RuleAddOutput { Written rule = 1; }
+message RuleApplyInput { RuleSpec rule = 1; repeated string agents = 2; }            // rule.key required
+message RuleApplyOutput { repeated AgentResult results = 1; }
+message RuleRetractInput { optional string ref = 1; optional string key = 2; repeated string agents = 3; bool all_holding = 4; string reason = 5; }
+message RuleRetractOutput { repeated AgentResult results = 1; }
+message RuleConfirmInput { string ref = 1; }
+message RuleConfirmOutput { Written rule = 1; }
+message RuleListInput { optional RuleScope scope = 1; optional string key = 2; bool include_proposed = 3; }
+message RuleListOutput { repeated Memory rules = 1; }
+
+// identity (emergent; no approvals) and review
+message IdentityShowInput { bool include_candidates = 1; }
+message IdentityShowOutput { string self_model = 1; string etag = 2; repeated CoreMemory core = 3; }
+message IdentityChange { uint64 change = 1; string etag_before = 2; string etag_after = 3; }
+// role: "support" | "contradict" | "edit"; weight: normalized contribution (supports sum to 1); trigger: caused this change
+message LineageEntry { string memory = 1; string ref = 2; string role = 3; float weight = 4; float raw = 5; Trust trust = 6;
+                       string kind = 7; bool trigger = 8; repeated string flags = 9; }
+message IdentityExplainInput { string ref = 1; optional uint64 change = 2; }
+message IdentityExplainOutput { CoreMemory core = 1; repeated LineageEntry lineage = 2; repeated string gates = 3; }
+message IdentityChangeEntry { string agent_id = 1; uint64 change = 2; google.protobuf.Timestamp at = 3; IdentityChangeKind kind = 4;
+                              Facet facet = 5; string core_ref = 6; optional string text_before = 7; optional string text_after = 8;
+                              repeated LineageEntry lineage = 9; string actor = 10; string reason = 11; string etag_after = 12; }
+message IdentityChangesInput { repeated string agents = 1; bool all = 2; optional google.protobuf.Timestamp since = 3;
+                               repeated Facet facets = 4; repeated IdentityChangeKind kinds = 5; optional string cursor = 6; }
+message IdentityChangesOutput { repeated IdentityChangeEntry changes = 1; optional string next_cursor = 2; }
+message IdentityEditInput { optional string ref = 1; Facet facet = 2; optional string text = 3; optional string counterpart = 4;
+                            bool remove = 5; string reason = 6; }
+message IdentityEditOutput { optional CoreMemory core = 1; IdentityChange change = 2; string admin_memory = 3; }   // the edit's memory ref
+message IdentityRevertInput { uint64 change = 1; string reason = 2; }
+message IdentityRevertOutput { IdentityChange change = 1; }
+message MergeCandidate { Node a = 1; Node b = 2; float similarity = 3; }
+message ReviewInput { optional string cursor = 1; }
+message ReviewOutput { repeated Memory rule_suggestions = 1; repeated MergeCandidate merge_candidates = 2; optional string next_cursor = 3; }
+
+// revise, entity merge
+enum ReviseAction { REVISE_ACTION_UNSPECIFIED = 0; REVISE_ACTION_SUPERSEDE = 1; REVISE_ACTION_RETRACT = 2; REVISE_ACTION_RESTORE = 3; }
+message ReviseInput { string ref = 1; ReviseAction action = 2; optional RememberInput replacement = 3; optional google.protobuf.Timestamp at = 4; string reason = 5; }
+message ReviseOutput { optional Written replacement = 1; Status status = 2; }
+message EntityMergeInput { string from = 1; string into = 2; string reason = 3; }
+message EntityMergeOutput { Node node = 1; }
+
+// models, maintenance, search
+message ModelInfo { string name = 1; string weights_hash = 2; uint32 dims = 3; string state = 4; string licence = 5;
+                    uint64 bytes_total = 6; uint64 bytes_done = 7; }                 // state: missing | downloading | verifying | ready | failed
+message ModelListInput {}
+message ModelListOutput { repeated ModelInfo models = 1; }
+message ModelInstallInput { optional string from = 1; optional string name = 2; optional string mirror = 3; }   // from: archive or directory; else download
+message ModelInstallOutput { ModelInfo model = 1; }
+message ModelUseInput { string name = 1; }
+message ModelUseOutput { ModelInfo model = 1; uint32 agents_queued = 2; }
+message ModelGcInput {}
+message ModelGcOutput { uint32 removed = 1; }
+message MaintainInput { string job = 1; optional string agent_id = 2; bool all = 3; }
+message MaintainOutput { string report = 1; }
+message AdminSearchInput { repeated string agents = 1; bool all = 2; string query = 3; optional uint32 per_agent_ms = 4; optional uint32 k = 5; }
+message AgentHits { string agent_id = 1; repeated Memory memories = 2; bool timed_out = 3; }
+message AdminSearchOutput { repeated AgentHits results = 1; }
+
+// worker protocol, manifests, schema
+message ExtractClaimInput { string worker = 1; repeated string kinds = 2; repeated string agents = 3; optional uint32 max = 4; optional uint32 lease_ms = 5; }
+message Job { string job = 1; string agent_id = 2; string kind = 3; string lease = 4; google.protobuf.Timestamp lease_expires_at = 5;
+              string schema = 6; string input_json = 7; }
+message ExtractClaimOutput { repeated Job jobs = 1; }
+message ExtractRenewInput { string job = 1; string lease = 2; optional uint32 lease_ms = 3; }
+message ExtractRenewOutput { google.protobuf.Timestamp lease_expires_at = 1; }
+message ExtractorId { string model = 1; string version = 2; }
+message ChunkText { string anchor = 1; string text = 2; }                           // projection jobs: verified, never stored
+message ExtractSubmitInput { string job = 1; string lease = 2; string payload_json = 3; ExtractorId extractor = 4; repeated ChunkText chunks = 5; }
+message Rejection { string path = 1; string reason = 2; }
+message ExtractSubmitOutput { uint32 memories = 1; uint32 entities = 2; uint32 superseded = 3; uint32 proposals = 4; uint32 signals = 5;
+                              repeated Rejection rejected = 6; }
+message ExtractFailInput { string job = 1; string lease = 2; string error = 3; bool retryable = 4; }
+message ExtractFailOutput { string state = 1; optional google.protobuf.Timestamp next_attempt_at = 2; }
+message IngestManifestsInput { string workspace_root = 1; }
+message IngestManifestsOutput { uint32 memories = 1; uint32 superseded = 2; uint32 files = 3; }
+message SchemaInput { string op = 1; }
+message SchemaOutput { string json_schema = 1; }

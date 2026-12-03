@@ -1,0 +1,80 @@
+# agent-memory workspace (implementation plan §2). The spikes under spikes/ are standalone
+# projects with their own workspaces and are not members.
+[workspace]
+resolver = "2"
+members = [
+    "crates/agent-memory-proto",
+    "crates/agent-memory-codegen",
+    "crates/agent-memory-core",
+    "crates/agent-memory-store-memory",
+    "crates/agent-memory-store-sqlite",
+    "crates/agent-memory-embed",
+    "crates/agent-memory-testkit",
+    "apps/agent-memory-bench",
+]
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.85"
+
+# Exact pins (engineering rules, plan §3). Additions need a written budget note.
+[workspace.dependencies]
+agent-memory-proto = { path = "crates/agent-memory-proto", default-features = false }
+agent-memory-core = { path = "crates/agent-memory-core", default-features = false }
+agent-memory-store-memory = { path = "crates/agent-memory-store-memory" }
+agent-memory-store-sqlite = { path = "crates/agent-memory-store-sqlite" }
+agent-memory-embed = { path = "crates/agent-memory-embed" }
+agent-memory-testkit = { path = "crates/agent-memory-testkit" }
+prost = { version = "=0.14.6", default-features = false, features = ["std", "derive"] }
+prost-types = { version = "=0.14.6", default-features = false, features = ["std"] }
+# Codegen tool only (never shipped): protox compiles the IDL without protoc.
+prost-build = { version = "=0.14.6", default-features = false, features = ["format"] }
+protox = "=0.10.0"
+prost-reflect = { version = "=0.16.5", default-features = false }
+# AMP-JSON (agent-memory-proto feature `json`), the testkit and the bench only.
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+blake3 = { version = "=1.8.9", default-features = false, features = ["std"] }
+unicode-normalization = { version = "=0.1.26", default-features = false, features = ["std"] }
+# Budget note (E1a): the embedded backend. rusqlite with bundled SQLite 3.54.1 (FTS5, trigram,
+# contentless_delete, STRICT), as in spikes S-3, S-7 and S-8; no extension is loaded. Adds
+# rusqlite, libsqlite3-sys (C, built by cc), hashlink, fallible-iterator/-streaming-iterator,
+# bitflags, smallvec to agent-memory-store-sqlite only (never to the light CLI or proto closures).
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+# Budget note (E1a): the embedder, agent-memory-embed only (plan §3's dependency exception): our
+# ModernBERT port on candle f32 (no candle-transformers), the HF tokenizer with the spike's
+# features (fancy-regex for the pre-tokenizer; no onig, no HTTP), as measured by S-2.
+candle-core = { version = "=0.11.1", default-features = false }
+candle-nn = { version = "=0.11.1", default-features = false }
+tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
+# The embedder's two pools (2 query threads, 1 background thread; server and CLI §9.2), the same
+# rayon that candle already links.
+rayon = { version = "=1.12.0", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+
+# The embedder's numeric dependencies are optimized in test and dev builds too, so the mandatory
+# reference-vector test runs in seconds instead of minutes (no effect on release builds).
+[profile.dev.package.candle-core]
+opt-level = 3
+[profile.dev.package.candle-nn]
+opt-level = 3
+[profile.dev.package.gemm-common]
+opt-level = 3
+[profile.dev.package.gemm-f32]
+opt-level = 3
+[profile.dev.package.gemm]
+opt-level = 3
+[profile.dev.package.tokenizers]
+opt-level = 3
+[profile.dev.package.blake3]
+opt-level = 3
+[profile.dev.package.agent-memory-embed]
+opt-level = 3

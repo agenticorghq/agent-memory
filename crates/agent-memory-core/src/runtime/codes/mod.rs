@@ -1,0 +1,501 @@
+//! The resident code index (storage §10.3, H17, H32): per open store and active embedding space,
+//! the centred 1-bit codes of every vector with its `memory_vectors.rid` and a tier/status flag
+//! byte, built lazily from `memory_codes` on the first vector query, kept up to date by the
+//! pipeline after each commit that adds vectors, and dropped when the store closes.
+//!
+//! A search computes the query's centred code, scans every admitted entry with a popcount of the
+//! XOR (Hamming distance), selects the `k' = 32k` nearest by a distance histogram, then reranks
+//! them exactly by cosine over the canonical f32 vectors read by primary key in the caller's
+//! snapshot, applying the read's filter exactly to the memory rows (entries newer than the
+//! snapshot, or with stale flags, simply drop out).
+//!
+//! The Hamming scan uses the hardware popcount picked at run time ([`popcount`], the core's one
+//! documented `unsafe` module).
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, RwLock};
+
+use crate::error::ApiError;
+use crate::model::enums::{Status, Tier};
+use crate::model::vectors::{centred_code, flags_status, flags_tier};
+use crate::pipeline::encode::Added;
+use crate::storage::*;
+
+#[allow(unsafe_code)]
+pub mod popcount;
+
+/// Candidates per result (`search.code_candidates`, storage §10.3).
+pub const CODE_CANDIDATES: usize = 32;
+
+/// The resident codes of one space.
+#[derive(Debug, Default)]
+pub struct CodeIndex {
+    space: SpaceId,
+    centre: Vec<f32>,
+    words: usize,
+    codes: Vec<u64>,
+    rids: Vec<VecRid>,
+    flags: Vec<u8>,
+    pos: HashMap<VecRid, usize>,
+    dead: usize,
+}
+
+/// A removed entry's flag byte: never admitted.
+const DEAD: u8 = 0xff;
+
+fn pack(code: &[u8], words: usize) -> Vec<u64> {
+    let mut out = vec![0u64; words];
+    for (i, b) in code.iter().enumerate().take(words * 8) {
+        out[i / 8] |= u64::from(*b) << ((i % 8) * 8);
+    }
+    out
+}
+
+impl CodeIndex {
+    /// Builds the index of `space` from its code rows.
+    pub fn build(space: &EmbeddingSpace, rows: Vec<CodeRow>) -> CodeIndex {
+        let words = (space.dims as usize).div_ceil(64);
+        let mut ix = CodeIndex {
+            space: space.id,
+            centre: space.code_center.clone(),
+            words,
+            codes: Vec::with_capacity(rows.len() * words),
+            rids: Vec::with_capacity(rows.len()),
+            flags: Vec::with_capacity(rows.len()),
+            pos: HashMap::with_capacity(rows.len()),
+            dead: 0,
+        };
+        for r in rows {
+            ix.upsert(&r);
+        }
+        ix
+    }
+
+    pub fn space(&self) -> SpaceId {
+        self.space
+    }
+
+    /// Entries, live and removed.
+    pub fn len(&self) -> usize {
+        self.rids.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rids.len() == self.dead
+    }
+
+    /// Adds an entry or replaces its code and flags.
+    pub fn upsert(&mut self, row: &CodeRow) {
+        let packed = pack(&row.code, self.words);
+        match self.pos.get(&row.rid) {
+            Some(&i) => {
+                self.codes[i * self.words..(i + 1) * self.words].copy_from_slice(&packed);
+                if self.flags[i] == DEAD {
+                    self.dead -= 1;
+                }
+                self.flags[i] = row.flags;
+            }
+            None => {
+                self.pos.insert(row.rid, self.rids.len());
+                self.rids.push(row.rid);
+                self.flags.push(row.flags);
+                self.codes.extend_from_slice(&packed);
+            }
+        }
+    }
+
+    pub fn set_flags(&mut self, rid: VecRid, flags: u8) {
+        if let Some(&i) = self.pos.get(&rid) {
+            if self.flags[i] == DEAD && flags != DEAD {
+                self.dead -= 1;
+            }
+            self.flags[i] = flags;
+        }
+    }
+
+    /// Flags an entry removed; the index compacts when removals pass 10 %.
+    pub fn remove(&mut self, rid: VecRid) {
+        if let Some(&i) = self.pos.get(&rid) {
+            if self.flags[i] != DEAD {
+                self.flags[i] = DEAD;
+                self.dead += 1;
+            }
+        }
+        if self.dead * 10 > self.rids.len() {
+            self.compact();
+        }
+    }
+
+    fn compact(&mut self) {
+        let w = self.words;
+        let mut ix = CodeIndex {
+            space: self.space,
+            centre: std::mem::take(&mut self.centre),
+            words: w,
+            ..Default::default()
+        };
+        for i in 0..self.rids.len() {
+            if self.flags[i] != DEAD {
+                ix.pos.insert(self.rids[i], ix.rids.len());
+                ix.rids.push(self.rids[i]);
+                ix.flags.push(self.flags[i]);
+                ix.codes.extend_from_slice(&self.codes[i * w..(i + 1) * w]);
+            }
+        }
+        *self = ix;
+    }
+
+    /// The `k'` entries nearest to the query's centred code (Hamming), among the admitted ones.
+    pub fn candidates(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> Vec<VecRid> {
+        let q = pack(&centred_code(query, &self.centre), self.words);
+        let mut dist: Vec<u16> = Vec::with_capacity(self.rids.len());
+        popcount::distances(&self.codes, self.words, &q, &mut dist);
+        let mut hist = vec![0usize; self.words * 64 + 2];
+        for (d, &f) in dist.iter_mut().zip(&self.flags) {
+            if f == DEAD || !admit(f) {
+                *d = u16::MAX;
+            } else {
+                hist[usize::from(*d)] += 1;
+            }
+        }
+        // The smallest distance whose cumulative count reaches k'.
+        let (mut seen, mut threshold) = (0usize, hist.len());
+        for (d, n) in hist.iter().enumerate() {
+            seen += n;
+            if seen >= k_prime {
+                threshold = d;
+                break;
+            }
+        }
+        let mut out: Vec<(u16, VecRid)> = dist
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| usize::from(**d) <= threshold && **d != u16::MAX)
+            .map(|(i, d)| (*d, self.rids[i]))
+            .collect();
+        out.sort_unstable();
+        out.truncate(k_prime);
+        out.into_iter().map(|(_, r)| r).collect()
+    }
+}
+
+/// Whether a flag byte may hold a result of the filter (a pre-filter: the rerank is exact).
+fn admits_flags(f: &MemoryFilter, deep: bool, flags: u8) -> bool {
+    let status_ok = flags_status(flags).is_some_and(|s| f.statuses.contains(&s) || (s == Status::Staged && f.own_trajectory.is_some()));
+    let tier_ok = deep || flags_tier(flags) != Some(Tier::Cold);
+    status_ok && tier_ok
+}
+
+/// The exact rerank of candidates: cosine over the canonical vectors in the caller's snapshot,
+/// the filter applied to the memory rows, best first.
+pub fn rerank(
+    txn: &dyn ReadTxn,
+    space: SpaceId,
+    query: &[f32],
+    candidates: &[VecRid],
+    k: usize,
+    f: &MemoryFilter,
+) -> Result<Vec<(MemRid, f32)>, StoreError> {
+    let rows = txn.vectors(space, candidates)?;
+    let mut scored: Vec<(MemRid, f32)> = rows
+        .iter()
+        .map(|r| (r.memory, r.vec.iter().zip(query).map(|(a, b)| a * b).sum::<f32>()))
+        .collect();
+    let mems = txn.memories(&scored.iter().map(|s| s.0).collect::<Vec<_>>())?;
+    let ok: HashSet<MemRid> = mems.iter().filter(|m| f.admits(m)).map(|m| m.rid).collect();
+    scored.retain(|s| ok.contains(&s.0));
+    scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    scored.truncate(k);
+    Ok(scored)
+}
+
+type Slot = Arc<RwLock<Option<CodeIndex>>>;
+
+/// A vector search: the space (its name, `EmbeddingSpaceSpec::space_name`), the unit query
+/// vector, how many results, the read's filter, and whether cold entries count (`--deep`).
+pub struct VectorQuery<'a> {
+    pub space: &'a str,
+    pub vector: &'a [f32],
+    pub k: usize,
+    pub filter: &'a MemoryFilter,
+    pub deep: bool,
+}
+
+/// The resident indexes of the open stores, by agent and space name.
+#[derive(Default)]
+pub struct Codes {
+    map: Mutex<HashMap<(AgentId, String), Slot>>,
+    /// Memories whose flags changed since the index last looked, per agent.
+    changed: Mutex<HashMap<AgentId, HashSet<MemRid>>>,
+    /// The same, by memory id (foreground writes know ids, not rids).
+    changed_ids: Mutex<HashMap<AgentId, HashSet<String>>>,
+}
+
+impl Codes {
+    fn slot(&self, agent: &AgentId, space: &str) -> Slot {
+        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
+        map.entry((agent.clone(), space.to_string())).or_default().clone()
+    }
+
+    /// Vectors a pipeline commit added: appended when the index is built (else it reads them on
+    /// its build).
+    pub fn added(&self, agent: &AgentId, rows: &[Added]) {
+        for r in rows {
+            let slot = self.slot(agent, &r.space);
+            let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
+            if let Some(ix) = g.as_mut() {
+                ix.upsert(&r.row);
+            }
+        }
+    }
+
+    /// Memories whose status, tier or validity changed: their flags are refreshed on the next
+    /// search.
+    pub fn changed(&self, agent: &AgentId, rids: &[MemRid]) {
+        if rids.is_empty() {
+            return;
+        }
+        let mut c = self.changed.lock().unwrap_or_else(|e| e.into_inner());
+        c.entry(agent.clone()).or_default().extend(rids.iter().copied());
+    }
+
+    /// As [`Codes::changed`], by memory id (`Done.affected` of a foreground write).
+    pub fn changed_ids(&self, agent: &AgentId, ids: &[String]) {
+        if ids.is_empty() {
+            return;
+        }
+        let mut c = self.changed_ids.lock().unwrap_or_else(|e| e.into_inner());
+        c.entry(agent.clone()).or_default().extend(ids.iter().cloned());
+    }
+
+    /// Drops an agent's indexes (store closed or evicted).
+    pub fn forget(&self, agent: &AgentId) {
+        self.map.lock().unwrap_or_else(|e| e.into_inner()).retain(|k, _| &k.0 != agent);
+        self.changed.lock().unwrap_or_else(|e| e.into_inner()).remove(agent);
+        self.changed_ids.lock().unwrap_or_else(|e| e.into_inner()).remove(agent);
+    }
+
+    /// Vector KNN (H17; H32 with `deep`): the `k` nearest memories passing the filter, by
+    /// cosine, in the snapshot `txn`. `Ok(None)` when the store has no such space (no vectors
+    /// yet). The index is built on the first call for the store and space.
+    pub fn search(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
+        let (space_name, query, k, f, deep) = (q.space, q.vector, q.k, q.filter, q.deep);
+        let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == space_name) else {
+            return Ok(None);
+        };
+        let slot = self.slot(agent, space_name);
+        let mut pending: Vec<MemRid> = {
+            let mut c = self.changed.lock().unwrap_or_else(|e| e.into_inner());
+            c.remove(agent).map(|s| s.into_iter().collect()).unwrap_or_default()
+        };
+        let ids: Vec<String> = {
+            let mut c = self.changed_ids.lock().unwrap_or_else(|e| e.into_inner());
+            c.remove(agent).map(|s| s.into_iter().collect()).unwrap_or_default()
+        };
+        for id in ids.iter().filter_map(|i| crate::ports::Uuid::parse(i)) {
+            pending.extend(txn.by_id(&id)?);
+        }
+        {
+            let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
+            match g.as_mut() {
+                None => *g = Some(CodeIndex::build(&space, txn.codes(space.id)?)),
+                Some(ix) => {
+                    for (_, row) in txn.codes_of(space.id, &pending)? {
+                        ix.set_flags(row.rid, row.flags);
+                    }
+                }
+            }
+        }
+        let g = slot.read().unwrap_or_else(|e| e.into_inner());
+        let Some(ix) = g.as_ref() else { return Ok(None) };
+        let cands = ix.candidates(query, k.saturating_mul(CODE_CANDIDATES), |fl| admits_flags(f, deep, fl));
+        Ok(Some(rerank(txn, space.id, query, &cands, k, f)?))
+    }
+}
+
+/// The outcome of [`Engine::vector_knn`](crate::Engine::vector_knn).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Knn {
+    /// Nearest memories passing the filter, best first, with their cosine.
+    Hits(Vec<(MemRid, f32)>),
+    /// The vector generator is skipped; the reason is a `meta.degraded` word
+    /// (`vector_unavailable`: no embedder, not loaded, or no vectors in the store yet).
+    Unavailable(&'static str),
+}
+
+impl crate::Engine {
+    /// Vector KNN for an agent (H17, H32 with `deep`): embeds `query` (query purpose, the query
+    /// pool) and searches the store's resident code index in a fresh snapshot. Recall (E1b) runs
+    /// [`Codes::search`] in its own snapshot instead.
+    pub fn vector_knn(&self, agent: &AgentId, query: &str, k: usize, f: &MemoryFilter, deep: bool) -> Result<Knn, ApiError> {
+        let Some(e) = self.embedder.as_ref().filter(|e| e.state() == crate::ports::EmbedderState::Ready) else {
+            return Ok(Knn::Unavailable("vector_unavailable"));
+        };
+        let Some((_, store)) = self.stores.active(agent)? else {
+            return Err(ApiError::not_found("no such agent"));
+        };
+        let v = e
+            .embed(crate::ports::Purpose::Query, &[query])
+            .map_err(|_| ApiError::new(agent_memory_proto::v1::ErrorCode::Unavailable, "the embedder failed"))?;
+        let Some(v) = v.into_iter().next() else {
+            return Ok(Knn::Unavailable("vector_unavailable"));
+        };
+        let txn = store.read()?;
+        let q = VectorQuery {
+            space: &e.space().space_name(),
+            vector: &v,
+            k,
+            filter: f,
+            deep,
+        };
+        Ok(match self.codes.search(agent, txn.as_ref(), &q)? {
+            Some(hits) => Knn::Hits(hits),
+            None => Knn::Unavailable("vector_unavailable"),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::enums::Status;
+    use crate::model::vectors::code_flags;
+
+    fn unit(mut v: Vec<f32>) -> Vec<f32> {
+        let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.iter_mut().for_each(|x| *x /= n);
+        v
+    }
+
+    /// A deterministic pseudo-random generator (no dependency).
+    fn rng(seed: &mut u64) -> f32 {
+        *seed ^= *seed << 13;
+        *seed ^= *seed >> 7;
+        *seed ^= *seed << 17;
+        (*seed >> 40) as f32 / (1u64 << 24) as f32 - 0.5
+    }
+
+    /// Lopsided synthetic embeddings (a shared offset, like granite's, so centring matters) with
+    /// neighbourhood structure: a 12-dimensional latent space projected into `dims`, plus noise.
+    fn corpus(n: usize, dims: usize, seed: u64) -> (Vec<Vec<f32>>, Vec<f32>, Vec<Vec<f32>>) {
+        let mut s = 0x9e37_79b9_7f4a_7c15;
+        let offset: Vec<f32> = (0..dims).map(|_| rng(&mut s) * 3.0).collect();
+        let proj: Vec<Vec<f32>> = (0..12).map(|_| (0..dims).map(|_| rng(&mut s)).collect()).collect();
+        let embed = |z: &[f32], s: &mut u64| {
+            unit(
+                (0..dims)
+                    .map(|d| offset[d] + z.iter().zip(&proj).map(|(a, p)| a * p[d]).sum::<f32>() + rng(s) * 0.05)
+                    .collect(),
+            )
+        };
+        let mut s = seed;
+        let latents: Vec<Vec<f32>> = (0..n).map(|_| (0..12).map(|_| rng(&mut s) * 2.0).collect()).collect();
+        let rows: Vec<Vec<f32>> = latents.iter().map(|z| embed(z, &mut s)).collect();
+        let queries = latents
+            .iter()
+            .take(40)
+            .map(|z| embed(&z.iter().map(|x| x + rng(&mut s) * 0.3).collect::<Vec<_>>(), &mut s))
+            .collect();
+        let mut mean = vec![0f32; dims];
+        for r in &rows {
+            for (m, x) in mean.iter_mut().zip(r) {
+                *m += x / n as f32;
+            }
+        }
+        (rows, mean, queries)
+    }
+
+    fn recall(rows: &[Vec<f32>], centre: &[f32], queries: &[Vec<f32>], k: usize, k_prime: usize) -> f64 {
+        let space = EmbeddingSpace {
+            id: 1,
+            name: "t".into(),
+            model: "t".into(),
+            weights_hash: "0".into(),
+            dims: rows[0].len() as u32,
+            pooling: "cls".into(),
+            query_prefix: String::new(),
+            doc_prefix: String::new(),
+            max_tokens: 512,
+            code_center: centre.to_vec(),
+            center_hash: String::new(),
+            state: SpaceState::Active,
+            created_at: 0,
+        };
+        let flags = code_flags(Tier::Hot, Status::Active, false);
+        let code_rows = rows
+            .iter()
+            .enumerate()
+            .map(|(i, v)| CodeRow {
+                rid: VecRid(i as u64 + 1),
+                code: centred_code(v, centre),
+                flags,
+            })
+            .collect();
+        let ix = CodeIndex::build(&space, code_rows);
+        let mut hit = 0usize;
+        for q in queries {
+            let dot = |v: &Vec<f32>| v.iter().zip(q).map(|(a, b)| a * b).sum::<f32>();
+            let mut exact: Vec<(f32, u64)> = rows.iter().enumerate().map(|(i, v)| (dot(v), i as u64 + 1)).collect();
+            exact.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let truth: HashSet<u64> = exact.iter().take(k).map(|e| e.1).collect();
+            let cands = ix.candidates(q, k_prime, |_| true);
+            let mut reranked: Vec<(f32, u64)> = cands.iter().map(|r| (dot(&rows[r.0 as usize - 1]), r.0)).collect();
+            reranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+            hit += reranked.iter().take(k).filter(|r| truth.contains(&r.1)).count();
+        }
+        hit as f64 / (queries.len() * k) as f64
+    }
+
+    #[test]
+    fn code_index_recall_against_exact_cosine() {
+        let (rows, mean, queries) = corpus(4000, 128, 7);
+        let centred = recall(&rows, &mean, &queries, 10, 10 * CODE_CANDIDATES);
+        assert!(centred >= 0.95, "centred recall@10 {centred}");
+        // Centring applied: plain sign codes of these lopsided vectors are far worse.
+        let plain = recall(&rows, &vec![0.0; 128], &queries, 10, 10 * 4);
+        let centred_small = recall(&rows, &mean, &queries, 10, 10 * 4);
+        eprintln!("recall@10: centred k'=320 {centred}, k'=40 centred {centred_small}, plain {plain}");
+        assert!(centred_small > plain + 0.05, "centred {centred_small} vs plain {plain}");
+    }
+
+    #[test]
+    fn upsert_flags_remove_and_admission() {
+        let space = EmbeddingSpace {
+            id: 3,
+            name: "t".into(),
+            model: "t".into(),
+            weights_hash: "0".into(),
+            dims: 64,
+            pooling: "cls".into(),
+            query_prefix: String::new(),
+            doc_prefix: String::new(),
+            max_tokens: 8,
+            code_center: vec![0.0; 64],
+            center_hash: String::new(),
+            state: SpaceState::Active,
+            created_at: 0,
+        };
+        let hot = code_flags(Tier::Hot, Status::Active, false);
+        let row = |r: u64, b: u8| CodeRow {
+            rid: VecRid(r),
+            code: vec![b; 8],
+            flags: hot,
+        };
+        let mut ix = CodeIndex::build(&space, vec![row(1, 0xff), row(2, 0x00)]);
+        let q = vec![1.0f32; 64];
+        let f = MemoryFilter::current(0);
+        let adm = |fl| admits_flags(&f, false, fl);
+        assert_eq!(ix.candidates(&q, 1, adm), vec![VecRid(1)]);
+        ix.set_flags(VecRid(1), code_flags(Tier::Cold, Status::Active, false));
+        assert_eq!(ix.candidates(&q, 1, adm), vec![VecRid(2)], "cold skipped");
+        assert_eq!(
+            ix.candidates(&q, 1, |fl| admits_flags(&f, true, fl)),
+            vec![VecRid(1)],
+            "deep includes cold"
+        );
+        ix.upsert(&row(3, 0xff));
+        ix.remove(VecRid(2));
+        assert_eq!(ix.candidates(&q, 5, adm), vec![VecRid(3)]);
+        assert_eq!(ix.len(), 2, "compacted after removals passed 10 %");
+    }
+}

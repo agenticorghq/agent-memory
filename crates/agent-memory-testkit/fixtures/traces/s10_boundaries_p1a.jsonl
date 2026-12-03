@@ -10,7 +10,7 @@
 {"t":"list","id":"l01_nothing_written","agent":"agt_s10_a","input":{"mode":"count"},"expect":{"total":0}}
 {"t":"recall","id":"q01_name_other_agent","agent":"agt_s10_b","cred":{"agent":"agt_s10_a"},"input":{"query":"anything about Billing_Service"},"expect":{"error":"not_found"}}
 {"t":"about","id":"a01_name_other_agent","agent":"agt_s10_b","cred":{"agent":"agt_s10_a"},"input":{"entity":"self"},"expect":{"error":"not_found"}}
-{"t":"op","op":"rule add","id":"r01_agent_rule","agent":"agt_s10_a","input":{"rule":{"text":"Never ask for reviews.","polarity":"forbid","target":"Code_Review","scope":"always"}},"expect":{"error":"forbidden"}}
+{"t":"op","op":"rule add","id":"r01_agent_rule","agent":"agt_s10_a","cred":"agent","input":{"rule":{"text":"Never ask for reviews.","polarity":"forbid","target":"Code_Review","scope":"always"}},"expect":{"error":"forbidden"}}
 {"t":"op","op":"token issue","id":"t01_issue_a","agent":"agt_s10_a","cred":"admin","input":{"agent_id":"agt_s10_a","ttl_s":300,"label":"sandbox-a"},"bind":{"tok_a":"data.token","tok_a_id":"data.token_id"},"expect":{"data":{"expires_at":"2026-03-06T09:05:00.000Z"}}}
 {"t":"op","op":"whoami","id":"t02_whoami","agent":"agt_s10_a","cred":{"token":"tok_a"},"input":{},"expect":{"data":{"role":"agent","agent_id":"agt_s10_a","token_expires_at":"2026-03-06T09:05:00.000Z"}}}
 {"t":"remember","id":"t03_write_with_token","agent":"agt_s10_a","cred":{"token":"tok_a"},"label":"tok_note","input":{"text":"Billing_Service rounds invoice totals half-even.","kind":"fact","about":["Billing_Service"]}}

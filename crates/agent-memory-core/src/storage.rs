@@ -1,0 +1,406 @@
+//! The storage port (storage §5): object-safe traits a backend implements. It declares the
+//! methods the built operations and stages use, with the spec's signatures (E1b adds lexical
+//! search, an entity's mentions, and the recent and salient sets); the rest of §5 (sources,
+//! identity, notes, episodes, export, ...) arrives with the operations that need them.
+//!
+//! Rules for every backend (storage §5): one store per call; the filter applied exactly; typed
+//! failures, never empty results; text arrives redacted; short write transactions opened only by
+//! the store's writer lane; idempotent `put_*` and `enqueue`; object-safe; no generic methods.
+
+use std::sync::Arc;
+
+use crate::model::enums::RuleScope;
+pub use crate::model::graph::*;
+pub use crate::model::lexical::*;
+pub use crate::model::memory::*;
+pub use crate::model::query::*;
+pub use crate::model::vectors::*;
+
+/// An agent id: opaque, ≤ 128 bytes (storage §2.3).
+pub type AgentId = String;
+/// A store id (the registry's key; the memory backend uses the agent id).
+pub type StoreId = String;
+/// A credential id: the device, admin key or issued token (the idempotency caller, §3.7).
+pub type CredentialId = String;
+/// A short ref (`m-5d1e0f2a3b`).
+pub type ShortRef = str;
+/// A rule key (≤ 128 bytes).
+pub type RuleKey = str;
+/// A name key (recall §2.1).
+pub type NameKey = String;
+/// A pipeline worker's id.
+pub type WorkerId = str;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreErrorKind {
+    NotFound,
+    Conflict,
+    Unsupported,
+    Io,
+    Integrity,
+    /// No connection within the wait (storage §7.2: a reader within 100 ms); retryable.
+    Busy,
+    /// The store's schema is newer than this build (storage §13: never written to).
+    VersionUnsupported,
+}
+
+/// A typed storage failure; its message never carries row content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoreError {
+    pub kind: StoreErrorKind,
+    pub message: String,
+}
+
+impl StoreError {
+    pub fn new(kind: StoreErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for StoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}: {}", self.kind, self.message)
+    }
+}
+
+impl std::error::Error for StoreError {}
+
+/// What a backend can do (storage §6).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Capabilities {
+    pub name: String,
+    pub durable: bool,
+    pub stemming: bool,
+    pub fuzzy: bool,
+    pub vector: bool,
+}
+
+/// An agent's state in the registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentState {
+    Active,
+    Archived,
+    Detached,
+}
+
+impl AgentState {
+    pub fn word(self) -> &'static str {
+        match self {
+            AgentState::Active => "active",
+            AgentState::Archived => "archived",
+            AgentState::Detached => "detached",
+        }
+    }
+}
+
+/// A registry row: one agent store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoreRecord {
+    pub id: StoreId,
+    pub agent: AgentId,
+    pub display_name: String,
+    pub state: AgentState,
+    pub layout: String,
+    pub created_at: Millis,
+    pub last_used_at: Option<Millis>,
+}
+
+/// A store to create.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewStore {
+    /// A UUIDv7 from the core's `IdSource` (round 14): backends mint no ids, so the id is
+    /// deterministic under the virtual clock.
+    pub store_id: StoreId,
+    pub agent: AgentId,
+    pub display_name: String,
+    pub settings: Vec<(String, String)>,
+    pub created_at: Millis,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveMode {
+    Archive,
+    Purge,
+}
+
+/// A registry change (stores, indexes, credentials, auth log).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RegistryChange {
+    SetState { agent: AgentId, state: AgentState },
+    Touch { agent: AgentId, at: Millis },
+}
+
+/// A storage driver: an embedded data root, a Postgres database, or memory.
+pub trait Backend: Send + Sync + 'static {
+    fn capabilities(&self) -> Capabilities;
+    fn registry(&self) -> &dyn Registry;
+    /// Opens one agent store. The store manager owns caching of open handles.
+    fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError>;
+    /// Creates the store and registers it.
+    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError>;
+    fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError>;
+}
+
+pub trait Registry: Send + Sync {
+    fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError>;
+    fn apply(&self, change: RegistryChange) -> Result<(), StoreError>;
+    /// `agent list`: stores ordered by agent id, after the given one (round 13).
+    fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
+}
+
+/// The store schema version (storage §13).
+pub type SchemaVersion = u32;
+
+/// Options of a write transaction.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WriteOpts {
+    /// Background (pipeline) batch rather than a foreground acknowledgement.
+    pub background: bool,
+}
+
+pub trait Store: Send + Sync {
+    fn id(&self) -> &StoreId;
+    fn agent(&self) -> &AgentId;
+    fn schema_version(&self) -> Result<SchemaVersion, StoreError>;
+    /// A consistent snapshot of this store for the life of the transaction.
+    fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError>;
+    /// Called only by the store's writer lane.
+    fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
+    fn close(&self) -> Result<(), StoreError>;
+}
+
+/// Pipeline depth of a store: memories not yet consolidated and jobs by state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PipelineDepth {
+    pub pending_memories: u64,
+    pub ready_jobs: u64,
+    pub leased_jobs: u64,
+    pub dead_jobs: u64,
+}
+
+/// A stored idempotent response (`ops_log`, ingestion §3.7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredResponse {
+    pub input_hash: String,
+    /// The encoded `XOutput`.
+    pub response: Vec<u8>,
+    pub revision: Revision,
+    pub at: Millis,
+}
+
+pub trait ReadTxn {
+    fn revision(&self) -> Result<Revision, StoreError>;
+    // memories
+    fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
+    /// Several on a short-ref collision.
+    fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
+    /// Inputs take a ref or an id (interfaces §3.3).
+    fn by_id(&self, id: &crate::ports::Uuid) -> Result<Option<MemRid>, StoreError>;
+    /// Details by memory (`get --detail`, packing); `memories` never loads them.
+    fn details(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, String)>, StoreError>;
+    /// `about` names and kind hints awaiting the link stage (`memory_link_hints`).
+    fn link_hints(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, LinkHints)>, StoreError>;
+    // SPEC: storage §5 names H23 (dedupe on link, `mem_dedupe (text_hash)`) but no port method;
+    // E1a adds `by_text_hash`: rows with the hash and status staged, active, probation or suspect.
+    fn by_text_hash(&self, hash: u64) -> Result<Vec<MemRid>, StoreError>;
+    fn query(&self, q: &MemoryQuery) -> Result<Page<Memory>, StoreError>;
+    fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError>;
+    fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError>;
+    fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError>;
+    /// H11: memories recorded at or after `since`, newest first (the short-term set).
+    fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// H13: memories of salience at least `min`, most salient first, then newest.
+    fn salient(&self, f: &MemoryFilter, min: f32, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    // lexical search (storage §10.3, H16)
+    /// An index's BM25 statistics (FTS5's averages record: indexed rows and their tokens).
+    fn lexical_stats(&self, index: LexIndex) -> Result<LexStats, StoreError>;
+    /// Document counts of the given stems (terms as the index has them; fts5vocab `term = ?`).
+    fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError>;
+    // SPEC: storage §5 has `lexical` and `lexical_details` with an opaque `LexQuery`; E1b has one
+    // method with the index in the query, its shape chosen by the core (frequent terms, §10.3),
+    // and hits carrying the memory row (the core scores frequent terms on the candidates' text).
+    /// The candidates of an OR-ed `MATCH` of `q.terms`: for `Ranked`, the top `4 × limit` by FTS5's
+    /// BM25 (column weights 1.0 / 0.6), retried at 16× and 64× while fewer than `limit` pass the
+    /// filter; for `Newest(n)`, the newest `n` matches without BM25. Every candidate that passes
+    /// the filter is returned, best (or newest) first.
+    fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError>;
+    // graph
+    // SPEC: storage §5's `mentions_of(node, order, &MentionFilter, PageReq)`; E1b takes the read's
+    // `MemoryFilter` (applied to the memory rows) and a limit, and returns the total in the page.
+    /// An entity's mentions whose memories pass the filter (H8 recent, H9 salient), at most `limit`,
+    /// with the total count of such mentions (the node's fan, recall §3.1).
+    fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError>;
+    /// Claim edges of the nodes (H5, H6): the filter applied exactly, ordered by node, predicate,
+    /// then newest `valid_from`; `per_node_limit: None` returns every edge (`check`).
+    fn edges(
+        &self,
+        f: &MemoryFilter,
+        nodes: &[NodeRid],
+        preds: Option<&[String]>,
+        dir: Direction,
+        per_node_limit: Option<u32>,
+    ) -> Result<Vec<Edge>, StoreError>;
+    fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError>;
+    /// Links of the memories (H30): `Out` from them, `In` to them; newest first per memory.
+    fn links(
+        &self,
+        memories: &[MemRid],
+        dir: Direction,
+        types: Option<&[LinkType]>,
+        per_memory_limit: u32,
+    ) -> Result<Vec<Link>, StoreError>;
+    // entities
+    fn nodes(&self, rids: &[NodeRid]) -> Result<Vec<Node>, StoreError>;
+    /// Names and aliases (H1, H2), unmerged nodes.
+    fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError>;
+    /// n- refs; several on a collision (H24).
+    fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError>;
+    /// An external identity `ns:id` (H3).
+    fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError>;
+    fn self_node(&self) -> Result<Option<Node>, StoreError>;
+    /// Where the node's names occur (pseudonymisation, ingestion §14.1).
+    fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError>;
+    // vectors (storage §10.3)
+    fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError>;
+    /// The whole code table of a space: the resident code index's source, one sequential read.
+    fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError>;
+    /// The code rows of the given memories (to refresh resident flags after a change).
+    fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError>;
+    /// Canonical vectors by primary key (the exact rerank of H17).
+    fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError>;
+    // pipeline and idempotency
+    fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
+    fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
+}
+
+/// A savepoint inside a write transaction (per-operation isolation in a batch).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Savepoint(pub u64);
+
+/// A pipeline job kind (storage §7.4 `pipeline_jobs.kind`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum JobKind {
+    Encode = 1,
+    Appraise = 2,
+    Link = 3,
+    /// Adds the vector of a memory encoded without one (ingestion §3.2).
+    Reembed = 11,
+    /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
+    Consolidate = 15,
+}
+
+/// A job to enqueue; enqueue coalesces into a ready job with the same `(kind, target)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewJob {
+    pub kind: JobKind,
+    /// `m:<rid>` for a memory.
+    pub target: String,
+    pub priority: i64,
+    pub next_attempt_at: Millis,
+}
+
+/// A lease token (128 random bits, hex).
+pub type LeaseToken = String;
+
+/// A claimed job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lease {
+    pub job: JobRid,
+    pub kind: JobKind,
+    pub target: String,
+    pub token: LeaseToken,
+    pub attempts: u32,
+}
+
+/// How a job ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JobOutcome {
+    Done,
+    /// Retry at the given time (after the backoff), or dead when `retry_at` is `None`.
+    Failed {
+        error: String,
+        retry_at: Option<Millis>,
+    },
+}
+
+/// An outbox event (interfaces §10), written in the same transaction as the change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewEvent {
+    pub at: Millis,
+    /// Wire `EventKind` number.
+    pub kind: i32,
+    /// `m:<id>`, `n:<id>`, ...
+    pub subject: String,
+    pub session: Option<String>,
+    /// Small data, never memory text.
+    pub data: Vec<(String, String)>,
+}
+
+/// An `ops_log` row; `idempotency_key`, `input_hash` and `response` only on successful,
+/// non-dry-run writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpsEntry {
+    pub at: Millis,
+    pub op: String,
+    pub caller: CredentialId,
+    pub session: Option<String>,
+    /// Ids of the affected objects, never memory text.
+    pub affected: Vec<String>,
+    pub idempotency_key: Option<String>,
+    pub input_hash: Option<String>,
+    pub result: String,
+    pub response: Option<Vec<u8>>,
+}
+
+/// The second half of a commit (storage §7.3, design A): a foreground batch's `COMMIT` with
+/// `synchronous = FULL` runs on the commit pool, off the CPU lane thread, and its operations are
+/// answered only when it returns.
+pub enum CommitStep {
+    /// Already committed (background batches, non-durable backends).
+    Committed(Revision),
+    /// Run on the commit pool; returns the batch's revision once durable.
+    Durable(Box<dyn FnOnce() -> Result<Revision, StoreError> + Send>),
+}
+
+pub trait WriteTxn: ReadTxn {
+    fn savepoint(&mut self) -> Result<Savepoint, StoreError>;
+    fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError>;
+    fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError>;
+    /// `NewMemory.link_hints` written when non-empty.
+    fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError>;
+    /// By the link stage, in its applying transaction.
+    fn clear_link_hints(&mut self, rids: &[MemRid]) -> Result<(), StoreError>;
+    fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError>;
+    fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError>;
+    fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError>;
+    /// Idempotent by `(name_key, disambig)`: an existing node's rid is returned unchanged.
+    fn put_nodes(&mut self, n: &[NewNode]) -> Result<Vec<NodeRid>, StoreError>;
+    // SPEC: ingestion §11 upgrades an existing `concept` node's kind from a hint; storage §5 names
+    // no method for it (put_nodes is idempotent); E1a adds `set_node_kind`.
+    fn set_node_kind(&mut self, node: NodeRid, kind: &str, at: Millis) -> Result<(), StoreError>;
+    fn put_mentions(&mut self, m: &[MentionWrite]) -> Result<(), StoreError>;
+    fn put_links(&mut self, l: &[LinkWrite]) -> Result<(), StoreError>;
+    /// Replaces the spans of the given texts.
+    fn put_spans(&mut self, s: &[SpanWrite]) -> Result<(), StoreError>;
+    /// Idempotent by name: an existing space's id is returned.
+    fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError>;
+    // SPEC: storage §5 has `put_vectors(space, &[(MemRid, &[f32])])`; the codes are computed by the
+    // core (one implementation of centring for every backend) and passed with the vectors, and the
+    // new rows' ids are returned for the resident index. Replaces a memory's vector in the space.
+    fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError>;
+    fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
+    fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;
+    fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError>;
+    /// False when the lease was lost: the caller must apply nothing.
+    fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
+    fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;
+    fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
+    /// Drop = rollback.
+    fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
+    // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so
+    // the port splits it: everything but the durable `COMMIT` happens here, on the lane thread.
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError>;
+}

@@ -1,0 +1,47 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/memory.proto";
+
+message HelloInput { string client = 1; repeated uint32 protocol = 2; }
+// vector: "ready" | "downloading 84/220 MB" | "verifying" | "loading" | "failed: <reason>"
+// http: the HTTP/JSON API is enabled on the TLS port (round 6: field 5 was grpc, renamed before v1 ships)
+message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5; }
+message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Role role = 4; Capabilities capabilities = 5;
+                      string server_id = 6; optional string agent_id = 7; bool single_user = 8; }
+
+// capture
+message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5; }
+message EpisodeEvent { repeated CapturedMessage messages = 1; }
+message OutcomeEvent { string source_kind = 1; Outcome outcome = 2; string summary = 3; optional string detail = 4; repeated string about = 5;
+                       optional float intensity = 6; optional float stakes = 7; optional string evidence = 8; repeated string refs = 9; }
+message FeedbackEvent { Author author = 1; FeedbackPolarity polarity = 2; optional float strength = 3; string text = 4; repeated string refs = 5; }
+message ObservationEvent { string text = 1; repeated string about = 2; optional string detail = 3; }
+message CaptureEvent {
+  google.protobuf.Timestamp at = 1;
+  oneof event { EpisodeEvent episode = 2; OutcomeEvent outcome = 3; FeedbackEvent feedback = 4; ObservationEvent observation = 5; }
+}
+// A harness hook's raw payload, parsed server-side by a versioned adapter; `file` carries a transcript the server asked for
+message HookPayload { string harness = 1; string format = 2; string payload = 3; optional string file_path = 4; optional bytes file = 5; }
+message CaptureInput { repeated CaptureEvent events = 1; optional HookPayload hook = 2; }   // <= 50 events, or one hook payload
+message CaptureAccepted { uint32 event = 1; optional string ref = 2; optional string episode = 3; Stage stage = 4; }
+message CaptureOutput { repeated CaptureAccepted accepted = 1; optional string need_file = 2; }   // need_file: send that path's bytes
+
+// sources
+message ChunkRef { string anchor = 1; string hash = 2; }
+message SourceReadInput { string uri = 1; optional string version = 2; string content_hash = 3; optional string title = 4; string kind = 5;
+                          optional SourceAuthority authority = 6; optional RulePolicy rule_policy = 7; repeated ChunkRef chunks = 8; }
+message SourceDiff { repeated string added = 1; repeated string changed = 2; repeated string removed = 3; uint32 stale_memories = 4; uint32 jobs = 5; }
+message SourceReadOutput { Source source = 1; SourceDiff diff = 2; }
+message SourceChangedInput { string uri = 1; optional string version = 2; string content_hash = 3; repeated ChunkRef chunks = 4; bool reread = 5; }
+message SourceChangedOutput { repeated AgentResult agents = 1; uint32 stale_memories = 2; }
+
+// trajectories, feedback, entities
+message TrajectoryResolveInput { string trajectory = 1; Outcome verdict = 2; repeated string used = 3; optional string note = 4; }
+                                 // verdict: SUCCESS | PARTIAL | FAILURE | ABANDONED | TIMEOUT
+message TrajectoryResolveOutput { uint32 activated = 1; uint32 aborted = 2; }
+message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3; }
+message FeedbackOutput { uint32 applied = 1; }
+message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; }
+message EntityLinkOutput { Node node = 1; }

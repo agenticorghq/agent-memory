@@ -1,0 +1,47 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+
+message Signal { string channel = 1; float value = 2; optional float valence = 3; repeated string tags = 4;
+                 string source_kind = 5; Trust source_trust = 6; optional string evidence = 7; google.protobuf.Timestamp at = 8; }
+message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
+                    repeated Signal signals = 6; }                                    // signals only from get --signals
+message Mention { string node = 1; MentionRole role = 2; }                                  // node: a ref (§3.3 rule 7)
+message Memory {
+  string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
+  Trust trust = 6; reserved 7; Status status = 8; optional RetiredReason retired_reason = 9;
+  Stage stage = 10; Tier tier = 11; Sensitivity sensitivity = 12;
+  string text = 13; optional string detail = 14; optional Triple triple = 15; float confidence = 16;
+  google.protobuf.Timestamp valid_from = 17; optional google.protobuf.Timestamp valid_to = 18;
+  google.protobuf.Timestamp recorded_at = 19; optional google.protobuf.Timestamp retired_at = 20;
+  Appraisal appraisal = 21; float activation = 22;
+  optional SourceAnchor source = 23; bool stale = 24; optional string supersedes = 25;   // supersedes: the older version's ref
+  optional string session = 26; optional string trajectory = 27; repeated Mention mentions = 28;
+  repeated string tags = 29; optional string stack = 30; uint32 epoch = 31; string created_by = 32;
+  optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
+  optional float score = 36;                                                           // recall only
+}
+message Node { string id = 1; string ref = 2; string name = 3; string kind = 4; repeated string aliases = 5;
+               repeated string identities = 6; bool is_self = 7; optional string summary = 8; }
+message GraphNode { Node node = 1; uint32 depth = 2; }
+message Edge { string ref = 1; string from = 2; string predicate = 3; string to = 4; EdgeType type = 5; Trust trust = 6;
+               optional google.protobuf.Timestamp valid_from = 7; optional google.protobuf.Timestamp valid_to = 8; }
+message Link { string from = 1; LinkType type = 2; string to = 3; float weight = 4; }
+message Source { string id = 1; string ref = 2; string node = 3; string uri = 4; string kind = 5; optional string version = 6;
+                 string content_hash = 7; SourceAuthority authority = 8; RulePolicy rule_policy = 9; uint32 stale_chunks = 10;
+                 google.protobuf.Timestamp last_read_at = 11; }
+// memory: the ref of the memory that carries the text; counterpart: a node ref
+message CoreMemory { string id = 1; string ref = 2; string memory = 3; Facet facet = 4; optional string counterpart = 5;
+                     CoreStatus status = 6; float strength = 7; string text = 8; reserved 9; optional uint64 last_change = 10; }
+message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; optional string author = 4; optional string name = 5; string text = 6; }
+message Episode { string id = 1; string ref = 2; optional string session = 3; optional string trajectory = 4;
+                  google.protobuf.Timestamp occurred_at = 5; string state = 6; repeated EpisodeMessage messages = 7; bool purged = 8; }
+message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional google.protobuf.Timestamp first_at = 3;
+                      optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
+                      map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }
+message Watchpoint { string id = 1; string ref = 2; string text = 3; optional string on_entity = 4; optional string on_file_glob = 5;
+                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8; }
+message Note { NoteScope scope = 1; string section = 2; string committed = 3; optional string staged = 4; string etag = 5; }
+message Conflict { string rule = 1; Severity severity = 2; string rule_text = 3; repeated string path = 4;
+                   bool via_untrusted = 5; bool via_proposed = 6; reserved 7; }

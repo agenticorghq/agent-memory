@@ -1,0 +1,17 @@
+[package]
+name = "agent-memory-codegen"
+description = "Workspace tool, never shipped: extracts the IDL from interfaces §14, writes envelopes.proto, and compiles the protos with protox into the committed Rust types, descriptor set and catalogue of agent-memory-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+prost.workspace = true
+prost-types.workspace = true
+prost-build.workspace = true
+protox.workspace = true
+prost-reflect.workspace = true

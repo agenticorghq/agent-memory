@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "status": "completed",
+    "operation_id": "18850",
+    "revision": 0,
+    "next_cursor": null,
+    "total": null,
+    "tokens": 0,
+    "truncated": false,
+    "dropped": 0,
+    "degraded": [],
+    "warnings": [],
+    "deprecations": [],
+    "pending": 0,
+    "elapsed_ms": 0
+  },
+  "error": {
+    "code": "ambiguous",
+    "message": "2 entities match \"Alice\"",
+    "hint": "agent-memory about n-4c1d9e0a7b",
+    "field": "entity",
+    "retry_after_ms": null,
+    "candidates": [
+      {
+        "ref": "n-4c1d9e0a7b",
+        "name": "Alice_Martin",
+        "kind": "person",
+        "summary": "tech lead"
+      }
+    ]
+  },
+  "data": null
+}

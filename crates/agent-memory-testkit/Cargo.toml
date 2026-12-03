@@ -1,0 +1,21 @@
+[package]
+name = "agent-memory-testkit"
+description = "Evaluation harness: parses the fixture traces, checks them against trace.schema.json, runs them through Engine::handle on a VirtualClock in settle and no-settle modes, and reports pass, fail and unsupported per step"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-memory-proto = { workspace = true, features = ["json"] }
+agent-memory-core = { workspace = true, features = ["json", "testkit"] }
+agent-memory-store-memory.workspace = true
+agent-memory-store-sqlite.workspace = true
+agent-memory-embed.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+blake3.workspace = true

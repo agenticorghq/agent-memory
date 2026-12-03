@@ -1,0 +1,153 @@
+syntax = "proto3";
+package agentmemory.v1;
+import "google/protobuf/timestamp.proto";
+import "agentmemory/v1/common.proto";
+import "agentmemory/v1/memory.proto";
+
+// remember
+message RememberInput {
+  string text = 1;                       // 8..65,536 bytes; <= 2,000: the gist; > 2,000 without detail: becomes the detail
+  optional string detail = 2;            // <= 64 KiB; only with text <= 2,000 bytes
+  optional MemoryKind kind = 3;          // absent: FACT; RULE refused (rule add)
+  repeated string about = 4;             // <= 16
+  optional Triple triple = 5;
+  optional Outcome outcome = 6;          // self-report
+  optional Emotion felt = 7;             // self-report
+  optional float intensity = 8;          // self-report, 0..1
+  optional string replaces = 9;
+  optional SourceAnchor source = 10;     // P2
+  optional google.protobuf.Timestamp valid_from = 11;
+  optional google.protobuf.Timestamp valid_to = 12;
+  bool personal = 13;
+  repeated string tags = 14;             // <= 8
+  optional float confidence = 15;
+  optional string stack = 16;
+  map<string, string> entity_kinds = 17; // kind hints for names in about and triple (storage §3.2); used when the link stage creates the node
+}
+message Written { string ref = 1; Stage stage = 2; Status status = 3; }
+message RememberOutput { repeated Written written = 1; repeated string superseded = 2; }
+
+// recall
+// Every flag absent: true (round 7). Typed results: §8.2.
+message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
+message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
+                      optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
+// An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
+message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
+                          string text = 6; }
+// memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
+message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
+                       repeated EvidenceSnippet evidence = 5;
+                       repeated string unmatched_terms = 6; }   // query terms no memory contains (storage §10.3); round 11
+
+// rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
+enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }
+message DeliveredRule { string ref = 1; Polarity polarity = 2; RuleVia via = 3; repeated string path = 4; reserved 5; string text = 6;
+                        RuleScope scope = 7; optional string key = 8; bool proposed = 9; }   // proposed: an unconfirmed suggestion
+
+// about
+enum AboutSection { ABOUT_SECTION_UNSPECIFIED = 0; ABOUT_SECTION_PROFILE = 1; ABOUT_SECTION_RULES = 2; ABOUT_SECTION_FACTS = 3;
+                    ABOUT_SECTION_RELATIONS = 4; ABOUT_SECTION_RELATIONSHIP = 5; ABOUT_SECTION_EPISODES = 6;
+                    ABOUT_SECTION_SOURCES = 7; ABOUT_SECTION_TIMELINE = 8; ABOUT_SECTION_APPRAISAL = 9; }
+message AboutInput { string entity = 1; repeated AboutSection sections = 2; optional google.protobuf.Timestamp as_of = 3;
+                     optional uint32 max_tokens = 4; optional uint32 per_section = 5; map<string, string> cursors = 6; bool include_cold = 7; }
+enum ResolvedBy { RESOLVED_BY_UNSPECIFIED = 0; RESOLVED_BY_REF = 1; RESOLVED_BY_IDENTITY = 2; RESOLVED_BY_NAME = 3; RESOLVED_BY_ALIAS = 4;
+                  RESOLVED_BY_FUZZY = 5; RESOLVED_BY_SELF = 6; RESOLVED_BY_WORKSPACE = 7; }
+message AboutItem { string ref = 1; string text = 2; Trust trust = 3; optional google.protobuf.Timestamp at = 4; optional float salience = 5;
+                    optional Emotion emotion = 6; bool stale = 7; }
+message AboutPage { repeated AboutItem items = 1; uint32 total = 2; optional string next_cursor = 3; }
+message AboutRelation { string ref = 1; string predicate = 2; Direction direction = 3; Node other = 4;
+                        optional google.protobuf.Timestamp valid_from = 5; optional google.protobuf.Timestamp valid_to = 6; Trust trust = 7; }
+message AboutRelations { repeated AboutRelation items = 1; uint32 total = 2; optional string next_cursor = 3; }
+message AboutRelationship { optional CoreMemory core = 1; EntityStats stats = 2; optional AboutItem last_feedback = 3; }
+message SourceProjection { Source source = 1; repeated AboutItem memories = 2; }
+message AboutSources { repeated SourceProjection items = 1; uint32 total = 2; optional string next_cursor = 3; }
+message MonthValence { string month = 1; float valence_mean = 2; uint32 count = 3; }   // "2026-11"
+message AboutAppraisal { map<string, uint32> emotions = 1; float valence_mean = 2; repeated MonthValence trend = 3;
+                         repeated AboutItem most_salient = 4; }
+message AboutOutput { Node entity = 1; ResolvedBy resolved_by = 2; optional Source source = 3; repeated DeliveredRule rules = 4;
+                      AboutPage facts = 5; AboutRelations relations = 6; optional AboutRelationship relationship = 7;
+                      AboutPage episodes = 8; AboutSources sources = 9; optional AboutPage timeline = 10;
+                      optional AboutAppraisal appraisal = 11; string text = 12; }
+
+// relations
+message RelationsInput { string entity = 1; optional Direction direction = 2; repeated string predicates = 3; repeated EdgeType edge_types = 4;
+                         optional uint32 depth = 5; optional uint32 limit_per_node = 6; optional uint32 max_nodes = 7;
+                         optional google.protobuf.Timestamp as_of = 8; optional bool include_untrusted = 9; optional string cursor = 10; }
+message RelationsOutput { repeated GraphNode nodes = 1; repeated Edge edges = 2; repeated Memory memories = 3; bool truncated = 4;
+                          optional string next_cursor = 5; string text = 6; }
+
+// reflect
+message ReflectInput { optional Outcome outcome = 1; optional string lesson = 2; repeated string from = 3; repeated string helped = 4;
+                       repeated string misled = 5; repeated string irrelevant = 6; optional Emotion felt = 7; optional float intensity = 8;
+                       bool core = 9; optional Facet facet = 10; }
+message ReflectPrompt { repeated Memory memories = 1; repeated string questions = 2; }
+message ReflectOutput { optional Written lesson = 1; uint32 feedback_applied = 2; optional ReflectPrompt prompt = 3; string text = 4; }
+
+// forget
+message RefList { repeated string refs = 1; }
+// person: an n- ref, a name or an identity <namespace>:<id>; agents / all_agents: admin fan-out, identity required
+message ForgetPerson { string person = 1; repeated string agents = 2; bool all_agents = 3; }
+message ForgetInput {
+  oneof target { RefList refs = 1; string subject = 2; ForgetPerson person = 3; string source = 4; bool agent_wide = 5; }
+  bool purge = 6;                       // refs, subject, source: default retract; agent_wide always purges; person pseudonymises
+  reserved 7;                           // was include_mentions (round 3)
+  string reason = 8;                    // <= 200 bytes
+}
+message PersonForgotten { string agent_id = 1; string placeholder = 2; string label = 3; string state = 4;   // queued | completed
+                          uint32 memories = 5; uint32 details = 6; uint32 episode_messages = 7; uint32 spans = 8;
+                          uint32 residual = 9; uint32 identities = 10; uint32 aliases = 11; uint32 reembedded = 12;
+                          optional Error error = 13; }
+message ForgetOutput { uint32 retracted = 1; uint32 purged = 2; reserved 3; repeated AgentResult agents = 4;
+                       repeated PersonForgotten people = 5; }
+
+// check
+message CheckInput { repeated string entities = 1; repeated Triple proposed = 2; optional uint32 max_depth = 3; }
+message CheckOutput { Verdict verdict = 1; repeated Conflict conflicts = 2; repeated string unresolved = 3; bool truncated = 4; string text = 5; }
+
+// context
+message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4; }
+// rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
+message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
+// primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
+message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4; }
+
+// notes
+message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
+message NoteGetOutput { repeated Note notes = 1; }
+message NoteSetInput { optional NoteScope scope = 1; string section = 2; string text = 3; optional string if_etag = 4; }
+message NoteSetOutput { Note note = 1; }
+message NoteAppendInput { optional NoteScope scope = 1; string section = 2; string text = 3; }
+message NoteAppendOutput { Note note = 1; }
+message NoteClearInput { optional NoteScope scope = 1; string section = 2; optional string if_etag = 3; }
+message NoteClearOutput { Note note = 1; }
+message NoteCommitInput { optional NoteScope scope = 1; }
+message NoteCommitOutput { uint32 sections = 1; repeated string conflicts = 2; }
+
+// watchpoints
+message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5; }
+message WatchAddOutput { Watchpoint watchpoint = 1; }
+message WatchListInput { bool include_done = 1; }
+message WatchListOutput { repeated Watchpoint watchpoints = 1; }
+message WatchDoneInput { string ref = 1; }
+message WatchDoneOutput { Watchpoint watchpoint = 1; }
+
+// get, list, status
+message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; }
+message GetOutput { repeated Memory memories = 1; repeated Node nodes = 2; repeated Source sources = 3; repeated Episode episodes = 4;
+                    repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6; }
+enum ListMode { LIST_MODE_UNSPECIFIED = 0; LIST_MODE_ITEMS = 1; LIST_MODE_COUNT = 2; LIST_MODE_TIMELINE = 3; }
+message Around { string ref = 1; optional string before = 2; optional string after = 3; optional string edge = 4; } // "7d"; "start" (default) | "end"
+message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; optional string subject = 3; optional string predicate = 4;
+                    optional string object = 5; optional string source = 6; optional string anchor = 7; repeated string tags = 8;
+                    optional string text = 9; optional google.protobuf.Timestamp as_of = 10; optional TimeWindow valid_between = 11;
+                    optional Around around = 12; repeated Status statuses = 13; optional bool stale = 14; optional float min_salience = 15;
+                    optional Emotion emotion = 16; optional ListMode mode = 17; optional string group_by = 18; optional string order = 19;
+                    optional uint32 limit = 20; optional string cursor = 21; }
+// group_by: kind | predicate | subject | emotion | day | month | source; order: newest | oldest | salience (keys and defaults: §8.11)
+message CountGroup { string key = 1; uint64 count = 2; }
+message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
+message StatusInput {}
+message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;
+                       string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9; }

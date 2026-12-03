@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 12, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -30,11 +30,19 @@ vendors (embedding retrieval scores) are inputs to choose candidates, never gate
   what is retrievable at `received`. In both modes a trace can place a drain barrier anywhere.
 - Ground truth refers to fixture **labels**, never to database ids: a label binds the ref a write
   returns (`remember`, `rule add`, `revise`, `capture`); the bench also tags remembered memories
-  `fx:<label>`, so labels survive export and import (rules carry no tags); extracted memories are
-  matched by normalized triple and kind. `expect.active` is R* of §3: the relevant current
+  `fx:<label>`, so labels survive export and import (rules carry no tags). A `remember` without a
+  label that reuses an earlier step's idempotency key (a retry) carries that step's `fx:` tag, so
+  the retry repeats the same input and replays rather than answering `conflict` (S7 `i02`, `i04`);
+  the fixtures README states the same rule. Extracted memories are matched by normalized triple and
+  kind. `expect.active` is R* of §3: the relevant current
   memories of a query, graded by authority, never rules.
 - Several agents per trace: each step names its agent; suites assert that no step affects another
   agent's store.
+- **Model-dependent tests never pass silently.** Tests and suite steps that need the embedding model
+  (the reference vectors, token parity, vector generators, the binary-code gates) skip with a
+  printed reason when the model is not cached, except with `AGENT_MEMORY_REQUIRE_MODEL=1`, where a
+  missing model is a failure. CI sets it on every runner that caches the model and on the
+  reference runner, so a phase exit is never gated on a run that skipped the vectors.
 
 Trace format (JSON lines, abridged; the full format, matchers and harness defaults are in the
 fixtures' README, `crates/agent-memory-testkit/fixtures/README.md`):
@@ -112,7 +120,10 @@ Each phase exit gates the subset its features support ([implementation plan §4]
 In the eval-first order (owner decision, round 12) the P1a column is gated in two steps. The **E1
 exit** gates the P1a subsets of S1, S2, S3, S4, S5 and S11, run in process by the bench on the memory
 and SQLite backends, except S3's binary-code gate at 100k, which needs the bench corpus. The **P1a
-exit** gates that gate, S7, S10 and every P1a subset again through the server. From E0 the bench
+exit** gates that gate, S7, S10 and every P1a subset again through the server. S10 is
+`layer: server`: until the server exists (P0, P1a) its token-credential steps answer `unsupported`
+at the engine layer, and one step that depends on them (S10 line 33, the end-state count) is a known
+failure, reported, not gated. From E0 the bench
 runs all the P1a traces, and E0's exit requires the steps its operations cover to pass.
 
 | Suite | P1a | P1b | P2 | P3b |

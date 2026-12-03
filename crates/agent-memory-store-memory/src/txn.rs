@@ -1,0 +1,515 @@
+//! Read snapshots and write transactions over a [`State`].
+
+use std::sync::{Arc, RwLockWriteGuard};
+
+use agent_memory_core::storage::*;
+
+use crate::state::{Job, JobState, State, Undo, VectorEntry};
+
+/// A consistent snapshot for the life of a read transaction.
+pub struct Snapshot {
+    pub state: Arc<State>,
+}
+
+/// A write transaction: changes are applied in place under the store's write lock and undone on
+/// rollback or drop.
+pub struct Txn<'a> {
+    guard: RwLockWriteGuard<'a, Arc<State>>,
+    undo: Vec<Undo>,
+    committed: bool,
+}
+
+impl<'a> Txn<'a> {
+    pub fn new(guard: RwLockWriteGuard<'a, Arc<State>>) -> Self {
+        let mut t = Txn {
+            guard,
+            undo: Vec::new(),
+            committed: false,
+        };
+        let counters = t.st().counters;
+        t.undo.push(Undo::Counters(counters));
+        t
+    }
+
+    pub(crate) fn st(&self) -> &State {
+        &self.guard
+    }
+
+    /// Mutable state; clones it only when a reader still holds the previous snapshot.
+    fn st_mut(&mut self) -> &mut State {
+        let st = Arc::make_mut(&mut self.guard);
+        // Any change invalidates the lexical index of this state version.
+        st.lex = std::sync::OnceLock::new();
+        st
+    }
+
+    fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {
+        let u = f(self.st_mut());
+        self.undo.push(u);
+    }
+
+    fn counters_undo(&mut self) {
+        let c = self.st().counters;
+        self.undo.push(Undo::Counters(c));
+    }
+}
+
+impl Drop for Txn<'_> {
+    fn drop(&mut self) {
+        if !self.committed {
+            while let Some(u) = self.undo.pop() {
+                self.st_mut().undo(u);
+            }
+        }
+    }
+}
+
+fn not_found(what: &str) -> StoreError {
+    StoreError::new(StoreErrorKind::NotFound, format!("unknown {what}"))
+}
+
+impl Snapshot {
+    pub(crate) fn st(&self) -> &State {
+        &self.state
+    }
+}
+
+crate::read::read_impl!(Snapshot);
+crate::read::read_impl!(Txn<'_>);
+
+impl WriteTxn for Txn<'_> {
+    fn savepoint(&mut self) -> Result<Savepoint, StoreError> {
+        Ok(Savepoint(self.undo.len() as u64))
+    }
+
+    fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError> {
+        while self.undo.len() as u64 > sp.0 {
+            let u = self.undo.pop().expect("undo entry");
+            self.st_mut().undo(u);
+        }
+        Ok(())
+    }
+
+    fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError> {
+        if let Some((rid, _)) = self.st().sessions.get(&s.id).cloned() {
+            let id = s.id.clone();
+            let w = s.clone();
+            self.log(|st| st.set_session(id, Some((rid, w))));
+            return Ok(rid);
+        }
+        self.counters_undo();
+        let rid = {
+            let st = self.st_mut();
+            st.counters.session += 1;
+            SessionRid(st.counters.session)
+        };
+        let (id, w) = (s.id.clone(), s.clone());
+        self.log(|st| st.set_session(id, Some((rid, w))));
+        Ok(rid)
+    }
+
+    fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError> {
+        self.counters_undo();
+        let mut out = Vec::with_capacity(m.len());
+        for NewMemory { memory: mem, link_hints } in m {
+            if self.st().ids.contains_key(&mem.id) {
+                return Err(StoreError::new(StoreErrorKind::Conflict, "duplicate memory id"));
+            }
+            let rid = {
+                let st = self.st_mut();
+                st.counters.mem += 1;
+                MemRid(st.counters.mem)
+            };
+            let mut row = mem.clone();
+            row.rid = rid;
+            row.row_version = 1;
+            self.log(|st| st.set_mem(rid, Some(row)));
+            if !link_hints.is_empty() {
+                let h = link_hints.clone();
+                self.log(|st| st.set_hints(rid, Some(h)));
+            }
+            out.push(rid);
+        }
+        Ok(out)
+    }
+
+    fn clear_link_hints(&mut self, rids: &[MemRid]) -> Result<(), StoreError> {
+        for &rid in rids {
+            if self.st().link_hints.contains_key(&rid) {
+                self.log(|st| st.set_hints(rid, None));
+            }
+        }
+        Ok(())
+    }
+
+    fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError> {
+        let mut n = 0;
+        for ch in c {
+            let mut m = self.st().memories.get(&ch.rid).cloned().ok_or_else(|| not_found("memory"))?;
+            if let Some(s) = ch.stage {
+                m.stage = s;
+            }
+            if let Some(t) = ch.tier {
+                m.tier = t;
+            }
+            if let Some((s, reason, at)) = ch.status {
+                m.status = s;
+                m.retired_reason = reason;
+                m.retired_at = at;
+            }
+            if let Some(v) = ch.valid_to {
+                m.valid_to = v;
+            }
+            if let Some(a) = ch.appraisal {
+                m.appraisal = a;
+            }
+            if let Some(s) = ch.stale {
+                m.stale = s;
+            }
+            if let Some(claim) = &ch.claim {
+                // The triple is reported from the claim edge once there is one (as SQLite does).
+                match claim {
+                    Some(c) => {
+                        let name = |r: NodeRid| self.st().nodes.get(&r).map(|n| n.name.clone());
+                        let (s, o) = (name(c.subject), name(c.object));
+                        let (Some(s), Some(o)) = (s, o) else {
+                            return Err(not_found("claim node"));
+                        };
+                        m.subject_rid = Some(c.subject);
+                        m.object_rid = Some(c.object);
+                        m.triple = Some(RawTriple {
+                            subject: s,
+                            predicate: c.predicate.clone(),
+                            object: o,
+                        });
+                    }
+                    None => {
+                        m.subject_rid = None;
+                        m.object_rid = None;
+                    }
+                }
+            }
+            if let Some(s) = ch.supersedes {
+                m.supersedes = s;
+            }
+            m.row_version += 1;
+            let rid = ch.rid;
+            self.log(|st| st.set_mem(rid, Some(m)));
+            n += 1;
+        }
+        Ok(n)
+    }
+
+    fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError> {
+        let mut n = 0;
+        for &rid in rids {
+            let Some(m) = self.st().memories.get(&rid).cloned() else { continue };
+            self.log(|st| st.set_mem(rid, None));
+            self.log(|st| st.set_detail(rid, None));
+            self.log(|st| st.set_mentions(rid, None));
+            self.log(|st| st.set_hints(rid, None));
+            let links: Vec<_> = self.st().links.keys().filter(|k| k.0 == rid || k.2 == rid).copied().collect();
+            for k in links {
+                self.log(|st| st.set_link(k, None));
+            }
+            for target in [SpanTarget::Gist, SpanTarget::Detail] {
+                self.log(|st| st.set_spans((target, rid.0), None));
+            }
+            // supersedes_rid ON DELETE SET NULL (storage §7.4).
+            let pointing: Vec<Memory> = self.st().memories.values().filter(|x| x.supersedes == Some(rid)).cloned().collect();
+            for mut x in pointing {
+                x.supersedes = None;
+                let r = x.rid;
+                self.log(|st| st.set_mem(r, Some(x)));
+            }
+            let vecs: Vec<VecRid> = self.st().vectors.iter().filter(|(_, v)| v.memory == rid).map(|(r, _)| *r).collect();
+            for v in vecs {
+                self.log(|st| st.set_vector(v, None));
+            }
+            let len = self.st().tombstones.len();
+            self.undo.push(Undo::Tombstones(len));
+            let tomb = (m.id.hyphenated(), t.clone());
+            self.st_mut().tombstones.push(tomb);
+            n += 1;
+        }
+        Ok(n)
+    }
+
+    fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError> {
+        for w in d {
+            let (rid, text) = (w.memory, w.detail.clone());
+            self.log(|st| st.set_detail(rid, Some(text)));
+            if let Some(mut m) = self.st().memories.get(&rid).cloned() {
+                m.has_detail = true;
+                self.log(|st| st.set_mem(rid, Some(m)));
+            }
+        }
+        Ok(())
+    }
+
+    fn put_nodes(&mut self, n: &[NewNode]) -> Result<Vec<NodeRid>, StoreError> {
+        self.counters_undo();
+        let mut out = Vec::new();
+        for node in n {
+            let existing = self.st().node_keys.get(&node.name_key).cloned().unwrap_or_default();
+            if let Some(rid) = existing
+                .into_iter()
+                .find(|r| self.st().nodes.get(r).is_some_and(|x| x.disambig == node.disambig))
+            {
+                out.push(rid);
+                continue;
+            }
+            let rid = {
+                let st = self.st_mut();
+                st.counters.node += 1;
+                NodeRid(st.counters.node)
+            };
+            let mut row = node.clone();
+            row.rid = rid;
+            self.log(|st| st.set_node(rid, Some(row)));
+            out.push(rid);
+        }
+        Ok(out)
+    }
+
+    fn set_node_kind(&mut self, node: NodeRid, kind: &str, at: Millis) -> Result<(), StoreError> {
+        let mut n = self.st().nodes.get(&node).cloned().ok_or_else(|| not_found("node"))?;
+        n.kind = kind.to_string();
+        n.updated_at = at;
+        self.log(|st| st.set_node(node, Some(n)));
+        Ok(())
+    }
+
+    fn put_links(&mut self, l: &[LinkWrite]) -> Result<(), StoreError> {
+        for link in l {
+            if !self.st().memories.contains_key(&link.from) || !self.st().memories.contains_key(&link.to) {
+                return Err(not_found("linked memory"));
+            }
+            let key = (link.from, link.kind, link.to);
+            let v = link.clone();
+            self.log(|st| st.set_link(key, Some(v)));
+        }
+        Ok(())
+    }
+
+    fn put_spans(&mut self, s: &[SpanWrite]) -> Result<(), StoreError> {
+        for w in s {
+            let key = (w.target, w.target_rid);
+            let mut v = w.spans.clone();
+            v.sort_by_key(|x| (x.0, x.1));
+            v.dedup_by_key(|x| (x.0, x.1));
+            self.log(|st| st.set_spans(key, if v.is_empty() { None } else { Some(v) }));
+        }
+        Ok(())
+    }
+
+    fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError> {
+        if let Some(e) = self.st().spaces.iter().find(|x| x.name == s.name) {
+            return Ok(e.id);
+        }
+        self.counters_undo();
+        let len = self.st().spaces.len();
+        self.undo.push(Undo::Spaces(len));
+        let st = self.st_mut();
+        st.counters.space += 1;
+        let mut row = s.clone();
+        row.id = st.counters.space;
+        st.spaces.push(row);
+        Ok(st.counters.space)
+    }
+
+    fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError> {
+        if !self.st().spaces.iter().any(|s| s.id == space) {
+            return Err(not_found("embedding space"));
+        }
+        self.counters_undo();
+        let mut out = Vec::new();
+        for r in rows {
+            if !self.st().memories.contains_key(&r.memory) {
+                return Err(not_found("memory"));
+            }
+            if let Some(old) = self.st().vector_of.get(&(space, r.memory)).copied() {
+                self.log(|st| st.set_vector(old, None));
+            }
+            let rid = {
+                let st = self.st_mut();
+                st.counters.vector += 1;
+                VecRid(st.counters.vector)
+            };
+            let entry = VectorEntry {
+                space,
+                memory: r.memory,
+                vec: r.vec.clone(),
+                code: r.code.clone(),
+            };
+            self.log(|st| st.set_vector(rid, Some(entry)));
+            out.push(rid);
+        }
+        Ok(out)
+    }
+
+    fn put_mentions(&mut self, m: &[MentionWrite]) -> Result<(), StoreError> {
+        for w in m {
+            let mut list = self.st().mentions.get(&w.memory).cloned().unwrap_or_default();
+            if !list.iter().any(|x| x.node == w.node && x.role == w.role) {
+                list.push(w.clone());
+            }
+            let rid = w.memory;
+            self.log(|st| st.set_mentions(rid, Some(list)));
+        }
+        Ok(())
+    }
+
+    fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError> {
+        let len = self.st().signals.len();
+        self.undo.push(Undo::Signals(len));
+        self.st_mut().signals.extend_from_slice(s);
+        Ok(())
+    }
+
+    fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError> {
+        self.counters_undo();
+        for j in jobs {
+            let coalesce = self
+                .st()
+                .jobs
+                .values()
+                .any(|x| x.state == JobState::Ready && x.kind == j.kind && x.target == j.target);
+            if coalesce {
+                continue;
+            }
+            let rid = {
+                let st = self.st_mut();
+                st.counters.job += 1;
+                JobRid(st.counters.job)
+            };
+            let job = Job {
+                rid,
+                kind: j.kind,
+                target: j.target.clone(),
+                priority: j.priority,
+                state: JobState::Ready,
+                attempts: 0,
+                next_attempt_at: j.next_attempt_at,
+                lease_token: None,
+                lease_owner: None,
+                lease_expires_at: None,
+                last_error: None,
+            };
+            self.log(|st| st.set_job(rid, Some(job)));
+        }
+        Ok(())
+    }
+
+    fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError> {
+        let mut ready: Vec<Job> = self
+            .st()
+            .jobs
+            .values()
+            .filter(|j| kinds.contains(&j.kind) && j.next_attempt_at <= now)
+            .filter(|j| j.state == JobState::Ready || (j.state == JobState::Leased && j.lease_expires_at.is_some_and(|t| t <= now)))
+            .cloned()
+            .collect();
+        ready.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.rid.cmp(&b.rid)));
+        ready.truncate(max as usize);
+        self.counters_undo();
+        let mut out = Vec::new();
+        for mut j in ready {
+            let token = {
+                let st = self.st_mut();
+                st.counters.lease += 1;
+                format!("lease-{:016x}", st.counters.lease.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+            };
+            j.state = JobState::Leased;
+            j.lease_token = Some(token.clone());
+            j.lease_owner = Some(w.to_string());
+            j.lease_expires_at = Some(now + lease);
+            out.push(Lease {
+                job: j.rid,
+                kind: j.kind,
+                target: j.target.clone(),
+                token,
+                attempts: j.attempts,
+            });
+            let rid = j.rid;
+            self.log(|st| st.set_job(rid, Some(j)));
+        }
+        Ok(out)
+    }
+
+    fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError> {
+        let Some(mut j) = self.st().jobs.get(&job).cloned() else {
+            return Ok(false);
+        };
+        if j.state != JobState::Leased || j.lease_token.as_deref() != Some(token.as_str()) {
+            return Ok(false);
+        }
+        match outcome {
+            JobOutcome::Done => self.log(|st| st.set_job(job, None)),
+            JobOutcome::Failed { error, retry_at } => {
+                j.attempts += 1;
+                j.last_error = Some(error.chars().take(1024).collect());
+                j.lease_token = None;
+                j.lease_owner = None;
+                j.lease_expires_at = None;
+                match retry_at {
+                    Some(t) => {
+                        j.state = JobState::Ready;
+                        j.next_attempt_at = *t;
+                    }
+                    None => j.state = JobState::Dead,
+                }
+                self.log(|st| st.set_job(job, Some(j)));
+            }
+        }
+        Ok(true)
+    }
+
+    fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError> {
+        self.counters_undo();
+        let len = self.st().events.len();
+        self.undo.push(Undo::Events(len));
+        let st = self.st_mut();
+        for ev in e {
+            st.counters.event += 1;
+            let seq = EventSeq(st.counters.event);
+            st.events.push((seq, ev.clone()));
+        }
+        Ok(EventSeq(st.counters.event))
+    }
+
+    fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError> {
+        self.counters_undo();
+        let len = self.st().ops.len();
+        self.undo.push(Undo::Ops(len));
+        let rev = {
+            let st = self.st_mut();
+            st.counters.revision += 1;
+            Revision(st.counters.revision)
+        };
+        if let (Some(key), Some(hash), Some(resp)) = (&e.idempotency_key, &e.input_hash, &e.response) {
+            let stored = StoredResponse {
+                input_hash: hash.clone(),
+                response: resp.clone(),
+                revision: rev,
+                at: e.at,
+            };
+            let k = (e.caller.clone(), key.clone());
+            self.log(|st| st.set_idem(k, Some(stored)));
+        }
+        let mut entry = e.clone();
+        entry.response = None;
+        self.st_mut().ops.push((rev, entry));
+        Ok(rev)
+    }
+
+    fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
+        self.committed = true;
+        Ok(Revision(self.st().counters.revision))
+    }
+
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
+        // Not durable: the commit is the step.
+        self.commit().map(CommitStep::Committed)
+    }
+}

@@ -1,0 +1,14 @@
+//! Read operations. Each module owns one operation; `entities`, `walk` and `lexical` are the
+//! shared machinery of the read paths (recall §2, §3.1, §7, §8).
+
+pub mod about;
+pub mod check;
+pub mod context;
+pub mod entities;
+pub mod get;
+pub mod lexical;
+pub mod list;
+pub mod recall;
+pub mod relations;
+pub mod rules;
+pub mod walk;

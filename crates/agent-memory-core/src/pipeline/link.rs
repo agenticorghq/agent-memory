@@ -1,0 +1,349 @@
+//! Stage link (ingestion §6, §11): resolves the memory's entities (the `about` names and kind
+//! hints of `memory_link_hints`, and the triple's ends) exactly or by identity, creating nodes with
+//! the hinted or predicate-implied kind; writes the claim edge, mention edges and mention spans;
+//! merges a content duplicate (§3.7); applies cardinality-one supersession at the new
+//! `valid_from` (storage §3.3, AM-ADR-57) or links `CONTRADICTS` when trust forbids it; clears the
+//! link hints, all in the applying transaction.
+//!
+//! The stage computes inside its applying transaction (the writer lane's): its reads are indexed
+//! and short, and they see the claims that earlier jobs of the same batch wrote, so two values of
+//! one single-valued predicate linked in one batch still supersede each other. The `row_version`
+//! check of ingestion §5 is then trivially met (the snapshot is the applying transaction).
+
+use std::collections::HashMap;
+
+use agent_memory_proto::v1::{EventKind, MentionRole};
+
+use crate::error::ApiError;
+use crate::model::enums::{RetiredReason, Stage, Status, StoredKind};
+use crate::model::predicates;
+use crate::model::{parse_ref, short_ref, RefInput, RefKind};
+use crate::storage::*;
+use crate::text::{find_spans, is_identity, name_key, normalize_gist};
+
+use super::{jobs, StageCtx};
+
+/// A live status: what supersession, dedupe and the edge indexes consider.
+fn live(s: Status) -> bool {
+    matches!(s, Status::Active | Status::Probation | Status::Suspect)
+}
+
+/// Resolves names to nodes within one job, creating what is missing.
+struct Resolver<'a> {
+    ctx: &'a StageCtx,
+    trust: crate::model::enums::Trust,
+    hints: &'a LinkHints,
+    cache: HashMap<String, NodeRid>,
+}
+
+impl Resolver<'_> {
+    /// Identity, n- ref, then exact name or alias key; else a new node whose kind is the hint, the
+    /// predicate-implied kind, or `concept` (ingestion §11). A hint upgrades an existing `concept`.
+    fn resolve(&mut self, txn: &mut dyn WriteTxn, name: &str, implied: Option<&str>) -> Result<NodeRid, ApiError> {
+        let name = name.trim();
+        let hint = self.hints.kind_of(name).map(str::to_string);
+        if is_identity(name) {
+            if let Some(n) = txn.node_by_identity(name)? {
+                return Ok(n.rid);
+            }
+        }
+        if let Some(RefInput::Short(RefKind::Node, s)) = parse_ref(name) {
+            let mut found = txn.node_by_ref(&s)?;
+            found.sort_by_key(|n| n.rid);
+            if let Some(n) = found.first() {
+                return Ok(n.rid);
+            }
+        }
+        let key = name_key(name);
+        if let Some(rid) = self.cache.get(&key) {
+            return Ok(*rid);
+        }
+        let mut found = txn.nodes_by_key(std::slice::from_ref(&key))?;
+        // SPEC: ingestion §11 does not say which of several exact matches (two people with one
+        // name, different `disambig`) the link stage picks; E1a prefers the node whose own name
+        // has the key, then no disambiguation, then the oldest.
+        found.sort_by_key(|n| (n.name_key != key, !n.disambig.is_empty(), n.rid));
+        let rid = match found.first() {
+            Some(n) => {
+                if let Some(h) = &hint {
+                    if n.kind == "concept" && h != "concept" {
+                        txn.set_node_kind(n.rid, h, self.ctx.now)?;
+                    }
+                }
+                n.rid
+            }
+            None => {
+                let kind = hint.as_deref().or(implied).unwrap_or("concept").to_string();
+                let id = self.ctx.ids.uuid_v7(self.ctx.now);
+                let node = Node {
+                    rid: NodeRid(0),
+                    id,
+                    r#ref: short_ref(RefKind::Node, &id),
+                    name: name.chars().take(128).collect(),
+                    name_key: key.clone(),
+                    disambig: String::new(),
+                    kind,
+                    is_self: false,
+                    aliases: vec![],
+                    identities: vec![],
+                    summary: None,
+                    trust: self.trust,
+                    created_at: self.ctx.now,
+                    updated_at: self.ctx.now,
+                };
+                txn.put_nodes(&[node])?[0]
+            }
+        };
+        self.cache.insert(key, rid);
+        Ok(rid)
+    }
+}
+
+/// Event time of a mention: `valid_from` for episodic memories, else `recorded_at`.
+fn mention_at(m: &Memory) -> Millis {
+    match m.stored_kind {
+        StoredKind::Experience | StoredKind::Observation if !m.is_rule() => m.valid_from,
+        _ => m.recorded_at,
+    }
+}
+
+pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), ApiError> {
+    let Some(m) = jobs::target_memory(txn, lease)? else { return Ok(()) };
+    if m.stage >= Stage::Linked {
+        return Ok(());
+    }
+    let now = ctx.now;
+    let hints = txn.link_hints(&[m.rid])?.into_iter().next().map(|(_, h)| h).unwrap_or_default();
+    let mut r = Resolver {
+        ctx,
+        trust: m.trust,
+        hints: &hints,
+        cache: HashMap::new(),
+    };
+    let at = mention_at(&m);
+    let mut mentions: Vec<Mention> = Vec::new();
+    let mention = |node, role: MentionRole| Mention {
+        node,
+        memory: m.rid,
+        role: role as i32,
+        at,
+    };
+    let mut claim = None;
+    if let (Some(t), None) = (&m.triple, m.subject_rid) {
+        let s = r.resolve(txn, &t.subject, predicates::implied_kind(&t.predicate, true))?;
+        let o = r.resolve(txn, &t.object, predicates::implied_kind(&t.predicate, false))?;
+        mentions.push(mention(s, MentionRole::Subject));
+        mentions.push(mention(o, MentionRole::Object));
+        claim = Some(Claim {
+            subject: s,
+            predicate: t.predicate.clone(),
+            object: o,
+        });
+    }
+    for a in &hints.about {
+        let n = r.resolve(txn, a, None)?;
+        mentions.push(mention(n, MentionRole::Mention));
+    }
+    if let Some(c) = &claim {
+        txn.update_memories(&[MemoryChange {
+            rid: m.rid,
+            claim: Some(Some(c.clone())),
+            ..Default::default()
+        }])?;
+    }
+    let merged = live(m.status) && dedupe(txn, &m, claim.as_ref(), now)?;
+    if !merged {
+        txn.put_mentions(&mentions)?;
+        spans(txn, &m, &mentions)?;
+        if let Some(c) = &claim {
+            if live(m.status) && predicates::is_single(&c.predicate) {
+                supersede(txn, &m, c, now)?;
+            }
+        }
+    }
+    txn.clear_link_hints(&[m.rid])?;
+    let m = txn.memories(&[m.rid])?.into_iter().next().unwrap_or(m);
+    jobs::advance(txn, &m, Stage::Linked, now)
+}
+
+/// Writes the spans of every mentioned node's name and aliases in the gist and the detail.
+fn spans(txn: &mut dyn WriteTxn, m: &Memory, mentions: &[Mention]) -> Result<(), ApiError> {
+    let mut nodes: Vec<NodeRid> = mentions.iter().map(|x| x.node).collect();
+    nodes.sort();
+    nodes.dedup();
+    let nodes = txn.nodes(&nodes)?;
+    let detail = txn.details(&[m.rid])?.into_iter().next().map(|(_, d)| d);
+    let mut writes = Vec::new();
+    for (target, text) in [(SpanTarget::Gist, Some(m.text.clone())), (SpanTarget::Detail, detail)] {
+        let Some(text) = text else { continue };
+        let mut spans = Vec::new();
+        for n in &nodes {
+            let names: Vec<&str> = std::iter::once(n.name.as_str())
+                .chain(n.aliases.iter().map(String::as_str))
+                .collect();
+            spans.extend(find_spans(&text, &names).into_iter().map(|(s, l)| (n.rid, s, l)));
+        }
+        writes.push(SpanWrite {
+            target,
+            target_rid: m.rid.0,
+            spans,
+        });
+    }
+    txn.put_spans(&writes)?;
+    Ok(())
+}
+
+/// Content duplicates (ingestion §3.7): equal normalized gists, the same kind, trust and claim
+/// (or neither has one), and no detail or the same detail. The newer memory is retired as
+/// `merged` with a `SAME_EVENT` link to the existing one, which gets a repetition signal.
+fn dedupe(txn: &mut dyn WriteTxn, m: &Memory, claim: Option<&Claim>, now: Millis) -> Result<bool, ApiError> {
+    let rids: Vec<MemRid> = txn.by_text_hash(m.text_hash)?.into_iter().filter(|r| *r < m.rid).collect();
+    if rids.is_empty() {
+        return Ok(false);
+    }
+    let gist = normalize_gist(&m.text);
+    let detail = txn.details(&[m.rid])?.into_iter().next().map(|(_, d)| d);
+    let mut candidates = txn.memories(&rids)?;
+    candidates.sort_by_key(|c| c.rid);
+    for c in candidates {
+        // SPEC: ingestion §3.7 compares content, not validity; E1a merges only into a memory that
+        // is linked, live, valid now and bounded like the new one, so a restated value never
+        // disappears into a superseded or expired twin.
+        let same_claim = match (claim, c.subject_rid, c.object_rid, &c.triple) {
+            (None, None, None, None) => true,
+            (Some(k), Some(s), Some(o), Some(t)) => k.subject == s && k.object == o && k.predicate == t.predicate,
+            _ => false,
+        };
+        if !(live(c.status)
+            && c.stage >= Stage::Linked
+            && c.kind() == m.kind()
+            && c.trust == m.trust
+            && c.valid_at(now)
+            && c.valid_to == m.valid_to
+            && same_claim
+            && normalize_gist(&c.text) == gist)
+        {
+            continue;
+        }
+        let other = txn.details(&[c.rid])?.into_iter().next().map(|(_, d)| d);
+        if other.as_deref().map(normalize_gist) != detail.as_deref().map(normalize_gist) {
+            continue;
+        }
+        txn.update_memories(&[MemoryChange {
+            rid: m.rid,
+            status: Some((Status::Retired, Some(RetiredReason::Merged), Some(now))),
+            ..Default::default()
+        }])?;
+        txn.put_links(&[Link {
+            from: m.rid,
+            kind: LinkType::SameEvent,
+            to: c.rid,
+            weight: 1.0,
+            created_at: now,
+        }])?;
+        txn.put_signals(&[SignalWrite {
+            memory: c.rid,
+            channel: "repetition".into(),
+            value: 1.0,
+            valence: None,
+            tags: vec![],
+            source_kind: "engine".into(),
+            source_trust: m.trust,
+            at: now,
+        }])?;
+        txn.append_events(&[NewEvent {
+            at: now,
+            kind: EventKind::StatusChanged as i32,
+            subject: format!("m:{}", m.id.hyphenated()),
+            session: m.session.clone(),
+            data: vec![
+                ("to".into(), "retired".into()),
+                ("reason".into(), "merged".into()),
+                ("into".into(), c.r#ref.clone()),
+            ],
+        }])?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Cardinality-one supersession at the new `valid_from` (storage §3.3, ingestion §14): of two
+/// current values of the subject's predicate, the later `valid_from` wins (then the later
+/// `recorded_at`), and the other ends at the winner's `valid_from`, never later than a `valid_to`
+/// it has; when the winner's trust may not supersede the other's, both stay current with a
+/// `CONTRADICTS` link and a surprise signal.
+fn supersede(txn: &mut dyn WriteTxn, m: &Memory, c: &Claim, now: Millis) -> Result<(), ApiError> {
+    let mut f = MemoryFilter::current(now);
+    f.at = TimeSel::Any;
+    let edges = txn.edges(&f, &[c.subject], Some(std::slice::from_ref(&c.predicate)), Direction::Out, None)?;
+    // SPEC: storage §3.3 speaks of "a new current value"; E1a treats a claim with the same object
+    // as the same value (no supersession: content dedupe and recall's collapse handle twins).
+    let others: Vec<MemRid> = edges
+        .iter()
+        .filter(|e| e.memory != m.rid && e.object != c.object)
+        .map(|e| e.memory)
+        .collect();
+    let mut me = m.clone();
+    for other in txn.memories(&others)? {
+        let key = |x: &Memory| (x.valid_from, x.recorded_at, x.rid);
+        let (winner, loser) = if key(&me) > key(&other) { (&me, &other) } else { (&other, &me) };
+        let cut = winner.valid_from;
+        if loser.valid_to.is_some_and(|t| t <= cut) {
+            continue;
+        }
+        if winner.trust.may_supersede(loser.trust) {
+            let (w, l) = (winner.rid, loser.rid);
+            let mut changes = vec![MemoryChange {
+                rid: l,
+                valid_to: Some(Some(cut)),
+                ..Default::default()
+            }];
+            if w == me.rid && me.supersedes.is_none() {
+                changes.push(MemoryChange {
+                    rid: w,
+                    supersedes: Some(Some(l)),
+                    ..Default::default()
+                });
+            }
+            let loser_id = loser.id.hyphenated();
+            let winner_ref = winner.r#ref.clone();
+            txn.update_memories(&changes)?;
+            txn.put_links(&[Link {
+                from: w,
+                kind: LinkType::Supersedes,
+                to: l,
+                weight: 1.0,
+                created_at: now,
+            }])?;
+            txn.append_events(&[NewEvent {
+                at: now,
+                kind: EventKind::Superseded as i32,
+                subject: format!("m:{loser_id}"),
+                session: None,
+                data: vec![("by".into(), winner_ref)],
+            }])?;
+            if let Some(fresh) = txn.memories(&[me.rid])?.into_iter().next() {
+                me = fresh;
+            }
+        } else {
+            txn.put_links(&[Link {
+                from: me.rid,
+                kind: LinkType::Contradicts,
+                to: other.rid,
+                weight: 1.0,
+                created_at: now,
+            }])?;
+            txn.put_signals(&[SignalWrite {
+                memory: me.rid,
+                channel: "surprise".into(),
+                value: 1.0,
+                valence: None,
+                tags: vec![],
+                source_kind: "engine".into(),
+                source_trust: me.trust,
+                at: now,
+            }])?;
+        }
+    }
+    Ok(())
+}

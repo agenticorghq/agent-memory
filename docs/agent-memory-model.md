@@ -1,6 +1,6 @@
 # agent-memory: memory model
 
-Status: design (revision of 2026-12-02, rounds 2 to 7, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the cognitive model: layers, memory records, appraisal and salience, consolidation,
 forgetting, identity and the human-to-agent translation. Mechanics live in the companion specs:
 the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-write-path), ranking in
@@ -154,11 +154,14 @@ cited as provenance, and distilled into memories by extraction
 
 Every memory has a **gist** (`text`, ≤ 2,000 bytes, recommended ≤ 300) used for retrieval and
 rendering, and an optional **detail** (≤ 64 KiB: a log excerpt, a diff summary, the full rationale)
-kept verbatim (after redaction).
+kept verbatim after redaction: only the gist and the tags are sanitized at intake; a detail is
+sanitized by the renderer when shown.
 
 - The threshold is explicit: a `text` of at most 2,000 bytes is the gist. A longer `text` given
   without a separate detail becomes the detail, and the gist is its first sentences up to 300
-  bytes, cut at a sentence boundary. This is deterministic and happens at intake, so the memory is
+  bytes, cut at a sentence boundary (`.`, `!` or `?` followed by whitespace or the end). When even
+  the first sentence is longer than 300 bytes, the gist is cut at the last word boundary within 297
+  bytes and ends with `...`. This is deterministic and happens at intake, so the memory is
   retrievable at once. A `text` over 2,000 bytes together with a separate detail is refused.
 - **Only the gist is embedded.** A detail is found lexically while it is in the hot set (and with
   `deep` once archived), never by vector. Long content that must be found by meaning (a long chat

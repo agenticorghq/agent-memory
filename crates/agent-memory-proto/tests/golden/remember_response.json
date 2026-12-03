@@ -1,0 +1,28 @@
+{
+  "meta": {
+    "status": "completed",
+    "operation_id": "18843",
+    "revision": 9007199254740991,
+    "next_cursor": null,
+    "total": null,
+    "tokens": 0,
+    "truncated": false,
+    "dropped": 0,
+    "degraded": [],
+    "warnings": [],
+    "deprecations": [],
+    "pending": 1,
+    "elapsed_ms": 0
+  },
+  "error": null,
+  "data": {
+    "written": [
+      {
+        "ref": "m-77c0de21aa",
+        "stage": "received",
+        "status": "active"
+      }
+    ],
+    "superseded": []
+  }
+}

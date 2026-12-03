@@ -1,0 +1,43 @@
+{
+  "id": "0193b2d4-11aa-7000-8000-5d1e0f2a3b00",
+  "ref": "m-5d1e0f2a3b",
+  "kind": "lesson",
+  "class": "procedural",
+  "authority": "heuristic",
+  "trust": "agent",
+  "status": "active",
+  "retired_reason": null,
+  "stage": "received",
+  "tier": "hot",
+  "sensitivity": "normal",
+  "text": "Billing tests fail on macOS",
+  "detail": null,
+  "triple": {
+    "subject": "Billing_Service",
+    "predicate": "RUNS_ON",
+    "object": "macOS"
+  },
+  "confidence": 0.75,
+  "valid_from": "2026-03-01T09:00:00.000Z",
+  "valid_to": null,
+  "recorded_at": "2026-03-01T09:00:00.123Z",
+  "retired_at": null,
+  "appraisal": null,
+  "activation": 0,
+  "source": null,
+  "stale": false,
+  "supersedes": null,
+  "session": null,
+  "trajectory": null,
+  "mentions": [],
+  "tags": [
+    "fx:flaky"
+  ],
+  "stack": null,
+  "epoch": 0,
+  "created_by": "dev_test",
+  "rule_key": null,
+  "polarity": null,
+  "rule_scope": null,
+  "score": null
+}

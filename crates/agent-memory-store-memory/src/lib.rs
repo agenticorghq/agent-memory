@@ -1,0 +1,183 @@
+//! The memory backend (storage §9): state in ordered maps behind one lock per agent store; reads
+//! take a consistent snapshot (an `Arc` of the state); a write transaction applies its changes in
+//! place under the store's write lock and keeps an undo log, so a savepoint or a dropped
+//! transaction rolls back exactly. Not durable. Intended for tests, the bench and small stores.
+#![forbid(unsafe_code)]
+
+mod lexical;
+mod query;
+mod read;
+mod state;
+mod txn;
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, RwLock};
+
+use agent_memory_core::storage::*;
+
+pub use state::State;
+
+/// The registry of the memory backend.
+#[derive(Debug, Default)]
+pub struct MemoryRegistry {
+    stores: RwLock<BTreeMap<AgentId, StoreRecord>>,
+}
+
+impl Registry for MemoryRegistry {
+    fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError> {
+        Ok(self.stores.read().map_err(poisoned)?.get(agent).cloned())
+    }
+
+    fn apply(&self, change: RegistryChange) -> Result<(), StoreError> {
+        let mut stores = self.stores.write().map_err(poisoned)?;
+        match change {
+            RegistryChange::SetState { agent, state } => {
+                let rec = stores
+                    .get_mut(&agent)
+                    .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown agent"))?;
+                rec.state = state;
+            }
+            RegistryChange::Touch { agent, at } => {
+                if let Some(rec) = stores.get_mut(&agent) {
+                    rec.last_used_at = Some(rec.last_used_at.map_or(at, |l| l.max(at)));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError> {
+        let stores = self.stores.read().map_err(poisoned)?;
+        Ok(stores
+            .values()
+            .filter(|r| after.is_none_or(|a| r.agent.as_str() > a.as_str()))
+            .take(limit as usize)
+            .cloned()
+            .collect())
+    }
+}
+
+pub(crate) fn poisoned<T>(_: T) -> StoreError {
+    StoreError::new(StoreErrorKind::Integrity, "lock poisoned")
+}
+
+/// The memory backend: one [`MemoryStore`] per agent.
+#[derive(Debug, Default)]
+pub struct MemoryBackend {
+    registry: MemoryRegistry,
+    stores: RwLock<BTreeMap<StoreId, Arc<MemoryStore>>>,
+}
+
+impl MemoryBackend {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl Backend for MemoryBackend {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            name: "memory".into(),
+            durable: false,
+            stemming: false,
+            fuzzy: false,
+            vector: false,
+        }
+    }
+
+    fn registry(&self) -> &dyn Registry {
+        &self.registry
+    }
+
+    fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError> {
+        let stores = self.stores.read().map_err(poisoned)?;
+        let store = stores
+            .get(id)
+            .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
+        Ok(store.clone() as Arc<dyn Store>)
+    }
+
+    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError> {
+        let mut registry = self.registry.stores.write().map_err(poisoned)?;
+        if registry.contains_key(&spec.agent) {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the agent exists"));
+        }
+        let id: StoreId = spec.store_id.clone();
+        if id.is_empty() || self.stores.read().map_err(poisoned)?.contains_key(&id) {
+            return Err(StoreError::new(StoreErrorKind::Conflict, "the store id is empty or taken"));
+        }
+        let store = Arc::new(MemoryStore {
+            id: id.clone(),
+            agent: spec.agent.clone(),
+            state: RwLock::new(Arc::new(State::default())),
+        });
+        self.stores.write().map_err(poisoned)?.insert(id.clone(), store);
+        registry.insert(
+            spec.agent.clone(),
+            StoreRecord {
+                id: id.clone(),
+                agent: spec.agent.clone(),
+                display_name: spec.display_name.clone(),
+                state: AgentState::Active,
+                layout: "memory".into(),
+                created_at: spec.created_at,
+                last_used_at: None,
+            },
+        );
+        Ok(id)
+    }
+
+    fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError> {
+        let mut registry = self.registry.stores.write().map_err(poisoned)?;
+        let agent = registry.values().find(|r| &r.id == id).map(|r| r.agent.clone());
+        let agent = agent.ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
+        match mode {
+            ArchiveMode::Archive => {
+                if let Some(r) = registry.get_mut(&agent) {
+                    r.state = AgentState::Archived;
+                }
+            }
+            ArchiveMode::Purge => {
+                registry.remove(&agent);
+                self.stores.write().map_err(poisoned)?.remove(id);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// One agent store in memory.
+#[derive(Debug)]
+pub struct MemoryStore {
+    id: StoreId,
+    agent: AgentId,
+    state: RwLock<Arc<State>>,
+}
+
+impl Store for MemoryStore {
+    fn id(&self) -> &StoreId {
+        &self.id
+    }
+
+    fn agent(&self) -> &AgentId {
+        &self.agent
+    }
+
+    fn schema_version(&self) -> Result<SchemaVersion, StoreError> {
+        Ok(1)
+    }
+
+    fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
+        let snapshot = self.state.read().map_err(poisoned)?.clone();
+        Ok(Box::new(txn::Snapshot { state: snapshot }))
+    }
+
+    fn write(&self, _opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {
+        let guard = self.state.write().map_err(poisoned)?;
+        Ok(Box::new(txn::Txn::new(guard)))
+    }
+
+    fn close(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
+}

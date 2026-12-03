@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-02, rounds 2 to 9, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -49,12 +49,17 @@ both repositories and Agentic Org's adapter tests check that the copies match):
 
 Behaviour: replace with `[REDACTED]`, line by line; count replacements (returned as `redactions`);
 irreversible. A message more than 50 % redacted is stored flagged `mostly_redacted` and not sent to
-extraction. Contact details (email addresses, phone numbers) are redacted from memory text too;
-person identities are stored only as identity links (email as a hash).
+extraction. Contact details are redacted from memory text too: email addresses, and phone numbers
+in two shapes only, so dates, versions and counts survive: `+` followed by 8-15 digits (spaces,
+dots, dashes and parentheses allowed between them), and the North American shapes `ddd-ddd-dddd`,
+`ddd.ddd.dddd` and `(ddd) ddd-dddd`, not preceded by a letter or digit. Person identities are
+stored only as identity links (email as a hash).
 
 `agent-memory-core::sanitize` normalizes text shown to a model: strips control (except newline and
 tab), bidirectional and invisible format characters, folds lookalike `<`, `>`, `=` to ASCII, and
-neutralizes fence tokens. It runs at intake and again in the renderer.
+neutralizes fence tokens. At intake it runs on the gist and the tags; a detail is stored verbatim
+after redaction ([model §3.2](agent-memory-model.md#32-gist-and-detail)) and sanitized by the
+renderer whenever it is shown, as is every other rendered string.
 
 ## 3. Live write path
 
@@ -67,6 +72,7 @@ neutralizes fence tokens. It runs at intake and again in the renderer.
                           ▼
                  agent's writer lane (priority: ack) ──group commit──▶ one transaction:
                    INSERT memories (stage received, tier hot) + memory_details + signals
+                   + memory_link_hints (about names, kind hints; when given)
                    + session upsert + enqueue(encode) + memory_events(received) + ops_log
                           │ the lane thread hands the transaction over and moves on
                           ▼
@@ -100,8 +106,9 @@ S-7).
 
 Stage is monotonic and independent of status (`staged`, `active`, `retired`, ...) and of tier
 (`hot`, `warm`, `cold`). When the model is not loaded, the embedding backlog exceeds 5,000 jobs, or
-a memory has waited more than 1 s for its vector, `encode` completes without a vector, flags the
-memory, and a `reembed` job adds the vector later: the pipeline never blocks on the model, so
+a memory has waited more than 1 s for its vector, `encode` completes without a vector and flags
+the memory, the flag being the memory's pending `reembed` job (kind 11, claimed only while the
+embedder is ready), which adds the vector later: the pipeline never blocks on the model, so
 appraisal, linking and consolidation keep their budgets even when embedding falls behind; only
 vector retrieval of those memories (and their cosine-based related links, added when the vector
 arrives) lags, reported in `meta.pending`. Saving a memory never waits for an embedding.
@@ -187,8 +194,11 @@ one busy agent cannot starve the others.
 - **Content duplicates** are merged at the link stage, not at intake. Two memories are duplicates
   when their normalized gists are equal (NFKC, Unicode case folding, whitespace runs folded to one
   space, trimmed), with the same kind, the same trust, the same triple after entity resolution (or
-  neither has one) and no detail or the same detail hash; anything else is kept apart (recall's
-  collapse still hides the lower-scoring of two near twins). The newer memory is retired as `merged`
+  neither has one) and no detail or the same detail hash; and the existing memory is linked
+  (stage ≥ `linked`), live (`staged`, `active`, `probation` or `suspect`), valid now and has the
+  same `valid_to`, so a restated value never disappears into a superseded or expired twin (the
+  oldest such twin is kept). Anything else is kept apart (recall's collapse still hides the
+  lower-scoring of two near twins). The newer memory is retired as `merged`
   with a `SAME_EVENT` link to the existing one, which gains `support_count + 1`, a use event and a
   repetition signal. `get` on the merged ref shows the surviving memory.
 - Worker submissions are lease-guarded: at most one application per job.
@@ -254,7 +264,7 @@ or episodes in the agent's store at intake:
 All background work of an agent is in its store's `pipeline_jobs` table
 ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)): `encode`, `appraise`, `link`,
 `extract`, `reappraise`, `replay`, `reflect`, `consolidate_entities`, `decay`, `identity`,
-`reembed`, `purge`, `project`, `forget_person`.
+`reembed`, `purge`, `project`, `forget_person` and `consolidate` (the fourth stage of §6, kind 15).
 
 - Enqueue coalesces only into a **ready** job for the same `(kind, target)`. If the existing job is
   leased (running), a new ready job is enqueued behind it, so a change that arrives during
@@ -266,7 +276,9 @@ All background work of an agent is in its store's `pipeline_jobs` table
   a random 128-bit lease token; in-process workers lease for 60 s and renew every 20 s; external
   workers lease for 5 minutes (default) and renew every lease/3.
 - Finish checks the lease token inside the applying transaction; a late or duplicate finish answers
-  `conflict` and applies nothing: at-most-once application, at-least-once attempts.
+  `conflict` and applies nothing: at-most-once application, at-least-once attempts. A job that fails
+  while a ready job for the same `(kind, target)` was enqueued behind it is dropped rather than
+  rescheduled (`jobs_once` allows one ready job per pair, and the newer one covers the target).
 - Done jobs are deleted (their effect is in `memory_events`); dead jobs stay until requeued or
   purged after 30 days.
 
@@ -276,7 +288,7 @@ All background work of an agent is in its store's `pipeline_jobs` table
 | --- | --- | --- |
 | encode | Spot mentions in the gist and the first 4 KiB of the detail (entity dictionary); embed the gist (background batches of 8 to 32 on the background embedding thread, no prefix for the default model, 512-token truncation); novelty = 1 − cosine to the nearest current memory (one KNN) or, without vectors, the normalized top BM25 overlap | Vector and code (canonical rows; the resident code index updated after commit), pending mentions, `novelty` signal, stage |
 | appraise | Gather signals: request and capture signals, calibrated self-report ([model §4.3](agent-memory-model.md#43-calibrating-self-report)), `goal` (mention overlap with the trajectory's objective entities and the purpose facet), `stakes` (high-stakes entities in store settings; rules targeting a mentioned entity), `social` (person mentions or a principal author); compute S, v, s, labels and the decay `d`; when `S ≥ 0.6`, enqueue `reappraise` for tag-window neighbours | Appraisal columns, signals, `mentions.salience`, stage |
-| link | Resolve mentions (§11; people and agents by identity or exact name only, fuzzy matches become merge candidates) and write mention edges; write the claim edge for a triple; cardinality-one supersession or `CONTRADICTS` (with a surprise signal); dedupe by `text_hash` or current triple (§3.7); `RELATED` links (cosine ≥ 0.85, ≤ 8); `FOLLOWED_BY` to the trajectory's previous memory; `SAME_EVENT` between the agent's note and a capture of the same event (≤ 10 min apart, cosine ≥ 0.9, shared mentions); update `entity_stats`; enqueue `reappraise` if link added signals | Mentions, links, claim fields, supersessions, stats, stage |
+| link | Resolve mentions: the memory's `about` names and kind hints recorded at intake (`memory_link_hints`, deleted in the applying transaction) and the spotted names (§11; people and agents by identity or exact name only, fuzzy matches become merge candidates) and write mention edges; write the claim edge for a triple; cardinality-one supersession or `CONTRADICTS` (with a surprise signal); dedupe by `text_hash` or current triple (§3.7); `RELATED` links (cosine ≥ 0.85, ≤ 8); `FOLLOWED_BY` to the trajectory's previous memory; `SAME_EVENT` between the agent's note and a capture of the same event (≤ 10 min apart, cosine ≥ 0.9, shared mentions); update `entity_stats`; enqueue `reappraise` if link added signals | Mentions, links, claim fields, supersessions, stats, stage |
 | consolidate | Set detail archiving by salience; initialize activation (creation event), `decay`, `tier_check_at`; queue extraction of a long detail (> 2 KiB, `S ≥ 0.5`) when a worker is configured | Activation and tier fields, detail `archive_at`, stage |
 
 All four run in-process on pipeline worker threads; each commits through the agent's writer lane at
@@ -584,7 +596,10 @@ nothing outside the provided refs is superseded; nothing is written outside the 
 ## 11. Entity resolution
 
 1. **Identity**: an author or entity with an external identity resolves through `node_identities`.
-2. **Exact**: name key or alias key; `merged_into` followed.
+2. **Exact**: name key or alias key; `merged_into` followed. When several nodes match (two people
+   with one name, told apart by `disambig`), the link stage takes the node whose own name has the
+   key over one that matches by alias, then the node without a disambiguation, then the oldest; a
+   person it should not be is told apart by identity (`entity link`) or an `n-` ref.
 3. **Fuzzy** (P2): candidates from the trigram index (`node_names`, top 50), accepted when the
    Jaccard similarity of 3-character shingle sets is ≥ 0.82 and the kinds agree (or one is
    `concept`); keys shorter than 6 characters match exactly only. Bounded: one indexed query.
@@ -649,10 +664,11 @@ Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are
 | --- | --- |
 | `remember` | Intake (§3.1); `replaces` supersedes at intake when the caller's trust allows (old `valid_to` = new `valid_from`). Without `replaces`, a new current value of a single-valued predicate supersedes at the link stage, with the same rule: the memory with the later `valid_from` wins (on a tie, the later `recorded_at`), and the other gets `valid_to` = the winner's `valid_from` (never later than a `valid_to` it already has); when the winner's writer may not supersede the other's trust, both stay current with a `CONTRADICTS` link ([storage §3.3](agent-memory-storage.md#33-predicate-registry)) |
 | `revise supersede` | Old `valid_to = at`; new memory `valid_from = at`, `supersedes`; trust check |
+| Supersession checks (`replaces`, `revise supersede`) | In this order: the trust check (a writer below the memory's trust answers `forbidden`, so an agent touching a rule or an admin memory is refused first); a rule answers `invalid_input` (rules change only through `rule add`, `rule apply` and `rule retract`; `revise` of any kind on a rule too); a retired memory answers `conflict`; a replacement whose `valid_from` is before the old memory's `valid_from` answers `invalid_input`. A replacement at the **same instant** as the old memory's `valid_from` is allowed: the old memory gets `valid_to = valid_from`, an empty validity interval, so it is current at no instant, stays in history (`timeline`, `get`) and keeps its status. An old `valid_to` already earlier than the new `valid_from` is kept |
 | `revise retract` / `forget` (retract) | `status = retired(retracted)`, `retired_at = now`; reversible by `revise restore` |
 | `forget --purge`, `--agent-wide` | Delete rows and derived rows (FTS, vectors, mentions, spans, links, signals, exposures, details) under the declared foreign-key actions; purge episode text; tombstones; `ops_log` keeps ids only; identity lineage keeps memory ids; `forget_log` entry |
 | `forget --person` | Pseudonymisation (§14.1): nothing learned is deleted |
-| `rule add` | Admin only; `authority = rule`, `status = active`; target and `applies_to` resolved or created in the same transaction, so the rule is delivered and checked as soon as it is acknowledged, before any link stage; always-rules budget |
+| `rule add` | Admin only; `authority = rule`, `status = active`; target and `applies_to` resolved or created in the same transaction and stored as the rule's mention edges (target: role `object`; `applies_to`: role `subject`; no rule columns), so the rule is delivered and checked as soon as it is acknowledged, before any link stage; always-rules budget |
 | `rule apply` | Admin only. Per listed agent, in its lane: upsert by key (supersede on change); `rule_index` updated |
 | `rule confirm` | Admin only; `proposed` → `active` |
 | `identity edit` | Admin only; an `admin`-trust memory about `self`, then the facet change with that memory in its lineage (role `edit`) |

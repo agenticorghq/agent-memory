@@ -1,0 +1,253 @@
+//! The dispatcher (plan §2.1): the one entry every door calls. Decode, limits, authorize (role,
+//! agent binding, content trust, `act_as`), idempotency, route; then the response envelope.
+
+pub mod authorize;
+pub mod idempotency;
+pub mod limits;
+pub mod reply;
+mod route;
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use agent_memory_proto::catalogue::{self, MethodSpec};
+use agent_memory_proto::v1::{ErrorCode, Render, RequestMeta, ResponseMeta, ResponseStatus};
+use prost::Message;
+
+pub use authorize::{Caller, CallerRole, Effective, Grant};
+pub use reply::Reply;
+
+use crate::engine::Engine;
+use crate::error::ApiError;
+use crate::storage::{AgentId, Millis, Store};
+
+/// The context of one call, handed to the operation's handler.
+pub struct Ctx<'a> {
+    pub engine: &'a Engine,
+    pub caller: &'a Caller,
+    pub spec: &'static MethodSpec,
+    pub meta: RequestMeta,
+    pub grant: Grant,
+    /// The bound agent store (store-scoped operations).
+    pub store: Option<crate::runtime::store_manager::OpenStore>,
+    /// The engine clock at receipt: every write of the call happens at this time.
+    pub now: Millis,
+    /// blake3 of the operation, its canonical input and the write-shaping metadata.
+    pub input_hash: Option<String>,
+}
+
+impl Ctx<'_> {
+    pub fn agent(&self) -> Result<&AgentId, ApiError> {
+        self.grant
+            .agent
+            .as_ref()
+            .ok_or_else(|| ApiError::invalid("meta.agent", "no agent named"))
+    }
+
+    pub fn store(&self) -> Result<&Arc<dyn Store>, ApiError> {
+        self.store
+            .as_ref()
+            .map(|(_, s)| s)
+            .ok_or_else(|| ApiError::not_found("no such agent"))
+    }
+
+    pub fn is_admin(&self) -> bool {
+        self.grant.role == Effective::Admin
+    }
+
+    pub fn render_text(&self) -> bool {
+        self.meta.render == Some(Render::Text as i32)
+    }
+
+    pub fn session_id(&self) -> Option<String> {
+        self.meta.session.as_ref().map(|s| s.id.clone()).filter(|s| !s.is_empty())
+    }
+
+    /// Records the decoded input for idempotency (its canonical re-encoding is hashed).
+    pub fn set_input<M: Message>(&mut self, input: &M) {
+        self.input_hash = Some(idempotency::input_hash(self.spec.name, &input.encode_to_vec(), &self.meta));
+    }
+}
+
+/// What a handler returns: the encoded `XOutput` and the response metadata it decides.
+#[derive(Debug, Clone, Default)]
+pub struct Output {
+    pub data: Vec<u8>,
+    /// Rendered text (`render: text`), already in `data.text` when the output has that field.
+    pub text: Option<String>,
+    pub status: Option<ResponseStatus>,
+    pub revision: Option<u64>,
+    pub next_cursor: Option<String>,
+    pub total: Option<u64>,
+    pub truncated: bool,
+    pub warnings: Vec<String>,
+    /// Generators or features skipped (`meta.degraded`, a closed list, interfaces §3.2).
+    pub degraded: Vec<String>,
+    /// Items cut by the budget (`meta.dropped`).
+    pub dropped: u32,
+    /// The estimated tokens of the selection (`meta.tokens`), when the handler measured it;
+    /// otherwise the estimate of `text`.
+    pub tokens: Option<u32>,
+}
+
+impl Output {
+    pub fn new<M: Message>(m: &M) -> Self {
+        Self {
+            data: m.encode_to_vec(),
+            ..Default::default()
+        }
+    }
+}
+
+/// The largest request (interfaces §5: 413 beyond 4 MiB on HTTP).
+pub const MAX_REQUEST: usize = 4 << 20;
+
+/// Handles one call end to end.
+pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) -> Reply {
+    let started = Instant::now();
+    let operation_id = engine.next_operation_id();
+    let Some(spec) = catalogue::by_method(method) else {
+        let e = ApiError::unsupported("unknown operation");
+        let meta = ResponseMeta {
+            status: ResponseStatus::Completed as i32,
+            operation_id,
+            ..Default::default()
+        };
+        return reply::build(None, meta, Some(e.to_wire()), None, None);
+    };
+    let mut meta = ResponseMeta {
+        status: ResponseStatus::Completed as i32,
+        operation_id,
+        ..Default::default()
+    };
+    let mut render: Option<i32> = None;
+    let result = run(engine, caller, spec, request, &mut meta, &mut render);
+    meta.elapsed_ms = started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+    match result {
+        Ok(out) => {
+            meta.status = out.status.unwrap_or(ResponseStatus::Completed) as i32;
+            if let Some(r) = out.revision {
+                meta.revision = r;
+            }
+            meta.next_cursor = out.next_cursor.clone();
+            meta.total = out.total;
+            meta.truncated = out.truncated;
+            meta.warnings.extend(out.warnings.iter().cloned());
+            meta.degraded = out.degraded.clone();
+            meta.dropped = out.dropped;
+            if let Some(t) = &out.text {
+                meta.tokens = crate::text::estimate_tokens(t);
+            }
+            if let Some(t) = out.tokens {
+                meta.tokens = t;
+            }
+            let rendered = match render.and_then(|r| Render::try_from(r).ok()) {
+                Some(Render::Text) => Some(out.text.clone().unwrap_or_else(|| "ok".into())),
+                _ => None,
+            };
+            let mut reply = reply::build(Some(spec), meta, None, Some(out.data), rendered);
+            render_json(&mut reply, render);
+            reply
+        }
+        Err(e) => {
+            let rendered = (render == Some(Render::Text as i32)).then(|| {
+                format!(
+                    "error {}: {}\n",
+                    e.code.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase(),
+                    e.message
+                )
+            });
+            let mut reply = reply::build(Some(spec), meta, Some(e.to_wire()), None, rendered);
+            render_json(&mut reply, render);
+            reply
+        }
+    }
+}
+
+#[cfg(feature = "json")]
+fn render_json(reply: &mut Reply, render: Option<i32>) {
+    if render == Some(Render::Json as i32) {
+        reply.rendered = Some(reply.to_amp_json().to_compact());
+    }
+}
+
+#[cfg(not(feature = "json"))]
+fn render_json(_reply: &mut Reply, _render: Option<i32>) {}
+
+fn run(
+    engine: &Engine,
+    caller: &Caller,
+    spec: &'static MethodSpec,
+    request: &[u8],
+    meta_out: &mut ResponseMeta,
+    render: &mut Option<i32>,
+) -> Result<Output, ApiError> {
+    // decode
+    if request.len() > MAX_REQUEST {
+        return Err(ApiError::too_large("the request is over 4 MiB"));
+    }
+    let raw = reply::RawRequest::decode(request).map_err(|_| ApiError::invalid("input", "the request does not decode"))?;
+    let meta = raw.meta.unwrap_or_default();
+    *render = meta.render;
+    // limits
+    limits::check_meta(&meta)?;
+    // authorize
+    let grant = authorize::authorize(caller, spec, &meta)?;
+    let store = match &grant.agent {
+        Some(agent) => Some(engine.stores.active(agent)?.ok_or_else(|| ApiError::not_found("no such agent"))?),
+        None => None,
+    };
+    let mut ctx = Ctx {
+        engine,
+        caller,
+        spec,
+        meta,
+        grant,
+        store,
+        now: engine.now(),
+        input_hash: None,
+    };
+    if let Some(agent) = ctx.grant.agent.clone() {
+        engine.stores.touch(&agent, ctx.now);
+    }
+    // route (idempotency is applied inside the agent's lane by the write helper)
+    let input = raw.input.unwrap_or_default();
+    let out = route::route(&mut ctx, &input)?;
+    if let Some(store) = ctx.store.as_ref().map(|(_, s)| s.clone()) {
+        let depth = store.read()?.pipeline_depth()?;
+        meta_out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
+        if depth.ready_jobs > 10_000 {
+            meta_out.warnings.push("pipeline_backlog".into());
+        }
+        if out.revision.is_none() {
+            meta_out.revision = store.read()?.revision()?.0;
+        }
+    }
+    Ok(out)
+}
+
+/// `unsupported` for an operation this build does not have yet.
+pub fn not_built(spec: &MethodSpec) -> ApiError {
+    ApiError::new(
+        ErrorCode::Unsupported,
+        format!("{} (phase {}) is not built in this engine milestone (E1)", spec.cli, spec.phase),
+    )
+}
+
+/// Decodes an operation's `XInput`; a malformed input is `invalid_input`.
+pub fn decode_input<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
+    M::decode(input).map_err(|_| ApiError::invalid("input", "the input does not decode"))
+}
+
+/// Checks a string's byte length: `min..=max`.
+pub fn check_len(field: &str, value: &str, min: usize, max: usize) -> Result<(), ApiError> {
+    if value.len() < min || value.len() > max {
+        let msg = if min > 0 {
+            format!("{field} must be {min} to {max} bytes")
+        } else {
+            format!("{field} must be at most {max} bytes")
+        };
+        return Err(ApiError::invalid(field, msg));
+    }
+    Ok(())
+}
