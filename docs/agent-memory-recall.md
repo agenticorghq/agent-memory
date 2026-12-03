@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -111,10 +111,10 @@ loading) are skipped and listed in `meta.degraded`.
 
 ### 3.2 Fusion and multipliers
 
-Weighted reciprocal rank fusion over L, V and G (ranks from 1, `k = 60`):
+Weighted reciprocal rank fusion over L, V and G (ranks from 1, `k = 20`):
 
 ```
-rrf(d)   = Σ_g  w_g / (60 + rank_g(d))          defaults: w_L = 1.0, w_V = 1.0, w_G = 0.8
+rrf(d)   = Σ_g  w_g / (k + rank_g(d))           defaults: w_L = 1.0, w_V = 0.75, w_G = 0.75, k = 20
 final(d) = rrf(d) · T · C · U · S · B · X · R · I
 ```
 
@@ -136,7 +136,11 @@ P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
 relevance dominant. Valence does not enter the score. All weights are configuration, calibrated by
 the procedure of [evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights) (S3,
-LongMemEval and S8; first in E2). Until then the defaults above hold. Rules are not ranked (§8).
+LongMemEval and S8). The defaults above come from the first calibration (E2, round 16): E1's
+weights (`w_L = 1.0, w_V = 1.0, w_G = 0.8, k = 60`) let the weaker generator's head interleave with
+the stronger one's top (a flat curve at `k = 60`), and a steeper `k` with less vector improved the
+confirming half; `w_G` keeps E1's ratio to `w_L`, because LongMemEval cannot measure it. Rules are
+not ranked (§8).
 
 ### 3.3 Collapse
 
@@ -189,16 +193,16 @@ and these memories:
      m-9b9b (3), m-7a7a (4).
    - E: message `e-1c2d3e4f5a` "never deploy billing on Fridays without the canary", authored by
      Alice_Martin, boosted.
-3. **Fusion** (×1000):
+3. **Fusion** (×1000, the defaults of §3.2):
 
 | Memory | L | V | G | rrf | T | I | R | final |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| m-6e5d4c3b2a | 2 | 1 | 2 | 45.4 | 1.0 | 1.15 | 1.03 | 53.3 |
-| m-2a3b4c5d6e | 1 | 2 | 1 | 45.6 | 1.0 | 1.07 | 1.05 | 51.0 |
-| m-7a7a7a7a7a | - | 5 | 4 | 27.9 | 1.0 | 0.99 | 0.98 | 26.9 |
-| m-9b9b9b9b9b | 3 | - | 3 | 28.6 | 0.9 | 0.93 | 0.88 | 21.1 |
+| m-6e5d4c3b2a | 2 | 1 | 2 | 115.3 | 1.0 | 1.15 | 1.03 | 136.5 |
+| m-2a3b4c5d6e | 1 | 2 | 1 | 117.4 | 1.0 | 1.07 | 1.05 | 131.9 |
+| m-7a7a7a7a7a | - | 5 | 4 | 61.2 | 1.0 | 0.99 | 0.98 | 59.4 |
+| m-9b9b9b9b9b | 3 | - | 3 | 76.1 | 0.9 | 0.93 | 0.88 | 56.0 |
 
-   Relevance alone is a near-tie (45.6 vs 45.4); salience and activation (P1b factors) put the
+   Relevance alone is a near-tie (117.4 vs 115.3); salience and activation (P1b factors) put the
    high-stakes rollback first. With only P1a factors, m-2a3b would rank first.
 4. **Pack and render**: m-2a3b under FACTS, m-6e5d under EVENTS (label `[fear]` because S ≥ 0.6),
    the authored message under EVIDENCE, all inside the memory fence; m-7a7a and m-9b9b follow in

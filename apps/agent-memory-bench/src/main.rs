@@ -6,17 +6,92 @@
 //! without it recall runs lexical + graph and the report says so. `AGENT_MEMORY_REQUIRE_MODEL=1`
 //! makes a missing model an error.
 //!
+//! `--fusion wL,wV,wG,k` runs with other fusion weights (the calibration's S3 check, evaluation
+//! §4.2).
+//!
 //! `agent-memory-bench lexical [--rows N] [--queries N] [--backend sqlite|memory]`: H16 per query
 //! class at 10k memories (evaluation §5).
+//!
+//! `agent-memory-bench longmemeval --data <dir> --backend sqlite|memory --out <dir> [--model <dir>]
+//! [--workers N] [--limit N] [--only id,id] [--no-cache] [--reuse] [--grid] [--split-seed N]
+//! [--embed-threads N] [--extra-emb <stem>] [--no-tags]`: LongMemEval-S retrieval through the
+//! engine (plan E2; testkit `longmemeval`). `--data` is the spike's data directory
+//! (`spikes/lme-baseline/data`: the dataset under `raw/lme/`, its precomputed embeddings under
+//! `work/` and `emb/`); outputs (ranking files, per-question records, `results.json`, `results.md`,
+//! SQLite stores) go under `--out`. `--grid` adds the fusion calibration of evaluation §4.2.
 #![forbid(unsafe_code)]
 
 mod lexical;
 
-const USAGE: &str = "usage: agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>]
-       agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]";
+const USAGE: &str = "usage: agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>]
+       agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags]";
+
+fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
+    let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
+    let [w_lexical, w_vector, w_graph, k] = v.as_slice() else {
+        return None;
+    };
+    Some(agent_memory_core::read::recall::rank::FusionConfig {
+        k: *k,
+        w_lexical: *w_lexical,
+        w_vector: *w_vector,
+        w_graph: *w_graph,
+    })
+}
+
+fn longmemeval(mut it: std::slice::Iter<'_, String>) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let model = std::env::var_os("AGENT_MEMORY_MODEL_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("spikes/embed-candle/models/granite"));
+    let mut o = agent_memory_testkit::longmemeval::Options {
+        data: std::path::PathBuf::new(),
+        out: std::path::PathBuf::new(),
+        backend: agent_memory_testkit::BackendKind::Sqlite,
+        model_dir: if model.is_relative() { root.join(model) } else { model },
+        cache: true,
+        limit: None,
+        only: vec![],
+        workers: 3,
+        reuse: false,
+        grid: false,
+        split_seed: agent_memory_testkit::longmemeval::SPLIT_SEED,
+        embed_threads: 2,
+        extra_emb: vec![],
+        tags: true,
+    };
+    while let Some(a) = it.next() {
+        let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
+        let num = |v: String| v.parse::<usize>().unwrap_or_else(|_| fail(USAGE, 2));
+        match a.as_str() {
+            "--data" => o.data = val().into(),
+            "--out" => o.out = val().into(),
+            "--backend" => o.backend = agent_memory_testkit::BackendKind::parse(&val()).unwrap_or_else(|| fail(USAGE, 2)),
+            "--model" => o.model_dir = val().into(),
+            "--workers" => o.workers = num(val()),
+            "--limit" => o.limit = Some(num(val())),
+            "--only" => o.only = val().split(',').map(str::to_string).collect(),
+            "--no-cache" => o.cache = false,
+            "--reuse" => o.reuse = true,
+            "--grid" => o.grid = true,
+            "--split-seed" => o.split_seed = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--embed-threads" => o.embed_threads = num(val()),
+            "--extra-emb" => o.extra_emb.push(val().into()),
+            "--no-tags" => o.tags = false,
+            _ => fail(USAGE, 2),
+        }
+    }
+    if o.data.as_os_str().is_empty() || o.out.as_os_str().is_empty() {
+        fail(USAGE, 2);
+    }
+    let s = agent_memory_testkit::longmemeval::run(&o).unwrap_or_else(|e| fail(&e, 1));
+    print!("{}", s.markdown);
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut fusion = None;
     let (mut suite, mut backend, mut out, mut md, mut fixtures) = (
         "all".to_string(),
         "memory".to_string(),
@@ -27,6 +102,7 @@ fn main() {
     let mut it = args.iter();
     match it.next().map(String::as_str) {
         Some("run") => {}
+        Some("longmemeval") => return longmemeval(it),
         Some("lexical") => {
             let (mut rows, mut queries, mut backend) = (10_000usize, 300usize, "sqlite".to_string());
             while let Some(a) = it.next() {
@@ -52,6 +128,7 @@ fn main() {
             "--out" => out = Some(std::path::PathBuf::from(val())),
             "--md" => md = Some(std::path::PathBuf::from(val())),
             "--fixtures" => fixtures = std::path::PathBuf::from(val()),
+            "--fusion" => fusion = Some(parse_fusion(&val()).unwrap_or_else(|| fail(USAGE, 2))),
             _ => fail(USAGE, 2),
         }
     }
@@ -67,7 +144,17 @@ fn main() {
             "no model (AGENT_MEMORY_MODEL_DIR unset): lexical + graph only, vector-dependent gates n/a"
         }
     );
-    let opts = agent_memory_testkit::RunOptions { backend: kind, embedder };
+    if let Some(f) = fusion {
+        eprintln!(
+            "agent-memory-bench: fusion weights wL={} wV={} wG={} k={}",
+            f.w_lexical, f.w_vector, f.w_graph, f.k
+        );
+    }
+    let opts = agent_memory_testkit::RunOptions {
+        backend: kind,
+        embedder,
+        fusion,
+    };
     let report = agent_memory_testkit::run_suite_with(&fixtures, &suite, &opts).unwrap_or_else(|e| fail(&e, 1));
     let summary = report.to_markdown();
     if let Some(path) = out {

@@ -16,6 +16,7 @@ agent-memory-store-memory.workspace = true
 agent-memory-store-sqlite.workspace = true
 agent-memory-embed.workspace = true
 serde_json.workspace = true
-
-[dev-dependencies]
+# The LongMemEval adapter (E2): binary requests through `Engine::handle` (prost) and blake3 keys
+# for the embedding cache and its opaque tags. Both are already in the core's closure; no new crate.
+prost.workspace = true
 blake3.workspace = true

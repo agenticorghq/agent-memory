@@ -34,7 +34,7 @@ pub struct EngineConfig {
     pub commit_threads: usize,
     /// The lexical shape (`search.frequent_term_*`, storage §10.3).
     pub lexical: crate::read::lexical::LexConfig,
-    /// Recall's fusion weights (recall §3.2).
+    /// Recall's fusion weights and RRF `k` (recall §3.2, calibrated by evaluation §4.2).
     pub fusion: crate::read::recall::rank::FusionConfig,
 }
 
@@ -73,6 +73,8 @@ pub struct Engine {
     /// Bench only: another lexical shape (the unwindowed shape the frequent-term rule is gated
     /// against, or the 2 % rule without its floor).
     lexical_override: Mutex<Option<crate::read::lexical::LexConfig>>,
+    /// Bench only: other fusion weights (the calibration sweep of evaluation §4.2).
+    fusion_override: Mutex<Option<crate::read::recall::rank::FusionConfig>>,
     op_seq: AtomicU64,
 }
 
@@ -95,6 +97,7 @@ impl Engine {
             context_sessions: Mutex::new(Default::default()),
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
+            fusion_override: Mutex::new(None),
             op_seq: AtomicU64::new(0),
         }
     }
@@ -184,6 +187,20 @@ impl Engine {
     #[cfg(feature = "testkit")]
     pub fn set_lexical_config(&self, c: Option<crate::read::lexical::LexConfig>) {
         if let Ok(mut o) = self.lexical_override.lock() {
+            *o = c;
+        }
+    }
+
+    /// The fusion weights and RRF `k` `recall` uses (the configuration, or the bench's override).
+    pub fn fusion_config(&self) -> crate::read::recall::rank::FusionConfig {
+        self.fusion_override.lock().ok().and_then(|o| *o).unwrap_or(self.cfg.fusion)
+    }
+
+    /// Bench only: runs `recall` with other fusion weights (`None`: the configured ones), so the
+    /// calibration of evaluation §4.2 sweeps its grid on one engine.
+    #[cfg(feature = "testkit")]
+    pub fn set_fusion_config(&self, c: Option<crate::read::recall::rank::FusionConfig>) {
+        if let Ok(mut o) = self.fusion_override.lock() {
             *o = c;
         }
     }

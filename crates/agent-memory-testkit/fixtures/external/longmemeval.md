@@ -74,15 +74,22 @@ For each session `i` in time order (sort every file by parsed `haystack_dates`, 
    their order and the clock stays monotonic.
 2. Each **user** turn becomes one `remember` on an admin connection with
    `content_trust = person` (the user is a person whose words a host relays; access §2.2):
-   `{text: content, kind: "event", tags: ["lme:s:<session_id>", "lme:t:<session_id>_<turn index>"]}`
-   and `meta.session = {id: <session_id>}`, so `Memory.session` also carries the session.
+   `{text: content, kind: "event", tags: ["lmes:<h(session_id)>", "lmet:<h(session_id, turn index)>"]}`
+   and `meta.session = {id: <h(session_id)>}`, where `h` is a hash spelled in 16 lower-case letters.
+   **Tags are opaque** because tags are indexed lexically (`search_extra`): LongMemEval's session ids
+   carry ground-truth tokens (`answer_…` for evidence sessions, `…_abs_…`) that BM25 would match, and
+   a separator such as `lme:s:` adds the tokens `s` and `t`, which "what's" and "don't" match. Letters
+   only, so the redactor's phone rule cannot touch them. The adapter keeps the tag-to-turn map itself.
+   Turns under 8 bytes are refused by `remember`'s minimum length (`invalid_input`; 466 references in
+   S, none of them evidence) and count as never retrieved.
 3. Each **assistant** turn becomes one `remember` with `act_as = agent` (the assistant is the
    agent itself; its words are its own episodic memory) and the same tags. Assistant turns are not
    in the official corpus, so the "official-compatible" variant below leaves them out; the
    "engine-native" variant keeps them, because `single-session-assistant` questions ask about them.
 4. The ground truth uses labels, as every fixture does: the evidence of question `q` is the set of
-   `lme:t:` tags of user turns with `has_answer` in `answer_session_ids` (turn level), and the
-   `lme:s:` tags of those sessions (session level). Database ids never appear in ground truth.
+   `lmet:` tags of user turns with `has_answer` in `answer_session_ids` (turn level), and the
+   `lmes:` tags of those sessions (session level), mapped back through the adapter's table. Database
+   ids never appear in ground truth.
 
 Turns longer than 2,000 bytes become a 300-byte gist plus a detail at intake (model §3.2). Only
 the gist is embedded; the detail is searched lexically while it is hot (recall §3.1). The spec's
@@ -106,9 +113,11 @@ episode-level scores stop at k = 3 until extraction turns episodes into memories
 ### 2.3 Questions
 
 For each instance, after ingestion and a settle barrier: `clock` = `question_date`; then
-`recall {query: question, k: 50, max_tokens: 8000}` (no `as_of`: the question is asked "now").
-The ranked list is `RecallOutput.memories` (`include.memories` defaults to true); each memory maps
-to its turn and session through its `lme:` tags. Session ranking: the rank of a session is the rank
+`recall {query: question, k: 50, max_tokens: 8000}` (no `as_of`: the question is asked "now";
+`as_of` would also switch the vector generator off, recall §3.1). The clock never goes back: 76 S
+questions are dated before their last session, so they are asked right after the last write and see
+the whole history, as the official protocol ranks it. The ranked list is `RecallOutput.memories`
+(`include.memories` defaults to true); each memory maps to its turn and session through its tags. Session ranking: the rank of a session is the rank
 of its first memory in the list.
 
 ## 3. Metrics and baselines
@@ -142,7 +151,11 @@ Gate-like target to watch (not a gate): hybrid at least as good as the better of
 vector-only on session `recall_all@10`, mirroring the S3 paraphrase gate. The first retrieval
 baseline of the search layer (outside the engine, evaluation §6.1) met it overall (0.842 against
 0.821 for vector alone) but not on multi-session questions (0.678 against 0.736), and found the
-frequent-term floor and the absent-term rule missing from the design (storage §10.3).
+frequent-term floor and the absent-term rule missing from the design (storage §10.3). Through the
+engine (E2, evaluation §6.2) the calibrated hybrid meets it overall (0.881 against 0.826 for vector
+alone) and on multi-session questions; ablations use a bench-only generator switch, since `recall`
+offers no generator choice. The calibration objective's NDCG@10 here is the official turn-level
+`ndcg_any@10`.
 
 ### 3.2 QA accuracy second
 

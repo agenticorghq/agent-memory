@@ -83,6 +83,7 @@ dependencies = [
  "agent-memory-store-memory",
  "agent-memory-store-sqlite",
  "blake3",
+ "prost",
  "serde_json",
 ]
 

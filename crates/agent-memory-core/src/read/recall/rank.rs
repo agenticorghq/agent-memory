@@ -1,7 +1,7 @@
 //! Fusion, multipliers and collapse of `recall` (recall §3.2, §3.3).
 //!
-//! `rrf(d) = Σ_g w_g / (60 + rank_g(d))` over the lexical, vector and graph lists (ranks from 1;
-//! `w_L = 1.0`, `w_V = 1.0`, `w_G = 0.8`), then `final = rrf · T · C · S · B`, the P1a factors:
+//! `rrf(d) = Σ_g w_g / (k + rank_g(d))` over the lexical, vector and graph lists (ranks from 1;
+//! the defaults below), then `final = rrf · T · C · S · B`, the P1a factors:
 //! trust, confidence, status and time-bounded. Collapse: memories with the same subject and a
 //! cardinality-one predicate keep one (higher trust, then the latest `valid_from`); identical
 //! normalized gists keep the highest score.
@@ -13,7 +13,8 @@ use crate::model::predicates;
 use crate::storage::*;
 use crate::text::name_key;
 
-/// The fusion's settings (calibrated by S3 and S8, recall §3.2).
+/// The fusion's settings: the generator weights and RRF's `k` (recall §3.2), calibrated by the
+/// procedure of evaluation §4.2 (AM-ADR-76).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FusionConfig {
     pub k: f64,
@@ -22,13 +23,31 @@ pub struct FusionConfig {
     pub w_graph: f64,
 }
 
+/// The weights E1 shipped (recall §3.2 as written in round 15): `w_L = 1.0`, `w_V = 1.0`,
+/// `w_G = 0.8`, `k = 60`; the baseline of the first calibration.
+pub const E1_FUSION: FusionConfig = FusionConfig {
+    k: 60.0,
+    w_lexical: 1.0,
+    w_vector: 1.0,
+    w_graph: 0.8,
+};
+
 impl Default for FusionConfig {
+    /// The first calibration (E2-3, evaluation §4.2), run 2026-12-03 on LongMemEval-S through the
+    /// engine (`agent-memory-bench longmemeval --grid`, results in
+    /// `crates/agent-memory-testkit/external-results/longmemeval/`): of the 250-setting grid
+    /// (weights in {0.5, 0.75, 1, 1.5, 2}, `k` in {20, 60}), the best on the fitting half of the 419
+    /// scored questions (split seed 20261203, stratified by question type; ties toward E1's
+    /// ratios) is `w_L = 1.0`, `w_V = 0.75`, `k = 20` (`w_G` is not measurable there: no entities, so
+    /// G is empty; it keeps E1's ratio to `w_L`, 0.75 on the grid). Macro NDCG@10 over the question
+    /// types: fit 0.758 against 0.751 for [`E1_FUSION`], confirming half 0.754 against 0.744; every
+    /// S3 gate holds on the memory and SQLite backends (paraphrase gain +0.352 Recall@10).
     fn default() -> Self {
         Self {
-            k: 60.0,
+            k: 20.0,
             w_lexical: 1.0,
-            w_vector: 1.0,
-            w_graph: 0.8,
+            w_vector: 0.75,
+            w_graph: 0.75,
         }
     }
 }
