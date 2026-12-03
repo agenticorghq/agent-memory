@@ -278,8 +278,8 @@ fn v12_predicates_and_structural_claims() {
     );
     let v = run(&f, &payload(vec![memory(t("Docling", "REQUIRES_RUNTIME", "Python"))], vec![])).unwrap();
     assert!(
-        v.memories.is_empty() && rejected(&v, "V12"),
-        "a structural predicate needs entities"
+        v.memories.len() == 1 && v.memories[0].triple.is_none() && rejected(&v, "V12"),
+        "a structural predicate needs entities: the triple goes, the memory stays"
     );
     let ents = vec![
         json!({"name": "Docling", "kind": "library", "match": null, "aliases": []}),

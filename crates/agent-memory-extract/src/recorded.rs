@@ -8,17 +8,22 @@
 //! JSON), written by hand for fixtures.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::{Error, Extractor, Request, Response, Usage};
+use crate::{rebase, Error, Extractor, Request, Response, Usage};
 
 pub struct RecordedExtractor {
     dir: PathBuf,
     inner: Option<Arc<dyn Extractor>>,
     /// Reported at submit when replaying (the file's own extractor id wins).
     id: (String, String),
+    /// What the wrapped extractor was asked and charged in record mode (cache hits are free).
+    live_calls: AtomicU64,
+    live_input: AtomicU64,
+    live_output: AtomicU64,
 }
 
 impl RecordedExtractor {
@@ -28,6 +33,9 @@ impl RecordedExtractor {
             dir: dir.into(),
             inner: None,
             id: ("recorded".into(), "1".into()),
+            live_calls: AtomicU64::new(0),
+            live_input: AtomicU64::new(0),
+            live_output: AtomicU64::new(0),
         }
     }
 
@@ -38,7 +46,21 @@ impl RecordedExtractor {
             dir: dir.into(),
             inner: Some(inner),
             id,
+            live_calls: AtomicU64::new(0),
+            live_input: AtomicU64::new(0),
+            live_output: AtomicU64::new(0),
         }
+    }
+
+    /// The calls the wrapped extractor answered (cache misses) and the tokens they used.
+    pub fn live(&self) -> (u64, Usage) {
+        (
+            self.live_calls.load(Ordering::SeqCst),
+            Usage {
+                input_tokens: self.live_input.load(Ordering::SeqCst),
+                output_tokens: self.live_output.load(Ordering::SeqCst),
+            },
+        )
     }
 
     pub fn dir(&self) -> &Path {
@@ -58,6 +80,7 @@ impl RecordedExtractor {
             "schema": req.schema_id,
             "extractor": {"model": r.model, "version": r.version},
             "usage": {"input_tokens": r.usage.input_tokens, "output_tokens": r.usage.output_tokens},
+            "reference_time": rebase::normalise(req.input_json).1.map(agent_memory_core::proto::time::format_ms),
             "payload": payload,
         });
         let key = req.key();
@@ -81,6 +104,15 @@ impl RecordedExtractor {
             Some(Value::String(s)) => s.clone(),
             Some(p) => p.to_string(),
             None => return Err(Error::new(format!("{key}: the recorded file has no payload"), false)),
+        };
+        // Recorded at another reference time than this request's: rebase (see `rebase`).
+        let recorded = v
+            .get("reference_time")
+            .and_then(Value::as_str)
+            .and_then(|t| agent_memory_core::proto::time::parse_ms(t).ok());
+        let payload = match (recorded, rebase::normalise(req.input_json).1) {
+            (Some(from), Some(to)) => rebase::shift_payload(&payload, from, to),
+            _ => payload,
         };
         Ok(Some(Response {
             payload,
@@ -110,6 +142,9 @@ impl Extractor for RecordedExtractor {
             ));
         };
         let r = inner.extract(req)?;
+        self.live_calls.fetch_add(1, Ordering::SeqCst);
+        self.live_input.fetch_add(r.usage.input_tokens, Ordering::SeqCst);
+        self.live_output.fetch_add(r.usage.output_tokens, Ordering::SeqCst);
         self.store(req, &r)?;
         Ok(r)
     }

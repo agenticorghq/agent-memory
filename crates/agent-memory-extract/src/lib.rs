@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod prompt;
+pub mod rebase;
 pub mod recorded;
 pub mod schema;
 pub mod worker;
@@ -37,10 +38,13 @@ pub struct Request<'a> {
 }
 
 impl Request<'_> {
-    /// The cache key: blake3 over schema id, system prompt and input, length-prefixed.
+    /// The cache key: blake3 over schema id, system prompt and input, length-prefixed. The
+    /// input's `reference_time` is left out, so one session is one key whatever its date (the
+    /// recorded layer rebases the output, see [`rebase`]).
     pub fn key(&self) -> String {
         let mut h = blake3::Hasher::new();
-        for part in [self.schema_id, self.system, self.input_json] {
+        let (input, _) = rebase::normalise(self.input_json);
+        for part in [self.schema_id, self.system, input.as_str()] {
             h.update(&(part.len() as u64).to_be_bytes());
             h.update(part.as_bytes());
         }

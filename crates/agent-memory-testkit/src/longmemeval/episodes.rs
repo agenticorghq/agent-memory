@@ -94,6 +94,18 @@ pub fn unique_sessions(questions: &[&Question]) -> Vec<Session> {
     out
 }
 
+/// Every session id once (the first date it appears with): the dataset's sessions of one id are
+/// the same conversation under different dates, and the recorded layer rebases the output.
+pub fn unique_by_id(questions: &[&Question]) -> Vec<Session> {
+    let mut seen = HashSet::new();
+    questions
+        .iter()
+        .flat_map(|q| q.sessions.iter())
+        .filter(|s| seen.insert(s.id.clone()))
+        .cloned()
+        .collect()
+}
+
 /// A deterministic sample: `evidence` sessions (`answer_...`, one per question, questions taken
 /// round-robin over the question types) and `other` sessions (the first distractor of further
 /// questions).
@@ -149,18 +161,26 @@ pub struct Run {
     pub reports: Vec<agent_memory_extract::worker::JobReport>,
     pub sessions: usize,
     pub wall_s: f64,
+    /// The quality metrics of the run (see [`metrics`]).
+    pub metrics: Value,
 }
 
 /// Captures `sessions` as episodes in a scratch in-memory store and extracts them with
 /// `extractor` (a recording one writes the cache). The outputs are applied to the scratch store
 /// too, so the validator's verdict is measured exactly as in a real store.
-pub fn extract_sessions(sessions: &[Session], extractor: Arc<dyn Extractor>, threads: usize) -> Result<(Run, Engine), String> {
+pub fn extract_sessions(
+    sessions: &[Session],
+    extractor: Arc<dyn Extractor>,
+    threads: usize,
+    profile: agent_memory_extract::prompt::Profile,
+) -> Result<(Run, Engine), String> {
     let cfg = EngineConfig {
         extract_jobs: true,
         commit_threads: 2,
         ..EngineConfig::default()
     };
     let backend = Arc::new(agent_memory_store_memory::MemoryBackend::new());
+    let handle = backend.clone();
     let clock = Arc::new(VirtualClock::new(0));
     let engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(0x1_2e57)));
     let admin = Caller::admin("adm_extract");
@@ -179,22 +199,112 @@ pub fn extract_sessions(sessions: &[Session], extractor: Arc<dyn Extractor>, thr
     // One clock instant per session keeps ids and order deterministic; the clock never goes back.
     let mut order: Vec<&Session> = sessions.iter().collect();
     order.sort_by_key(|s| s.date_ms);
+    let captured: Vec<Session> = order.iter().map(|s| (*s).clone()).collect();
     for s in order {
         clock.set(clock.now_ms_or(s.date_ms))?;
         capture_session(&engine, &admin, agent, s)?;
     }
     let t0 = Instant::now();
-    let worker = Worker::new(&engine, extractor.as_ref(), "bench");
+    let mut worker = Worker::new(&engine, extractor.as_ref(), "bench");
+    worker.profile = profile;
     let (stats, reports) = worker.run(threads, &[agent.to_string()]);
+    let m = metrics(handle.as_ref(), agent, &captured, &reports, &stats)?;
     Ok((
         Run {
             stats,
             reports,
             sessions: sessions.len(),
             wall_s: t0.elapsed().as_secs_f64(),
+            metrics: m,
         },
         engine,
     ))
+}
+
+/// The quality of an extraction run, from what the store holds (episodes are captured in date
+/// order, so the n-th episode is the n-th session of `captured`).
+///
+/// - `evidence_turn_capture`: of the dataset's evidence turns (the user's `has_answer` turns), the
+///   share cited by at least one applied memory; `sessions_any_captured` the same per session.
+/// - `dated_events`: the share of event memories whose `valid_from` is not the session time.
+/// - `entities_per_session`, `memories_per_session`, `assistant_only` (memories citing only
+///   assistant messages), `validator_pass` (applied over proposed), tokens per session.
+pub fn metrics(
+    backend: &agent_memory_store_memory::MemoryBackend,
+    agent: &str,
+    captured: &[Session],
+    reports: &[agent_memory_extract::worker::JobReport],
+    stats: &agent_memory_extract::WorkerStats,
+) -> Result<Value, String> {
+    use agent_memory_core::model::enums::Kind;
+    use agent_memory_core::storage::{Backend, EpisodeRid};
+    let e = |x: agent_memory_core::storage::StoreError| x.to_string();
+    let rec = backend
+        .registry()
+        .store_by_agent(&agent.to_string())
+        .map_err(e)?
+        .ok_or("no extraction store")?;
+    let store = backend.open(&rec.id).map_err(e)?;
+    let r = store.read().map_err(e)?;
+    let (mut ev_turns, mut ev_hit, mut ev_sessions, mut ev_sessions_hit) = (0u64, 0u64, 0u64, 0u64);
+    let (mut mems, mut events, mut events_dated, mut dated, mut assistant_only, mut user_cited) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+    for (i, s) in captured.iter().enumerate() {
+        let rid = EpisodeRid(i as u64 + 1);
+        let Some((ep, msgs)) = r.episode(rid).map_err(e)? else { continue };
+        let evidence = r.evidence_in(rid).map_err(e)?;
+        let cited: std::collections::HashSet<u32> = evidence.iter().map(|x| x.seq).collect();
+        let wanted: Vec<u32> = s.user_turns.iter().filter(|t| t.has_answer).map(|t| t.index - 1).collect();
+        if !wanted.is_empty() {
+            ev_sessions += 1;
+            ev_turns += wanted.len() as u64;
+            let hit = wanted.iter().filter(|w| cited.contains(w)).count() as u64;
+            ev_hit += hit;
+            ev_sessions_hit += u64::from(hit > 0);
+        }
+        let mut by_mem: BTreeMap<u64, Vec<u32>> = BTreeMap::new();
+        for x in &evidence {
+            by_mem.entry(x.memory.0).or_default().push(x.seq);
+        }
+        for (mem, seqs) in by_mem {
+            let m = &r.memories(&[agent_memory_core::storage::MemRid(mem)]).map_err(e)?[0];
+            mems += 1;
+            let explicit = m.valid_from != ep.occurred_at;
+            dated += u64::from(explicit);
+            if m.kind() == Kind::Event {
+                events += 1;
+                events_dated += u64::from(explicit);
+            }
+            let roles: Vec<&str> = seqs
+                .iter()
+                .filter_map(|q| msgs.iter().find(|x| x.seq == *q))
+                .map(|x| x.role.as_str())
+                .collect();
+            assistant_only += u64::from(!roles.is_empty() && roles.iter().all(|x| *x == "assistant"));
+            user_cited += u64::from(roles.contains(&"user"));
+        }
+    }
+    let n = captured.len().max(1) as f64;
+    let pct = |a: u64, b: u64| {
+        if b == 0 {
+            Value::Null
+        } else {
+            json!(((a as f64 / b as f64) * 1000.0).round() / 10.0)
+        }
+    };
+    let proposed: u64 = reports.iter().map(|x| u64::from(x.proposed)).sum();
+    Ok(json!({
+        "sessions": captured.len(),
+        "evidence_turn_capture_pct": pct(ev_hit, ev_turns), "evidence_turns": ev_turns, "evidence_turns_cited": ev_hit,
+        "evidence_sessions_any_captured_pct": pct(ev_sessions_hit, ev_sessions), "evidence_sessions": ev_sessions,
+        "dated_events_pct": pct(events_dated, events), "events": events,
+        "memories_with_explicit_valid_from_pct": pct(dated, mems),
+        "entities_per_session": (stats.entities as f64 / n * 100.0).round() / 100.0,
+        "memories_per_session": (mems as f64 / n * 100.0).round() / 100.0,
+        "assistant_only_pct": pct(assistant_only, mems), "citing_user_pct": pct(user_cited, mems),
+        "validator_pass_pct": pct(mems, proposed), "proposed": proposed, "applied": mems,
+        "input_tokens_per_session": (stats.usage.input_tokens as f64 / n).round(),
+        "output_tokens_per_session": (stats.usage.output_tokens as f64 / n).round(),
+    }))
 }
 
 trait ClockExt {
@@ -223,6 +333,7 @@ pub fn summary(run: &Run) -> Value {
         "invalid_payloads": s.invalid_payloads, "memories": s.memories, "entities": s.entities,
         "superseded": s.superseded, "rejected": s.rejected, "rejected_by_rule": reasons,
         "input_tokens": s.usage.input_tokens, "output_tokens": s.usage.output_tokens, "wall_s": run.wall_s,
+        "metrics": run.metrics,
     })
 }
 

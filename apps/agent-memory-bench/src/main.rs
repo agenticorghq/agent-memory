@@ -25,10 +25,10 @@
 mod extract;
 mod lexical;
 
-const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>]
+const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>] [--prompt <agent|conversation>] [--all] [--budget-usd <x>] [--chunk <n>]
        agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
-       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>]";
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation>] [--k <n>] [--max-tokens <n>]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -66,6 +66,9 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
         tune: vec![],
         episodes: false,
         extract_cache: None,
+        profile: agent_memory_extract::prompt::Profile::Agent,
+        k: agent_memory_testkit::longmemeval::agent::K,
+        max_tokens: agent_memory_testkit::longmemeval::agent::MAX_TOKENS,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
@@ -88,6 +91,9 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
             "--tune" => o.tune.push(val()),
             "--episodes" => o.episodes = true,
             "--extract-cache" => o.extract_cache = Some(val().into()),
+            "--prompt" => o.profile = agent_memory_extract::prompt::Profile::parse(&val()).unwrap_or_else(|| fail(USAGE, 2)),
+            "--k" => o.k = num(val()) as u32,
+            "--max-tokens" => o.max_tokens = num(val()) as u32,
             _ => fail(USAGE, 2),
         }
     }

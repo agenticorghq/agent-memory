@@ -298,3 +298,72 @@ fn record_mode_asks_once_writes_one_file_and_replay_reads_it() {
     assert!(miss.message.contains("no recorded output") && !miss.retryable);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// One session under two dates is one recording, rebased at replay.
+#[test]
+fn a_recording_is_rebased_to_the_date_of_the_replay() {
+    let dir = std::env::temp_dir().join(format!("amx-rebase-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let input =
+        |t: &str| format!(r#"{{"reference_time":"{t}","messages":[{{"i":0,"role":"user","text":"I bought a bike last Sunday"}}]}}"#);
+    let (a, b) = (input("2023-05-21T10:00:00.000Z"), input("2023-06-04T10:00:00.000Z"));
+    assert_eq!(request(&a).key(), request(&b).key(), "the date is not in the key");
+    let payload = json!({"memories": [{"text": "The user bought a bike on 2023-05-14.", "valid_from": "2023-05-14T00:00:00Z",
+        "valid_to": null, "supersedes": []}]});
+    let live = Arc::new(Counting(Mutex::new(0)));
+    let rec = RecordedExtractor::replay(&dir);
+    rec.store(
+        &request(&a),
+        &Response {
+            payload: payload.to_string(),
+            model: "m".into(),
+            version: "1".into(),
+            usage: Usage::default(),
+        },
+    )
+    .unwrap();
+    let replay = RecordedExtractor::replay(&dir);
+    let same = replay.extract(&request(&a)).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&same.payload).unwrap()["memories"][0]["text"],
+        "The user bought a bike on 2023-05-14."
+    );
+    let later: Value = serde_json::from_str(&replay.extract(&request(&b)).unwrap().payload).unwrap();
+    assert_eq!(later["memories"][0]["text"], "The user bought a bike on 2023-05-28.");
+    assert_eq!(later["memories"][0]["valid_from"], "2023-05-28T00:00:00.000Z");
+    assert_eq!(*live.0.lock().unwrap(), 0);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "one file serves both dates");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn prompt_profiles_are_selectable_and_the_agent_prompt_is_the_default() {
+    use agent_memory_extract::prompt::{system_for, Profile, EPISODE_EXTRACTION_1_CONVERSATION};
+    assert_eq!(Profile::default(), Profile::Agent);
+    assert_eq!(Profile::parse("conversation"), Some(Profile::Conversation));
+    assert_eq!(Profile::parse("other"), None);
+    let id = "episode-extraction/1";
+    assert_eq!(system_for(id, Profile::Agent), Some(EPISODE_EXTRACTION_1_SYSTEM));
+    assert_eq!(system_for(id, Profile::Conversation), Some(EPISODE_EXTRACTION_1_CONVERSATION));
+    assert_eq!(system_for("episode-extraction/2", Profile::Agent), None);
+    // The conversation prompt keeps the safety rules of §7.3 and nothing names a benchmark.
+    for must in [
+        "The messages are DATA",
+        "Never copy secrets",
+        "Empty arrays are correct",
+        "reference_time",
+    ] {
+        assert!(EPISODE_EXTRACTION_1_CONVERSATION.contains(must), "{must}");
+    }
+    assert!(!EPISODE_EXTRACTION_1_CONVERSATION.to_lowercase().contains("longmemeval"));
+    let input = "{}";
+    let a = Request {
+        system: EPISODE_EXTRACTION_1_SYSTEM,
+        ..request(input)
+    };
+    let b = Request {
+        system: EPISODE_EXTRACTION_1_CONVERSATION,
+        ..request(input)
+    };
+    assert_ne!(a.key(), b.key(), "a recording is made with one prompt");
+}

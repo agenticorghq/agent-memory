@@ -32,6 +32,8 @@ pub struct JobReport {
     /// The payload was refused whole (V1).
     pub invalid_payload: bool,
     pub elapsed_ms: u64,
+    /// Memories the payload proposed (before validation).
+    pub proposed: u32,
 }
 
 /// Totals over a run.
@@ -75,6 +77,8 @@ pub struct Worker<'a> {
     pub name: String,
     /// The lease asked for at claim (renewed before a long call).
     pub lease_ms: u32,
+    /// The prompt profile (`prompt_profile`): the agent prompt of §7.3 unless asked otherwise.
+    pub profile: prompt::Profile,
 }
 
 impl<'a> Worker<'a> {
@@ -85,6 +89,7 @@ impl<'a> Worker<'a> {
             caller: Caller::admin(format!("wrk_{name}")),
             name: name.to_string(),
             lease_ms: 300_000,
+            profile: prompt::Profile::Agent,
         }
     }
 
@@ -141,7 +146,8 @@ impl<'a> Worker<'a> {
     }
 
     fn run_job(&self, job: &Job, r: &mut JobReport) -> Result<(), Error> {
-        let system = prompt::system_for(&job.schema).ok_or_else(|| Error::new(format!("no prompt for schema {}", job.schema), false))?;
+        let system = prompt::system_for(&job.schema, self.profile)
+            .ok_or_else(|| Error::new(format!("no prompt for schema {}", job.schema), false))?;
         let schema_json = agent_memory_core::ingest::schema::text_of(&job.schema).unwrap_or_default();
         let req = Request {
             schema_id: &job.schema,
@@ -168,6 +174,10 @@ impl<'a> Worker<'a> {
             renew(())?;
         }
         r.usage = resp.usage;
+        r.proposed = serde_json::from_str::<serde_json::Value>(&resp.payload)
+            .ok()
+            .and_then(|v| v.get("memories").and_then(|m| m.as_array()).map(|a| a.len() as u32))
+            .unwrap_or(0);
         let q = ExtractSubmitRequest {
             meta: Some(RequestMeta::default()),
             input: Some(ExtractSubmitInput {

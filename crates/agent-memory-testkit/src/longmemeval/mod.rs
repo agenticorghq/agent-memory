@@ -61,6 +61,11 @@ pub struct Options {
     pub episodes: bool,
     /// Replay extraction outputs recorded here (needs `episodes`).
     pub extract_cache: Option<PathBuf>,
+    /// The prompt profile of those outputs.
+    pub profile: agent_memory_extract::prompt::Profile,
+    /// `recall`'s `k` and token budget (50 and 8,000 in I1).
+    pub k: u32,
+    pub max_tokens: u32,
 }
 
 /// The seed of the calibration split (E2-3), recorded with the run.
@@ -235,6 +240,9 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
                     tags: o.tags,
                     episodes: o.episodes,
                     extract_cache: o.extract_cache.as_deref(),
+                    profile: o.profile,
+                    k: o.k,
+                    max_tokens: o.max_tokens,
                 };
                 let r = agent::run(&questions[i], &settings);
                 if let Ok(r) = &r {

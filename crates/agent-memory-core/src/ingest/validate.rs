@@ -4,7 +4,7 @@
 //!
 //! Implemented for episode extraction: V1 schema, V2 counts and sizes, V3 redaction, V4
 //! sanitization, V5 evidence and trust, V6 kinds, V7 supersession refs and trust, V8 (everything
-//! `active`), V10 time, V11 entity matches, V12 predicates, V13 rule proposals (dropped and
+//! `active`), V10 time, V11 entity matches, V12 predicates (a bad claim loses the triple, not the memory), V13 rule proposals (dropped and
 //! counted), V14 (in `apply`: one transaction guarded by the lease, with provenance), V15
 //! rejections, V16 feedback (dropped and counted). V9 is the link stage's; V17 and V18 belong to
 //! projections and reflection; V19 needs the privacy epoch of person forgetting (not built).
@@ -251,11 +251,20 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
                         let is_entity = |raw: &str, resolved: &str| {
                             known_names.contains(&name_key(raw)) || local(raw.trim()).is_some() || resolved.starts_with("n-")
                         };
+                        // SPEC: ingestion §10 V12 rejects the element when a structural predicate does not
+                        // join two entities. The I2 dry run lost real facts that way (a weak model left
+                        // `entities` empty, 14 of 113 memories): the memory is sound, only its claim is
+                        // not. The triple is dropped and the memory kept; the rejection is still reported.
                         if structural && !(is_entity(&su, &rs) && is_entity(&ob, &ro)) {
-                            reject(&mut out, ".predicate", "V12: a structural predicate only between entities");
-                            continue;
+                            reject(
+                                &mut out,
+                                ".predicate",
+                                "V12: a structural predicate only between entities; triple dropped",
+                            );
+                            None
+                        } else {
+                            Some((rs, p, ro))
                         }
-                        Some((rs, p, ro))
                     }
                     _ => {
                         reject(
@@ -267,7 +276,8 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
                     }
                 }
             }
-            (None, None, None) => None,
+            // A subject alone is a memory about an entity, not a claim: nothing to report.
+            (None, None, None) | (Some(_), None, None) => None,
             _ => {
                 reject(
                     &mut out,

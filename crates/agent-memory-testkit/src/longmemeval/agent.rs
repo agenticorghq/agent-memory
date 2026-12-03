@@ -244,6 +244,11 @@ pub struct QResult {
     pub record: Value,
     /// Per condition: the ranked official turn ids (corpus order indices mapped to ids).
     pub rankings: Vec<Vec<String>>,
+    /// Per condition: the extracted facts among the hits, best first (episodes only): text, the
+    /// date it carries, the haystack position of its session and the official ids of the user
+    /// turns that evidence it. The mixed ranking above leads with raw turns and the evidence
+    /// turns of facts in hit order.
+    pub facts: Vec<Vec<Value>>,
     pub metrics: Vec<QMetrics>,
     pub grid: Vec<QMetrics>,
     pub recall_ms: Vec<f64>,
@@ -301,12 +306,18 @@ pub struct Settings<'a> {
     /// Extract the episodes by replaying the outputs recorded in this directory (the worker loop
     /// with a `RecordedExtractor`); needs `episodes`.
     pub extract_cache: Option<&'a Path>,
+    /// The prompt profile the recorded outputs were made with.
+    pub profile: agent_memory_extract::prompt::Profile,
+    /// `recall`'s `k` and token budget.
+    pub k: u32,
+    pub max_tokens: u32,
 }
 
 /// Runs one question end to end.
 pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let agent = agent_id(q);
     let (backend, reused) = backend(s.backend, s.stores, q, s.reuse)?;
+    let backend_handle = backend.clone();
     if reused && !s.tags {
         return Err("--no-tags needs fresh stores: turns are then mapped through the refs remember returns".into());
     }
@@ -327,6 +338,15 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     for (i, (si, ti, _)) in corpus.iter().enumerate() {
         let sess = &q.sessions[*si];
         by_tag.insert(turn_tag(&sess.id, sess.user_turns[*ti].index), i);
+    }
+    // (session index, 1-based turn index) -> corpus index, and each session's first user turn by
+    // haystack position (the stand-in for a fact whose evidence is no user turn).
+    let mut by_turn: HashMap<(usize, u32), usize> = HashMap::new();
+    let mut by_turn_first: HashMap<usize, usize> = HashMap::new();
+    for (i, (si, ti, _)) in corpus.iter().enumerate() {
+        let sess = &q.sessions[*si];
+        by_turn.insert((*si, sess.user_turns[*ti].index), i);
+        by_turn_first.entry(sess.pos).or_insert(i);
     }
     let (planned, dropped_pieces) = plan(q);
     let last_at = planned.last().map_or(0, |p| p.at);
@@ -397,7 +417,8 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         }
         if let (true, Some(dir)) = (s.episodes, s.extract_cache) {
             let rec = agent_memory_extract::RecordedExtractor::replay(dir);
-            let worker = agent_memory_extract::Worker::new(&engine, &rec, "lme");
+            let mut worker = agent_memory_extract::Worker::new(&engine, &rec, "lme");
+            worker.profile = s.profile;
             let (stats, reports) = worker.run(1, std::slice::from_ref(&agent));
             if let Some(e) = reports.iter().find_map(|r| r.error.as_ref()) {
                 return Err(format!(
@@ -432,9 +453,19 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let now = q.question_date_ms.max(last_at.max(clock.now_ms()));
     clock.set(now)?;
     let user = Caller::agent(agent.clone(), format!("dev_{agent}"));
+    let store = if s.episodes {
+        let rec = backend_handle.registry().store_by_agent(&agent).map_err(|e| e.to_string())?;
+        match rec {
+            Some(r) => Some(backend_handle.open(&r.id).map_err(|e| e.to_string())?),
+            None => None,
+        }
+    } else {
+        None
+    };
     let mut out = QResult {
         record: Value::Null,
         rankings: vec![],
+        facts: vec![],
         metrics: vec![],
         grid: vec![],
         recall_ms: vec![],
@@ -446,13 +477,13 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let mut cond_records = Vec::new();
     let mut tag_misses = 0usize;
     let mut ref_mismatch = 0usize;
-    let mut recall = |engine: &Engine| -> Result<(Vec<usize>, Value, f64), String> {
+    let mut recall = |engine: &Engine| -> Result<(Vec<usize>, Vec<Value>, Value, f64), String> {
         let req = RecallRequest {
             meta: Some(meta(&agent)),
             input: Some(RecallInput {
                 query: Some(q.question.clone()),
-                k: Some(K),
-                max_tokens: Some(MAX_TOKENS),
+                k: Some(s.k),
+                max_tokens: Some(s.max_tokens),
                 ..Default::default()
             }),
         };
@@ -467,7 +498,37 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         let m = resp.meta.unwrap_or_default();
         let mems = resp.data.map(|d| d.memories).unwrap_or_default();
         let mut ranked: Vec<usize> = Vec::new();
+        let mut facts: Vec<Value> = Vec::new();
         for mem in &mems {
+            if mem.created_by.starts_with("extractor:") {
+                // An extracted fact: its evidence, through the store (evidence rows by episode and
+                // message; episodes were captured in `q.sessions` order).
+                let Some(store) = &store else { continue };
+                let r = store.read().map_err(|e| e.to_string())?;
+                let rid = r.by_ref(&mem.r#ref).map_err(|e| e.to_string())?.into_iter().next();
+                let Some(rid) = rid else { continue };
+                let mut turns: Vec<usize> = Vec::new();
+                let (mut seqs, mut pos) = (Vec::new(), None);
+                for e in r.evidence_of(&[rid]).map_err(|e| e.to_string())? {
+                    let si = (e.episode.0 as usize).saturating_sub(1);
+                    pos = q.sessions.get(si).map(|x| x.pos).or(pos);
+                    match by_turn.get(&(si, e.seq + 1)) {
+                        Some(&idx) => turns.push(idx),
+                        None => seqs.push(e.seq),
+                    }
+                }
+                let proxy = by_turn_first.get(&(pos.unwrap_or(usize::MAX))).copied();
+                for idx in turns.iter().copied().chain(if turns.is_empty() { proxy } else { None }) {
+                    if !ranked.contains(&idx) {
+                        ranked.push(idx);
+                    }
+                }
+                facts.push(json!({
+                    "rank": facts.len() + 1, "text": mem.text, "valid_from": mem.valid_from.as_ref().map(agent_memory_core::proto::time::timestamp_ms),
+                    "pos": pos, "turns": turns.iter().map(|&i| ids[i].clone()).collect::<Vec<_>>(), "assistant_seqs": seqs,
+                }));
+                continue;
+            }
             let idx = mem
                 .tags
                 .iter()
@@ -487,17 +548,18 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
             }
         }
         let rec = json!({
-            "memories": mems.len(), "turns": ranked.len(), "truncated": m.truncated, "dropped": m.dropped,
+            "memories": mems.len(), "turns": ranked.len(), "facts": facts.len(), "truncated": m.truncated, "dropped": m.dropped,
             "degraded": m.degraded, "warnings": m.warnings, "tokens": m.tokens,
         });
-        Ok((ranked, rec, ms))
+        Ok((ranked, facts, rec, ms))
     };
     for c in s.conditions {
         engine.set_recall_generators(c.generators);
         engine.set_lexical_config(c.lexical);
         engine.set_fusion_config(c.fusion);
         engine.set_recall_tuning(c.tuning);
-        let (ranked, rec, ms) = recall(&engine)?;
+        let (ranked, facts, rec, ms) = recall(&engine)?;
+        out.facts.push(facts);
         out.metrics.push(metrics::metrics_for(&ranked, &ids));
         out.rankings.push(ranked.iter().map(|&i| ids[i].clone()).collect());
         out.recall_ms.push(ms);
@@ -508,7 +570,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     engine.set_recall_tuning(None);
     for f in s.grid {
         engine.set_fusion_config(Some(*f));
-        let (ranked, _, ms) = recall(&engine)?;
+        let (ranked, _, _, ms) = recall(&engine)?;
         out.grid.push(metrics::metrics_for(&ranked, &ids));
         out.grid_ms.push(ms);
     }

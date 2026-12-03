@@ -136,6 +136,15 @@ pub fn write(c: &Context) -> Result<Summary, String> {
             text.push('\n');
         }
         std::fs::write(o.out.join(&name), text).map_err(|e| format!("{name}: {e}"))?;
+        if o.episodes {
+            let name = format!("facts_{}.jsonl", cond.name.replace('+', "_plus_"));
+            let mut text = String::new();
+            for (q, r) in qs.iter().zip(c.results) {
+                text.push_str(&json!({"question_id": q.id, "facts": r.facts[ci]}).to_string());
+                text.push('\n');
+            }
+            std::fs::write(o.out.join(&name), text).map_err(|e| format!("{name}: {e}"))?;
+        }
     }
 
     // Per question and grid setting: turn NDCG@10, turn R_all@10, session R_all@10, session NDCG@10.
