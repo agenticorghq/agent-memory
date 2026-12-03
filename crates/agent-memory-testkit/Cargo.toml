@@ -11,10 +11,13 @@ workspace = true
 
 [dependencies]
 agent-memory-proto = { workspace = true, features = ["json"] }
-agent-memory-core = { workspace = true, features = ["json", "testkit"] }
+agent-memory-core = { workspace = true, features = ["json", "testkit", "extraction"] }
 agent-memory-store-memory.workspace = true
 agent-memory-store-sqlite.workspace = true
 agent-memory-embed.workspace = true
+# Episodes and extraction (I2): the worker loop and the recorded extractor; the live adapters
+# (feature `http`, ureq and rustls) are not enabled here, only by the bench.
+agent-memory-extract = { workspace = true }
 serde_json.workspace = true
 # The LongMemEval adapter (E2): binary requests through `Engine::handle` (prost) and blake3 keys
 # for the embedding cache and its opaque tags. Both are already in the core's closure; no new crate.

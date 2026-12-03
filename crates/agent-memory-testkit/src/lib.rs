@@ -30,6 +30,8 @@ pub struct RunOptions {
     pub backend: BackendKind,
     pub embedder: Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>,
     pub fusion: Option<agent_memory_core::read::recall::rank::FusionConfig>,
+    /// The I1 recall levers (`None`: all off, the engine's defaults).
+    pub tuning: Option<agent_memory_core::read::recall::tuning::RecallTuning>,
 }
 
 impl RunOptions {
@@ -38,6 +40,7 @@ impl RunOptions {
             backend,
             embedder: None,
             fusion: None,
+            tuning: None,
         }
     }
 }

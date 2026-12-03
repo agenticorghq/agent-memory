@@ -23,6 +23,8 @@ rid!(
     SessionRid,
     /// A pipeline job's row id.
     JobRid,
+    /// An episode's internal row id.
+    EpisodeRid,
     /// A store revision: the `ops_log` sequence (meta.revision).
     Revision,
     /// A `memory_events` sequence number.

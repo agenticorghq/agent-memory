@@ -631,6 +631,22 @@ impl WriteTxn for SqliteWriteTxn {
         Ok(true)
     }
 
+    fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
+        crate::episodes::renew_lease(self.c(), job, token, now, lease)
+    }
+
+    fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError> {
+        crate::episodes::put_episode(self.c(), e)
+    }
+
+    fn set_episode_state(&mut self, rid: EpisodeRid, state: EpisodeState, extracted_at: Option<Millis>) -> Result<(), StoreError> {
+        crate::episodes::set_episode_state(self.c(), rid, state, extracted_at)
+    }
+
+    fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError> {
+        crate::episodes::put_evidence(self.c(), memory, episode, seqs)
+    }
+
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError> {
         let mut seq = 0i64;
         for ev in e {

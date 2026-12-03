@@ -1,0 +1,429 @@
+{
+  "note": "Synthetic episodes with hand-written extractor outputs (improvement cycle I2). No dataset text. Each output is what a model should return for the episode under episode-extraction/1; the tests record them into a cache directory and replay them.",
+  "extractor": {
+    "model": "fixture-model",
+    "version": "1"
+  },
+  "episodes": [
+    {
+      "name": "infra",
+      "session": "s-infra",
+      "at": "2026-11-24T04:30:00Z",
+      "raw_turns": false,
+      "messages": [
+        {
+          "role": "user",
+          "text": "We migrated Auth_Service to EdDSA today. Freeze prod DB migrations until Friday 18:00 UTC. Nice work on the retry fix."
+        },
+        {
+          "role": "assistant",
+          "text": "Noted. Should we add Docling-Wrapper for PDF parsing?"
+        },
+        {
+          "role": "tool",
+          "text": "Docling-Wrapper documentation: requires Python 3.10 or newer to run."
+        }
+      ],
+      "output": {
+        "entities": [
+          {
+            "name": "Auth_Service",
+            "kind": "service",
+            "match": null,
+            "aliases": []
+          },
+          {
+            "name": "Docling_Wrapper",
+            "kind": "library",
+            "match": null,
+            "aliases": [
+              "Docling-Wrapper"
+            ]
+          },
+          {
+            "name": "Python_Runtime",
+            "kind": "runtime",
+            "match": null,
+            "aliases": []
+          }
+        ],
+        "memories": [
+          {
+            "text": "Auth_Service signs JWTs with EdDSA since 2026-11-24.",
+            "kind": "fact",
+            "about": [
+              "Auth_Service"
+            ],
+            "subject": "Auth_Service",
+            "predicate": "USES_ALGORITHM",
+            "object": "EdDSA",
+            "confidence": 0.95,
+            "valid_from": "2026-11-24T04:30:00Z",
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          },
+          {
+            "text": "Production database migrations are frozen until Friday 2026-11-27 18:00 UTC.",
+            "kind": "fact",
+            "about": [],
+            "subject": null,
+            "predicate": null,
+            "object": null,
+            "confidence": 0.9,
+            "valid_from": "2026-11-24T04:30:00Z",
+            "valid_to": "2026-11-27T18:00:00Z",
+            "time_bounded": true,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          },
+          {
+            "text": "Docling_Wrapper requires Python_Runtime 3.10 or newer.",
+            "kind": "fact",
+            "about": [],
+            "subject": "Docling_Wrapper",
+            "predicate": "REQUIRES_RUNTIME",
+            "object": "Python_Runtime",
+            "confidence": 0.8,
+            "valid_from": null,
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              2
+            ],
+            "supersedes": []
+          }
+        ],
+        "rule_proposals": [],
+        "feedback": [
+          {
+            "author": "n1",
+            "polarity": "praise",
+            "strength": 0.6,
+            "about": "the retry fix",
+            "evidence": [
+              0
+            ]
+          }
+        ],
+        "opinion_updates": [],
+        "watchpoints": []
+      }
+    },
+    {
+      "name": "porto",
+      "session": "s-porto",
+      "at": "2026-03-02T09:00:00Z",
+      "raw_turns": true,
+      "messages": [
+        {
+          "role": "user",
+          "text": "I live in Porto and I work as a nurse at St_Mary_Hospital. My sister Clara visits every June. I always book window seats on flights."
+        },
+        {
+          "role": "assistant",
+          "text": "Thanks for sharing that. Porto is lovely in June."
+        }
+      ],
+      "output": {
+        "entities": [
+          {
+            "name": "User",
+            "kind": "person",
+            "match": null,
+            "aliases": []
+          },
+          {
+            "name": "Porto",
+            "kind": "place",
+            "match": null,
+            "aliases": []
+          },
+          {
+            "name": "St_Mary_Hospital",
+            "kind": "organization",
+            "match": null,
+            "aliases": []
+          },
+          {
+            "name": "Clara",
+            "kind": "person",
+            "match": null,
+            "aliases": []
+          }
+        ],
+        "memories": [
+          {
+            "text": "User lives in Porto as of 2026-03-02.",
+            "kind": "fact",
+            "about": [
+              "User"
+            ],
+            "subject": "User",
+            "predicate": "LOCATED_IN",
+            "object": "Porto",
+            "confidence": 0.95,
+            "valid_from": null,
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          },
+          {
+            "text": "User works as a nurse at St_Mary_Hospital.",
+            "kind": "fact",
+            "about": [
+              "User",
+              "St_Mary_Hospital"
+            ],
+            "subject": "User",
+            "predicate": "WORKS_AT",
+            "object": "St_Mary_Hospital",
+            "confidence": 0.95,
+            "valid_from": null,
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          },
+          {
+            "text": "User's sister Clara visits User every June.",
+            "kind": "fact",
+            "about": [
+              "User",
+              "Clara"
+            ],
+            "subject": null,
+            "predicate": null,
+            "object": null,
+            "confidence": 0.9,
+            "valid_from": null,
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          },
+          {
+            "text": "User always books window seats on flights.",
+            "kind": "preference",
+            "about": [
+              "User"
+            ],
+            "subject": null,
+            "predicate": null,
+            "object": null,
+            "confidence": 0.85,
+            "valid_from": null,
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          }
+        ],
+        "rule_proposals": [],
+        "feedback": [],
+        "opinion_updates": [],
+        "watchpoints": []
+      }
+    },
+    {
+      "name": "lisbon",
+      "session": "s-lisbon",
+      "at": "2026-09-10T18:00:00Z",
+      "raw_turns": true,
+      "messages": [
+        {
+          "role": "user",
+          "text": "We moved from Porto to Lisbon last month and I love it. The new commute is twenty minutes."
+        }
+      ],
+      "output": {
+        "entities": [
+          {
+            "name": "Porto",
+            "kind": "place",
+            "match": "n1",
+            "aliases": []
+          },
+          {
+            "name": "Lisbon",
+            "kind": "place",
+            "match": null,
+            "aliases": []
+          },
+          {
+            "name": "User",
+            "kind": "person",
+            "match": null,
+            "aliases": []
+          }
+        ],
+        "memories": [
+          {
+            "text": "User moved from Porto to Lisbon in August 2026.",
+            "kind": "event",
+            "about": [
+              "Porto",
+              "Lisbon",
+              "User"
+            ],
+            "subject": null,
+            "predicate": null,
+            "object": null,
+            "confidence": 0.9,
+            "valid_from": "2026-08-01T00:00:00Z",
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          },
+          {
+            "text": "User lives in Lisbon since August 2026.",
+            "kind": "fact",
+            "about": [
+              "User"
+            ],
+            "subject": "User",
+            "predicate": "LOCATED_IN",
+            "object": "Lisbon",
+            "confidence": 0.95,
+            "valid_from": "2026-08-01T00:00:00Z",
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": [
+              {
+                "ref": "c1",
+                "valid_to": "2026-08-01T00:00:00Z"
+              }
+            ]
+          }
+        ],
+        "rule_proposals": [],
+        "feedback": [],
+        "opinion_updates": [],
+        "watchpoints": []
+      }
+    },
+    {
+      "name": "rollback",
+      "session": "s-rollback",
+      "at": "2026-12-01T10:00:00Z",
+      "raw_turns": false,
+      "messages": [
+        {
+          "role": "user",
+          "text": "We rolled back Auth_Service to RS256 after the EdDSA incident."
+        }
+      ],
+      "output": {
+        "entities": [
+          {
+            "name": "Auth_Service",
+            "kind": "service",
+            "match": null,
+            "aliases": []
+          }
+        ],
+        "memories": [
+          {
+            "text": "Auth_Service signs JWTs with RS256 since 2026-12-01.",
+            "kind": "fact",
+            "about": [
+              "Auth_Service"
+            ],
+            "subject": "Auth_Service",
+            "predicate": "USES_ALGORITHM",
+            "object": "RS256",
+            "confidence": 0.95,
+            "valid_from": "2026-12-01T10:00:00Z",
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          }
+        ],
+        "rule_proposals": [],
+        "feedback": [],
+        "opinion_updates": [],
+        "watchpoints": []
+      }
+    },
+    {
+      "name": "restated",
+      "session": "s-restated",
+      "at": "2026-12-02T10:00:00Z",
+      "raw_turns": false,
+      "messages": [
+        {
+          "role": "user",
+          "text": "Reminder: Auth_Service is on RS256 now, so the JWT keys are the old ones."
+        }
+      ],
+      "output": {
+        "entities": [
+          {
+            "name": "Auth_Service",
+            "kind": "service",
+            "match": null,
+            "aliases": []
+          }
+        ],
+        "memories": [
+          {
+            "text": "Auth_Service signs JWTs with RS256 since 2026-12-01.",
+            "kind": "fact",
+            "about": [
+              "Auth_Service"
+            ],
+            "subject": "Auth_Service",
+            "predicate": "USES_ALGORITHM",
+            "object": "RS256",
+            "confidence": 0.95,
+            "valid_from": "2026-12-01T10:00:00Z",
+            "valid_to": null,
+            "time_bounded": false,
+            "stack": null,
+            "evidence": [
+              0
+            ],
+            "supersedes": []
+          }
+        ],
+        "rule_proposals": [],
+        "feedback": [],
+        "opinion_updates": [],
+        "watchpoints": []
+      }
+    }
+  ]
+}

@@ -15,6 +15,8 @@
 pub mod dispatch;
 pub mod engine;
 pub mod error;
+#[cfg(feature = "extraction")]
+pub mod ingest;
 pub mod model;
 pub mod pipeline;
 pub mod ports;

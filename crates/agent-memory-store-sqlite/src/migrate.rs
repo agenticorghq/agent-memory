@@ -22,13 +22,22 @@ pub struct Step {
 }
 
 /// Agent store steps (`migrations/sqlite/store`).
-pub const STORE: &[Step] = &[Step {
-    version: 1,
-    name: "0001_initial",
-    sql: include_str!("../../../migrations/sqlite/store/0001_initial.sql"),
-    servable_before: false,
-    rewrites_rows: false,
-}];
+pub const STORE: &[Step] = &[
+    Step {
+        version: 1,
+        name: "0001_initial",
+        sql: include_str!("../../../migrations/sqlite/store/0001_initial.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
+    Step {
+        version: 2,
+        name: "0002_episode_evidence",
+        sql: include_str!("../../../migrations/sqlite/store/0002_episode_evidence.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
+];
 
 /// Registry steps (`migrations/sqlite/registry`).
 pub const REGISTRY: &[Step] = &[Step {

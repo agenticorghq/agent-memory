@@ -2,6 +2,7 @@
 //! of stored objects.
 
 pub mod enums;
+pub mod episode;
 pub mod graph;
 pub mod lexical;
 pub mod memory;

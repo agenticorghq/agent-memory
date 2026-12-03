@@ -1,0 +1,19 @@
+{
+ "questions_per_condition": 252,
+ "stats": {
+  "prompts": 1008,
+  "gold_in_history": 333,
+  "frame_leaks": 0,
+  "hybrid_cut_rounds": 297,
+  "files": 44,
+  "judge_files": 24
+ },
+ "negative_controls_caught": {
+  "has_answer flag": true,
+  "gold answer in the frame": true,
+  "edited turn": true,
+  "wrong question date": true,
+  "history over the cap": true
+ },
+ "failures": []
+}

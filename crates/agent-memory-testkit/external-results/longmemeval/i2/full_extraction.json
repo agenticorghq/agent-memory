@@ -1,0 +1,27 @@
+{
+ "applied": 110955,
+ "budget_usd": 20.0,
+ "complete": true,
+ "done": 19195,
+ "entities": 118161,
+ "failed_jobs": 0,
+ "live_calls": 17505,
+ "live_cost_usd": 17.4465957,
+ "live_input_tokens": 69385410,
+ "live_output_tokens": 11731307,
+ "projected_cost_usd": 17.4465957,
+ "proposed": 111908,
+ "rejected_by_rule": {
+  "V10": 896,
+  "V11": 4306,
+  "V12": 14565,
+  "V13": 4,
+  "V16": 4,
+  "V2": 22,
+  "V5": 15,
+  "V7": 18,
+  "duplicate of an earlier ": 140
+ },
+ "sessions": 19195,
+ "wall_s": 3890.663294333
+}

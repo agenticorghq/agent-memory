@@ -41,6 +41,7 @@ pub struct Counters {
     pub lease: u64,
     pub space: i64,
     pub vector: u64,
+    pub episode: u64,
 }
 
 /// Everything one agent store holds.
@@ -68,6 +69,9 @@ pub struct State {
     pub spaces: Vec<EmbeddingSpace>,
     pub vectors: BTreeMap<VecRid, VectorEntry>,
     pub vector_of: HashMap<(SpaceId, MemRid), VecRid>,
+    pub episodes: BTreeMap<EpisodeRid, (Episode, Vec<EpisodeMessage>)>,
+    pub episode_ids: HashMap<Uuid, EpisodeRid>,
+    pub evidence: Vec<Evidence>,
     /// The lexical index of this state version, built on the first search; any change drops it.
     pub lex: std::sync::OnceLock<std::sync::Arc<crate::lexical::LexCache>>,
 }
@@ -104,6 +108,8 @@ pub enum Undo {
     Spans((SpanTarget, u64), Option<Spans>),
     Spaces(usize),
     Vector(VecRid, Option<Box<VectorEntry>>),
+    Episode(EpisodeRid, Option<Box<(Episode, Vec<EpisodeMessage>)>>),
+    Evidence(usize),
 }
 
 fn remove_from<R: PartialEq + Copy>(index: &mut HashMap<String, Vec<R>>, key: &str, rid: R) {
@@ -229,6 +235,18 @@ impl State {
         Undo::Vector(rid, old.map(Box::new))
     }
 
+    pub fn set_episode(&mut self, rid: EpisodeRid, value: Option<(Episode, Vec<EpisodeMessage>)>) -> Undo {
+        let old = self.episodes.remove(&rid);
+        if let Some((o, _)) = &old {
+            self.episode_ids.remove(&o.id);
+        }
+        if let Some(v) = value {
+            self.episode_ids.insert(v.0.id, rid);
+            self.episodes.insert(rid, v);
+        }
+        Undo::Episode(rid, old.map(Box::new))
+    }
+
     /// Applies an undo entry (restores the previous row or log length).
     pub fn undo(&mut self, u: Undo) {
         match u {
@@ -271,6 +289,10 @@ impl State {
             Undo::Vector(rid, v) => {
                 self.set_vector(rid, v.map(|b| *b));
             }
+            Undo::Episode(rid, v) => {
+                self.set_episode(rid, v.map(|b| *b));
+            }
+            Undo::Evidence(n) => self.evidence.truncate(n),
         }
     }
 }

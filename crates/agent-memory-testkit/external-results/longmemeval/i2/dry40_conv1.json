@@ -1,0 +1,43 @@
+{
+ "cost_usd": 0.047262,
+ "entities": 238,
+ "failed": 0,
+ "half": "fit",
+ "input_tokens": 187480,
+ "invalid_payloads": 0,
+ "jobs": 40,
+ "memories": 297,
+ "metrics": {
+  "applied": 297,
+  "assistant_only_pct": 7.4,
+  "citing_user_pct": 92.6,
+  "dated_events_pct": 41.7,
+  "entities_per_session": 5.95,
+  "events": 24,
+  "evidence_sessions": 33,
+  "evidence_sessions_any_captured_pct": 93.9,
+  "evidence_turn_capture_pct": 92.3,
+  "evidence_turns": 39,
+  "evidence_turns_cited": 36,
+  "input_tokens_per_session": 4687.0,
+  "memories_per_session": 7.43,
+  "memories_with_explicit_valid_from_pct": 6.4,
+  "output_tokens_per_session": 798.0,
+  "proposed": 300,
+  "sessions": 40,
+  "validator_pass_pct": 99.0
+ },
+ "output_tokens": 31900,
+ "prompt": "conversation",
+ "provider": "openai",
+ "rejected": 349,
+ "rejected_by_rule": {
+  "V10": 3,
+  "V11": 237,
+  "V12": 109
+ },
+ "sessions": 40,
+ "submitted": 40,
+ "superseded": 0,
+ "wall_s": 94.889080555
+}

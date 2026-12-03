@@ -1,0 +1,2573 @@
+{
+ "budgets": [
+  "S2f:16000:2000",
+  "S2f:16000:4000",
+  "S2f:16000:6000",
+  "S1f:16000:4000",
+  "S0:16000:8000"
+ ],
+ "conditions": {
+  "i2_best": {
+   "S2f:16000:2000": {
+    "fit": {
+     "ALL": {
+      "n": 208,
+      "text": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9326923076923077
+      },
+      "facts": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9471153846153846
+      },
+      "either": {
+       "any_turn": 0.9951923076923077,
+       "all_turns": 0.9903846153846154,
+       "any_session": 0.9951923076923077,
+       "all_sessions": 0.9903846153846154
+      },
+      "tokens_mean": 16047.634615384615,
+      "tokens_max": 16125,
+      "facts_mean": 53.94711538461539
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.96875,
+       "any_session": 0.96875,
+       "all_sessions": 0.96875
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.65625,
+      "tokens_max": 16091,
+      "facts_mean": 50.375
+     },
+     "single-session-assistant": {
+      "n": 2,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16094.5,
+      "tokens_max": 16096,
+      "facts_mean": 49.5
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16031.533333333333,
+      "tokens_max": 16104,
+      "facts_mean": 38.46666666666667
+     },
+     "multi-session": {
+      "n": 60,
+      "text": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.8333333333333334,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.8333333333333334
+      },
+      "facts": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9833333333333333,
+       "any_session": 1.0,
+       "all_sessions": 0.9833333333333333
+      },
+      "tokens_mean": 16045.066666666668,
+      "tokens_max": 16110,
+      "facts_mean": 54.583333333333336
+     },
+     "temporal-reasoning": {
+      "n": 63,
+      "text": {
+       "any_turn": 0.9682539682539683,
+       "all_turns": 0.9365079365079365,
+       "any_session": 0.9682539682539683,
+       "all_sessions": 0.9365079365079365
+      },
+      "facts": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9523809523809523
+      },
+      "either": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9841269841269841,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9841269841269841
+      },
+      "tokens_mean": 16050.57142857143,
+      "tokens_max": 16125,
+      "facts_mean": 61.26984126984127
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9166666666666666,
+       "any_session": 1.0,
+       "all_sessions": 0.9166666666666666
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16058.861111111111,
+      "tokens_max": 16102,
+      "facts_mean": 49.94444444444444
+     }
+    },
+    "confirm": {
+     "ALL": {
+      "n": 211,
+      "text": {
+       "any_turn": 0.990521327014218,
+       "all_turns": 0.909952606635071,
+       "any_session": 0.990521327014218,
+       "all_sessions": 0.9241706161137441
+      },
+      "facts": {
+       "any_turn": 0.966824644549763,
+       "all_turns": 0.8909952606635071,
+       "any_session": 0.966824644549763,
+       "all_sessions": 0.9241706161137441
+      },
+      "either": {
+       "any_turn": 0.995260663507109,
+       "all_turns": 0.966824644549763,
+       "any_session": 0.995260663507109,
+       "all_sessions": 0.976303317535545
+      },
+      "tokens_mean": 16042.454976303317,
+      "tokens_max": 16108,
+      "facts_mean": 51.92890995260664
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.90625,
+       "all_turns": 0.90625,
+       "any_session": 0.90625,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16035.15625,
+      "tokens_max": 16097,
+      "facts_mean": 42.59375
+     },
+     "single-session-assistant": {
+      "n": 3,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16076.333333333334,
+      "tokens_max": 16103,
+      "facts_mean": 40.0
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.8666666666666667,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "facts": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.7333333333333333,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "either": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "tokens_mean": 16027.933333333332,
+      "tokens_max": 16095,
+      "facts_mean": 35.8
+     },
+     "multi-session": {
+      "n": 61,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.8032786885245902,
+       "any_session": 1.0,
+       "all_sessions": 0.8524590163934426
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8688524590163934,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9180327868852459,
+       "any_session": 1.0,
+       "all_sessions": 0.9508196721311475
+      },
+      "tokens_mean": 16040.918032786885,
+      "tokens_max": 16103,
+      "facts_mean": 54.73770491803279
+     },
+     "temporal-reasoning": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.921875,
+       "any_session": 1.0,
+       "all_sessions": 0.921875
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.890625,
+       "any_session": 0.96875,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.984375,
+       "any_session": 1.0,
+       "all_sessions": 0.984375
+      },
+      "tokens_mean": 16057.140625,
+      "tokens_max": 16108,
+      "facts_mean": 60.046875
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9722222222222222,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16028.666666666666,
+      "tokens_max": 16100,
+      "facts_mean": 48.75
+     }
+    },
+    "all": {
+     "ALL": {
+      "n": 419,
+      "text": {
+       "any_turn": 0.9880668257756563,
+       "all_turns": 0.9212410501193318,
+       "any_session": 0.9880668257756563,
+       "all_sessions": 0.9284009546539379
+      },
+      "facts": {
+       "any_turn": 0.9761336515513126,
+       "all_turns": 0.9116945107398569,
+       "any_session": 0.9761336515513126,
+       "all_sessions": 0.9355608591885441
+      },
+      "either": {
+       "any_turn": 0.9952267303102625,
+       "all_turns": 0.9785202863961814,
+       "any_session": 0.9952267303102625,
+       "all_sessions": 0.9832935560859188
+      },
+      "tokens_mean": 16045.026252983294,
+      "tokens_max": 16125,
+      "facts_mean": 52.930787589498806
+     },
+     "single-session-user": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.9375,
+       "all_turns": 0.9375,
+       "any_session": 0.9375,
+       "all_sessions": 0.9375
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16036.90625,
+      "tokens_max": 16097,
+      "facts_mean": 46.484375
+     },
+     "single-session-assistant": {
+      "n": 5,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16083.6,
+      "tokens_max": 16103,
+      "facts_mean": 43.8
+     },
+     "single-session-preference": {
+      "n": 30,
+      "text": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "facts": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.7666666666666667,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 0.9666666666666667,
+       "all_turns": 0.9666666666666667,
+       "any_session": 0.9666666666666667,
+       "all_sessions": 0.9666666666666667
+      },
+      "tokens_mean": 16029.733333333334,
+      "tokens_max": 16104,
+      "facts_mean": 37.13333333333333
+     },
+     "multi-session": {
+      "n": 121,
+      "text": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.8181818181818182,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.8429752066115702
+      },
+      "facts": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.9008264462809917,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.9256198347107438
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9504132231404959,
+       "any_session": 1.0,
+       "all_sessions": 0.9669421487603306
+      },
+      "tokens_mean": 16042.97520661157,
+      "tokens_max": 16110,
+      "facts_mean": 54.66115702479339
+     },
+     "temporal-reasoning": {
+      "n": 127,
+      "text": {
+       "any_turn": 0.984251968503937,
+       "all_turns": 0.9291338582677166,
+       "any_session": 0.984251968503937,
+       "all_sessions": 0.9291338582677166
+      },
+      "facts": {
+       "any_turn": 0.9763779527559056,
+       "all_turns": 0.9212598425196851,
+       "any_session": 0.9763779527559056,
+       "all_sessions": 0.9291338582677166
+      },
+      "either": {
+       "any_turn": 0.9921259842519685,
+       "all_turns": 0.984251968503937,
+       "any_session": 0.9921259842519685,
+       "all_sessions": 0.984251968503937
+      },
+      "tokens_mean": 16053.88188976378,
+      "tokens_max": 16125,
+      "facts_mean": 60.653543307086615
+     },
+     "knowledge-update": {
+      "n": 72,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9444444444444444,
+       "any_session": 1.0,
+       "all_sessions": 0.9583333333333334
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16043.763888888889,
+      "tokens_max": 16102,
+      "facts_mean": 49.34722222222222
+     }
+    }
+   },
+   "S2f:16000:4000": {
+    "fit": {
+     "ALL": {
+      "n": 208,
+      "text": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9326923076923077
+      },
+      "facts": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9471153846153846
+      },
+      "either": {
+       "any_turn": 0.9951923076923077,
+       "all_turns": 0.9903846153846154,
+       "any_session": 0.9951923076923077,
+       "all_sessions": 0.9903846153846154
+      },
+      "tokens_mean": 16047.73076923077,
+      "tokens_max": 16125,
+      "facts_mean": 54.0625
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.96875,
+       "any_session": 0.96875,
+       "all_sessions": 0.96875
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.65625,
+      "tokens_max": 16091,
+      "facts_mean": 50.375
+     },
+     "single-session-assistant": {
+      "n": 2,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16094.5,
+      "tokens_max": 16096,
+      "facts_mean": 49.5
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16031.533333333333,
+      "tokens_max": 16104,
+      "facts_mean": 38.46666666666667
+     },
+     "multi-session": {
+      "n": 60,
+      "text": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.8333333333333334,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.8333333333333334
+      },
+      "facts": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9833333333333333,
+       "any_session": 1.0,
+       "all_sessions": 0.9833333333333333
+      },
+      "tokens_mean": 16047.933333333332,
+      "tokens_max": 16110,
+      "facts_mean": 54.75
+     },
+     "temporal-reasoning": {
+      "n": 63,
+      "text": {
+       "any_turn": 0.9682539682539683,
+       "all_turns": 0.9365079365079365,
+       "any_session": 0.9682539682539683,
+       "all_sessions": 0.9365079365079365
+      },
+      "facts": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9523809523809523
+      },
+      "either": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9841269841269841,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9841269841269841
+      },
+      "tokens_mean": 16048.15873015873,
+      "tokens_max": 16125,
+      "facts_mean": 61.492063492063494
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9166666666666666,
+       "any_session": 1.0,
+       "all_sessions": 0.9166666666666666
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16058.861111111111,
+      "tokens_max": 16102,
+      "facts_mean": 49.94444444444444
+     }
+    },
+    "confirm": {
+     "ALL": {
+      "n": 211,
+      "text": {
+       "any_turn": 0.990521327014218,
+       "all_turns": 0.909952606635071,
+       "any_session": 0.990521327014218,
+       "all_sessions": 0.9241706161137441
+      },
+      "facts": {
+       "any_turn": 0.966824644549763,
+       "all_turns": 0.8909952606635071,
+       "any_session": 0.966824644549763,
+       "all_sessions": 0.9241706161137441
+      },
+      "either": {
+       "any_turn": 0.995260663507109,
+       "all_turns": 0.966824644549763,
+       "any_session": 0.995260663507109,
+       "all_sessions": 0.976303317535545
+      },
+      "tokens_mean": 16043.24644549763,
+      "tokens_max": 16108,
+      "facts_mean": 52.023696682464454
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.90625,
+       "all_turns": 0.90625,
+       "any_session": 0.90625,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.25,
+      "tokens_max": 16097,
+      "facts_mean": 43.0625
+     },
+     "single-session-assistant": {
+      "n": 3,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16076.333333333334,
+      "tokens_max": 16103,
+      "facts_mean": 40.0
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.8666666666666667,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "facts": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.7333333333333333,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "either": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "tokens_mean": 16027.933333333332,
+      "tokens_max": 16095,
+      "facts_mean": 35.8
+     },
+     "multi-session": {
+      "n": 61,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.8032786885245902,
+       "any_session": 1.0,
+       "all_sessions": 0.8524590163934426
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8688524590163934,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9180327868852459,
+       "any_session": 1.0,
+       "all_sessions": 0.9508196721311475
+      },
+      "tokens_mean": 16040.918032786885,
+      "tokens_max": 16103,
+      "facts_mean": 54.73770491803279
+     },
+     "temporal-reasoning": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.921875,
+       "any_session": 1.0,
+       "all_sessions": 0.921875
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.890625,
+       "any_session": 0.96875,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.984375,
+       "any_session": 1.0,
+       "all_sessions": 0.984375
+      },
+      "tokens_mean": 16057.5625,
+      "tokens_max": 16108,
+      "facts_mean": 60.09375
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9722222222222222,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16029.805555555555,
+      "tokens_max": 16100,
+      "facts_mean": 48.80555555555556
+     }
+    },
+    "all": {
+     "ALL": {
+      "n": 419,
+      "text": {
+       "any_turn": 0.9880668257756563,
+       "all_turns": 0.9212410501193318,
+       "any_session": 0.9880668257756563,
+       "all_sessions": 0.9284009546539379
+      },
+      "facts": {
+       "any_turn": 0.9761336515513126,
+       "all_turns": 0.9116945107398569,
+       "any_session": 0.9761336515513126,
+       "all_sessions": 0.9355608591885441
+      },
+      "either": {
+       "any_turn": 0.9952267303102625,
+       "all_turns": 0.9785202863961814,
+       "any_session": 0.9952267303102625,
+       "all_sessions": 0.9832935560859188
+      },
+      "tokens_mean": 16045.472553699285,
+      "tokens_max": 16125,
+      "facts_mean": 53.03579952267303
+     },
+     "single-session-user": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.9375,
+       "all_turns": 0.9375,
+       "any_session": 0.9375,
+       "all_sessions": 0.9375
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.453125,
+      "tokens_max": 16097,
+      "facts_mean": 46.71875
+     },
+     "single-session-assistant": {
+      "n": 5,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16083.6,
+      "tokens_max": 16103,
+      "facts_mean": 43.8
+     },
+     "single-session-preference": {
+      "n": 30,
+      "text": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "facts": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.7666666666666667,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 0.9666666666666667,
+       "all_turns": 0.9666666666666667,
+       "any_session": 0.9666666666666667,
+       "all_sessions": 0.9666666666666667
+      },
+      "tokens_mean": 16029.733333333334,
+      "tokens_max": 16104,
+      "facts_mean": 37.13333333333333
+     },
+     "multi-session": {
+      "n": 121,
+      "text": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.8181818181818182,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.8429752066115702
+      },
+      "facts": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.9008264462809917,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.9256198347107438
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9504132231404959,
+       "any_session": 1.0,
+       "all_sessions": 0.9669421487603306
+      },
+      "tokens_mean": 16044.396694214876,
+      "tokens_max": 16110,
+      "facts_mean": 54.743801652892564
+     },
+     "temporal-reasoning": {
+      "n": 127,
+      "text": {
+       "any_turn": 0.984251968503937,
+       "all_turns": 0.9291338582677166,
+       "any_session": 0.984251968503937,
+       "all_sessions": 0.9291338582677166
+      },
+      "facts": {
+       "any_turn": 0.9763779527559056,
+       "all_turns": 0.9212598425196851,
+       "any_session": 0.9763779527559056,
+       "all_sessions": 0.9291338582677166
+      },
+      "either": {
+       "any_turn": 0.9921259842519685,
+       "all_turns": 0.984251968503937,
+       "any_session": 0.9921259842519685,
+       "all_sessions": 0.984251968503937
+      },
+      "tokens_mean": 16052.897637795275,
+      "tokens_max": 16125,
+      "facts_mean": 60.78740157480315
+     },
+     "knowledge-update": {
+      "n": 72,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9444444444444444,
+       "any_session": 1.0,
+       "all_sessions": 0.9583333333333334
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16044.333333333334,
+      "tokens_max": 16102,
+      "facts_mean": 49.375
+     }
+    }
+   },
+   "S2f:16000:6000": {
+    "fit": {
+     "ALL": {
+      "n": 208,
+      "text": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9326923076923077
+      },
+      "facts": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9471153846153846
+      },
+      "either": {
+       "any_turn": 0.9951923076923077,
+       "all_turns": 0.9903846153846154,
+       "any_session": 0.9951923076923077,
+       "all_sessions": 0.9903846153846154
+      },
+      "tokens_mean": 16047.73076923077,
+      "tokens_max": 16125,
+      "facts_mean": 54.0625
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.96875,
+       "any_session": 0.96875,
+       "all_sessions": 0.96875
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.65625,
+      "tokens_max": 16091,
+      "facts_mean": 50.375
+     },
+     "single-session-assistant": {
+      "n": 2,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16094.5,
+      "tokens_max": 16096,
+      "facts_mean": 49.5
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16031.533333333333,
+      "tokens_max": 16104,
+      "facts_mean": 38.46666666666667
+     },
+     "multi-session": {
+      "n": 60,
+      "text": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.8333333333333334,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.8333333333333334
+      },
+      "facts": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9833333333333333,
+       "any_session": 1.0,
+       "all_sessions": 0.9833333333333333
+      },
+      "tokens_mean": 16047.933333333332,
+      "tokens_max": 16110,
+      "facts_mean": 54.75
+     },
+     "temporal-reasoning": {
+      "n": 63,
+      "text": {
+       "any_turn": 0.9682539682539683,
+       "all_turns": 0.9365079365079365,
+       "any_session": 0.9682539682539683,
+       "all_sessions": 0.9365079365079365
+      },
+      "facts": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9523809523809523
+      },
+      "either": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9841269841269841,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9841269841269841
+      },
+      "tokens_mean": 16048.15873015873,
+      "tokens_max": 16125,
+      "facts_mean": 61.492063492063494
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9166666666666666,
+       "any_session": 1.0,
+       "all_sessions": 0.9166666666666666
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16058.861111111111,
+      "tokens_max": 16102,
+      "facts_mean": 49.94444444444444
+     }
+    },
+    "confirm": {
+     "ALL": {
+      "n": 211,
+      "text": {
+       "any_turn": 0.990521327014218,
+       "all_turns": 0.909952606635071,
+       "any_session": 0.990521327014218,
+       "all_sessions": 0.9241706161137441
+      },
+      "facts": {
+       "any_turn": 0.966824644549763,
+       "all_turns": 0.8909952606635071,
+       "any_session": 0.966824644549763,
+       "all_sessions": 0.9241706161137441
+      },
+      "either": {
+       "any_turn": 0.995260663507109,
+       "all_turns": 0.966824644549763,
+       "any_session": 0.995260663507109,
+       "all_sessions": 0.976303317535545
+      },
+      "tokens_mean": 16043.24644549763,
+      "tokens_max": 16108,
+      "facts_mean": 52.023696682464454
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.90625,
+       "all_turns": 0.90625,
+       "any_session": 0.90625,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.25,
+      "tokens_max": 16097,
+      "facts_mean": 43.0625
+     },
+     "single-session-assistant": {
+      "n": 3,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16076.333333333334,
+      "tokens_max": 16103,
+      "facts_mean": 40.0
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.8666666666666667,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "facts": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.7333333333333333,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "either": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "tokens_mean": 16027.933333333332,
+      "tokens_max": 16095,
+      "facts_mean": 35.8
+     },
+     "multi-session": {
+      "n": 61,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.8032786885245902,
+       "any_session": 1.0,
+       "all_sessions": 0.8524590163934426
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8688524590163934,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9180327868852459,
+       "any_session": 1.0,
+       "all_sessions": 0.9508196721311475
+      },
+      "tokens_mean": 16040.918032786885,
+      "tokens_max": 16103,
+      "facts_mean": 54.73770491803279
+     },
+     "temporal-reasoning": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.921875,
+       "any_session": 1.0,
+       "all_sessions": 0.921875
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.890625,
+       "any_session": 0.96875,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.984375,
+       "any_session": 1.0,
+       "all_sessions": 0.984375
+      },
+      "tokens_mean": 16057.5625,
+      "tokens_max": 16108,
+      "facts_mean": 60.09375
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9722222222222222,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16029.805555555555,
+      "tokens_max": 16100,
+      "facts_mean": 48.80555555555556
+     }
+    },
+    "all": {
+     "ALL": {
+      "n": 419,
+      "text": {
+       "any_turn": 0.9880668257756563,
+       "all_turns": 0.9212410501193318,
+       "any_session": 0.9880668257756563,
+       "all_sessions": 0.9284009546539379
+      },
+      "facts": {
+       "any_turn": 0.9761336515513126,
+       "all_turns": 0.9116945107398569,
+       "any_session": 0.9761336515513126,
+       "all_sessions": 0.9355608591885441
+      },
+      "either": {
+       "any_turn": 0.9952267303102625,
+       "all_turns": 0.9785202863961814,
+       "any_session": 0.9952267303102625,
+       "all_sessions": 0.9832935560859188
+      },
+      "tokens_mean": 16045.472553699285,
+      "tokens_max": 16125,
+      "facts_mean": 53.03579952267303
+     },
+     "single-session-user": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.9375,
+       "all_turns": 0.9375,
+       "any_session": 0.9375,
+       "all_sessions": 0.9375
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.453125,
+      "tokens_max": 16097,
+      "facts_mean": 46.71875
+     },
+     "single-session-assistant": {
+      "n": 5,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16083.6,
+      "tokens_max": 16103,
+      "facts_mean": 43.8
+     },
+     "single-session-preference": {
+      "n": 30,
+      "text": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "facts": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.7666666666666667,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 0.9666666666666667,
+       "all_turns": 0.9666666666666667,
+       "any_session": 0.9666666666666667,
+       "all_sessions": 0.9666666666666667
+      },
+      "tokens_mean": 16029.733333333334,
+      "tokens_max": 16104,
+      "facts_mean": 37.13333333333333
+     },
+     "multi-session": {
+      "n": 121,
+      "text": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.8181818181818182,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.8429752066115702
+      },
+      "facts": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.9008264462809917,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.9256198347107438
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9504132231404959,
+       "any_session": 1.0,
+       "all_sessions": 0.9669421487603306
+      },
+      "tokens_mean": 16044.396694214876,
+      "tokens_max": 16110,
+      "facts_mean": 54.743801652892564
+     },
+     "temporal-reasoning": {
+      "n": 127,
+      "text": {
+       "any_turn": 0.984251968503937,
+       "all_turns": 0.9291338582677166,
+       "any_session": 0.984251968503937,
+       "all_sessions": 0.9291338582677166
+      },
+      "facts": {
+       "any_turn": 0.9763779527559056,
+       "all_turns": 0.9212598425196851,
+       "any_session": 0.9763779527559056,
+       "all_sessions": 0.9291338582677166
+      },
+      "either": {
+       "any_turn": 0.9921259842519685,
+       "all_turns": 0.984251968503937,
+       "any_session": 0.9921259842519685,
+       "all_sessions": 0.984251968503937
+      },
+      "tokens_mean": 16052.897637795275,
+      "tokens_max": 16125,
+      "facts_mean": 60.78740157480315
+     },
+     "knowledge-update": {
+      "n": 72,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9444444444444444,
+       "any_session": 1.0,
+       "all_sessions": 0.9583333333333334
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16044.333333333334,
+      "tokens_max": 16102,
+      "facts_mean": 49.375
+     }
+    }
+   },
+   "S1f:16000:4000": {
+    "fit": {
+     "ALL": {
+      "n": 208,
+      "text": {
+       "any_turn": 0.9903846153846154,
+       "all_turns": 0.9423076923076923,
+       "any_session": 0.9903846153846154,
+       "all_sessions": 0.9471153846153846
+      },
+      "facts": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9471153846153846
+      },
+      "either": {
+       "any_turn": 0.9951923076923077,
+       "all_turns": 0.9855769230769231,
+       "any_session": 0.9951923076923077,
+       "all_sessions": 0.9903846153846154
+      },
+      "tokens_mean": 16047.66826923077,
+      "tokens_max": 16121,
+      "facts_mean": 54.0625
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.96875,
+       "any_session": 0.96875,
+       "all_sessions": 0.96875
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16038.96875,
+      "tokens_max": 16098,
+      "facts_mean": 50.375
+     },
+     "single-session-assistant": {
+      "n": 2,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16073.0,
+      "tokens_max": 16079,
+      "facts_mean": 49.5
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.9333333333333333,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9333333333333333,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16028.2,
+      "tokens_max": 16104,
+      "facts_mean": 38.46666666666667
+     },
+     "multi-session": {
+      "n": 60,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.8666666666666667,
+       "any_session": 1.0,
+       "all_sessions": 0.8666666666666667
+      },
+      "facts": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9833333333333333,
+       "any_session": 1.0,
+       "all_sessions": 0.9833333333333333
+      },
+      "tokens_mean": 16045.5,
+      "tokens_max": 16104,
+      "facts_mean": 54.75
+     },
+     "temporal-reasoning": {
+      "n": 63,
+      "text": {
+       "any_turn": 0.9682539682539683,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9682539682539683,
+       "all_sessions": 0.9523809523809523
+      },
+      "facts": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9523809523809523
+      },
+      "either": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9841269841269841,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9841269841269841
+      },
+      "tokens_mean": 16052.698412698413,
+      "tokens_max": 16121,
+      "facts_mean": 61.492063492063494
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9166666666666666,
+       "any_session": 1.0,
+       "all_sessions": 0.9166666666666666
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16056.916666666666,
+      "tokens_max": 16106,
+      "facts_mean": 49.94444444444444
+     }
+    },
+    "confirm": {
+     "ALL": {
+      "n": 211,
+      "text": {
+       "any_turn": 0.990521327014218,
+       "all_turns": 0.9052132701421801,
+       "any_session": 0.990521327014218,
+       "all_sessions": 0.9146919431279621
+      },
+      "facts": {
+       "any_turn": 0.966824644549763,
+       "all_turns": 0.8909952606635071,
+       "any_session": 0.966824644549763,
+       "all_sessions": 0.9241706161137441
+      },
+      "either": {
+       "any_turn": 0.995260663507109,
+       "all_turns": 0.957345971563981,
+       "any_session": 0.995260663507109,
+       "all_sessions": 0.966824644549763
+      },
+      "tokens_mean": 16046.156398104265,
+      "tokens_max": 16117,
+      "facts_mean": 52.023696682464454
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.90625,
+       "all_turns": 0.90625,
+       "any_session": 0.90625,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16042.125,
+      "tokens_max": 16095,
+      "facts_mean": 43.0625
+     },
+     "single-session-assistant": {
+      "n": 3,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16076.666666666666,
+      "tokens_max": 16102,
+      "facts_mean": 40.0
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.8666666666666667,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "facts": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.7333333333333333,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "either": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "tokens_mean": 16039.266666666666,
+      "tokens_max": 16097,
+      "facts_mean": 35.8
+     },
+     "multi-session": {
+      "n": 61,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.7868852459016393,
+       "any_session": 1.0,
+       "all_sessions": 0.819672131147541
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8688524590163934,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.8852459016393442,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "tokens_mean": 16034.426229508197,
+      "tokens_max": 16108,
+      "facts_mean": 54.73770491803279
+     },
+     "temporal-reasoning": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.921875,
+       "any_session": 1.0,
+       "all_sessions": 0.921875
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.890625,
+       "any_session": 0.96875,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.984375,
+       "any_session": 1.0,
+       "all_sessions": 0.984375
+      },
+      "tokens_mean": 16064.25,
+      "tokens_max": 16117,
+      "facts_mean": 60.09375
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9722222222222222,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16037.777777777777,
+      "tokens_max": 16103,
+      "facts_mean": 48.80555555555556
+     }
+    },
+    "all": {
+     "ALL": {
+      "n": 419,
+      "text": {
+       "any_turn": 0.9904534606205251,
+       "all_turns": 0.9236276849642004,
+       "any_session": 0.9904534606205251,
+       "all_sessions": 0.9307875894988067
+      },
+      "facts": {
+       "any_turn": 0.9761336515513126,
+       "all_turns": 0.9116945107398569,
+       "any_session": 0.9761336515513126,
+       "all_sessions": 0.9355608591885441
+      },
+      "either": {
+       "any_turn": 0.9952267303102625,
+       "all_turns": 0.9713603818615751,
+       "any_session": 0.9952267303102625,
+       "all_sessions": 0.9785202863961814
+      },
+      "tokens_mean": 16046.90692124105,
+      "tokens_max": 16121,
+      "facts_mean": 53.03579952267303
+     },
+     "single-session-user": {
+      "n": 64,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 0.9375,
+       "all_turns": 0.9375,
+       "any_session": 0.9375,
+       "all_sessions": 0.9375
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16040.546875,
+      "tokens_max": 16098,
+      "facts_mean": 46.71875
+     },
+     "single-session-assistant": {
+      "n": 5,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16075.2,
+      "tokens_max": 16102,
+      "facts_mean": 43.8
+     },
+     "single-session-preference": {
+      "n": 30,
+      "text": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.9,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "facts": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.7666666666666667,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 0.9666666666666667,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9666666666666667,
+       "all_sessions": 0.9666666666666667
+      },
+      "tokens_mean": 16033.733333333334,
+      "tokens_max": 16104,
+      "facts_mean": 37.13333333333333
+     },
+     "multi-session": {
+      "n": 121,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 0.8264462809917356,
+       "any_session": 1.0,
+       "all_sessions": 0.8429752066115702
+      },
+      "facts": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.9008264462809917,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.9256198347107438
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9338842975206612,
+       "any_session": 1.0,
+       "all_sessions": 0.9504132231404959
+      },
+      "tokens_mean": 16039.917355371901,
+      "tokens_max": 16108,
+      "facts_mean": 54.743801652892564
+     },
+     "temporal-reasoning": {
+      "n": 127,
+      "text": {
+       "any_turn": 0.984251968503937,
+       "all_turns": 0.937007874015748,
+       "any_session": 0.984251968503937,
+       "all_sessions": 0.937007874015748
+      },
+      "facts": {
+       "any_turn": 0.9763779527559056,
+       "all_turns": 0.9212598425196851,
+       "any_session": 0.9763779527559056,
+       "all_sessions": 0.9291338582677166
+      },
+      "either": {
+       "any_turn": 0.9921259842519685,
+       "all_turns": 0.984251968503937,
+       "any_session": 0.9921259842519685,
+       "all_sessions": 0.984251968503937
+      },
+      "tokens_mean": 16058.51968503937,
+      "tokens_max": 16121,
+      "facts_mean": 60.78740157480315
+     },
+     "knowledge-update": {
+      "n": 72,
+      "text": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9444444444444444,
+       "any_session": 1.0,
+       "all_sessions": 0.9583333333333334
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 16047.347222222223,
+      "tokens_max": 16106,
+      "facts_mean": 49.375
+     }
+    }
+   },
+   "S0:16000:8000": {
+    "fit": {
+     "ALL": {
+      "n": 208,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9471153846153846
+      },
+      "either": {
+       "any_turn": 0.9855769230769231,
+       "all_turns": 0.9326923076923077,
+       "any_session": 0.9855769230769231,
+       "all_sessions": 0.9471153846153846
+      },
+      "tokens_mean": 1436.3125,
+      "tokens_max": 2285,
+      "facts_mean": 54.0625
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.96875,
+       "any_session": 0.96875,
+       "all_sessions": 0.96875
+      },
+      "either": {
+       "any_turn": 0.96875,
+       "all_turns": 0.96875,
+       "any_session": 0.96875,
+       "all_sessions": 0.96875
+      },
+      "tokens_mean": 1342.84375,
+      "tokens_max": 2071,
+      "facts_mean": 50.375
+     },
+     "single-session-assistant": {
+      "n": 2,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 1475.0,
+      "tokens_max": 1821,
+      "facts_mean": 49.5
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.8,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 1059.6666666666667,
+      "tokens_max": 1927,
+      "facts_mean": 38.46666666666667
+     },
+     "multi-session": {
+      "n": 60,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 0.9833333333333333,
+       "all_turns": 0.9333333333333333,
+       "any_session": 0.9833333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "tokens_mean": 1466.15,
+      "tokens_max": 2285,
+      "facts_mean": 54.75
+     },
+     "temporal-reasoning": {
+      "n": 63,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9523809523809523
+      },
+      "either": {
+       "any_turn": 0.9841269841269841,
+       "all_turns": 0.9523809523809523,
+       "any_session": 0.9841269841269841,
+       "all_sessions": 0.9523809523809523
+      },
+      "tokens_mean": 1618.6825396825398,
+      "tokens_max": 2246,
+      "facts_mean": 61.492063492063494
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9166666666666666,
+       "any_session": 1.0,
+       "all_sessions": 0.9166666666666666
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9166666666666666,
+       "any_session": 1.0,
+       "all_sessions": 0.9166666666666666
+      },
+      "tokens_mean": 1305.3055555555557,
+      "tokens_max": 2061,
+      "facts_mean": 49.94444444444444
+     }
+    },
+    "confirm": {
+     "ALL": {
+      "n": 211,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.966824644549763,
+       "all_turns": 0.8909952606635071,
+       "any_session": 0.966824644549763,
+       "all_sessions": 0.9241706161137441
+      },
+      "either": {
+       "any_turn": 0.966824644549763,
+       "all_turns": 0.8909952606635071,
+       "any_session": 0.966824644549763,
+       "all_sessions": 0.9241706161137441
+      },
+      "tokens_mean": 1383.0331753554503,
+      "tokens_max": 2409,
+      "facts_mean": 52.023696682464454
+     },
+     "single-session-user": {
+      "n": 32,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.90625,
+       "all_turns": 0.90625,
+       "any_session": 0.90625,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 0.90625,
+       "all_turns": 0.90625,
+       "any_session": 0.90625,
+       "all_sessions": 0.90625
+      },
+      "tokens_mean": 1160.71875,
+      "tokens_max": 2409,
+      "facts_mean": 43.0625
+     },
+     "single-session-assistant": {
+      "n": 3,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 1082.0,
+      "tokens_max": 1535,
+      "facts_mean": 40.0
+     },
+     "single-session-preference": {
+      "n": 15,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.7333333333333333,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "either": {
+       "any_turn": 0.8666666666666667,
+       "all_turns": 0.7333333333333333,
+       "any_session": 0.8666666666666667,
+       "all_sessions": 0.8666666666666667
+      },
+      "tokens_mean": 993.2,
+      "tokens_max": 1710,
+      "facts_mean": 35.8
+     },
+     "multi-session": {
+      "n": 61,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.8688524590163934,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.8688524590163934,
+       "any_session": 1.0,
+       "all_sessions": 0.9180327868852459
+      },
+      "tokens_mean": 1450.0819672131147,
+      "tokens_max": 2059,
+      "facts_mean": 54.73770491803279
+     },
+     "temporal-reasoning": {
+      "n": 64,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.96875,
+       "all_turns": 0.890625,
+       "any_session": 0.96875,
+       "all_sessions": 0.90625
+      },
+      "either": {
+       "any_turn": 0.96875,
+       "all_turns": 0.890625,
+       "any_session": 0.96875,
+       "all_sessions": 0.90625
+      },
+      "tokens_mean": 1590.515625,
+      "tokens_max": 2133,
+      "facts_mean": 60.09375
+     },
+     "knowledge-update": {
+      "n": 36,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9722222222222222,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9722222222222222,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 1285.6944444444443,
+      "tokens_max": 2142,
+      "facts_mean": 48.80555555555556
+     }
+    },
+    "all": {
+     "ALL": {
+      "n": 419,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9761336515513126,
+       "all_turns": 0.9116945107398569,
+       "any_session": 0.9761336515513126,
+       "all_sessions": 0.9355608591885441
+      },
+      "either": {
+       "any_turn": 0.9761336515513126,
+       "all_turns": 0.9116945107398569,
+       "any_session": 0.9761336515513126,
+       "all_sessions": 0.9355608591885441
+      },
+      "tokens_mean": 1409.4821002386634,
+      "tokens_max": 2409,
+      "facts_mean": 53.03579952267303
+     },
+     "single-session-user": {
+      "n": 64,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9375,
+       "all_turns": 0.9375,
+       "any_session": 0.9375,
+       "all_sessions": 0.9375
+      },
+      "either": {
+       "any_turn": 0.9375,
+       "all_turns": 0.9375,
+       "any_session": 0.9375,
+       "all_sessions": 0.9375
+      },
+      "tokens_mean": 1251.78125,
+      "tokens_max": 2409,
+      "facts_mean": 46.71875
+     },
+     "single-session-assistant": {
+      "n": 5,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 1.0,
+       "any_session": 1.0,
+       "all_sessions": 1.0
+      },
+      "tokens_mean": 1239.2,
+      "tokens_max": 1821,
+      "facts_mean": 43.8
+     },
+     "single-session-preference": {
+      "n": 30,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.7666666666666667,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "either": {
+       "any_turn": 0.9333333333333333,
+       "all_turns": 0.7666666666666667,
+       "any_session": 0.9333333333333333,
+       "all_sessions": 0.9333333333333333
+      },
+      "tokens_mean": 1026.4333333333334,
+      "tokens_max": 1927,
+      "facts_mean": 37.13333333333333
+     },
+     "multi-session": {
+      "n": 121,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.9008264462809917,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.9256198347107438
+      },
+      "either": {
+       "any_turn": 0.9917355371900827,
+       "all_turns": 0.9008264462809917,
+       "any_session": 0.9917355371900827,
+       "all_sessions": 0.9256198347107438
+      },
+      "tokens_mean": 1458.0495867768595,
+      "tokens_max": 2285,
+      "facts_mean": 54.743801652892564
+     },
+     "temporal-reasoning": {
+      "n": 127,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 0.9763779527559056,
+       "all_turns": 0.9212598425196851,
+       "any_session": 0.9763779527559056,
+       "all_sessions": 0.9291338582677166
+      },
+      "either": {
+       "any_turn": 0.9763779527559056,
+       "all_turns": 0.9212598425196851,
+       "any_session": 0.9763779527559056,
+       "all_sessions": 0.9291338582677166
+      },
+      "tokens_mean": 1604.4881889763778,
+      "tokens_max": 2246,
+      "facts_mean": 60.78740157480315
+     },
+     "knowledge-update": {
+      "n": 72,
+      "text": {
+       "any_turn": 0.0,
+       "all_turns": 0.0,
+       "any_session": 0.0,
+       "all_sessions": 0.0
+      },
+      "facts": {
+       "any_turn": 1.0,
+       "all_turns": 0.9444444444444444,
+       "any_session": 1.0,
+       "all_sessions": 0.9583333333333334
+      },
+      "either": {
+       "any_turn": 1.0,
+       "all_turns": 0.9444444444444444,
+       "any_session": 1.0,
+       "all_sessions": 0.9583333333333334
+      },
+      "tokens_mean": 1295.5,
+      "tokens_max": 2142,
+      "facts_mean": 49.375
+     }
+    }
+   }
+  }
+ }
+}

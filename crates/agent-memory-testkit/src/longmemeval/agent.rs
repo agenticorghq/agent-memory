@@ -17,6 +17,7 @@ use agent_memory_core::proto::v1::{
 };
 use agent_memory_core::read::lexical::LexConfig;
 use agent_memory_core::read::recall::rank::{FusionConfig, E1_FUSION};
+use agent_memory_core::read::recall::tuning::{Diversity, RecallTuning};
 use agent_memory_core::read::recall::Generators;
 use agent_memory_core::storage::Backend;
 use agent_memory_core::{Caller, Engine, EngineConfig};
@@ -43,6 +44,8 @@ pub struct Condition {
     pub generators: Generators,
     pub lexical: Option<LexConfig>,
     pub fusion: Option<FusionConfig>,
+    /// The I1 recall levers (`None`: the engine's, all off by default).
+    pub tuning: Option<RecallTuning>,
 }
 
 const fn gens(lexical: bool, vector: bool, graph: bool) -> Generators {
@@ -64,6 +67,7 @@ pub fn conditions() -> Vec<Condition> {
         generators: g,
         lexical,
         fusion: None,
+        tuning: None,
     };
     vec![
         c("hybrid", Generators::ALL, None),
@@ -80,6 +84,7 @@ pub fn conditions() -> Vec<Condition> {
             generators: Generators::ALL,
             lexical: None,
             fusion: Some(E1_FUSION),
+            tuning: None,
         },
         c("hybrid_repeat", Generators::ALL, None),
     ]
@@ -109,6 +114,57 @@ pub fn grid() -> Vec<FusionConfig> {
         out.push(E1_FUSION);
     }
     out
+}
+
+/// The I1 conditions: `hybrid` and one condition per `--tune` spec.
+pub fn tuned_conditions(specs: &[String]) -> Result<Vec<Condition>, String> {
+    let mut out = vec![Condition {
+        name: "hybrid".into(),
+        generators: Generators::ALL,
+        lexical: None,
+        fusion: None,
+        tuning: None,
+    }];
+    for s in specs {
+        let (name, t) = parse_tuning(s)?;
+        out.push(Condition {
+            name,
+            generators: Generators::ALL,
+            lexical: None,
+            fusion: None,
+            tuning: Some(t),
+        });
+    }
+    Ok(out)
+}
+
+/// `name:key=value,...` with keys `cap=N` / `decay=X` (session diversity), `tw=X` (time-window
+/// boost), `to=X` (ordering weight), `av=X` / `al=X` (advice: vector / lexical scale), `nb=N@X`
+/// (neighbours of the top N hits at X times their score).
+pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
+    let (name, rest) = spec
+        .split_once(':')
+        .ok_or_else(|| format!("--tune {spec}: expected name:key=value,..."))?;
+    let mut t = RecallTuning::default();
+    for kv in rest.split(',').filter(|x| !x.is_empty()) {
+        let (k, v) = kv.split_once('=').ok_or_else(|| format!("--tune {spec}: {kv}"))?;
+        let f = |v: &str| v.parse::<f64>().map_err(|e| format!("--tune {spec}: {kv}: {e}"));
+        match k {
+            "cap" => t.diversity = Diversity::SessionCap { cap: f(v)? as usize },
+            "decay" => t.diversity = Diversity::SessionDecay { decay: f(v)? },
+            "tw" => t.temporal.window = f(v)?,
+            "to" => t.temporal.order = f(v)?,
+            "av" => t.advice.vector_scale = f(v)?,
+            "al" => t.advice.lexical_scale = f(v)?,
+            "nb" => {
+                let (n, d) = v.split_once('@').ok_or_else(|| format!("--tune {spec}: nb=N@X"))?;
+                t.neighbours.top = f(n)? as usize;
+                t.neighbours.decay = f(d)?;
+            }
+            _ => return Err(format!("--tune {spec}: unknown key {k}")),
+        }
+    }
+    Ok((name.to_string(), t))
 }
 
 pub fn fusion_name(f: &FusionConfig) -> String {
@@ -188,6 +244,11 @@ pub struct QResult {
     pub record: Value,
     /// Per condition: the ranked official turn ids (corpus order indices mapped to ids).
     pub rankings: Vec<Vec<String>>,
+    /// Per condition: the extracted facts among the hits, best first (episodes only): text, the
+    /// date it carries, the haystack position of its session and the official ids of the user
+    /// turns that evidence it. The mixed ranking above leads with raw turns and the evidence
+    /// turns of facts in hit order.
+    pub facts: Vec<Vec<Value>>,
     pub metrics: Vec<QMetrics>,
     pub grid: Vec<QMetrics>,
     pub recall_ms: Vec<f64>,
@@ -240,12 +301,23 @@ pub struct Settings<'a> {
     /// Tag memories with their session and turn (off: the tag ablation; turns are then mapped
     /// through the refs `remember` returned).
     pub tags: bool,
+    /// Capture every session as an episode (I2), next to the raw user-turn memories.
+    pub episodes: bool,
+    /// Extract the episodes by replaying the outputs recorded in this directory (the worker loop
+    /// with a `RecordedExtractor`); needs `episodes`.
+    pub extract_cache: Option<&'a Path>,
+    /// The prompt profile the recorded outputs were made with.
+    pub profile: agent_memory_extract::prompt::Profile,
+    /// `recall`'s `k` and token budget.
+    pub k: u32,
+    pub max_tokens: u32,
 }
 
 /// Runs one question end to end.
 pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let agent = agent_id(q);
     let (backend, reused) = backend(s.backend, s.stores, q, s.reuse)?;
+    let backend_handle = backend.clone();
     if reused && !s.tags {
         return Err("--no-tags needs fresh stores: turns are then mapped through the refs remember returns".into());
     }
@@ -256,6 +328,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let cfg = EngineConfig {
         commit_threads: 2,
         max_open_stores: 4,
+        extract_jobs: s.episodes && s.extract_cache.is_some(),
         ..EngineConfig::default()
     };
     let engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
@@ -266,11 +339,21 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         let sess = &q.sessions[*si];
         by_tag.insert(turn_tag(&sess.id, sess.user_turns[*ti].index), i);
     }
+    // (session index, 1-based turn index) -> corpus index, and each session's first user turn by
+    // haystack position (the stand-in for a fact whose evidence is no user turn).
+    let mut by_turn: HashMap<(usize, u32), usize> = HashMap::new();
+    let mut by_turn_first: HashMap<usize, usize> = HashMap::new();
+    for (i, (si, ti, _)) in corpus.iter().enumerate() {
+        let sess = &q.sessions[*si];
+        by_turn.insert((*si, sess.user_turns[*ti].index), i);
+        by_turn_first.entry(sess.pos).or_insert(i);
+    }
     let (planned, dropped_pieces) = plan(q);
     let last_at = planned.last().map_or(0, |p| p.at);
     let mut by_ref: HashMap<String, usize> = HashMap::new();
     let (mut refused, mut codes): (usize, HashMap<String, usize>) = (0, HashMap::new());
     let (mut ingest_ms, mut settle_ms, mut jobs) = (0.0, 0.0, 0u64);
+    let mut extraction = Value::Null;
     if !reused {
         let t0 = Instant::now();
         let create = AgentCreateRequest {
@@ -327,6 +410,25 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
                 *codes.entry(code).or_default() += 1;
             }
         }
+        if s.episodes {
+            for sess in &q.sessions {
+                super::episodes::capture_session(&engine, &admin(), &agent, sess)?;
+            }
+        }
+        if let (true, Some(dir)) = (s.episodes, s.extract_cache) {
+            let rec = agent_memory_extract::RecordedExtractor::replay(dir);
+            let mut worker = agent_memory_extract::Worker::new(&engine, &rec, "lme");
+            worker.profile = s.profile;
+            let (stats, reports) = worker.run(1, std::slice::from_ref(&agent));
+            if let Some(e) = reports.iter().find_map(|r| r.error.as_ref()) {
+                return Err(format!(
+                    "{agent}: extraction replay failed ({} of {} jobs): {e}",
+                    stats.failed, stats.jobs
+                ));
+            }
+            extraction = json!({"jobs": stats.jobs, "memories": stats.memories, "rejected": stats.rejected,
+                "invalid_payloads": stats.invalid_payloads, "superseded": stats.superseded});
+        }
         ingest_ms = t0.elapsed().as_secs_f64() * 1e3;
         let t1 = Instant::now();
         let rep = engine
@@ -351,9 +453,19 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let now = q.question_date_ms.max(last_at.max(clock.now_ms()));
     clock.set(now)?;
     let user = Caller::agent(agent.clone(), format!("dev_{agent}"));
+    let store = if s.episodes {
+        let rec = backend_handle.registry().store_by_agent(&agent).map_err(|e| e.to_string())?;
+        match rec {
+            Some(r) => Some(backend_handle.open(&r.id).map_err(|e| e.to_string())?),
+            None => None,
+        }
+    } else {
+        None
+    };
     let mut out = QResult {
         record: Value::Null,
         rankings: vec![],
+        facts: vec![],
         metrics: vec![],
         grid: vec![],
         recall_ms: vec![],
@@ -365,28 +477,79 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let mut cond_records = Vec::new();
     let mut tag_misses = 0usize;
     let mut ref_mismatch = 0usize;
-    let mut recall = |engine: &Engine| -> Result<(Vec<usize>, Value, f64), String> {
-        let req = RecallRequest {
-            meta: Some(meta(&agent)),
-            input: Some(RecallInput {
-                query: Some(q.question.clone()),
-                k: Some(K),
-                max_tokens: Some(MAX_TOKENS),
-                ..Default::default()
-            }),
+    let mut recall = |engine: &Engine| -> Result<(Vec<usize>, Vec<Value>, Value, f64), String> {
+        // The hit list under the budget, then (episodes) a second list of facts, preferences and
+        // lessons alone: raw turns are events, so this one is extracted facts only, and the facts
+        // item of a context is not limited to the few that fit the first list beside the turns.
+        let passes: Vec<Vec<i32>> = if s.episodes {
+            vec![
+                vec![],
+                vec![MemoryKind::Fact as i32, MemoryKind::Preference as i32, MemoryKind::Lesson as i32],
+            ]
+        } else {
+            vec![vec![]]
         };
-        let bytes = req.encode_to_vec();
-        let t = Instant::now();
-        let reply = engine.handle(&user, "Recall", &bytes);
-        let ms = t.elapsed().as_secs_f64() * 1e3;
-        let resp = RecallResponse::decode(reply.response.as_slice()).map_err(|e| e.to_string())?;
-        if let Some(e) = resp.error {
-            return Err(format!("{agent}: recall failed: {} {}", e.code, e.message));
+        let (mut mems, mut m, mut ms) = (Vec::new(), Default::default(), 0.0);
+        for (pass, kinds) in passes.into_iter().enumerate() {
+            let req = RecallRequest {
+                meta: Some(meta(&agent)),
+                input: Some(RecallInput {
+                    query: Some(q.question.clone()),
+                    k: Some(s.k),
+                    max_tokens: Some(s.max_tokens),
+                    kinds,
+                    ..Default::default()
+                }),
+            };
+            let bytes = req.encode_to_vec();
+            let t = Instant::now();
+            let reply = engine.handle(&user, "Recall", &bytes);
+            ms += t.elapsed().as_secs_f64() * 1e3;
+            let resp = RecallResponse::decode(reply.response.as_slice()).map_err(|e| e.to_string())?;
+            if let Some(e) = resp.error {
+                return Err(format!("{agent}: recall failed: {} {}", e.code, e.message));
+            }
+            if pass == 0 {
+                m = resp.meta.unwrap_or_default();
+            }
+            for mem in resp.data.map(|d| d.memories).unwrap_or_default() {
+                if !mems.iter().any(|x: &agent_memory_core::proto::v1::Memory| x.r#ref == mem.r#ref) {
+                    mems.push(mem);
+                }
+            }
         }
-        let m = resp.meta.unwrap_or_default();
-        let mems = resp.data.map(|d| d.memories).unwrap_or_default();
         let mut ranked: Vec<usize> = Vec::new();
+        let mut facts: Vec<Value> = Vec::new();
         for mem in &mems {
+            if mem.created_by.starts_with("extractor:") {
+                // An extracted fact: its evidence, through the store (evidence rows by episode and
+                // message; episodes were captured in `q.sessions` order).
+                let Some(store) = &store else { continue };
+                let r = store.read().map_err(|e| e.to_string())?;
+                let rid = r.by_ref(&mem.r#ref).map_err(|e| e.to_string())?.into_iter().next();
+                let Some(rid) = rid else { continue };
+                let mut turns: Vec<usize> = Vec::new();
+                let (mut seqs, mut pos) = (Vec::new(), None);
+                for e in r.evidence_of(&[rid]).map_err(|e| e.to_string())? {
+                    let si = (e.episode.0 as usize).saturating_sub(1);
+                    pos = q.sessions.get(si).map(|x| x.pos).or(pos);
+                    match by_turn.get(&(si, e.seq + 1)) {
+                        Some(&idx) => turns.push(idx),
+                        None => seqs.push(e.seq),
+                    }
+                }
+                let proxy = by_turn_first.get(&(pos.unwrap_or(usize::MAX))).copied();
+                for idx in turns.iter().copied().chain(if turns.is_empty() { proxy } else { None }) {
+                    if !ranked.contains(&idx) {
+                        ranked.push(idx);
+                    }
+                }
+                facts.push(json!({
+                    "rank": facts.len() + 1, "text": mem.text, "valid_from": mem.valid_from.as_ref().map(agent_memory_core::proto::time::timestamp_ms),
+                    "pos": pos, "turns": turns.iter().map(|&i| ids[i].clone()).collect::<Vec<_>>(), "assistant_seqs": seqs,
+                }));
+                continue;
+            }
             let idx = mem
                 .tags
                 .iter()
@@ -406,16 +569,18 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
             }
         }
         let rec = json!({
-            "memories": mems.len(), "turns": ranked.len(), "truncated": m.truncated, "dropped": m.dropped,
+            "memories": mems.len(), "turns": ranked.len(), "facts": facts.len(), "truncated": m.truncated, "dropped": m.dropped,
             "degraded": m.degraded, "warnings": m.warnings, "tokens": m.tokens,
         });
-        Ok((ranked, rec, ms))
+        Ok((ranked, facts, rec, ms))
     };
     for c in s.conditions {
         engine.set_recall_generators(c.generators);
         engine.set_lexical_config(c.lexical);
         engine.set_fusion_config(c.fusion);
-        let (ranked, rec, ms) = recall(&engine)?;
+        engine.set_recall_tuning(c.tuning);
+        let (ranked, facts, rec, ms) = recall(&engine)?;
+        out.facts.push(facts);
         out.metrics.push(metrics::metrics_for(&ranked, &ids));
         out.rankings.push(ranked.iter().map(|&i| ids[i].clone()).collect());
         out.recall_ms.push(ms);
@@ -423,9 +588,10 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     }
     engine.set_recall_generators(Generators::ALL);
     engine.set_lexical_config(None);
+    engine.set_recall_tuning(None);
     for f in s.grid {
         engine.set_fusion_config(Some(*f));
-        let (ranked, _, ms) = recall(&engine)?;
+        let (ranked, _, _, ms) = recall(&engine)?;
         out.grid.push(metrics::metrics_for(&ranked, &ids));
         out.grid_ms.push(ms);
     }
@@ -450,7 +616,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         "ingest_ms": ingest_ms, "settle_ms": settle_ms, "settle_jobs": jobs,
         "question_before_last_session": q.question_date_ms < last_at,
         "tag_misses": tag_misses, "ref_mismatches": ref_mismatch,
-        "conditions": cond_records,
+        "conditions": cond_records, "episodes": s.episodes, "extraction": extraction,
     });
     Ok(out)
 }

@@ -9,6 +9,17 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     match ctx.spec.name {
         "Remember" => write::remember::handle(ctx, input),
         "Forget" => write::forget::handle(ctx, input),
+        "Capture" => write::capture::handle(ctx, input),
+        #[cfg(feature = "extraction")]
+        "Schema" => crate::ingest::worker::schema_op(ctx, input),
+        #[cfg(feature = "extraction")]
+        "ExtractClaim" => crate::ingest::worker::claim(ctx, input),
+        #[cfg(feature = "extraction")]
+        "ExtractRenew" => crate::ingest::worker::renew(ctx, input),
+        #[cfg(feature = "extraction")]
+        "ExtractSubmit" => crate::ingest::worker::submit(ctx, input),
+        #[cfg(feature = "extraction")]
+        "ExtractFail" => crate::ingest::worker::fail(ctx, input),
         "Revise" => write::revise::handle(ctx, input),
         "RuleAdd" => write::rules::add(ctx, input),
         "RuleRetract" => write::rules::retract(ctx, input),

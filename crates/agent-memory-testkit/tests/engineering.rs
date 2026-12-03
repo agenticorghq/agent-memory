@@ -288,3 +288,56 @@ fn the_embed_exception_stays_in_agent_memory_embed() {
         assert!(!embed.contains(banned), "agent-memory-embed depends on {banned}");
     }
 }
+
+/// I2's budget note: blocking HTTPS (`ureq` with rustls) for the live extractor adapters, in
+/// `agent-memory-extract` only. Neither the core, the proto crate, the stores, the embedder nor the
+/// codegen tool may reach it; the crates that depend on the extract crate (the testkit and the
+/// bench, which run workers) see it through that one edge, and the only crate with a direct edge
+/// to `ureq` is the extract crate itself.
+#[test]
+fn http_and_tls_stay_in_agent_memory_extract() {
+    let graph = lock_graph();
+    let http = ["ureq", "ureq-proto", "rustls", "rustls-webpki", "ring", "webpki-roots", "flate2"];
+    let extract = closure(&graph, "agent-memory-extract");
+    for lib in ["ureq", "rustls"] {
+        assert!(extract.contains(lib), "agent-memory-extract links {lib}");
+    }
+    for krate in [
+        "agent-memory-proto",
+        "agent-memory-core",
+        "agent-memory-store-memory",
+        "agent-memory-store-sqlite",
+        "agent-memory-embed",
+        "agent-memory-codegen",
+    ] {
+        let c = closure(&graph, krate);
+        let bad: Vec<_> = http.iter().filter(|h| c.contains(**h)).collect();
+        assert!(
+            bad.is_empty(),
+            "{krate} depends on {bad:?}: HTTP and TLS belong to agent-memory-extract"
+        );
+    }
+    // Any other workspace crate reaches them only through the extract crate.
+    for krate in graph
+        .keys()
+        .filter(|k| k.starts_with("agent-memory") && *k != "agent-memory-extract")
+    {
+        let c = closure(&graph, krate);
+        if http.iter().any(|h| c.contains(*h)) {
+            assert!(
+                c.contains("agent-memory-extract"),
+                "{krate} reaches HTTP or TLS other than through agent-memory-extract"
+            );
+        }
+    }
+    // Direct edges to the HTTP client: the extract crate alone.
+    for (pkg, deps) in &graph {
+        if deps.iter().any(|d| d == "ureq") {
+            assert_eq!(pkg, "agent-memory-extract", "{pkg} depends on ureq directly");
+        }
+    }
+    // The workers' dependencies are not tokio and not a regex engine either.
+    for banned in ["tokio", "regex", "regex-automata", "hyper", "reqwest", "native-tls", "openssl"] {
+        assert!(!extract.contains(banned), "agent-memory-extract depends on {banned}");
+    }
+}
