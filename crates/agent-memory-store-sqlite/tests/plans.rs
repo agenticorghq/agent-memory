@@ -12,6 +12,7 @@ fn store(tag: &str) -> (std::path::PathBuf, Connection) {
     let _ = std::fs::remove_dir_all(&root);
     let b = SqliteBackend::open(SqliteConfig::new(&root)).unwrap();
     b.create(&NewStore {
+        store_id: "st-plan".into(),
         agent: "agt_plan".into(),
         display_name: "Plan".into(),
         settings: vec![],
@@ -128,6 +129,51 @@ fn hot_queries_use_their_indexes() {
         (
             "link hints",
             "SELECT about FROM memory_link_hints WHERE memory_rid IN (?)",
+            "INTEGER PRIMARY KEY",
+        ),
+        (
+            "H8",
+            "SELECT x.node_rid, x.memory_rid, x.role, x.at FROM mentions x JOIN memories m ON m.rid = x.memory_rid
+             WHERE x.node_rid = ? AND m.status IN (2,3,4) AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)
+             ORDER BY x.at DESC, x.memory_rid DESC, x.role LIMIT ?",
+            "SEARCH x USING",
+        ),
+        (
+            "H9",
+            "SELECT x.node_rid, x.memory_rid, x.role, x.at FROM mentions x JOIN memories m ON m.rid = x.memory_rid
+             WHERE x.node_rid = ? AND m.status IN (2,3,4) ORDER BY m.salience DESC, x.at DESC, x.memory_rid DESC, x.role LIMIT ?",
+            "SEARCH x USING",
+        ),
+        (
+            "H8 fan",
+            "SELECT count(*) FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE x.node_rid = ? AND m.status IN (2,3,4)",
+            "SEARCH x USING",
+        ),
+        (
+            "H16 ranked",
+            "SELECT rowid, -bm25(memory_fts, 1.0, 0.6) AS s FROM memory_fts WHERE memory_fts MATCH ?1 ORDER BY s DESC, rowid LIMIT ?2",
+            "VIRTUAL TABLE INDEX",
+        ),
+        (
+            "H16 window",
+            "SELECT rowid, 0.0 FROM memory_fts WHERE memory_fts MATCH ?1 ORDER BY rowid DESC LIMIT ?2",
+            "VIRTUAL TABLE INDEX",
+        ),
+        (
+            "H11",
+            "SELECT m.rid FROM memories m WHERE m.recorded_at >= ? AND m.status IN (1,2,3,4) AND m.status IN (2,3,4)
+             ORDER BY m.recorded_at DESC, m.rid DESC LIMIT ?",
+            "mem_recent",
+        ),
+        (
+            "H13",
+            "SELECT m.rid FROM memories m WHERE m.salience >= ? AND m.salience >= 0.3 AND m.status IN (2,3,4) AND m.status IN (2,3,4)
+             ORDER BY m.salience DESC, m.recorded_at DESC, m.rid DESC LIMIT ?",
+            "mem_salient",
+        ),
+        (
+            "H16 rows",
+            "SELECT rid FROM memories m WHERE m.rid IN (?, ?)",
             "INTEGER PRIMARY KEY",
         ),
     ];

@@ -16,6 +16,7 @@ pub(super) fn isolation_and_registry(kind: BackendKind) -> Result<(), String> {
     let mut stores = Vec::new();
     for a in ["agt_b", "agt_a"] {
         let id = s(b.create(&NewStore {
+            store_id: format!("st-{a}"),
             agent: a.into(),
             display_name: format!("Agent {a}"),
             settings: vec![],
@@ -24,6 +25,7 @@ pub(super) fn isolation_and_registry(kind: BackendKind) -> Result<(), String> {
         stores.push(s(b.open(&id))?);
     }
     let dup = b.create(&NewStore {
+        store_id: "st-dup".into(),
         agent: "agt_a".into(),
         display_name: "again".into(),
         settings: vec![],
@@ -50,6 +52,18 @@ pub(super) fn isolation_and_registry(kind: BackendKind) -> Result<(), String> {
         "stores ordered by agent: {list:?}"
     );
     ensure!(s(b.registry().stores(Some(&"agt_a".to_string()), 10))?.len() == 1, "after");
+    // `stores.last_used_at` (round 14): set by a touch, never moved back; the core's store id.
+    let a = "agt_a".to_string();
+    let rec =
+        |b: &Arc<dyn Backend>| -> Result<StoreRecord, String> { s(b.registry().store_by_agent(&a))?.ok_or_else(|| "agt_a".to_string()) };
+    ensure!(
+        rec(b)?.last_used_at.is_none() && rec(b)?.id == "st-agt_a",
+        "a new store: {:?}",
+        rec(b)?
+    );
+    s(b.registry().apply(RegistryChange::Touch { agent: a.clone(), at: 70 }))?;
+    s(b.registry().apply(RegistryChange::Touch { agent: a.clone(), at: 50 }))?;
+    ensure!(rec(b)?.last_used_at == Some(70), "last_used_at {:?}", rec(b)?.last_used_at);
     ensure!(
         stores[0].agent() == "agt_b" && s(stores[0].schema_version())? >= 1,
         "agent and schema"

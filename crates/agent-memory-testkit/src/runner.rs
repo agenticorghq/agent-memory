@@ -17,6 +17,7 @@ use serde_json::{json, Map, Value};
 use crate::expect::{evaluate, EvalCtx};
 use crate::matchers::{at_path, refs_in, substitute, Labels};
 use crate::metrics::StepMetrics;
+
 use crate::trace::{phase_rank, Trace};
 
 /// The phase this harness gates: steps of later phases are skipped.
@@ -99,6 +100,12 @@ impl<'a> Runner<'a> {
 
     /// On a fresh backend of the given kind.
     pub fn on(trace: &'a Trace, mode: &str, kind: crate::BackendKind) -> Self {
+        Self::with(trace, mode, &crate::RunOptions::new(kind))
+    }
+
+    /// On a fresh backend, with the options' embedder when there is one.
+    pub fn with(trace: &'a Trace, mode: &str, opts: &crate::RunOptions) -> Self {
+        let kind = opts.backend;
         let instance = kind
             .make()
             .unwrap_or_else(|e| panic!("cannot create the {} backend: {e}", kind.name()));
@@ -107,12 +114,15 @@ impl<'a> Runner<'a> {
             .name
             .bytes()
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-        let engine = Engine::open(
+        let mut engine = Engine::open(
             EngineConfig::default(),
             instance.backend,
             clock.clone(),
             Arc::new(SeqIds::new(seed)),
         );
+        if let Some(e) = &opts.embedder {
+            engine = engine.with_embedder(e.clone());
+        }
         let settle = mode == "settle";
         if !settle {
             engine.pause(None);
@@ -377,7 +387,8 @@ impl<'a> Runner<'a> {
             .and_then(Value::as_str)
             .map(str::to_string);
         let want_error = exp.get("error").and_then(Value::as_str);
-        let (status, reason) = self.judge(step, t, spec, &env, code.as_deref(), want_error, before != after);
+        let (status, reason, metrics) = self.judge(step, t, &env, code.as_deref(), want_error, before != after);
+        self.collect(step, t, &caller, spec, &request, &env, status, metrics);
         if status == Status::Pass && code.is_none() {
             self.bind(step, t, &env, &agent);
         } else {
@@ -392,34 +403,41 @@ impl<'a> Runner<'a> {
         self.record(line, step, spec.cli, status, reason);
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// The step's outcome and the metrics its data allows (also for a refused or failed call,
+    /// so resolution counts its misses).
     fn judge(
         &mut self,
         step: &Value,
         t: &str,
-        spec: &MethodSpec,
         env: &Value,
         code: Option<&str>,
         want_error: Option<&str>,
         wrote: bool,
-    ) -> (Status, Option<String>) {
+    ) -> (Status, Option<String>, Option<StepMetrics>) {
         let msg = env
             .get("error")
             .and_then(|e| e.get("message"))
             .and_then(Value::as_str)
             .unwrap_or("");
         if code == Some("unsupported") && want_error != Some("unsupported") {
-            return (Status::Unsupported, Some(msg.to_string()));
+            return (Status::Unsupported, Some(msg.to_string()), None);
         }
+        let early = |why: String| {
+            let mut m = StepMetrics::default();
+            if let (Some(exp), "about") = (step.get("expect").and_then(Value::as_object), t) {
+                crate::expect::resolution(exp, env, &mut m);
+            }
+            (Status::Fail, Some(why), Some(m))
+        };
         match (want_error, code) {
             (Some(w), Some(c)) if w == c => {
                 if wrote {
-                    return (Status::Fail, Some(format!("refused with {c} but wrote to the store")));
+                    return early(format!("refused with {c} but wrote to the store"));
                 }
             }
-            (Some(w), Some(c)) => return (Status::Fail, Some(format!("expected {w}, got {c}: {msg}"))),
-            (Some(w), None) => return (Status::Fail, Some(format!("expected {w}, the call succeeded"))),
-            (None, Some(c)) => return (Status::Fail, Some(format!("expected success, got {c}: {msg}"))),
+            (Some(w), Some(c)) => return early(format!("expected {w}, got {c}: {msg}")),
+            (Some(w), None) => return early(format!("expected {w}, the call succeeded")),
+            (None, Some(c)) => return early(format!("expected success, got {c}: {msg}")),
             (None, None) => {}
         }
         let as_of = step.get("input").and_then(|i| i.get("as_of")).is_some();
@@ -432,13 +450,53 @@ impl<'a> Runner<'a> {
             settle: self.settle,
         };
         let (fails, metrics) = evaluate(step.get("expect").unwrap_or(&Value::Null), env, &cx);
-        self.result.metrics.push(metrics);
-        let _ = spec;
         if fails.is_empty() {
-            (Status::Pass, None)
+            (Status::Pass, None, Some(metrics))
         } else {
-            (Status::Fail, Some(fails.join("; ")))
+            (Status::Fail, Some(fails.join("; ")), Some(metrics))
         }
+    }
+
+    /// Completes a step's metrics: subset and id; whether recall ran its vector generator; S3's
+    /// ablations; check completeness on a high-fan-out fixture.
+    #[allow(clippy::too_many_arguments)]
+    fn collect(
+        &mut self,
+        step: &Value,
+        t: &str,
+        caller: &Caller,
+        spec: &MethodSpec,
+        request: &str,
+        env: &Value,
+        status: Status,
+        metrics: Option<StepMetrics>,
+    ) {
+        let Some(mut m) = metrics else { return };
+        m.id = step.get("id").and_then(Value::as_str).map(str::to_string);
+        m.subset = step.get("subset").and_then(Value::as_str).map(str::to_string);
+        let ok = env.get("error").is_none_or(Value::is_null);
+        if t == "recall" && ok {
+            m.vector_ran = Some(crate::ablation::vector_ran(env));
+            if self.trace.suite() == "S3" {
+                if let Some(want) = step.get("expect").and_then(|e| e.get("active")) {
+                    let k = self.trace.k();
+                    m.rankings.extend(crate::ablation::ranking("hybrid", env, want, &self.labels, k));
+                    m.rankings.extend(crate::ablation::run(
+                        &self.engine,
+                        caller,
+                        spec.name,
+                        request,
+                        want,
+                        &self.labels,
+                        k,
+                    ));
+                }
+            }
+        }
+        if t == "check" && self.trace.name.contains("high_fanout") {
+            m.check_complete = Some(status == Status::Pass);
+        }
+        self.result.metrics.push(m);
     }
 
     fn bind(&mut self, step: &Value, t: &str, env: &Value, agent: &str) {

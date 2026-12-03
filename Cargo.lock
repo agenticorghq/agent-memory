@@ -6,6 +6,7 @@ version = 4
 name = "agent-memory-bench"
 version = "0.1.0"
 dependencies = [
+ "agent-memory-core",
  "agent-memory-testkit",
  "serde_json",
 ]
@@ -77,6 +78,7 @@ name = "agent-memory-testkit"
 version = "0.1.0"
 dependencies = [
  "agent-memory-core",
+ "agent-memory-embed",
  "agent-memory-proto",
  "agent-memory-store-memory",
  "agent-memory-store-sqlite",

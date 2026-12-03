@@ -48,6 +48,24 @@ macro_rules! read_impl {
             fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError> {
                 self.reads().rule_by_key(key)
             }
+            fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                self.reads().recent(f, since, limit)
+            }
+            fn salient(&self, f: &MemoryFilter, min: f32, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                self.reads().salient(f, min, limit)
+            }
+            fn lexical_stats(&self, index: LexIndex) -> Result<LexStats, StoreError> {
+                self.reads().lexical_stats(index)
+            }
+            fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError> {
+                self.reads().term_docs(index, stems)
+            }
+            fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError> {
+                self.reads().lexical(f, q, limit)
+            }
+            fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError> {
+                self.reads().mentions_of(node, order, f, limit)
+            }
             fn edges(
                 &self,
                 f: &MemoryFilter,
@@ -600,7 +618,7 @@ impl Reads<'_> {
                 |r| {
                     Ok((
                         r.get::<_, Option<String>>(0)?,
-                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, Option<Vec<u8>>>(1)?,
                         r.get::<_, i64>(2)?,
                         r.get::<_, i64>(3)?,
                     ))
@@ -611,28 +629,11 @@ impl Reads<'_> {
         Ok(match row {
             Some((Some(hash), Some(resp), seq, at)) => Some(StoredResponse {
                 input_hash: hash,
-                response: from_hex(&resp).ok_or_else(|| rows::integrity("stored response"))?,
+                response: resp,
                 revision: Revision(seq as u64),
                 at,
             }),
             _ => None,
         })
     }
-}
-
-// SPEC: storage §7.4 makes `ops_log.response` TEXT ("<= 4 KiB") while the stored response is the
-// encoded `XOutput` (bytes); E1a stores it as lower-case hex.
-/// `ops_log.response` is TEXT: the encoded response as hex.
-pub fn to_hex(b: &[u8]) -> String {
-    agent_memory_core::ports::hex(b)
-}
-
-pub fn from_hex(s: &str) -> Option<Vec<u8>> {
-    s.as_bytes()
-        .chunks(2)
-        .map(|p| match p {
-            [h, l] => Some(((*h as char).to_digit(16)? * 16 + (*l as char).to_digit(16)?) as u8),
-            _ => None,
-        })
-        .collect()
 }

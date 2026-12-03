@@ -81,6 +81,13 @@ pub struct Output {
     pub total: Option<u64>,
     pub truncated: bool,
     pub warnings: Vec<String>,
+    /// Generators or features skipped (`meta.degraded`, a closed list, interfaces §3.2).
+    pub degraded: Vec<String>,
+    /// Items cut by the budget (`meta.dropped`).
+    pub dropped: u32,
+    /// The estimated tokens of the selection (`meta.tokens`), when the handler measured it;
+    /// otherwise the estimate of `text`.
+    pub tokens: Option<u32>,
 }
 
 impl Output {
@@ -125,9 +132,14 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
             meta.next_cursor = out.next_cursor.clone();
             meta.total = out.total;
             meta.truncated = out.truncated;
-            meta.warnings = out.warnings.clone();
+            meta.warnings.extend(out.warnings.iter().cloned());
+            meta.degraded = out.degraded.clone();
+            meta.dropped = out.dropped;
             if let Some(t) = &out.text {
                 meta.tokens = crate::text::estimate_tokens(t);
+            }
+            if let Some(t) = out.tokens {
+                meta.tokens = t;
             }
             let rendered = match render.and_then(|r| Render::try_from(r).ok()) {
                 Some(Render::Text) => Some(out.text.clone().unwrap_or_else(|| "ok".into())),
@@ -196,11 +208,7 @@ fn run(
         input_hash: None,
     };
     if let Some(agent) = ctx.grant.agent.clone() {
-        let _ = engine
-            .stores
-            .backend()
-            .registry()
-            .apply(crate::storage::RegistryChange::Touch { agent, at: ctx.now });
+        engine.stores.touch(&agent, ctx.now);
     }
     // route (idempotency is applied inside the agent's lane by the write helper)
     let input = raw.input.unwrap_or_default();
@@ -222,7 +230,7 @@ fn run(
 pub fn not_built(spec: &MethodSpec) -> ApiError {
     ApiError::new(
         ErrorCode::Unsupported,
-        format!("{} (phase {}) is not built in this engine milestone (E0)", spec.cli, spec.phase),
+        format!("{} (phase {}) is not built in this engine milestone (E1)", spec.cli, spec.phase),
     )
 }
 

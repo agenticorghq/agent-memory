@@ -66,12 +66,96 @@ impl FileResult {
 /// A whole run.
 #[derive(Debug, Clone)]
 pub struct Report {
+    /// Whether the real embedder ran (the vector generator).
+    pub vectors: bool,
     pub backend: String,
     pub suite_filter: String,
     pub files: Vec<FileResult>,
 }
 
+/// One gate of the E1 exit, read across files.
+#[derive(Debug, Clone)]
+pub struct Gate {
+    pub name: String,
+    pub value: Option<f64>,
+    pub threshold: String,
+    pub verdict: String,
+    pub note: String,
+}
+
 impl Report {
+    /// The gated values of the E1 exit across files: the worst file's value for each metric.
+    pub fn gates(&self) -> Vec<Gate> {
+        let all: Vec<(String, Metric)> = self
+            .files
+            .iter()
+            .flat_map(|f| f.metrics().into_iter().map(move |m| (f.file.clone(), m)))
+            .collect();
+        let mut out = Vec::new();
+        let specs: &[(&str, &str, Option<&str>)] = &[
+            ("rule_recall", "rule recall (S1-S4, S11)", None),
+            ("contradiction_leakage", "contradiction leakage, settle mode", None),
+            ("conflict_precision", "conflict precision (S2)", None),
+            ("conflict_recall", "conflict recall (S2)", None),
+            ("unresolved_honesty", "unresolved honesty (S2)", None),
+            ("check_completeness", "check completeness (S2 high fan-out)", None),
+            (
+                "paraphrase_recall@k_hybrid_minus_lexical",
+                "S3: hybrid - lexical-only Recall@10, paraphrases",
+                Some("s03"),
+            ),
+            (
+                "lexical_ndcg@k_shape_minus_unwindowed",
+                "S3: frequent-term shape - unwindowed NDCG@10",
+                Some("s03"),
+            ),
+            ("small_store_cases_lx17_lx18", "S3: small-store cases lx17, lx18", Some("s03")),
+            ("entity_resolution_precision", "S11: entity resolution precision", Some("s11")),
+            ("ambiguity_reported", "S11: ambiguity reported", Some("s11")),
+        ];
+        for (metric, label, file) in specs {
+            let ms: Vec<&(String, Metric)> = all
+                .iter()
+                .filter(|(f, m)| m.name == *metric && file.is_none_or(|x| f.starts_with(x)))
+                .collect();
+            let Some((_, first)) = ms.first() else { continue };
+            let with: Vec<&Metric> = ms.iter().map(|x| &x.1).filter(|m| m.value.is_some()).collect();
+            // The worst value across files: the one with a failing verdict, else the extreme.
+            let worst = with
+                .iter()
+                .find(|m| m.verdict() == "fail")
+                .copied()
+                .or_else(|| with.first().copied());
+            let note = ms.iter().find_map(|(_, m)| m.note.clone()).unwrap_or_default();
+            out.push(Gate {
+                name: label.to_string(),
+                value: worst.and_then(|m| m.value),
+                threshold: first.gate.map(|(op, g)| format!("{op} {g}")).unwrap_or_default(),
+                verdict: worst.map(|m| m.verdict()).unwrap_or("n/a").to_string(),
+                note,
+            });
+        }
+        for (label, why) in [
+            (
+                "S3: binary-code recall@50 >= 0.95 of exact at 100k",
+                "not run: needs the 100k bench corpus (moved to A1a-8)",
+            ),
+            (
+                "S3: frequent-term shape on the pinned BEIR NQ subset",
+                "not run: the NQ subset is rebuilt by script on the bench runner, not committed",
+            ),
+        ] {
+            out.push(Gate {
+                name: label.into(),
+                value: None,
+                threshold: String::new(),
+                verdict: "n/a".into(),
+                note: why.into(),
+            });
+        }
+        out
+    }
+
     /// Counts per suite (S1, S2, ...), in suite order.
     pub fn by_suite(&self) -> Vec<(String, Counts)> {
         let mut out: Vec<(String, Counts)> = Vec::new();
@@ -115,6 +199,10 @@ impl Report {
         json!({
             "report": "agent-memory-bench/1",
             "backend": self.backend,
+            "vectors": self.vectors,
+            "gates": self.gates().iter().map(|g| json!({
+                "gate": g.name, "value": g.value, "threshold": g.threshold, "verdict": g.verdict, "note": g.note,
+            })).collect::<Vec<_>>(),
             "suite": self.suite_filter,
             "suites": self.by_suite().into_iter().map(|(s, c)| json!({"suite": s, "counts": c.to_json()})).collect::<Vec<_>>(),
             "totals": self.totals().to_json(),
@@ -128,6 +216,11 @@ impl Report {
             "# agent-memory-bench: suite {} on the {} backend\n\n",
             self.suite_filter, self.backend
         );
+        s.push_str(if self.vectors {
+            "The real embedder ran: the vector generator is on.\n\n"
+        } else {
+            "No model (`AGENT_MEMORY_MODEL_DIR` unset): recall runs lexical + graph, and every recall step reports `vector_unavailable` in `meta.degraded`; vector-dependent gates are n/a.\n\n"
+        });
         s.push_str("Steps are counted once per mode; `unsupported` means an operation this engine milestone does not build yet (not a failure); `skipped` steps belong to a later phase.\n\n");
         s.push_str("| Suite | Pass | Fail | Unsupported | Skipped |\n| --- | ---: | ---: | ---: | ---: |\n");
         for (suite, c) in self.by_suite() {
@@ -174,6 +267,11 @@ impl Report {
             }
         }
         s.push_str("\nMetrics without data (every step that feeds them is unsupported or skipped) are omitted.\n");
+        s.push_str("\n## Gates (evaluation §4; E1 exit: A1a-2, A1a-3, E1-1)\n\n| Gate | Value | Threshold | Verdict | Note |\n| --- | ---: | --- | --- | --- |\n");
+        for g in self.gates() {
+            let v = g.value.map(|v| format!("{v:.3}")).unwrap_or_else(|| "-".into());
+            s.push_str(&format!("| {} | {v} | {} | {} | {} |\n", g.name, g.threshold, g.verdict, g.note));
+        }
         let fails: Vec<String> = self
             .files
             .iter()

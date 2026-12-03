@@ -76,6 +76,7 @@ pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str,
         }
         Ok(())
     })?;
+    crate::lexical::create_vocab(&c)?;
     let stored: Option<String> = c
         .query_row("SELECT value FROM store_meta WHERE key = 'agent_id'", [], |r| r.get(0))
         .map_err(|e| err("store_meta", e))
@@ -153,6 +154,7 @@ impl SqliteStore {
         let c = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
             .map_err(|e| err("open reader", e))?;
         pragmas(&c, self.cfg.reader_cache_kib, "NORMAL")?;
+        crate::lexical::create_vocab(&c)?;
         c.execute_batch("PRAGMA query_only = 1").map_err(|e| err("open reader", e))?;
         Ok(c)
     }

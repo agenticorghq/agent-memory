@@ -3,6 +3,7 @@
 
 pub mod enums;
 pub mod graph;
+pub mod lexical;
 pub mod memory;
 pub mod predicates;
 pub mod query;

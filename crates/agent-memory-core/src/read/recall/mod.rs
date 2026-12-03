@@ -1,0 +1,319 @@
+//! `recall` (interfaces §8.2, recall §3): relevant memories for a question or a task step.
+//!
+//! Seeds: explicit (`about`, 1.0), spotted in the query (0.7, split when ambiguous) and touched
+//! (`touched.entities`, 0.5). Rules: those whose target or `applies_to` is one of these seeds, or
+//! whose target the conflict walk from them reaches (never from weak or vector-seeded entities,
+//! AM-ADR-56), with the walk's conflicts. Generators: lexical L (frequent-term shape, storage
+//! §10.3), vector V (the resident code index; off with `as_of` or without a ready embedder, listed
+//! in `meta.degraded`) and graph G (spreading activation from the seeds and the entities of the
+//! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
+//! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
+
+pub mod graph;
+pub mod pack;
+pub mod rank;
+
+use std::collections::{HashMap, HashSet};
+
+use agent_memory_proto::time::timestamp_ms;
+use agent_memory_proto::v1::{RecallInput, RecallOutput};
+
+use crate::dispatch::{decode_input, Ctx, Output};
+use crate::error::ApiError;
+use crate::model::enums::{Kind, Polarity, Trust};
+use crate::model::memory_to_wire;
+use crate::ports::{EmbedderState, Purpose};
+use crate::read::entities::{resolve, spot, Resolved};
+use crate::read::lexical;
+use crate::read::walk::{self, Key};
+use crate::runtime::codes::VectorQuery;
+use crate::storage::*;
+use graph::Seed;
+
+/// Candidates per generator (recall §3.1).
+pub const GENERATOR_SIZE: usize = 50;
+pub const DEFAULT_MAX_TOKENS: u32 = 1_000;
+pub const MAX_MAX_TOKENS: u32 = 8_000;
+pub const DEFAULT_K: u32 = 20;
+pub const MAX_K: u32 = 100;
+pub const MAX_QUERY: usize = 2_000;
+pub const MAX_ABOUT: usize = 32;
+
+/// Which generators run (bench only: the S3 suite runs every query lexical-only, vector-only and
+/// hybrid; evaluation §4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Generators {
+    pub lexical: bool,
+    pub vector: bool,
+    pub graph: bool,
+}
+
+impl Generators {
+    pub const ALL: Generators = Generators {
+        lexical: true,
+        vector: true,
+        graph: true,
+    };
+
+    pub fn bits(self) -> u8 {
+        u8::from(self.lexical) | (u8::from(self.vector) << 1) | (u8::from(self.graph) << 2)
+    }
+
+    pub fn from_bits(b: u8) -> Generators {
+        Generators {
+            lexical: b & 1 != 0,
+            vector: b & 2 != 0,
+            graph: b & 4 != 0,
+        }
+    }
+}
+
+/// A seed node with its weight and whether it may deliver rules (explicit, spotted, touched).
+struct SeedSet {
+    seeds: Vec<(Node, f64)>,
+}
+
+impl SeedSet {
+    fn add(&mut self, n: Node, w: f64) {
+        match self.seeds.iter_mut().find(|(x, _)| x.rid == n.rid) {
+            Some(s) => s.1 = s.1.max(w),
+            None => self.seeds.push((n, w)),
+        }
+    }
+}
+
+fn resolve_all(txn: &dyn ReadTxn, names: &[String], weight: f64, set: &mut SeedSet) -> Result<(), StoreError> {
+    for name in names {
+        match resolve(txn, name)? {
+            Resolved::One(n, _) => set.add(*n, weight),
+            Resolved::Ambiguous(ns) => {
+                let w = weight / ns.len() as f64;
+                for n in ns {
+                    set.add(n, w);
+                }
+            }
+            Resolved::NotFound => {}
+        }
+    }
+    Ok(())
+}
+
+/// The vector generator: up to 50 memory rids by exact cosine, or why it did not run.
+fn vector(ctx: &Ctx, txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, deep: bool) -> Result<Result<Vec<MemRid>, &'static str>, ApiError> {
+    let Some(e) = ctx.engine.embedder.as_ref() else {
+        return Ok(Err("vector_unavailable"));
+    };
+    match e.state() {
+        EmbedderState::Ready => {}
+        EmbedderState::Loading => return Ok(Err("vector_loading")),
+        _ => return Ok(Err("vector_unavailable")),
+    }
+    let agent = ctx.agent()?.clone();
+    let space = e.space().space_name();
+    let key = (agent.clone(), format!("{space}\u{0}{}", blake3::hash(query.as_bytes()).to_hex()));
+    let cached = ctx.engine.query_vectors.lock().ok().and_then(|c| c.get(&key).cloned());
+    let v = match cached {
+        Some(v) => v,
+        None => {
+            let Ok(mut vs) = e.embed(Purpose::Query, &[query]) else {
+                return Ok(Err("vector_unavailable"));
+            };
+            let Some(v) = vs.pop() else { return Ok(Err("vector_unavailable")) };
+            if let Ok(mut c) = ctx.engine.query_vectors.lock() {
+                // At most 1,000 query vectors per store (storage §11).
+                if c.keys().filter(|k| k.0 == agent).count() >= 1_000 {
+                    c.retain(|k, _| k.0 != agent);
+                }
+                c.insert(key, v.clone());
+            }
+            v
+        }
+    };
+    let q = VectorQuery {
+        space: &space,
+        vector: &v,
+        k: GENERATOR_SIZE,
+        filter: f,
+        deep,
+    };
+    Ok(match ctx.engine.codes.search(&agent, txn, &q)? {
+        Some(hits) => Ok(hits.into_iter().map(|h| h.0).collect()),
+        None => Err("vector_unavailable"),
+    })
+}
+
+pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
+    let input: RecallInput = decode_input(input)?;
+    let query = input.query.clone().unwrap_or_default();
+    if query.len() > MAX_QUERY {
+        return Err(ApiError::invalid("query", "query is at most 2,000 bytes"));
+    }
+    if query.trim().is_empty() && input.about.is_empty() {
+        return Err(ApiError::invalid("query", "recall needs a query or about"));
+    }
+    if input.about.len() > MAX_ABOUT {
+        return Err(ApiError::invalid("about", "about holds at most 32 entities"));
+    }
+    let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
+    if max_tokens == 0 || max_tokens > MAX_MAX_TOKENS {
+        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 8,000"));
+    }
+    let k = input.k.unwrap_or(DEFAULT_K);
+    if k == 0 || k > MAX_K {
+        return Err(ApiError::invalid("k", "k is 1 to 100"));
+    }
+    let mut kinds = Vec::new();
+    for (i, w) in input.kinds.iter().enumerate() {
+        kinds.push(Kind::from_wire(*w).ok_or_else(|| ApiError::invalid(format!("kinds[{i}]"), "unknown kind"))?);
+    }
+    let inc = input.include.unwrap_or_default();
+    let (inc_conflicts, inc_untrusted, inc_memories) = (
+        inc.conflicts.unwrap_or(true),
+        inc.untrusted.unwrap_or(true),
+        inc.memories.unwrap_or(true),
+    );
+    let as_of = input.as_of.as_ref().map(timestamp_ms);
+    let t = as_of.unwrap_or(ctx.now);
+    let mut filter = MemoryFilter::current(ctx.now);
+    if let Some(a) = as_of {
+        filter.at = TimeSel::AsOf(a);
+    }
+    filter.own_trajectory = ctx.meta.trajectory.clone();
+    if !inc_untrusted {
+        filter.min_trust = Some(Trust::Agent);
+    }
+    let gens = ctx.engine.recall_generators();
+    let store = ctx.store()?.clone();
+    let txn = store.read()?;
+    let txn = txn.as_ref();
+
+    // Seeds: explicit, spotted, touched (the only ones that deliver rules).
+    // SPEC: recall §2.3's weak seeds (the session's workspace repository at 0.2, session focus up to
+    // 0.3) need the workspace root and a session-focus cache, which arrive with the server (P1a);
+    // E1b ranks without them. An explicit name that resolves to nothing seeds nothing (it is not
+    // reported); an ambiguous one seeds every match with its weight split, as spotting does.
+    let mut set = SeedSet { seeds: vec![] };
+    resolve_all(txn, &input.about, 1.0, &mut set)?;
+    for s in spot(txn, &query)? {
+        set.add(s.node, s.weight);
+    }
+    let touched: Vec<String> = input.touched.as_ref().map(|t| t.entities.clone()).unwrap_or_default();
+    resolve_all(txn, &touched, 0.5, &mut set)?;
+    let rule_seeds: Vec<NodeRid> = set.seeds.iter().map(|(n, _)| n.rid).collect();
+
+    // Rules and conflicts by the walk from the seeds.
+    let rules = walk::rules_at(txn, t)?;
+    let starts: Vec<(Key, String)> = set.seeds.iter().map(|(n, _)| (Key::Node(n.rid), n.name.clone())).collect();
+    let mut walk_filter = MemoryFilter::current(ctx.now);
+    walk_filter.at = filter.at;
+    let w = walk::walk(txn, &walk_filter, &starts, &[], 3)?;
+    let delivered = walk::deliver(&rules, &rule_seeds, &w);
+    let conflicts = if inc_conflicts { walk::conflicts(&rules, &w) } else { vec![] };
+    let mut warnings = Vec::new();
+    let contradiction = delivered.iter().any(|a| {
+        delivered.iter().any(|b| {
+            a.rule.target.is_some()
+                && a.rule.target == b.rule.target
+                && a.rule.rule.polarity == Some(Polarity::Forbid)
+                && b.rule.rule.polarity == Some(Polarity::Require)
+        })
+    });
+    if contradiction {
+        warnings.push("rule_contradiction".to_string());
+    }
+
+    // Generators.
+    let mut degraded = Vec::new();
+    let lex = if gens.lexical && !query.trim().is_empty() {
+        lexical::search(txn, &filter, &query, GENERATOR_SIZE as u32, &ctx.engine.lexical_config())?
+    } else {
+        lexical::LexResult::default()
+    };
+    if lex.windowed {
+        warnings.push("lexical_window".to_string());
+    }
+    let mut rows: HashMap<MemRid, Memory> = HashMap::new();
+    let l_list: Vec<MemRid> = lex.hits.iter().map(|(m, _)| m.rid).collect();
+    for (m, _) in &lex.hits {
+        rows.insert(m.rid, m.clone());
+    }
+    let v_list: Vec<MemRid> = if !gens.vector || query.trim().is_empty() {
+        vec![]
+    } else if as_of.is_some() {
+        degraded.push("vector_as_of".to_string());
+        vec![]
+    } else {
+        match vector(ctx, txn, &filter, &query, input.deep)? {
+            Ok(v) => v,
+            Err(why) => {
+                degraded.push(why.to_string());
+                vec![]
+            }
+        }
+    };
+    let mut g_list = Vec::new();
+    if gens.graph {
+        let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
+        // Vector-seeded entities: those mentioned by the top 5 of L ∪ V, at 0.3 (they rank only).
+        let fused = rank::rrf(&[(&l_list, 1.0), (&v_list, 1.0)], &ctx.engine.cfg.fusion);
+        let mut top: Vec<(MemRid, f64)> = fused.into_iter().collect();
+        top.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let top: Vec<MemRid> = top.into_iter().take(5).map(|x| x.0).collect();
+        let mut extra: Vec<NodeRid> = txn.mentions_in(&top)?.into_iter().map(|m| m.node).collect();
+        extra.sort();
+        extra.dedup();
+        for n in extra {
+            if !seeds.iter().any(|s| s.node == n) {
+                seeds.push(Seed { node: n, weight: 0.3 });
+            }
+        }
+        g_list = graph::spread(txn, &filter, &seeds, GENERATOR_SIZE)?
+            .into_iter()
+            .map(|x| x.0)
+            .collect();
+    }
+    let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
+    for m in txn.memories(&missing)? {
+        rows.insert(m.rid, m);
+    }
+    let cfg = ctx.engine.cfg.fusion;
+    let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
+    let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
+    let mut seen = HashSet::new();
+    for (rid, r) in fused {
+        let Some(m) = rows.get(&rid) else { continue };
+        if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
+            continue;
+        }
+        scored.push((m.clone(), r * rank::factors(m, t)));
+    }
+    let ranked = rank::collapse(scored);
+    let packed = pack::pack(&delivered, &conflicts, ranked, &lex.unmatched, k as usize, max_tokens);
+    if packed.rules_over_budget {
+        warnings.push("rules_over_budget".to_string());
+    }
+    let mut out = RecallOutput {
+        rules: delivered.iter().map(|d| d.to_wire()).collect(),
+        conflicts,
+        unmatched_terms: lex.unmatched.clone(),
+        ..Default::default()
+    };
+    if inc_memories {
+        for (m, score) in &packed.memories {
+            let mut wm = memory_to_wire(m, txn, None)?;
+            wm.score = Some(*score as f32);
+            out.memories.push(wm);
+        }
+    }
+    if ctx.render_text() {
+        out.text = packed.text.clone();
+    }
+    let mut o = Output::new(&out);
+    o.text = Some(packed.text);
+    o.tokens = Some(packed.tokens);
+    o.truncated = packed.truncated;
+    o.dropped = packed.dropped;
+    o.degraded = degraded;
+    o.warnings = warnings;
+    Ok(o)
+}

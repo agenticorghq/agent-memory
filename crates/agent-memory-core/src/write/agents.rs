@@ -118,6 +118,7 @@ pub fn create(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         return Ok(out);
     }
     let spec = NewStore {
+        store_id: ctx.engine.ids.uuid_v7(now).hyphenated(),
         agent: agent.clone(),
         display_name: input.display_name.trim().to_string(),
         settings: input.settings.clone().into_iter().collect(),

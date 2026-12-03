@@ -194,11 +194,12 @@ pub fn compare(a: &Memory, b: &Memory, order: Order) -> std::cmp::Ordering {
     }
 }
 
-/// Every query term (E0's exact lexical match for `list --text`) occurs in the haystacks.
+/// Every query term occurs in the haystacks (`list --text`): terms as the lexical index has them
+/// (FTS5's `porter unicode61` tokenizer, storage §10.3), so `deploys` finds `deploy`.
 pub fn text_matches(query: &str, hay: &[&str]) -> bool {
     let mut terms: std::collections::HashSet<String> = std::collections::HashSet::new();
     for h in hay {
-        terms.extend(crate::text::terms(h));
+        terms.extend(crate::text::fts::terms(h));
     }
-    crate::text::terms(query).iter().all(|t| terms.contains(t))
+    crate::text::fts::terms(query).iter().all(|t| terms.contains(t))
 }

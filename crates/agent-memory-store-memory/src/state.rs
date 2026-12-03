@@ -68,6 +68,8 @@ pub struct State {
     pub spaces: Vec<EmbeddingSpace>,
     pub vectors: BTreeMap<VecRid, VectorEntry>,
     pub vector_of: HashMap<(SpaceId, MemRid), VecRid>,
+    /// The lexical index of this state version, built on the first search; any change drops it.
+    pub lex: std::sync::OnceLock<std::sync::Arc<crate::lexical::LexCache>>,
 }
 
 /// The spans of one text: `(node, start, len)`.

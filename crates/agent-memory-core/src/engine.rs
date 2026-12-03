@@ -1,7 +1,8 @@
 //! `Engine::open` and `Engine::handle`, the dispatcher entry (plan §2.1).
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
@@ -31,6 +32,10 @@ pub struct EngineConfig {
     /// Threads of the commit pool that runs durable commits off the lane threads (storage §7.3,
     /// design A: up to 64).
     pub commit_threads: usize,
+    /// The lexical shape (`search.frequent_term_*`, storage §10.3).
+    pub lexical: crate::read::lexical::LexConfig,
+    /// Recall's fusion weights (recall §3.2).
+    pub fusion: crate::read::recall::rank::FusionConfig,
 }
 
 impl Default for EngineConfig {
@@ -43,6 +48,8 @@ impl Default for EngineConfig {
             inline_pipeline: false,
             server_id: "local".into(),
             commit_threads: 64,
+            lexical: Default::default(),
+            fusion: Default::default(),
         }
     }
 }
@@ -57,6 +64,15 @@ pub struct Engine {
     pub(crate) pipeline: PipelineState,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
     pub(crate) codes: Codes,
+    /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
+    pub(crate) query_vectors: Mutex<HashMap<(String, String), Vec<f32>>>,
+    /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
+    pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
+    /// Recall's generators (all, except in the bench's S3 ablations).
+    generators: AtomicU8,
+    /// Bench only: another lexical shape (the unwindowed shape the frequent-term rule is gated
+    /// against, or the 2 % rule without its floor).
+    lexical_override: Mutex<Option<crate::read::lexical::LexConfig>>,
     op_seq: AtomicU64,
 }
 
@@ -75,6 +91,10 @@ impl Engine {
             pipeline: PipelineState::default(),
             embedder: None,
             codes: Codes::default(),
+            query_vectors: Mutex::new(HashMap::new()),
+            context_sessions: Mutex::new(Default::default()),
+            generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
+            lexical_override: Mutex::new(None),
             op_seq: AtomicU64::new(0),
         }
     }
@@ -141,6 +161,30 @@ impl Engine {
                 };
                 dispatch::reply::build(Some(spec), meta, Some(err.to_wire()), None, None)
             }
+        }
+    }
+
+    /// The generators `recall` runs.
+    pub fn recall_generators(&self) -> crate::read::recall::Generators {
+        crate::read::recall::Generators::from_bits(self.generators.load(Ordering::SeqCst))
+    }
+
+    /// Bench only: runs `recall` with these generators (the S3 ablations, evaluation §4).
+    #[cfg(feature = "testkit")]
+    pub fn set_recall_generators(&self, g: crate::read::recall::Generators) {
+        self.generators.store(g.bits(), Ordering::SeqCst);
+    }
+
+    /// The lexical shape `recall` uses (the configuration, or the bench's override).
+    pub fn lexical_config(&self) -> crate::read::lexical::LexConfig {
+        self.lexical_override.lock().ok().and_then(|o| *o).unwrap_or(self.cfg.lexical)
+    }
+
+    /// Bench only: runs `recall` with another lexical shape (`None`: the configured one).
+    #[cfg(feature = "testkit")]
+    pub fn set_lexical_config(&self, c: Option<crate::read::lexical::LexConfig>) {
+        if let Ok(mut o) = self.lexical_override.lock() {
+            *o = c;
         }
     }
 

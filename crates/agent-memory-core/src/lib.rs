@@ -3,9 +3,11 @@
 //! writer lanes with group commit); the live pipeline with its testkit control; redaction,
 //! sanitization and the memory-fence renderer as single choke-points.
 //!
-//! Milestone E0 builds the contract path and the write side: `agent create|list|show`,
-//! `remember`, `get`, `list`, `forget`, `rule add|list|retract` and `revise`. Every other
-//! operation is authorized like the rest and answers `unsupported`.
+//! Milestone E0 built the contract path and the write side (`agent create|list|show`, `remember`,
+//! `get`, `list`, `forget`, `rule add|list|retract`, `revise`); E1a the stages, the embedder and
+//! the resident code index; E1b the read paths: `recall` (lexical with the frequent-term shape,
+//! vector, graph spreading, fusion, packing, the memory fence), `about`, `relations`, `check`
+//! and `context`. Every other operation is authorized like the rest and answers `unsupported`.
 // The core's only `unsafe` is the run-time-selected popcount scan (runtime::codes::popcount),
 // allowed there alone and listed in .github/unsafe.allow; everything else is denied.
 #![deny(unsafe_code)]

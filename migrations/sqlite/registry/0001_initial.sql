@@ -3,7 +3,7 @@
 
 CREATE TABLE stores (
   rid            INTEGER PRIMARY KEY,
-  store_id       TEXT NOT NULL UNIQUE,                  -- UUIDv7
+  store_id       TEXT NOT NULL UNIQUE,                  -- UUIDv7 from the core's IdSource (NewStore.store_id); backends mint no ids
   agent_id       TEXT NOT NULL UNIQUE,                  -- opaque: 'agt_01je8q3v7w…' or chosen by the admin
   display_name   TEXT NOT NULL,
   location       TEXT NOT NULL UNIQUE,                  -- relative dir (embedded) or schema name (Postgres)
@@ -12,7 +12,8 @@ CREATE TABLE stores (
   schema_version INTEGER NOT NULL,
   settings       TEXT NOT NULL DEFAULT '{}',            -- quotas, optional retention, high-stakes entities
   created_at     INTEGER NOT NULL,
-  archived_at    INTEGER
+  archived_at    INTEGER,
+  last_used_at   INTEGER                                -- `agent list|show`; written at most every 10 minutes per store and on close
 ) STRICT;
 
 -- Which stores reference an identity, a source or an applied rule key. Rebuildable from the stores.

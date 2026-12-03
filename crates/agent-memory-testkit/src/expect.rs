@@ -43,6 +43,9 @@ pub fn evaluate(exp: &Value, env: &Value, cx: &EvalCtx) -> (Vec<String>, StepMet
     let mut fails = Vec::new();
     let mut metrics = StepMetrics::default();
     let Some(exp) = exp.as_object() else { return (fails, metrics) };
+    if cx.t == "about" {
+        resolution(exp, env, &mut metrics);
+    }
     let data = env.get("data").unwrap_or(&Value::Null);
     let meta = env.get("meta").unwrap_or(&Value::Null);
     let error = env.get("error").unwrap_or(&Value::Null);
@@ -244,15 +247,20 @@ fn candidates(want: &Value, error: &Value) -> Result<(), String> {
     }
 }
 
-fn active(want: &Value, min_recall: Option<&Value>, data: &Value, cx: &EvalCtx, m: &mut StepMetrics) -> Result<(), String> {
+/// Recall@K and NDCG@K of a response's `data.memories` against an `active` expectation (labels or
+/// `triple:` keys, graded).
+pub fn rank_of(want: &Value, data: &Value, labels: &Labels, k: usize) -> Option<(f64, f64)> {
     let graded: Vec<(String, u8)> = want
         .as_object()
         .map(|o| o.iter().map(|(k, g)| (k.clone(), g.as_u64().unwrap_or(3) as u8)).collect())
         .unwrap_or_default();
+    if graded.is_empty() {
+        return None;
+    }
     let list: Vec<&Value> = data
         .get("memories")
         .and_then(Value::as_array)
-        .map(|a| a.iter().take(cx.k).collect())
+        .map(|a| a.iter().take(k).collect())
         .unwrap_or_default();
     let hit = |key: &str, mem: &Value| -> bool {
         if let Some(t) = key.strip_prefix("triple:") {
@@ -265,36 +273,64 @@ fn active(want: &Value, min_recall: Option<&Value>, data: &Value, cx: &EvalCtx, 
                         && tr.get("object").and_then(Value::as_str) == Some(p[2])
                 });
         }
-        cx.labels
+        labels
             .get(key)
             .is_some_and(|r| mem.get("ref").and_then(Value::as_str) == Some(r.as_str()))
     };
-    let found = graded.iter().filter(|(k, _)| list.iter().any(|mem| hit(k, mem))).count();
-    let recall = found as f64 / graded.len().max(1) as f64;
-    let gains: Vec<f64> = list
+    // The returned list as keys: each memory named by the first graded key it satisfies.
+    let returned: Vec<String> = list
         .iter()
-        .map(|mem| {
+        .map(|m| {
             graded
                 .iter()
-                .find(|(k, _)| hit(k, mem))
-                .map(|(_, g)| f64::from((1u32 << g) - 1))
-                .unwrap_or(0.0)
+                .find(|(key, _)| hit(key, m))
+                .map(|(key, _)| key.clone())
+                .unwrap_or_else(|| format!("#{}", m.get("ref").and_then(Value::as_str).unwrap_or("")))
         })
         .collect();
-    let dcg: f64 = gains.iter().enumerate().map(|(i, g)| g / ((i + 2) as f64).log2()).sum();
-    let mut ideal: Vec<f64> = graded.iter().map(|(_, g)| f64::from((1u32 << g) - 1)).collect();
-    ideal.sort_by(|a, b| b.total_cmp(a));
-    let idcg: f64 = ideal.iter().take(cx.k).enumerate().map(|(i, g)| g / ((i + 2) as f64).log2()).sum();
-    if !graded.is_empty() {
-        m.recall = Some(recall);
-        m.ndcg = Some(if idcg > 0.0 { dcg / idcg } else { 0.0 });
-        if cx.as_of {
-            m.history_recall = Some(recall);
-        }
+    Some(crate::metrics::rank_metrics(&graded, &returned, k))
+}
+
+fn active(want: &Value, min_recall: Option<&Value>, data: &Value, cx: &EvalCtx, m: &mut StepMetrics) -> Result<(), String> {
+    let Some((recall, ndcg)) = rank_of(want, data, cx.labels, cx.k) else {
+        return Ok(());
+    };
+    m.recall = Some(recall);
+    m.ndcg = Some(ndcg);
+    if cx.as_of {
+        m.history_recall = Some(recall);
     }
     match min_recall.and_then(Value::as_f64) {
         Some(min) if recall + 1e-9 < min => Err(format!("recall@{} {recall:.3} below {min}", cx.k)),
         _ => Ok(()),
+    }
+}
+
+/// `about` resolution (evaluation §3 "Entity resolution"): the expected entity's name, or the
+/// expected `not_found` / `ambiguous`, against what the call resolved.
+pub fn resolution(exp: &serde_json::Map<String, Value>, env: &Value, m: &mut StepMetrics) {
+    let want_name = exp.get("entity").and_then(|e| e.get("name")).and_then(Value::as_str);
+    let want_err = exp.get("error").and_then(Value::as_str);
+    let got_name = env
+        .get("data")
+        .and_then(|d| d.get("entity"))
+        .and_then(|e| e.get("name"))
+        .and_then(Value::as_str);
+    let got_err = env.get("error").and_then(|e| e.get("code")).and_then(Value::as_str);
+    match (want_name, want_err) {
+        (Some(w), _) => {
+            m.resolution = Some(match got_name {
+                Some(g) if g == w => (1, 0, 0),
+                Some(_) => (0, 1, 1),
+                None => (0, 0, 1),
+            })
+        }
+        (None, Some("not_found")) => m.resolution = Some(if got_name.is_some() { (0, 1, 0) } else { (0, 0, 0) }),
+        (None, Some("ambiguous")) => {
+            m.ambiguity = Some(got_err == Some("ambiguous"));
+            m.resolution = Some(if got_name.is_some() { (0, 1, 0) } else { (0, 0, 0) });
+        }
+        _ => {}
     }
 }
 

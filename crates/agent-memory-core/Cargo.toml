@@ -35,3 +35,7 @@ agent-memory-store-memory.workspace = true
 [[test]]
 name = "engine"
 required-features = ["testkit"]
+
+[[test]]
+name = "reads"
+required-features = ["testkit"]

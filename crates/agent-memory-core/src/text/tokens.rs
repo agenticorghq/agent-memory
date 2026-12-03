@@ -13,14 +13,6 @@ pub fn estimate_tokens(text: &str) -> u32 {
     ((bytes * 2).div_ceil(7) + structural.div_ceil(2)) as u32
 }
 
-/// Lower-case alphanumeric terms (E0's lexical match for `list --text`; E1 brings BM25).
-pub fn terms(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|t| !t.is_empty())
-        .map(str::to_lowercase)
-        .collect()
-}
-
 /// NFKC, Unicode lower case, whitespace runs folded to one space, trimmed (ingestion §3.7).
 pub fn normalize_gist(text: &str) -> String {
     let folded: String = text.nfkc().flat_map(char::to_lowercase).collect();
@@ -52,6 +44,5 @@ mod tests {
     fn normalization() {
         assert_eq!(normalize_gist("  Hello\n\tWORLD  "), "hello world");
         assert_eq!(text_hash("Hello world"), text_hash("hello   WORLD"));
-        assert_eq!(terms("quokka-gauge, Half_Even!"), vec!["quokka", "gauge", "half", "even"]);
     }
 }

@@ -1,6 +1,7 @@
 //! The storage port (storage §5): object-safe traits a backend implements. It declares the
-//! methods the built operations and stages use, with the spec's signatures; the rest of §5
-//! (lexical, sources, identity, notes, export, ...) arrives with the operations that need them.
+//! methods the built operations and stages use, with the spec's signatures (E1b adds lexical
+//! search, an entity's mentions, and the recent and salient sets); the rest of §5 (sources,
+//! identity, notes, episodes, export, ...) arrives with the operations that need them.
 //!
 //! Rules for every backend (storage §5): one store per call; the filter applied exactly; typed
 //! failures, never empty results; text arrives redacted; short write transactions opened only by
@@ -10,6 +11,7 @@ use std::sync::Arc;
 
 use crate::model::enums::RuleScope;
 pub use crate::model::graph::*;
+pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
 pub use crate::model::query::*;
 pub use crate::model::vectors::*;
@@ -109,6 +111,9 @@ pub struct StoreRecord {
 /// A store to create.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewStore {
+    /// A UUIDv7 from the core's `IdSource` (round 14): backends mint no ids, so the id is
+    /// deterministic under the virtual clock.
+    pub store_id: StoreId,
     pub agent: AgentId,
     pub display_name: String,
     pub settings: Vec<(String, String)>,
@@ -205,7 +210,29 @@ pub trait ReadTxn {
     fn count(&self, q: &MemoryQuery, by: GroupBy) -> Result<Vec<(String, u64)>, StoreError>;
     fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError>;
     fn rule_by_key(&self, key: &RuleKey) -> Result<Option<Memory>, StoreError>;
+    /// H11: memories recorded at or after `since`, newest first (the short-term set).
+    fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// H13: memories of salience at least `min`, most salient first, then newest.
+    fn salient(&self, f: &MemoryFilter, min: f32, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    // lexical search (storage §10.3, H16)
+    /// An index's BM25 statistics (FTS5's averages record: indexed rows and their tokens).
+    fn lexical_stats(&self, index: LexIndex) -> Result<LexStats, StoreError>;
+    /// Document counts of the given stems (terms as the index has them; fts5vocab `term = ?`).
+    fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError>;
+    // SPEC: storage §5 has `lexical` and `lexical_details` with an opaque `LexQuery`; E1b has one
+    // method with the index in the query, its shape chosen by the core (frequent terms, §10.3),
+    // and hits carrying the memory row (the core scores frequent terms on the candidates' text).
+    /// The candidates of an OR-ed `MATCH` of `q.terms`: for `Ranked`, the top `4 × limit` by FTS5's
+    /// BM25 (column weights 1.0 / 0.6), retried at 16× and 64× while fewer than `limit` pass the
+    /// filter; for `Newest(n)`, the newest `n` matches without BM25. Every candidate that passes
+    /// the filter is returned, best (or newest) first.
+    fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError>;
     // graph
+    // SPEC: storage §5's `mentions_of(node, order, &MentionFilter, PageReq)`; E1b takes the read's
+    // `MemoryFilter` (applied to the memory rows) and a limit, and returns the total in the page.
+    /// An entity's mentions whose memories pass the filter (H8 recent, H9 salient), at most `limit`,
+    /// with the total count of such mentions (the node's fan, recall §3.1).
+    fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError>;
     /// Claim edges of the nodes (H5, H6): the filter applied exactly, ordered by node, predicate,
     /// then newest `valid_from`; `per_node_limit: None` returns every edge (`check`).
     fn edges(

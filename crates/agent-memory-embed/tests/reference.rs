@@ -4,34 +4,30 @@
 //! - the reference-vector test: min cosine ≥ 0.999;
 //! - the token-id parity test: identical ids for every input.
 //!
-//! They need the model files: `AGENT_MEMORY_MODEL_DIR`, else the spike's
-//! `spikes/embed-candle/models/granite`. Without them they skip with a message.
+//! They need the model files: `AGENT_MEMORY_MODEL_DIR` (a relative path is taken from the
+//! workspace root), else the spike's `spikes/embed-candle/models/granite`. Without them they print
+//! a visible `SKIPPED:` line, or fail with `AGENT_MEMORY_REQUIRE_MODEL=1`.
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use agent_memory_core::ports::{Embedder, Purpose};
-use agent_memory_embed::{EmbedConfig, GraniteEmbedder, MODEL_DIR_ENV};
+use agent_memory_embed::{model_or_skip, EmbedConfig, GraniteEmbedder};
 
 fn data(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name)
 }
 
-fn model_dir() -> Option<PathBuf> {
-    let dir = std::env::var_os(MODEL_DIR_ENV)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../spikes/embed-candle/models/granite"));
-    dir.join("model.safetensors").exists().then_some(dir)
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn embedder() -> Option<&'static GraniteEmbedder> {
     static E: OnceLock<Option<GraniteEmbedder>> = OnceLock::new();
     E.get_or_init(|| {
-        let Some(dir) = model_dir() else {
-            eprintln!("SKIPPED: model files absent (set {MODEL_DIR_ENV} to the granite-embedding-97m-multilingual-r2 directory)");
-            return None;
-        };
+        let default = PathBuf::from("spikes/embed-candle/models/granite");
+        let dir = model_or_skip(&root(), Some(&default), "the embedder's reference tests")?;
         let cfg = EmbedConfig {
             model_dir: Some(dir),
             ..Default::default()

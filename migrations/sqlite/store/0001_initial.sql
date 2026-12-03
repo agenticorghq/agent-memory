@@ -198,6 +198,7 @@ CREATE INDEX mem_dedupe     ON memories(text_hash) WHERE status IN (1,2,3,4);
 CREATE INDEX mem_valid_to   ON memories(valid_to) WHERE valid_to IS NOT NULL AND status IN (2,3,4);
 CREATE INDEX mem_source     ON memories(source_rid, source_anchor) WHERE source_rid IS NOT NULL;
 CREATE INDEX mem_episode    ON memories(source_episode_rid) WHERE source_episode_rid IS NOT NULL;
+CREATE INDEX mem_supersedes ON memories(supersedes_rid) WHERE supersedes_rid IS NOT NULL;  -- the foreign key's child column
 
 -- Contentless FTS keyed by memories.rid: O(log n) maintenance; covers superseded memories for as-of.
 CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_delete = 1,
@@ -536,6 +537,7 @@ CREATE TABLE exposures (                               -- written as read side e
   shown_at      INTEGER NOT NULL,
   PRIMARY KEY (scope, memory_rid)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX exposures_memory ON exposures(memory_rid);  -- the foreign key's child column
 
 CREATE TABLE memory_events (                            -- outbox, written in the same transaction as the change
   seq        INTEGER PRIMARY KEY,                       -- resume token of the event stream
@@ -557,7 +559,7 @@ CREATE TABLE ops_log (
   idempotency_key TEXT,                                 -- set only on successful, non-dry-run writes (ingestion §3.7)
   input_hash      TEXT,                                 -- blake3 of the op, input and write-shaping meta; a repeat with another hash: conflict
   result          TEXT NOT NULL,                        -- 'ok' or an error code
-  response        TEXT                                  -- stored response for idempotent replay, <= 4 KiB
+  response        BLOB                                  -- stored response for idempotent replay: the encoded XOutput, <= 4 KiB
 ) STRICT;
 CREATE UNIQUE INDEX ops_idem ON ops_log(caller, idempotency_key) WHERE idempotency_key IS NOT NULL;
 -- The hourly purge sets idempotency_key and response to NULL after 24 h, so a key is unique only

@@ -9,7 +9,7 @@ use agent_memory_core::storage::*;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::json;
-use crate::read::{read_impl, to_hex, Reads};
+use crate::read::{read_impl, Reads};
 use crate::rows::{self, err};
 use crate::store::WriterSlot;
 
@@ -656,7 +656,7 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError> {
         let idem = match (&e.idempotency_key, &e.input_hash, &e.response) {
-            (Some(k), Some(h), Some(r)) => Some((k.clone(), h.clone(), to_hex(r))),
+            (Some(k), Some(h), Some(r)) => Some((k.clone(), h.clone(), r.clone())),
             _ => None,
         };
         let seq: i64 = self
