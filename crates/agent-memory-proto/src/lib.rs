@@ -10,6 +10,8 @@ pub mod v1 {
 }
 
 pub mod catalogue;
+pub mod frame;
+pub mod proof;
 pub mod time;
 
 #[cfg(feature = "json")]
