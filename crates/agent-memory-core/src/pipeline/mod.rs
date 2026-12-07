@@ -39,6 +39,8 @@ pub const WORKER: &str = "engine";
 pub struct StageCtx {
     pub now: Millis,
     pub ids: Arc<dyn IdSource>,
+    /// Cardinality-one supersession also applies to extracted memories (I3, `EngineConfig`).
+    pub supersede_extracted: bool,
 }
 
 /// Paused agents (or all): the testkit's `pause` holds every stage job after intake.
@@ -104,6 +106,7 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
         let ctx = StageCtx {
             now,
             ids: engine.ids.clone(),
+            supersede_extracted: engine.cfg.supersede_extracted,
         };
         let space = encode::space_spec(engine);
         let (added, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {

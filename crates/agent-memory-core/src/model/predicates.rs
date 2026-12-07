@@ -183,7 +183,48 @@ pub const BUILTIN: &[Predicate] = &[
     ),
     p!("USES_ALGORITHM", "attribute", true, None, false, &["service"], &["concept"], false),
     p!("LOCATED_IN", "attribute", true, None, false, ANY, &["place", "repo", "file"], false),
+    // SPEC: storage §3.3 lists no predicates for what a person's life holds one value of at a time.
+    // The I2 extraction proposed them under free verbs (LIVES_IN 89, WORKS_AT 65, WORKS_AS 19, NAMED
+    // 16, HAS_BIRTHDAY 8 in 46k triples), as cardinality `many`, so an outdated value stayed current
+    // next to the new one. I3 registers these five as cardinality `one` and reads a few synonyms as
+    // them (`canonical`); every other free verb stays `custom`, `many`.
+    p!("LIVES_IN", "attribute", true, None, false, &["person", "agent"], &["place"], false),
+    p!("WORKS_AT", "attribute", true, None, false, &["person", "agent"], &["organization"], false),
+    p!("WORKS_AS", "attribute", true, None, false, &["person", "agent"], &["concept"], false),
+    p!("NAMED", "attribute", true, None, false, ANY, &["concept"], false),
+    p!("HAS_BIRTHDAY", "attribute", true, None, false, &["person", "agent"], &["concept"], false),
 ];
+
+/// Synonyms of the registered predicates an extractor tends to write, and the predicate they are
+/// read as (storage §3.3: normalisation through the registry). Past or planned states
+/// (`LIVED_IN`, `MOVED_TO`, `PLANS_TO_WORK_AT`) are different claims and are not listed.
+const ALIASES: &[(&str, &str)] = &[
+    ("RESIDES_IN", "LIVES_IN"),
+    ("LIVING_IN", "LIVES_IN"),
+    ("LIVES_AT", "LIVES_IN"),
+    ("RESIDES_AT", "LIVES_IN"),
+    ("WORKS_FOR", "WORKS_AT"),
+    ("WORKING_AT", "WORKS_AT"),
+    ("EMPLOYED_BY", "WORKS_AT"),
+    ("EMPLOYED_AT", "WORKS_AT"),
+    ("WORKING_AS", "WORKS_AS"),
+    ("EMPLOYED_AS", "WORKS_AS"),
+    ("HAS_JOB_TITLE", "WORKS_AS"),
+    ("HAS_OCCUPATION", "WORKS_AS"),
+    ("HAS_PROFESSION", "WORKS_AS"),
+    ("IS_NAMED", "NAMED"),
+    ("HAS_NAME", "NAMED"),
+    ("IS_CALLED", "NAMED"),
+    ("CALLED", "NAMED"),
+    ("BIRTHDAY_IS", "HAS_BIRTHDAY"),
+    ("BORN_ON", "HAS_BIRTHDAY"),
+];
+
+/// The registry name a predicate is read as: itself, or the registered predicate it is a synonym
+/// of.
+pub fn canonical(name: &str) -> &str {
+    ALIASES.iter().find(|a| a.0 == name).map_or(name, |a| a.1)
+}
 
 /// The registry entry of a predicate; `None` for a custom one (cardinality `many`).
 pub fn lookup(name: &str) -> Option<&'static Predicate> {
@@ -219,5 +260,13 @@ mod tests {
         assert_eq!(implied_kind("REPORTS_TO", true), None);
         assert_eq!(implied_kind("USES_ALGORITHM", true), Some("service"));
         assert_eq!(implied_kind("CUSTOM_THING", true), None);
+        for p in ["LIVES_IN", "WORKS_AT", "WORKS_AS", "NAMED", "HAS_BIRTHDAY"] {
+            assert!(is_single(p), "{p}");
+        }
+        assert_eq!(canonical("RESIDES_IN"), "LIVES_IN");
+        assert_eq!(canonical("BORN_ON"), "HAS_BIRTHDAY");
+        assert_eq!(canonical("LIVED_IN"), "LIVED_IN");
+        assert!(ALIASES.iter().all(|(_, to)| is_single(to) && lookup(to).is_some()));
+        assert!(ALIASES.iter().all(|(from, _)| lookup(from).is_none()), "an alias is not itself registered");
     }
 }

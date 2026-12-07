@@ -44,6 +44,12 @@ pub struct EngineConfig {
     pub extraction_purpose: String,
     /// Optional answer-quality levers of `recall` (improvement cycle I1); all off by default.
     pub tuning: crate::read::recall::tuning::RecallTuning,
+    /// Date an extracted event by the date its text names when the model left it on the episode's
+    /// day (validator V10, improvement cycle I3). On by default; off reproduces I2.
+    pub date_events: bool,
+    /// Supersede extracted claims of a single-valued predicate across episodes at the link stage
+    /// (I3). On by default; off reproduces I2 for extracted memories.
+    pub supersede_extracted: bool,
 }
 
 impl Default for EngineConfig {
@@ -59,6 +65,8 @@ impl Default for EngineConfig {
             lexical: Default::default(),
             fusion: Default::default(),
             tuning: Default::default(),
+            date_events: true,
+            supersede_extracted: true,
             extract_jobs: false,
             extraction_purpose: "Remember what the people it talks to say about themselves, their lives, plans, preferences and the things they ask for, so later conversations can build on it.".into(),
         }

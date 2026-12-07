@@ -179,6 +179,7 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
             built: &built,
             current: &current,
             occurred_at: ep.occurred_at,
+            date_events: cfg.date_events,
         };
         match validate::validate(&payload, &vctx) {
             Err(why) => {

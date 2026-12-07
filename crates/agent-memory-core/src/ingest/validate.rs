@@ -17,6 +17,7 @@ use super::input::Built;
 use super::schema;
 use crate::model::enums::{Kind, Trust};
 use crate::model::predicates;
+use crate::read::recall::temporal;
 use crate::redact::redact;
 use crate::sanitize::sanitize;
 use crate::storage::*;
@@ -58,6 +59,8 @@ pub struct Validated {
     pub rejected: Vec<(String, String)>,
     /// Strings V3 changed.
     pub redactions: u32,
+    /// Events whose `valid_from` was set from a date their text names (V10, I3).
+    pub dated_from_text: u32,
 }
 
 /// What the validator may check the payload against.
@@ -67,7 +70,11 @@ pub struct Ctx<'a> {
     /// The current memories offered to the extractor, by their local ref.
     pub current: &'a HashMap<MemRid, Memory>,
     pub occurred_at: Millis,
+    /// Date an event the model left on the episode's day by the date its text names (V10).
+    pub date_events: bool,
 }
+
+const DAY_MS: i64 = 86_400_000;
 
 fn s(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_string)
@@ -218,9 +225,20 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
         // V10: time.
         let lo = ctx.occurred_at - BEFORE_MS;
         let hi = ctx.occurred_at + AFTER_MS;
-        let valid_from = s(&m, "valid_from")
+        let mut valid_from = s(&m, "valid_from")
             .and_then(|t| time(&t))
             .map_or(ctx.occurred_at, |t| t.clamp(lo, hi));
+        // SPEC: ingestion §10 V10 only clamps the model's times. About half the events an extractor
+        // proposed in the I2 run carried the episode's own day although their text names another
+        // (an absolute date, `last Sunday`, `two weeks ago`). When the model left an event on the
+        // episode's day and the text names exactly one earlier day, `valid_from` is that day (start
+        // of the UTC day); an ambiguous or later date, and every non-event, is left alone.
+        if ctx.date_events && kind == Kind::Event && valid_from.div_euclid(DAY_MS) == ctx.occurred_at.div_euclid(DAY_MS) {
+            if let Some(t) = temporal::event_date(&text, ctx.occurred_at).filter(|t| *t < valid_from.div_euclid(DAY_MS) * DAY_MS) {
+                valid_from = t.clamp(lo, hi);
+                out.dated_from_text += 1;
+            }
+        }
         let mut valid_to = s(&m, "valid_to").and_then(|t| time(&t)).map(|t| t.clamp(lo, hi));
         let bounded = m["time_bounded"].as_bool().unwrap_or(false);
         if bounded && valid_to.is_none_or(|t| t <= valid_from) {
@@ -243,6 +261,8 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
         let parts = (s(&m, "subject"), s(&m, "predicate"), s(&m, "object"));
         let triple = match parts {
             (Some(su), Some(p), Some(ob)) => {
+                // SPEC: a synonym of a registered predicate is read as that predicate (I3, storage §3.3).
+                let p = predicates::canonical(&p).to_string();
                 let (rs, ro) = (resolve(&su, &mut out.redactions), resolve(&ob, &mut out.redactions));
                 match (rs, ro) {
                     (Some(rs), Some(ro)) if !rs.is_empty() && !ro.is_empty() => {

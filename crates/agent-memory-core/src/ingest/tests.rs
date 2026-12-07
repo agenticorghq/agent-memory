@@ -120,6 +120,7 @@ fn run(f: &Fx, p: &str) -> Result<super::validate::Validated, String> {
             built: &f.built,
             current: &f.current,
             occurred_at: T0,
+            date_events: true,
         },
     )
 }
