@@ -1,0 +1,4 @@
+[package]
+name = "agent-memory"
+version.workspace = true
+edition.workspace = true

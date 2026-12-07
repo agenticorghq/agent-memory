@@ -11,7 +11,12 @@ members = [
     "crates/agent-memory-embed",
     "crates/agent-memory-extract",
     "crates/agent-memory-testkit",
+    "crates/agent-memory-platform",
+    "crates/agent-memory-server",
+    "crates/agent-memory-cli",
     "apps/agent-memory-bench",
+    "apps/agent-memory",
+    "apps/agent-memoryd",
 ]
 exclude = ["spikes"]
 
@@ -31,6 +36,9 @@ agent-memory-store-sqlite = { path = "crates/agent-memory-store-sqlite" }
 agent-memory-embed = { path = "crates/agent-memory-embed" }
 agent-memory-extract = { path = "crates/agent-memory-extract", default-features = false }
 agent-memory-testkit = { path = "crates/agent-memory-testkit" }
+agent-memory-platform = { path = "crates/agent-memory-platform" }
+agent-memory-server = { path = "crates/agent-memory-server" }
+agent-memory-cli = { path = "crates/agent-memory-cli" }
 prost = { version = "=0.14.6", default-features = false, features = ["std", "derive"] }
 prost-types = { version = "=0.14.6", default-features = false, features = ["std"] }
 # Codegen tool only (never shipped): protox compiles the IDL without protoc.
@@ -61,6 +69,21 @@ rayon = { version = "=1.12.0", default-features = false }
 # roots; adds ureq, ureq-proto, rustls, rustls-webpki, ring, webpki-roots, flate2, http, httparse
 # and their small dependencies. No tokio, no regex.
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "gzip"] }
+
+# Budget note (P0): the transport, server and light CLI. Exact pins, each already measured by the
+# spikes S-1 (cli-transport: 16 linked crates, 1.18 MB with TLS) and S-5 (credentials-linux).
+# libc: the platform crate only (peer credentials, flock, renameat2, keepalive, signals).
+libc = "=0.2.191"
+# ring: device keys, P-256 signatures and SHA-256 in the light CLI and the server; the same
+# provider rustls uses (never aws-lc-rs, S-1).
+ring = { version = "=0.17.14", default-features = false }
+# rustls 0.23 with the ring provider, TLS 1.3 only (no `tls12` feature), blocking I/O: the light
+# CLI's client and the server's listener. The lock already holds this version through ureq.
+rustls = { version = "=0.23.47", default-features = false, features = ["std", "ring"] }
+# lexopt: the light CLI's argument parser (not clap, S-1).
+lexopt = "=0.3.2"
+# rcgen: the server's self-signed ECDSA P-256 certificate at `agentmemoryd init`; never in the CLI.
+rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "ring"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -159,8 +159,9 @@ fn no_regex_and_no_os_conditionals_in_our_code() {
             "{} uses a regex",
             f.display()
         );
+        let in_platform = f.to_string_lossy().contains("crates/agent-memory-platform/");
         assert!(
-            !text.contains(&os_cfg),
+            in_platform || !text.contains(&os_cfg),
             "{}: OS conditionals live only in agent-memory-platform",
             f.display()
         );

@@ -1,0 +1,4 @@
+[package]
+name = "agent-memoryd"
+version.workspace = true
+edition.workspace = true

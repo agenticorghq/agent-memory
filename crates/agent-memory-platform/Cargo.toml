@@ -1,0 +1,19 @@
+[package]
+name = "agent-memory-platform"
+description = "The only OS-conditional crate: peer credentials, single-instance flock, O_NOFOLLOW opens, private-file and directory checks, TCP keepalive and termination signals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The workspace lints, except `unsafe_code`: `deny` instead of `forbid`, so the one module listed
+# in `.github/unsafe.allow` (sys.rs, the libc calls) can allow it.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+
+[dependencies]
+libc.workspace = true
+ring.workspace = true

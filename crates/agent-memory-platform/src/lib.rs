@@ -1,0 +1,61 @@
+//! agent-memory-platform: the only OS-conditional crate (plan §3). It holds the libc calls the
+//! server and the light CLI need and nothing else: peer credentials of a Unix-domain socket
+//! (`SO_PEERCRED`, `getpeereid`), the single-instance `flock`, `O_NOFOLLOW` opens with the
+//! private-file and directory checks of access §6.2, atomic no-replace file creation, TCP
+//! keepalive and the termination signals. Every `unsafe` block is in `sys.rs`, listed in
+//! `.github/unsafe.allow`, each with a `SAFETY:` comment.
+#![deny(unsafe_code)]
+
+pub mod fs;
+pub mod keystore;
+pub mod lock;
+mod sys;
+
+use std::io;
+use std::os::fd::AsRawFd;
+
+pub use sys::{effective_uid, install_termination_handlers, termination_requests};
+
+/// The process on the other end of a Unix-domain socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PeerCredentials {
+    pub uid: u32,
+    pub gid: u32,
+    /// The pid where the OS reports one (Linux; not macOS' `getpeereid`).
+    pub pid: Option<i32>,
+}
+
+/// The credentials of the peer of a connected Unix-domain socket (`SO_PEERCRED` on Linux,
+/// `getpeereid` on macOS).
+pub fn peer_credentials(socket: &impl AsRawFd) -> io::Result<PeerCredentials> {
+    let (uid, gid, pid) = sys::peer_cred(socket.as_raw_fd())?;
+    Ok(PeerCredentials { uid, gid, pid })
+}
+
+/// Turns TCP keepalive on with the given idle time (protocol G8).
+pub fn set_tcp_keepalive(socket: &impl AsRawFd, idle_seconds: u32) -> io::Result<()> {
+    sys::tcp_keepalive(socket.as_raw_fd(), idle_seconds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn peer_credentials_of_a_socket_pair_are_ours() {
+        let (a, b) = UnixStream::pair().unwrap();
+        let cred = peer_credentials(&a).unwrap();
+        assert_eq!(cred.uid, effective_uid());
+        assert_eq!(peer_credentials(&b).unwrap().uid, effective_uid());
+        #[cfg(target_os = "linux")]
+        assert_eq!(cred.pid, Some(std::process::id() as i32));
+    }
+
+    #[test]
+    fn keepalive_applies_to_a_tcp_socket() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let c = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        set_tcp_keepalive(&c, 60).unwrap();
+    }
+}

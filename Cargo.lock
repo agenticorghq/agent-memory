@@ -9,6 +9,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "agent-memory"
+version = "0.1.0"
+
+[[package]]
 name = "agent-memory-bench"
 version = "0.1.0"
 dependencies = [
@@ -17,6 +21,10 @@ dependencies = [
  "agent-memory-testkit",
  "serde_json",
 ]
+
+[[package]]
+name = "agent-memory-cli"
+version = "0.1.0"
 
 [[package]]
 name = "agent-memory-codegen"
@@ -69,6 +77,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-memory-platform"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ring",
+]
+
+[[package]]
 name = "agent-memory-proto"
 version = "0.1.0"
 dependencies = [
@@ -76,6 +92,10 @@ dependencies = [
  "prost-types",
  "serde_json",
 ]
+
+[[package]]
+name = "agent-memory-server"
+version = "0.1.0"
 
 [[package]]
 name = "agent-memory-store-memory"
@@ -107,6 +127,10 @@ dependencies = [
  "prost",
  "serde_json",
 ]
+
+[[package]]
+name = "agent-memoryd"
+version = "0.1.0"
 
 [[package]]
 name = "ahash"
