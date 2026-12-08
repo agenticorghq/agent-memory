@@ -85,6 +85,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.query_embed_max_tokens", Kind::Int(1, 512), true),
     ("recall.graph_waits_for_vector", Kind::Bool, true),
     ("recall.embed_first", Kind::Bool, true),
+    ("recall.salience_factor", Kind::Bool, true),
     ("recall.lexical_max_terms", Kind::Int(1, 1024), true),
     ("worker.extractor", Kind::Word(&["none", "command", "http"]), false),
     ("worker.prompt_profile", Kind::Word(&["agent", "conversation"]), false),
@@ -512,6 +513,9 @@ impl FileConfig {
         }
         if let Some(b) = self.bool("recall.embed_first") {
             r.embed_first = b;
+        }
+        if let Some(b) = self.bool("recall.salience_factor") {
+            r.salience_factor = b;
         }
         if let Some(n) = self.int("recall.lexical_max_terms") {
             r.lexical_max_terms = Some(n as usize);
