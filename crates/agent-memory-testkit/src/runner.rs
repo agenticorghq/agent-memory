@@ -272,9 +272,9 @@ impl<'a> Runner<'a> {
             }
         }
         if let Some(p) = step.get("phase").and_then(Value::as_str) {
-            // A file of a later phase (`meta.phase`) runs its own steps; only the steps it marks
-            // with a phase beyond its own are skipped (round 17: the P1b files).
-            if phase_rank(p) > phase_rank(&harness_phase()).max(phase_rank(self.trace.phase())) {
+            // A step of a later phase than the run gates is skipped; a test opts in to a later phase
+            // with `set_harness_phase` (or `AGENT_MEMORY_TRACE_PHASE`), never by the file's own phase.
+            if phase_rank(p) > phase_rank(&harness_phase()) {
                 self.kill_labels(step, Status::Skipped);
                 let op = method_of(t, step).map(|m| m.cli).unwrap_or(t);
                 self.record(line, step, op, Status::Skipped, Some(format!("phase {p}")));
