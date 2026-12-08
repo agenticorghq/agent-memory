@@ -11,6 +11,7 @@ use agent_memory_core::storage::{StoreError, StoreErrorKind};
 use crate::rows::err;
 
 /// One schema step.
+#[derive(Debug)]
 pub struct Step {
     pub version: u32,
     pub name: &'static str,
@@ -69,11 +70,28 @@ pub fn user_version(c: &Connection) -> Result<u32, StoreError> {
         .map_err(|e| err("user_version", e))
 }
 
+/// The steps of `steps` newer than the store's `user_version`.
+pub fn pending<'a>(c: &Connection, steps: &'a [Step]) -> Result<Vec<&'a Step>, StoreError> {
+    let current = user_version(c)?;
+    Ok(steps.iter().filter(|s| s.version > current).collect())
+}
+
 /// Applies the pending steps, each in its own transaction; `after` runs inside a step's
 /// transaction (seeding). Returns the steps applied.
 pub fn run(
     c: &Connection,
     steps: &[Step],
+    after: impl FnMut(&Connection, &Step) -> Result<(), StoreError>,
+) -> Result<Vec<&'static str>, StoreError> {
+    run_limited(c, steps, 0, after)
+}
+
+/// Like [`run`], at most `max` steps (0: all). The background migrator applies one step per
+/// call so that a foreground batch waits for at most one step.
+pub fn run_limited(
+    c: &Connection,
+    steps: &[Step],
+    max: u32,
     mut after: impl FnMut(&Connection, &Step) -> Result<(), StoreError>,
 ) -> Result<Vec<&'static str>, StoreError> {
     let current = user_version(c)?;
@@ -85,7 +103,15 @@ pub fn run(
     }
     let mut applied = Vec::new();
     for step in steps.iter().filter(|s| s.version > current) {
+        if max > 0 && applied.len() as u32 >= max {
+            break;
+        }
         c.execute_batch("BEGIN IMMEDIATE").map_err(|e| err("migrate", e))?;
+        // Another connection may have run this step since `current` was read: look again under the lock.
+        if user_version(c).map(|v| v >= step.version).unwrap_or(false) {
+            let _ = c.execute_batch("ROLLBACK");
+            continue;
+        }
         let r = (|| {
             c.execute_batch(step.sql).map_err(|e| err(step.name, e))?;
             after(c, step)?;

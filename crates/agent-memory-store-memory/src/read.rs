@@ -157,6 +157,9 @@ macro_rules! read_impl {
                         })
                     }))
             }
+            fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError> {
+                Ok(self.st().jobs.get(&job).and_then(|j| j.payload.clone()))
+            }
             fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
                 Ok(self.st().episodes.get(&rid).cloned())
             }

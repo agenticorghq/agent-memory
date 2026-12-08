@@ -81,7 +81,15 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     .transpose()?
                     .flatten();
                 match built {
-                    Some(b) => claimed.push((l, b)),
+                    Some(b) => {
+                        // The local ids are stored with the lease, in this transaction: they are
+                        // what a submit resolves, after a restart or a retry too.
+                        let refs = input::encode_refs(txn, &b, &l.token)?;
+                        if !txn.set_job_payload(l.job, &l.token, &refs)? {
+                            return Err(ApiError::internal("a claimed job lost its lease"));
+                        }
+                        claimed.push((l, b));
+                    }
                     // The episode was purged meanwhile: nothing to extract.
                     None => {
                         txn.finish(l.job, &l.token, &JobOutcome::Done)?;
@@ -100,9 +108,6 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 schema: schema::EPISODE_EXTRACTION_1.into(),
                 input_json: built.input.to_string(),
             });
-            if let Ok(mut m) = ctx.engine.extract_claims.lock() {
-                m.insert((agent.clone(), l.job.0), built);
-            }
         }
     }
     Ok(Output::new(&ExtractClaimOutput { jobs: out }))
@@ -126,6 +131,9 @@ pub fn renew(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
 /// What a submit did inside the lane.
 struct Submitted {
     out: ExtractSubmitOutput,
+    /// Set when the claim's local ids can no longer be resolved: nothing was applied and the job
+    /// went back to the queue (`stale_refs`).
+    stale: Option<String>,
 }
 
 pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
@@ -140,12 +148,6 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     }
     let store = store_of(ctx, &agent)?;
     let (now, ids, cfg) = (ctx.now, ctx.engine.ids.clone(), ctx.engine.cfg.clone());
-    let claimed = ctx
-        .engine
-        .extract_claims
-        .lock()
-        .ok()
-        .and_then(|mut m| m.remove(&(agent.clone(), job.0)));
     let (token, payload) = (inp.lease, inp.payload_json);
     let (done, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
         let lease = txn
@@ -163,11 +165,29 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     }],
                     ..Default::default()
                 },
+                stale: None,
             });
         };
-        let built = match claimed {
-            Some(b) if b.episode == ep_rid => b,
-            _ => input::build(txn, ep_rid, &cfg, now)?.ok_or_else(|| ApiError::internal("episode vanished"))?,
+        // The local ids resolve through the mapping stored at the claim, by stable ids (never by
+        // position or rid). When it cannot be trusted, nothing is applied and the job is released
+        // to be claimed again with a fresh mapping.
+        let stored = txn.job_payload(job)?;
+        let built = match input::resolve_refs(txn, stored.as_deref(), &token, ep_rid, now)? {
+            Ok(b) => b,
+            Err(stale) => {
+                let why = stale.why();
+                let outcome = JobOutcome::Failed {
+                    error: format!("stale_refs: {why}"),
+                    retry_at: Some(now),
+                };
+                if !txn.finish(job, &token, &outcome)? {
+                    return Err(ApiError::conflict("the lease was lost").field("lease"));
+                }
+                return Ok(Submitted {
+                    out: ExtractSubmitOutput::default(),
+                    stale: Some(why),
+                });
+            }
         };
         let current: std::collections::HashMap<MemRid, Memory> = txn
             .memories(&built.current.iter().map(|c| c.1).collect::<Vec<_>>())?
@@ -203,6 +223,7 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                         }],
                         ..Default::default()
                     },
+                    stale: None,
                 })
             }
             Ok(v) => {
@@ -220,10 +241,16 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                         signals: 0,
                         rejected: v.rejected.into_iter().map(|(path, reason)| Rejection { path, reason }).collect(),
                     },
+                    stale: None,
                 })
             }
         }
     })?;
+    if let Some(why) = done.stale {
+        return Err(ApiError::conflict(format!("stale_refs: {why}"))
+            .field("job")
+            .hint("claim the job again"));
+    }
     Ok(Output::new(&done.out))
 }
 
@@ -234,9 +261,6 @@ pub fn fail(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let (now, token) = (ctx.now, inp.lease);
     let error: String = inp.error.chars().take(1024).collect();
     let retryable = inp.retryable;
-    if let Ok(mut m) = ctx.engine.extract_claims.lock() {
-        m.remove(&(agent.clone(), job.0));
-    }
     let (res, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
         let lease = txn
             .leased_job(job)?

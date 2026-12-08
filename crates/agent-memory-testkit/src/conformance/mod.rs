@@ -38,6 +38,10 @@ pub const CASES: &[(&str, Case)] = &[
     ("lexical_oversampling_retries", lexical_oversampling_retries),
     ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
     ("recent_and_salient", recent_and_salient),
+    (
+        "a3_migrate_and_tune_leave_a_current_store_alone",
+        a3_cases::migrate_and_tune_leave_a_current_store_alone,
+    ),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -60,6 +64,7 @@ macro_rules! ensure {
     };
 }
 
+mod a3_cases;
 mod credential_cases;
 mod graph_cases;
 mod lexical_cases;

@@ -15,7 +15,10 @@ mod sys;
 use std::io;
 use std::os::fd::AsRawFd;
 
-pub use sys::{effective_uid, install_termination_handlers, keyring_add, keyring_read, keyring_remove, termination_requests};
+pub use sys::{
+    effective_uid, fadvise_willneed, install_termination_handlers, keyring_add, keyring_read, keyring_remove, malloc_trim, nofile_limits,
+    raise_nofile_to_hard, termination_requests,
+};
 
 /// The process on the other end of a Unix-domain socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +54,22 @@ mod tests {
         assert_eq!(peer_credentials(&b).unwrap().uid, effective_uid());
         #[cfg(target_os = "linux")]
         assert_eq!(cred.pid, Some(std::process::id() as i32));
+    }
+
+    #[test]
+    fn nofile_limit_is_readable_and_raising_is_idempotent() {
+        let (soft, hard) = nofile_limits().unwrap();
+        assert!(soft >= 16 && soft <= hard);
+        let raised = raise_nofile_to_hard().unwrap();
+        assert!(raised >= soft);
+        assert_eq!(raise_nofile_to_hard().unwrap(), raised);
+    }
+
+    #[test]
+    fn trim_and_fadvise_are_safe_to_call() {
+        let _ = malloc_trim();
+        fadvise_willneed(std::path::Path::new("/nonexistent/x"), 4096);
+        fadvise_willneed(std::env::current_exe().unwrap().as_path(), 4096);
     }
 
     #[test]

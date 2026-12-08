@@ -3,8 +3,7 @@
 //! deadlines, and the state machine that makes "exactly one `Result` per call" true when a
 //! `Cancel` or a deadline races the call's own completion.
 
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -199,39 +198,23 @@ impl Slots {
     }
 }
 
-struct Timer {
+/// Identifies a timer, to cancel it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TimerKey {
     at: Instant,
     seq: u64,
-    job: Job,
-}
-
-impl PartialEq for Timer {
-    fn eq(&self, o: &Self) -> bool {
-        (self.at, self.seq) == (o.at, o.seq)
-    }
-}
-impl Eq for Timer {}
-impl PartialOrd for Timer {
-    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(o))
-    }
-}
-impl Ord for Timer {
-    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
-        (self.at, self.seq).cmp(&(o.at, o.seq))
-    }
 }
 
 /// Runs closures at instants, on one thread (call deadlines).
 pub struct Timers {
-    heap: Mutex<(BinaryHeap<Reverse<Timer>>, u64, bool)>,
+    heap: Mutex<(BTreeMap<TimerKey, Job>, u64, bool)>,
     cv: Condvar,
 }
 
 impl Timers {
     pub fn start() -> Arc<Timers> {
         let t = Arc::new(Timers {
-            heap: Mutex::new((BinaryHeap::new(), 0, false)),
+            heap: Mutex::new((BTreeMap::new(), 0, false)),
             cv: Condvar::new(),
         });
         let t2 = t.clone();
@@ -242,16 +225,24 @@ impl Timers {
         t
     }
 
-    pub fn at(&self, at: Instant, job: impl FnOnce() + Send + 'static) {
+    /// Runs `job` at `at`; the key cancels it.
+    pub fn at(&self, at: Instant, job: impl FnOnce() + Send + 'static) -> TimerKey {
         let mut g = lock(&self.heap);
         g.1 += 1;
-        let seq = g.1;
-        g.0.push(Reverse(Timer {
-            at,
-            seq,
-            job: Box::new(job),
-        }));
+        let key = TimerKey { at, seq: g.1 };
+        g.0.insert(key, Box::new(job));
         self.cv.notify_all();
+        key
+    }
+
+    /// Drops a timer that has not fired (a finished call's deadline); false when it already ran.
+    pub fn cancel(&self, key: TimerKey) -> bool {
+        lock(&self.heap).0.remove(&key).is_some()
+    }
+
+    /// Timers waiting to fire.
+    pub fn pending(&self) -> usize {
+        lock(&self.heap).0.len()
     }
 
     pub fn stop(&self) {
@@ -266,11 +257,11 @@ impl Timers {
                 return;
             }
             let now = Instant::now();
-            match g.0.peek().map(|Reverse(t)| t.at) {
+            match g.0.keys().next().map(|k| k.at) {
                 Some(at) if at <= now => {
-                    if let Some(Reverse(t)) = g.0.pop() {
+                    if let Some((_, job)) = g.0.pop_first() {
                         drop(g);
-                        (t.job)();
+                        job();
                         g = lock(&self.heap);
                     }
                 }

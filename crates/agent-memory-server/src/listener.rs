@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_memory_platform::fs as pfs;
 use agent_memory_platform::{effective_uid, peer_credentials, set_tcp_keepalive};
@@ -74,10 +74,13 @@ pub fn unix(shared: Arc<Shared>, path: &Path) -> io::Result<Listener> {
                 break;
             }
             let Ok(stream) = stream else { continue };
+            // Over the cap: closed here, before a thread is spawned.
+            let Some(permit) = shared.admission.admit(None) else { continue };
             let shared = shared.clone();
-            let _ = std::thread::Builder::new()
-                .name("conn-unix".into())
-                .spawn(move || serve_unix(shared, stream, server_uid));
+            let _ = std::thread::Builder::new().name("conn-unix".into()).spawn(move || {
+                let _permit = permit;
+                serve_unix(shared, stream, server_uid);
+            });
         }
     })?;
     let wake_path = path.to_path_buf();
@@ -137,10 +140,17 @@ pub fn tls(shared: Arc<Shared>, listener: TcpListener, config: Arc<rustls::Serve
                 break;
             }
             let Ok(stream) = stream else { continue };
+            let accepted_at = Instant::now();
+            let peer = stream.peer_addr().map(|a| a.ip()).ok();
+            // Over the global or the per-IP cap: closed here, before a thread is spawned.
+            let Some(permit) = shared.admission.admit(Some(peer.unwrap_or(std::net::Ipv4Addr::UNSPECIFIED.into()))) else {
+                continue;
+            };
             let (shared, config) = (shared.clone(), config.clone());
-            let _ = std::thread::Builder::new()
-                .name("conn-tls".into())
-                .spawn(move || serve_tls(shared, stream, config, server_uid));
+            let _ = std::thread::Builder::new().name("conn-tls".into()).spawn(move || {
+                let _permit = permit;
+                serve_tls(shared, stream, config, server_uid, accepted_at);
+            });
         }
     })?;
     let wake_addr = if local.ip().is_unspecified() {
@@ -158,13 +168,14 @@ pub fn tls(shared: Arc<Shared>, listener: TcpListener, config: Arc<rustls::Serve
     })
 }
 
-fn serve_tls(shared: Arc<Shared>, tcp: TcpStream, config: Arc<rustls::ServerConfig>, server_uid: u32) {
+fn serve_tls(shared: Arc<Shared>, tcp: TcpStream, config: Arc<rustls::ServerConfig>, server_uid: u32, accepted_at: Instant) {
     let source = tcp.peer_addr().map(|a| a.ip().to_string()).unwrap_or_else(|_| "tcp".into());
     let _ = set_tcp_keepalive(&tcp, KEEPALIVE_IDLE_S);
     let Ok(ctl) = tcp.try_clone() else { return };
-    // A peer that does not finish the handshake in time is dropped silently.
-    let handshake_timeout = shared.limits.preface_timeout.max(Duration::from_secs(2));
-    let Ok(accepted) = tls_io::accept(tcp, config, handshake_timeout) else {
+    // The handshake and the first `Hello` share one deadline from accept; a peer that does not
+    // finish the handshake in time is dropped silently.
+    let hello_by = accepted_at + shared.limits.hello_deadline;
+    let Ok(accepted) = tls_io::accept_by(tcp, config, hello_by) else {
         return;
     };
     let info = ConnInfo {
@@ -173,12 +184,13 @@ fn serve_tls(shared: Arc<Shared>, tcp: TcpStream, config: Arc<rustls::ServerConf
         server_uid,
         conn_id: 0,
     };
-    conn::serve(
+    conn::serve_by(
         shared,
         info,
         Binding::Exporter(accepted.exporter),
         accepted.read,
         accepted.write,
         Box::new(StreamControl { stream: ctl }),
+        hello_by,
     );
 }

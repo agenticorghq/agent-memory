@@ -127,6 +127,9 @@ macro_rules! read_impl {
             fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError> {
                 crate::episodes::leased_job(self.reads().0, job)
             }
+            fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError> {
+                crate::episodes::job_payload(self.reads().0, job)
+            }
             fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
                 crate::episodes::episode(self.reads().0, rid)
             }

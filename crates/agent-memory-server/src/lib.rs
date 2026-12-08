@@ -6,9 +6,11 @@
 //! goes through `Engine::handle`.
 #![forbid(unsafe_code)]
 
+pub mod admit;
 pub mod auth;
 pub mod conn;
 pub mod daemon;
+pub mod fleet;
 pub mod gateway;
 pub mod identity;
 pub mod init;

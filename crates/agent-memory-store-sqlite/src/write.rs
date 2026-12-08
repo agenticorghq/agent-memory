@@ -558,6 +558,7 @@ impl WriteTxn for SqliteWriteTxn {
                 )
                 .and_then(|mut st| st.query_row(params![w, now + lease, rid], |r| r.get(0)))
                 .map_err(|e| err("claim", e))?;
+            crate::episodes::clear_job_payload(self.c(), JobRid(rid as u64))?;
             let Some(kind) = kinds.iter().copied().find(|k| *k as i64 == kind) else {
                 continue;
             };
@@ -587,6 +588,7 @@ impl WriteTxn for SqliteWriteTxn {
             return Ok(false);
         }
         let rid = job.0 as i64;
+        crate::episodes::clear_job_payload(self.c(), job)?;
         match outcome {
             JobOutcome::Done => {
                 self.exec("finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
@@ -633,6 +635,10 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
         crate::episodes::renew_lease(self.c(), job, token, now, lease)
+    }
+
+    fn set_job_payload(&mut self, job: JobRid, token: &LeaseToken, payload: &str) -> Result<bool, StoreError> {
+        crate::episodes::set_job_payload(self.c(), job, token, payload)
     }
 
     fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError> {
