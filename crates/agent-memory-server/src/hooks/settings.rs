@@ -16,7 +16,12 @@ pub struct Planned {
 }
 
 /// Claude Code hooks installed: `(event, matcher)`.
-const CLAUDE_EVENTS: &[(&str, Option<&str>)] = &[("PostToolUse", Some("Bash")), ("PostToolUseFailure", Some("Bash")), ("Stop", None)];
+const CLAUDE_EVENTS: &[(&str, Option<&str>)] = &[
+    ("PostToolUse", Some("Bash")),
+    ("PostToolUseFailure", Some("Bash")),
+    ("Stop", None),
+    ("SessionEnd", None),
+];
 
 /// Whether a hook command is one this program installed (any arguments).
 fn is_ours(command: &str) -> bool {
@@ -161,7 +166,7 @@ mod tests {
     const CMD: &str = "agent-memory capture --hook claude-code";
 
     #[test]
-    fn claude_settings_get_the_three_hooks_and_keep_the_rest() {
+    fn claude_settings_get_the_four_hooks_and_keep_the_rest() {
         let p = plan_claude_code(
             Some(r#"{"model":"opus","hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"lint"}]}]}}"#),
             CMD,
@@ -174,7 +179,9 @@ mod tests {
         assert_eq!(v["hooks"]["PostToolUseFailure"][0]["hooks"][0]["command"], CMD);
         assert_eq!(v["hooks"]["Stop"][0]["hooks"][0]["type"], "command");
         assert!(v["hooks"]["Stop"][0].get("matcher").is_none());
-        assert_eq!(p.added.len(), 3);
+        assert_eq!(v["hooks"]["SessionEnd"][0]["hooks"][0]["command"], CMD);
+        assert!(v["hooks"]["SessionEnd"][0].get("matcher").is_none());
+        assert_eq!(p.added.len(), 4);
         assert!(!p.unchanged);
     }
 
@@ -186,7 +193,7 @@ mod tests {
         assert_eq!(again.after, first.after);
         let with_agent = format!("{CMD} --agent billing");
         let updated = plan_claude_code(Some(&first.after), &with_agent).unwrap();
-        assert_eq!(updated.added.len(), 3);
+        assert_eq!(updated.added.len(), 4);
         let v: Value = serde_json::from_str(&updated.after).unwrap();
         assert_eq!(v["hooks"]["Stop"].as_array().unwrap().len(), 1, "updated, not duplicated");
         assert_eq!(v["hooks"]["Stop"][0]["hooks"][0]["command"], with_agent.as_str());
