@@ -145,7 +145,11 @@ pub fn purge_agent(engine: &Engine, agent: &AgentId, now: Millis) -> Result<Purg
     let policy = PurgePolicy::at(now);
     Ok(engine
         .lanes
-        .submit(agent, store, Priority::Maintenance, move |txn| Ok(txn.purge_expired(&policy)?))?
+        .submit(agent, store, Priority::Maintenance, move |txn| {
+            let report = txn.purge_expired(&policy)?;
+            crate::write::trajectory::abort_idle(txn, now)?;
+            Ok(report)
+        })?
         .0)
 }
 

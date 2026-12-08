@@ -208,3 +208,127 @@ fn factor_u_scales_the_recall_score() {
         assert!((after / before - want).abs() < 1e-3, "{k:?}: {after} / {before} vs U = {want}");
     });
 }
+
+impl Fx {
+    fn in_trajectory(&self, t: &str, method: &str, input: Value) -> Value {
+        self.call(
+            &Caller::agent(AGENT, "dev_agt"),
+            method,
+            json!({"meta": {"agent": AGENT, "trajectory": t}, "input": input}),
+        )
+    }
+
+    fn listed(&self, meta: Value) -> Vec<String> {
+        let mut m = json!({"agent": AGENT});
+        m.as_object_mut().unwrap().extend(meta.as_object().unwrap().clone());
+        let r = self.call(&Caller::agent(AGENT, "dev_agt"), "List", json!({"meta": m, "input": {}}));
+        assert!(r["error"].is_null(), "{r}");
+        r["data"]["memories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["ref"].as_str().unwrap().to_string())
+            .collect()
+    }
+}
+
+/// Lessons and preferences written under a trajectory are staged and seen only by that trajectory;
+/// facts are active at once. `success` activates them, rates the `used` refs and answers
+/// `conflict` the second time; what the trajectory writes afterwards is active at once.
+#[test]
+fn a_successful_trajectory_activates_its_staged_lessons() {
+    both(|k| {
+        let f = fx(k);
+        let helper = f.remember("Use the staging database for schema experiments.", "lesson");
+        f.settle();
+        let r = f.in_trajectory(
+            "task-1",
+            "Remember",
+            json!({"text": "Vacuum the events table after the backfill.", "kind": "lesson"}),
+        );
+        assert_eq!(r["data"]["written"][0]["status"], "staged", "{k:?}: {r}");
+        let lesson = r["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        let r = f.in_trajectory(
+            "task-1",
+            "Remember",
+            json!({"text": "The events table has 40 million rows.", "kind": "fact"}),
+        );
+        let fact = r["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        assert_eq!(r["data"]["written"][0]["status"], "active", "{k:?}");
+        f.settle();
+        assert!(!f.listed(json!({})).contains(&lesson), "{k:?}: invisible outside the trajectory");
+        assert!(
+            f.listed(json!({"trajectory": "task-1"})).contains(&lesson),
+            "{k:?}: visible inside it"
+        );
+        let r = f.in_trajectory(
+            "task-1",
+            "TrajectoryResolve",
+            json!({"trajectory": "task-1", "verdict": "success", "used": [helper]}),
+        );
+        assert!(r["error"].is_null(), "{k:?}: {r}");
+        assert_eq!(r["data"]["activated"], 1, "{k:?}: {r}");
+        assert_eq!(f.row(&lesson).0, Status::Active, "{k:?}");
+        assert!(f.listed(json!({})).contains(&lesson), "{k:?}");
+        let (_, _, u) = f.row(&helper);
+        assert!(close(u.alpha, 2.97) && u.obs == 1, "{k:?}: the used lesson is rated: {u:?}");
+        assert!(f.row(&fact).2.is_prior(), "{k:?}");
+        let again = f.in_trajectory("task-1", "TrajectoryResolve", json!({"trajectory": "task-1", "verdict": "success"}));
+        assert_eq!(again["error"]["code"], "conflict", "{k:?}: {again}");
+        let r = f.in_trajectory("task-1", "Remember", json!({"text": "Backfills run at night.", "kind": "lesson"}));
+        assert_eq!(
+            r["data"]["written"][0]["status"], "active",
+            "{k:?}: resolved trajectories stage nothing"
+        );
+    });
+}
+
+/// `failure` retires the staged lessons as `aborted` and counts against the used refs; the purge
+/// aborts staged items of a trajectory idle for a day.
+#[test]
+fn failed_and_idle_trajectories_abort_their_staged_lessons() {
+    both(|k| {
+        let f = fx(k);
+        let used = f.remember("Restart the worker pool after a config change.", "lesson");
+        let a = f.in_trajectory(
+            "task-2",
+            "Remember",
+            json!({"text": "Bump the pool size to 64.", "kind": "preference"}),
+        );
+        let a = a["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        f.settle();
+        let r = f.in_trajectory(
+            "task-2",
+            "TrajectoryResolve",
+            json!({"trajectory": "task-2", "verdict": "failure", "used": [used]}),
+        );
+        assert_eq!(r["data"]["aborted"], 1, "{k:?}: {r}");
+        assert_eq!(f.row(&a).0, Status::Retired, "{k:?}");
+        assert_eq!(f.row(&a).1, Some(RetiredReason::Aborted), "{k:?}");
+        let (_, _, u) = f.row(&used);
+        assert!(close(u.beta, 2.5), "{k:?}: {u:?}");
+        // An idle trajectory: the purge after a day aborts its staged lesson.
+        let b = f.in_trajectory(
+            "task-3",
+            "Remember",
+            json!({"text": "Cache the token for an hour.", "kind": "lesson"}),
+        );
+        let b = b["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        agent_memory_core::write::maintain::purge_agent(&f.engine, &AGENT.to_string(), T0 + 3_600_000).unwrap();
+        assert_eq!(f.row(&b).0, Status::Staged, "{k:?}: not idle yet");
+        agent_memory_core::write::maintain::purge_agent(&f.engine, &AGENT.to_string(), T0 + 25 * 3_600_000).unwrap();
+        assert_eq!(f.row(&b).0, Status::Retired, "{k:?}: idle for a day");
+        let bad = f.agent_err("TrajectoryResolve", json!({"trajectory": "task-4", "verdict": "near_miss"}));
+        assert_eq!(bad["error"]["code"], "invalid_input", "{k:?}");
+    });
+}
+
+impl Fx {
+    fn agent_err(&self, method: &str, input: Value) -> Value {
+        self.call(
+            &Caller::agent(AGENT, "dev_agt"),
+            method,
+            json!({"meta": {"agent": AGENT}, "input": input}),
+        )
+    }
+}

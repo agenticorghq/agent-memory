@@ -463,6 +463,8 @@ pub trait ReadTxn {
     // C2: utility (recall §11)
     /// The utility columns of the memories that exist, by memory (the prior for an unrated one).
     fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError>;
+    /// Staged memories, of one trajectory or of every trajectory (`None`), by row id, at most `limit`.
+    fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError>;
     // C2 end
 }
 

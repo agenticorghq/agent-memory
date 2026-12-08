@@ -57,7 +57,7 @@ pub fn apply(
         for (rid, to) in &m.supersedes {
             replaced.extend(txn.memories(&[*rid])?.into_iter().map(|o| (o, *to)));
         }
-        let memory = Memory {
+        let mut memory = Memory {
             rid: MemRid(0),
             id,
             r#ref: short_ref(RefKind::Memory, &id),
@@ -105,6 +105,8 @@ pub fn apply(
             about: m.about.clone(),
             entity_kinds: m.entity_kinds.clone(),
         };
+        // C2: staged under an open trajectory (V8).
+        memory.status = crate::write::trajectory::initial_status(txn, &memory)?;
         let rid = txn.insert_memories(&[NewMemory { memory, link_hints: hints }])?[0];
         txn.put_evidence(rid, ep.rid, &m.evidence)?;
         let derived: Vec<Link> = m

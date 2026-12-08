@@ -24,6 +24,8 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         #[cfg(feature = "extraction")]
         "ExtractFail" => crate::ingest::worker::fail(ctx, input),
         "Revise" => write::revise::handle(ctx, input),
+        // C2
+        "TrajectoryResolve" => write::trajectory::resolve_handle(ctx, input),
         "RuleAdd" => write::rules::add(ctx, input),
         "RuleRetract" => write::rules::retract(ctx, input),
         "RuleList" => read::rules::list(ctx, input),

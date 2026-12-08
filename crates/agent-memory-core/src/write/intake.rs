@@ -424,6 +424,9 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
     if let Some(s) = &p.session {
         txn.put_session(s)?;
     }
+    // C2: a lesson or preference under an open trajectory is staged (V8).
+    memory.status = crate::write::trajectory::initial_status(txn, &memory)?;
+    let status = memory.status;
     let (r#ref, id, session) = (memory.r#ref.clone(), memory.id, memory.session.clone());
     let rid = txn.insert_memories(&[NewMemory { memory, link_hints }])?[0];
     if let Some(d) = p.detail {
@@ -462,7 +465,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
     let written = Written {
         r#ref,
         stage: Stage::Received.to_wire(),
-        status: Status::Active.to_wire(),
+        status: status.to_wire(),
     };
     Ok((written, superseded, rid))
 }

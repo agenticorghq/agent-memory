@@ -273,6 +273,9 @@ macro_rules! read_impl {
             fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError> {
                 crate::activation::utilities(self.reads().0, rids)
             }
+            fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                crate::appraisal::staged(self.reads().0, trajectory, limit)
+            }
         }
     };
 }
