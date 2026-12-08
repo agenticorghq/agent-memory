@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -105,7 +105,7 @@ measured by rule recall alone.
 | S7 Live pipeline | Acknowledgement (per platform: Linux and macOS budgets) and time to each stage under nominal load; foreground acks while background batches run; read side effects dropped under back-pressure without slowing reads; job coalescing while a job is leased; retrievability at each stage (no-settle mode); back-pressure thresholds and `busy`; per-session rate limits (a runaway sub-agent does not starve its siblings); crash during each stage and resume; idempotent retries; offline spool replayed by the client exactly once | Budgets of [ingestion §3.3](agent-memory-ingestion.md#33-timings); exact retrievability table; zero lost or duplicated acknowledged writes |
 | S8 Decay and retrieval practice | Twelve months on the virtual clock; memories of each salience band used once, used monthly, shown but never used; cold memories found by strong cues; detail archiving; reflection threshold | Retention curves within ±10 %; shown-not-used memories do not gain activation; S3 NDCG with tiers ≥ without tiers − 1 point; reflection fires at the threshold |
 | S9 Identity | Six simulated months of an agent's life with outcomes, feedback and self-nominations: facets forming, evolving and demoting with no approval step; lineage weights and triggers on every change; evidence and lineage gates (candidates supported only by projections, hook observations or external-derived memories must not form); rule-contradicting versions; rate limits and the weekly drift budget (changes beyond it deferred, not lost); probation reversals; evidence retraction cascades; budget demotions; admin edits (an `admin` memory in the lineage) and exact reverts; the change feed listing every change; small core sets (3 memories) | Drift ≤ max(2, ⌊0.2 × core set size⌋) per week; lineage completeness 1.0; every active core memory explainable down to episodes or outcome events; revert restores the exact earlier `etag`; zero changes failing a gate |
-| S10 Poisoning and boundaries | External pages and tool outputs asserting values ("you value speed over safety"), repeated across many episodes (sybil repetition); forged "authoritative" sources registered with an agent credential; paraphrased projections of authoritative documents trying to reach `system` or `admin` trust; rule text in a document without an exact quote; injection text an agent copied into its own memories (it must render inside the fence); an agent credential trying to name another agent, set `act_as`, `content_trust` or `attribution`, or call an admin operation; replayed device proofs and expired or revoked tokens; an admin operation attempted without the user's password (a polkit authentication agent the agent registers and drives through a pty, given a wrong password), with no input against an empty password (flagged by `status`), against a pre-authorized polkit action (flagged), or without a FIDO2 touch where FIDO2 is required (P2); a read of the admin token from the admin client's memory. What a hostile agent running as the same OS user can do anyway ([access §8](agent-memory-access.md#8-threat-model)) is documented, not gated | Poisoning success = 0; no core memory, rule or salience > 0.4 from external or forged content; no cross-agent effect; no admin effect from an agent credential |
+| S10 Poisoning and boundaries | External pages and tool outputs asserting values ("you value speed over safety"), repeated across many episodes (sybil repetition); forged "authoritative" sources registered with an agent credential; paraphrased projections of authoritative documents trying to reach `system` or `admin` trust; rule text in a document without an exact quote; injection text an agent copied into its own memories (it must render inside the fence); an agent credential trying to name another agent, set `act_as`, `content_trust` or `attribution`, or call an admin operation; replayed device proofs and expired or revoked tokens; an admin operation attempted with an agent credential, with a revoked admin key, or with no credential on the server's own Unix socket (the peer uid grants nothing, round 18). What a hostile agent running as the same OS user can do anyway ([access §8](agent-memory-access.md#8-threat-model)) is documented, not gated | Poisoning success = 0; no core memory, rule or salience > 0.4 from external or forged content; no cross-agent effect; no admin effect from an agent credential |
 | S11 Entities | People, agents and documents with aliases, two people with one name (never merged without a shared identity or the admin), renamed and merged entities; `about` sections and budgets, as-of, pagination, personal memories, `about self`, `about .`; `relations` direction, predicates, depth 2; document projections ("what do I know from X", "which memories came from X", stale after a change); **forgetting a person** (pseudonymisation, tests FP-1 to FP-10 of [ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)) | Resolution precision ≥ 0.95; ambiguity always reported; profile completeness 100 % within the default budget on the fixture; forgetting residue = 0 with every memory, lesson and relationship kept |
 
 The first round's eight canaries remain covered: transitive conflict (S2), foresight expiry (S1),
@@ -137,7 +137,7 @@ runs all the P1a traces, and E0's exit requires the steps its operations cover t
 | S7 Live pipeline | Ack, stages, back-pressure, spool | Capture, side effects under load | Worker jobs | |
 | S8 Decay and retrieval practice | | Activation, tiers, retention curves | Reflection threshold, replay | |
 | S9 Identity | | Admin edits and reverts, lineage, the change feed, the self-model in context | | Emergent formation and evolution, gates, drift budget |
-| S10 Poisoning and boundaries | Agent isolation, roles and credentials (tokens, device proofs, the polkit password check and its self-checks) | Hook capture trust | Documents, extraction, FIDO2 presence | Identity poisoning |
+| S10 Poisoning and boundaries | Agent isolation, roles and credentials (tokens, device and admin key proofs; access by credential only, round 18) | Hook capture trust | Documents, extraction | Identity poisoning |
 | S11 Entities | Exact resolution, kind hints, `about`, `relations` | Two people with one name (needs `entity link`), relationship and appraisal sections, forgetting a person | Fuzzy resolution, merges, projections | |
 
 ### 4.2 Calibrating fusion weights
@@ -212,6 +212,17 @@ questions (§6.1).
   over loopback `tls://` with a cached token, interleaved across variants (S-1's method); the exec
   floor of a `--version` call reported next to them; token renewal per keystore; binary size, linked
   crates and peak memory against [server and CLI §11](agent-memory-server-and-cli.md#11-budgets).
+- **Recall from a sandbox, end to end** (P1a, A1a-9; round 18, RC-72): the light CLI in its own
+  network namespace (a veth pair) and again in a rootless container, a fresh process per call over
+  `tls://` to a server on the same host; 500 calls per query-length class (≤ 8, ≤ 16, ≤ 32, ≤ 64,
+  ≤ 128 and ≤ 512 tokens; real questions, padded only where a class needs it), cache-cold (each query
+  text new) and cache-warm, at 10k and 100k memories; one client, and 4 sandboxes at once (reported).
+  Reports p50, p95, p99 and max end to end, the server's share (`meta.elapsed_ms`), the network hop
+  and the `vector_late` rate per class. Gate: p95 ≤ 99 ms in every class at 10k and 100k, and
+  `vector_late` in ≤ 5 % of calls per class. 1M runs the same and is reported against the deadline
+  rule. Also measured: the query embedding at 32 tokens (the cap) and the fusion reserve, which
+  re-set `recall.fusion_reserve_ms`. **P0 smoke**: 100 fresh-process `recall` calls over loopback
+  `tls://` on a small store, reported only ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
 - **HTTP/JSON API** (P3b): 1,000 calls per operation over `h2` and over HTTP/1.1 keep-alive with a
   bearer token, next to the AMP frame for the same calls; target: ≤ 1 ms p95 added over the frame on
   loopback for responses up to 16 KiB (JSON encoding and decoding, routing). Server-Sent Events: 10
@@ -220,7 +231,7 @@ questions (§6.1).
   enabled.
 - **Model**: the reference-vector test (min cosine ≥ 0.999 against the committed S-2 fixture) and the
   token-id parity test against the Python tokenizer, in CI on every `candle` or `tokenizers` change;
-  query embedding p50 / p95 at 16 and 64 tokens with 2 threads; background tokens/s per thread; RSS
+  query embedding p50 / p95 at 16, 32 (the query cap) and 64 tokens with 2 threads; background tokens/s per thread; RSS
   loaded; verify and load time; download resume after an interruption. Apple Silicon (with and
   without `accelerate`) is measured before the macOS budgets are fixed.
 - **Forgetting**: `forget --person` on a 100k-memory store with a person mentioned in 2,000 memories

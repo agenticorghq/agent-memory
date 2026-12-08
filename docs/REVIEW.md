@@ -3,56 +3,62 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
+2. [Round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox):
+   the owner's principle "the memory cares only what a credential may do to it" (no polkit check, no
+   Secret Service, the owner admin key, the peer uid as hygiene; D5 and D7 resolved) and recall
+   within 99 ms end to end from a sandbox (deadline-driven recall, the 32-token query cap, A1a-9)
+   (RC-71, RC-72, AM-ADR-77, 78; the exact IDL change).
+3. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
    and P1b ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md)), the spec gaps they found (storage schema version 2 and port
    additions, scope moved between P1a and P1b, recall's episode generator) and eight owner decisions.
-3. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
+4. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
    the engine (turn / session `recall_all@10` 0.821 / 0.881), the first fusion calibration and the
    new defaults, QA ready and waiting for the owner; P0 next.
-4. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
+5. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
    10k and 100k re-budgeted to 10 ms (AM-ADR-75), how the fusion weights are calibrated
    (AM-ADR-76), `mentions.current` kept, and E1b's read-path readings written into the specs.
-5. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
+6. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
    runtime POPCNT scan (AM-ADR-74) and E1a's storage readings (link-hint triples, foreign-key
    indexes, triggers, port additions, `ops_log` BLOB, store ids, background commits).
-6. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+7. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
    build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
    hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
-7. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+8. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-8. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+9. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-9. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+10. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-10. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+11. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-11. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+12. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
-   RC-59, AM-ADR-58 to 60).
-12. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+   RC-59, AM-ADR-58 to 60; the polkit check, the Secret Service and mandatory presence withdrawn in
+   round 18).
+13. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-13. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+14. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-14. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+15. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-15. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+16. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-16. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+17. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-17. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+18. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-18. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+19. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -63,16 +69,17 @@ This file is the single decision ledger. Read it top down:
 | --- | --- | --- |
 | Unit of memory | One store per named agent (`agent_id`, opaque). Instances and sub-agents share it and act as one individual; sessions separate only working memory and provenance. Repositories, projects, teams, people and other agents are entities in the agent's graph, not scopes | AM-ADR-25, [architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent) |
 | Agent identity | A committed file `.agents/agent-memory/<handle>/agent-memory.json` per agent in a repository (several per repository), with no secrets; the same file anywhere means the same agent and memory. Resolution: explicit choice → "you are X" → the only file → `ambiguous_agent` (the agent asks the user). `init`, `whoami`, `login`, `logout` | AM-ADR-40, [access §3-§5](agent-memory-access.md#3-agent-identity-files) |
-| Access | Exactly two roles: `agent` (its own memory only) and `admin` (everything). No managers, teams, viewers or grants; "principal" means the admin. Hosts are admin clients | AM-ADR-37, [access §2](agent-memory-access.md#2-roles) |
-| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent) in the OS keystore, challenge-response bound to the TLS session, short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on a local single-user server). Admin behind a presence check: on Linux by default the **polkit password check** in a local graphical session, which stops an agent that does not know the user's password but not one that knows or learns it (S-5); a **FIDO2 security key** (a touch) as the recommended strong option from P2, which the owner can make mandatory; otherwise refused unless the person opts in (`admin_presence = "none"`, audited). Linux keys in a `0600` file (P0), the Secret Service after a soak test (P1b), a TPM through the `agent-memory-keys` helper (P2); tokens cached in the kernel `@u` keyring, with a runtime-file fallback. **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback) and there is no presence check; Secure Enclave and Touch ID wait for a later signed-builds milestone. A same-OS-user agent can use whatever the CLI can use; real isolation comes from a host sandbox with a broker or injected per-agent tokens. Key proofs sign length-prefixed canonical bytes behind a label per proof kind, with a fixed 64-byte signature | AM-ADR-40, AM-ADR-51, AM-ADR-58 to 60, [access §6-§8](agent-memory-access.md#6-credentials) |
+| Access | Exactly two roles: `agent` (its own memory only) and `admin` (everything), **decided by the credential alone**: the memory cares only what a credential may do to it, not who the OS user is (owner, round 18). No managers, teams, viewers or grants; "principal" means the admin. Hosts are admin clients; isolating agents from one another on a machine is the host sandbox's job | AM-ADR-37, AM-ADR-77, [access §2](agent-memory-access.md#2-roles), [§8](agent-memory-access.md#8-threat-model) |
+| Credentials | Usable, non-exportable where hardware allows, scoped, short-lived, revocable, audited: device keys per (machine, agent), challenge-response bound to the TLS session, short-lived tokens on every connection (the Unix socket included; its peer uid is a hygiene check, never an access right), device-code enrollment approved by an admin credential (on the owner's machine the CLI approves its own request with the owner admin key). **Admin is whoever holds an admin credential** (round 18): the owner admin key, a `0600` key file created by `agent-memoryd init`, or a host's service admin key; a 5-minute admin token from the key's proof, never cached; every admin action in `auth_log` with the credential id and kind; no polkit or other presence check; FIDO2 admin keys an optional later hardening. Linux device keys in the `0600` file (the keystore; no Secret Service), a TPM through the `agent-memory-keys` helper (P2); tokens cached in the kernel `@u` keyring (a cache), with a runtime-file fallback. **No signed or notarized binary, entitlements or Apple Developer ID in the current scope** (OQ-5): on macOS, keys live in the login Keychain (file fallback); Secure Enclave and Touch ID wait for a later signed-builds milestone. Whoever can read a key file can use it; real isolation comes from a host sandbox with a broker or injected per-agent tokens. Key proofs sign length-prefixed canonical bytes behind a label per proof kind, with a fixed 64-byte signature | AM-ADR-40, AM-ADR-51, AM-ADR-59, AM-ADR-60, AM-ADR-77, [access §6-§8](agent-memory-access.md#6-credentials) |
 | Sharing between agents | None. Documents are the shared medium; each agent keeps its own projection (at `agent` trust; `system` only for verbatim quotes of hash-verified text; never enough for core memories alone). What others said is the agent's own episodic memory. Rules are per agent; the admin applies one rule to many agents by stable key | AM-ADR-26 |
 | Binaries | `agent-memory`: light CLI for agents and people (no database, no model, no async runtime; AMP frame over the Unix socket and TLS with `rustls` + `ring`; ≤ 3 MB, measured 1.18 MB). `agent-memoryd`: server (storage, model, pipeline, admin) | AM-ADR-13, AM-ADR-44, [server and CLI](agent-memory-server-and-cli.md) |
 | Contract | Protobuf service `agentmemory.v1.AgentMemory` is the single source of truth; AMP-JSON (generated) for agents; JSON Schemas, CLI grammar, help, MCP tools, HTTP routes, an OpenAPI 3.1 document and TypeScript types generated; every operation carries its role, and admin operations bound to one agent store carry `store_scoped` (round 13) | AM-ADR-14, AM-ADR-49, [interfaces §1-§4](agent-memory-interfaces.md#1-decision) |
 | Transports | **Network first**: the light CLI speaks the AMP frame over the Unix socket (trusted local) and over TCP + TLS 1.3 (`rustls` + `ring`, blocking, server key pinned in the committed `agent-memory.json`, a token on every connection) for sandboxed or remote agents; no TLS resumption or 0-RTT now (a later option for read-only calls at RTT ≥ 5 ms). **An HTTP/JSON API** on the same TLS port, chosen by ALPN (P3b), for the browser UI, scripts and `curl`, clients in languages other than Rust and hosts that prefer HTTP: `POST /v1/<operation>` with AMP-JSON, business errors as 200 with `ok: false`, HTTP statuses for transport and auth failures, Server-Sent Events for streams, bearer tokens, a same-origin cookie session for the browser UI; **no gRPC** (owner decision, round 6). Rust hosts, Agentic Org's adapter included, stay on the AMP frame; a host may choose either door. Frame rules: exactly one `Result` per call (`cancelled`, `deadline_exceeded`), strictly increasing call ids, `GoAway.last_call_id`, idle close after 5 minutes ([protocol](agent-memory-protocol.md)); MCP bridge | AM-ADR-44, AM-ADR-49, AM-ADR-51, AM-ADR-39, AM-ADR-15 |
 | Async runtime | None in the core or the light CLI; `tokio` only in the optional HTTP edge crate `agent-memory-http` | AM-ADR-16 as amended by AM-ADR-49 |
 | Server lifecycle | `agent-memoryd serve` in the foreground, or supervision by a host or an operator; no socket activation and no shipped launchd or systemd units; the CLI never starts a server; offline only on a missing or refused connection (once connected, the CLI waits ≤ 2 s); offline writes spooled and replayed by the client with its own credential | AM-ADR-42, AM-ADR-17 |
-| Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0, 97M parameters, 384 dimensions, multilingual and code) on `candle` f32 with **our own ModernBERT port** (min cosine 1.000000), safe `pread` loader (RSS 172 MB), 2 query threads and 1 background thread; downloaded on demand (220.2 MB at revision `835ad140…`, pinned by hash, our own `LICENSE`/`NOTICE`), configurable mirror, `model install --from <file>` offline; lexical + graph (degraded) until ready. Query embedding p95 ≤ 45 ms (≤ 16 tokens) and ≤ 80 ms (≤ 64 tokens); ≥ 1,000 tokens/s per background thread (owner re-budget). `ort` is the owner-selectable alternative (spike S-2) | AM-ADR-45, AM-ADR-35, [server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model) |
+| Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0, 97M parameters, 384 dimensions, multilingual and code) on `candle` f32 with **our own ModernBERT port** (min cosine 1.000000), safe `pread` loader (RSS 172 MB), 2 query threads and 1 background thread; downloaded on demand (220.2 MB at revision `835ad140…`, pinned by hash, our own `LICENSE`/`NOTICE`), configurable mirror, `model install --from <file>` offline; lexical + graph (degraded) until ready. Query embedding p95 ≤ 45 ms (≤ 16 tokens) and ≤ 80 ms (≤ 64 tokens); queries embedded from their first 32 tokens (round 18); ≥ 1,000 tokens/s per background thread (owner re-budget). `ort` is the owner-selectable alternative (spike S-2), which would let the query cap rise to 64 | AM-ADR-45, AM-ADR-35, AM-ADR-78, [server and CLI §9](agent-memory-server-and-cli.md#9-embedding-model) |
 | Write path | Ack at intake: durable and lexically searchable, ≤ 5 ms server side on Linux (≤ 15 ms on macOS), ≤ 10 / 20 ms end to end, ≤ 10 ms with 100 agents writing at once; the durable commit runs **off the CPU writer threads, many in flight** (by default `FULL` commits on a commit pool of up to 64; a `NORMAL` + WAL-sync stage only if the reference bench shows a clear gain) before acknowledgements are released (S-7; power loss verified with LazyFS, 0 of 36,944 acknowledged operations lost); background transactions ≤ 5 ms while foreground work waits; then `received → encoded (≤ 1 s) → appraised (≤ 1 s) → linked (≤ 5 s) → consolidated (≤ 10 s)` p95 at nominal load; back-pressure, rate limits per agent and session, idempotency keys. Read side effects are fire-and-forget, droppable lane writes | AM-ADR-19, AM-ADR-33, AM-ADR-61, AM-ADR-64, [ingestion §3](agent-memory-ingestion.md#3-live-write-path) |
+| Recall latency | **`recall` p95 ≤ 99 ms end to end** from the light CLI in a sandbox over `tls://` to a server on the same host, at 10k and 100k, any query ≤ 512 tokens (owner, round 18): recall plans to a deadline (80 ms, or the call's `deadline_ms`), fuses at the cut-off what is done and leaves out a late vector branch (`vector_late`, ≤ 5 % of calls); rules, lexical and graph are never cut; at 1M ≤ 100 ms server side (the deadline rule). Remote links add 3 round trips per fresh CLI process; sandboxes use a same-host server. Gate A1a-9 | AM-ADR-78, [recall §3.5](agent-memory-recall.md#35-deadline-driven-recall) |
 | Memory layers | Intake, working memory, short-term store (hot tier), consolidation ("sleep"), long-term episodic, semantic and procedural, rules, core identity, archive | [model §2](agent-memory-model.md#2-layers) |
 | Salience | Appraisal channels (feedback, outcome, stakes, surprise, tag, goal, repetition, social, novelty, self-report) combined by noisy-OR; objective outcomes and people's feedback outweigh harness-hook observations, which outweigh self-report (calibrated per agent); caps against inflation; valence-symmetric; derived labels joy, sadness, fear, anger, disgust, surprise | AM-ADR-20, [model §4](agent-memory-model.md#4-appraisal-and-salience) |
 | Forgetting | ACT-R base-level activation with salience-modulated decay `d = 0.5 · (1 − 0.6 · S)`; only real use strengthens; hot, warm, cold tiers; content immutable. **Memories are kept until the agent is told to forget**; forgetting is per agent (the admin can fan out); forgetting a person pseudonymises them and keeps everything learned | AM-ADR-21, AM-ADR-38, [model §6](agent-memory-model.md#6-forgetting-as-accessibility) |
@@ -91,7 +98,7 @@ This file is the single decision ledger. Read it top down:
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is in progress**; P1a and P1b are planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is done** (merged into `eval-first-build`, `a12743b`); P1a and P1b are planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17; re-split in round 18) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 | Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided
@@ -140,11 +147,12 @@ by the round-4 decisions.
 | RC-47 to RC-50 | Accepted (round 5, below); RC-47's gRPC clause replaced by RC-51; RC-50 amended by RC-65 and RC-66 |
 | RC-51 and RC-52 | Accepted (round 6, below) |
 | RC-53 to RC-56 | Accepted (round 7, below) |
-| RC-57 to RC-59 | Accepted (round 8, below) |
+| RC-57 to RC-59 | Accepted (round 8, below); **RC-57 superseded by RC-71**, RC-58 and RC-59's Secret Service part superseded by RC-71 (round 18) |
 | RC-60 to RC-64 | Accepted (round 9, below) |
 | RC-65 and RC-66 | Accepted (round 10, below); RC-66 amended by RC-68 (floor, absent terms) and RC-69 (70 ms at 1M) |
 | RC-67 to RC-69 | Accepted (round 11, below) |
 | RC-70 | Accepted (round 12, below): owner decision |
+| RC-71 and RC-72 | Accepted (round 18, below): owner decisions; RC-71 supersedes RC-57, RC-58 (FIDO2 optional, later) and RC-59's Secret Service part; RC-72 amends RC-5 for `recall` (end to end) |
 
 ### Decision index (AM-ADR)
 
@@ -164,32 +172,196 @@ by the round-4 decisions.
 | 12 | Structured queries over intent routing | Accepted |
 | 13-30 | Round 2 | Accepted ([below](#new-decisions-am-adr-13-to-30)); 15, 17, 18, 20, 22 and 25-30 amended in round 3 (notes inline); in round 4: 15 amended by 39, 17 by 42, 18 by 35, 22 by 36, 25 by 40, 26 by 37, 27 by 41, 29 by 38, 30 by 42; in round 6: the gRPC parts of 15, 16 and 24 superseded by 49 (16 now reads "`tokio` only in the optional HTTP edge crate"), 14 amended by 49; in round 7: 29 amended by 54 (entity kind hints) |
 | 31-34 | Round 3 | Accepted ([below](#new-decisions-am-adr-31-to-34)); **31 superseded by 40**, **32 superseded by 39** |
-| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49; 40 amended by 58, 59 and 60 (round 8: the polkit claim corrected) |
+| 35-43 | Round 4 | Accepted ([below](#new-decisions-am-adr-35-to-43)); 39 decided by 44 (transport) and 41 by 46 (SQLite now, Turso later); 18 and 35 amended by 45; 43 defers signed builds; the gRPC part of 39 superseded by 49; 40 amended by 58, 59 and 60 (round 8: the polkit claim corrected), then by 77 (round 18: admin by credential only, no presence check, no automatic enrollment by the OS user) |
 | 44-48 | Round 5 | Accepted ([below](#new-decisions-am-adr-44-to-48)): light CLI transport, embedding runtime and budgets, SQLite now and Turso later, frequent-term lexical shape, core-resident binary codes; the gRPC clause of 44 superseded by 49; in round 10: 47 amended by 67, 48 by 66 |
 | 49-51 | Round 6 | Accepted ([below](#new-decisions-am-adr-49-to-51)): HTTP/JSON API instead of gRPC, browser sessions for the UI, frame rules and canonical proofs |
 | 52-57 | Round 7 | Accepted ([below](#new-decisions-am-adr-52-to-57)): typed read results, settle as an engine control, entity kind hints from P1a (amends 29), the conflict-walk path rule, deterministic rule delivery, link-stage supersession time (amends 06) |
-| 58-60 | Round 8 | Accepted ([below](#new-decisions-am-adr-58-to-60)): the polkit password check, FIDO2 strong presence and the `agent-memory-keys` helper, Linux keystores and the token cache (all amend 40) |
+| 58-60 | Round 8 | ([below](#new-decisions-am-adr-58-to-60)): the polkit password check, FIDO2 strong presence and the `agent-memory-keys` helper, Linux keystores and the token cache (all amend 40). Round 18: **58 superseded by 77**; 59 amended by 77 (FIDO2 an optional later hardening, never mandatory presence; the helper holds TPM); 60 amended by 77 (no Secret Service; the `0600` file is the Linux keystore) |
 | 61-65 | Round 9 | Accepted ([below](#new-decisions-am-adr-61-to-65)): durable commits off the CPU threads (amends 19 and 27), cheap migration steps (amends 27), `schema_per_agent` conditions (amends 28), the power-loss test policy, store manager corrections and a cold-open budget (amends 27) |
 | 66-69 | Round 10 | Accepted ([below](#new-decisions-am-adr-66-to-69)): centred binary codes and 32 candidates per result (amends 48), frequent terms scored in the core and H16 re-budgeted at 1M (amends 47), the pruning lexical engine as a later option, libSQL not adopted (confirms 46); in round 11: 66 amended by 70, 67 by 71 and 72, 68 given its measured trigger |
 | 70-72 | Round 11 | Accepted ([below](#new-decisions-am-adr-70-to-72)): binary codes in their own table with a cold-open budget (amends 48 and 66), a floor for frequent terms and absent terms dropped (amends 67), lexical search at 1M budgeted at 70 ms (amends 67) |
 | 73 | Round 12 | Accepted ([below](#new-decision-am-adr-73)): eval-first phase order (owner decision; amends the phase plan of R3-06) |
 | 74 | Round 14 | Accepted ([below](#round-14-2026-12-02-what-e1a-found)): documented `unsafe` for the runtime POPCNT scan (owner decision; amends the plan §3 rule and AM-ADR-48's "no `unsafe`") |
 | 75-76 | Round 15 | Accepted ([below](#round-15-2026-12-03-e1-done-and-what-e1b-found)): frequent-only H16 ≤ 10 ms at 10k and 100k; the fusion-weight calibration procedure (evaluation §4.2), applied in round 16 (new fusion defaults) |
+| 77-78 | Round 18 | Accepted ([below](#new-decisions-am-adr-77-and-78)): the memory cares only what a credential may do to it (owner decision; supersedes 58, amends 40, 59 and 60); deadline-driven recall and the 32-token query cap (amends 45's query budgets and the round-11 recall rows at 1M) |
 
 ### Spikes and questions that still need the owner
 
 | Item | When | What the owner decides |
 | --- | --- | --- |
 | S-1 light CLI transport, S-2 embedding runtime, S-3 embedded engine | **Closed** in round 5 ([S-1](../spikes/cli-transport/RESULTS.md), [S-2](../spikes/embed-candle/RESULTS.md), [S-3](../spikes/turso/RESULTS.md)) | Nothing further; the S-2 re-budget is applied, `ort` remains the owner's option, Turso the owner's deferred preference |
-| S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | **Linux half closed** in round 8 ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | Whether to make FIDO2 mandatory for admin (`auth.admin_presence = "fido2"`, from P2); when to resume the macOS half |
+| S-5 credentials and keystores with unsigned binaries (folds in the round-3 OS-authentication spike) | **Linux half closed** in round 8 ([results](../spikes/credentials-linux/RESULTS.md)); **macOS half paused by the owner** | When to resume the macOS half (the FIDO2-mandatory question is gone: round 18 has no presence check) |
 | Turso backend (deferred) | When Turso meets the entry criteria of [storage §7.0](agent-memory-storage.md#70-turso-the-owners-choice-deferred-behind-the-port-spike-s-3) | Whether to schedule it |
 | S-7 fleet, power loss, write concurrency; S-PG Postgres `schema_per_agent` threshold | **Closed** in round 9 ([results](../spikes/fleet-durability/RESULTS.md)) | Nothing further; fsync-bound budgets are re-measured on the reference runner |
 | S-6 search at scale on real data; S-8 libSQL | **Closed** in round 10 ([S-6](../spikes/search-scale/RESULTS.md), [S-8](../spikes/libsql/RESULTS.md)); the 1M vector recall, first estimated, was **measured** by the follow-up run in round 11 (0.977; 0.969 for questions) | Optional: whether to fund the pruning lexical engine before its entry criteria are met ([plan §4](agent-memory-implementation-plan.md#4-phases)) |
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine done in E2 (round 16, [evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)); QA ready (dry run passes, about $2.84) and gated on the owner's approval: E2-2 | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
-| P1 implementation decisions (round 17) | Before P1a starts (D1 to D5) and before P1b starts (D6 to D8) | Linux-first P1a; the reference runner; extraction off while dogfooding; dogfood from the P0 exit; the polkit action's root step; appraisal backfill; Secret Service per keyring; no paid QA confirmation for now ([round 17](#round-17-2026-12-08-p1-implementation-plans)) |
+| P1 implementation decisions (round 17) | All answered: D1, D3, D4, D6, D8 accepted; D2 deferred until after P1; **D5 and D7 resolved in round 18** (no polkit check; no Secret Service) | Nothing open ([round 17](#round-17-2026-12-08-p1-implementation-plans), [round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox)) |
+| Round 18 follow-ups | Open | The compatibility-gate snapshot (re-cut the pre-release v1.0 snapshot, recommended); recall at 1M within 99 ms end to end (needs lexical + graph ≤ 65 ms p95 at 1M); the query cap (32 on `candle`, 64 with `ort`) ([round 18](#open-items-for-the-owner)) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 18 (2026-12-08): access by credential only, and recall within 99 ms from a sandbox
+
+Two owner messages, one round. P0 has merged into `eval-first-build` (`a12743b`); the IDL change
+below was regenerated into `proto/` and the generated code, and the three P0 crates were brought in
+line (no commit by the architect; the coordinator commits after review).
+
+### Owner decision: the memory cares only what a credential may do to it
+
+> "the memory does not care about the agent access, just the agent access in relation to it"
+
+agent-memoryd has no concept of OS users, sessions or passwords. It enforces one thing: what the
+credential on a connection may do to memory (an agent credential: its own agent's memory; an admin
+credential: everything), and records it. Keeping agents apart on a machine is the host sandbox's
+job, or the owner's (a server and its key under another OS user). Decisions:
+
+| # | Decision | Replaces |
+| --- | --- | --- |
+| D5 | **Resolved: no polkit check.** Admin is whoever holds an admin credential: the **owner admin key**, a P-256 key file (`0600`, the S-5 format) created by `agent-memoryd init` at `$XDG_CONFIG_HOME/agent-memory/keys/<server id>/<adm id>.key`, or a host's **service admin key** in its private directory. An admin token comes from the key's proof (5 minutes, this connection, never cached). Every admin action is in `auth_log` with the credential id and kind. FIDO2 admin keys stay a later, optional hardening (P2 or later), one line in access §6.5 | The polkit password check and its hardening (subject, graphical-session rule, action defaults, `PR_SET_DUMPABLE`, self-checks, `packaging/polkit`), `auth.admin_presence` with its `none` opt-in, the `polkit` and `unprotected` admin kinds, the four `admin_*` warnings of `status` |
+| D7 | **Resolved: no Secret Service keystore.** On Linux the `0600` key file is the device keystore. The kernel `@u` keyring stays as the token **cache** (not a keystore). TPM unchanged (P2, in the helper) | The Secret Service in P1b after a soak test; P1b's B8 and A1b-6 |
+| Peer uid | **Hygiene only.** The Unix socket still refuses a peer of another OS user, but the peer uid is never an access right: a token or key proof is required on every connection, the Unix socket included | Automatic enrollment by the peer uid with `single_user`: the CLI now approves its own request with the owner admin key (`enroll start`, `enrollment approve`, `enroll poll` on one connection, audited `enroll_auto`); without a readable admin key the request waits for an admin |
+| Threat model | Access §8 opens with the principle: what the server enforces, what it does not, and who isolates agents (the host sandbox: it hides the key files, the data root and the Unix socket) | The polkit and presence rows |
+
+### Owner requirement: recall within double-digit milliseconds from a sandbox
+
+`recall` p95 ≤ 99 ms end to end, from the light CLI in a sandbox over `tls://` to a server on the same
+host, at 10k and 100k memories, for any query up to 512 tokens; 1M under the deadline rule. Before
+this round the budgets were server-side only (55 / 65 ms at 10k / 100k for ≤ 16 tokens, 90 / 100 ms
+at 64 tokens, 110-130 ms at 1M) and a 64-token query alone could miss 99 ms. The figures it starts
+from: TLS loopback per fresh process 2.17 / 2.83 ms p50 / p95 (S-1); the engine's search with the
+query embedding cached 13 / 20 ms (E2, SQLite); the query embedding (S-2, `candle`, 2 threads)
+26.2 / 34.0 ms at ≤ 16 tokens and 56.9 / 67.3 ms at 64.
+
+| Part | Design | Where |
+| --- | --- | --- |
+| Deadline | Recall plans to `D` = `RequestMeta.deadline_ms` or `recall.deadline_ms` (**80 ms**); at the cut-off `D − 15 ms` (the fusion reserve, re-set from A1a-9) it fuses what is done | [recall §3.5](agent-memory-recall.md#35-deadline-driven-recall) |
+| Late vector branch | Left out with `meta.degraded: ["vector_late"]` (a new word in the closed list); rules, lexical and graph are never cut; the late embedding still fills the query-embedding cache | recall §3.5, [interfaces §3.2](agent-memory-interfaces.md#32-response) |
+| Query cap | The query is embedded from its **first 32 tokens** (`recall.query_embed_max_tokens`); lexical and spotting use the whole query. 32, not 64: about 45 ms p95 interpolated from S-2, so the vector branch (about 50 ms) fits the 65 ms cut-off; 64 tokens (67 ms) would not. `ort` (about 2× faster) lets the owner raise it to 64 | recall §3.5, [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2) |
+| Budget | CLI ≤ 6 ms + sandbox hop ≤ 3 ms + server 80 ms + 10 ms margin = 99 ms; `vector_late` in ≤ 5 % of calls; at 1M the server waits for lexical + graph (≤ 80 ms) and is ≤ 100 ms (from 110 / 130), about 110 ms end to end, not gated | [architecture §8](agent-memory-architecture.md#8-performance-budgets), [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) |
+| Remote links | + 3 round trips per fresh CLI process (TCP, TLS 1.3, the call); sandboxes use a server on the same host. Later options: a persistent connection per sandbox, 0-RTT reads | recall §3.5 |
+| Measurement | **A1a-9** (P1a, A13): the CLI in a network namespace and in a rootless container, fresh process, `tls://`, 500 calls per query-length class (≤ 8 to ≤ 512 tokens) at 10k and 100k: p95 ≤ 99 ms per class, `vector_late` ≤ 5 %. **P0 smoke**: 100 loopback calls, reported | [evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks), [plan §4](agent-memory-implementation-plan.md#4-phases), [p0](plans/p0.md) |
+
+### New requirement changes RC-71 and RC-72
+
+| RC | Change | Supersedes | Source |
+| --- | --- | --- | --- |
+| RC-71 | **Access by credential only**: the server enforces only what a credential may do to memory; admin is whoever holds an admin credential (owner or service admin key), every admin action audited; no OS-level presence check; the peer uid is hygiene, never an access right; Linux device keys in the `0600` file, the `@u` keyring as a cache, TPM in P2; isolation between agents is the host sandbox's job | RC-57; RC-58 (FIDO2 becomes optional, later); RC-59's Secret Service part | Owner, round 18 |
+| RC-72 | **Recall back to a sandboxed agent within 99 ms**: p95 end to end from the light CLI over `tls://` on the same host, at 10k and 100k, any query ≤ 512 tokens; recall plans to a deadline and says when the vector branch was late | Amends RC-5 (budgets now end to end for `recall`) and the round-5 and round-11 recall rows | Owner, round 18 |
+
+### New decisions AM-ADR-77 and 78
+
+**AM-ADR-77 The memory cares only what a credential may do to it** (supersedes AM-ADR-58; amends
+AM-ADR-40, 59 and 60). *Context*: the polkit check stopped only an agent that did not know the
+person's password, needed a root step, a graphical session and self-checks, and still left the
+same-user agent able to read the store files; the Secret Service needed a D-Bus client and a soak
+test to protect no more than the `0600` file against a same-user agent. *Decision*: the server knows
+credentials, not OS users: an agent credential reaches its own agent's memory, an admin credential
+(the owner admin key file from `init`, or a service admin key) everything; every admin action is
+audited with the credential id and kind; no presence check; the peer uid is a hygiene check that
+approves nothing, and automatic enrollment is the CLI approving its own request with the owner key;
+on Linux the `0600` key file is the device keystore, the `@u` keyring a token cache, TPM in P2; FIDO2
+admin keys are an optional later hardening. *Alternatives*: keep polkit as an optional extra (code,
+packaging and a threat-model row for a knowledge check the owner does not want); a password set in
+`agent-memoryd init` (a secret the person types into a terminal an agent can watch, with nothing
+gained over a `0600` file); keep peer-uid auto-approval (an access right from the OS user, against
+the principle). *Consequences*: whoever can read an admin key file is an admin, and the threat model
+says so; isolation between agents on one machine is the host sandbox's job (hide the key files, the
+data root and the Unix socket) or a separate OS user for the server; P1a loses A7 (3 days) and
+gains the admin keys in A1 and the self-approval in A6; P1b loses B8; the IDL reserves the presence
+fields (below).
+
+**AM-ADR-78 Deadline-driven recall and the query cap** (amends AM-ADR-45's query budgets and the
+round-11 recall rows at 1M). *Decision*: recall plans to a deadline (80 ms by default, or the call's
+`deadline_ms`), fuses at the cut-off what is done, and leaves out a late vector branch with
+`vector_late`; rules, lexical and graph are never cut; the query is embedded from its first 32 tokens;
+the gate is end to end from a sandbox (A1a-9). *Alternatives*: wait for every generator (a 64-token
+query misses 99 ms on `candle`); `ort` by default (fails the 350 MB RSS budget and brings a C++
+library; kept as the owner's option, which also lets the cap rise to 64); a smaller cap such as 16
+tokens (more queries lose meaning on the vector side for a few milliseconds); cutting lexical too (an
+answer with no lexical list is worse than a slower one). *Consequences*: recall's latency no longer
+depends on the query's length; at 1M recall is bounded by lexical + graph (≤ 100 ms server side);
+the retrieval suites run with the cap and report any loss.
+
+### IDL change (interfaces §14), exactly
+
+Enum numbers are stable; removed values and fields are `reserved`. Protox compiles it and the codegen
+`check` passes. Binary frames stay compatible (no number is reused), but **the I-4 compatibility gate
+fails** (`crates/agent-memory-codegen/tests/compat.rs`), as §2.4 says it must for a removed field or
+enum value within a major: it lists exactly the six removals below. The committed snapshot
+`proto/snapshots/agentmemory-v1.0.descriptor.bin` was cut in P0 and equals the pre-round-18
+generated descriptor; no release has shipped. **Decision needed** (coordinator or owner): re-cut the
+pre-release v1.0 snapshot from the new descriptor (the owner asked for removal with reserved numbers,
+and the new snapshot's reservations then guard the numbers), or keep the six as deprecated fields and
+values until a v2 major. The architect did not change the snapshot.
+
+| Message or enum | Change |
+| --- | --- |
+| `Hello` (frame) | `oneof auth`: `bool admin_presence = 4` removed; `reserved 4;` at message level (was the polkit check) |
+| `HelloOutput` | `bool single_user = 8` → `reserved 8;` (the peer uid approves nothing) |
+| `EnrollStartOutput` | `bool approved = 6` → `reserved 6;` (no automatic approval by the peer uid) |
+| `KeyProtection` | `KEY_PROTECTION_SECRET_SERVICE = 4` → `reserved 4;` |
+| `AdminKeyKind` | `ADMIN_KEY_KIND_POLKIT = 2` and `ADMIN_KEY_KIND_UNPROTECTED = 4` → `reserved 2; reserved 4;`; **new `ADMIN_KEY_KIND_OWNER = 5`**; `FIDO2 = 1` and `SERVICE = 3` kept |
+| `ResponseMeta` | Comments only: `warnings` loses `admin_presence_bypassed`, `admin_presence_weak`, `admin_presence_unavailable`, `admin_unprotected`; `degraded` gains `vector_late` |
+| `KeyProof` | Comments only: FIDO2 "a later option"; `key = 3` is "a device key or an admin key (owner or service)" |
+| `RequestMeta.deadline_ms` | Unchanged; interfaces §3.1 adds that `recall` plans to it |
+
+### Code brought in line (P0 crates, at the coordinator's request)
+
+Codegen regenerated (`proto/agentmemory/v1/{access,common,frame,host}.proto`, the generated types,
+descriptor and CLI tables); `agent-memory-codegen check --root <this checkout>` passes (the
+`target/` directory is shared with another worktree, so a codegen binary built there checks that
+tree unless `--root` is given). In
+`agent-memory-server`: the `AdminPresence` arm removed from `conn.rs`; `single_user` no longer sent
+in `HelloOutput` and `approved` no longer set in `EnrollStartOutput` (`ops.rs`); the owner key from
+`init` and an admin key enrolled with target `admin_key` stored as kind `Owner` (were `Service` and
+`Fido2`); tests updated (`protocol.rs`, `flows.rs`, `access.rs`). In `agent-memory-cli`: the Secret
+Service arm removed (`account.rs`). `agent-memory-platform` needed nothing. The tests of the server,
+CLI, platform, proto, the apps and the testkit pass; codegen's pass except the compatibility gate
+(above).
+**Behaviour gap left for P1a**: the server still approves an enrollment automatically over the Unix
+socket for its own OS user with `single_user` (the client sees it at its first poll); A6 replaces it
+with the owner-key self-approval (the `ops.rs` comment says so).
+
+### Packages after the round
+
+| Plan | Packages | Size |
+| --- | --- | --- |
+| [P1a](plans/p1a.md) | A1 credentials in `registry.db` **with service admin keys, `admin key add`, the audit and registry v2** (3 days, from 2); A2 (3); A3 (3); A4 (3); A5 (3); A6 enrollment **with the owner-key self-approval**, `login`, keyring cache (2.5, from 2); ~~A7~~ withdrawn; A8 (1.5); A9 (3); A10 (3); A11 (4); A12 (1.5); A13 with **the sandbox latency bench** (3.5, from 3); **A14 deadline-driven recall and the query cap** (2, new) | about 36 builder-days (from 35). Tracks: access and admin API A1 → A6 → A8 → A11 (11); engine A2 → A9 → A10 → A14 (11); storage and model A3 → A4 → A5 → A12 (10.5); A13 last |
+| [P1b](plans/p1b.md) | B1-B7, B9-B11; ~~B8~~ withdrawn | about 30.5 builder-days (from 32.5). Tracks: ranking B2 → B3 → B10 → B11 (11.5); graph and identity B5 → B6 → B7 (12.5); edges and fleet B4 → B9 (6.5) |
+
+Acceptance ids: **A1a-9** new (P1a); A1a-7 now names AC-17 and "admin by credential only";
+**A1b-6 withdrawn**; A2-7 is the TPM keystore only. Access tests rewritten: AC-5 (owner-key
+self-approval, peer-uid hygiene), AC-10 (admin by credential only), AC-11 (keystores without the
+Secret Service; TPM in P2), AC-13 (audit with credential id and kind), AC-16 (the token cache is a
+cache; admin tokens never cached), AC-17 (admin key files, the one-shot recovery); the polkit and
+Secret Service tests removed.
+
+### Open items for the owner
+
+| Item | Recommendation |
+| --- | --- |
+| ~~The I-4 compatibility gate fails on the round-18 removals~~ **Resolved (owner, 2026-12-08):** the pre-release `agentmemory-v1.0.descriptor.bin` is re-cut from the round-18 descriptor (nothing had been released; removed numbers stay reserved). The gate is green and guards every change from here | Done |
+| Recall at 1M within 99 ms end to end | Not gated now: it needs lexical + graph ≤ 65 ms p95 at 1M (H16 is ≤ 70 ms); revisit with the pruning lexical engine or `ort` |
+| The query cap | 32 tokens on `candle`; 64 if the owner selects `ort`. The retrieval suites report any loss |
+| The fixtures' README S10 paragraph still describes the polkit check and the opt-in | Fixtures were outside this round's edit scope and no fixture or validator needed a change; reword it when the S10 P1a cases are next touched |
+
+### Document changes (round 18)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-access.md](agent-memory-access.md) | §1 principle and rows; §5.1; §6.1-§6.5 rewritten for admin keys, no polkit, no Secret Service, peer-uid hygiene; §6.7-§6.9, §7, §8 (the principle), §9; AC-5, AC-10, AC-11, AC-13, AC-16, AC-17 |
+| [agent-memory-protocol.md](agent-memory-protocol.md) | §1, §4 (Hello), §5.2 bytes (141-byte example), §7.5, §7.6 "Admin commands: a proof by an admin key" (new sequence diagram), §11 |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | §3.1 `deadline_ms` for recall; §3.2 the `admin_*` warnings removed, `vector_late` added; §5 `forbidden`; catalogue and §8.16 admin key rows; §14 IDL (above) |
+| [agent-memory-recall.md](agent-memory-recall.md) | §3.1, §3.5 deadline-driven recall (new), §15 |
+| [agent-memory-architecture.md](agent-memory-architecture.md) | Crates, helper and threat rows; §8 budgets (deadline rows, end to end, 1M by the deadline rule); §12 `[recall]`, `[auth]`, `[client]` |
+| [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md) | Authentication, listeners, §5, §8 `init`; §9.2 the query cap and `ort`; §11 the end-to-end recall budget |
+| [agent-memory-storage.md](agent-memory-storage.md) | Registry DDL: `admin_credentials` v2 (kinds `owner`, `service`, `fido2`; key required), devices, enrollments and `auth_log` comments; §12.1 |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | S10 cases; §4.1 S10 P1a subset; §5 the sandbox recall bench and the 32-token embedding measurement |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md) | Layout, traits, unsafe list; §3 helper TPM only (FIDO2 later); §4 P0 (as merged, the smoke measurement), P1a (admin by credential, self-approval, deadline recall, A1a-9), P1b (no Secret Service, A1b-6 withdrawn), P2 (A2-7 TPM only); S-5 row; tests and risks |
+| [plans/p0.md](plans/p0.md), [plans/p1a.md](plans/p1a.md), [plans/p1b.md](plans/p1b.md) | As in "Packages after the round"; D5 and D7 resolved |
+| [requirements/req-01-agent-memory.md](requirements/req-01-agent-memory.md) | RC-71, RC-72 |
+| [README.md](README.md), this file | Status, document rows, current decisions, round 18 |
 
 ## Round 17 (2026-12-08): P1 implementation plans
 
@@ -246,9 +418,9 @@ the reference runner are deferred with it); D5 and D7 **open, clarification requ
 | D2 | The reference runner (8 cores, NVMe, `/dev/fuse`) for fsync-bound budgets, design B, LazyFS, the fleet bench | Provide one before the P1a exit; shared-VM numbers are provisional until then | Deferred until after P1 |
 | D3 | Extraction while dogfooding (it spends tokens per conversation) | `extractor = "none"` until paid usage is back on | Accepted |
 | D4 | Dogfood from the P0 exit on single-user Linux machines | Yes | Accepted |
-| D5 | The polkit action file needs one root step | Packages install it; `init` prints the one `sudo` command otherwise | Open |
+| D5 | The polkit action file needs one root step | Packages install it; `init` prints the one `sudo` command otherwise | **Resolved in round 18**: no polkit check at all (AM-ADR-77) |
 | D6 | Appraisal of memories written before P1b | A low-priority automatic `reappraise` pass after the upgrade | Accepted |
-| D7 | A keyring that fails the Secret Service soak test | Enable the Secret Service per keyring that passes; the file elsewhere | Open |
+| D7 | A keyring that fails the Secret Service soak test | Enable the Secret Service per keyring that passes; the file elsewhere | **Resolved in round 18**: no Secret Service keystore (AM-ADR-77) |
 | D8 | A paid QA confirmation of P1b's ranking changes (about $25) | Not now; calibrate on retrieval, keep the QA batches ready | Accepted |
 
 ### Document changes (round 17)
@@ -1044,7 +1216,7 @@ The owner delegated the details: best practice, stated honestly.
 
 ### New decisions AM-ADR-58 to 60
 
-**AM-ADR-58 The polkit password check** (amends AM-ADR-40; corrects the round-4 claim that a pty
+**AM-ADR-58 The polkit password check** (*superseded by AM-ADR-77 in round 18*; amends AM-ADR-40; corrects the round-4 claim that a pty
 cannot answer the polkit dialog). *Context*: S-5 showed that on polkit 124 a same-user process that
 knows the user's password answers the check through an authentication agent it registers, which
 takes precedence over the desktop's agent, and that an empty password needs no input; the only
@@ -1059,7 +1231,9 @@ changes; FIDO2 in agent-memory gives the same touch without them); the session s
 polkitd 124). *Consequences*: the threat model and AC-10 state what it stops and what it does not;
 owners who need real presence use FIDO2 or a server under its own OS user.
 
-**AM-ADR-59 FIDO2 strong presence and the `agent-memory-keys` helper** (amends AM-ADR-40; moves
+**AM-ADR-59 FIDO2 strong presence and the `agent-memory-keys` helper** (*amended by AM-ADR-77 in
+round 18: FIDO2 admin keys are an optional later hardening, P2 or later, never a mandatory presence;
+the helper holds the TPM keystore*; amends AM-ADR-40; moves
 FIDO2 admin keys from P3b to P2). *Decision*: a FIDO2 security key (CTAP2 user presence: a touch)
 is the recommended admin presence on Linux and works locally and over TLS; the assertion covers the
 proof's canonical bytes for the relying party `agent-memory:<server id>`, and the server checks the
@@ -1074,7 +1248,8 @@ over the hybrid transport (Bluetooth and a network relay; not in v1). *Consequen
 on Linux needs a security key; headless and remote servers get presence through remote
 administration; the owner can require it.
 
-**AM-ADR-60 Linux keystores and the token cache** (amends AM-ADR-40). *Decision*: the `0600` key
+**AM-ADR-60 Linux keystores and the token cache** (*amended by AM-ADR-77 in round 18: no Secret
+Service; the `0600` key file is the Linux keystore and the `@u` keyring a cache*; amends AM-ADR-40). *Decision*: the `0600` key
 file in the S-5 format from P0 (atomic create, never replace, refusals on mode, owner, symlink and
 directory); access tokens in the kernel `@u` keyring with a timeout, through raw system calls, with
 a `0600` file under `$XDG_RUNTIME_DIR` where the keyring is blocked or full, and no cache without
@@ -1651,7 +1826,9 @@ the CLI uses; the design is honest about it (access §8). *Consequences*: agents
 machines by file and login; isolation is real only with a host sandbox. *Round 8*: S-5 showed that
 polkit "user presence" on Linux is a password check that a same-user process knowing the password
 can answer through a pty; amended by AM-ADR-58 (the polkit password check), AM-ADR-59 (FIDO2
-strong presence, P2) and AM-ADR-60 (Linux keystores and the token cache).
+strong presence, P2) and AM-ADR-60 (Linux keystores and the token cache). *Round 18*: amended by
+AM-ADR-77: admin credentials are keys with no presence check, and enrollment is never automatic for
+an OS user (the CLI approves its own request with the owner admin key).
 
 **AM-ADR-41 Embedded engine pending S-3** (amends AM-ADR-27). *Decision*: Turso is evaluated as the
 embedded default against SQLite; the port, the logical schema, the export format and the suites are

@@ -110,7 +110,6 @@ pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput 
         }),
         server_id: gw.info.server_id.clone(),
         agent_id: principal.and_then(|p| p.agent.clone()),
-        single_user: gw.info.single_user,
     }
 }
 
@@ -279,8 +278,10 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
             ))
         }
     }
-    // Automatic enrollment (access §6.3): only over the Unix socket, from the server's own OS
-    // user, with `single_user`; never for an admin key, never over TLS (even on loopback).
+    // Automatic enrollment, P0 behaviour: only over the Unix socket, from the server's own OS
+    // user, with `single_user`; never for an admin key, never over TLS (even on loopback). The
+    // client learns the approval from its first poll. Round 18 (access §6.3, AM-ADR-77) replaces
+    // this with the CLI approving its own request with the owner admin key (P1a A6).
     let automatic = gw.info.single_user && conn.is_server_user_on_unix() && !spec.admin_key;
     if let (true, Some(a)) = (automatic, &spec.agent_id) {
         agent_exists(gw, a)?;
@@ -295,7 +296,6 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
         expires_in_s: (ENROLL_TTL_MS / 1000) as u32,
         interval_s: ENROLL_INTERVAL_S,
         nonce: started.nonce.clone(),
-        approved: false,
         approve_hint: String::new(),
     };
     if automatic {
@@ -311,7 +311,6 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
         gw.auth
             .approve_enrollment(&started.id, &agent_id, "auto", "auto")
             .map_err(|e| ApiError::internal(e.message()))?;
-        out.approved = true;
         out.user_code = String::new();
         return done(&out, format!("ok enrollment {} approved\n", started.id));
     }

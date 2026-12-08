@@ -276,19 +276,23 @@ fn automatic_enrollment_is_only_over_the_unix_socket_in_single_user_mode() {
     // Over TLS the same request waits for an admin (never automatic, loopback included).
     let w = World::new();
     let started = enroll_start(&w, true);
-    assert!(!started.approved, "TLS is never automatic");
+    assert!(!started.user_code.is_empty(), "TLS is never automatic");
     assert!(
         started.user_code.len() == 9 && started.approve_hint.contains("enrollment approve"),
         "{started:?}"
     );
     let unix = enroll_start(&w, false);
-    assert!(unix.approved, "the server's own user over the Unix socket is approved at once");
+    // Approved at once: no user code to show; the first poll returns the grant.
+    assert!(
+        unix.user_code.is_empty() && unix.approve_hint.is_empty(),
+        "the server's own user over the Unix socket is approved at once (P0 behaviour)"
+    );
     // single_user = false: not even the Unix socket.
     let w2 = World::start(Opts {
         single_user: false,
         ..Opts::default()
     });
-    assert!(!enroll_start(&w2, false).approved);
+    assert!(!enroll_start(&w2, false).user_code.is_empty());
     let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
     assert!(
         log.contains("enrollment_approved_auto") && log.contains("enrollment_requested"),

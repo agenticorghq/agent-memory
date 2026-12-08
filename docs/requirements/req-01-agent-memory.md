@@ -1,6 +1,6 @@
 # REQ-01: agent-memory - long-term memory for AI agents
 
-> **Status (2026-12-02, rounds 2 to 12).** All amendments are decided: RC-1 to RC-16 are accepted
+> **Status (2026-12-02, rounds 2 to 12; round 18, 2026-12-08).** All amendments are decided: RC-1 to RC-16 are accepted
 > (RC-8, RC-10 and RC-12 as changed by later RCs), RC-17 to RC-31 record the owner's new direction,
 > RC-32 to RC-35 the fixes of the round-3 independent review, and RC-36 to RC-46 the owner's round-4
 > decisions, including RC-46 (no signed builds in the current scope). RC-32 and RC-35 are superseded
@@ -11,7 +11,8 @@
 > first evaluation fixtures needed: typed read results, a bench-only settle control, entity kind
 > hints from P1a, and deterministic rule delivery. RC-57 to RC-59 (round 8) record the Linux half
 > of spike S-5: an honest polkit password check, FIDO2 as the strong admin presence, and the Linux
-> keystores and token cache. RC-60 to RC-64 (round 9) record spike S-7: durable commits off the CPU threads, power
+> keystores and token cache (RC-57, RC-58 and RC-59's Secret Service part are superseded by RC-71
+> in round 18). RC-60 to RC-64 (round 9) record spike S-7: durable commits off the CPU threads, power
 > loss verified with negative controls, honest fleet budgets, cheap migrations, and the conditions of
 > Postgres `schema_per_agent`. RC-65 and RC-66 (round 10) record spikes S-6 and S-8: vector search
 > over centred binary codes, and frequent lexical terms kept for scoring with mixed queries at 1M
@@ -19,6 +20,9 @@
 > 1M vector results and the LongMemEval baseline: binary codes in a table of their own with a
 > cold-open budget, a small-store floor for frequent terms with absent words reported, and lexical
 > search at 1M re-budgeted to 70 ms. RC-70 (round 12) records the owner's eval-first build order.
+> RC-71 and RC-72 (round 18) record two owner decisions: access by credential only (no OS-level
+> admin presence, no Secret Service keystore; isolation between agents is the host sandbox's job),
+> and recall back to a sandboxed agent within 99 ms end to end.
 > Each changed requirement is marked `[RC-n]`; reasons are in
 > [REVIEW.md](../REVIEW.md#current-decisions). The original requirement text is in git history of
 > the **vgmello/agentic-org** repository, commit `794c28c12` (not this repository). This document
@@ -167,12 +171,13 @@ read `[RC-28]`.
    own memory only) and `admin` (everything), from credentials, never from request text. Content
    trust: `admin` > `system` > `person` > `agent` > `external`; agents write at `agent` trust; only
    admin connections relay other trust, per message. Credentials are usable but not exportable,
-   scoped, short-lived, revocable and audited; admin credentials sit behind a presence check whose
-   strength is stated honestly: on Linux by default the user's password through polkit, which stops
-   an agent that does not know it, and a FIDO2 touch as the strong option, which the owner can make
-   mandatory `[RC-57]` `[RC-58]`. A
-   same-OS-user agent that can run the CLI can use whatever the CLI uses; real isolation between
-   agents comes from a host sandbox with a broker or injected short-lived per-agent tokens. Only
+   scoped, short-lived, revocable and audited. **The memory server enforces what a credential may
+   do to memory, nothing else** `[RC-71]`: an agent credential reaches its own agent's memory only,
+   an admin credential everything; admin is whoever holds an admin credential (the owner's key file
+   or a host's service key), and every admin action is audited with the credential. The server has
+   no concept of OS users. A same-OS-user agent that can run the CLI can use whatever the CLI uses
+   and read whatever the CLI can read; real isolation between agents comes from a host sandbox with
+   a broker or injected short-lived per-agent tokens. Only
    the admin writes, confirms or retracts rules. A writer supersedes or retracts only equal or lower
    trust. External content is fenced data, produces only conflict warnings, cannot raise salience
    above 0.4 and is never evidence for core memories.
@@ -211,6 +216,10 @@ read `[RC-28]`.
   search runs over compact binary codes, centred on a fixed per-model mean and held in memory, with
   an exact rerank and a recall gate on real embeddings at 100k and 1M memories (measured at 1M:
   0.977, and 0.969 for questions); after a cold open the codes are loaded within 1 s at 1M.
+- **Recall returns to a sandboxed agent within double-digit milliseconds** `[RC-72]`: `recall` p95
+  ≤ 99 ms end to end, from the light CLI in a sandbox over TLS to a server on the same host, at 10k
+  and 100k memories and any query length; recall plans to a deadline, leaves out a vector branch
+  that is late and says so; at 1M memories it waits only for its lexical and graph generators.
 - **People are first-class** `[RC-39]`: person and agent nodes linked to external identities;
   personal memories never used as identity evidence; the admin reads about a person across agents
   and can forget (pseudonymise) a person in every agent store that knows them.
@@ -238,13 +247,12 @@ read `[RC-28]`.
   host or an operator; no socket activation, no shipped launchd or systemd units; the CLI never
   starts a server; offline writes are spooled durably and replayed once by the client with its own
   credential; offline reads fail fast with the fix.
-- **Access** `[RC-38]` `[RC-44]` `[RC-45]` `[RC-46]` `[RC-57]` `[RC-58]` `[RC-59]`: agent identity files and resolution (`init`,
+- **Access** `[RC-38]` `[RC-44]` `[RC-45]` `[RC-46]` `[RC-57]` `[RC-58]` `[RC-59]` `[RC-71]`: agent identity files and resolution (`init`,
   `whoami`, `login`, `logout`); per-machine device keys in the OS keystore, challenge-response,
-  short-lived tokens, device-code enrollment approved by the admin (automatic for the same OS user on
-  a local single-user server), admin credentials behind a presence check where one exists without
-  signed builds (the polkit password check on Linux; a FIDO2 security key, the strong option),
-  otherwise an explicit, audited opt-in; Linux keys in a `0600` key file first, the Secret Service
-  and a TPM later; a threat model per deployment. Nothing requires a
+  short-lived tokens, device-code enrollment approved by an admin credential (automatically by the
+  CLI with the owner admin key on the owner's machine), admin by credential only, without OS-level
+  presence checks `[RC-71]`; Linux keys in a `0600` key file, a TPM in P2; a threat
+  model per deployment that says what a sandbox, not the server, must isolate. Nothing requires a
   signed or notarized binary, entitlements or an Apple Developer ID.
 - **Agent verbs**: `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`,
   `relations`, `note`, `watch`, self-explanatory in `--help`, with token-cheap output and a short

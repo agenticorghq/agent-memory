@@ -83,10 +83,11 @@ message ResponseMeta {
   ResponseStatus status = 1; string operation_id = 2; uint64 revision = 3; optional string next_cursor = 4;
   optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
-                                        //   vector_index_loading | vector_as_of | stemming | fuzzy
+                                        //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
+                                        //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | pipeline_backlog | admin_unprotected |
-                                        //   admin_presence_bypassed | admin_presence_weak | admin_presence_unavailable
+                                        //   fuzzy_match | lexical_window | pipeline_backlog (round 18: the four admin_* presence
+                                        //   warnings removed)
   repeated string deprecations = 11;
   uint32 pending = 12; uint32 elapsed_ms = 13;
 }

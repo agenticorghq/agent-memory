@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18; round 18: deadline-driven recall, §3.5, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -94,7 +94,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
 | Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem, at most 24, quoted and OR-ed; terms that occur in no memory dropped first and returned as `unmatched_terms`; frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50 | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
-| Vector (V) | Query embedding in the active space (computed while L, G and E run; a repeated query text hits the per-store cache) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
+| Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
 
@@ -107,7 +107,8 @@ to 2,000 visited mentions. Personalized PageRank over the same subgraph is a P4 
 against this in S3.
 
 Disabled generators (no vector capability, no active space, `as_of` set, the store's code index still
-loading) are skipped and listed in `meta.degraded`.
+loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
+cut-off (`vector_late`, §3.5).
 
 ### 3.2 Fusion and multipliers
 
@@ -168,6 +169,72 @@ memories answers `not_found` in `about` and `relations` and is `unresolved` in `
 differ: `rule add` resolves or creates its target and `applies_to` nodes in its own transaction, so
 a rule is delivered and checked as soon as it is acknowledged. Tests that need a settled store use
 the bench's drain barrier ([evaluation §2](agent-memory-evaluation.md#2-harness)).
+
+### 3.5 Deadline-driven recall
+
+Owner requirement (round 18, RC-72): an agent in a sandbox gets its memories back within double-digit
+milliseconds, **`recall` p95 ≤ 99 ms end to end** from the light CLI over `tls://` on the same host,
+at 10k and 100k memories, for any query up to 512 tokens. Recall therefore plans to a deadline
+instead of waiting for its slowest branch, which is the query embedding.
+
+- **Everything starts at once.** On receipt, spotting, the lexical (L) and episode (E) generators,
+  the graph generator's first wave (explicit, spotted, touched, session-focus and workspace seeds)
+  and the rules start on the store's readers, and the query embedding is queued on the query pool
+  (2 threads, [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
+  which no background batch blocks. The vector generator (V) follows the embedding. The graph's
+  second wave (entities of the top 5 of L ∪ V) starts when L is done, with whatever V has by then.
+  When every generator is done, recall fuses at once; the deadline only bounds the slow case.
+- **The deadline.** `D` is `RequestMeta.deadline_ms` when the call carries one, otherwise
+  `recall.deadline_ms` (default **80 ms**, 20 to 10,000), counted from when the server read the call.
+- **The cut-off** is `D − R`, where `R` is `recall.fusion_reserve_ms` (default 15 ms: fusion,
+  multipliers, collapse, packing and rendering, measured in A1a-9 and re-set from it). At the cut-off
+  recall fuses the generators that are done. If the vector branch (the query embedding or V) is still
+  running, V is left out and the answer carries **`meta.degraded: ["vector_late"]`**; fusion (§3.2)
+  works unchanged with one list fewer, as when the model is still loading.
+- **Never cut: rules, L and G.** Rules are never dropped (§8). L and G are bounded by their own
+  limits (§3.1, [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent)) and
+  take ≤ 15 / 25 ms p95 at 10k / 100k, well inside the cut-off. When they are not done at the
+  cut-off (at 1M, below), recall waits for them, then fuses, leaving out V if it is still running.
+  With an explicit `deadline_ms`, a call whose L or G is not done by `D` answers
+  `deadline_exceeded`, like every call.
+- **A late embedding is not wasted.** The query embedding is not cancelled at the cut-off: it
+  finishes and fills the per-store query-embedding cache ([storage §11](agent-memory-storage.md#11-server-side-caches)),
+  so the same query again (a retry, a follow-up, another agent on the same store) gets V. A queued
+  embedding is dropped instead when more than 4 embeddings wait on the query pool. V itself stops at
+  the cut-off.
+- **The query cap.** The query is embedded from its **first 32 tokens** (`recall.query_embed_max_tokens`,
+  1 to 512; inputs are cut at 512 anyway); spotting, L and E use the whole query, and the cache key
+  is the truncated token sequence. Chosen from spike S-2 (candle, 2 threads, p50 / p95): 26.2 / 34.0 ms
+  at ≤ 16 tokens and 56.9 / 67.3 ms at 64; about 36 / 45 ms at 32 tokens by interpolation (an
+  estimate; A1a-9 measures it; budget p95 ≤ 55 ms). The vector branch is then about 50 ms p95 at
+  100k (V ≤ 5 ms), inside the 65 ms cut-off; a 64-token cap (about 72 ms) would miss it for long
+  queries. With `ort`, about 2× faster ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
+  the owner can raise the cap to 64. The retrieval suites (E2 and S3, local models only) run with the
+  cap, and any loss against the uncut query is reported to the owner, who may raise it.
+
+| p95, reference hardware, same host | 10k | 100k | Basis |
+| --- | --- | --- | --- |
+| Light CLI: fresh process, identity, `tls://` handshake, `Hello` with the token, the call, printing | ≤ 6 ms | ≤ 6 ms | S-1: 2.83 ms ([server and CLI §11](agent-memory-server-and-cli.md#11-budgets)) |
+| Sandbox network hop (namespace or container; 3 round trips) | ≤ 3 ms | ≤ 3 ms | A1a-9 measures it |
+| Server: the call read to its `Result` written | ≤ 80 ms | ≤ 80 ms | `D`: cut-off 65 ms + fusion reserve 15 ms |
+| Scheduling margin | 10 ms | 10 ms | |
+| **End to end** | **≤ 99 ms** | **≤ 99 ms** | A1a-9 |
+
+`vector_late` must stay rare: at 10k and 100k, at most 5 % of recalls per query-length class
+(A1a-9), so the budget is not met by dropping V. Typical recalls finish well before the cut-off:
+a short query's embedding takes about 26 ms, L and G about 10 to 20 ms, so the end-to-end time is
+about 40 to 50 ms.
+
+- **1M memories: the deadline rule.** L + G take up to 80 ms p95 at 1M (H16), past the cut-off, so
+  recall waits for them and leaves out a late V: the server's p95 is ≤ 100 ms (from 110 / 130 ms,
+  [architecture §8](agent-memory-architecture.md#8-performance-budgets)), about 110 ms end to end.
+  The 99 ms target holds at 1M only once L + G fit the cut-off (≤ 65 ms p95): an open item for the
+  owner, not a P1a gate.
+- **Remote links** add 3 round trips for a fresh CLI process (TCP, TLS 1.3, then `Hello` and the
+  call pipelined): 3 ms on a 1 ms LAN, 30 ms over 10 ms. Sandboxed agents should use a server on the
+  same host. Later options: a persistent connection per sandbox (one TLS connection kept by a small
+  process in the sandbox, so a call pays one round trip) and 0-RTT for reads
+  ([server and CLI §4.4](agent-memory-server-and-cli.md#44-light-cli-transport-decided-by-spike-s-1)).
 
 ## 4. Worked example: what did Alice say about the deploy
 
@@ -364,8 +431,7 @@ the input alone (rule recall = 1.0 is deterministic).
   **Delivery order**: rules matched by a seed as their target, then as their `applies_to`, then the
   rules reached by the walk by path length; inside each group by `recorded_at`, then ref.
 - Rules are rendered outside the memory fence (they are the only memory text that is), without a
-  trust label: every rule is the admin's. A rule given with `admin_presence = "none"` is the same
-  rule; the audit, not the agent's prompt, flags it `unprotected`.
+  trust label: every rule is the admin's; the audit records which admin credential gave it.
 - Two contradicting rules (`require X` and `forbid X`) are both delivered with
   `meta.warnings: ["rule_contradiction"]`, and `review` lists the pair for the admin to resolve.
 - Rules are never truncated, dropped for budget, down-weighted, quarantined, decayed or evicted. If
@@ -537,7 +603,8 @@ windows, order and group keys are defined in one table in
 | --- | --- | --- |
 | Spotting | 0-1 | Entity dictionary cache; one `IN` query on a miss |
 | Lexical | 1 (+ cached per-term document counts) | FTS5 with join filter; frequent-term shape when needed, with the frequent terms scored in the core on the top 200 |
-| Vector | 0 + 1 rerank | Popcount scan of the resident codes in the core, then one primary-key rerank query (32k rows, 1,600 for k = 50) |
+| Query embedding | 0 | The query's first 32 tokens on the query pool, in parallel with the generators; skipped on a cache hit; left out after the cut-off (§3.5) |
+| Vector | 0 + 1 rerank | Popcount scan of the resident codes in the core, then one primary-key rerank query (32k rows, 1,600 for k = 50); stops at the cut-off |
 | Spreading activation | ≤ 2 per hop, 2 hops | H8, H9, H5/H6 |
 | Episodes | 1 | FTS5 |
 | Rules + conflict walk | cache + ≤ 3 | |
@@ -547,3 +614,5 @@ windows, order and group keys are defined in one table in
 
 Budgets per operation: [architecture §8](agent-memory-architecture.md#8-performance-budgets); per query
 and per store size: [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent).
+The deadline (§3.5) bounds the whole recall: at 10k and 100k the server answers within 80 ms p95,
+for any query length, and the end-to-end p95 from a sandboxed light CLI is ≤ 99 ms (A1a-9).

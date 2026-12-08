@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions); round 18: the presence fields and kinds reserved, `ADMIN_KEY_KIND_OWNER`, `vector_late`).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -113,7 +113,7 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 | `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; combined with `content_trust` it answers `forbidden` (`field: meta.content_trust`), since the agent itself could not raise its content's trust; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
-| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed |
+| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed. `recall` also plans to it: it replaces the server's recall deadline (default 80 ms) and the late vector branch is left out with `degraded: ["vector_late"]` rather than the call failing ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) |
 
 ### 3.2 Response
 
@@ -145,6 +145,7 @@ version and is documented here first):
 | `vector_unavailable` | No vector capability: a build without it, a failed model, or no active embedding space |
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
 | `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
+| `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
 | `warnings` | Meaning |
@@ -155,10 +156,6 @@ version and is documented here first):
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 pipeline jobs are pending for this agent |
-| `admin_unprotected` | Admin operations run without user presence (`status` only) |
-| `admin_presence_bypassed` | A polkit rule or `imply` grants the admin action without asking (`status` only; [access §6.5](agent-memory-access.md#65-admin-credentials)) |
-| `admin_presence_weak` | The owner's account has an empty password: the polkit check needs no input, so it counts as no presence (`status` only) |
-| `admin_presence_unavailable` | The owner's password is locked: the polkit check can never succeed (`status` only) |
 
 `meta.tokens` is the estimated size of the packed result rendered as text, also when `render` is
 `none` (budgets apply to typed results, §9).
@@ -231,7 +228,7 @@ whatever the connection.
 | `invalid_input` | no | 200; 400 when the body is not JSON or not an `XRequest`, or its `Idempotency-Key` header differs from `meta.idempotency_key`; 415 for another `Content-Type` | Schema violation, unknown field, limit exceeded, no agent identity found; `field` names the input path |
 | `not_found` | no | 200 | Ref, entity, source or agent unknown **or not visible** (indistinguishable on purpose) |
 | `ambiguous` | no | 200 | A short ref or an entity name matches several; `candidates` lists them (ref, name, kind, one-line summary) |
-| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent, or an admin with `act_as = agent`, calling an admin operation; superseding higher trust; an admin operation without presence). The light CLI also raises it, before any call, for an explicit `--agent` that differs from an injected token's agent; the server never answers `forbidden` for naming another agent (that is `not_found`) |
+| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent, or an admin with `act_as = agent`, calling an admin operation; superseding higher trust). The light CLI also raises it, before any call, for an explicit `--agent` that differs from an injected token's agent; the server never answers `forbidden` for naming another agent (that is `not_found`) |
 | `unauthenticated` | after renewal | 401 | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
 | `ambiguous_agent` | no | (client only) | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
 | `wrong_server` | no | (client only) | The server's id or TLS key does not match the agent identity file or the injected pin |
@@ -345,7 +342,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | `enrollment list\|approve\|deny` | Device-code approvals | yes | admin | P1a |
 | `device list\|revoke` | Device credentials | yes | admin | P1a |
 | `token issue\|list\|revoke` | Short-lived agent tokens for hosts | yes | admin | P1a |
-| `admin key add\|list\|revoke` | Admin credentials (FIDO2 keys for person admins from P2; service keys) | yes | admin | P1a |
+| `admin key add\|list\|revoke` | Admin credentials: owner and service keys (FIDO2 keys a later option) | yes | admin | P1a |
 | `tls rotate` | Rotate the server's TLS key | yes | admin | P1a |
 | `ui login` | One-time login code and URL for the browser UI ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)) | yes | admin | P3b |
 | `model list\|install\|use\|gc` | Embedding models: download, offline install, switch, clean up | yes | admin | P1a |
@@ -842,7 +839,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `enrollment list\|approve\|deny` | `user_code` | Device-code approvals ([access §6.3](agent-memory-access.md#63-enrollment)) |
 | `device list\|revoke` | `agent_id?`; `device_id` | Device credentials; revoking one revokes its tokens |
 | `token issue\|list\|revoke` | `agent_id`, `ttl_s` (≤ 86,400), `session?`, `label` | Short-lived agent tokens for a host to inject ([access §6.6](agent-memory-access.md#66-tokens-for-sandboxed-agents)) |
-| `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: FIDO2 keys for person admins (P2; the authenticator's credential id with them) and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)) |
+| `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: the owner's keys and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)); `fido2_credential` is kept for FIDO2 keys, a later option |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
 | `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve |
@@ -872,7 +869,7 @@ offline, [server and CLI §9.3](agent-memory-server-and-cli.md#93-download-on-de
 `maintain <job> [--agent <id>|--all]`, `admin search {agents|all, query, per_agent_ms}` (fan-out;
 results labelled by agent and returned only to the caller), `status` (an agent: its store, pipeline
 depth and the server's degraded capabilities; an admin: the whole server, model download progress
-and warnings such as `admin_unprotected`).
+and warnings such as `pipeline_backlog`).
 
 ## 9. Rendering and token budgets
 
@@ -1304,10 +1301,11 @@ message ResponseMeta {
   ResponseStatus status = 1; string operation_id = 2; uint64 revision = 3; optional string next_cursor = 4;
   optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
-                                        //   vector_index_loading | vector_as_of | stemming | fuzzy
+                                        //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
+                                        //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | pipeline_backlog | admin_unprotected |
-                                        //   admin_presence_bypassed | admin_presence_weak | admin_presence_unavailable
+                                        //   fuzzy_match | lexical_window | pipeline_backlog (round 18: the four admin_* presence
+                                        //   warnings removed)
   repeated string deprecations = 11;
   uint32 pending = 12; uint32 elapsed_ms = 13;
 }
@@ -1549,7 +1547,8 @@ message HelloInput { string client = 1; repeated uint32 protocol = 2; }
 // http: the HTTP/JSON API is enabled on the TLS port (round 6: field 5 was grpc, renamed before v1 ships)
 message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5; }
 message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Role role = 4; Capabilities capabilities = 5;
-                      string server_id = 6; optional string agent_id = 7; bool single_user = 8; }
+                      string server_id = 6; optional string agent_id = 7;
+                      reserved 8; }                       // was single_user (round 18: the peer uid approves nothing)
 
 // capture
 message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5; }
@@ -1850,7 +1849,7 @@ import "agentmemory/v1/host.proto";
 // prefixed with its length (u16 big-endian), `at` as u64 big-endian Unix milliseconds, in the order
 // label "agent-memory-auth/1", server_id, binding, agent_id ("" for an admin key), credential_id, at.
 // binding: the TLS exporter value on TLS; HelloOk.challenge on the Unix socket (sent in an Auth frame).
-// FIDO2 admin keys (access §6.5): authenticator_data is the authenticator's (rpIdHash of "agent-memory:<server id>",
+// FIDO2 admin keys (a later option, access §6.5): authenticator_data is the authenticator's (rpIdHash of "agent-memory:<server id>",
 // flags with user presence, signature counter); the signature covers authenticator_data ‖ SHA-256(canonical bytes).
 message KeyProof { string credential_id = 1; optional string agent_id = 2; google.protobuf.Timestamp at = 3;
                    bytes signature = 4;     // ECDSA P-256 / SHA-256, fixed 64 bytes r ‖ s (not DER)
@@ -1859,9 +1858,9 @@ message Hello {
   HelloInput input = 1;
   oneof auth {
     string access_token = 2;            // amt_…: the normal case
-    KeyProof key = 3;                   // device key or admin key: returns a Grant
-    bool admin_presence = 4;            // Unix socket only: ask for an admin token through the polkit password check (Linux)
+    KeyProof key = 3;                   // device key or admin key (owner or service): returns a Grant
   }                                     // none: only hello, schema, enroll start, enroll poll
+  reserved 4;                           // was admin_presence (the polkit password check, removed in round 18)
   reserved 5;                           // was host_token (round 3)
 }
 message Grant { string access_token = 1; google.protobuf.Timestamp expires_at = 2; Role role = 3; optional string agent_id = 4;
@@ -1907,13 +1906,15 @@ import "google/protobuf/timestamp.proto";
 import "agentmemory/v1/common.proto";
 
 // SECURE_ENCLAVE: reserved for the signed-builds milestone (access §6.8); unsigned macOS uses KEYCHAIN
-// FIDO2: an admin key on a FIDO2 security key, used through the agent-memory-keys helper (P2)
+// TPM: device keys through the agent-memory-keys helper (P2); FIDO2: admin keys, a later option
+// 4 was SECRET_SERVICE (dropped in round 18: on Linux the 0600 FILE is the device keystore)
 enum KeyProtection { KEY_PROTECTION_UNSPECIFIED = 0; KEY_PROTECTION_SECURE_ENCLAVE = 1; KEY_PROTECTION_TPM = 2;
-                     KEY_PROTECTION_KEYCHAIN = 3; KEY_PROTECTION_SECRET_SERVICE = 4; KEY_PROTECTION_FILE = 5;
+                     KEY_PROTECTION_KEYCHAIN = 3; reserved 4; KEY_PROTECTION_FILE = 5;
                      KEY_PROTECTION_FIDO2 = 6; }
-// FIDO2 (round 8: was PRESENCE): a person admin's FIDO2 key; POLKIT: the polkit password check, no key
-enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_FIDO2 = 1; ADMIN_KEY_KIND_POLKIT = 2;
-                    ADMIN_KEY_KIND_SERVICE = 3; ADMIN_KEY_KIND_UNPROTECTED = 4; }
+// OWNER (round 18): the owner admin key file that agent-memoryd init creates; SERVICE: a host's key;
+// FIDO2: a later option; 2 and 4 were POLKIT and UNPROTECTED (removed in round 18)
+enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_FIDO2 = 1; reserved 2;
+                    ADMIN_KEY_KIND_SERVICE = 3; reserved 4; ADMIN_KEY_KIND_OWNER = 5; }
 
 // the agent identity file (access §3)
 message ServerRef { string id = 1; repeated string urls = 2; repeated string tls_pins = 3; }   // pins: "sha256:<hex of the SPKI hash>"
@@ -1927,7 +1928,7 @@ message EnrollStartInput { oneof target { string agent_id = 1; EnrollCreate crea
                            string platform = 4; bytes public_key = 5; KeyProtection protection = 6;
                            optional bytes fido2_credential = 8; }   // public_key: P-256, SubjectPublicKeyInfo DER; fido2_credential: with protection FIDO2
 message EnrollStartOutput { string enrollment_id = 1; string user_code = 2; uint32 expires_in_s = 3; uint32 interval_s = 4;
-                            bytes nonce = 5; bool approved = 6; string approve_hint = 7; }   // approved: automatic (single-user)
+                            bytes nonce = 5; reserved 6; string approve_hint = 7; }   // 6 was approved (automatic by the peer uid, round 18)
 message EnrollPollInput { string enrollment_id = 1; bytes signature = 2; }   // 64-byte r ‖ s over the canonical bytes of ("agent-memory-enroll/1", enrollment_id, nonce), access §6.4
 message EnrollPollOutput { string state = 1; optional string device_id = 2; optional AgentIdentity identity = 3;   // pending | approved | denied | expired
                            optional string admin_credential_id = 4; }

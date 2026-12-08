@@ -9,7 +9,8 @@ message HelloInput { string client = 1; repeated uint32 protocol = 2; }
 // http: the HTTP/JSON API is enabled on the TLS port (round 6: field 5 was grpc, renamed before v1 ships)
 message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5; }
 message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Role role = 4; Capabilities capabilities = 5;
-                      string server_id = 6; optional string agent_id = 7; bool single_user = 8; }
+                      string server_id = 6; optional string agent_id = 7;
+                      reserved 8; }                       // was single_user (round 18: the peer uid approves nothing)
 
 // capture
 message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5; }

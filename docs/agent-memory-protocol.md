@@ -1,6 +1,6 @@
 # agent-memory: wire protocol (AMP)
 
-Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs). This document describes the **Agent Memory Protocol (AMP)** byte by
+Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs; round 18, 2026-12-08: access by credential only, §7.6). This document describes the **Agent Memory Protocol (AMP)** byte by
 byte and flow by flow, with diagrams. It adds no new operations. The normative sources are:
 
 - [interfaces §14.9](agent-memory-interfaces.md#149-frameproto) for the `Frame` messages;
@@ -41,7 +41,7 @@ flowchart LR
 
 | Door | Who | Encoding | Auth |
 | --- | --- | --- | --- |
-| **AMP frame over the Unix socket** | Light CLI on the same machine, host adapters | Length-prefixed protobuf frames (§3) | Token or device proof in `Hello`, plus the peer uid |
+| **AMP frame over the Unix socket** | Light CLI on the same machine, host adapters | Length-prefixed protobuf frames (§3) | Token or key proof in `Hello`; the peer uid only keeps other OS users out (hygiene, never an access right) |
 | **AMP frame over TLS 1.3** (`tls://`, ALPN `amp/1`) | Sandboxed or remote agents, hosts that prefer TCP | Same frames, inside TLS | Token or device proof in `Hello`, required on every connection |
 | **HTTP/JSON over TLS** (ALPN `http/1.1` or `h2`) | Browser UI, scripts and `curl`, clients in languages other than Rust, any host that prefers HTTP | `POST /v1/<operation>` with the AMP-JSON request; SSE for event streams | `Authorization: Bearer amt_…`; the browser UI's same-origin cookie session |
 
@@ -189,7 +189,8 @@ classDiagram
   }
   class Hello {
     HelloInput input
-    oneof auth: access_token, key, admin_presence
+    oneof auth: access_token, key
+    field 4 reserved
   }
   class HelloOk {
     HelloOutput output
@@ -232,7 +233,7 @@ classDiagram
 
 | Body | Field | Direction | `id` | Meaning |
 | --- | ---: | --- | --- | --- |
-| `Hello` | 2 | client → server | 0 | First frame after the preface, exactly once. Client name, supported protocol majors, and one credential: an access token, a `KeyProof`, or a request for admin presence (Unix socket) |
+| `Hello` | 2 | client → server | 0 | First frame after the preface, exactly once. Client name, supported protocol majors, and one credential: an access token or a `KeyProof` (field 4, the round-8 admin presence request, is reserved since round 18) |
 | `HelloOk` | 3 | server → client | 0 | Server name, the negotiated protocol version, role, capabilities, server id, agent id. Optionally a `challenge` (Unix socket key proof), a `grant` (a new access token) or an `error` (any connection-level refusal: `unauthenticated`, `version_unsupported`) |
 | `Auth` | 9 | client → server | 0 | Answers `HelloOk.challenge` with a `KeyProof` (Unix socket only) |
 | `Call` | 4 | client → server | ≥ 1, strictly increasing per connection ([G3](#12-gaps-settled-here-folded-into-the-idl-in-round-6)): a reused or lower id is a protocol error | One operation: `method` (`agentmemory.v1.AgentMemory/Recall`) and the encoded `XRequest`, or `json_request` (AMP-JSON text, for `--input-json` and the host adapter) |
@@ -245,7 +246,7 @@ classDiagram
 
 A light CLI process runs `agent-memory remember "Billing tests fail on macOS because the rounding
 mode differs from Linux"` with a cached token over the Unix socket. It writes the preface, `Hello`
-and `Call` in **one write of 273 bytes**. The server answers `HelloOk` and `Result` in **143 bytes**.
+and `Call` in **one write of 273 bytes**. The server answers `HelloOk` and `Result` in **141 bytes**.
 That is the whole conversation: one round trip.
 
 The values are examples. The token is `amt_` followed by base64url of the bytes 0 to 31, and the
@@ -303,12 +304,12 @@ title Call frame, first 12 bytes (id 1, Remember)
 88-95: "'a' (method...)"
 ```
 
-### 5.2 Server to client (143 bytes)
+### 5.2 Server to client (141 bytes)
 
 ```
-00 00 00 6F                                         length 111
-1A 6D                                               Frame.hello_ok (field 3, LEN 109)    [id 0: absent]
-   0A 6B                                            HelloOk.output (LEN 107) = HelloOutput
+00 00 00 6D                                         length 109
+1A 6B                                               Frame.hello_ok (field 3, LEN 107)    [id 0: absent]
+   0A 69                                            HelloOk.output (LEN 105) = HelloOutput
       0A 13 61 67 65 6E 74 2D 6D 65 6D 6F 72 79 64  server = "agent-memoryd/0.1.0"
             2F 30 2E 31 2E 30
       10 01                                         protocol_major = 1      [protocol_minor 0: absent]
@@ -321,7 +322,6 @@ title Call frame, first 12 bytes (id 1, Remember)
       3A 1E 61 67 74 5F 30 31 6A 65 38 71 33 76 37  agent_id = "agt_01je8q3v7w5x2y9z0a1b2c3d4e"
             77 35 78 32 79 39 7A 30 61 31 62 32 63
             33 64 34 65
-      40 01                                         single_user = true
 
 00 00 00 18                                         length 24
 08 01                                               Frame.id = 1
@@ -478,12 +478,12 @@ sequenceDiagram
   autonumber
   participant C as agent-memory (new machine)
   participant S as agent-memoryd
-  participant A as Admin (agent-memory, with presence)
+  participant A as Admin (agent-memory with an admin key)
   C->>C: generate P-256 device key in the OS keystore
   C->>S: Hello{no credential} + Call EnrollStart{agent, device name, public key}
   S->>C: Result{enrollment id, user code WDJB-MJHT, nonce, 600 s, poll every 2 s}
   Note over C: prints: ask the admin to run<br/>agent-memory enrollment approve WDJB-MJHT
-  A->>S: EnrollmentApprove{WDJB-MJHT} (admin token after presence)
+  A->>S: EnrollmentApprove{WDJB-MJHT} (admin token from an admin key proof, 7.6)
   S->>A: Result{device, agent identity}
   loop every 2 s until approved, denied or expired
     C->>S: EnrollPoll{enrollment id, signature over label, enrollment id, nonce}
@@ -492,40 +492,42 @@ sequenceDiagram
   Note over C: approved: writes the agent identity file<br/>(server id, URLs, TLS pins), then 7.3 or 7.4
 ```
 
-On a single-user machine, a request on the Unix socket from the server's own OS user is approved
-at once (`approved = true` in the first `Result`), and audited as automatic.
+On the owner's machine the CLI holds the server's owner admin key and plays both parts on one
+connection: `EnrollStart`, then `EnrollmentApprove` with an admin token from the owner key (7.6),
+then `EnrollPoll`; `auth_log` records `enroll_auto` with the key's id. The peer uid approves
+nothing (round 18).
 
-### 7.6 Admin presence on Linux: the polkit password check
+### 7.6 Admin commands: a proof by an admin key
 
-Spike S-5 showed what this check proves: someone who knows the user's password approved the
-request. A same-user process that knows the password can register its own authentication agent
-for the admin client and answer the prompt (a pty is incidental), and an empty password needs no
-input at all. So it is a password check, not proof of a human
-([access §6.5](agent-memory-access.md#65-admin-credentials)). The server runs it only for a client
-in a local graphical session, and the CLI never prompts in its terminal.
+Admin is whoever holds an admin credential (round 18, AM-ADR-77;
+[access §6.5](agent-memory-access.md#65-admin-credentials)): the owner admin key file that
+`agent-memoryd init` creates, or a host's service admin key. An admin command gets its token exactly
+as a device does (7.3 on TLS, 7.4 on the Unix socket), signing with the admin key and an empty
+`agent_id`. No OS check takes part: the Unix socket's peer uid only keeps other OS users out.
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant C as agent-memory (admin command)
+  participant K as Admin key file (0600)
   participant S as agent-memoryd
-  participant P as polkit
-  participant U as Person (the desktop's polkit dialog)
-  C->>S: Unix socket: Hello{admin_presence} + Call{id 1, admin op}
-  Note over S: peer in a local graphical logind session?<br/>no: refuse (FIDO2, own OS user or opt-in)
-  S->>P: CheckAuthorization(dev.agent-memory.admin, subject = client process by pidfd, allow interaction)
-  P->>U: authentication dialog (never a terminal prompt from the CLI)
-  U-->>P: the user's login password
-  P-->>S: authorized
-  S->>C: HelloOk{grant: admin token, 5 min, in non-dumpable memory}
+  C->>S: Unix socket: preface + Hello{key requested} + Call{id 1, admin op}
+  S->>C: HelloOk{challenge: 32 random bytes}
+  Note over S: holds Call id 1 until Auth
+  C->>K: sign(canonical bytes: label, server_id, challenge, empty agent_id, adm_ id, time)
+  K-->>C: ECDSA P-256 signature, 64 bytes r ‖ s
+  C->>S: Auth{KeyProof by the admin key}
+  Note over S: admin key current? signature valid?<br/>time within ±120 s? challenge matches?
+  S->>C: HelloOk{grant: admin token, 5 min, this connection only}
+  Note over S: auth_log: admin op, credential adm_…,<br/>kind owner or service
   S->>C: Result{id 1}
-  Note over S: audit: admin op, presence = polkit-password
+  Note over C: never caches an admin token
 ```
 
-With a FIDO2 security key (P2, the strong option) there is no polkit step: the admin client's
-`agent-memory-keys` helper gets an assertion from the key after a touch and sends it as the
-`Hello`'s `KeyProof` (authenticator data plus signature, §7.3 and §7.4), and the audit records
-`fido2`.
+Over TLS the proof signs the connection's exporter value and rides in the first `Hello` (7.3), with
+no extra round trip. FIDO2 admin keys are an optional later hardening (P2 or later). Round 18
+removed the polkit password check this section used to describe; its spike findings stay in
+[REVIEW round 8](REVIEW.md#round-8-2026-12-02-spike-s-5-linux-half).
 
 ### 7.7 Several calls on one connection (hosts)
 
@@ -664,7 +666,9 @@ Business error codes, retry rules and the `{ok, data, meta, error}` JSON shape a
 ## 11. Security properties
 
 - **Bytes never travel in plaintext over TCP.** There is no plaintext TCP listener, loopback
-  included. The Unix socket is `0600` in a `0700` directory, and the server checks the peer uid.
+  included. The Unix socket is `0600` in a `0700` directory, and the server refuses peers of
+  another OS user: hygiene, never an access right, since every connection still needs a token or a
+  key proof (round 18).
 - **Server authentication by pin.** The client checks SHA-256 of the server's SubjectPublicKeyInfo
   against `server.tls_pins` before sending any frame. The TLS handshake still proves possession of
   the pinned key.

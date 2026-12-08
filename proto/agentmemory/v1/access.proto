@@ -4,13 +4,15 @@ import "google/protobuf/timestamp.proto";
 import "agentmemory/v1/common.proto";
 
 // SECURE_ENCLAVE: reserved for the signed-builds milestone (access §6.8); unsigned macOS uses KEYCHAIN
-// FIDO2: an admin key on a FIDO2 security key, used through the agent-memory-keys helper (P2)
+// TPM: device keys through the agent-memory-keys helper (P2); FIDO2: admin keys, a later option
+// 4 was SECRET_SERVICE (dropped in round 18: on Linux the 0600 FILE is the device keystore)
 enum KeyProtection { KEY_PROTECTION_UNSPECIFIED = 0; KEY_PROTECTION_SECURE_ENCLAVE = 1; KEY_PROTECTION_TPM = 2;
-                     KEY_PROTECTION_KEYCHAIN = 3; KEY_PROTECTION_SECRET_SERVICE = 4; KEY_PROTECTION_FILE = 5;
+                     KEY_PROTECTION_KEYCHAIN = 3; reserved 4; KEY_PROTECTION_FILE = 5;
                      KEY_PROTECTION_FIDO2 = 6; }
-// FIDO2 (round 8: was PRESENCE): a person admin's FIDO2 key; POLKIT: the polkit password check, no key
-enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_FIDO2 = 1; ADMIN_KEY_KIND_POLKIT = 2;
-                    ADMIN_KEY_KIND_SERVICE = 3; ADMIN_KEY_KIND_UNPROTECTED = 4; }
+// OWNER (round 18): the owner admin key file that agent-memoryd init creates; SERVICE: a host's key;
+// FIDO2: a later option; 2 and 4 were POLKIT and UNPROTECTED (removed in round 18)
+enum AdminKeyKind { ADMIN_KEY_KIND_UNSPECIFIED = 0; ADMIN_KEY_KIND_FIDO2 = 1; reserved 2;
+                    ADMIN_KEY_KIND_SERVICE = 3; reserved 4; ADMIN_KEY_KIND_OWNER = 5; }
 
 // the agent identity file (access §3)
 message ServerRef { string id = 1; repeated string urls = 2; repeated string tls_pins = 3; }   // pins: "sha256:<hex of the SPKI hash>"
@@ -24,7 +26,7 @@ message EnrollStartInput { oneof target { string agent_id = 1; EnrollCreate crea
                            string platform = 4; bytes public_key = 5; KeyProtection protection = 6;
                            optional bytes fido2_credential = 8; }   // public_key: P-256, SubjectPublicKeyInfo DER; fido2_credential: with protection FIDO2
 message EnrollStartOutput { string enrollment_id = 1; string user_code = 2; uint32 expires_in_s = 3; uint32 interval_s = 4;
-                            bytes nonce = 5; bool approved = 6; string approve_hint = 7; }   // approved: automatic (single-user)
+                            bytes nonce = 5; reserved 6; string approve_hint = 7; }   // 6 was approved (automatic by the peer uid, round 18)
 message EnrollPollInput { string enrollment_id = 1; bytes signature = 2; }   // 64-byte r ‖ s over the canonical bytes of ("agent-memory-enroll/1", enrollment_id, nonce), access §6.4
 message EnrollPollOutput { string state = 1; optional string device_id = 2; optional AgentIdentity identity = 3;   // pending | approved | denied | expired
                            optional string admin_credential_id = 4; }

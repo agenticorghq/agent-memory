@@ -458,7 +458,7 @@ impl ::prost::Name for KeyProof {
 pub struct Hello {
     #[prost(message, optional, tag = "1")]
     pub input: ::core::option::Option<HelloInput>,
-    #[prost(oneof = "hello::Auth", tags = "2, 3, 4")]
+    #[prost(oneof = "hello::Auth", tags = "2, 3")]
     pub auth: ::core::option::Option<hello::Auth>,
 }
 /// Nested message and enum types in `Hello`.
@@ -469,8 +469,6 @@ pub mod hello {
         AccessToken(::prost::alloc::string::String),
         #[prost(message, tag = "3")]
         Key(super::KeyProof),
-        #[prost(bool, tag = "4")]
-        AdminPresence(bool),
     }
 }
 impl ::prost::Name for Hello {

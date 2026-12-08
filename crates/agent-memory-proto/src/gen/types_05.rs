@@ -15,8 +15,6 @@ pub struct HelloOutput {
     pub server_id: ::prost::alloc::string::String,
     #[prost(string, optional, tag = "7")]
     pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
-    #[prost(bool, tag = "8")]
-    pub single_user: bool,
 }
 impl ::prost::Name for HelloOutput {
     const NAME: &'static str = "HelloOutput";
@@ -594,8 +592,6 @@ pub struct EnrollStartOutput {
     pub interval_s: u32,
     #[prost(bytes = "vec", tag = "5")]
     pub nonce: ::prost::alloc::vec::Vec<u8>,
-    #[prost(bool, tag = "6")]
-    pub approved: bool,
     #[prost(string, tag = "7")]
     pub approve_hint: ::prost::alloc::string::String,
 }
