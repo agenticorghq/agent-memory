@@ -12,6 +12,7 @@ pub mod daemon;
 pub mod gateway;
 pub mod identity;
 pub mod init;
+pub mod inproc;
 pub mod layout;
 pub mod listener;
 pub mod ops;

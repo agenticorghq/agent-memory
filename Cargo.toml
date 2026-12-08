@@ -85,6 +85,16 @@ lexopt = "=0.3.2"
 # rcgen: the server's self-signed ECDSA P-256 certificate at `agentmemoryd init`; never in the CLI.
 rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "ring"] }
 
+# The light CLI's size profile (S-1: z, s and 3 have the same latency; z is the smallest). Build it
+# with `cargo build --profile cli -p agent-memory`; the budgets test measures that binary.
+[profile.cli]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
