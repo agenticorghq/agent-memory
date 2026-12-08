@@ -23,7 +23,9 @@ use crate::runtime::lanes::Priority;
 use crate::sanitize::sanitize;
 use crate::storage::*;
 use crate::text::{normalize_gist, text_hash};
+use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
+use crate::write::entities::Asserter;
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -58,7 +60,8 @@ fn message_trust(role: &str, declared: Option<i32>, connection: Trust) -> Result
 
 /// One prepared event of a call.
 enum Item {
-    Episode(NewEpisode),
+    /// An episode and the authors of its messages by `seq`.
+    Episode(Box<(NewEpisode, Vec<(u32, AuthorRef)>)>),
     Event(Box<capture_events::Planned>),
 }
 
@@ -128,8 +131,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         let mut budget = MAX_BYTES;
         let mut messages = Vec::with_capacity(e.messages.len());
+        let mut message_authors = Vec::new();
         for (j, m) in e.messages.iter().enumerate() {
             let field = format!("events[{i}].messages[{j}]");
+            if let Some(a) = &m.author {
+                message_authors.push((j as u32, AuthorRef::new(ctx, a, &format!("{field}.author"))?));
+            }
             let source = message_trust(&m.role, m.source, connection).map_err(|x| x.field(format!("{field}.role")))?;
             let text = sanitize(&redact(cut(&m.text, budget)).text);
             budget = budget.saturating_sub(text.len());
@@ -145,24 +152,39 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let id = ctx.engine.ids.uuid_v7(now);
         let min_trust = messages.iter().map(|m| m.source).min_by_key(|t| t.rank()).unwrap_or(connection);
         let bytes = messages.iter().map(|m| m.text.len() as u64).sum();
-        prepared.push(Item::Episode(NewEpisode {
-            episode: Episode {
-                rid: EpisodeRid(0),
-                id,
-                r#ref: short_ref(RefKind::Episode, &id),
-                session: session.clone(),
-                trajectory: ctx.meta.trajectory.clone(),
-                created_by: ctx.caller.credential.clone(),
-                min_trust,
-                bytes,
-                occurred_at: at,
-                recorded_at: now,
-                state: if extract { EpisodeState::Queued } else { EpisodeState::Stored },
-                extracted_at: None,
+        prepared.push(Item::Episode(Box::new((
+            NewEpisode {
+                episode: Episode {
+                    rid: EpisodeRid(0),
+                    id,
+                    r#ref: short_ref(RefKind::Episode, &id),
+                    session: session.clone(),
+                    trajectory: ctx.meta.trajectory.clone(),
+                    created_by: ctx.caller.credential.clone(),
+                    min_trust,
+                    bytes,
+                    occurred_at: at,
+                    recorded_at: now,
+                    state: if extract { EpisodeState::Queued } else { EpisodeState::Stored },
+                    extracted_at: None,
+                },
+                messages,
             },
-            messages,
-        }));
+            message_authors,
+        ))));
     }
+    // The registry learns the identities an admin connection may create before any store does.
+    let named: Vec<&AuthorRef> = prepared
+        .iter()
+        .flat_map(|i| match i {
+            Item::Episode(e) => e.1.iter().map(|x| &x.1).collect::<Vec<_>>(),
+            Item::Event(p) => p.author.iter().collect(),
+        })
+        .collect();
+    authors::announce(ctx, &named)?;
+    let may_create = ctx.is_admin();
+    let credential = ctx.caller.credential.clone();
+    let trust = ctx.grant.trust;
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
         if let Some(s) = &sess_write {
             txn.put_session(s)?;
@@ -172,7 +194,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         for (i, item) in prepared.into_iter().enumerate() {
             let mut ep = match item {
                 Item::Event(plan) => {
-                    let (r#ref, id) = capture_events::apply(txn, *plan, now)?;
+                    let by = Asserter { by: &credential, trust };
+                    let (r#ref, id) = capture_events::apply(txn, *plan, may_create, by, now)?;
                     affected.push(id);
                     accepted.push(CaptureAccepted {
                         event: i as u32,
@@ -182,11 +205,23 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                     });
                     continue;
                 }
-                Item::Episode(ep) => ep,
+                Item::Episode(e) => *e,
             };
-            tie_to_memories(txn, &mut ep);
-            let r#ref = ep.episode.r#ref.clone();
-            let rid = txn.put_episode(&ep)?;
+            tie_to_memories(txn, &mut ep.0);
+            let r#ref = ep.0.episode.r#ref.clone();
+            let rid = txn.put_episode(&ep.0)?;
+            let by = Asserter { by: &credential, trust };
+            // Who said which message: the boost of the episode generator reads it (recall §3.1).
+            let mut said = Vec::new();
+            for (seq, a) in &ep.1 {
+                if let Some(node) = authors::ensure(txn, a, may_create, by, now)? {
+                    said.push((*seq, node));
+                }
+            }
+            if !said.is_empty() {
+                txn.set_message_authors(rid, &said)?;
+            }
+            let ep = ep.0;
             if extract {
                 txn.enqueue(&[NewJob {
                     kind: JobKind::Extract,

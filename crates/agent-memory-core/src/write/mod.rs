@@ -2,6 +2,7 @@
 //! path is `intake`.
 
 pub mod agents;
+pub mod authors;
 pub mod capture;
 pub mod capture_events;
 pub mod entities;

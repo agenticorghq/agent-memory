@@ -18,6 +18,8 @@ use crate::error::ApiError;
 use crate::model::enums::Trust;
 use crate::model::memory::Origin;
 use crate::storage::*;
+use crate::write::authors::{self, AuthorRef};
+use crate::write::entities::Asserter;
 use crate::write::intake::{self, Prepared};
 use crate::write::outcomes::{default_feedback, default_outcome, SOURCE_KINDS};
 
@@ -26,8 +28,10 @@ pub struct Planned {
     pub prepared: Prepared,
     /// Signals for `refs` (re-appraisal evidence on earlier memories): `(field, ref, signal)`.
     pub ref_signals: Vec<(String, String, SignalWrite)>,
-    /// A feedback's author: an identity that a node holds replaces the name as the mention.
-    pub author: Option<(String, String)>,
+    /// A feedback's author. A node that holds its identity (an admin connection creates one when
+    /// none does) is linked to the memory with the mention role `author`, not `mention`; an author
+    /// no node resolves to stays a name for the link stage.
+    pub author: Option<AuthorRef>,
 }
 
 /// Whether the event is one of the always-accepted kinds (back-pressure, ingestion §3.5).
@@ -164,17 +168,10 @@ fn feedback(ctx: &Ctx, i: usize, at: i64, e: &FeedbackEvent) -> Result<Planned, 
         .as_ref()
         .filter(|a| !a.name.trim().is_empty() || a.identity.as_deref().is_some_and(|x| !x.is_empty()))
         .ok_or_else(|| ApiError::invalid(format!("{p}author"), "a feedback names its author"))?;
-    let name = if author.name.trim().is_empty() {
-        author.identity.clone().unwrap_or_default()
-    } else {
-        author.name.trim().to_string()
-    };
-    let kind = match Some(author.kind.as_str()) {
-        None | Some("") | Some("person") => "person",
-        Some("agent") => "agent",
-        Some(_) => return Err(ApiError::invalid(format!("{p}author.kind"), "person or agent")),
-    };
-    // The author is mentioned by name here; an identity a node holds replaces it in the lane.
+    let author = AuthorRef::new(ctx, author, &format!("{p}author"))?;
+    let (name, kind) = (author.name.clone(), author.kind);
+    // The author is mentioned by name here; the lane replaces that with the author's node and the
+    // mention role `author` when a node resolves.
     let mut input = base_input(&e.text, None, std::slice::from_ref(&name), MemoryKind::Event);
     input.entity_kinds.insert(name.clone(), kind.to_string());
     let mut prepared = intake::prepare(ctx, &input, Origin::Capture, Some(at), &p)?;
@@ -202,7 +199,7 @@ fn feedback(ctx: &Ctx, i: usize, at: i64, e: &FeedbackEvent) -> Result<Planned, 
     Ok(Planned {
         prepared,
         ref_signals,
-        author: author.identity.clone().filter(|x| !x.is_empty()).map(|id| (name, id)),
+        author: Some(author),
     })
 }
 
@@ -217,17 +214,26 @@ fn observation(ctx: &Ctx, i: usize, at: i64, e: &ObservationEvent) -> Result<Pla
     })
 }
 
-/// Writes a planned event in the lane: the memory, then the signals on the memories it refers to.
-/// Returns the new memory's ref and id.
-pub fn apply(txn: &mut dyn WriteTxn, mut plan: Planned, now: Millis) -> Result<(String, String), ApiError> {
-    if let Some((name, identity)) = &plan.author {
-        // A node that holds the author's identity is the mention; otherwise the name stands.
-        if txn.node_by_identity(identity)?.is_some() {
-            for a in &mut plan.prepared.memory.link_hints.about {
-                if a == name {
-                    *a = identity.clone();
-                }
-            }
+/// Writes a planned event in the lane: the memory (a feedback's author linked with the role
+/// `author`), then the signals on the memories it refers to. `by` is the connection's asserter;
+/// only an admin connection (`may_create`) creates the author's node. Returns the new memory's ref
+/// and id.
+pub fn apply(
+    txn: &mut dyn WriteTxn,
+    mut plan: Planned,
+    may_create: bool,
+    by: Asserter<'_>,
+    now: Millis,
+) -> Result<(String, String), ApiError> {
+    let mut author_node = None;
+    if let Some(a) = &plan.author {
+        if let Some(node) = authors::ensure(txn, a, may_create, by, now)? {
+            // The author is the memory's `author`, not also a `mention`: the link stage never sees the name.
+            let key = crate::text::name_key(&a.name);
+            let hints = &mut plan.prepared.memory.link_hints;
+            hints.about.retain(|x| crate::text::name_key(x) != key);
+            hints.entity_kinds.retain(|(n, _)| crate::text::name_key(n) != key);
+            author_node = Some(node);
         }
     }
     let mut targets = Vec::new();
@@ -239,7 +245,17 @@ pub fn apply(txn: &mut dyn WriteTxn, mut plan: Planned, now: Millis) -> Result<(
         });
     }
     let id = plan.prepared.memory.memory.id.hyphenated();
-    let (written, _, _) = intake::apply(txn, plan.prepared, now)?;
+    let (written, _, rid) = intake::apply(txn, plan.prepared, now)?;
+    if let Some(node) = author_node {
+        if let Some(m) = txn.memories(&[rid])?.into_iter().next() {
+            txn.put_mentions(&[MentionWrite {
+                node,
+                memory: rid,
+                role: wire::MentionRole::Author as i32,
+                at: crate::pipeline::link::mention_at(&m),
+            }])?;
+        }
+    }
     if !targets.is_empty() {
         txn.put_signals(&targets)?;
     }
