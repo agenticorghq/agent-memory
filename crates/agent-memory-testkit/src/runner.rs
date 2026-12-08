@@ -49,6 +49,26 @@ pub type ServerFactory = Arc<dyn Fn(Arc<Engine>, Arc<VirtualClock>) -> ServerCal
 /// The phase this harness gates: steps of later phases are skipped.
 pub const HARNESS_PHASE: &str = "P1a";
 
+/// The phase a run gates: `HARNESS_PHASE`, or `AGENT_MEMORY_TRACE_PHASE` (`P1b`, ...) so that a
+/// package can run its own later-phase steps before the phase's exit moves the constant.
+pub fn harness_phase() -> String {
+    if let Some(p) = PHASE_OVERRIDE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        return p;
+    }
+    std::env::var("AGENT_MEMORY_TRACE_PHASE")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| HARNESS_PHASE.to_string())
+}
+
+static PHASE_OVERRIDE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Gates `phase` (or the default again) for the rest of this process: a test binary that runs a
+/// package's later-phase steps sets it once, before running, and leaves it.
+pub fn set_harness_phase(phase: Option<&str>) {
+    *PHASE_OVERRIDE.lock().unwrap_or_else(|e| e.into_inner()) = phase.map(str::to_string);
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Pass,
@@ -252,7 +272,7 @@ impl<'a> Runner<'a> {
             }
         }
         if let Some(p) = step.get("phase").and_then(Value::as_str) {
-            if phase_rank(p) > phase_rank(HARNESS_PHASE) {
+            if phase_rank(p) > phase_rank(&harness_phase()) {
                 self.kill_labels(step, Status::Skipped);
                 let op = method_of(t, step).map(|m| m.cli).unwrap_or(t);
                 self.record(line, step, op, Status::Skipped, Some(format!("phase {p}")));
