@@ -15,7 +15,7 @@ mod sys;
 use std::io;
 use std::os::fd::AsRawFd;
 
-pub use sys::{effective_uid, install_termination_handlers, termination_requests};
+pub use sys::{effective_uid, install_termination_handlers, keyring_add, keyring_read, keyring_remove, termination_requests};
 
 /// The process on the other end of a Unix-domain socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,5 +58,27 @@ mod tests {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let c = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
         set_tcp_keepalive(&c, 60).unwrap();
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod keyring_tests {
+    use super::*;
+
+    #[test]
+    fn the_user_keyring_round_trips_expires_and_is_removed() {
+        let desc = format!("agent-memory:test:{}", std::process::id());
+        match keyring_add(&desc, b"1700\namt_token", 2) {
+            // Docker's default seccomp profile, or a full quota: the CLI falls back to a file.
+            Err(e) if matches!(e.raw_os_error(), Some(libc::EPERM | libc::EDQUOT | libc::ENOSYS)) => return,
+            other => other.unwrap(),
+        }
+        assert_eq!(keyring_read(&desc).unwrap().unwrap(), b"1700\namt_token");
+        keyring_remove(&desc).unwrap();
+        assert_eq!(keyring_read(&desc).unwrap(), None);
+        keyring_remove(&desc).unwrap();
+        keyring_add(&desc, b"x", 1).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2200));
+        assert_eq!(keyring_read(&desc).unwrap(), None, "a key expires with the token's lifetime");
     }
 }

@@ -192,3 +192,31 @@ fn an_enroll_poll_without_the_keys_signature_never_returns_a_device() {
     w.running().gateway.auth.deny_enrollment(&enrollment.id, "test").unwrap();
     assert_eq!(init.join().unwrap(), 1);
 }
+
+#[test]
+fn five_wrong_codes_lock_approvals_for_five_minutes_ac_6() {
+    let w = World::start(Opts {
+        virtual_clock: true,
+        ..Opts::default()
+    });
+    let mut env = w.env.clone();
+    env.config_dir = w.root.join("nokeys");
+    env.state_dir = w.root.join("nokeys-state");
+    let (init, out, _err) = spawn_cli(env, vec!["init".into(), "locked".into()]);
+    let code = wait_for(&out, "enrollment approve ");
+    for i in 0..5 {
+        let r = w.cli(&["enrollment", "approve", &format!("ZZZZ-ZZ{i}Z")]);
+        assert_eq!(r.code, 1, "{}", r.all());
+    }
+    // The right code is refused while locked.
+    let locked = w.cli(&["enrollment", "approve", &code]);
+    assert_eq!(locked.code, 1, "{}", locked.all());
+    assert!(locked.err.contains("busy") && locked.err.contains("five wrong"), "{}", locked.err);
+    assert!(w.audit().contains("enroll_locked"), "{}", w.audit());
+    // After five minutes it works (the enrollment itself lives ten).
+    w.virtual_clock.as_ref().unwrap().advance(5 * 60 * 1000 + 1).unwrap();
+    let ok = w.cli(&["enrollment", "approve", &code]);
+    assert_eq!(ok.code, 0, "{}", ok.all());
+    assert_eq!(init.join().unwrap(), 0);
+    assert_eq!(w.running().gateway.auth.devices(None).len(), 1);
+}

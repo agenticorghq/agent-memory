@@ -13,16 +13,27 @@ use agent_memory_platform::keystore::{self, Key, KeyError};
 
 use crate::env::Env;
 
+/// An id as a path component: one that is not `[A-Za-z0-9_-]` (a committed identity file or a
+/// server's answer must not reach out of the keys directory, audit finding 14) becomes a name no
+/// real id has.
+fn component(id: &str) -> &str {
+    if id.is_empty() || crate::identity::safe_id(id) {
+        id
+    } else {
+        "invalid-id"
+    }
+}
+
 fn dir(env: &Env, server_id: &str) -> PathBuf {
-    env.config_dir.join("keys").join(server_id)
+    env.config_dir.join("keys").join(component(server_id))
 }
 
 pub fn key_path(env: &Env, server_id: &str, agent_id: &str) -> PathBuf {
-    dir(env, server_id).join(format!("{agent_id}.key"))
+    dir(env, server_id).join(format!("{}.key", component(agent_id)))
 }
 
 pub fn device_path(env: &Env, server_id: &str, agent_id: &str) -> PathBuf {
-    dir(env, server_id).join(format!("{agent_id}.device"))
+    dir(env, server_id).join(format!("{}.device", component(agent_id)))
 }
 
 /// A device key and the id the server gave it.
@@ -204,20 +215,61 @@ fn cache_file(env: &Env, server_id: &str, who: &str) -> Option<PathBuf> {
     Some(base.join("tokens").join(name))
 }
 
-/// The cached token for (server, agent or credential), when it is still valid for at least five
-/// seconds. A missing, unreadable, too-open or expired file is no token.
-pub fn cache_get(env: &Env, server_id: &str, who: &str) -> Option<Cached> {
-    let path = cache_file(env, server_id, who)?;
-    let bytes = pfs::read_private(&path, 512).ok()?;
-    let text = String::from_utf8(bytes).ok()?;
+/// Whether the kernel user keyring may be tried (`AGENT_MEMORY_KEYRING=off` skips it: a sandbox
+/// that is known to refuse it, and the tests of the fallback).
+fn keyring_wanted(env: &Env) -> bool {
+    cfg!(target_os = "linux") && env.var("AGENT_MEMORY_KEYRING") != Some("off")
+}
+
+/// The keyring description of a cached token.
+fn keyring_desc(server_id: &str, who: &str) -> String {
+    let digest = ring::digest::digest(&ring::digest::SHA256, format!("{server_id}/{who}").as_bytes());
+    let name: String = digest.as_ref()[..12].iter().map(|b| format!("{b:02x}")).collect();
+    format!("agent-memory:token:{name}")
+}
+
+fn parse_cached(env: &Env, bytes: &[u8]) -> Option<Cached> {
+    let text = std::str::from_utf8(bytes).ok()?;
     let (exp, token) = text.split_once('\n')?;
     let expires_at_ms: i64 = exp.parse().ok()?;
     let token = token.trim().to_string();
     (expires_at_ms - 5_000 > env.now_ms() && token.starts_with("amt_")).then_some(Cached { token, expires_at_ms })
 }
 
-/// Caches a token (a no-op without a runtime directory).
+/// The cached token for (server, agent or credential), when it is still valid for at least five
+/// seconds: from the kernel `@u` keyring (an expired key, `EKEYEXPIRED`, is no token: renew), else
+/// from the `0600` file under the runtime directory. A missing, unreadable, too-open or expired
+/// entry is no token.
+pub fn cache_get(env: &Env, server_id: &str, who: &str) -> Option<Cached> {
+    if keyring_wanted(env) {
+        if let Ok(Some(bytes)) = agent_memory_platform::keyring_read(&keyring_desc(server_id, who)) {
+            if let Some(c) = parse_cached(env, &bytes) {
+                return Some(c);
+            }
+        }
+    }
+    let path = cache_file(env, server_id, who)?;
+    let bytes = pfs::read_private(&path, 512).ok()?;
+    parse_cached(env, &bytes)
+}
+
+/// Caches a token: in the `@u` keyring with a timeout equal to its remaining lifetime; where the
+/// keyring refuses (`EPERM` under Docker's default seccomp profile, `EDQUOT`, no support) in a
+/// `0600` file under the runtime directory; without one, nowhere (the CLI renews per call).
 pub fn cache_put(env: &Env, server_id: &str, who: &str, token: &str, expires_at_ms: i64) {
+    let payload = format!("{expires_at_ms}\n{token}\n");
+    if keyring_wanted(env) {
+        let left_s = ((expires_at_ms - env.now_ms()).max(0) as u64)
+            .div_ceil(1000)
+            .clamp(1, u64::from(u32::MAX)) as u32;
+        if agent_memory_platform::keyring_add(&keyring_desc(server_id, who), payload.as_bytes(), left_s).is_ok() {
+            // A stale file from an earlier fallback would shadow nothing, but must not outlive it.
+            if let Some(path) = cache_file(env, server_id, who) {
+                let _ = std::fs::remove_file(path);
+            }
+            return;
+        }
+    }
     let Some(path) = cache_file(env, server_id, who) else { return };
     let Some(dir) = path.parent() else { return };
     if let Some(base) = dir.parent() {
@@ -228,10 +280,13 @@ pub fn cache_put(env: &Env, server_id: &str, who: &str, token: &str, expires_at_
     if pfs::ensure_private_dir(dir).is_err() {
         return;
     }
-    let _ = pfs::write_private_atomic(&path, format!("{expires_at_ms}\n{token}\n").as_bytes(), true);
+    let _ = pfs::write_private_atomic(&path, payload.as_bytes(), true);
 }
 
 pub fn cache_remove(env: &Env, server_id: &str, who: &str) {
+    if keyring_wanted(env) {
+        let _ = agent_memory_platform::keyring_remove(&keyring_desc(server_id, who));
+    }
     if let Some(path) = cache_file(env, server_id, who) {
         let _ = std::fs::remove_file(path);
     }

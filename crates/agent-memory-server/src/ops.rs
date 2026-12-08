@@ -393,11 +393,19 @@ fn enrollment_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
 
 fn enrollment_approve(gw: &Gateway, conn: &ConnInfo, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: EnrollmentApproveInput = decode(input)?;
-    let e = gw
+    // Five approvals with a wrong code lock approvals for five minutes (access 6.3).
+    if let Some(ms) = gw.auth.approvals_locked() {
+        return Err(ApiError::busy(ms.min(u64::from(u32::MAX)) as u32)
+            .hint("five wrong user codes locked approvals for five minutes; check the code on the requesting machine"));
+    }
+    let Some(e) = gw
         .auth
         .enrollment_by_code(&inp.user_code)
         .filter(|e| e.state == EnrollState::Pending)
-        .ok_or_else(|| ApiError::not_found("no pending enrollment has this code").field("user_code"))?;
+    else {
+        gw.auth.note_wrong_code(&who.caller.credential);
+        return Err(ApiError::not_found("no pending enrollment has this code").field("user_code"));
+    };
     if e.spec.admin_key {
         return Err(ApiError::unsupported("admin key enrollment arrives with FIDO2 keys (P2)"));
     }

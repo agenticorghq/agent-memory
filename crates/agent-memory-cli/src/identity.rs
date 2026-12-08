@@ -67,6 +67,11 @@ fn strings(v: &J, key: &str, what: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
+/// An id that may become part of a file name: `[A-Za-z0-9_-]`, 1 to 128 bytes (no dot, no slash).
+pub fn safe_id(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 /// Parses and validates an identity file; `dir_name` is the directory it sits in (the handle).
 pub fn parse(text: &str, dir_name: &str) -> Result<Identity, String> {
     let v = json::parse(text).map_err(|e| format!("not a valid identity file: {e}"))?;
@@ -91,8 +96,9 @@ pub fn parse(text: &str, dir_name: &str) -> Result<Identity, String> {
         return Err(format!("handle {handle:?} must equal the directory name {dir_name:?}"));
     }
     let agent_id = string(&v, "agent_id", "identity file")?;
-    if agent_id.is_empty() || agent_id.len() > 128 || agent_id.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err("agent_id must be 1 to 128 bytes without whitespace".into());
+    // Ids build key and device file names, so only [A-Za-z0-9_-] (audit finding 14).
+    if !safe_id(agent_id) {
+        return Err("agent_id must be 1 to 128 characters of [A-Za-z0-9_-]".into());
     }
     let display_name = string(&v, "display_name", "identity file")?;
     if display_name.chars().count() > 64 {
@@ -103,7 +109,10 @@ pub fn parse(text: &str, dir_name: &str) -> Result<Identity, String> {
     let server_id = string(server, "id", "server")?;
     let urls = strings(server, "urls", "server")?;
     let pins = strings(server, "tls_pins", "server")?;
-    if server_id.is_empty() || urls.is_empty() {
+    if !safe_id(server_id) {
+        return Err("server.id must be 1 to 128 characters of [A-Za-z0-9_-]".into());
+    }
+    if urls.is_empty() {
         return Err("server needs an id and at least one url".into());
     }
     for u in &urls {
