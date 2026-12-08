@@ -1,7 +1,8 @@
 # agent-memory: review and decision ledger
 
-This file is the single decision ledger. The newest entry, [round 23](#round-23-2026-12-08-p1b-gaps-closed)
-(the P1b gaps closed), is first below; [round 22](#round-22-2026-12-08-p1b-closeout) is the P1b closeout. Read it top down:
+This file is the single decision ledger. The newest entry, [round 24](#round-24-2026-12-08-p1b-exit)
+(the P1b exit: P1 is done), is first below, then [round 23](#round-23-2026-12-08-p1b-gaps-closed)
+(the P1b gaps closed); [round 22](#round-22-2026-12-08-p1b-closeout) is the P1b closeout. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
 2. [Round 21](#round-21-2026-12-08-specs-in-line-with-p1b-as-built): the specs brought
@@ -78,6 +79,42 @@ This file is the single decision ledger. The newest entry, [round 23](#round-23-
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 24 (2026-12-08): P1b exit
+
+P1 (P1a and P1b) is done: every package of [p1a.md](plans/p1a.md) and [p1b.md](plans/p1b.md) is
+merged with its closeout, its gaps (round 23), the P0 leftovers and the capacity fixes, and the full
+workspace passes (105 test binaries, fmt, clippy `-D warnings`, the codegen and I-4 gates, the
+fixtures, the doc links, `cargo deny`). Dogfooding starts now ([runbook](runbooks/dogfood.md)).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| D2 (owner) | No reference runner for now: P1b exits on the shared 4-core VM's numbers, every fsync- or CPU-bound one labelled provisional; the block-level `dm-log-writes` test is deferred until a machine with device-mapper exists (the harness is built; `bench blocklevel check` names what is missing) |
+| AM-ADR-90 | **`I` (salience) does not rank by default** (`recall.salience_factor = false`). F17 measured S3 with `R` and `I` at 1.7 NDCG points below without (A1b-2 allows 1.0), all of it from `I` reading novelty-only salience on a corpus with no outcomes or feedback (LongMemEval: about 0.5); `R` alone passes (0.750 against 0.750). Appraisal still sets the decay rate, `list --order salience`, `about` and `context`; the switch turns `I` back on once outcomes and feedback, or a QA run (D8), show it helps. Recall §3.2 and architecture §12 carry the key |
+
+### Exit status (A1a and A1b ids in the plans)
+
+| Gate | Result |
+| --- | --- |
+| A1a-9 recall end to end from a sandbox | p95 37-74 ms against 99, `vector_late` at most 0.4 % (A13) |
+| A1a-4 write budgets | `remember` e2e p95 5.0-6.1 ms over the Unix socket and loopback TLS (provisional disk) |
+| A1a-6 crash loop | 50 kill -9 cycles, 53,567 acknowledged writes, none lost or doubled |
+| A1b-1 to A1b-4 | Pass (S6, S8, S7, S10, S9, S11, S2, S5 P1b; FP-1 to FP-10; I-10 to I-12, I-15, I-17) |
+| A1b-2 S3 with `R` and `I` | Passes with `R` on and `I` off by default (AM-ADR-90) |
+| A1b-5 fleet | 2,000 stores x 10,000 memories within budget; warm and cold opens pass (provisional) |
+| A1b-5 capacity, one agent | 3,508 acks/s against 2,000 after the three capacity fixes (was 352; provisional) |
+| A1b-5 capacity, 100 agents | **3,026 acks/s against 10,000: not met** (provisional). After the fixes CPU per ack is 0.95 ms (was 6.6); the next cost is write amplification, about 38 WAL frames (150 KB) per ack from the row, its FTS and trigram pages, the outbox, the ops log and the jobs. Deferring lexical indexing from intake to the pipeline is the candidate fix, a schema and read-your-writes trade-off for P2 ([results](../crates/agent-memory-testkit/external-results/p1b-b9/after-fixes.md)) |
+| A1b-5 block-level power loss | Deferred (D2) |
+
+### Open for the owner
+
+- Paid QA of P1b's ranking (D8, about $25 with GPT-4o), when paid runs are back on; it is also the
+  evidence to turn `I` back on.
+- The 100-agent capacity gap: decide in P2 whether to defer lexical indexing (above), after a run on
+  real hardware.
+- Dogfooding: confirm the Claude Code hook payloads and the 1.0.38 and 2.0.0 version thresholds.
 
 ## Round 23 (2026-12-08): P1b gaps closed
 
@@ -180,7 +217,7 @@ The round 21 docs pass is the architect's and is not touched here.
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is done** (merged into `eval-first-build`, `a12743b`); **P1a is done** (A13 merged, closed out in round 20; the specs brought in line with it in round 19); **P1b's features are complete** (merged with their closeout, round 22; the specs brought in line in round 21), B9's bench runs are in flight and the block-level power-loss test waits for the reference runner (D2); P1b was planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17; re-split in round 18) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is done** (merged into `eval-first-build`, `a12743b`); **P1a is done** (A13 merged, closed out in round 20; the specs brought in line with it in round 19); **P1b is done** (round 24: merged with its closeout, gaps and capacity fixes; the 100-agent capacity gate is not met on the shared VM and the block-level power-loss test is deferred, D2; `I` ranks only when switched on, AM-ADR-90); P1b was planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17; re-split in round 18) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 | Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided

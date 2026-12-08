@@ -140,7 +140,7 @@ final(d) = rrf(d) · T · C · U · S · B · X · R · I
 | `B` time-bounded | 1.15 for a current time-bounded memory (plans, freezes): read as current with a `valid_to` (a superseded memory is never current) | |
 | `X` stale | 0.7 when the memory's source anchor is stale | Re-read before relying |
 | `R` activation | `0.75 + 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25 ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
-| `I` salience | `0.9 + 0.3 · S` | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
+| `I` salience | `0.9 + 0.3 · S`; 1 unless `recall.salience_factor` is on (off by default, AM-ADR-90, round 24) | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
 
 Factors by phase: P1a uses `T`, `C`, `S` and `B`; P1b adds `R` and `I` (appraisal and activation);
 P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
