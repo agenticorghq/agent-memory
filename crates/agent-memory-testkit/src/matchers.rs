@@ -1,6 +1,7 @@
 //! Subset matching of expectations against responses (fixtures/README.md): objects key by key,
 //! arrays element by element, scalars by equality, `null` matches null; matchers `$ref`, `$len`,
-//! `$le`, `$ge`, `$ne`, `$in`, `$contains`.
+//! `$le`, `$ge`, `$ne`, `$in`, `$contains`, and on strings `$has` (contains the text) and `$lacks`
+//! (an absent or null value, or a string without the text).
 
 use std::collections::HashMap;
 
@@ -57,6 +58,8 @@ enum Matcher<'a> {
     Ne(&'a Value),
     In(&'a Vec<Value>),
     Contains(&'a Value),
+    Has(&'a str),
+    Lacks(&'a str),
 }
 
 fn matcher(v: &Value) -> Option<Matcher<'_>> {
@@ -73,6 +76,8 @@ fn matcher(v: &Value) -> Option<Matcher<'_>> {
         "$ne" => Matcher::Ne(x),
         "$in" => Matcher::In(x.as_array()?),
         "$contains" => Matcher::Contains(x),
+        "$has" => Matcher::Has(x.as_str()?),
+        "$lacks" => Matcher::Lacks(x.as_str()?),
         _ => return None,
     })
 }
@@ -120,6 +125,15 @@ impl Matcher<'_> {
                     fail("expected one of the listed values".into())
                 }
             }
+            Matcher::Has(t) => match a {
+                Value::String(x) if x.contains(t) => None,
+                _ => fail(format!("expected a string containing {t:?}")),
+            },
+            Matcher::Lacks(t) => match a {
+                Value::Null => None,
+                Value::String(x) if !x.contains(t) => None,
+                _ => fail(format!("expected no {t:?}")),
+            },
             Matcher::Contains(v) => match a {
                 Value::Array(items) if items.iter().any(|x| mismatch(v, x, labels, path).is_none()) => None,
                 _ => fail(format!("expected an element matching {v}")),
