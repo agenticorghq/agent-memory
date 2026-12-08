@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 17, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P0 done, P1a merged but for A13).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -89,9 +89,12 @@ The storage port is in [storage §5](agent-memory-storage.md#5-storage-port). Th
 pub trait Embedder: Send + Sync {
     fn space(&self) -> &EmbeddingSpaceSpec;          // model, weights hash, dims, pooling, prefixes, max tokens
     fn max_batch(&self) -> usize;
-    fn state(&self) -> EmbedderState;                 // Loading | Ready | Unloaded | Failed(reason)
+    fn state(&self) -> EmbedderState;                 // Missing | Downloading{done, total} | Loading | Ready | Unloaded | Failed(reason)
     /// Unit-norm vectors of exactly `space().dims`; prefixes applied per purpose.
     fn embed(&self, purpose: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError>;
+    /// P1a A14: the first `cap` tokens of a query and the cache key (blake3 of the cut token ids);
+    /// the default cuts at whitespace words, a model with a tokenizer at tokens (recall §3.5).
+    fn query_cut(&self, text: &str, cap: usize) -> QueryCut;
 }
 pub enum Purpose { Query, Document }
 
@@ -263,8 +266,8 @@ Detailed implementation plans with work packages, as-built baselines and paralle
 | 1 | E0 - Foundation | about 2 weeks | Contract, generated code, the core skeleton over the memory backend, the trace runner and the bench | **Done** (`f84fbcd`) |
 | 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | **Done**, merged to `main` (`4fb1d8f`); A1a-8 and the BEIR NQ gate pending their corpora |
 | 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **Done** (`4cb97c1`; QA ran in E2-2 and the improvement cycles) |
-| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **In progress** ([plan](plans/p0.md)) |
-| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | Planned ([plan](plans/p1a.md)) |
+| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **Done** (merged `a12743b`; [plan](plans/p0.md)) |
+| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | **In progress**: A1-A12 and A14 merged into `eval-first-build` (A11 at `0764b02`), with the audit-1 fixes; A13 (the exit through the server, A1a-9, the dogfood) in flight ([plan](plans/p1a.md), round 19) |
 | 6 | P1b | 3 weeks | Appraisal, activation and tiers, capture, forgetting a person, identity admin | Planned ([plan](plans/p1b.md)) |
 | 7 | P2, P3a, P3b, P4 | as below | As before | |
 
@@ -340,7 +343,8 @@ E1-1), and the conformance suite for the E1 hot queries (A1a-1).
 **Result (round 15).** Met on both backends: rule recall 1.0, contradiction leakage 0, conflict
 precision and recall 1.0, unresolved honesty 1.0, check completeness 1.0, S3 paraphrase hybrid
 +0.335 Recall@10 over lexical alone, S11 precision 1.0; E1-1 and E1-2 met. Pending their corpora:
-A1a-3's BEIR NQ gate and A1a-8 (the 100k binary-code gate). Found: frequent-only H16 at 10k missed
+A1a-3's BEIR NQ gate and A1a-8 (the 100k binary-code gate), both met in P1a A12 (round 19: NQ
+-0.38 points; recall@50 0.989 / 0.985). Found: frequent-only H16 at 10k missed
 3 ms (re-budgeted to 10 ms, storage §10.3), and the fusion weights need calibrating (E2-3).
 
 ### E2 - External evaluation (done for retrieval; the QA run when approved)
@@ -445,6 +449,13 @@ Scope:
 
 Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines, including from
 sandboxes over TLS.
+
+**Status (round 19).** Merged into `eval-first-build`: A1-A12 and A14, and the audit-1 fixes
+([audit 1](plans/audit-1.md)); A11 completed at `0764b02` (export, upload, import, detach, attach,
+`agent move`). In flight: A13 (every P1a subset through the server, budgets, the crash loop, A1a-9
+and the dogfood exit). Met so far: A1a-3's NQ part and A1a-8 (A12). Built differently from the plan
+and now in the specs (REVIEW round 19): the server reads no configuration file yet; `vector_wait_ms`
+is withdrawn; the export does not carry every table yet; recall's weak seeds were not built.
 
 ### P1b - Appraisal, decay, capture, forgetting people, identity admin (3 weeks)
 

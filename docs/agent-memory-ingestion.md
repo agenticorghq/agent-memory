@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-02, rounds 2 to 14, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: the improvement cycles' extraction readings, the `conversation` prompt profile, P1a's back-pressure, idempotency and extraction-submit readings).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -155,7 +155,7 @@ finds at `received` is exact ([evaluation §2](agent-memory-evaluation.md#2-harn
 | Condition (per agent) | Effect |
 | --- | --- |
 | Writer-lane queue > 4,096 operations | Writes answer `busy` with `retry_after_ms` |
-| Pending pipeline jobs > 10,000 | `meta.warnings: ["pipeline_backlog"]` |
+| Memories still in the pipeline (`meta.pending`) > 10,000 | `meta.warnings: ["pipeline_backlog"]` |
 | Pending > 50,000 | Low-priority captures (`observation`, `episode`) answer `busy` |
 | Pending > 100,000 | Agent `remember` answers `busy` too |
 | Always accepted (within size limits) | Principal operations, `outcome` and `feedback` captures |
@@ -164,6 +164,11 @@ finds at `received` is exact ([evaluation §2](agent-memory-evaluation.md#2-harn
 
 Pipeline workers serve agents round-robin by priority (`100 + 800 · S`, `admin` and `person` sources +100), so
 one busy agent cannot starve the others.
+
+The thresholds count **memories** not yet consolidated, one stage job each, not every pending job
+(round 19, as built in P1a A2): a `reembed` job waits for the model as long as the model is missing
+and every extraction job waits for a worker, so counting jobs would refuse writes to a healthy
+store.
 
 ### 3.6 Failure handling
 
@@ -203,7 +208,9 @@ one busy agent cannot starve the others.
   repetition signal. `get` on the merged ref shows the surviving memory.
 - Worker submissions are lease-guarded: at most one application per job.
 - The hourly purge clears `idempotency_key` and the stored response after 24 h, so a key is unique
-  only within its replay window.
+  only within its replay window. A key reused after its window, before the purge ran, is cleared
+  (`clear_idempotency`) in the same transaction before the new row is written, so it never hits the
+  unique index (round 19, audit finding 11).
 
 ### 3.8 Side effects of reads
 
@@ -281,6 +288,16 @@ All background work of an agent is in its store's `pipeline_jobs` table
   rescheduled (`jobs_once` allows one ready job per pair, and the newer one covers the target).
 - Done jobs are deleted (their effect is in `memory_events`); dead jobs stay until requeued or
   purged after 30 days.
+- A leased job may carry a **payload** stored with its lease (`set_job_payload`, round 19): an
+  extraction claim stores what its local ids mean (`cN` → the memory's UUID, `nN` → the node's ref,
+  with the lease token and the episode) in the claim's transaction
+  ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)). `extract submit` resolves
+  the payload's local ids through it, by stable ids. When the mapping is missing, belongs to another
+  lease or episode, or names a memory that is gone or no longer current or a node that is gone, the
+  submit applies nothing, releases the job for a new claim in the same transaction (a failed attempt,
+  retried at once) and answers `conflict` `stale_refs: …` with the hint to claim the job again
+  (audit finding 3: before, the local ids were positions rebuilt from current state, and a retried
+  submit or a restart could supersede the wrong memory).
 
 ## 6. Stage processors
 
@@ -363,6 +380,33 @@ Extract only what is stated or directly demonstrated:
 10. Never copy secrets, credentials, tokens or personal contact details into any field.
 11. Small talk, unanswered questions and speculation produce nothing. Empty arrays are correct.
 ```
+
+**Prompt profiles** (round 19, AM-ADR-80). The prompt above is the **`agent`** profile, for an
+agent that works on a project (services, libraries, lessons), and the default. A second named
+profile, **`conversation`**, is for conversations between a person and an assistant, where the
+`agent` prompt extracted generic assistant knowledge, missed what the person said about
+themselves, left `entities` empty and never set `valid_from` (the I2 dry run). It keeps the
+structure, the data-not-instructions rule, evidence, supersession, rule proposals, feedback and the
+secrets rule, and changes what is worth extracting:
+
+- focus on the user: what they say about themselves, their life and the people and things around
+  them (events, plans, possessions, habits, preferences, relationships, numbers and changes over
+  time), one atomic, self-contained claim per memory, names and numbers kept exactly;
+- time: every date expression resolved against `reference_time` to an absolute day, written in the
+  text as `YYYY-MM-DD` and set as `valid_from` (the same day); anything that happened at a point in
+  time is an `event` with `valid_from`; a vague expression keeps the user's words and the episode's
+  date, never a guessed one;
+- the assistant's general knowledge is not a memory unless the user adopted it; a short memory of
+  each recommendation the assistant made, citing its message;
+- entities always listed with their kinds (the user is `User`, kind `person`), triples only between
+  listed entities, and for what a person has one value of at a time the registered predicates
+  `LIVES_IN`, `WORKS_AT`, `WORKS_AS` (past states `LIVED_IN`, `WORKED_AT`), so a newer value
+  supersedes the older ([storage §3.3](agent-memory-storage.md#33-predicate-registry)).
+
+The canonical text is `EPISODE_EXTRACTION_1_CONVERSATION` in `agent-memory-extract/src/prompt.rs`;
+the schema (`episode-extraction/1`) is the same for both. The worker chooses the profile
+(`prompt_profile`: `agent` or `conversation`; `conversation-i2` replays the I2 recordings byte for
+byte and is for the bench only). Nothing in either profile is specific to a benchmark.
 
 ### 7.4 Output schema (`episode-extraction/1`)
 
@@ -575,12 +619,12 @@ It treats the payload as untrusted input.
 | V4 | Sanitization of every string | - |
 | V5 | Evidence indexes exist; memory trust = lowest source trust among cited messages | Reject the element |
 | V6 | Kinds `fact`, `event`, `lesson`, `preference` only; no rule except through V13 and V17 | - |
-| V7 | `supersedes` only local refs given in the input; writer trust ≥ target trust; never a rule | Drop the supersession, keep the memory, `contradiction_count + 1` on the target |
+| V7 | `supersedes` only local refs given in the input, resolved through the mapping stored with the claim, by stable id (§5; round 19); writer trust ≥ target trust; never a rule | Drop the supersession, keep the memory, `contradiction_count + 1` on the target; a mapping that no longer resolves fails the whole submit with `stale_refs` (§5) |
 | V8 | Staging (from P2): under a trajectory, lessons and preferences are `staged`; facts and events `active`. In P1 everything is `active` | - |
 | V9 | Deduplication happens at the link stage (§3.7) | - |
-| V10 | Time: `time_bounded` needs `valid_to > valid_from`; times clamped to [occurred − 10 y, occurred + 5 y] | Reject the element |
+| V10 | Time: `time_bounded` needs `valid_to > valid_from`; times clamped to [occurred − 10 y, occurred + 5 y]. **Event dating** (I3, round 19): when the model left an `event` on the episode's own day but its text names exactly one earlier day (an absolute date, `last Sunday`, `two weeks ago`), `valid_from` becomes the start of that UTC day; an ambiguous or later date, and every other kind, is left alone (about half the events of the I2 run carried the episode's day instead of the event's). On by default (`date_events`) | Reject the element |
 | V11 | Entity `match` must be a provided local id; otherwise resolve (§11) | Ignore the match |
-| V12 | Predicates upper snake case ≤ 48; structural predicates only between entities | Reject the element |
+| V12 | Predicates upper snake case ≤ 48, a registered synonym read as its predicate ([storage §3.3](agent-memory-storage.md#33-predicate-registry)); structural predicates only between entities | Reject the element; for a structural predicate that does not join two entities, **drop the triple and keep the memory** (the memory is sound, only its claim is not; the I2 dry run lost 14 of 113 real facts when a weak model left `entities` empty), with the rejection still reported (round 19) |
 | V13 | Rule suggestions only from `admin`- or `person`-sourced evidence; stored as `proposed` (the suggesting person recorded as author), never enforced until the admin's `rule confirm` | Drop and count |
 | V14 | One write transaction guarded by the lease; every row gets its provenance (episode, source, extractor) | Lease lost → `conflict`, nothing applied |
 | V15 | Every rejection reported (`rejected: [{path, reason}]`) and logged | - |

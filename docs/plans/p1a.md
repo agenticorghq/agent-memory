@@ -1,10 +1,30 @@
 # P1a implementation plan: network access, credentials and the rest of live memory
 
-Status: plan, 2026-12-08 (round 17; round 18: access by credential only, so A7 is withdrawn and
-its admin keys and audit fold into A1, and recall plans to a deadline, A14 and A1a-9). Starts when
-P0 lands ([p0.md](p0.md)). Built by two or three
-Sonnet builders in separate git worktrees (§5); reviewed and merged by the coordinator. **No paid
-LLM runs**: every check below is deterministic or measures the engine itself.
+Status: **in progress** (round 19, 2026-12-08): every package but A13 is merged into
+`eval-first-build`; A13 is in flight. Planned in round 17; round 18: access by credential only, so A7
+is withdrawn and its admin keys and audit fold into A1, and recall plans to a deadline, A14 and
+A1a-9. Built by Sonnet builders in separate git worktrees (§5); reviewed and merged by the
+coordinator. **No paid LLM runs**: every check below is deterministic or measures the engine itself.
+
+| Package | State (round 19) |
+| --- | --- |
+| A1 credentials in `registry.db`, admin keys, the audit | Merged (`8622f57`, with the audit-1 fix of finding 1) |
+| A2 background runtime | Merged (`1fa9fde`) |
+| A3 fleet store manager, background migrator | Merged (`624ffbd`; the eviction race fix at `1470dbb`) |
+| A4 durable-commit design B, LazyFS, the decision bench | Merged (`eca76c1`); design A stays the default (provisional, D2) |
+| A5 model download | Merged (`eca76c1`) |
+| A6 enrollment, `login`, self-approval, keyring cache | Merged (`83da412`) |
+| A7 | Withdrawn (round 18) |
+| A8 host tokens, revocation, `tls rotate` | Merged (`83da412`) |
+| A9 notes and watchpoints | Merged (`1fa9fde`) |
+| A10 `forget --subject`, `maintain`, purge, outbox, `status`, shutdown | Merged (`1fa9fde`) |
+| A11 the admin management API | Merged: `agent delete` at `83da412`, the rest (export, upload, import, detach, attach, `agent move`) at `0764b02` |
+| A12 bench corpora, the pending E1 gates | Merged (`1470dbb`); A1a-8 and A1a-3's NQ part met |
+| A13 through the server, budgets, A1a-9, crash loop, dogfood | **In flight** |
+| A14 deadline-driven recall, the query cap | Merged (`1fa9fde`; the timing harness and experiment flags at `4d79676`) |
+
+What the builders found and the specs now say is in [REVIEW round 19](../REVIEW.md#round-19-2026-12-08-specs-in-line-with-p1a-as-built);
+the audit run beside them is [audit 1](audit-1.md).
 
 ## 1. Goal and exit
 
