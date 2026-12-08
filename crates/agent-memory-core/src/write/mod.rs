@@ -3,12 +3,14 @@
 
 pub mod agents;
 pub mod capture;
+pub mod capture_events;
 pub mod export;
 pub mod forget;
 pub mod import;
 pub mod intake;
 pub mod maintain;
 pub mod notes;
+pub mod outcomes;
 pub mod remember;
 pub mod revise;
 pub mod rules;

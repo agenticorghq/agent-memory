@@ -17,6 +17,7 @@ agent-memoryd - the agent-memory server
   init     create the data root, the server id, the TLS keys and the settings
   serve    run the server in the foreground (SIGTERM or Ctrl-C stops it)
   schema   print the JSON Schemas of the operations: schema [<op>|all]
+  setup    install the capture hooks of a harness: setup --harness claude-code|codex (setup --help)
   admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
 Options (init, serve):
   --data-root <dir>          default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
@@ -62,6 +63,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         "serve" => serve_cmd(parser),
         "schema" => schema_cmd(parser),
         "admin" => admin_cmd(parser),
+        "setup" => crate::setup::cli(parser),
         "help" => {
             print!("{HELP}");
             0

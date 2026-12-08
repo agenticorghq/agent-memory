@@ -57,6 +57,7 @@ pub fn handled(spec: &MethodSpec) -> bool {
                 | "AgentImport"
                 | "AgentDetach"
                 | "AgentAttach"
+                | "Capture"
         )
 }
 
@@ -103,6 +104,8 @@ pub fn run(
         "AgentImport" => crate::admin_import::import(gw, who, input),
         "AgentDetach" => crate::admin_api::agent_detach(gw, who, input),
         "AgentAttach" => crate::admin_api::agent_attach(gw, who, input),
+        // A capture without a hook payload goes on to the engine (P1b B4).
+        "Capture" => crate::hooks::capture(gw, conn, who, meta, input),
         _ => Ok(None),
     }
 }

@@ -1,0 +1,2 @@
+session sess-41
+outcome test failure: `cargo test -p billing` failed with exit status 101

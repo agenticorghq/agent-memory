@@ -1,0 +1,7 @@
+session sess-41
+episode
+  user: Run the billing tests and tell me what fails.
+  assistant: I will run the billing tests.
+  assistant: [tool_use Bash] {"command":"cargo test -p billing"}
+  tool: test billing::rounding::half_even ... FAILED
+  assistant: One test fails: billing::rounding::half_even.

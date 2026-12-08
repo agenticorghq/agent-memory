@@ -16,6 +16,7 @@ pub mod commands;
 mod enroll;
 pub mod env;
 pub mod help;
+pub mod hook;
 pub mod identity;
 pub mod json;
 pub mod keys;
