@@ -1,6 +1,6 @@
 # agent-memory: memory model
 
-Status: design (revision of 2026-12-02, rounds 2 to 13, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 17, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns the cognitive model: layers, memory records, appraisal and salience, consolidation,
 forgetting, identity and the human-to-agent translation. Mechanics live in the companion specs:
 the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-write-path), ranking in
@@ -559,7 +559,7 @@ change feed, edits and reverts (§8.5).
   (`reflect --core`) only adds a supporting memory.
 - **Slow.** The drift gate and probation bound how fast an identity can move without the admin.
 
-### 8.4 How memory shapes behaviour
+### 8.6 How memory shapes behaviour
 
 | Mechanism | Effect on the agent's work |
 | --- | --- |

@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-02, rounds 2 to 17, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -242,6 +242,7 @@ Internal foreign keys are integer `rid`s; public ids are UUIDv7 with short refs 
 | `mentions`, `links` | Mention edges and memory links |
 | `embedding_spaces`, `memory_vectors`, `memory_codes` | Spaces, canonical vectors, and their binary codes with tier and status flags in a table of their own (the resident code index is built from it) |
 | `episodes`, `episode_messages`, `episode_fts` | Captured transcripts with authors |
+| `episode_message_memories`, `memory_evidence` (schema version 2) | Which memories a captured message was also written as; the messages an extracted memory cites |
 | `pipeline_jobs` | Background work queue |
 | `signals`, `self_report_stats` | Appraisal evidence log; self-report calibration |
 | `core_memories`, `identity_log` | Identity layer and its audit trail |
@@ -261,6 +262,9 @@ pub trait Backend: Send + Sync + 'static {
     fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError>;
     fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError>;   // spec.store_id: a UUIDv7 from the core's IdSource
     fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError>; // archive | purge
+    // P1a (round 17): file-level moves between data roots (§12)
+    fn detach(&self, id: &StoreId) -> Result<PathBuf, StoreError>;                    // drain, checkpoint, close, registry `detached`
+    fn attach(&self, path: &Path, agent: Option<&AgentId>) -> Result<StoreId, StoreError>; // from `trash/` or another root
 }
 
 pub trait Registry: Send + Sync {
@@ -287,6 +291,10 @@ pub trait Store: Send + Sync {
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
     fn checkpoint(&self, mode: CheckpointMode) -> Result<(), StoreError>;
     fn secure_cleanup(&self) -> Result<CleanupReport, StoreError>;     // rule 8
+    // P1a (round 17): `maintain` (§12, §13)
+    fn check(&self, scope: CheckScope) -> Result<CheckReport, StoreError>;   // quick_check or integrity_check, foreign_key_check
+    fn backup_into(&self, dir: &Path) -> Result<BackupReport, StoreError>;  // VACUUM INTO, the store online
+    fn vacuum(&self) -> Result<(), StoreError>;                              // FTS optimize, then VACUUM
     fn close(&self) -> Result<(), StoreError>;
 }
 
@@ -355,8 +363,16 @@ pub trait ReadTxn {
     fn relationship(&self, counterpart: NodeRid) -> Result<Option<CoreMemory>, StoreError>;
     fn notes(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<Note>, StoreError>; // committed + this session's deltas
     fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
-    fn episode(&self, id: &EpisodeId) -> Result<Option<Episode>, StoreError>;
+    fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError>;
+    fn episode_by_id(&self, id: &Uuid) -> Result<Option<EpisodeRid>, StoreError>;
+    fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;   // memory_evidence, by memory
+    fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;   // and by episode
+    fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;           // the worker protocol's lease check
     fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
+    // P1b (round 17): appraisal and decay
+    fn signals_of(&self, memories: &[MemRid]) -> Result<Vec<Signal>, StoreError>;   // re-appraisal reads the append-only log
+    fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStats>, StoreError>; // model §4.3
+    fn tier_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;  // the decay sweep (`mem_tier_check`)
     fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<MemoryEvent>, StoreError>;
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
     // pseudonymisation (ingestion §14.1)
@@ -391,10 +407,13 @@ pub trait WriteTxn: ReadTxn {
     fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError>;
     fn set_hot(&mut self, space: SpaceId, rids: &[MemRid], hot: bool) -> Result<(), StoreError>;
     fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError>;
+    fn set_episode_state(&mut self, rid: EpisodeRid, state: EpisodeState, extracted_at: Option<Millis>) -> Result<(), StoreError>;
+    fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError>;
     fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;                // coalesces duplicates
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32)
         -> Result<Vec<Lease>, StoreError>;
-    fn renew(&mut self, job: JobRid, token: &LeaseToken, until: Millis) -> Result<bool, StoreError>;
+    /// The new expiry, or `None` when the lease was lost.
+    fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError>;
     /// False when the lease was lost: the caller must apply nothing.
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
     fn put_core(&mut self, c: &CoreWrite) -> Result<(), StoreError>;
@@ -415,6 +434,11 @@ pub trait WriteTxn: ReadTxn {
     fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError>; // trajectory or session
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;      // same transaction as the change
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
+    // P1a (round 17): `maintain reindex` and the hourly purge
+    fn rebuild_derived(&mut self, what: DerivedSet) -> Result<u64, StoreError>;     // FTS, memory_codes, trigram, entity_stats
+    fn purge_expired(&mut self, now: Millis) -> Result<PurgeReport, StoreError>;     // keys > 24 h, events > 30 days, expired `mentions.current`
+    // P1b (round 17)
+    fn put_self_report_stats(&mut self, s: &SelfReportStats) -> Result<(), StoreError>;
     fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;                       // drop = rollback
     /// Design A (§7.3): everything but the durable `COMMIT` runs here, on the lane thread; a
@@ -1105,6 +1129,22 @@ CREATE TRIGGER episode_fts_ad AFTER DELETE ON episode_messages BEGIN
   DELETE FROM episode_fts WHERE rowid = old.rid;
   DELETE FROM mention_spans WHERE target = 3 AND target_rid = old.rid;
 END;
+
+-- Schema version 2 (I2, extraction; additive: tables only, migration 0002_episode_evidence).
+CREATE TABLE episode_message_memories (                -- which memories a captured message was also written as
+  episode_rid INTEGER NOT NULL REFERENCES episodes(rid) ON DELETE CASCADE,
+  seq         INTEGER NOT NULL,
+  memory_rid  INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  PRIMARY KEY (episode_rid, seq, memory_rid)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX episode_message_memories_memory ON episode_message_memories(memory_rid);
+CREATE TABLE memory_evidence (                          -- the messages an extracted memory cites (its provenance, V14)
+  memory_rid  INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  episode_rid INTEGER NOT NULL REFERENCES episodes(rid) ON DELETE CASCADE,
+  seq         INTEGER NOT NULL,
+  PRIMARY KEY (memory_rid, episode_rid, seq)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX memory_evidence_episode ON memory_evidence(episode_rid, seq);
 
 CREATE TABLE pipeline_jobs (
   rid              INTEGER PRIMARY KEY,
