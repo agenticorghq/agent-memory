@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 18: the presence fields and kinds reserved, `ADMIN_KEY_KIND_OWNER`, `vector_late`; round 19: P1a's readings outside the IDL, which is unchanged).
+Status: design (revision of 2026-12-08, rounds 2 to 22, see [REVIEW.md](REVIEW.md#current-decisions); round 18: the presence fields and kinds reserved, `ADMIN_KEY_KIND_OWNER`, `vector_late`; round 19: P1a's readings outside the IDL, which is unchanged; round 21: P1b's readings (capture and hooks, reflect, feedback, identity, forget, export, the outbox), the IDL again unchanged; round 22: `StatusOutput.side_effects_dropped`).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -210,14 +210,17 @@ AMP-JSON is the proto3 JSON mapping with a fixed profile, generated and tested b
 - **Fan-out** happens only for an admin: `rule apply`, `rule retract --key`, `forget --person`
   across agents, `source changed`, `admin search`, `identity changes` and `subscribe` across agents.
   They are marked `fan_out` in the IDL, write to each agent through that agent's own lane, and never
-  copy content from one agent's store into another's.
+  copy content from one agent's store into another's. As built (P1b, round 21): an admin may call
+  any `fan_out` operation without `meta.agent`, and the operation then takes its agents from its
+  input (`agents`, `all_holding`, `all_agents`, `all`); an agent credential is always bound to its
+  own agent. `status` is agent-scoped, so it names an agent even for an admin.
 - Instances and sub-agents of an agent send the same `agent` and different `session` values; they
   share long-term memory and keep separate working memory and provenance.
 - **Trust of written content** follows from the connection, never from request text:
 
 | Connection | Content trust |
 | --- | --- |
-| Agent credential | `agent` (`external` for content the agent marks as fetched); `capture` through harness hooks is `agent` with source kind `hook`. `act_as`, `content_trust` and `attribution` are refused (`forbidden`) |
+| Agent credential | `agent` (`external` for content the agent marks as fetched); `capture` through harness hooks is `agent` with source kind `hook`. `act_as`, `content_trust` and `attribution` are refused (`forbidden`). A hook payload arrives only this way (or with `act_as = agent`): an admin connection relaying one is `forbidden`. Captured authors resolve only to nodes that exist (round 22, AM-ADR-85) |
 | Admin credential | `admin` for the admin's own writes (rules, identity edits); `meta.content_trust` relays `system`, `person`, `agent` or `external` content; per-message sources in `capture`; `meta.act_as = agent` runs the call exactly as the agent |
 
 The engine applies the rules of [architecture §2.2](agent-memory-architecture.md#22-trust-and-authority)
@@ -241,7 +244,7 @@ whatever the connection.
 | `unauthenticated` | after renewal | 401 | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
 | `ambiguous_agent` | no | (client only) | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
 | `wrong_server` | no | (client only) | The server's id or TLS key does not match the agent identity file or the injected pin |
-| `conflict` | no | 200 | Precondition failed: lost lease, `if_etag` mismatch, trajectory already resolved; `extract submit` answers `stale_refs: …` (field `job`, hint "claim the job again") when the claim's local ids no longer resolve (§8.17) |
+| `conflict` | no | 200 | Precondition failed: lost lease, `if_etag` mismatch, trajectory already resolved; `extract submit` answers `stale_refs: …` (field `job`, hint "claim the job again") when the claim's local ids no longer resolve (§8.17); `identity revert` of a change already reverted, or whose undo would not restore the change's `etag_before` (§8.15) |
 | `too_large` | no | 200; 413 for a body over 4 MiB | Budget or quota exceeded (notes, always-rules, detail size, spool) |
 | `unsupported` | no | 200; 404 for an unknown operation path; 405 for a wrong HTTP method | Capability absent in this build or server version; operations that can degrade do so and set `meta.degraded` instead |
 | `busy` | yes | 429 with `Retry-After` | Lane queue or pipeline back-pressure; `retry_after_ms` given |
@@ -591,6 +594,15 @@ misled you?"). **Record**:
 | `felt?`, `intensity?` | | Self-report appraisal |
 | `core?`, `facet?` | bool, `Facet` | Mark the lesson as evidence for that identity facet (it only adds a supporting memory; the identity job applies the gates) |
 
+**As built in P1b** (round 22, read in round 21): record mode only. The lesson is a `lesson` memory
+written through the intake path with origin `remember` (the agent's own words, not an inference),
+`active` at once (no staging before P2), with `outcome`, `felt` and `intensity` as its calibrated
+self-report; `from` adds the `DERIVED_FROM` and `EXEMPLIFIES` links and a `reflected` event naming
+the evidence. Without a lesson, a self-report needs `from`: it is attached to those memories as late
+evidence and they are re-appraised. `helped` gives a use event (1.0); `misled` and `irrelevant` add
+no activation; `feedback_applied` counts the memories judged. Prompt mode (no arguments) answers
+`unsupported` (P2), and so does `core` or `facet` (P3b's emergent identity).
+
 ```json
 → { "input": { "outcome": "success", "lesson": "Run billing tests with RUST_TEST_THREADS=1 on macOS; rounding state leaks between threads",
                "from": ["m-5d1e0f2a3b", "m-6e5d4c3b2a"], "helped": ["m-2a3b4c5d6e"] } }
@@ -621,6 +633,10 @@ admin can fan out.
   `PersonForgotten` result per store) and emits `person_forgotten` when complete; `dry_run` returns
   the counts it would change.
 - Purges write tombstones (id, kind, time, reason), so imports cannot resurrect forgotten memories.
+- **As built in P1b** (B7, round 21, AM-ADR-87): only the resolved node is forgotten (merges are
+  P2); a stored idempotent response that holds the person's name is dropped with its key, so a
+  replay of that call is refused; the `forget_log` row does not list the store's earlier exports
+  ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)).
 
 ### 8.7 `check`
 
@@ -787,6 +803,29 @@ to the harnesses and change with their versions: the adapters are versioned (`cl
 `codex/1`), unknown payloads are rejected with a clear error, and the setup verifies the installed
 harness version.
 
+**As built in P1b** (B4, round 21; authors in round 22):
+
+- `outcome` writes its signals on the event memory and on `refs`; the `refs` are not re-appraised
+  yet and the trajectory's memories are reached only by behavioural tagging (follow-ups,
+  [REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)). `evidence` goes in the memory's
+  detail (`evidence: <ref>`); the memory is tagged `outcome:<word>` and `source:<kind>`. Outcome and
+  feedback captures skip the low-capture back-pressure refusal when the call holds nothing else.
+- `feedback` needs an author (a name or an identity). An admin connection creates the author's
+  node for an unknown identity; a hook never does and resolves authors only to nodes that exist.
+  From an agent connection a feedback is accepted at trust and source `agent`. The author is linked
+  to the event memory with the mention role `author`; an episode message's author is recorded on
+  the message.
+- The Claude Code adapter reads `PostToolUse` and `PostToolUseFailure` on `Bash` (the exit status
+  from the response or from the failure's `Exit code N`) and captures only the matched segment of
+  the command line, never the tool's output, from a built-in list of test and build commands
+  (`cargo test`, `cargo build`, `npm test`, `npm run build`, `pytest`, `go test`, `make`, `mvn test`,
+  `dotnet test`, `rspec`, ...; no configuration key). `Stop` and `SessionEnd`
+  read the transcript's last 256 KiB. The payload shapes come from Claude Code's documented formats
+  and are unverified on a real install; `setup` requires Claude Code 1.0.38 for the hooks and adds
+  `PostToolUseFailure` from 2.0.0 (both to be confirmed in dogfooding), and Codex 0.1.0.
+- A hook capture runs through the server's layer, which answers with the data and text only: the
+  engine's `meta.pending` and idempotent-replay markers are lost (a follow-up).
+
 ### 8.13 Sources: document projections
 
 agent-memory does not store documents. Two ways an agent forms its projection
@@ -819,7 +858,10 @@ agent-memory does not store documents. Two ways an agent forms its projection
   memories; `used` refs get a use event and utility evidence. Resolving twice answers `conflict`.
 - `feedback {refs, verdict: helpful|harmful|irrelevant, weight?: 1.0|0.25}`: a use event for
   helpful refs (P1b) and utility evidence for preferences and lessons (P2,
-  [recall §11](agent-memory-recall.md#11-utility-model)).
+  [recall §11](agent-memory-recall.md#11-utility-model)). As built in P1b: at most 50 refs; a
+  helpful verdict is a `used` use event of weight 1.0 whatever `weight` says (it is checked, and
+  feeds utility in P2); harmful and irrelevant add no activation; `applied` counts the memories
+  that exist.
 
 ### 8.15 Identity and review
 
@@ -835,6 +877,16 @@ anywhere ([model §8](agent-memory-model.md#8-identity-and-core-memories)).
 | `identity revert {change, reason}` | admin | Restores the exact earlier self-model (same `etag`); the memories behind the reverted change stay |
 | `review` | admin | Suggestions that wait for nobody: rule suggestions extracted from conversations or sources (`rule confirm` adopts one) and person or agent merge candidates (`entity merge`) |
 
+**As built in P1b** (B6, round 21, AM-ADR-86): `identity revert N` undoes every still-effective
+change from the newest down to `N`, one `revert` row each, and answers `conflict` unless the final
+etag is `N`'s `etag_before` (nothing is then written); a `revert` row cancels the nearest older
+change no revert cancelled yet; reverting a revert is `invalid_input`, a change already reverted
+`conflict`, any change but an admin edit `unsupported` (only admin edits exist before P3b).
+`identity edit --remove` names the core memory by ref and needs a non-empty reason (≤ 200 bytes),
+which is the admin's statement in the lineage. `identity changes` is a `fan_out` operation: an
+admin without `meta.agent` names `agents` or `all`. `identity show` and `context` warn
+`core_suppressed` for a core memory a rule blocks ([model §8.5](agent-memory-model.md#85-admin-view-edits-reverts-and-the-change-feed)).
+
 ### 8.16 Admin management API
 
 agent-memory has one management API for any host and knows nothing about any particular host
@@ -845,7 +897,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `agent create` | `display_name`, `agent_id?` (opaque; 1 to 128 bytes of `[A-Za-z0-9_-]`, AM-ADR-79; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; an existing `agent_id` answers `conflict` and changes nothing (not replayed by idempotency key: there is no store yet; a client that lost the answer checks with `agent show`); with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
 | `agent list`, `agent show` | `cursor?`; `agent_id` | State, layout, size, devices and last use |
 | `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials first, so its own tokens and devices answer `unauthenticated`; an admin call naming an archived agent answers `not_found`; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
-| `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19) |
+| `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19); the core can write the event outbox but the input has no flag for it, so `includes.events` is false on the wire (round 22; an additive IDL field is a follow-up) |
 | `agent upload`, `agent import` | `upload?`, `offset`, `data`; `path` or `upload`, `as_agent?`, `policy` | Uploads an export in chunks of at most 1 MiB (resumable by offset; the first chunk gets an upload id `up_<32 hex>`), then imports it, or imports a server-local file; the stream is checked whole before anything is committed |
 | `agent detach`, `agent attach` | `agent_id`; `path` (absolute), `agent_id?` | File-level move between data roots of the embedded backend; `detach` answers the directory to copy; `attach` takes a detached store, an archive in `trash/` or a copy, and never re-embeds |
 | `enrollment list\|approve\|deny` | `user_code` | Device-code approvals ([access §6.3](agent-memory-access.md#63-enrollment)) |
@@ -854,7 +906,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: the owner's keys and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)); `fido2_credential` is kept for FIDO2 keys, a later option |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
-| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve |
+| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), an update of an existing node writes no event (`EventKind` has no kind for it yet: an IDL follow-up) |
 | `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
 
@@ -972,6 +1024,11 @@ and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 | `note_committed` | `note commit` | scope, sections, session |
 
 Events never carry memory text; a subscriber fetches what it is allowed to read with `get`.
+
+As built in P1b (round 21): `recalled` comes from `recall` only (`about` leaves no side effects
+yet); no `used` event is written for a use event yet; `entity link` and a captured author write
+`entity_created` only when they create the node. These gaps of I-12's outbox half are follow-ups
+([REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)).
 
 ## 11. Discoverability for agents
 
