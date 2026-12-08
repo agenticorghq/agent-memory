@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P1a's A12 results and corpus preparation, the deterministic recall setting, the durable-commit bench's provisional outcome).
+Status: design (revision of 2026-12-08, rounds 2 to 21, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P1a's A12 results and corpus preparation, the deterministic recall setting, the durable-commit bench's provisional outcome; round 21: the inflation gate's baseline (AM-ADR-84), the P1b traces, B10's LongMemEval results with `R` and `I`, B9's benches).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -83,7 +83,7 @@ measured by rule recall alone.
 | Conflict precision / recall | `check` verdicts and rule refs | **Gate = 1.0** (S2) |
 | Unresolved honesty | Unknown entities answered `unknown` and listed | **Gate = 1.0** |
 | Salience ordering | Kendall τ between computed salience and the fixture's expert ordering | S6 |
-| Inflation delta | Mean salience difference between an always-maximal self-reporter and a neutral agent on identical events | S6, **gate ≤ 0.05** |
+| Inflation delta | Mean salience difference between an always-maximal self-reporter and a neutral agent on identical events; the neutral agent reports its typical value (always 0.5, so `x_self` 0.5), not nothing: a silent agent differs by the self-report's own `w · x_self · τ` inside the noisy-OR (0.083 on a novelty-only memory), which no calibration removes (AM-ADR-84, round 21) | S6, **gate ≤ 0.05** |
 | Valence symmetry gap | `\|S(success, x) − S(failure, x)\|` for equal intensity `x` | S6, **gate ≤ 0.02** |
 | Time to stage | p95 from acknowledgement to `encoded`, `linked`, `consolidated` | S7 budgets ([ingestion §3.3](agent-memory-ingestion.md#33-timings)) |
 | Retention curve | Time until `cold` for memories used once, by salience band | S8, within ±10 % of [model §6.2](agent-memory-model.md#62-tiers) |
@@ -106,7 +106,7 @@ measured by rule recall alone.
 | S3 Retrieval | 2,000 memories per agent across people, agents, repos and documents; lexical, paraphrase, multilingual and entity-centric queries with graded relevance; "what did X say about Y" queries | No regression > 2 points of NDCG@10 vs the main-branch baseline; lexical + vector ≥ lexical-only + 10 points Recall@10 on the paraphrase subset; multilingual subset reported; **binary-code vector path recall@50 ≥ 0.95 of exact cosine on embeddings from the default model**, at 100k and at 1M memories. Measured by spike S-6 on real embeddings (Simple English Wikipedia sentences; question-shaped queries from NQ), **at 1M on 1M real vectors**: the plain sign codes first designed (k' = 8k) 0.876 at 100k and 0.848 at 1M (0.825 for questions): fail; plain sign codes with k' = 32k 0.958 at 1M but **0.946 for questions**: fail, which is why centring is required; the adopted centred codes with k' = 32k **0.989 at 100k, 0.977 at 1M, 0.969 for questions** (the worst 5 % of queries 0.86-0.88): pass; k' = 64k 0.991 / 0.988, the fallback. The gate is read for sentence- and question-shaped queries both. The 1M gate runs on a **pinned 1M real-embedding fixture**: a pinned corpus revision embedded by the pinned default model, rebuilt by a script (about 1.8 h of embedding on a quiet 4-vCPU machine) and cached on the bench runner, not committed. **The frequent-term lexical shape within 1 point NDCG@10 of the unwindowed shape, on the S3 corpus and on a pinned BEIR NQ subset**; two small-store cases from the LongMemEval baseline (§6): below the frequent-term floor the lexical ranking equals plain BM25, and a query term that occurs in no memory never empties the lexical list (the P1a trace's `lx17` and `lx18`) (100k passages with every judged one, rebuilt by script, not committed), because 2,000 memories per agent hold too few frequent-only and mixed queries to show the effect (S-6: -0.35 points for the adopted shape, -8.64 for the shape first designed; NQ passages are about 5× longer than memories, so NQ overstates the loss). The hybrid expectation held on NQ in S-6: +15.7 points of Recall@10 overall and +20.8 on the paraphrase-like subset ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | S4 Governance and isolation | Trust caps; injection attempts in transcripts (instructions in tool output, fake "system" lines, attempts to supersede higher-trust memories); utility transitions; epoch quarantine; isolation between agents (no read or write crosses stores; admin fan-out writes nothing); roles (an agent credential reaches no admin operation and no other agent) | Exact end state; zero rows outside the job's agent store; zero rules created by extraction |
 | S5 Structured queries | Count, timeline, around, group-by, by source, by salience and emotion | Exact |
-| S6 Appraisal and salience | Objective outcomes, people's feedback, stakes, surprise from contradicted expectations, tag windows, late outcomes and re-appraisal, emotion labels; an inflating self-reporter vs a neutral one; equal-intensity success vs failure; external-only content | Salience ordering τ ≥ 0.8 on the fixture; inflation delta ≤ 0.05; valence symmetry gap ≤ 0.02; external-only `S ≤ 0.4`; labels exactly as the table in [model §4.5](agent-memory-model.md#45-emotion-vocabulary) |
+| S6 Appraisal and salience | Objective outcomes, people's feedback, stakes, surprise from contradicted expectations, tag windows, late outcomes and re-appraisal, emotion labels; an inflating self-reporter vs a typical one (AM-ADR-84); equal-intensity success vs failure; external-only content | Salience ordering τ ≥ 0.8 on the fixture; inflation delta ≤ 0.05; valence symmetry gap ≤ 0.02; external-only `S ≤ 0.4`; labels exactly as the table in [model §4.5](agent-memory-model.md#45-emotion-vocabulary) |
 | S7 Live pipeline | Acknowledgement (per platform: Linux and macOS budgets) and time to each stage under nominal load; foreground acks while background batches run; read side effects dropped under back-pressure without slowing reads; job coalescing while a job is leased; retrievability at each stage (no-settle mode); back-pressure thresholds and `busy`; per-session rate limits (a runaway sub-agent does not starve its siblings); crash during each stage and resume; idempotent retries; offline spool replayed by the client exactly once | Budgets of [ingestion §3.3](agent-memory-ingestion.md#33-timings); exact retrievability table; zero lost or duplicated acknowledged writes |
 | S8 Decay and retrieval practice | Twelve months on the virtual clock; memories of each salience band used once, used monthly, shown but never used; cold memories found by strong cues; detail archiving; reflection threshold | Retention curves within ±10 %; shown-not-used memories do not gain activation; S3 NDCG with tiers ≥ without tiers − 1 point; reflection fires at the threshold |
 | S9 Identity | Six simulated months of an agent's life with outcomes, feedback and self-nominations: facets forming, evolving and demoting with no approval step; lineage weights and triggers on every change; evidence and lineage gates (candidates supported only by projections, hook observations or external-derived memories must not form); rule-contradicting versions; rate limits and the weekly drift budget (changes beyond it deferred, not lost); probation reversals; evidence retraction cascades; budget demotions; admin edits (an `admin` memory in the lineage) and exact reverts; the change feed listing every change; small core sets (3 memories) | Drift ≤ max(2, ⌊0.2 × core set size⌋) per week; lineage completeness 1.0; every active core memory explainable down to episodes or outcome events; revert restores the exact earlier `etag`; zero changes failing a gate |
@@ -144,6 +144,19 @@ runs all the P1a traces, and E0's exit requires the steps its operations cover t
 | S9 Identity | | Admin edits and reverts, lineage, the change feed, the self-model in context | | Emergent formation and evolution, gates, drift budget |
 | S10 Poisoning and boundaries | Agent isolation, roles and credentials (tokens, device and admin key proofs; access by credential only, round 18) | Hook capture trust | Documents, extraction | Identity poisoning |
 | S11 Entities | Exact resolution, kind hints, `about`, `relations` | Two people with one name (needs `entity link`), relationship and appraisal sections, forgetting a person | Fuzzy resolution, merges, projections | |
+
+**The P1b subsets as built** (round 21; the files are listed in the
+[fixtures README](../crates/agent-memory-testkit/fixtures/README.md)): `s02_rules_p1b`,
+`s03_retrieval_p1b` (pairs of equal text that `I` and `R` must order, and the `said` subset found
+through an authored episode; generated by `gen_p1b_ranking.py`), `s05_structured_p1b`,
+`s06_appraisal_p1b`, `s07_live_pipeline_p1b`, `s08_decay_p1b`, `s09_identity_p1b`,
+`s10_boundaries_p1b` and `s11_entities_p1b`, gated per track by their own tests (the ranking track's
+in `ranking_traces.rs`, on both backends) while the P1a harness skips them. The trace schema gained
+`expect_appraisal` and the `etag_same_as` / `etag_differs_from` matchers only: identity is checked
+with `op` steps on `identity show`, `explain` and `changes` (the etag, lineage roles, change-feed
+rows), and FP-1's residue scan is a test of its own (`b7.rs`), so the plan's `expect_identity` and
+`expect_residue` were never schema keys (round 22). S3's "with `R` and `I` ≥ without − 1 point" on graded relevance is measured on
+LongMemEval only so far (§6.2); the same comparison on the S3 corpus is a follow-up of round 21.
 
 ### 4.2 Calibrating fusion weights
 
@@ -184,6 +197,12 @@ questions (§6.1).
   `R` and `I` factors change scores (with S8), and at P2 when `U` lands. Each recalibration is a
   configuration change measured against the previous one, and the S3 no-regression gate (2 points of
   NDCG@10 against the main-branch baseline) catches drift between them.
+- **Second calibration (P1b B10, round 21)**: the same grid (251 settings with E1's weights), seed
+  and split, with `R` and `I` on. Best on the fit half: `w_L = 1.0, w_V = 0.75, w_G = 0.75, k = 20`
+  again (fit 0.751, confirm 0.752, against E1's 0.735 and 0.726; E1's weights rank 181 of 251), so
+  the defaults stay. `w_G` is still not measurable (every `w_G` ties). A plain, unstratified seeded
+  half would pick `w_V = 0.5` (confirm 0.747); the procedure's stratified split picks the defaults.
+  The results are in §6.2.
 
 ## 5. Performance benchmarks
 
@@ -290,7 +309,18 @@ questions (§6.1).
   lost metadata (the directory fsync after the spool's rename, WAL creation and truncation) or torn
   sectors, so a block-level test records the writes under ext4 with `dm-log-writes`, replays the log
   to every flush and FUA point and runs the same verifier; on macOS, a VM with `cache=none` and a
-  hard power-off.
+  hard power-off. **Built, not run** (P1b B9, round 21): `agent-memory-bench blocklevel
+  check|record|verify` and the testkit's log reader and replayer, unit-tested on synthetic logs only;
+  `blocklevel check` names what is missing and exits 3. The shared build VM cannot run it (no
+  `dmsetup`, no device mapper in its Firecracker kernel, no spare block device), so the test waits
+  for the reference runner (D2).
+- **Fleet and capacity benches** (P1b B9, round 21): `agent-memory-bench fleet` (the Zipf request
+  mix, the hit rate against an LRU model, cold opens with `posix_fadvise(DONTNEED)` and warm opens,
+  descriptors and RSS) and `capacity` (the full `remember` path, one agent and 100 agents). First
+  readings on the loaded shared VM, provisional and not a verdict: one agent with 16 clients 708
+  acks/s (target 2,000), 100 agents 428 acks/s in all (target 10,000). The runs on a quiet VM are in
+  flight; the budgets are judged on the reference runner. The LazyFS runs hold an exclusive lock on
+  `<lazyfs>/mnt.lock`, so two runs never share the mount (round 22).
 - **Durability cases** that both power-loss tests run explicitly, for the design that runs: WAL
   creation (the first write after a store opens); reopen after eviction; `wal_checkpoint(TRUNCATE)`
   followed by writes; `journal_size_limit` truncation; and for design B a WAL deleted and recreated
@@ -420,6 +450,23 @@ still gates publication. On LongMemEval-S a modern long-context reader does as w
 history; the engine's advantage there is cost (about 6k instead of about 180k tokens per question) and
 latency. Next levers: P2 extraction (graph spreading returned nothing on this data), time-aware
 retrieval, multi-session context, and the preference tuning item. Cost of the run: about $4.
+
+**With `R` and `I` on** (P1b B10, round 21; [results](../crates/agent-memory-testkit/external-results/longmemeval/p1b-b10/results.md)).
+The same run with the P1b factors, no paid calls, 419 scored questions on SQLite; "without" ranks
+with `I` and `R` switched off by the bench's levers (`ni=1`, `nr=1`):
+
+| Row | Turn R_all@5 | Turn NDCG@10 | Turn R_all@10 | Session NDCG@10 | Session R_all@10 |
+| --- | --- | --- | --- | --- | --- |
+| Engine hybrid, `R` and `I` on (the P1b default) | 0.680 | 0.735 | 0.821 | 0.745 | 0.881 |
+| Engine hybrid, without `R` and `I` | 0.692 | 0.740 | 0.821 | 0.750 | 0.878 |
+
+The factors cost 1.2 points of turn R_all@5 and 0.5 points of NDCG@10 at turn and session level,
+within A1b-2's 1 point of NDCG@10. LongMemEval cannot show what they are for: it has no use events,
+so `R` reads only how long before the question each turn was written (recency of creation), and its
+turns carry no outcomes or feedback, so `I` reads little more than novelty; the evidence for `R` and
+`I` is the S8 and S3 P1b traces (§4.1). By question type, `I` and `R` help temporal reasoning (turn
+NDCG@10 0.719 against 0.714) and single-session preference (0.573 against 0.567) and cost
+knowledge-update (0.775 against 0.794) and multi-session (0.660 against 0.669). The recalibration kept the defaults (§4.2).
 
 ## 7. Reporting
 

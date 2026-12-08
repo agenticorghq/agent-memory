@@ -1,6 +1,6 @@
 # agent-memory: access, agent identity and credentials
 
-Status: design (rounds 4 to 8, 2026-12-02; round 18, 2026-12-08: access by credential only; round 19: the Unix-socket client rules, the Unix proof label, admin tokens kept on their connection, the id grammar, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
+Status: design (rounds 4 to 8, 2026-12-02; round 18, 2026-12-08: access by credential only; round 19: the Unix-socket client rules, the Unix proof label, admin tokens kept on their connection, the id grammar; round 21: admin fan-out and hook trust as P1b built them, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
 who may call what (the two roles), how an agent is named and found (agent identity files and
 resolution), how the light CLI holds and uses credentials, enrollment, admin credentials, the admin
 management API at the access level, and the threat model. Listeners and framing are in
@@ -34,6 +34,13 @@ management API at the access level, and the threat model. Listeners and framing 
 | `admin` | The server: every agent | Everything: any operation on any agent (as admin, or acting as that agent), rules, identity edits and reverts, `forget` on any store and fanned out, agent lifecycle, enrollment approval, credential issue and revocation, export, import and move, models, maintenance, admin search, the event stream, status | (nothing is withheld) |
 
 Every operation is marked with the role it needs ([interfaces §7](agent-memory-interfaces.md#7-operation-catalogue)).
+**Fan-out as built** (P1b, round 21): an admin may call any operation marked `fan_out` (`forget`,
+`rule apply`, `rule retract`, `identity changes`, `admin search`, `source changed`, `subscribe`)
+without `meta.agent`; the operation then takes its agents from its input. An agent credential is
+always bound to its own agent, fan-out operations included. A harness hook's capture is the
+agent's own call at `agent` trust and source kind `hook`; an admin connection may not relay a hook
+payload (`forbidden`), and only an admin connection creates a node for an unknown author identity
+(AM-ADR-85).
 An agent credential that names another agent gets `not_found` from the server, indistinguishable
 from a missing or archived agent; the server never answers `forbidden` for it. The light CLI raises
 `forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an

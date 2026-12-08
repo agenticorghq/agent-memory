@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-08, rounds 2 to 19; round 18: credential-only access and the recall deadline; round 19: §12 brought in line with P1a as built). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-08, rounds 2 to 21; round 18: credential-only access and the recall deadline; round 19: §12 brought in line with P1a as built; round 21: the configuration file as built and `tls_rotate_window_s` in §12, B9's provisional capacity readings in §8). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -371,7 +371,10 @@ re-measured on the reference runner, not loosened before. Hit rates with 256 of 
 45 / 66 / 82 % at Zipf 0.8 / 1.0 / 1.2. Write throughput: ≥ 2,000 acks/s for one agent and
 ≥ 10,000/s across 100 agents with one writer each
 ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)); every
-fsync-bound budget is re-measured on the reference runner's NVMe.
+fsync-bound budget is re-measured on the reference runner's NVMe. P1b's B9 built the fleet,
+capacity and block-level benches (round 21); its first capacity readings on the loaded shared VM,
+708 acks/s for one agent with 16 clients and 428 acks/s across 100 agents, are provisional and not
+a verdict: B9 re-runs them on a quiet VM, and the budgets are judged on the reference runner (D2).
 
 Size limits (configurable, enforced in the dispatcher): request 1 MiB (frame 4 MiB); gist 2,000
 bytes; detail 64 KiB; episode 256 KiB and 200 messages; 16 mentions per memory; 50 memories per
@@ -503,6 +506,7 @@ max_connections = 1024                      # live connections over both listene
 max_connections_per_ip = 64                 # live TLS connections per peer IP; 0 = no cap
 hello_deadline_s = 10                       # accept + TLS handshake + first Hello; then a silent close or GoAway hello_timeout
 max_call_deadline_s = 3600                  # a larger RequestMeta.deadline_ms is clamped to this
+tls_rotate_window_s = 86400                 # minimum time between two `tls rotate` runs without --force; 0 allows any (round 21)
 
 [http]                                      # HTTP/JSON API on the TLS listeners (feature http, P3b; server and CLI §4.5)
 enabled = false                             # offer ALPN http/1.1 and h2 next to amp/1
@@ -583,13 +587,19 @@ staging_ttl_hours = 24
 Environment for the light CLI: [server and CLI §10](agent-memory-server-and-cli.md#10-environment-light-cli).
 Data root `0700`, files `0600`.
 
-**As built in P1a** (round 19): the server does not read this file yet. It reads
-`<data root>/server/settings.json` (the listeners, written by `agent-memoryd init`), the `serve` flags
-and a few environment variables, listed in [server and CLI §10](agent-memory-server-and-cli.md#10-environment-light-cli)
-(`AGENT_MEMORY_DATA_ROOT`, `AGENT_MEMORY_MODEL_DOWNLOAD`, `AGENT_MEMORY_MODEL_MIRROR`,
-`AGENT_MEMORY_DURABILITY_MODE`); every other key above takes its default, and the engine's levers
-(recall §3.6) are set by the bench. Reading the file, with those variables kept as overrides, is a
-follow-up for the code.
+**As built** (round 21; round 19's follow-up F2, merged with P1b; AM-ADR-88): the server reads this
+file from `serve --config`, else `AGENT_MEMORY_CONFIG`, else the path above, with a TOML-subset
+reader of its own (no dependency). Precedence is flag > environment variable > file > default, so
+P1a's variables (`AGENT_MEMORY_DATA_ROOT`, `AGENT_MEMORY_MODEL_DOWNLOAD`,
+`AGENT_MEMORY_MODEL_MIRROR`, `AGENT_MEMORY_DURABILITY_MODE`, `AGENT_MEMORY_TLS_ROTATE_WINDOW_S`)
+stay as overrides; `<data root>/server/settings.json` gives the listeners when `server.listen` is
+absent. An unknown key is a warning, a bad value an error naming the key and the line. Applied:
+`[server]` but the Postgres keys, `[auth]`, `stores.max_open`, `embedding.download`, `mirrors` and
+`unload_after_minutes`, the `[search]` frequent-term keys, `[recall]`, and `limits.rules_always_max_tokens`
+and `notes_max_tokens`; every other key is read and validated and noted at start as not applied yet
+(the full lists: [server and CLI §10](agent-memory-server-and-cli.md#10-environment-light-cli)). The
+light CLI does not read the file, so `[client]` has no effect yet; the engine's levers (recall §3.6)
+are still set by the bench.
 
 ## 13. Deferred and out of scope
 

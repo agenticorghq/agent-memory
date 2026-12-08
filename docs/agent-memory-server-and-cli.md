@@ -1,6 +1,6 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions)); round 18: credential-only access and the sandbox recall budget (§11); round 19: connection limits, spool replay, download and settings as P1a built them.
+Status: design (revision of 2026-12-08, rounds 2 to 21, see [REVIEW.md](REVIEW.md#current-decisions)); round 18: credential-only access and the sandbox recall budget (§11); round 19: connection limits, spool replay, download and settings as P1a built them; round 21: the configuration file (§10, AM-ADR-88), the harness hooks and `setup --harness` (§8.1) as P1b built them.
 This spec owns the two binaries, the listeners and transports and their framing, deployments, the
 server lifecycle, offline behaviour, the embedding model's download and runtime, and the
 process-level budgets. Roles, agent identity files and credentials are in
@@ -176,7 +176,8 @@ every flow as a diagram.
 - `tls rotate` (admin) promotes the next key and creates a new successor, swaps the running
   listener's certificate without a restart, returns both pins and is audited `tls_rotated` (P1a A8);
   identity files carry both pins, so rotation needs no file edits until the following rotation. A
-  second rotation within 24 hours (configurable, `AGENT_MEMORY_TLS_ROTATE_WINDOW_S`) answers
+  second rotation within 24 hours (configurable: `[server] tls_rotate_window_s` in the configuration
+  file, or `AGENT_MEMORY_TLS_ROTATE_WINDOW_S`, which wins; 0 allows any rotation) answers
   `conflict` ("clients pinned to the previous key will fail; update identity-file pins first")
   unless `--force` (`TlsRotateInput.force`) is given (round 20).
 - **A token on every connection**: the access token (or a device proof) travels in `Hello`, inside
@@ -494,6 +495,27 @@ Spool:
 Before step 3, calls fail closed with the exact command; when the server is not running, writes are
 spooled; nothing is lost.
 
+### 8.1 Harness hooks as built (P1b B4, round 21)
+
+`agent-memoryd setup --harness claude-code|codex [--scope local|project|user] [--agent <handle>]
+[--yes] [--dry-run]` shows the change, checks the harness's version and writes only the file the
+harness reads its hooks from; an existing file is copied once to `<name>.agent-memory.bak` and
+replaced atomically, and a path that resolves outside the repository (or the home) is refused:
+
+| Harness | Scope | File | Hooks |
+| --- | --- | --- | --- |
+| Claude Code | `local` (default) | `<repo>/.claude/settings.local.json` (not committed) | `PostToolUse` on `Bash`, `PostToolUseFailure` on `Bash` (from 2.0.0) and `Stop`, each running `agent-memory capture --hook claude-code [--agent <handle>]` (the adapter also reads a `SessionEnd` payload, which setup does not install) |
+| Claude Code | `project` | `<repo>/.claude/settings.json` (committed, shared) | As above |
+| Claude Code | `user` | `~/.claude/settings.json` | As above |
+| Codex | | `$CODEX_HOME/config.toml`, else `~/.codex/config.toml` | `notify` = `agent-memory capture --hook codex` |
+
+The version check needs Claude Code 1.0.38 (hooks) and adds `PostToolUseFailure` from 2.0.0, and
+Codex 0.1.0; it reads `<harness> --version` (`--harness-bin`, `--skip-version-check`). These
+versions and the payload shapes come from the harnesses' documented formats and are not yet
+verified on a real install: dogfooding confirms them. What the adapters capture, and with what
+trust, is in [interfaces §8.12](agent-memory-interfaces.md#812-capture): the matched test or build
+segment of a command with its exit status (never the tool's output), and the turn's transcript.
+
 ## 9. Embedding model
 
 A local embedding model is required (owner decision, REVIEW Q5). It is **not bundled**: the server
@@ -666,7 +688,10 @@ while streaming, an atomic install into a content-addressed cache.
 4. `model gc` removes cached weights that no store references. **As built in P1a** (A5, round 19):
    spaces and re-embedding are P1b's `reembed`, so `model use` switches the active model and queues
    no re-embedding (`agents_queued: 0`), and `model gc` keeps only the active model, because the
-   stores' spaces are not consulted yet.
+   stores' spaces are not consulted yet. **Still so after P1b** (round 21): no P1b package carried
+   steps 1 to 3 (P1b's `reembed` jobs add a missing vector in the active space only), so where
+   re-embedding after a model change lands is an open owner item (recommended: P2; the default
+   model does not change within the MVP).
 5. **Code centres.** A new space takes its code centre from the model's manifest (§9.3) and keeps it:
    a centre never changes within a space, so codes and queries are always centred alike. A release
    that ships a new centre for the same model revision does not run the model: the `reembed` job
@@ -691,20 +716,38 @@ while streaming, an atomic install into a content-addressed cache.
 | `AGENT_MEMORY_KEYRING` | `off` skips the kernel keyring token cache and uses the runtime-directory file ([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)) |
 
 Server configuration (TOML) is in [architecture §12](agent-memory-architecture.md#12-configuration).
-**As built in P1a** (round 19) the server does not read that file yet: it reads
-`<data root>/server/settings.json` (written by `agent-memoryd init`: `tls_listen` and `socket`; the
-round-18 keys `single_user` and `admin_presence` are ignored with a line in the log), the `serve`
-flags below and these variables; every other setting takes its default.
+**As built** (round 19's follow-up F2, merged with P1b; round 21, AM-ADR-88) the server reads it from
+`serve --config <file>`, else `$AGENT_MEMORY_CONFIG`, else `<config dir>/config.toml`
+(`$XDG_CONFIG_HOME/agent-memory`, on macOS `~/Library/Application Support/agent-memory`). A missing
+default file is an empty configuration; a missing file named by the flag or the variable is an
+error. Precedence is **flag > environment variable > file > default**, so the P1a variables below
+stay as overrides. The reader takes the TOML subset the file uses (tables, basic and literal
+strings, integers, floats, booleans, arrays over several lines, inline tables, comments) without a
+dependency. An unknown key or table is a warning at start (the file may come from a newer
+version; `vector_wait_ms` names its removal, AM-ADR-81); a value of the wrong type or out of range,
+or a key set twice, is an error that names the key and the line. `<data root>/server/settings.json`
+(written by `agent-memoryd init`: `tls_listen` and `socket`; the round-18 keys `single_user` and
+`admin_presence` are ignored with a line in the log) still gives the listeners when the file has no
+`server.listen`.
+
+| Applied | Read and validated but not applied yet (each noted at start when present: what it configures is not built) |
+| --- | --- |
+| `[server]` `data_root`, `backend` (`postgres` is refused: this build has none), `durability`, `durability_mode`, `durability_sync`, `listen`, `max_connections`, `max_connections_per_ip`, `hello_deadline_s`, `max_call_deadline_s`, `tls_rotate_window_s`; `[auth]` `agent_token_minutes`, `admin_token_minutes`, `enrollment_minutes`; `[stores]` `max_open`; `[embedding]` `download`, `mirrors`, `unload_after_minutes`; `[search]` `frequent_term_docs`, `frequent_term_window`, `frequent_term_floor`; `[recall]` every key; `[limits]` `rules_always_max_tokens`, `notes_max_tokens` | `[server]` `postgres_url`, `postgres_layout`; `[http]` every key; `[client]` `keystore`; `[stores]` `readers`, `idle_close_minutes`, `page_cache_mib`, `cache_budget_mib`; `[embedding]` `model`, `query_threads`, `background_threads`, `batch`, `max_tokens`; `[search]` `code_candidates`; `[worker]` every key; `[model]` every key (`salience_weights` included); `[identity]` every key; `[limits]` `recall_max_tokens`, `episode_retention_days`, `staging_ttl_hours` |
+
+The light CLI does not read the file (it has no TOML parser), so `[client]` takes effect nowhere
+yet; the CLI's settings are the variables above. The flags and variables kept as overrides:
 
 | Server setting | Built as |
 | --- | --- |
-| Data root | `--data-root <dir>`, else `AGENT_MEMORY_DATA_ROOT`, else `$XDG_DATA_HOME/agent-memory` |
-| Listeners | `settings.json`; `serve --listen <host:port\|off>`, `--socket <path\|off>` override it |
-| Connection caps | `serve --max-connections <n>` (1,024), `--max-connections-per-ip <n>` (64); 0 means no cap |
-| `embedding.download` | `serve --download auto\|manual`, else `AGENT_MEMORY_MODEL_DOWNLOAD` (default `auto`) |
-| `embedding.mirrors` | `AGENT_MEMORY_MODEL_MIRROR` |
+| Configuration file | `serve --config <file>`, else `AGENT_MEMORY_CONFIG`, else `<config dir>/config.toml` |
+| Data root | `--data-root <dir>`, else `AGENT_MEMORY_DATA_ROOT`, else `server.data_root`, else `$XDG_DATA_HOME/agent-memory` |
+| Listeners | `serve --listen <host:port\|off>`, `--socket <path\|off>`, else `server.listen`, else `settings.json` |
+| Connection caps | `serve --max-connections <n>` (1,024), `--max-connections-per-ip <n>` (64), else the file; 0 means no cap |
+| `embedding.download` | `serve --download auto\|manual`, else `AGENT_MEMORY_MODEL_DOWNLOAD`, else the file (default `auto`) |
+| `embedding.mirrors` | `AGENT_MEMORY_MODEL_MIRROR`, else the file |
 | A fixed model directory (tests, the bench) | `serve --model-dir <dir>`, or `AGENT_MEMORY_MODEL_DIR` for the embedder |
-| `server.durability_mode` and `durability_sync` | `AGENT_MEMORY_DURABILITY_MODE` = `commit` (design A, default), `stage` (design B, `files`) or `stage-syncfs` (design B, `syncfs`) ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
+| `server.durability_mode` and `durability_sync` | `AGENT_MEMORY_DURABILITY_MODE` = `commit` (design A, default), `stage` (design B, `files`) or `stage-syncfs` (design B, `syncfs`), else the file ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
+| `server.tls_rotate_window_s` | `AGENT_MEMORY_TLS_ROTATE_WINDOW_S`, else the file (default 86,400 s; §4.3) |
 
 ## 11. Budgets
 

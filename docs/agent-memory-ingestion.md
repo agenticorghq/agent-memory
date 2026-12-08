@@ -1,6 +1,6 @@
 # agent-memory: ingestion, consolidation and maintenance
 
-Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: the improvement cycles' extraction readings, the `conversation` prompt profile, P1a's back-pressure, idempotency and extraction-submit readings).
+Status: design (revision of 2026-12-08, rounds 2 to 21, see [REVIEW.md](REVIEW.md#current-decisions); round 19: the improvement cycles' extraction readings, the `conversation` prompt profile, P1a's back-pressure, idempotency and extraction-submit readings; round 21: capture, hooks, authors, read side effects, the sleep cycle and forgetting a person as P1b built them, AM-ADR-85 and 87).
 This spec owns the write side: the live write path (intake, acknowledgement, pipeline states,
 timings, back-pressure, failures, idempotency), capture, the job queue, the stage processors,
 extraction, reflection, document projections, the validator, entity resolution, and maintenance and
@@ -158,7 +158,7 @@ finds at `received` is exact ([evaluation §2](agent-memory-evaluation.md#2-harn
 | Memories still in the pipeline (`meta.pending`) > 10,000 | `meta.warnings: ["pipeline_backlog"]` |
 | Pending > 50,000 | Low-priority captures (`observation`, `episode`) answer `busy` |
 | Pending > 100,000 | Agent `remember` answers `busy` too |
-| Always accepted (within size limits) | Principal operations, `outcome` and `feedback` captures |
+| Always accepted (within size limits) | Principal operations, `outcome` and `feedback` captures (as built: a `capture` call whose events are all outcomes or feedback; one episode or observation in the call makes it a low-priority capture) |
 | Rate limits (token buckets, defaults) | Agent writes 20/s (burst 200); per session 10/s (burst 100), so one runaway sub-agent cannot starve its siblings; host capture 200 events/s (burst 2,000). These protect against runaway agents; they are configuration. The engine-capacity bench (≥ 2,000 acks/s for one agent, [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) runs with them raised |
 | Read side effects | Dropped first (and counted in `status`) when the lane queue passes 1,024 |
 
@@ -229,6 +229,16 @@ produce bookkeeping: exposures (for utility), use events (`get`, `about` drill-d
 
 Losing a side effect costs a little utility or activation evidence, never correctness.
 
+**As built in P1b** (B3, round 21). A read hands its effects to an in-memory buffer and never waits;
+the server's scheduler writes each agent's buffer through its lane about once a second, at the new
+lowest priority (below maintenance), coalesced (an exposure per memory and scope keeps its first
+rank). Effects are dropped and counted when the buffer holds 1,024 effects (all agents together) or
+the agent's lane queue is past 1,024 operations; the count is the agent's own
+`status.side_effects_dropped` (round 22), not an event. Buffered effects not written yet are lost
+with the process, like an unsynced background commit. They are never in `ops_log`, never part of an
+idempotent replay and never change a read's `revision`. The effects built are recall's exposures
+and `recalled` event and `get`'s `opened` use event; `about` and `list` leave none yet.
+
 ## 4. Capture and episodes
 
 `capture` events ([interfaces §8.12](agent-memory-interfaces.md#812-capture)) become memories
@@ -249,9 +259,22 @@ or episodes in the agent's store at intake:
   trust.
 - Authors: `{identity, name, kind}` resolves through `node_identities`; an unknown identity creates
   a `person` or `agent` node with that identity. An author without an identity resolves
-  by exact name or alias only; a person is never matched fuzzily (§11).
+  by exact name or alias only; a person is never matched fuzzily (§11). **As built** (round 22,
+  AM-ADR-85): only an admin connection creates a node for an unknown identity (the registry's
+  `identity_index` first, then `put_identities`, an `entity_created` event with `via: capture`); an
+  agent connection, a hook, resolves authors only to nodes that exist. An author without an
+  identity resolves only to the one node of that exact name and kind. A message's author is
+  recorded on the message (the episode generator's ×1.5), a feedback's author is linked to its
+  event memory with the mention role `author`.
+- **As built in P1b** (B4, round 21): a capture's trust is the `content_trust` its admin client
+  asserts; an agent connection is always `agent` and may set no `content_trust` at all (`forbidden`). An
+  outcome's signals go on its event memory and on its `refs` (re-appraisal of the `refs` and of
+  the trajectory's memories is a follow-up, [model §4.4](agent-memory-model.md#44-combination-tagging-and-re-appraisal));
+  its `evidence` goes in the memory's detail. A feedback from an agent connection is accepted at
+  trust and source `agent`. `entity_stats` counts mentions, instants, valence, salience and labels
+  at the link stage; interactions and feedback counts are not fed yet (a follow-up).
 - **Hook capture** (standalone): events arrive with the agent's credential, trust `agent` and source kind
-  `hook:<harness>`; the server parses raw hook payloads with versioned adapters (`claude-code/1`,
+  `hook`; the server parses raw hook payloads with versioned adapters (`claude-code/1`,
   `codex/1`, [interfaces §8.12](agent-memory-interfaces.md#812-capture)), keeping payload text as
   data (tool output stays `external`). Hook outcome signals enter the `outcome` channel with the
   `hook` source factor (0.7): above the model's self-report, below host or system outcomes; they
@@ -259,6 +282,10 @@ or episodes in the agent's store at intake:
   A transcript referenced by a hook payload is read by the server only when it runs on the same
   machine as the same OS user (Unix socket, peer uid), through the path validator, at most 256 KiB;
   otherwise the light CLI sends the file's bytes on request ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
+  As built: the Claude Code adapter captures only the matched test or build segment of a `Bash`
+  command (never the tool's output), from a built-in list of patterns (no configuration key), with
+  the exit status of `PostToolUse` or `PostToolUseFailure`; a hook capture goes through the server
+  layer, which loses the engine's `meta.pending` and idempotent-replay markers (a follow-up).
 - Limits: 1-200 messages; 256 KiB after redaction; longer messages cut at a character boundary.
 - Retention: episodes are kept until forgotten (owner decision). Only if the admin sets
   `episode_retention_days` (default 0: off) is message text purged that long after the episode is
@@ -303,7 +330,7 @@ All background work of an agent is in its store's `pipeline_jobs` table
 
 | Stage | Work | Writes |
 | --- | --- | --- |
-| encode | Spot mentions in the gist and the first 4 KiB of the detail (entity dictionary); embed the gist (background batches of 8 to 32 on the background embedding thread, no prefix for the default model, 512-token truncation); novelty = 1 − cosine to the nearest current memory (one KNN) or, without vectors, the normalized top BM25 overlap | Vector and code (canonical rows; the resident code index updated after commit), pending mentions, `novelty` signal, stage |
+| encode | Spot mentions in the gist and the first 4 KiB of the detail (as built in P1b: indexed name and alias lookups, no dictionary cache, AM-ADR-89; existing nodes only, not `concept` nodes or the self node, and a name two nodes share is left to the link stage); embed the gist (background batches of 8 to 32 on the background embedding thread, no prefix for the default model, 512-token truncation); novelty = 1 − cosine to the nearest current memory (one KNN) or, without vectors, the normalized top BM25 overlap | Vector and code (canonical rows; the resident code index updated after commit), pending mentions, `novelty` signal, stage |
 | appraise | Gather signals: request and capture signals, calibrated self-report ([model §4.3](agent-memory-model.md#43-calibrating-self-report)), `goal` (mention overlap with the trajectory's objective entities and the purpose facet), `stakes` (high-stakes entities in store settings; rules targeting a mentioned entity), `social` (person mentions or a principal author); compute S, v, s, labels and the decay `d`; when `S ≥ 0.6`, enqueue `reappraise` for tag-window neighbours | Appraisal columns, signals, `mentions.salience`, stage |
 | link | Resolve mentions: the memory's `about` names and kind hints recorded at intake (`memory_link_hints`, deleted in the applying transaction) and the spotted names (§11; people and agents by identity or exact name only, fuzzy matches become merge candidates) and write mention edges; write the claim edge for a triple; cardinality-one supersession or `CONTRADICTS` (with a surprise signal); dedupe by `text_hash` or current triple (§3.7); `RELATED` links (cosine ≥ 0.85, ≤ 8); `FOLLOWED_BY` to the trajectory's previous memory; `SAME_EVENT` between the agent's note and a capture of the same event (≤ 10 min apart, cosine ≥ 0.9, shared mentions); update `entity_stats`; enqueue `reappraise` if link added signals | Mentions, links, claim fields, supersessions, stats, stage |
 | consolidate | Set detail archiving by salience; initialize activation (creation event), `decay`, `tier_check_at`; queue extraction of a long detail (> 2 KiB, `S ≥ 0.5`) when a worker is configured | Activation and tier fields, detail `archive_at`, stage |
@@ -690,6 +717,13 @@ yields the lane between batches.
 | `reembed` | After a model change | Fill the building space, then switch atomically ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model-upgrades-and-re-embedding)) |
 | `check`, `reindex`, `vacuum`, `backup`, `anchors`, `requeue` | On demand (`maintain`) | Integrity, rebuild derived indexes, compaction, `VACUUM INTO`, re-hash file anchors, retry dead jobs |
 
+**As built in P1b** (round 21): the server's scheduler runs the sleep cycle every 30 minutes for the
+stores used in the last day and once a day for every store (no idle trigger yet); a cycle runs the
+appraisal backfill of decision D6 ([model §4.4](agent-memory-model.md#44-combination-tagging-and-re-appraisal)),
+then the decay sweep, a batch of 200 per lane transaction at maintenance priority. `replay`,
+`identity` and `consolidate_entities` are not built (P2, P3b); `reembed` after a model change is
+not built either ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model-upgrades-and-re-embedding)).
+
 ## 13. Trajectories (staging)
 
 Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are active at once.
@@ -736,7 +770,8 @@ or the admin), or fanned out by the admin to `agents: [...]` or `all_agents` thr
 
 1. **Resolve.** Identity through `node_identities`, ref, or exact name or alias. An ambiguous name
    answers `ambiguous` with candidates and changes nothing. The person set is the resolved node plus
-   every node merged into it (`merged_into`).
+   every node merged into it (`merged_into`; as built in P1b only the resolved node, since merges
+   are P2).
 2. **Collect surface forms** in memory only (never written): the node's name and display name, every
    alias, the handle part of each identity (`github:alice` → `alice`), and their case variants.
 3. **Allocate the placeholder**: a new `person` node labelled `Person <letters> (forgotten)` from
@@ -771,6 +806,19 @@ or the admin), or fanned out by the admin to `agents: [...]` or `all_agents` thr
    cleared.
 10. **Complete**: `forget_log` gets `state = completed` and the counts; `person_forgotten` (placeholder
     ref, counts) is emitted.
+
+**As built in P1b** (B7, round 21, AM-ADR-87). The job runs one short step per round, its
+checkpoint in the `forget_log` row (row ids only, never a name), committed with the step's changes.
+`texts_containing` is an exhaustive scan in the store that ignores case and separators, with word
+boundaries verified in the core (no lexical-index candidates), over gists, details, messages, notes,
+note deltas, watchpoints, identity-log and forget-log reasons and the stored responses of
+idempotent replay (`ops_log.response`): a stored response that holds a surface form is dropped with
+its key, so a replay of that call is refused rather than answered with the name. Steps 7 and 8 are
+one transaction: the late-writes pass re-points what refers to the node once more and rescans
+every text once more, then the node is erased with its `identity_index` rows, so a memory written
+while the job ran is redacted and no step after the erasure needs the names. Step 9 also compacts
+the registry (`RegistryChange::Compact`: `VACUUM` and a truncated WAL), so the deleted index rows
+leave no bytes. The `forget_log` row does not list the store's earlier exports.
 
 **Audit without the name.** The `forget_log` row holds the time, the placeholder and its label, the
 requesting credential, the attribution the admin client gave (who asked, never the forgotten
