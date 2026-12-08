@@ -23,3 +23,10 @@ rustc-ice-*.txt
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 target/
+
+# Claude Code local worktrees and settings
+.claude/
+
+# Python bytecode
+__pycache__/
+*.pyc

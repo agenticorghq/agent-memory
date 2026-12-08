@@ -173,9 +173,11 @@ pub fn extract_sessions(
     extractor: Arc<dyn Extractor>,
     threads: usize,
     profile: agent_memory_extract::prompt::Profile,
+    date_events: bool,
 ) -> Result<(Run, Engine), String> {
     let cfg = EngineConfig {
         extract_jobs: true,
+        date_events,
         commit_threads: 2,
         ..EngineConfig::default()
     };
@@ -248,6 +250,7 @@ pub fn metrics(
     let r = store.read().map_err(e)?;
     let (mut ev_turns, mut ev_hit, mut ev_sessions, mut ev_sessions_hit) = (0u64, 0u64, 0u64, 0u64);
     let (mut mems, mut events, mut events_dated, mut dated, mut assistant_only, mut user_cited) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+    let (mut events_dated_day, mut mems_dated_day) = (0u64, 0u64);
     for (i, s) in captured.iter().enumerate() {
         let rid = EpisodeRid(i as u64 + 1);
         let Some((ep, msgs)) = r.episode(rid).map_err(e)? else { continue };
@@ -270,9 +273,13 @@ pub fn metrics(
             mems += 1;
             let explicit = m.valid_from != ep.occurred_at;
             dated += u64::from(explicit);
+            // By UTC day: a time of day on the session's own day is not an event date.
+            let other_day = m.valid_from.div_euclid(86_400_000) != ep.occurred_at.div_euclid(86_400_000);
+            mems_dated_day += u64::from(other_day);
             if m.kind() == Kind::Event {
                 events += 1;
                 events_dated += u64::from(explicit);
+                events_dated_day += u64::from(other_day);
             }
             let roles: Vec<&str> = seqs
                 .iter()
@@ -297,6 +304,8 @@ pub fn metrics(
         "evidence_turn_capture_pct": pct(ev_hit, ev_turns), "evidence_turns": ev_turns, "evidence_turns_cited": ev_hit,
         "evidence_sessions_any_captured_pct": pct(ev_sessions_hit, ev_sessions), "evidence_sessions": ev_sessions,
         "dated_events_pct": pct(events_dated, events), "events": events,
+        "events_dated": events_dated, "events_dated_other_day": events_dated_day, "memories_dated_other_day": mems_dated_day, "memories": mems,
+        "dated_events_other_day_pct": pct(events_dated_day, events), "memories_other_day_pct": pct(mems_dated_day, mems),
         "memories_with_explicit_valid_from_pct": pct(dated, mems),
         "entities_per_session": (stats.entities as f64 / n * 100.0).round() / 100.0,
         "memories_per_session": (mems as f64 / n * 100.0).round() / 100.0,

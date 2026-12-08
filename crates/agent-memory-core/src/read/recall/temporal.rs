@@ -15,7 +15,7 @@ use agent_memory_proto::time::{civil_from_days, days_from_civil};
 
 pub type Millis = i64;
 
-const DAY: Millis = 86_400_000;
+pub(super) const DAY: Millis = 86_400_000;
 
 /// The preference between older and newer memories a question's words express.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,12 +37,12 @@ impl TimeCues {
     }
 }
 
-fn day_start(ms: Millis) -> Millis {
+pub(super) fn day_start(ms: Millis) -> Millis {
     ms.div_euclid(DAY) * DAY
 }
 
 /// Monday = 0 (1970-01-01 was a Thursday).
-fn weekday(ms: Millis) -> i64 {
+pub(super) fn weekday(ms: Millis) -> i64 {
     (ms.div_euclid(DAY) + 3).rem_euclid(7)
 }
 
@@ -74,14 +74,14 @@ fn add_months(y: i64, m: u32, n: i64) -> (i64, u32) {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Unit {
+pub(super) enum Unit {
     Day,
     Week,
     Month,
     Year,
 }
 
-fn unit_of(w: &str) -> Option<Unit> {
+pub(super) fn unit_of(w: &str) -> Option<Unit> {
     match w {
         "day" | "days" => Some(Unit::Day),
         "week" | "weeks" => Some(Unit::Week),
@@ -91,7 +91,7 @@ fn unit_of(w: &str) -> Option<Unit> {
     }
 }
 
-fn number(w: &str) -> Option<i64> {
+pub(super) fn number(w: &str) -> Option<i64> {
     if let Ok(n) = w.parse::<i64>() {
         return (0..=1_000).contains(&n).then_some(n);
     }
@@ -112,7 +112,7 @@ fn number(w: &str) -> Option<i64> {
     })
 }
 
-fn month_of(w: &str) -> Option<u32> {
+pub(super) fn month_of(w: &str) -> Option<u32> {
     Some(match w {
         "january" | "jan" => 1,
         "february" | "feb" => 2,
@@ -130,7 +130,7 @@ fn month_of(w: &str) -> Option<u32> {
     })
 }
 
-fn weekday_of(w: &str) -> Option<i64> {
+pub(super) fn weekday_of(w: &str) -> Option<i64> {
     Some(match w {
         "monday" => 0,
         "tuesday" => 1,
@@ -144,7 +144,7 @@ fn weekday_of(w: &str) -> Option<i64> {
 }
 
 /// A day of the month as `3`, `3rd`, `21st`.
-fn day_number(w: &str) -> Option<u32> {
+pub(super) fn day_number(w: &str) -> Option<u32> {
     let digits = w.trim_end_matches(|c: char| c.is_ascii_alphabetic());
     let suffix = &w[digits.len()..];
     if !(suffix.is_empty() || matches!(suffix, "st" | "nd" | "rd" | "th")) {
@@ -154,7 +154,7 @@ fn day_number(w: &str) -> Option<u32> {
     (1..=31).contains(&n).then_some(n)
 }
 
-fn year_number(w: &str) -> Option<i64> {
+pub(super) fn year_number(w: &str) -> Option<i64> {
     if w.len() != 4 {
         return None;
     }
@@ -162,7 +162,7 @@ fn year_number(w: &str) -> Option<i64> {
     (1900..=2100).contains(&n).then_some(n)
 }
 
-fn words(query: &str) -> Vec<String> {
+pub(super) fn words(query: &str) -> Vec<String> {
     query
         .split(|c: char| !(c.is_alphanumeric()))
         .filter(|w| !w.is_empty())

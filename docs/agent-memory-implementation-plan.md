@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: plan (revision of 2026-12-02, rounds 2 to 17, see [REVIEW.md](REVIEW.md#current-decisions)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -263,22 +263,28 @@ the rest at the P1a exit.
 S-4 (socket activation) is dropped: launchd and socket activation are out of scope (owner decision,
 round 4).
 
+Detailed implementation plans with work packages, as-built baselines and parallel splits:
+[P0](plans/p0.md), [P1a](plans/p1a.md), [P1b](plans/p1b.md) (round 17).
+
 ### Phase order (eval-first)
 
 | Order | Phase | Rough size | What it delivers | Status |
 | --- | --- | --- | --- | --- |
 | 1 | E0 - Foundation | about 2 weeks | Contract, generated code, the core skeleton over the memory backend, the trace runner and the bench | **Done** (`f84fbcd`) |
 | 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | **Done**, merged to `main` (`4fb1d8f`); A1a-8 and the BEIR NQ gate pending their corpora |
-| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **Done** for retrieval (`4cb97c1`); QA pending the owner's approval |
-| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **Next** |
-| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | |
-| 6 | P1b | 3 weeks | As before | |
+| 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **Done** (`4cb97c1`; QA ran in E2-2 and the improvement cycles) |
+| 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **In progress** ([plan](plans/p0.md)) |
+| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | Planned ([plan](plans/p1a.md)) |
+| 6 | P1b | 3 weeks | Appraisal, activation and tiers, capture, forgetting a person, identity admin | Planned ([plan](plans/p1b.md)) |
 | 7 | P2, P3a, P3b, P4 | as below | As before | |
 
 About 14 weeks to the MVP, against 10 in the previous order: E2 (the LongMemEval adapter) is new
 work, and the harness is built before the features it measures. The content of the MVP is
 unchanged. Each acceptance id keeps its number and moves to the phase that now delivers it; new
-ids `E0-n`, `E1-n` and `E2-n` cover what the new phases add.
+ids `E0-n`, `E1-n` and `E2-n` cover what the new phases add. Between E2 and P0 the owner ran three
+improvement cycles on answer quality ([I1](plans/i1-answer-quality.md), [I2](plans/i2-extraction.md),
+[I3](plans/i3-fixes.md)); I2 pulled P2's episode extraction forward (episodes, the worker protocol,
+the validator and apply, store schema version 2).
 
 ### E0 - Foundation (done)
 
@@ -419,9 +425,10 @@ Scope:
   `token issue` for hosts; revocation; `auth_log` with presence methods; `login`, `logout`.
 - Admin management API: `agent delete|export|upload|import|detach|attach`, `agent move` (client),
   `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
-- Remaining operations: `status`; `forget` (purge, agent-wide); `note …` with per-session deltas;
-  `watch …`; `maintain check|reindex|vacuum|purge|backup`; `setup --harness`; graceful shutdown; the
-  `memory_events` outbox written.
+- Remaining operations: `status`; `forget` (purge, agent-wide, and `--subject`, which the link stage
+  now supports); `note …` with per-session deltas; `watch …`; `maintain
+  check|reindex|vacuum|purge|backup`; graceful shutdown; the `memory_events` outbox written for every
+  P1a change. (`setup --harness` moved to P1b, round 17: the hooks it installs need P1b's adapters.)
 - Suites: the S7 and S10 P1a subsets, and every P1a subset again through the server; bench at 10k
   and 100k per agent.
 
@@ -431,7 +438,7 @@ Scope:
 | A1a-4 | S7 P1a subset; budgets at 10k and 100k ([architecture §8](agent-memory-architecture.md#8-performance-budgets)); `remember` end to end within [server and CLI §11](agent-memory-server-and-cli.md#11-budgets) over the Unix socket and loopback TLS |
 | A1a-5 | Export → upload → import memory ↔ embedded identical; `agent move` between two servers keeps the agent id and the identity file works after the `server` update |
 | A1a-6 | Crash test: 50 kill-9 cycles during a multi-agent write loop; every acknowledged write present once. The LazyFS power-loss suite with its negative controls ([evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks)) passes with each durable-commit design, including the cases of WAL creation, reopen after eviction, `wal_checkpoint(TRUNCATE)` followed by writes and `journal_size_limit` truncation (design A can run it from E1) |
-| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 and AC-16 (AC-11 with the `0600` key file and, on an unsigned Mac build, the login Keychain; its Secret Service part in P1b and its TPM part in P2); interfaces I-5 (with its token-renewal clause), I-7 to I-10, I-15; `context` byte-identical for identical state; the S10 P1a subset (roles and credentials); S4 again through the server (in process at E1-1) |
+| A1a-7 | SC-6, SC-8, SC-9, SC-13; AC-3, AC-6 to AC-14 and AC-16 (AC-11 with the `0600` key file and, on an unsigned Mac build, the login Keychain; its Secret Service part in P1b and its TPM part in P2); interfaces I-5 (with its token-renewal clause), I-7 to I-10 (I-15 moved to A1b-3 with read side effects, round 17); `context` byte-identical for identical state; the S10 P1a subset (roles and credentials); S4 again through the server (in process at E1-1) |
 | A1a-8 | S3: binary-code recall@50 ≥ 0.95 at 100k on real embeddings, on the pinned bench corpus (from A1a-3; earlier if the corpus is ready) |
 
 Exit: the team's own agents use `agent-memory` daily (dogfood) on their machines, including from
@@ -439,24 +446,24 @@ sandboxes over TLS.
 
 ### P1b - Appraisal, decay, capture, forgetting people, identity admin (3 weeks)
 
-Scope: the fusion weights recalibrated with `R` and `I` ([evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights)); appraisal and emotions (every deterministic channel, self-report calibration per agent and
+Scope: the fusion weights recalibrated with `R` and `I` ([evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights)); encode's mention spotting with the entity dictionary and the novelty signal (ingestion §6; deferred from E1); appraisal and emotions (every deterministic channel, self-report calibration per agent and
 caps, emotion labels, tag windows, re-appraisal on late outcomes); activation, tiers including
 `cold`, the decay sweep, detail archiving by salience, factors R and I in ranking; `capture` (admin
 clients and harness hooks with the `claude-code/1` and `codex/1` adapters, `need_file` for remote
 servers); `feedback` and `reflect` (record mode) as use events; read side effects; **`forget
 --person` pseudonymisation** (spans, residual pass, re-embedding, physical erasure, fan-out by
-`identity_index`, `forget_log`); `rule apply` and `rule retract --key` with `rule_index`; `entity
+`identity_index`, `forget_log`, and V19 on extraction submits, since extraction exists from I2); `rule apply` and `rule retract --key` with `rule_index`; `entity
 link`; `identity show|explain|changes|edit|revert` (admin edits as `admin` memories with lineage,
 the change feed, exact reverts; the self-model rendered); `about` relationship and appraisal
-sections; fleet bench; the Secret Service keystore through the built-in D-Bus client, once it passes
+sections; recall's episode generator `E` and its RELATIONSHIP lines (recall §3; no phase named them before round 17); `setup --harness` (moved from P1a, round 17); fleet bench; the Secret Service keystore through the built-in D-Bus client, once it passes
 its soak test (10,000 fresh-process calls without a daemon abort, gnome-keyring and KWallet).
 
 | Acceptance | |
 | --- | --- |
 | A1b-1 | S6 gates (inflation delta ≤ 0.05, symmetry gap ≤ 0.02, external cap, hook factor between self-report and system) |
 | A1b-2 | S8 P1b subset: retention curves within ±10 %; shown-not-used does not strengthen; S3 with R and I ≥ without − 1 point |
-| A1b-3 | S7 P1b subset (capture, side effects under load); S10 P1b subset (hook capture trust) |
-| A1b-4 | Interfaces I-11, I-12, I-17; FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)): forgetting residue 0 with every memory kept; S9 P1b subset (admin edits, lineage, change feed, revert) |
+| A1b-3 | S7 P1b subset (capture, side effects under load); S10 P1b subset (hook capture trust); interfaces I-15 (read side effects; from A1a-7, round 17) |
+| A1b-4 | Interfaces I-11, I-12's outbox half (every write and status transition writes its events in order; the stream and its resume are A3-2, round 17), I-17; FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)): forgetting residue 0 with every memory kept; S9 P1b subset (admin edits, lineage, change feed, revert) |
 | A1b-5 | Fleet bench of 2,000 agents within budgets, warm and cold opens measured separately on the reference runner; engine capacity ≥ 2,000 acks/s for one agent with rate limits raised and ≥ 10,000/s across 100 agents with one writer each; the block-level power-loss test (`dm-log-writes`) passes |
 | A1b-6 | AC-11 Secret Service part: the soak test passes against gnome-keyring and KWallet before the keystore ships; never prompts; falls back to the file |
 

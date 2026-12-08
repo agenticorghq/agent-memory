@@ -3,53 +3,56 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
+2. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
+   and P1b ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md)), the spec gaps they found (storage schema version 2 and port
+   additions, scope moved between P1a and P1b, recall's episode generator) and eight owner decisions.
+3. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
    the engine (turn / session `recall_all@10` 0.821 / 0.881), the first fusion calibration and the
    new defaults, QA ready and waiting for the owner; P0 next.
-3. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
+4. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
    10k and 100k re-budgeted to 10 ms (AM-ADR-75), how the fusion weights are calibrated
    (AM-ADR-76), `mentions.current` kept, and E1b's read-path readings written into the specs.
-4. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
+5. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
    runtime POPCNT scan (AM-ADR-74) and E1a's storage readings (link-hint triples, foreign-key
    indexes, triggers, port additions, `ops_log` BLOB, store ids, background commits).
-5. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+6. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
    build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
    hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
-6. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+7. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-7. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+8. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-8. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+9. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-9. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+10. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-10. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+11. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60).
-11. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+12. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-12. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+13. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-13. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+14. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-14. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+15. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-15. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+16. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-16. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+17. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-17. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+18. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -88,7 +91,7 @@ This file is the single decision ledger. Read it top down:
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is next** | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is in progress**; P1a and P1b are planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 | Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided
@@ -185,7 +188,74 @@ by the round-4 decisions.
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine done in E2 (round 16, [evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)); QA ready (dry run passes, about $2.84) and gated on the owner's approval: E2-2 | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
+| P1 implementation decisions (round 17) | Before P1a starts (D1 to D5) and before P1b starts (D6 to D8) | Linux-first P1a; the reference runner; extraction off while dogfooding; dogfood from the P0 exit; the polkit action's root step; appraisal backfill; Secret Service per keyring; no paid QA confirmation for now ([round 17](#round-17-2026-12-08-p1-implementation-plans)) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 17 (2026-12-08): P1 implementation plans
+
+While P0 (server, CLI, transport) and I3 (extraction fixes) are built by other agents, P1a and P1b
+are planned so that they start the moment P0 lands. The plans are grounded in the built code
+(`main`, `eval-first-build`, the P0 worktree and `docs/plans/i1-i3`), not only in the specs. No
+code, migration or fixture was changed; no paid run.
+
+| Plan | Content |
+| --- | --- |
+| [plans/p0.md](plans/p0.md) | The P0 brief mapped to the specs and acceptance ids; what the builder added beyond it (server-layer credential operations, one background pipeline thread, credentials in a JSON snapshot that P1a moves to `registry.db`); what the brief missed from the P0 spec (the I-4 compatibility gate, I-1 schemas, I-6 help and primer, `hello` and `schema`, SC-2, SC-5's one-shot forwarding, A0-3, A0-5, the improvement cycles' operations through the server) |
+| [plans/p1a.md](plans/p1a.md) | Thirteen work packages, about 35 builder-days: A1 credentials in `registry.db`, A2 the background runtime and the rest of the write path, A3 the fleet store manager and background migrator, A4 durable-commit design B and its decision bench (LazyFS), A5 model download, A6 enrollment, `login` and the keyring cache, A7 the polkit password check, service keys and the opt-in, A8 host tokens, revocation and `tls rotate`, A9 notes and watchpoints, A10 `forget --subject`, `maintain`, the hourly purge, the outbox, `status` and shutdown, A11 the admin management API, A12 bench corpora and the pending E1 gates, A13 the exit through the server and dogfood. Three tracks: access (A1, A6, A7, A8), engine (A2, A9, A10, A11), storage and model (A3, A4, A5, A12); A13 last. No migration and no IDL change expected |
+| [plans/p1b.md](plans/p1b.md) | Eleven work packages, about 32.5 builder-days: B1 the P1b fixture files and trace-schema additions, B2 mention spotting and appraisal, B3 activation, decay, tiers and read side effects, B4 capture beyond episodes, the harness adapters and `setup --harness`, B5 rules by key and `entity link`, B6 identity admin, the self-model and `about`'s relationship and appraisal sections, B7 forgetting a person, B8 the Secret Service keystore, B9 the fleet bench, engine capacity and `dm-log-writes`, B10 the fusion recalibration with `R` and `I` (retrieval only), B11 recall's episode generator and RELATIONSHIP lines. Three tracks: ranking (B2, B3, B10, B11), graph and identity (B5, B6, B7), edges and fleet (B4, B8, B9). No migration and no IDL change expected |
+
+Shared-file rules for the builders' worktrees (both plans, §5): one `Cargo.toml` change (`ureq` in
+the embedder's `download` feature, already pinned), others through the coordinator; append-only
+route lines; each package's port methods in their own block, with their conformance cases and a new
+store module per package; migration numbers assigned at merge, never in a worktree.
+
+### Spec gaps found, and fixed
+
+| Gap | Fix | Where |
+| --- | --- | --- |
+| Store schema version 2 (I2) and its port methods were only in the code | `episode_message_memories` and `memory_evidence` in the DDL and the table list; `episode`, `episode_by_id`, `evidence_of`, `evidence_in`, `leased_job`, `set_episode_state`, `put_evidence` and `renew_lease` (in place of `renew`) as built | storage §4, §5 |
+| `maintain`, detach and attach had no port methods | `Backend::detach`, `Backend::attach`; `Store::check`, `backup_into`, `vacuum`; `WriteTxn::rebuild_derived`, `purge_expired` | storage §5 |
+| Appraisal and decay had no read methods for their inputs | `ReadTxn::signals_of`, `self_report_stats`, `tier_due`; `WriteTxn::put_self_report_stats` | storage §5 |
+| `forget --subject` answered `unsupported` though E1 built the link stage it needed | In P1a's scope (A10) | plan §4 P1a |
+| `setup --harness` was in P1a, but the harness adapters it installs are P1b | Moved to P1b (B4) | plan §4 P1a, P1b |
+| I-15 (read side effects) was gated in A1a-7, but read side effects are P1b | Moved to A1b-3 | plan §4 |
+| Encode's mention spotting and novelty were deferred from E1 to no phase | P1b (B2) | plan §4 P1b |
+| V19 waited for P2, but I2 brought extraction forward, so a person forget needs it now | P1b (B7) | plan §4 P1b |
+| Recall's episode generator `E` and RELATIONSHIP lines: deferred to P1b by the code, named by no phase | P1b (B11) | plan §4 P1b |
+| The outbox covered E1's events only | Every P1a change writes its event (A10) | plan §4 P1a |
+| A1b-4 gated I-12 whole, but the event stream and its resume are P3b (A3-2) | A1b-4 gates I-12's outbox half (events in order); the stream half stays in A3-2 | plan §4 P1b |
+| Two sections numbered 8.4 in the model | The second is §8.6 | model §8 |
+| Pipes inside code spans split table cells in some renderers | Escaped in the round-12 row and the plans | REVIEW, plans |
+
+### Larger gaps, not fixed in this round
+
+| Gap | Proposal |
+| --- | --- |
+| **The background pipeline runtime.** The specs describe scheduling, rate limits and time-sliced maintenance, but the engine still runs the stages inline (`EngineConfig.inline_pipeline`) and P0 added one background thread | P1a A2 builds the scheduler and worker pool to the spec; the inline mode stays for the bench and tests |
+| **The improvement cycles' `SPEC:` notes**, waiting for I3 to merge: a `conversation` profile of the extraction prompt beside ingestion §7.3; V10 dating an event left on the episode's day to the one earlier day its text names; V12 keeping the memory and dropping only a bad structural triple; `LIVES_IN`, `WORKS_AT` and `WORKS_AS` registered with cardinality `one` and synonyms read as them (`NAMED` and `HAS_BIRTHDAY` tried and left out); I3's facts generator; I1's `RecallTuning` levers (session diversity, time-aware ranking, advice requests, neighbours), all off by default | Fold them into ingestion §7.3 and §10, storage §3.3 and recall §3 in one round after I3 merges. Recommendation for the one open choice: the `conversation` prompt as a second named profile chosen per agent, §7.3 kept for agents that work on projects |
+
+### Owner decisions (each with a recommendation in its plan)
+
+| # | Decision | Recommendation |
+| --- | --- | --- |
+| D1 | macOS in P1a (S-5's macOS half is paused) | Linux-first; macOS on the `0600` file keystore until S-5 resumes |
+| D2 | The reference runner (8 cores, NVMe, `/dev/fuse`) for fsync-bound budgets, design B, LazyFS, the fleet bench | Provide one before the P1a exit; shared-VM numbers are provisional until then |
+| D3 | Extraction while dogfooding (it spends tokens per conversation) | `extractor = "none"` until paid usage is back on |
+| D4 | Dogfood from the P0 exit on single-user Linux machines | Yes |
+| D5 | The polkit action file needs one root step | Packages install it; `init` prints the one `sudo` command otherwise |
+| D6 | Appraisal of memories written before P1b | A low-priority automatic `reappraise` pass after the upgrade |
+| D7 | A keyring that fails the Secret Service soak test | Enable the Secret Service per keyring that passes; the file elsewhere |
+| D8 | A paid QA confirmation of P1b's ranking changes (about $25) | Not now; calibrate on retrieval, keep the QA batches ready |
+
+### Document changes (round 17)
+
+| File | Change |
+| --- | --- |
+| [plans/p0.md](plans/p0.md), [plans/p1a.md](plans/p1a.md), [plans/p1b.md](plans/p1b.md) | New |
+| [agent-memory-storage.md](agent-memory-storage.md) | Schema version 2 DDL and table row; the port as built and the round-17 additions |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md) | P1a and P1b scope moves and additions; A1a-7 and A1b-3; the phase table (E2 done, P0 in progress, P1a and P1b planned) with links to the plans and the improvement cycles |
+| [agent-memory-model.md](agent-memory-model.md) | §8.6 renumbered |
+| [README.md](README.md), this file | Status, plan links, the MVP row, the owner-decision row |
 
 ## Round 16 (2026-12-03): E2, LongMemEval through the engine
 
@@ -453,7 +523,7 @@ CLI and the access layers. Three new phases come first and take the engine parts
 
 | Order | Phase | Rough size | Exit |
 | --- | --- | --- | --- |
-| 1 | **E0 - Foundation** (in progress): workspace; protos extracted from interfaces §14, codegen with `protox` and `prost`, generated code committed and diffed; `agent-memory-proto` with AMP-JSON; the core skeleton (dispatcher, authorize, idempotency, `Clock`, `VirtualClock`, `IdSource`, redaction, the fence, the store manager and writer lanes over `store-memory`, `PipelineControl` with stage stubs); `agent create|list|show`, `remember` (intake), `get`, `list` (as far as it goes without link), `forget`, `rule add|list|retract`; the trace runner and `apps/agent-memory-bench` | about 2 weeks | Every check clean; the bench runs all 9 traces; every E0-only step passes |
+| 1 | **E0 - Foundation** (in progress): workspace; protos extracted from interfaces §14, codegen with `protox` and `prost`, generated code committed and diffed; `agent-memory-proto` with AMP-JSON; the core skeleton (dispatcher, authorize, idempotency, `Clock`, `VirtualClock`, `IdSource`, redaction, the fence, the store manager and writer lanes over `store-memory`, `PipelineControl` with stage stubs); `agent create\|list\|show`, `remember` (intake), `get`, `list` (as far as it goes without link), `forget`, `rule add\|list\|retract`; the trace runner and `apps/agent-memory-bench` | about 2 weeks | Every check clean; the bench runs all 9 traces; every E0-only step passes |
 | 2 | **E1 - Retrieval engine**: `store-sqlite` (schema v1, FTS5, `memory_codes`, the cheap migrations, durable commits with design A); the link and consolidate stages; `agent-memory-embed` (the S-2 `candle` port, the `pread` loader, the manifest, a locally cached model); the resident centred codes; `recall` (with the frequent-term floor and core scoring), `context`, `check`, `about`, `relations`, and `revise` and the full `list`, which the E1 traces use | about 4 weeks | The P1a subsets of S1, S2, S3, S4, S5 and S11 on memory and SQLite (A1a-2, A1a-3 without the 100k binary-code gate, E1-1), and the conformance suite for the E1 hot queries (A1a-1) |
 | 3 | **E2 - External evaluation**: the LongMemEval adapter through the engine; retrieval compared with the spike baseline; then QA, gated on a stable pipeline and the owner's approval of the token cost (recommended: an API key and the official runner) | about 1 week, plus QA when approved | The retrieval report through the engine (E2-1); QA when approved (E2-2) |
 | 4 | **P0** - transport, server and CLI | about 1 week | A0-1 (without the I-tests now in E0), A0-3, A0-4, A0-5 |

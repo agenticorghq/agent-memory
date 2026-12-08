@@ -9,6 +9,7 @@
 //! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
+pub mod dates;
 pub mod graph;
 pub mod pack;
 pub mod rank;
@@ -101,7 +102,14 @@ fn resolve_all(txn: &dyn ReadTxn, names: &[String], weight: f64, set: &mut SeedS
 }
 
 /// The vector generator: up to 50 memory rids by exact cosine, or why it did not run.
-fn vector(ctx: &Ctx, txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, deep: bool) -> Result<Result<Vec<MemRid>, &'static str>, ApiError> {
+fn vector(
+    ctx: &Ctx,
+    txn: &dyn ReadTxn,
+    f: &MemoryFilter,
+    query: &str,
+    deep: bool,
+    size: usize,
+) -> Result<Result<Vec<MemRid>, &'static str>, ApiError> {
     let Some(e) = ctx.engine.embedder.as_ref() else {
         return Ok(Err("vector_unavailable"));
     };
@@ -134,7 +142,7 @@ fn vector(ctx: &Ctx, txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, deep: boo
     let q = VectorQuery {
         space: &space,
         vector: &v,
-        k: GENERATOR_SIZE,
+        k: size,
         filter: f,
         deep,
     };
@@ -224,10 +232,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         warnings.push("rule_contradiction".to_string());
     }
 
-    // Generators.
+    // Generators. A recall of named kinds draws more candidates per generator when the facts
+    // generator is on (tuning, I3), since most of the store's other memories are of other kinds.
+    let tuning = ctx.engine.recall_tuning();
+    let gsize = if !kinds.is_empty() && tuning.facts.generator_size > GENERATOR_SIZE {
+        tuning.facts.generator_size
+    } else {
+        GENERATOR_SIZE
+    };
     let mut degraded = Vec::new();
     let lex = if gens.lexical && !query.trim().is_empty() {
-        lexical::search(txn, &filter, &query, GENERATOR_SIZE as u32, &ctx.engine.lexical_config())?
+        lexical::search(txn, &filter, &query, gsize as u32, &ctx.engine.lexical_config())?
     } else {
         lexical::LexResult::default()
     };
@@ -245,7 +260,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         degraded.push("vector_as_of".to_string());
         vec![]
     } else {
-        match vector(ctx, txn, &filter, &query, input.deep)? {
+        match vector(ctx, txn, &filter, &query, input.deep, gsize)? {
             Ok(v) => v,
             Err(why) => {
                 degraded.push(why.to_string());
@@ -269,16 +284,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 seeds.push(Seed { node: n, weight: 0.3 });
             }
         }
-        g_list = graph::spread(txn, &filter, &seeds, GENERATOR_SIZE)?
-            .into_iter()
-            .map(|x| x.0)
-            .collect();
+        g_list = graph::spread(txn, &filter, &seeds, gsize)?.into_iter().map(|x| x.0).collect();
     }
     let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
     for m in txn.memories(&missing)? {
         rows.insert(m.rid, m);
     }
-    let tuning = ctx.engine.recall_tuning();
     let mut cfg = ctx.engine.fusion_config();
     if tuning.advice_active() && tuning::is_advice_request(&query) {
         cfg.w_vector *= tuning.advice.vector_scale;
