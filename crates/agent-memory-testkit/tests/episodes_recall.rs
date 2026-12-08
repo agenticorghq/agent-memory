@@ -187,3 +187,40 @@ fn messages_authored_by_a_seed_are_boosted() {
         assert_eq!(ev[0]["author"], ana.r#ref.as_str(), "{kind:?}");
     });
 }
+
+#[test]
+fn a_spotted_persons_relationship_memory_leads_the_text_within_two_lines() {
+    both(|kind| {
+        let f = fx(kind);
+        f.agent(
+            "Remember",
+            json!({"text": "Ana reviews every billing change", "about": ["Ana"], "entity_kinds": {"Ana": "person"}}),
+        );
+        f.engine
+            .drain(Some(&"agt".to_string()), Instant::now() + Duration::from_secs(30))
+            .unwrap();
+        let r = f.call(
+            &Caller::admin("adm"),
+            "IdentityEdit",
+            json!({"meta": {"agent": "agt"}, "input": {"facet": "relationship", "counterpart": "Ana", "text": "Ana trusts test evidence over explanations: lead with the test output", "reason": "fixture"}}),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        let r = f.recall(json!({"query": "what did Ana say about billing", "max_tokens": 1000}));
+        let text = r["data"]["text"].as_str().unwrap();
+        assert!(text.contains("RELATIONSHIP\n- c-"), "{kind:?}: {text}");
+        assert!(text.contains("trusts test evidence"), "{kind:?}");
+        assert!(
+            text.find("RELATIONSHIP").unwrap() < text.find("billing change").unwrap(),
+            "{kind:?}: before the memories"
+        );
+        // Only in the text: the typed memories hold memories only.
+        assert!(
+            r["data"]["memories"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|m| m["ref"].as_str().unwrap().starts_with("m-")),
+            "{kind:?}"
+        );
+    });
+}

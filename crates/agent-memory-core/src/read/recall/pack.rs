@@ -109,6 +109,7 @@ pub fn pack(
     unmatched: &[String],
     k: usize,
     max_tokens: u32,
+    relationship: &[String],
     evidence: &[Snippet],
 ) -> Packed {
     let mut text = Text::new();
@@ -139,10 +140,28 @@ pub fn pack(
         ..Default::default()
     };
     let mut used = base;
+    // RELATIONSHIP lines for spotted people and agents (recall §10 step 3): at most 2, from the
+    // remaining budget first.
+    let mut fence = fence;
+    let mut rel_open = false;
+    for l in relationship.iter().take(2) {
+        let mut c = cost(l);
+        if !rel_open {
+            c += cost("RELATIONSHIP") + fence;
+        }
+        if used + c > max_tokens {
+            continue;
+        }
+        used += c;
+        if !rel_open {
+            rel_open = true;
+            fence = 0;
+        }
+        text.line("RELATIONSHIP", l.clone());
+    }
     // EVIDENCE (recall §10 step 4): at most 3 snippets within 20 % of what the never-dropped parts
     // leave, before the memories; nothing changes when there are none.
-    let mut fence = fence;
-    let share = (f64::from(max_tokens.saturating_sub(base)) * BUDGET_SHARE) as u32;
+    let share = (f64::from(max_tokens.saturating_sub(used)) * BUDGET_SHARE) as u32;
     let mut spent = 0;
     for s in evidence.iter().take(MAX_SNIPPETS) {
         let line = s.line();
