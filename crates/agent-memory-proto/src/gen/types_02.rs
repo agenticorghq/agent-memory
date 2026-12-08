@@ -147,6 +147,35 @@ impl UseVerdict {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
+pub enum FeedbackScope {
+    Unspecified = 0,
+    Query = 1,
+    Any = 2,
+}
+impl FeedbackScope {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FEEDBACK_SCOPE_UNSPECIFIED",
+            Self::Query => "FEEDBACK_SCOPE_QUERY",
+            Self::Any => "FEEDBACK_SCOPE_ANY",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FEEDBACK_SCOPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "FEEDBACK_SCOPE_QUERY" => Some(Self::Query),
+            "FEEDBACK_SCOPE_ANY" => Some(Self::Any),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
 pub enum Polarity {
     Unspecified = 0,
     Forbid = 1,
@@ -770,6 +799,25 @@ impl ::prost::Name for Mention {
         "/agentmemory.v1.Mention".into()
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FeedbackMark {
+    #[prost(enumeration = "UseVerdict", tag = "1")]
+    pub verdict: i32,
+    #[prost(enumeration = "FeedbackScope", tag = "2")]
+    pub scope: i32,
+    #[prost(message, optional, tag = "3")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+}
+impl ::prost::Name for FeedbackMark {
+    const NAME: &'static str = "FeedbackMark";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.FeedbackMark".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.FeedbackMark".into()
+    }
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Memory {
     #[prost(string, tag = "1")]
@@ -842,60 +890,6 @@ pub struct Memory {
     pub rule_scope: ::core::option::Option<i32>,
     #[prost(float, optional, tag = "36")]
     pub score: ::core::option::Option<f32>,
-}
-impl ::prost::Name for Memory {
-    const NAME: &'static str = "Memory";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.Memory".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.Memory".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct Node {
-    #[prost(string, tag = "1")]
-    pub id: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub r#ref: ::prost::alloc::string::String,
-    #[prost(string, tag = "3")]
-    pub name: ::prost::alloc::string::String,
-    #[prost(string, tag = "4")]
-    pub kind: ::prost::alloc::string::String,
-    #[prost(string, repeated, tag = "5")]
-    pub aliases: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(string, repeated, tag = "6")]
-    pub identities: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(bool, tag = "7")]
-    pub is_self: bool,
-    #[prost(string, optional, tag = "8")]
-    pub summary: ::core::option::Option<::prost::alloc::string::String>,
-}
-impl ::prost::Name for Node {
-    const NAME: &'static str = "Node";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.Node".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.Node".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct GraphNode {
-    #[prost(message, optional, tag = "1")]
-    pub node: ::core::option::Option<Node>,
-    #[prost(uint32, tag = "2")]
-    pub depth: u32,
-}
-impl ::prost::Name for GraphNode {
-    const NAME: &'static str = "GraphNode";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.GraphNode".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.GraphNode".into()
-    }
+    #[prost(message, optional, tag = "37")]
+    pub feedback: ::core::option::Option<FeedbackMark>,
 }

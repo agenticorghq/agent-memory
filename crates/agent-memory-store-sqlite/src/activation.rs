@@ -206,3 +206,106 @@ pub fn detail_archived(c: &Connection, rids: &[MemRid]) -> Result<Vec<(MemRid, b
     }
     Ok(out)
 }
+
+/// F1: the open feedback marks of the memories, by memory, then `at`.
+pub fn feedback_marks(c: &Connection, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError> {
+    use agent_memory_core::model::feedback::decode_terms;
+    let mut out = Vec::new();
+    for chunk in rids.chunks(500) {
+        let sql = format!(
+            "SELECT memory_rid, verdict, any_query, terms, at FROM feedback_marks WHERE memory_rid IN ({}) ORDER BY memory_rid, at, rid",
+            marks(chunk.len())
+        );
+        let mut st = c.prepare_cached(&sql).map_err(|e| err("feedback_marks", e))?;
+        let ids: Vec<i64> = chunk.iter().map(|r| r.0 as i64).collect();
+        let rows = st
+            .query_map(params_from_iter(ids.iter()), |r| {
+                Ok((
+                    MemRid(r.get::<_, i64>(0)? as u64),
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, i64>(2)? == 1,
+                    r.get::<_, Vec<u8>>(3)?,
+                    r.get::<_, i64>(4)?,
+                ))
+            })
+            .map_err(|e| err("feedback_marks", e))?;
+        for row in rows {
+            let (memory, v, any, terms, at) = row.map_err(|e| err("feedback_marks", e))?;
+            if let Some(verdict) = MarkVerdict::from_i64(v) {
+                out.push(FeedbackMark {
+                    memory,
+                    verdict,
+                    any,
+                    terms: decode_terms(&terms),
+                    at,
+                });
+            }
+        }
+    }
+    out.sort_by_key(|m| (m.memory, m.at));
+    Ok(out)
+}
+
+/// F1: adds marks; a mark on a memory that does not exist is skipped.
+pub fn put_feedback_marks(c: &Connection, m: &[FeedbackMark]) -> Result<(), StoreError> {
+    use agent_memory_core::model::feedback::encode_terms;
+    let mut st = c
+        .prepare_cached(
+            "INSERT INTO feedback_marks (memory_rid, verdict, any_query, terms, at)
+             SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM memories WHERE rid = ?1)",
+        )
+        .map_err(|e| err("put_feedback_marks", e))?;
+    for x in m {
+        st.execute(params![
+            x.memory.0 as i64,
+            x.verdict.to_i64(),
+            i64::from(x.any),
+            encode_terms(&x.terms),
+            x.at
+        ])
+        .map_err(|e| err("put_feedback_marks", e))?;
+    }
+    Ok(())
+}
+
+/// F1: deletes every mark of the memories.
+pub fn clear_feedback_marks(c: &Connection, rids: &[MemRid]) -> Result<u64, StoreError> {
+    let mut n = 0;
+    for chunk in rids.chunks(500) {
+        let sql = format!("DELETE FROM feedback_marks WHERE memory_rid IN ({})", marks(chunk.len()));
+        let ids: Vec<Value> = chunk.iter().map(|r| Value::Integer(r.0 as i64)).collect();
+        n += c
+            .execute(&sql, params_from_iter(ids.iter()))
+            .map_err(|e| err("clear_feedback_marks", e))? as u64;
+    }
+    Ok(n)
+}
+
+/// F1: deletes every `query` mark holding any of `terms`.
+pub fn drop_feedback_terms(c: &Connection, terms: &[u64]) -> Result<u64, StoreError> {
+    use agent_memory_core::model::feedback::decode_terms;
+    if terms.is_empty() {
+        return Ok(0);
+    }
+    let mut st = c
+        .prepare_cached("SELECT rid, terms FROM feedback_marks WHERE any_query = 0")
+        .map_err(|e| err("drop_feedback_terms", e))?;
+    let rows = st
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?)))
+        .map_err(|e| err("drop_feedback_terms", e))?;
+    let mut gone = Vec::new();
+    for row in rows {
+        let (rid, b) = row.map_err(|e| err("drop_feedback_terms", e))?;
+        if decode_terms(&b).iter().any(|t| terms.contains(t)) {
+            gone.push(rid);
+        }
+    }
+    drop(st);
+    let mut del = c
+        .prepare_cached("DELETE FROM feedback_marks WHERE rid = ?1")
+        .map_err(|e| err("drop_feedback_terms", e))?;
+    for rid in &gone {
+        del.execute(params![rid]).map_err(|e| err("drop_feedback_terms", e))?;
+    }
+    Ok(gone.len() as u64)
+}

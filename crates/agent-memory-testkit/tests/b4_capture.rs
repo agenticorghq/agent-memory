@@ -210,16 +210,16 @@ fn an_explicit_intensity_overrides_the_default_and_the_range_is_checked() {
 }
 
 #[test]
-fn hook_outcomes_are_agent_trust_with_source_kind_hook_whatever_they_claim() {
+fn hook_outcomes_are_agent_trust_and_recorded_without_signals_whatever_they_claim() {
     both(|k| {
         let f = fx(k);
         // The payload claims a CI system observed it; an agent connection is a hook, nothing more.
+        // F1 (AM-ADR-95): a hook records the outcome; it writes no signal, so it can forge none.
         let rs = refs(&f.hook(vec![outcome("ci", Outcome::Failure, "pytest exited with status 1 in the repo")]));
         let (m, s) = f.signals(&rs[0]);
         assert_eq!(m.trust, Trust::Agent, "{k:?}");
-        assert_eq!(s[0].source_kind, "hook");
-        assert_eq!(s[0].source_trust, Trust::Agent);
-        // Effective value = x * tau(hook) = 0.7 * 0.7: between the self-report channel and a host's.
+        assert!(s.iter().all(|x| x.channel != "outcome" && x.channel != "stakes"), "{k:?}: {s:?}");
+        assert!(m.tags.iter().any(|t| t == "outcome:failure"), "{k:?}: {:?}", m.tags);
         let host = refs(&f.host(
             Some(Trust::System),
             vec![outcome("ci", Outcome::Failure, "pytest exited with status 1 in CI")],

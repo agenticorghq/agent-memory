@@ -270,6 +270,8 @@ pub enum ExportRecord {
     Supersede(SupersedeRec),
     Signal(SignalRec),
     Activation(ActivationRec),
+    /// F1.
+    FeedbackMark(FeedbackMarkRec),
     Link(LinkRec),
     Episode(Box<EpisodeRec>),
     Evidence(EvidenceRec),
@@ -300,6 +302,7 @@ impl ExportRecord {
             ExportRecord::Supersede(_) => "supersede",
             ExportRecord::Signal(_) => "signal",
             ExportRecord::Activation(_) => "activation",
+            ExportRecord::FeedbackMark(_) => "feedback_mark",
             ExportRecord::Link(_) => "link",
             ExportRecord::Episode(_) => "episode",
             ExportRecord::Evidence(_) => "evidence",
@@ -341,7 +344,7 @@ pub enum ExportSection {
     /// Supersession pointers and links, a pass over the memories.
     Links,
     Signals,
-    /// The activation columns of the memories (round 22).
+    /// The activation columns of the memories (round 22) and their feedback marks (F1).
     Activations,
     Episodes,
     Notes,

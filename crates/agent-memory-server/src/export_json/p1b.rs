@@ -5,6 +5,7 @@
 
 use agent_memory_core::model::activation::Activation;
 use agent_memory_core::model::export::*;
+use agent_memory_core::model::feedback::MarkVerdict;
 use agent_memory_core::model::forget::ForgetState;
 use agent_memory_core::model::identity::{CoreStatus, EntityStats, Facet, IdentityChangeKind, LineageRole, LineageRow};
 use agent_memory_core::model::notes::{NoteOp, NoteScope};
@@ -54,6 +55,22 @@ pub(super) fn encode(r: &ExportRecord, o: &mut Obj) -> bool {
             put(o, "old_first", ot(a.activation.old_first));
             put(o, "decay", f(a.activation.decay));
             put(o, "tier_check_at", ot(a.activation.tier_check_at));
+        }
+        ExportRecord::FeedbackMark(m) => {
+            put(o, "memory", id(&m.memory));
+            put(
+                o,
+                "verdict",
+                if m.verdict == MarkVerdict::Harmful {
+                    "harmful"
+                } else {
+                    "irrelevant"
+                },
+            );
+            put(o, "scope", if m.any { "any" } else { "query" });
+            let terms: Vec<Value> = m.terms.iter().map(|x| Value::from(format!("{x:016x}"))).collect();
+            put(o, "terms", Value::Array(terms));
+            put(o, "at", t(m.at));
         }
         ExportRecord::NoteDelta(d) => {
             put(o, "session", d.session.as_str());
@@ -150,6 +167,7 @@ pub(super) fn encode(r: &ExportRecord, o: &mut Obj) -> bool {
 pub(super) fn decode(ty: &str, o: &In) -> Option<R<ExportRecord>> {
     Some(match ty {
         "activation" => activation(o),
+        "feedback_mark" => feedback_mark(o),
         "note_delta" => note_delta(o),
         "core" => core(o),
         "identity_log" => identity_log(o),
@@ -189,6 +207,34 @@ fn activation(o: &In) -> R<ExportRecord> {
             decay: o.f32("decay")?,
             tier_check_at: o.opt_time("tier_check_at")?,
         },
+    }))
+}
+
+fn feedback_mark(o: &In) -> R<ExportRecord> {
+    let verdict = match o.str("verdict")?.as_str() {
+        "harmful" => MarkVerdict::Harmful,
+        "irrelevant" => MarkVerdict::Irrelevant,
+        v => return Err(format!("unknown verdict {v:?}")),
+    };
+    let any = match o.str("scope")?.as_str() {
+        "any" => true,
+        "query" => false,
+        v => return Err(format!("unknown scope {v:?}")),
+    };
+    let mut terms = Vec::new();
+    for v in o.arr("terms")? {
+        let h = v
+            .as_str()
+            .and_then(|s| u64::from_str_radix(s, 16).ok())
+            .ok_or("a term is not a hex hash")?;
+        terms.push(h);
+    }
+    Ok(ExportRecord::FeedbackMark(FeedbackMarkRec {
+        memory: o.uuid("memory")?,
+        verdict,
+        any,
+        terms,
+        at: o.time("at")?,
     }))
 }
 

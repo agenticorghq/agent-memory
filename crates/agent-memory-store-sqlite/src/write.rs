@@ -69,15 +69,6 @@ impl SqliteWriteTxn {
     }
 }
 
-impl Drop for SqliteWriteTxn {
-    fn drop(&mut self) {
-        if let Some(c) = self.conn.take() {
-            let _ = c.execute_batch("ROLLBACK");
-            self.slot.put(c);
-        }
-    }
-}
-
 read_impl!(SqliteWriteTxn);
 
 impl WriteTxn for SqliteWriteTxn {
@@ -785,6 +776,19 @@ impl WriteTxn for SqliteWriteTxn {
         crate::episode_search::set_message_authors(self.c(), episode, authors)
     }
     // P1b-B11 end
+    // F1
+    fn put_feedback_marks(&mut self, m: &[FeedbackMark]) -> Result<(), StoreError> {
+        crate::activation::put_feedback_marks(self.c(), m)
+    }
+
+    fn clear_feedback_marks(&mut self, rids: &[MemRid]) -> Result<u64, StoreError> {
+        crate::activation::clear_feedback_marks(self.c(), rids)
+    }
+
+    fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError> {
+        crate::activation::drop_feedback_terms(self.c(), terms)
+    }
+    // F1 end
     fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
         crate::identity::put_lineage(self.c(), change, lineage)
     }

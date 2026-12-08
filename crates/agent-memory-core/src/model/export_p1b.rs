@@ -26,6 +26,17 @@ impl ActivationRec {
     }
 }
 
+/// F1: one open feedback mark of a memory (in the activation pass, after the memory's activation).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FeedbackMarkRec {
+    pub memory: Uuid,
+    pub verdict: crate::model::feedback::MarkVerdict,
+    pub any: bool,
+    /// The question's term hashes (never its text); empty for `any`.
+    pub terms: Vec<u64>,
+    pub at: Millis,
+}
+
 /// A core memory (in row order; the memory and the counterpart come earlier in the stream).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoreRec {

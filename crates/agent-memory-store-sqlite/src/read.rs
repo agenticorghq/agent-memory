@@ -267,6 +267,9 @@ macro_rules! read_impl {
                 crate::activation::support_counts(self.reads().0, rids)
             }
             // P1b-gaps end
+            fn feedback_marks(&self, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError> {
+                crate::activation::feedback_marks(self.reads().0, rids)
+            }
         }
     };
 }

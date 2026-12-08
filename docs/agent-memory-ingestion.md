@@ -798,6 +798,9 @@ or the admin), or fanned out by the admin to `agents: [...]` or `all_agents` thr
    attributes (every attribute except the kind) are deleted, the old node gets a tombstone (`node`,
    reason `forgotten`, no name), and this store's `identity_index` rows for the person are deleted
    from the registry.
+   Feedback marks (F1, round 26) keep a question's term hashes, never its text; in the same step
+   every `query` mark holding the hash of any term of the person's names or aliases is deleted
+   (`drop_feedback_terms`), since the hash of a name is a name.
 8. **Late writes.** A final residual pass covers every row written since the job's start revision, so
    a memory naming the person while the job ran is redacted too. Worker submissions for jobs claimed
    under the old `privacy_epoch` are refused and re-queued against the redacted text (V19).

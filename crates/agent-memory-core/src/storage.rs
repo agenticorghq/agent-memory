@@ -15,6 +15,7 @@ pub use crate::model::export::{
     ConflictPolicy, ExportCursor, ExportOpts, ExportRecord, ExportSection, ExportStats, ExportTable, ImportEffect, RecordSink, SessionRec,
     TombstoneRec,
 };
+pub use crate::model::feedback::{FeedbackMark, MarkVerdict};
 pub use crate::model::forget::*;
 pub use crate::model::graph::*;
 pub use crate::model::identity::*;
@@ -454,6 +455,10 @@ pub trait ReadTxn {
     /// into it adds 1, ingestion §3.7).
     fn support_counts(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, u32)>, StoreError>;
     // P1b-gaps end
+    // F1: feedback marks
+    /// The open feedback marks of the memories, ordered by memory, then `at`.
+    fn feedback_marks(&self, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError>;
+    // F1 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -665,6 +670,14 @@ pub trait WriteTxn: ReadTxn {
     /// Records who authored messages of an episode (`episode_messages.author_rid`): `(seq, node)`.
     fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError>;
     // P1b-B11 end
+    // F1: feedback marks
+    /// Adds marks (a mark on a memory that does not exist is skipped).
+    fn put_feedback_marks(&mut self, m: &[FeedbackMark]) -> Result<(), StoreError>;
+    /// Deletes every mark of the memories; returns how many.
+    fn clear_feedback_marks(&mut self, rids: &[MemRid]) -> Result<u64, StoreError>;
+    /// Deletes every `query` mark that holds any of `terms` (forgetting a person); returns how many.
+    fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError>;
+    // F1 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

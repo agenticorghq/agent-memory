@@ -38,6 +38,13 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    Step {
+        version: 3,
+        name: "0003_feedback_marks",
+        sql: include_str!("../../../migrations/sqlite/store/0003_feedback_marks.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

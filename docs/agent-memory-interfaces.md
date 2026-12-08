@@ -600,7 +600,8 @@ written through the intake path with origin `remember` (the agent's own words, n
 self-report; `from` adds the `DERIVED_FROM` and `EXEMPLIFIES` links and a `reflected` event naming
 the evidence. Without a lesson, a self-report needs `from`: it is attached to those memories as late
 evidence and they are re-appraised. `helped` gives a use event (1.0); `misled` and `irrelevant` add
-no activation; `feedback_applied` counts the memories judged. Prompt mode (no arguments) answers
+no activation and leave a feedback mark for any question (F1, §8.14); `helped` clears the marks;
+`feedback_applied` counts the memories judged. Prompt mode (no arguments) answers
 `unsupported` (P2), and so does `core` or `facet` (P3b's emergent identity).
 
 ```json
@@ -862,6 +863,15 @@ agent-memory does not store documents. Two ways an agent forms its projection
   helpful verdict is a `used` use event of weight 1.0 whatever `weight` says (it is checked, and
   feeds utility in P2); harmful and irrelevant add no activation; `applied` counts the memories
   that exist.
+- **Feedback marks** (F1, round 26, [plan](plans/f1-feedback.md)): `feedback {refs, verdict,
+  query?, scope?}`. A harmful or irrelevant verdict leaves a mark on each memory that demotes it in
+  recall ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)): `scope: query` for
+  questions like `query` (the question the memory was judged against; at most 4,000 bytes, terms
+  from the first 1,000), `scope: any` for every question. Without `scope`, a call with `query` is
+  `query`-scoped and one without is `any`. `scope: query` without a `query`, a `query` with no
+  content words, and a helpful verdict with a `query` or `scope` answer `invalid_input`. A helpful
+  verdict deletes every mark of its memories. `reflect`'s `misled` and `irrelevant` mark for any
+  question (a reflection is about a task, not one question); its `helped` clears.
 
 ### 8.15 Identity and review
 
@@ -1333,6 +1343,8 @@ enum Outcome { OUTCOME_UNSPECIFIED = 0; OUTCOME_SUCCESS = 1; OUTCOME_PARTIAL = 2
 enum FeedbackPolarity { FEEDBACK_POLARITY_UNSPECIFIED = 0; FEEDBACK_POLARITY_PRAISE = 1; FEEDBACK_POLARITY_CORRECTION = 2;
                         FEEDBACK_POLARITY_REBUKE = 3; }
 enum UseVerdict { USE_VERDICT_UNSPECIFIED = 0; USE_VERDICT_HELPFUL = 1; USE_VERDICT_HARMFUL = 2; USE_VERDICT_IRRELEVANT = 3; }
+// feedback marks (F1): a harmful or irrelevant verdict for questions like one query, or for any question
+enum FeedbackScope { FEEDBACK_SCOPE_UNSPECIFIED = 0; FEEDBACK_SCOPE_QUERY = 1; FEEDBACK_SCOPE_ANY = 2; }
 enum Polarity { POLARITY_UNSPECIFIED = 0; POLARITY_FORBID = 1; POLARITY_REQUIRE = 2; }
 enum RuleScope { RULE_SCOPE_UNSPECIFIED = 0; RULE_SCOPE_ALWAYS = 1; RULE_SCOPE_ON_MATCH = 2; }
 enum Verdict { VERDICT_UNSPECIFIED = 0; VERDICT_BLOCK = 1; VERDICT_WARN = 2; VERDICT_CLEAR = 3; VERDICT_UNKNOWN = 4; }
@@ -1412,6 +1424,7 @@ message Signal { string channel = 1; float value = 2; optional float valence = 3
 message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
                     repeated Signal signals = 6; }                                    // signals only from get --signals
 message Mention { string node = 1; MentionRole role = 2; }                                  // node: a ref (§3.3 rule 7)
+message FeedbackMark { UseVerdict verdict = 1; FeedbackScope scope = 2; google.protobuf.Timestamp at = 3; }   // F1
 message Memory {
   string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
   Trust trust = 6; reserved 7; Status status = 8; optional RetiredReason retired_reason = 9;
@@ -1425,6 +1438,7 @@ message Memory {
   repeated string tags = 29; optional string stack = 30; uint32 epoch = 31; string created_by = 32;
   optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
   optional float score = 36;                                                           // recall only
+  optional FeedbackMark feedback = 37;                                                // recall only: the open mark that demoted it (F1)
 }
 message Node { string id = 1; string ref = 2; string name = 3; string kind = 4; repeated string aliases = 5;
                repeated string identities = 6; bool is_self = 7; optional string summary = 8; }
@@ -1657,7 +1671,8 @@ message SourceChangedOutput { repeated AgentResult agents = 1; uint32 stale_memo
 message TrajectoryResolveInput { string trajectory = 1; Outcome verdict = 2; repeated string used = 3; optional string note = 4; }
                                  // verdict: SUCCESS | PARTIAL | FAILURE | ABANDONED | TIMEOUT
 message TrajectoryResolveOutput { uint32 activated = 1; uint32 aborted = 2; }
-message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3; }
+message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3;
+                        optional string query = 4; FeedbackScope scope = 5; }   // F1: query and scope mark harmful and irrelevant verdicts
 message FeedbackOutput { uint32 applied = 1; }
 message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; }
 message EntityLinkOutput { Node node = 1; }

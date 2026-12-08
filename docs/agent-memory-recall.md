@@ -128,7 +128,7 @@ Weighted reciprocal rank fusion over L, V and G (ranks from 1, `k = 20`):
 
 ```
 rrf(d)   = Σ_g  w_g / (k + rank_g(d))           defaults: w_L = 1.0, w_V = 0.75, w_G = 0.75, k = 20
-final(d) = rrf(d) · T · C · U · S · B · X · R · I
+final(d) = rrf(d) · T · C · U · S · B · X · R · I · D
 ```
 
 | Factor | Values | Meaning |
@@ -141,6 +141,7 @@ final(d) = rrf(d) · T · C · U · S · B · X · R · I
 | `X` stale | 0.7 when the memory's source anchor is stale | Re-read before relying |
 | `R` activation | `0.75 + 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25 ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
 | `I` importance | `1 + g · e · (0.2 + 0.1 · |v|)`, range 1.0-1.3: `e = max(0, S − 0.55) / 0.45` is the salience above what engine-computed channels reach alone (§3.2.1), `|v|` the emotional intensity, `g` the near-tie gate. Never below 1. On by default (round 25, AM-ADR-91; it was `0.9 + 0.3 · S` and off, AM-ADR-90) | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
+| `D` feedback | the smallest `d = 1 − 0.5 · 2^(−age / 30 days)` of the memory's open feedback marks that apply to the question; 1.0 without one (F1, round 26) | Marked harmful or not relevant before |
 
 Factors by phase: P1a uses `T`, `C`, `S` and `B`; P1b adds `R` and `I` (appraisal and activation);
 P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
@@ -181,6 +182,19 @@ event is the answer, NDCG@10 0.641 without `I`, 1.000 with it; guard queries, wh
 note has makes the note the answer, 1.000 without `I`, 0.587 with the round-24 form, **1.000 with
 the gated form**; `s03_retrieval_p1a` (no evidence anywhere) 0.668 with and without, against 0.660
 with the round-24 form. Memory and SQLite give the same numbers.
+
+**Feedback marks** (F1, round 26, [plan](plans/f1-feedback.md)). A harmful or irrelevant verdict
+(`feedback`, or `reflect`'s `misled` and `irrelevant`) leaves a mark on the memory, for questions
+like one query or for any question (interfaces §8.14). A `query` mark applies when the Jaccard
+similarity of the two questions' content-term sets (the lexical engine's stemmed terms without
+stop words, kept as 8-byte hashes) is at least 0.5; an `any` mark always applies; a mark given
+after an `as_of` recall's time does not. `D` is the smallest `d` of the marks that apply (marks do
+not compound): a fresh mark halves the score, after 30 days it costs a quarter, after 90 days about
+6 %. The memory is never filtered out. While `d < 0.95` the memory carries `Memory.feedback`
+(`verdict`, `scope`, `at`) and its line in the text ends with `[marked not relevant on 2026-12-12
+for a similar question]` (or `misleading`, or `for any question`), so the agent can judge whether
+the old verdict still holds. A helpful verdict deletes the memory's marks. `D` applies in `recall`
+only; `context` and `about` are unchanged.
 
 `R` and `I` are deliberately bounded (together at most ×1.625, at least ×0.75) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with

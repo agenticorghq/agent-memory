@@ -39,5 +39,6 @@
   "rule_key": null,
   "polarity": null,
   "rule_scope": null,
-  "score": null
+  "score": null,
+  "feedback": null
 }

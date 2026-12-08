@@ -314,6 +314,9 @@ macro_rules! read_impl {
                 Ok(crate::activation::support_counts(self.st(), rids))
             }
             // P1b-gaps end
+            fn feedback_marks(&self, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError> {
+                Ok(crate::feedback::feedback_marks(self.st(), rids))
+            }
         }
     };
 }

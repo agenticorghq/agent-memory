@@ -1,9 +1,13 @@
 # agent-memory: review and decision ledger
 
-This file is the single decision ledger. The newest entry, [round 25](#round-25-2026-12-08-importance-ranks-again)
-(importance ranks again; relative dates, newest marks and the advice weight for answer quality), is first below, then
-[round 24](#round-24-2026-12-08-p1b-exit) (the P1b exit: P1 is done), then [round 23](#round-23-2026-12-08-p1b-gaps-closed)
-(the P1b gaps closed); [round 22](#round-22-2026-12-08-p1b-closeout) is the P1b closeout. Read it top down:
+This file is the single decision ledger. The newest entry,
+[round 26](#round-26-2026-12-08-feedback-that-changes-recall-f1) (feedback that changes recall, and
+hook outcomes recorded without signals), is first below, then
+[round 25](#round-25-2026-12-08-importance-ranks-again) (importance ranks again; relative dates,
+newest marks and the advice weight for answer quality), then
+[round 24](#round-24-2026-12-08-p1b-exit) (the P1b exit: P1 is done) and
+[round 23](#round-23-2026-12-08-p1b-gaps-closed) (the P1b gaps closed);
+[round 22](#round-22-2026-12-08-p1b-closeout) is the P1b closeout. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
 2. [Round 21](#round-21-2026-12-08-specs-in-line-with-p1b-as-built): the specs brought
@@ -80,6 +84,36 @@ This file is the single decision ledger. The newest entry, [round 25](#round-25-
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 26 (2026-12-08): feedback that changes recall (F1)
+
+The owner's direction after the P1b exit ([plan](plans/f1-feedback.md)): a memory the agent marks
+not relevant should stop coming back the same way, for that question or for any question, without
+disappearing for good, and the agent should be told it was marked before. And importance is the
+agent's call: harness hooks record what happened, they do not judge it.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-94 | **Feedback marks.** A harmful or irrelevant verdict (`feedback`, `reflect`'s `misled` and `irrelevant`) leaves a mark on the memory, `query`-scoped (the question's content-term hashes, never its text) or `any`. Recall multiplies the score by `D`, the smallest `d = 1 − 0.5 · 2^(−age / 30 days)` of the marks that apply (Jaccard ≥ 0.5 between term sets for a `query` mark): demoted, never hidden, fading with age. A helpful verdict deletes the memory's marks. While `d < 0.95` recall names the mark (`Memory.feedback` and a `[marked not relevant on <day> for a similar question]` note). Forgetting a person deletes the marks holding a hash of their names; export and import carry marks. Recall §3.2, interfaces §8.14, storage §7.4 and §14, ingestion §14.1 |
+| AM-ADR-95 | **Hooks record outcomes, the agent judges them.** A capture `outcome` on an agent connection (a harness hook) writes its `event` memory with its tags and no signals (none on the event, its refs or its trajectory). Importance comes from the agent (`reflect {outcome, from}`, `remember`'s self-report) and from feedback; a host's outcome on an admin connection keeps its objective signals. Model §4.2 |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| IDL (additive; the I-4 gate holds) | `FeedbackInput.query = 4`, `FeedbackInput.scope = 5`; `enum FeedbackScope`; `message FeedbackMark`; `Memory.feedback = 37` (recall only) |
+| Storage | Migration `0003_feedback_marks` (store schema version 3); ports `feedback_marks`, `put_feedback_marks`, `clear_feedback_marks`, `drop_feedback_terms` on both backends; conformance case `f1_feedback_marks` |
+| Core | `feedback` and `reflect` write and clear marks; recall applies `D` and annotates; the forget-person erase step drops name-bearing marks; `feedback_mark` export records |
+| Tests | `f1_feedback` (both backends: question scope and rewordings, fading, helpful lifts, `as_of`, any scope, reflect, invalid input, hook versus host outcomes); `p1b_export` round-trips marks and checks the name-bearing one is gone after forgetting |
+
+### Open
+
+- Measure on dogfooding data: replay the questions agents asked, with marks on and off, scored by
+  what they later marked helpful.
+- The agents have to use it: their instructions (the session `context` block or a snippet) should say
+  when to call `feedback --irrelevant --query` and `reflect`.
 
 ## Round 25 (2026-12-08): importance ranks again
 

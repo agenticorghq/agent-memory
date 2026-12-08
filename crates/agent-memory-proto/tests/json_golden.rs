@@ -62,7 +62,7 @@ fn memory_golden_names_order_enums_nulls_times() {
     let Json::Object(fields) = &j else { panic!() };
     let names: Vec<&str> = fields.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(&names[..4], ["id", "ref", "kind", "class"]);
-    assert_eq!(names.len(), 35, "every declared field of Memory is printed");
+    assert_eq!(names.len(), 36, "every declared field of Memory is printed");
     // Rule 2: lower case, no prefix; UNSPECIFIED never printed.
     assert_eq!(j.get("trust"), Some(&Json::String("agent".into())));
     assert_eq!(j.get("polarity"), Some(&Json::Null));

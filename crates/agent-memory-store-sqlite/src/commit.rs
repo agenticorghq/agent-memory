@@ -50,3 +50,13 @@ impl SqliteWriteTxn {
         })))
     }
 }
+
+/// Drop = rollback: the writer connection goes back to its slot.
+impl Drop for crate::write::SqliteWriteTxn {
+    fn drop(&mut self) {
+        if let Some(c) = self.conn.take() {
+            let _ = c.execute_batch("ROLLBACK");
+            self.slot.put(c);
+        }
+    }
+}

@@ -376,6 +376,9 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
                     after = last;
                 }
             }
+            // F1: a feedback mark keeps a question's term hashes; every mark that holds one of the
+            // person's names or aliases goes (the hash of a name is a name).
+            txn.drop_feedback_terms(&crate::model::feedback::name_terms(&forms))?;
             if !node.identities.is_empty() {
                 sc.backend.registry().apply(RegistryChange::Identities {
                     agent: sc.agent.clone(),

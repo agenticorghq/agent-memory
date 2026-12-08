@@ -6,6 +6,7 @@ pub mod enums;
 pub mod episode;
 pub mod export;
 pub mod export_p1b;
+pub mod feedback;
 pub mod forget;
 pub mod graph;
 pub mod identity;
@@ -167,6 +168,7 @@ pub fn memory_to_wire(m: &Memory, txn: &dyn ReadTxn, detail: Option<String>) -> 
         polarity: m.polarity.map(|p| p.to_wire()),
         rule_scope: m.rule_scope.map(|s| s.to_wire()),
         score: None,
+        feedback: None,
     })
 }
 

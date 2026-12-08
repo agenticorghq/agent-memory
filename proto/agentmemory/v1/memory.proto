@@ -8,6 +8,7 @@ message Signal { string channel = 1; float value = 2; optional float valence = 3
 message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
                     repeated Signal signals = 6; }                                    // signals only from get --signals
 message Mention { string node = 1; MentionRole role = 2; }                                  // node: a ref (§3.3 rule 7)
+message FeedbackMark { UseVerdict verdict = 1; FeedbackScope scope = 2; google.protobuf.Timestamp at = 3; }   // F1
 message Memory {
   string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
   Trust trust = 6; reserved 7; Status status = 8; optional RetiredReason retired_reason = 9;
@@ -21,6 +22,7 @@ message Memory {
   repeated string tags = 29; optional string stack = 30; uint32 epoch = 31; string created_by = 32;
   optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
   optional float score = 36;                                                           // recall only
+  optional FeedbackMark feedback = 37;                                                // recall only: the open mark that demoted it (F1)
 }
 message Node { string id = 1; string ref = 2; string name = 3; string kind = 4; repeated string aliases = 5;
                repeated string identities = 6; bool is_self = 7; optional string summary = 8; }

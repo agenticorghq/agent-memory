@@ -20,6 +20,17 @@ pub(super) fn activations(txn: &dyn ReadTxn, rids: &[MemRid], out: &mut Out) -> 
         let memory = *ids.get(&rid).ok_or_else(|| missing("memory"))?;
         out.put(ExportRecord::Activation(ActivationRec { memory, activation: a }))?;
     }
+    // F1: the open feedback marks, in memory order.
+    for m in txn.feedback_marks(rids)? {
+        let memory = *ids.get(&m.memory).ok_or_else(|| missing("memory"))?;
+        out.put(ExportRecord::FeedbackMark(FeedbackMarkRec {
+            memory,
+            verdict: m.verdict,
+            any: m.any,
+            terms: m.terms,
+            at: m.at,
+        }))?;
+    }
     Ok(())
 }
 

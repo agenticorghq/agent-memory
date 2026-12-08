@@ -33,6 +33,7 @@ pub fn keys_of(st: &State, rid: MemRid) -> Vec<String> {
         .filter(|k| {
             *k == &act_key(rid)
                 || *k == &arc_key(rid)
+                || *k == &crate::feedback::fbm_key(rid)
                 || *k == &sup_key(rid)
                 || (k.starts_with("exp:") && k.ends_with(&format!("\u{0}{:020}", rid.0)))
         })
@@ -196,4 +197,16 @@ pub fn detail_archived(st: &State, rids: &[MemRid]) -> Vec<(MemRid, bool)> {
     v.sort();
     v.dedup();
     v
+}
+
+impl crate::txn::Txn<'_> {
+    pub(crate) fn log_exposures_impl(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError> {
+        for (rid, rank) in rows {
+            let key = exp_key(scope, *rid);
+            if self.st().memories.contains_key(rid) && !self.st().kv.contains_key(&key) {
+                self.log(|st| st.set_kv(key, Some(format!("{rank} {now}"))));
+            }
+        }
+        Ok(())
+    }
 }
