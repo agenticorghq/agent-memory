@@ -264,7 +264,7 @@ pub struct QResult {
 fn backend(kind: BackendKind, stores: &Path, q: &Question, reuse: bool) -> Result<(Arc<dyn Backend>, bool), String> {
     match kind {
         BackendKind::Memory => Ok((Arc::new(MemoryBackend::new()), false)),
-        BackendKind::Sqlite | BackendKind::SqliteNormal => {
+        BackendKind::Sqlite | BackendKind::SqliteNormal | BackendKind::SqliteStage => {
             let root: PathBuf = stores.join(&q.id);
             let done = root.join(".ingested");
             let reused = reuse && done.is_file();
@@ -274,6 +274,9 @@ fn backend(kind: BackendKind, stores: &Path, q: &Question, reuse: bool) -> Resul
             let mut cfg = SqliteConfig::new(root);
             if kind == BackendKind::SqliteNormal {
                 cfg.durability = Durability::Normal;
+            }
+            if kind == BackendKind::SqliteStage {
+                cfg.design = agent_memory_store_sqlite::Design::B(agent_memory_store_sqlite::SyncMode::Files);
             }
             Ok((Arc::new(SqliteBackend::open(cfg).map_err(|e| e.to_string())?), reused))
         }

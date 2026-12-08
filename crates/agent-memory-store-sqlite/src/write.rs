@@ -12,17 +12,26 @@ use crate::json;
 use crate::read::{read_impl, Reads};
 use crate::rows::{self, err};
 use crate::store::WriterSlot;
+use crate::walsync::WalStage;
 
 pub struct SqliteWriteTxn {
     conn: Option<Connection>,
     slot: Arc<WriterSlot>,
     background: bool,
     next_sp: u64,
+    /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
+    stage: Option<Arc<WalStage>>,
 }
 
 impl SqliteWriteTxn {
     /// Opens the transaction on the writer connection taken from its slot.
-    pub(crate) fn begin(conn: Connection, slot: Arc<WriterSlot>, background: bool, full: bool) -> Result<Self, StoreError> {
+    pub(crate) fn begin(
+        conn: Connection,
+        slot: Arc<WriterSlot>,
+        background: bool,
+        full: bool,
+        stage: Option<Arc<WalStage>>,
+    ) -> Result<Self, StoreError> {
         let sync = if full && !background { "FULL" } else { "NORMAL" };
         let r = conn.execute_batch(&format!("PRAGMA synchronous = {sync}; BEGIN IMMEDIATE"));
         if let Err(e) = r {
@@ -34,6 +43,7 @@ impl SqliteWriteTxn {
             slot,
             background,
             next_sp: 0,
+            stage,
         })
     }
 
@@ -719,6 +729,23 @@ impl WriteTxn for SqliteWriteTxn {
             return self.commit().map(CommitStep::Committed);
         }
         let rev = self.reads().revision()?;
+        if let Some(stage) = self.stage.clone() {
+            // Design B: commit here with NORMAL, free the writer, and hand the core a ticket.
+            let Some(c) = self.conn.take() else {
+                return Err(rows::integrity("transaction"));
+            };
+            let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
+            if r.is_err() {
+                let _ = c.execute_batch("ROLLBACK");
+            }
+            self.slot.put(c);
+            r?;
+            let seq = stage.commit_seq();
+            return Ok(CommitStep::Synced {
+                revision: rev,
+                wal: WalTicket { stage, seq },
+            });
+        }
         let Some(c) = self.conn.take() else {
             return Err(rows::integrity("transaction"));
         };

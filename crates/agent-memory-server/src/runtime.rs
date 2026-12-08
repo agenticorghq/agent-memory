@@ -84,6 +84,7 @@ fn open_backend(
         BackendChoice::Sqlite => {
             let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
             cfg.reader_pool = fleet.readers.max(1);
+            crate::fleet::apply_durability_mode(&mut cfg)?;
             // The first 1 MiB of a store file holds its schema: ask the OS for it on open.
             cfg.prefetch = Some(agent_memory_store_sqlite::PrefetchHook(Arc::new(|p| {
                 agent_memory_platform::fadvise_willneed(p, 1 << 20)

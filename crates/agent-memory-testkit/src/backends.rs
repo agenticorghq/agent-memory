@@ -17,6 +17,8 @@ pub enum BackendKind {
     Sqlite,
     /// SQLite with `NORMAL` commits (faster test runs; not the durable configuration).
     SqliteNormal,
+    /// SQLite with durable-commit design B, the WAL-sync stage in `files` mode (P1a-A4).
+    SqliteStage,
 }
 
 impl BackendKind {
@@ -25,6 +27,7 @@ impl BackendKind {
             "memory" => BackendKind::Memory,
             "sqlite" => BackendKind::Sqlite,
             "sqlite-normal" => BackendKind::SqliteNormal,
+            "sqlite-stage" => BackendKind::SqliteStage,
             _ => return None,
         })
     }
@@ -34,6 +37,7 @@ impl BackendKind {
             BackendKind::Memory => "memory",
             BackendKind::Sqlite => "sqlite",
             BackendKind::SqliteNormal => "sqlite-normal",
+            BackendKind::SqliteStage => "sqlite-stage",
         }
     }
 
@@ -44,11 +48,14 @@ impl BackendKind {
                 backend: Arc::new(MemoryBackend::new()),
                 dir: None,
             }),
-            BackendKind::Sqlite | BackendKind::SqliteNormal => {
+            BackendKind::Sqlite | BackendKind::SqliteNormal | BackendKind::SqliteStage => {
                 let dir = TempDir::new("agent-memory-testkit")?;
                 let mut cfg = SqliteConfig::new(dir.path.clone());
                 if self == BackendKind::SqliteNormal {
                     cfg.durability = Durability::Normal;
+                }
+                if self == BackendKind::SqliteStage {
+                    cfg.design = agent_memory_store_sqlite::Design::B(agent_memory_store_sqlite::SyncMode::Files);
                 }
                 let backend = SqliteBackend::open(cfg).map_err(|e| e.to_string())?;
                 Ok(Instance {

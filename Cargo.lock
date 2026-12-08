@@ -21,6 +21,8 @@ version = "0.1.0"
 dependencies = [
  "agent-memory-core",
  "agent-memory-extract",
+ "agent-memory-platform",
+ "agent-memory-store-sqlite",
  "agent-memory-testkit",
  "serde_json",
 ]

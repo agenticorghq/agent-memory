@@ -12,6 +12,9 @@ workspace = true
 [dependencies]
 agent-memory-testkit.workspace = true
 agent-memory-core.workspace = true
+# The durable-commit bench and the power-loss suite run the real stores and the platform syncfs call.
+agent-memory-store-sqlite.workspace = true
+agent-memory-platform.workspace = true
 serde_json.workspace = true
 # The live extractor adapters (feature `http`) live in this crate's closure only.
 agent-memory-extract = { workspace = true, features = ["http"] }

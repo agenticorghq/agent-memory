@@ -465,6 +465,9 @@ pub(super) fn reopen_sees_every_write(kind: BackendKind) -> Result<(), String> {
             if kind == BackendKind::SqliteNormal {
                 cfg.durability = agent_memory_store_sqlite::Durability::Normal;
             }
+            if kind == BackendKind::SqliteStage {
+                cfg.design = agent_memory_store_sqlite::Design::B(agent_memory_store_sqlite::SyncMode::Files);
+            }
             Arc::new(s(agent_memory_store_sqlite::SqliteBackend::open(cfg))?)
         }
         None => inst.backend.clone(),
