@@ -69,21 +69,31 @@ pub struct Running {
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
     background: Arc<Background>,
+    housekeeper: Arc<crate::fleet::Housekeeper>,
     _lock: InstanceLock,
 }
 
-fn open_backend(choice: BackendChoice, layout: &Layout) -> Result<Arc<dyn Backend>, String> {
+fn open_backend(
+    choice: BackendChoice,
+    layout: &Layout,
+    fleet: &agent_memory_core::runtime::store_manager::FleetPlan,
+) -> Result<Arc<dyn Backend>, String> {
     match choice {
         BackendChoice::Memory => Ok(Arc::new(agent_memory_store_memory::MemoryBackend::new())),
         #[cfg(feature = "sqlite")]
         BackendChoice::Sqlite => {
-            let cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
+            let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
+            cfg.reader_pool = fleet.readers.max(1);
+            // The first 1 MiB of a store file holds its schema: ask the OS for it on open.
+            cfg.prefetch = Some(agent_memory_store_sqlite::PrefetchHook(Arc::new(|p| {
+                agent_memory_platform::fadvise_willneed(p, 1 << 20)
+            })));
             let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| format!("opening the stores: {e}"))?;
             Ok(Arc::new(backend))
         }
         #[cfg(not(feature = "sqlite"))]
         BackendChoice::Sqlite => {
-            let _ = layout;
+            let _ = (layout, fleet);
             Err("this build has no SQLite backend".into())
         }
     }
@@ -138,9 +148,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         .transpose()?;
     let tls_addr = tls_bound.as_ref().map(|(_, a)| *a);
 
-    let backend = open_backend(cfg.backend, &layout)?;
+    // Storage §7.2: raise RLIMIT_NOFILE to its hard limit, lower `max_open` to the descriptors.
+    let (fleet_plan, fleet_note) = crate::fleet::plan(EngineConfig::default().max_open_stores)?;
+    if let Some(note) = fleet_note {
+        eprintln!("agent-memoryd: {note}");
+    }
+    let backend = open_backend(cfg.backend, &layout, &fleet_plan)?;
     let engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
+        max_open_stores: fleet_plan.max_open,
         ..EngineConfig::default()
     };
     #[allow(unused_mut)]
@@ -154,6 +170,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         return Err("this build has no embedding model support (feature embed)".into());
     }
     let engine = Arc::new(engine);
+    // Freed heap goes back to the OS after evictions (S-7: 559 MiB retained after closing 256 stores).
+    engine.store_manager().set_trim_hook(Some(Arc::new(|| {
+        agent_memory_platform::malloc_trim();
+    })));
+    let housekeeper = crate::fleet::Housekeeper::start(engine.clone());
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
     let auth = Arc::new(Auth::open(&layout.server_dir(), cfg.clock.clone(), identity.server_id.clone())?);
 
@@ -204,6 +225,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         identity,
         listeners,
         background,
+        housekeeper,
         _lock: lock,
     })
 }
@@ -227,6 +249,7 @@ impl Running {
         self.shared.shutdown();
         self.shared.timers.stop();
         self.shared.pool.shutdown();
+        self.housekeeper.stop();
         self.background.stop();
     }
 }

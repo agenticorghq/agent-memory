@@ -1,0 +1,317 @@
+//! The fleet extras of the SQLite backend (storage §7.2, §13; P1a-A3): the global reader pool,
+//! mmap tuning, stores served on an old schema and migrated in the background.
+#![forbid(unsafe_code)]
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use agent_memory_core::runtime::commit_pool::CommitPool;
+use agent_memory_core::runtime::lanes::{Lanes, Priority};
+use agent_memory_core::runtime::store_manager::StoreManager;
+use agent_memory_core::storage::*;
+use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig, SqliteStore, Step, STORE_STEPS};
+
+fn root(tag: &str) -> PathBuf {
+    static N: AtomicU64 = AtomicU64::new(0);
+    let p = std::env::temp_dir().join(format!(
+        "am-fleet-{tag}-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&p);
+    p
+}
+
+fn new_store(b: &dyn Backend, n: usize) -> StoreId {
+    b.create(&NewStore {
+        store_id: format!("st-{n}"),
+        agent: format!("agt{n}"),
+        display_name: format!("A{n}"),
+        settings: vec![],
+        created_at: 0,
+    })
+    .unwrap()
+}
+
+const fn step(version: u32, name: &'static str, sql: &'static str, servable_before: bool) -> Step {
+    Step {
+        version,
+        name,
+        sql,
+        servable_before,
+        rewrites_rows: false,
+    }
+}
+
+const FLEET_A: &str = "CREATE TABLE fleet_a (x INTEGER PRIMARY KEY, note TEXT) STRICT;";
+const FLEET_B: &str = "CREATE TABLE fleet_b (x INTEGER PRIMARY KEY) STRICT;";
+const FLEET_C: &str = "CREATE TABLE fleet_c (x INTEGER PRIMARY KEY) STRICT;";
+
+/// The build's two real steps: what a store created by an earlier release holds.
+static OLD: [Step; 2] = [
+    step(1, "0001_initial", STORE_STEPS[0].sql, false),
+    step(2, "0002_episode_evidence", STORE_STEPS[1].sql, false),
+];
+/// Two later additive steps, each servable before it runs.
+static NEW: [Step; 4] = [
+    step(1, "0001_initial", STORE_STEPS[0].sql, false),
+    step(2, "0002_episode_evidence", STORE_STEPS[1].sql, false),
+    step(3, "0003_fleet_a", FLEET_A, true),
+    step(4, "0004_fleet_b", FLEET_B, true),
+];
+/// The same, then a step that cannot be served before it runs.
+static HARD: [Step; 5] = [
+    step(1, "0001_initial", STORE_STEPS[0].sql, false),
+    step(2, "0002_episode_evidence", STORE_STEPS[1].sql, false),
+    step(3, "0003_fleet_a", FLEET_A, true),
+    step(4, "0004_fleet_b", FLEET_B, true),
+    step(5, "0005_fleet_c", FLEET_C, false),
+];
+
+fn backend(root: &PathBuf, steps: &'static [Step]) -> Arc<SqliteBackend> {
+    let mut cfg = SqliteConfig::new(root);
+    cfg.steps = steps;
+    Arc::new(SqliteBackend::open(cfg).unwrap())
+}
+
+fn has_table(b: &SqliteBackend, agent: &str, table: &str) -> bool {
+    let dir = std::fs::read_dir(b.root().join("agents"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .contains(&blake3::hash(agent.as_bytes()).to_hex()[..12])
+        })
+        .unwrap();
+    let c = rusqlite::Connection::open(dir.join("memory.db")).unwrap();
+    c.query_row("SELECT count(*) FROM sqlite_master WHERE name = ?", [table], |r| r.get::<_, i64>(0))
+        .unwrap()
+        > 0
+}
+
+fn job() -> NewJob {
+    NewJob {
+        kind: JobKind::Encode,
+        target: "m:1".into(),
+        priority: 1,
+        next_attempt_at: 0,
+    }
+}
+
+#[test]
+fn a_store_behind_by_servable_steps_is_served_then_migrated_in_the_background() {
+    let r = root("mig");
+    {
+        let old = backend(&r, &OLD);
+        for n in 0..3 {
+            new_store(old.as_ref(), n);
+        }
+        assert!(
+            old.pending_migrations(None, 10).unwrap().is_empty(),
+            "current stores are not behind"
+        );
+    }
+    let b = backend(&r, &NEW);
+    assert_eq!(b.pending_migrations(None, 10).unwrap().len(), 3);
+    assert_eq!(b.pending_migrations(Some(&"agt0".to_string()), 10).unwrap(), ["agt1", "agt2"]);
+    let backend_dyn: Arc<dyn Backend> = b.clone();
+    let m = StoreManager::new(backend_dyn, 8);
+    let lanes = Lanes::new(64, 8, Arc::new(CommitPool::new(2)));
+
+    // Served on the old schema: it opens at once, reads, and takes writes.
+    let a0 = "agt0".to_string();
+    let (_, s0) = m.active(&a0).unwrap().unwrap();
+    assert_eq!(s0.schema_version().unwrap(), 2, "opened on its old schema");
+    assert!(!has_table(&b, "agt0", "fleet_a"));
+    s0.read().unwrap().revision().unwrap();
+    lanes
+        .submit(&a0, s0.clone(), Priority::Ack, |txn| Ok(txn.enqueue(&[job()])?))
+        .unwrap();
+
+    // A busy lane is left alone.
+    let p = m.migrate_some(8, &|_| false).unwrap();
+    assert_eq!((p.steps, p.skipped_busy), (0, 3));
+    assert_eq!(s0.schema_version().unwrap(), 2);
+
+    // One sweep, one store at a time (`max_stores = 1`), each step its own transaction.
+    let mut steps = 0;
+    for _ in 0..20 {
+        let p = m.migrate_some(1, &|_| true).unwrap();
+        steps += p.steps;
+        if steps == 6 {
+            break;
+        }
+    }
+    assert_eq!(steps, 6, "two steps for each of three stores");
+    assert!(
+        b.pending_migrations(None, 10).unwrap().is_empty(),
+        "the registry follows the stores"
+    );
+    for n in 0..3 {
+        let agent = format!("agt{n}");
+        assert!(has_table(&b, &agent, "fleet_a") && has_table(&b, &agent, "fleet_b"), "{agent}");
+    }
+    // The queued job written on the old schema is still there.
+    let (_, s0) = m.active(&a0).unwrap().unwrap();
+    assert_eq!(s0.schema_version().unwrap(), 4);
+    assert_eq!(s0.read().unwrap().pipeline_depth().unwrap().ready_jobs, 1);
+    // Nothing left to do: the next pass is an empty sweep.
+    assert!(m.migrate_some(8, &|_| true).unwrap().swept);
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn the_migrator_yields_between_steps_when_foreground_work_arrives() {
+    let r = root("yield");
+    {
+        let old = backend(&r, &OLD);
+        new_store(old.as_ref(), 0);
+    }
+    let b = backend(&r, &NEW);
+    let m = StoreManager::new(b.clone(), 4);
+    let calls = AtomicU64::new(0);
+    // Idle for the first check, busy after the first step.
+    let p = m.migrate_some(4, &|_| calls.fetch_add(1, Ordering::SeqCst) == 0).unwrap();
+    assert_eq!((p.steps, p.skipped_busy), (1, 1), "one step, then it yields");
+    assert_eq!(
+        b.pending_migrations(None, 10).unwrap(),
+        ["agt0"],
+        "still behind: the next sweep finishes it"
+    );
+    let p = m.migrate_some(4, &|_| true).unwrap();
+    assert_eq!(p.steps, 0, "the cursor moved past it in this sweep");
+    let mut done = 0;
+    for _ in 0..4 {
+        done += m.migrate_some(4, &|_| true).unwrap().steps;
+    }
+    assert_eq!(done, 1);
+    assert!(b.pending_migrations(None, 10).unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn a_store_with_a_step_that_cannot_be_served_before_is_migrated_on_open() {
+    let r = root("hard");
+    {
+        let old = backend(&r, &OLD);
+        new_store(old.as_ref(), 0);
+    }
+    let b = backend(&r, &HARD);
+    let m = StoreManager::new(b.clone(), 4);
+    let (_, s) = m.active(&"agt0".to_string()).unwrap().unwrap();
+    assert_eq!(s.schema_version().unwrap(), 5, "all pending steps ran on open");
+    assert!(b.pending_migrations(None, 10).unwrap().is_empty());
+    for t in ["fleet_a", "fleet_b", "fleet_c"] {
+        assert!(has_table(&b, "agt0", t));
+    }
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn migrate_on_a_current_store_applies_nothing() {
+    let r = root("cur");
+    let b = backend(&r, STORE_STEPS);
+    let id = new_store(b.as_ref(), 0);
+    let s = b.open(&id).unwrap();
+    let rep = s.migrate(&MigrationPlan { max_steps: 0 }).unwrap();
+    assert_eq!((rep.from, rep.to, rep.remaining), (2, 2, 0));
+    assert!(rep.applied.is_empty());
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn readers_are_pooled_globally_with_the_most_recently_used_stores() {
+    let r = root("readers");
+    let mut cfg = SqliteConfig::new(&r);
+    cfg.reader_pool = 3;
+    let b = Arc::new(SqliteBackend::open(cfg).unwrap());
+    let stores: Vec<Arc<dyn Store>> = (0..5)
+        .map(|n| {
+            let id = new_store(b.as_ref(), n);
+            b.open(&id).unwrap()
+        })
+        .collect();
+    let budget = b.reader_budget().clone();
+    assert_eq!(budget.max(), 3);
+    for s in &stores {
+        drop(s.read().unwrap());
+        assert!(budget.live() <= 3, "never more than the pool: {}", budget.live());
+    }
+    assert_eq!(budget.live(), 3, "the pool is full of the three most recent stores' readers");
+    // A store that has a pooled reader keeps it: no new connection for stores 2, 3, 4.
+    for s in &stores[2..] {
+        drop(s.read().unwrap());
+    }
+    assert_eq!(budget.live(), 3);
+    // Store 0 asks again: the least recently used other store gives its reader up.
+    drop(stores[0].read().unwrap());
+    assert_eq!(budget.live(), 3);
+
+    // Everything in use: a request waits 100 ms for a reader, then answers Busy.
+    let held: Vec<_> = (0..3).map(|i| stores[i].read().unwrap()).collect();
+    let t = Instant::now();
+    let busy = stores[3].read().err().expect("no reader for a fourth store");
+    assert_eq!(busy.kind, StoreErrorKind::Busy);
+    let waited = t.elapsed();
+    assert!(waited >= Duration::from_millis(90) && waited < Duration::from_secs(2), "{waited:?}");
+    drop(held);
+    drop(stores[3].read().unwrap());
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn a_store_has_at_most_two_readers() {
+    let r = root("two");
+    let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
+    let id = new_store(b.as_ref(), 0);
+    let s = b.open(&id).unwrap();
+    let (a, c) = (s.read().unwrap(), s.read().unwrap());
+    assert_eq!(s.read().err().unwrap().kind, StoreErrorKind::Busy);
+    drop(a);
+    drop(s.read().unwrap());
+    drop(c);
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn closing_a_store_returns_its_readers_to_the_pool() {
+    let r = root("release");
+    let mut cfg = SqliteConfig::new(&r);
+    cfg.reader_pool = 4;
+    let b = Arc::new(SqliteBackend::open(cfg).unwrap());
+    let id = new_store(b.as_ref(), 0);
+    let budget = b.reader_budget().clone();
+    {
+        let s = b.open(&id).unwrap();
+        let (x, y) = (s.read().unwrap(), s.read().unwrap());
+        drop((x, y));
+        assert_eq!(budget.live(), 2);
+        s.close().unwrap();
+    }
+    assert_eq!(budget.live(), 0, "dropping the handle frees its slots");
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn tune_sets_mmap_on_the_stores_connections() {
+    let r = root("mmap");
+    let b = SqliteBackend::open(SqliteConfig::new(&r)).unwrap();
+    let id = new_store(&b, 0);
+    drop(b);
+    let cfg = Arc::new(SqliteConfig::new(&r));
+    let dir = std::fs::read_dir(r.join("agents")).unwrap().flatten().next().unwrap().path();
+    let s = SqliteStore::open(cfg, dir.join("memory.db"), id, "agt0".into(), 0).unwrap();
+    assert_eq!(s.reader_mmap_size().unwrap(), 0);
+    s.tune(&StoreTuning { mmap_bytes: 64 << 20 }).unwrap();
+    assert_eq!(s.reader_mmap_size().unwrap(), 64 << 20);
+    // The writer picks it up at its next transaction.
+    s.write(WriteOpts::default()).unwrap().commit().unwrap();
+    s.tune(&StoreTuning { mmap_bytes: 0 }).unwrap();
+    assert_eq!(s.reader_mmap_size().unwrap(), 0);
+    let _ = std::fs::remove_dir_all(r);
+}
