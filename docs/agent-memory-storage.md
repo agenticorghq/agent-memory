@@ -2128,12 +2128,21 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
 {"type":"supersede","memory":"0193…","supersedes":"0193…"}
 {"type":"link","from":"0193…","link":"DERIVED_FROM","to":"0193…","weight":1.0,"created_at":"…"}
 {"type":"signal","memory":"0193…","channel":"outcome","value":0.7,"valence":-0.7,"tags":["failure"],"source_kind":"ci","source_trust":"system","at":"…"}
-{"type":"episode","id":"0193…","session":"sess-41","trajectory":null,"created_by":"adm_01je8s0z1y2x","min_trust":"person","bytes":2048,"occurred_at":"…","recorded_at":"…","state":"done","extracted_at":"…","messages":[{"seq":0,"role":"user","source":"person","name":"Ana","text":"…","memories":["0193…"]}]}
+{"type":"activation","memory":"0193…","events":[{"at":"…","w":1.0}],"old_n":0.0,"old_first":null,"decay":0.35,"tier_check_at":"…"}
+{"type":"episode","id":"0193…","session":"sess-41","trajectory":null,"created_by":"adm_01je8s0z1y2x","min_trust":"person","bytes":2048,"occurred_at":"…","recorded_at":"…","state":"done","extracted_at":"…","messages":[{"seq":0,"role":"user","source":"person","name":"Ana","text":"…","memories":["0193…"],"author":"0193…"}]}
 {"type":"evidence","memory":"0193…","episode":"0193…","seqs":[0,2]}
 {"type":"note","session":null,"section":"objective","committed":"…","updated_at":"…","updated_by":"dev_01je8r2s"}
+{"type":"note_delta","session":"sess-41","scope":"agent","section":"todo","op":"append","text":"…","if_etag":null,"created_at":"…"}
 {"type":"watchpoint","id":"0193…","on_entity":"0193…","on_file_glob":null,"on_tool":null,"text":"…","one_shot":true,"trust":"agent","created_at":"…","created_by":"dev_01je8r2s","done_at":null}
+{"type":"core","id":"0193…","memory":"0193…","facet":"relationship","counterpart":"0193…","status":"active","strength":0.8,"evidence_count":3,"supersedes":null,"last_change":6,"proposed_at":"…","activated_at":"…","probation_until":null,"ended_at":null}
+{"type":"identity_log","seq":6,"at":"…","change":"edit","core":"0193…","facet":"relationship","actor":"adm_01je8s0z1y2x","reason":"…","text_before":null,"text_after":"0193…","etag_before":"…","etag_after":"…"}
+{"type":"identity_lineage","change":6,"memory":"0193…","role":"edit","weight":1.0,"raw":1.0,"trust":"admin","trigger":true}
+{"type":"entity_stats","node":"0193…","mentions":4,"interactions":2,"first_at":"…","last_at":"…","valence_sum":-0.5,"valence_n":2,"salience_max":0.7,"emotions":[0,1,0,0,0,2,0],"feedback_pos":1,"feedback_neg":0}
+{"type":"forget_log","seq":1,"at":"…","placeholder":"0193…","label":"Person A (forgotten)","requested_by":"adm_01je8s0z1y2x","attribution":null,"reason":"…","counts":"{\"memories\":3}","state":"completed","start_revision":812,"checkpoint":null}
+{"type":"meta","key":"privacy_epoch","value":"1"}
 {"type":"space","name":"granite-embedding-97m-multilingual-r2@c359dc278c86/384/c1a2b3c4","model":"granite-embedding-97m-multilingual-r2","weights_hash":"c359dc278c8629c6…","dims":384,"pooling":"cls","query_prefix":"","doc_prefix":"","max_tokens":512,"code_center":[0.0123,-0.0456],"center_hash":"…","state":"active","created_at":"…"}
 {"type":"vector","memory":"0193…","space":"granite-embedding-97m-multilingual-r2@c359dc278c86/384/c1a2b3c4","vec":[0.0123,-0.0456]}
+{"type":"event","seq":812,"at":"…","kind":28,"subject":"c:0193…","session":null,"data":[["change","6"]]}
 {"type":"tombstone","id":"0193…","kind":"memory","deleted_at":"…","reason":"forget"}
 {"type":"footer","counts":{"node":118,"memory":2311,"supersede":40,"link":512,"episode":40},"blake3":"<hex of all preceding bytes>"}
 ```
@@ -2141,23 +2150,36 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
 - **Record types** (round 19, as built): `header`, `session`, `node`, `memory` (with its mentions,
   spans, detail, link hints, written triple and claim nodes inline), `supersede` (a memory's
   `supersedes` pointer), `link` (the memory link type in `link`, so `type` stays the record type),
-  `signal`, `episode` (with its messages), `evidence` (after its episode), `note` (committed text),
-  `watchpoint`, `space` and `vector` (only with `vectors`), `tombstone`, `footer` (counts by record
-  type and the blake3 of every byte before it).
+  `signal`, `episode` (with its messages and their authors), `evidence` (after its episode), `note`
+  (committed text), `watchpoint`, `space` and `vector` (only with `vectors`), `tombstone`, `footer`
+  (counts by record type and the blake3 of every byte before it). **Round 22 adds** the records of
+  what P1b writes: `activation` (a memory's use events, folded count, `decay` and `tier_check_at`;
+  none for a memory no use reached), `note_delta` (staged, uncommitted note text, named by the
+  staging session), `core` (a core memory, by id, with its memory, counterpart node and the core
+  memory it supersedes), `identity_log` (the change feed, with its `seq` and the ids of the
+  texts' memories), `identity_lineage` (one memory behind a change, after its `identity_log` row),
+  `entity_stats`, `forget_log` (the placeholder node by id; `counts` and `checkpoint` as stored,
+  never an erased name), `meta` (the `store_meta` keys `forgotten_seq` and `privacy_epoch`) and
+  `event` (the outbox, only with `events`; `seq` kept). A record that names a node or memory names
+  it by id and is remapped on import like the others.
 - **Order**: header, sessions, nodes, memories, then a links section (each memory's `supersede` and
   `link` records: after every memory, so every target exists when it is imported), signals,
-  episodes with their evidence (only with `episodes`), notes, watchpoints, spaces and vectors (only
-  with `vectors`), tombstones, footer. Within a section records go **in row-id order** (tombstones by
+  activations, episodes with their evidence (only with `episodes`), notes, note deltas,
+  watchpoints, core memories, the identity log (each row followed by its lineage), `entity_stats`,
+  the forget log, `meta`, spaces and vectors (only with `vectors`), events (only with `events`),
+  tombstones, footer: a section comes after every section it names. Within a section records go **in row-id order** (tombstones by
   id), which a round trip preserves, so two backends export the same bytes for the same content.
   The server reads a page of about 2,000 records per read snapshot, so a large store never holds one
   long read transaction, and streams `ExportChunk` events of 256 KiB.
-- **Not exported in this build (a known gap, round 19)**, because the port's model does not carry
-  them yet: sources and their chunks, core memories, the identity log and its lineage, the forget
-  log, epochs, the activation and uncertainty columns, events (`includes.events` is always false),
-  `entity_stats` (rebuilt on import), episode message authors and spans, and note deltas (staged,
-  uncommitted text). Until they are added (a follow-up; most of them come with the P1b and P2
-  features that write them), an export of a store that holds them is not a complete copy, and A1a-5's
-  "identical" holds for the records above.
+- **Not exported in this build (round 22)**, because the port's model does not carry them: sources
+  and their chunks (nothing writes them yet; P2), `epochs` (P2's epoch bump), the uncertainty
+  columns, episode message spans (`mention_spans` of target 3: no port method names a message row),
+  `exposures` (read side effects: a 30-day log, rebuilt by use), the detail archive state
+  (`archive_at`, `archived`) and `pipeline_jobs`, `ops_log` and registry rows (their stores' own).
+  `events` are written by the core (`ExportOpts::events`, tested on both backends) but a request
+  cannot ask for them yet: `AgentExportInput` has no flag, so `includes.events` is false on the
+  wire until an IDL addition. A store that holds only the exported records is copied identically;
+  A1a-5's "identical" holds for them.
 - **Upload.** `agent upload` sends a stream in chunks of at most 1 MiB at an offset (a repeated
   chunk is harmless; a gap answers `conflict` with how much arrived); the first chunk gets an upload
   id `up_<32 hex>`. The server keeps `<data root>/uploads/<id>.part` and renames it `<id>.export`
@@ -2168,8 +2190,10 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   after each batch, so a process killed anywhere resumes (a batch that may have committed is applied
   again: every record is idempotent by id). Policy `skip | overwrite | fail` (default `skip`, by id;
   `fail` commits nothing when the target holds any record of the stream); tombstones win; redaction
-  re-runs on every text; derived indexes (FTS, trigram, `entity_stats`, codes) are rebuilt at the
-  end. Import targets the agent named in the header, or a new agent id given by an admin
+  re-runs on every text; derived indexes (FTS, trigram, codes) are rebuilt at the end
+  (`entity_stats` comes with the stream; a node's stats the target already holds stay as they are).
+  The identity log and the events keep their sequence numbers: they restore a whole history into an
+  empty store, and a record that is not the next number of the target answers `conflict`. Import targets the agent named in the header, or a new agent id given by an admin
   (`as_agent`: restoring or cloning an agent); it never merges one agent's memories into another's.
   An import into an agent that does not exist creates its store without a self node: the stream's
   self node becomes it, and a stream without one gets one at the end. When the target already has a
@@ -2181,8 +2205,8 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   `reembed` job is queued for each memory past `encoded` without a vector in the store's active
   space (P1b runs them; until then those memories are found by lexical and graph search only).
   `agent attach` never re-embeds (§12).
-- **Pipeline on import.** An imported memory keeps the stage, status, appraisal, links and mentions
-  it was exported with (activation is not exported yet, above): it is not re-appraised or re-linked, and a memory exported before
+- **Pipeline on import.** An imported memory keeps the stage, status, appraisal, links, mentions and
+  activation it was exported with: it is not re-appraised or re-linked, and a memory exported before
   `consolidated` gets its remaining stage jobs queued. A memory record without `stage` (a stream
   written by a tool, such as the bench's loaders for external datasets) enters at `received` and runs
   the whole pipeline, as an intake write would. Import is an admin bulk path: it applies in batches

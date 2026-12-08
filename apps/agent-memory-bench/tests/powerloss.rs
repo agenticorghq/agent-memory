@@ -6,11 +6,34 @@
 
 use std::sync::Arc;
 
+use agent_memory_platform::lock::{InstanceLock, LockError};
 use agent_memory_store_sqlite::SyncfsHook;
 use agent_memory_testkit::powerloss::{control_lost_data, run, Case, LazyFs, Run, Variant};
 
 /// `lazyfs::clear-cache` drops every file's unsynced data on the mount, so the tests must not overlap.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// How long a run waits for another run on the same mount.
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// The exclusive lock on the LazyFS mount, held for a whole test: `None` (loudly skipped) when
+/// another run holds it past [`LOCK_WAIT`], naming the holder's pid.
+fn mount_lock() -> Option<InstanceLock> {
+    let fs = LazyFs::from_env()?;
+    match InstanceLock::acquire_waiting(&fs.lock_path(), LOCK_WAIT) {
+        Ok(l) => Some(l),
+        Err(LockError::Held(holder)) => {
+            eprintln!(
+                "SKIPPED: LazyFS is in use by another run ({}; lock {}); waited {} s, the power-loss suite did not run",
+                if holder.is_empty() { "holder unknown".to_string() } else { holder },
+                fs.lock_path().display(),
+                LOCK_WAIT.as_secs()
+            );
+            None
+        }
+        Err(e) => panic!("the LazyFS lock {}: {e}", fs.lock_path().display()),
+    }
+}
 
 fn go(variant: Variant, case: Case, faults: u32) -> Option<agent_memory_testkit::powerloss::Report> {
     let Some(fs) = LazyFs::from_env() else {
@@ -39,6 +62,7 @@ fn go(variant: Variant, case: Case, faults: u32) -> Option<agent_memory_testkit:
 #[test]
 fn designs_a_and_b_lose_no_acknowledged_write() {
     let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(_lock) = mount_lock() else { return };
     for v in [Variant::A, Variant::BFiles, Variant::BSyncfs] {
         for c in [
             Case::Steady,
@@ -57,6 +81,7 @@ fn designs_a_and_b_lose_no_acknowledged_write() {
 #[test]
 fn the_negative_controls_must_lose_acknowledged_writes() {
     let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(_lock) = mount_lock() else { return };
     for v in [Variant::NormalControl, Variant::BNoSyncControl] {
         let Some(rep) = go(v, Case::Steady, 5) else { return };
         assert!(

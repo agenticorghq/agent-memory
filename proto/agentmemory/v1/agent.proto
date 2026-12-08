@@ -150,4 +150,5 @@ message CountGroup { string key = 1; uint64 count = 2; }
 message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
 message StatusInput {}
 message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;
-                       string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9; }
+                       string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9;
+                       uint64 side_effects_dropped = 10; }   // round 22: read side effects dropped under back-pressure since the engine started (the named agent's own)

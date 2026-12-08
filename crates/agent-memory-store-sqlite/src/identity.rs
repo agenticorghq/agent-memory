@@ -244,12 +244,17 @@ pub fn log_identity(c: &Connection, row: &NewIdentityLog, lineage: &[LineageRow]
     )
     .map_err(|e| err("log_identity", e))?;
     let seq = c.last_insert_rowid();
+    put_lineage(c, seq as u64, lineage)?;
+    Ok(seq as u64)
+}
+
+pub fn put_lineage(c: &Connection, seq: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
     for l in lineage {
         c.execute(
             "INSERT OR REPLACE INTO identity_lineage(change_seq, memory_id, role, weight, raw, trust, trigger)
              VALUES (?, ?, ?, ?, ?, ?, ?)",
             params![
-                seq,
+                seq as i64,
                 l.memory_id.hyphenated(),
                 l.role as i64,
                 f64::from(l.weight),
@@ -258,9 +263,9 @@ pub fn log_identity(c: &Connection, row: &NewIdentityLog, lineage: &[LineageRow]
                 l.trigger
             ],
         )
-        .map_err(|e| err("log_identity", e))?;
+        .map_err(|e| err("put_lineage", e))?;
     }
-    Ok(seq as u64)
+    Ok(())
 }
 
 pub fn identity_lineage(c: &Connection, seq: u64) -> Result<Vec<LineageRow>, StoreError> {

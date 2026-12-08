@@ -782,6 +782,9 @@ impl WriteTxn for Txn<'_> {
         Ok(())
     }
     // P1b-B11 end
+    fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
+        self.put_lineage_impl(change, lineage)
+    }
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         self.committed = true;

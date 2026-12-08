@@ -54,6 +54,14 @@ pub fn run(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), Stri
         }
     }
     let fs = LazyFs::from_env().ok_or("LazyFS is not mounted (crates/agent-memory-testkit/tools/lazyfs.sh start; /dev/fuse needed)")?;
+    // Two runs on one mount corrupt each other: hold the mount's lock for the whole run.
+    let _lock =
+        agent_memory_platform::lock::InstanceLock::acquire_waiting(&fs.lock_path(), std::time::Duration::from_secs(300)).map_err(|e| {
+            format!(
+                "another power-loss run holds the LazyFS mount ({e}; lock {}); waited 300 s",
+                fs.lock_path().display()
+            )
+        })?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut failed = false;
     for v in variants {

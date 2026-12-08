@@ -23,6 +23,7 @@ pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
 pub use crate::model::notes::*;
 pub use crate::model::query::*;
+pub use crate::model::registry::*;
 pub use crate::model::vectors::*;
 
 /// An agent id: opaque, ≤ 128 bytes (storage §2.3).
@@ -81,97 +82,6 @@ impl std::fmt::Display for StoreError {
 }
 
 impl std::error::Error for StoreError {}
-
-/// What a backend can do (storage §6).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Capabilities {
-    pub name: String,
-    pub durable: bool,
-    pub stemming: bool,
-    pub fuzzy: bool,
-    pub vector: bool,
-}
-
-/// An agent's state in the registry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AgentState {
-    Active,
-    Archived,
-    Detached,
-}
-
-impl AgentState {
-    pub fn word(self) -> &'static str {
-        match self {
-            AgentState::Active => "active",
-            AgentState::Archived => "archived",
-            AgentState::Detached => "detached",
-        }
-    }
-}
-
-/// A registry row: one agent store.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoreRecord {
-    pub id: StoreId,
-    pub agent: AgentId,
-    pub display_name: String,
-    pub state: AgentState,
-    pub layout: String,
-    pub created_at: Millis,
-    pub last_used_at: Option<Millis>,
-}
-
-/// A store to create.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewStore {
-    /// A UUIDv7 from the core's `IdSource` (round 14): backends mint no ids, so the id is
-    /// deterministic under the virtual clock.
-    pub store_id: StoreId,
-    pub agent: AgentId,
-    pub display_name: String,
-    pub settings: Vec<(String, String)>,
-    pub created_at: Millis,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ArchiveMode {
-    Archive,
-    Purge,
-}
-
-/// A registry change (stores, indexes, credentials, auth log).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RegistryChange {
-    SetState {
-        agent: AgentId,
-        state: AgentState,
-    },
-    Touch {
-        agent: AgentId,
-        at: Millis,
-    },
-    // P1a-A1: credentials and the audit log; the changes of one call are one transaction.
-    Credentials(Vec<crate::credentials::CredentialChange>),
-    // P1b-B5: the registry's indexes of what each store holds (storage §7.5, §12.3). Rebuildable
-    // from the stores, so a stale row costs a wasted lookup, never a wrong answer.
-    /// `rule_index`: the store holds (`held`) or no longer holds a current rule with `key`.
-    RuleKey {
-        agent: AgentId,
-        key: String,
-        held: bool,
-    },
-    /// `identity_index`: the store knows (`known`) or no longer knows these identities (`ns:id`).
-    Identities {
-        agent: AgentId,
-        identities: Vec<String>,
-        known: bool,
-    },
-    // P1b-B5 end
-    // P1b-B7: after a person was forgotten, compact the registry file and truncate its WAL so the
-    // deleted index rows leave no bytes behind (FP-1).
-    Compact,
-}
 
 /// A storage driver: an embedded data root, a Postgres database, or memory.
 pub trait Backend: Send + Sync + 'static {
@@ -237,60 +147,6 @@ pub trait Registry: Send + Sync {
 }
 
 // P1a-A10: maintenance, purge and the outbox
-/// `maintain check`: what the integrity check found (empty `problems`: sound).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CheckReport {
-    pub ok: bool,
-    pub problems: Vec<String>,
-}
-
-/// What `rebuild_derived` rebuilt.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct RebuildReport {
-    pub memories: u64,
-    pub details: u64,
-    pub episode_messages: u64,
-}
-
-/// The cut-off times of the hourly purge (ingestion §12): rows older than these go.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PurgePolicy {
-    pub now: Millis,
-    /// Idempotency keys and stored responses (24 h).
-    pub idempotency_before: Millis,
-    /// Events (30 days).
-    pub events_before: Millis,
-    /// Dead jobs (30 days).
-    pub dead_jobs_before: Millis,
-    /// Exposures (30 days).
-    pub exposures_before: Millis,
-}
-
-impl PurgePolicy {
-    /// The defaults at `now`.
-    pub fn at(now: Millis) -> Self {
-        const DAY: i64 = 86_400_000;
-        Self {
-            now,
-            idempotency_before: now - DAY,
-            events_before: now - 30 * DAY,
-            dead_jobs_before: now - 30 * DAY,
-            exposures_before: now - 30 * DAY,
-        }
-    }
-}
-
-/// What the hourly purge removed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PurgeReport {
-    pub idempotency_keys: u64,
-    pub events: u64,
-    pub dead_jobs: u64,
-    pub exposures: u64,
-    /// `mentions.current` cleared for memories whose validity ended.
-    pub mentions_expired: u64,
-}
-// P1a-A10 end
 
 /// The store schema version (storage §13).
 pub type SchemaVersion = u32;
@@ -506,6 +362,8 @@ pub trait ReadTxn {
     fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
     /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
+    /// The authors of an episode's messages that have one: `(seq, node)`, by seq.
+    fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError>;
     // P1a-A11: export (storage §14). The enumerations the core's page writer is built on, and the
     // page writer itself; `export` is one page of the stream from `opts.cursor`, in rid order, so a
     // large store is read in short snapshots.
@@ -757,6 +615,8 @@ pub trait WriteTxn: ReadTxn {
     fn update_cores(&mut self, c: &[CoreChange]) -> Result<(), StoreError>;
     /// Appends a row to the identity log with its lineage; returns its `seq`.
     fn log_identity(&mut self, row: &NewIdentityLog, lineage: &[LineageRow]) -> Result<u64, StoreError>;
+    /// Adds (or replaces, by memory id) lineage rows of an existing log row (import).
+    fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError>;
     /// Folds deltas into the entities' stats (additive counters, extremes for instants and salience).
     fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError>;
     // P1b-B6 end
@@ -769,7 +629,8 @@ pub trait WriteTxn: ReadTxn {
     fn repoint_node(&mut self, from: NodeRid, into: NodeRid, limit: u32) -> Result<RepointReport, StoreError>;
     /// Deletes a node with its names, aliases, identities, trigram rows and spans; writes the tombstone.
     fn erase_node(&mut self, node: NodeRid, t: &Tombstone) -> Result<(), StoreError>;
-    /// Inserts a `forget_log` row (`seq` 0) or replaces the row with its `seq`; returns the `seq`.
+    /// Inserts a `forget_log` row (`seq` 0), or replaces the row with its `seq`; a `seq` the log does
+    /// not hold yet is inserted with it when it is the next one (import); returns the `seq`.
     fn log_forget(&mut self, e: &ForgetLogEntry) -> Result<u64, StoreError>;
     // P1b-B7 end
     // P1b-B2: appraisal (model §4)

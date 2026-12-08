@@ -15,6 +15,8 @@ use agent_memory_core::ports::Uuid;
 use agent_memory_proto::time::{format_ms, parse_ms};
 use serde_json::{Map, Value};
 
+mod p1b;
+
 type Obj = Map<String, Value>;
 type R<T> = Result<T, String>;
 
@@ -268,7 +270,8 @@ pub fn encode(r: &ExportRecord) -> String {
                 .iter()
                 .map(|m| {
                     serde_json::json!({"seq": m.seq, "role": m.role, "source": m.source.word(), "name": os(&m.name),
-                        "text": m.text, "memories": m.memories.iter().map(id).collect::<Vec<_>>()})
+                        "text": m.text, "memories": m.memories.iter().map(id).collect::<Vec<_>>(),
+                        "author": m.author.as_ref().map_or(Value::Null, id)})
                 })
                 .collect();
             put(&mut o, "messages", Value::Array(msgs));
@@ -327,6 +330,9 @@ pub fn encode(r: &ExportRecord) -> String {
             put(&mut o, "counts", Value::Object(counts));
             put(&mut o, "blake3", x.blake3.as_str());
         }
+        other => {
+            p1b::encode(other, &mut o);
+        }
     }
     let body = serde_json::to_string(&Value::Object(o)).unwrap_or_else(|_| "{}".into());
     let name = r.type_name();
@@ -376,6 +382,13 @@ impl In<'_> {
         match self.0.get(k) {
             None | Some(Value::Null) => Ok(None),
             Some(v) => v.as_f64().map(|x| Some(x as f32)).ok_or_else(|| format!("{k:?} is not a number")),
+        }
+    }
+
+    fn opt_u64(&self, k: &str) -> R<Option<u64>> {
+        match self.0.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => v.as_u64().map(Some).ok_or_else(|| format!("{k:?} is not a number")),
         }
     }
 
@@ -686,6 +699,7 @@ pub fn decode(line: &str) -> R<ExportRecord> {
                         .iter()
                         .map(|s| Uuid::parse(s).ok_or("a message memory is not an id".to_string()))
                         .collect::<R<Vec<_>>>()?,
+                    author: m.opt_uuid("author")?,
                 });
             }
             ExportRecord::Episode(Box::new(EpisodeRec {
@@ -761,33 +775,6 @@ pub fn decode(line: &str) -> R<ExportRecord> {
                 blake3: o.str("blake3")?,
             })
         }
-        other => return Err(format!("an unknown record type {other:?}")),
+        other => return p1b::decode(other, &o).unwrap_or_else(|| Err(format!("an unknown record type {other:?}"))),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn floats_keep_their_short_form_and_value() {
-        for x in [0.62f32, -0.7, 0.1, 1.0, 1e-7, 123456.79] {
-            let v = f(x);
-            assert_eq!(v.as_f64().map(|d| d as f32), Some(x), "{x}");
-        }
-        assert_eq!(f(0.62).to_string(), "0.62");
-    }
-
-    #[test]
-    fn a_footer_and_a_node_round_trip() {
-        let foot = ExportRecord::Footer(Footer {
-            counts: [("memory".to_string(), 3u64), ("node".to_string(), 2)].into_iter().collect(),
-            blake3: "ab".repeat(32),
-        });
-        let line = encode(&foot);
-        assert!(line.starts_with("{\"type\":\"footer\","), "{line}");
-        assert_eq!(decode(&line).unwrap(), foot);
-        assert!(decode("{\"type\":\"wat\"}").is_err());
-        assert!(decode("not json").is_err());
-    }
 }

@@ -684,6 +684,8 @@ pub struct StatusOutput {
     pub degraded: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(uint32, tag = "9")]
     pub open_stores: u32,
+    #[prost(uint64, tag = "10")]
+    pub side_effects_dropped: u64,
 }
 impl ::prost::Name for StatusOutput {
     const NAME: &'static str = "StatusOutput";

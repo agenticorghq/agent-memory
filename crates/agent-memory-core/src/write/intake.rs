@@ -118,7 +118,7 @@ pub(crate) fn search_extra(names: &[&str], tags: &[String]) -> String {
     parts.join(" ")
 }
 
-fn self_report(input: &RememberInput, at: Millis, trust: Trust) -> Vec<SignalWrite> {
+pub(crate) fn self_report(input: &RememberInput, at: Millis, trust: Trust) -> Vec<SignalWrite> {
     if input.outcome.is_none() && input.felt.is_none() && input.intensity.is_none() {
         return vec![];
     }

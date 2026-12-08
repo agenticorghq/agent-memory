@@ -240,6 +240,7 @@ pub fn dump(store: &dyn Store, vectors: bool, max_records: u32) -> Result<Vec<Ex
         let opts = ExportOpts {
             episodes: true,
             vectors,
+            events: true,
             cursor,
             max_records,
         };

@@ -28,6 +28,14 @@ pub fn disambig_of(identity: &str) -> String {
     blake3::hash(identity.as_bytes()).to_hex()[..12].to_string()
 }
 
+/// Who asserts an identity link, and at what trust (an admin's `entity link`: `admin`; a host's
+/// capture: the connection's content trust).
+#[derive(Debug, Clone, Copy)]
+pub struct Asserter<'a> {
+    pub by: &'a str,
+    pub trust: Trust,
+}
+
 fn clean(s: &str) -> String {
     sanitize(s.trim())
 }
@@ -103,7 +111,10 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 kind.as_deref(),
                 &aliases,
                 ident.as_deref(),
-                &credential,
+                Asserter {
+                    by: &credential,
+                    trust: Trust::Admin,
+                },
                 now,
             )?,
             None => create(
@@ -113,7 +124,10 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 kind.as_deref(),
                 &aliases,
                 ident.as_deref(),
-                &credential,
+                Asserter {
+                    by: &credential,
+                    trust: Trust::Admin,
+                },
                 now,
             )?,
         };
@@ -144,14 +158,14 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn create(
+pub fn create(
     txn: &mut dyn WriteTxn,
     id: crate::ports::Uuid,
     name: Option<&str>,
     kind: Option<&str>,
     aliases: &[String],
     identity: Option<&str>,
-    by: &str,
+    by: Asserter<'_>,
     now: Millis,
 ) -> Result<Node, ApiError> {
     let name = name.ok_or_else(|| ApiError::invalid("name", "a new entity needs a name"))?;
@@ -186,7 +200,7 @@ fn create(
         aliases: vec![],
         identities: vec![],
         summary: None,
-        trust: Trust::Admin,
+        trust: by.trust,
         created_at: now,
         updated_at: now,
     };
@@ -208,7 +222,7 @@ fn update(
     kind: Option<&str>,
     aliases: &[String],
     identity: Option<&str>,
-    by: &str,
+    by: Asserter<'_>,
     now: Millis,
 ) -> Result<Node, ApiError> {
     if let Some(k) = kind {
@@ -249,7 +263,7 @@ fn attach(
     node: &mut Node,
     aliases: &[String],
     identity: Option<&str>,
-    by: &str,
+    by: Asserter<'_>,
     now: Millis,
 ) -> Result<(), ApiError> {
     if let Some(i) = identity {
@@ -261,8 +275,8 @@ fn attach(
             txn.put_identities(&[IdentityLink {
                 node: node.rid,
                 identity: i.to_string(),
-                asserted_by: by.to_string(),
-                trust: Trust::Admin,
+                asserted_by: by.by.to_string(),
+                trust: by.trust,
                 at: now,
             }])?;
         }
