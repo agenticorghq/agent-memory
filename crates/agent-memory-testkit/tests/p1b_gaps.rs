@@ -412,3 +412,46 @@ fn f16_about_leaves_exposures_a_recalled_event_and_drill_down_uses() {
         assert_eq!(f.agent("Status", json!({}))["meta"]["revision"], revision, "{kind:?}");
     });
 }
+
+#[test]
+fn f15_an_admin_connections_session_model_labels_the_calibration_statistics() {
+    both(|kind| {
+        let f = fx(kind);
+        let stats = |model: &str| f.store().read().unwrap().self_report_stats(model, "intensity").unwrap();
+        let session = |m: &str| json!({"session": {"id": "s1", "model": m}});
+        let r = f.host(
+            "Remember",
+            session("model-a"),
+            json!({"text": "Rebuilt the invoice index by hand", "intensity": 0.9}),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        let r = f.host(
+            "Remember",
+            session("model-a"),
+            json!({"text": "Rotated the staging certificates", "intensity": 0.6}),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        f.drain();
+        assert_eq!(
+            stats("model-a").map(|s| s.n),
+            Some(2),
+            "{kind:?}: statistics under the admin's label"
+        );
+        assert!(stats("").is_none(), "{kind:?}: and none under the unlabelled ones");
+        // An agent connection's `session.model` is not honoured: it calibrates unlabelled.
+        let mut meta = session("model-b");
+        meta["agent"] = json!(AGENT);
+        let r = f.agent_meta(
+            "Remember",
+            meta,
+            json!({"text": "Pruned the stale feature flags", "intensity": 0.8}),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        f.drain();
+        assert!(
+            stats("model-b").is_none(),
+            "{kind:?}: an agent cannot name its model for calibration"
+        );
+        assert_eq!(stats("").map(|s| s.n), Some(1), "{kind:?}");
+    });
+}

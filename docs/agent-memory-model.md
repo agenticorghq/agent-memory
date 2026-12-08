@@ -295,9 +295,10 @@ typical one, never with an agent that reports nothing (AM-ADR-84). Only reports 
 stand out from the agent's own habit move salience. Statistics start at prior mean 0.5, sd 0.25 and
 need 20 reports before z-scoring is fully weighted (linear blend from the prior).
 
-**As built in P1b** (round 21): no request carries an asserted model label to the appraise stage
-yet, so every agent calibrates against one unlabelled set of statistics per dimension (`intensity`
-and each `felt:<label>`; plumbing the label is a follow-up). A raw report is calibrated once, at the
+**As built in P1b** (rounds 21 and 23): the statistics are kept per `(model, dimension)` (`intensity`
+and each `felt:<label>`). The model is the `meta.session.model` of an admin connection (at most 64
+bytes), carried on the raw self-report as a `model:<label>` tag; an agent connection's is not
+honoured, and a report without a label calibrates against the unlabelled statistics. A raw report is calibrated once, at the
 memory's first appraisal, and kept as a signal of source kind `calibrated`, which replaces the raw
 one in every later appraisal, so a re-appraisal does not depend on statistics that moved since.
 

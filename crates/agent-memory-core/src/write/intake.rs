@@ -118,7 +118,10 @@ pub(crate) fn search_extra(names: &[&str], tags: &[String]) -> String {
     parts.join(" ")
 }
 
-pub(crate) fn self_report(input: &RememberInput, at: Millis, trust: Trust) -> Vec<SignalWrite> {
+/// The tag of a self-report that names the model whose statistics calibrate it.
+pub const MODEL_TAG: &str = "model:";
+
+pub(crate) fn self_report(input: &RememberInput, at: Millis, trust: Trust, model: Option<&str>) -> Vec<SignalWrite> {
     if input.outcome.is_none() && input.felt.is_none() && input.intensity.is_none() {
         return vec![];
     }
@@ -137,6 +140,9 @@ pub(crate) fn self_report(input: &RememberInput, at: Millis, trust: Trust) -> Ve
     }
     if let Some(e) = input.felt {
         tags.push(format!("felt:{}", crate::model::emotion_word(e)));
+    }
+    if let Some(m) = model {
+        tags.push(format!("{MODEL_TAG}{m}"));
     }
     // The self-report channel of model §4.2; calibrated and weighed by the appraise stage (E1).
     vec![SignalWrite {
@@ -325,7 +331,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         entity_kinds: input.entity_kinds.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
     };
     Ok(Prepared {
-        signals: self_report(input, now, trust),
+        signals: self_report(input, now, trust, ctx.calibration_model().as_deref()),
         memory: NewMemory { memory, link_hints },
         detail,
         replaces,

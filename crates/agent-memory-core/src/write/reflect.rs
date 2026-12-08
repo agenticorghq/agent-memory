@@ -100,7 +100,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         None => None,
     };
     let late = if lesson.is_none() {
-        intake::self_report(&as_remember, ctx.now, ctx.grant.trust)
+        intake::self_report(&as_remember, ctx.now, ctx.grant.trust, ctx.calibration_model().as_deref())
     } else {
         vec![]
     };
