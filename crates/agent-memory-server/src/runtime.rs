@@ -89,6 +89,27 @@ fn open_backend(choice: BackendChoice, layout: &Layout) -> Result<Arc<dyn Backen
     }
 }
 
+/// A server on the memory backend (tests, CI) keeps nothing, but the admin keys `init` wrote to
+/// `<root>/registry.db` are how its tests administer it: they are copied into the memory registry.
+fn seed_memory_credentials(backend: &dyn Backend, layout: &Layout) -> Result<(), String> {
+    #[cfg(feature = "sqlite")]
+    {
+        use agent_memory_core::credentials::CredentialChange;
+        use agent_memory_core::storage::{Registry, RegistryChange};
+        if layout.registry_path().exists() {
+            let disk = agent_memory_store_sqlite::SqliteRegistry::open(&layout.registry_path()).map_err(|e| format!("registry.db: {e}"))?;
+            let snap = disk.credential_snapshot().map_err(|e| format!("registry.db: {e}"))?;
+            backend
+                .registry()
+                .apply(RegistryChange::Credentials(vec![CredentialChange::Import(Box::new(snap))]))
+                .map_err(|e| format!("registry.db: {e}"))?;
+        }
+    }
+    #[cfg(not(feature = "sqlite"))]
+    let _ = (backend, layout);
+    Ok(())
+}
+
 #[cfg(feature = "embed")]
 fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
     let cfg = agent_memory_embed::EmbedConfig {
@@ -117,7 +138,13 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     })?;
     let settings = match cfg.settings.clone() {
         Some(s) => s,
-        None => Settings::load(&layout)?,
+        None => {
+            let (settings, notes) = Settings::load_with_notes(&layout)?;
+            for n in notes {
+                eprintln!("agent-memoryd: {n}");
+            }
+            settings
+        }
     };
     let identity = ServerIdentity::load(&layout)?;
     let unix_path = match &cfg.unix_socket {
@@ -139,12 +166,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let tls_addr = tls_bound.as_ref().map(|(_, a)| *a);
 
     let backend = open_backend(cfg.backend, &layout)?;
+    if cfg.backend == BackendChoice::Memory {
+        seed_memory_credentials(backend.as_ref(), &layout)?;
+    }
     let engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
         ..EngineConfig::default()
     };
     #[allow(unused_mut)]
-    let mut engine = Engine::open(engine_cfg, backend, cfg.clock.clone(), Arc::new(RandomIds::default()));
+    let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
     #[cfg(feature = "embed")]
     if let Some(dir) = &cfg.model_dir {
         engine = engine.with_embedder(load_embedder(dir)?);
@@ -155,7 +185,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     }
     let engine = Arc::new(engine);
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
-    let auth = Arc::new(Auth::open(&layout.server_dir(), cfg.clock.clone(), identity.server_id.clone())?);
+    let auth = Arc::new(Auth::open(
+        backend.clone(),
+        Some(&layout.server_dir()),
+        cfg.clock.clone(),
+        identity.server_id.clone(),
+    )?);
 
     let mut urls = Vec::new();
     if let Some(p) = &unix_path {
@@ -172,7 +207,6 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         server_id: identity.server_id.clone(),
         urls,
         pins: identity.pins(),
-        single_user: settings.single_user,
         name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
     };
     let background = Background::start(engine.clone());

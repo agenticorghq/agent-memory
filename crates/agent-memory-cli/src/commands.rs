@@ -26,6 +26,7 @@ enum Command {
     Login,
     Logout,
     Whoami,
+    AdminKeyAdd,
     Spool,
     Primer,
     Help,
@@ -47,12 +48,14 @@ fn find_command(args: &[String]) -> Result<Command, Usage> {
         } else if !a.starts_with('-') || a == "-" {
             words.push(a);
             let first = words[0];
-            let need = if tables::is_group(first) && !matches!(first, "init" | "login") {
-                2
-            } else {
-                1
-            };
-            if words.len() == need {
+            if matches!(first, "init" | "login") {
+                break;
+            }
+            // Stop at an operation's full name, or when no longer name starts with these words
+            // (`admin key add` takes three, `agent list` two, `remember` one).
+            let joined = words.join(" ");
+            let prefix = format!("{joined} ");
+            if tables::by_cli(&joined).is_some() || !tables::cli_prefix_exists(&prefix) {
                 break;
             }
         }
@@ -72,6 +75,7 @@ fn find_command(args: &[String]) -> Result<Command, Usage> {
         _ => {
             let joined = words.join(" ");
             match by_cli(&joined) {
+                Some(op) if op.name == "AdminKeyAdd" => Command::AdminKeyAdd,
                 Some(op) => Command::Op(op, words.len()),
                 None => {
                     let hint = if tables::is_group(first) {
@@ -120,7 +124,7 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
             io.say(&help::verb_page(op));
             0
         }
-        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool if wants_help => {
+        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool | Command::AdminKeyAdd if wants_help => {
             let name = args.iter().find(|a| !a.starts_with('-')).map_or("", String::as_str);
             io.say(help::command_page(name).unwrap_or(help::HELP));
             0
@@ -130,6 +134,7 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
         Command::Logout => account::logout(env, io, &args),
         Command::Whoami => account::whoami(env, io, &args),
         Command::Spool => account::spool(env, io, &args),
+        Command::AdminKeyAdd => crate::enroll::admin_key_add(env, io, &args),
         Command::Op(op, words) => run_op(env, io, op, words, &args),
     }
 }

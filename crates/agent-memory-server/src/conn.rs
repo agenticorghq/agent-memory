@@ -271,22 +271,33 @@ impl Conn {
         let gw = &self.shared.gateway;
         match gw.auth.verify_proof(p, binding) {
             Ok(who) => {
-                let issued = gw.auth.issue_for(&who);
+                let issued = match gw.auth.issue_for(&who) {
+                    Ok(i) => i,
+                    Err(e) => {
+                        *lock(&self.auth) = AuthState::Anonymous;
+                        let err = ApiError::new(ErrorCode::Internal, e.message());
+                        self.hello_ok(None, None, None, Some(err.to_wire()));
+                        return;
+                    }
+                };
                 let principal = gw.auth.check_token(&issued.token).ok();
                 *lock(&self.auth) = AuthState::Token(issued.token.clone());
-                let grant = v1::Grant {
+                // An admin token is bound to the connection that proved the key (access 6.5): it
+                // is never sent out, so it cannot be used anywhere else.
+                let is_admin = issued.role == v1::Role::Admin;
+                let grant = (!is_admin).then(|| v1::Grant {
                     access_token: issued.token,
                     expires_at: Some(ms_timestamp(issued.expires_at_ms)),
                     role: issued.role as i32,
                     agent_id: issued.agent.clone(),
                     credential_id: issued.credential_id.clone(),
-                };
-                self.hello_ok(principal.as_ref(), None, Some(grant), None);
+                });
+                self.hello_ok(principal.as_ref(), None, grant, None);
             }
             Err(e) => {
                 *lock(&self.auth) = AuthState::Anonymous;
                 if !matches!(e, AuthError::UnknownCredential) {
-                    gw.auth.audit("proof_refused", &p.credential_id, &e.message());
+                    gw.auth.audit("proof_failed", &p.credential_id, &e.message());
                 }
                 self.hello_ok(None, None, None, Some(gateway::unauthenticated(&e).to_wire()));
             }
@@ -476,13 +487,14 @@ impl Conn {
 
 /// Serves one connection until it closes. `reader` and `writer` are the two halves of the stream
 /// (the TLS layer, when there is one, is inside them); `ctl` controls the socket under them.
-pub fn serve<R, W>(shared: Arc<Shared>, info: ConnInfo, binding: Binding, reader: R, writer: W, ctl: Box<dyn SocketControl>)
+pub fn serve<R, W>(shared: Arc<Shared>, mut info: ConnInfo, binding: Binding, reader: R, writer: W, ctl: Box<dyn SocketControl>)
 where
     R: Read,
     W: Write + Send + 'static,
 {
     let (tx, rx) = channel::<Out>();
     let id = shared.next_conn.fetch_add(1, Ordering::SeqCst);
+    info.conn_id = id;
     let conn = Arc::new(Conn {
         slots: Slots::new(shared.limits.max_in_flight),
         shared: shared.clone(),

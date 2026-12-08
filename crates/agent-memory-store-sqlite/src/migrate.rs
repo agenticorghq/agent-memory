@@ -40,13 +40,23 @@ pub const STORE: &[Step] = &[
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).
-pub const REGISTRY: &[Step] = &[Step {
-    version: 1,
-    name: "0001_initial",
-    sql: include_str!("../../../migrations/sqlite/registry/0001_initial.sql"),
-    servable_before: false,
-    rewrites_rows: false,
-}];
+pub const REGISTRY: &[Step] = &[
+    Step {
+        version: 1,
+        name: "0001_initial",
+        sql: include_str!("../../../migrations/sqlite/registry/0001_initial.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
+    // Round 18 (P1a A1): admin credentials by key only. The number is assigned at merge.
+    Step {
+        version: 2,
+        name: "0002_admin_credentials_v2",
+        sql: include_str!("../../../migrations/sqlite/registry/0002_admin_credentials_v2.sql"),
+        servable_before: false,
+        rewrites_rows: true,
+    },
+];
 
 /// The schema version a set of steps reaches.
 pub fn latest(steps: &[Step]) -> u32 {

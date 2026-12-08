@@ -24,7 +24,6 @@ impl Layer {
             server_id,
             urls: vec!["unix:default".into()],
             pins: vec![],
-            single_user: true,
             name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
         };
         Layer {

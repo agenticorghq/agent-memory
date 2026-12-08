@@ -7,21 +7,26 @@
 //!   `agent_memory_proto::proof` with the connection's binding (the TLS exporter, or the Unix
 //!   socket's challenge), within ±120 s of the server's clock.
 //! * Enrollment (device code, RFC 8628 style): a user code of 8 characters, a nonce the device
-//!   signs when it polls, ten minutes of life. Approval is the caller's decision (the automatic
-//!   single-user path, or an admin).
+//!   signs when it polls, ten minutes of life. Approval is an admin credential's decision, the
+//!   owner key's own self-approval included (round 18: nothing is approved by the peer uid).
+//! * Admin is whoever holds an admin key (owner or service); every admin action is written to
+//!   `auth_log` with the credential id and kind.
 //!
-//! State is held in memory and written as one JSON snapshot (`server/auth.json`, `0600`, atomic)
-//! after every change that must survive a restart. P1a moves it into `registry.db`.
+//! The records live in `registry.db` behind the `Registry` port (P1a A1): every change and its
+//! `auth_log` rows are one registry transaction, committed before the in-memory copy changes; the
+//! copy serves the per-call checks. A P0 `server/auth.json` snapshot is imported once at start.
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use agent_memory_core::credentials as rec;
+use agent_memory_core::credentials::{AdminKind, CredentialChange, EnrollmentState};
 use agent_memory_core::ports::Clock;
+use agent_memory_core::storage::{Backend, RegistryChange};
 use agent_memory_core::Caller;
 use agent_memory_proto::proof;
-use agent_memory_proto::v1::{KeyProof, Role};
-use serde_json::json;
+use agent_memory_proto::v1::{AdminKeyKind, KeyProof, Role};
 
 use crate::util;
 
@@ -38,8 +43,15 @@ pub const ENROLL_INTERVAL_S: u32 = 2;
 /// Pending enrollments per source address and per server (access §6.3).
 const MAX_PENDING_PER_SOURCE: usize = 10;
 const MAX_PENDING: usize = 100;
+/// A device's `last_used_at` reaches the registry at most this often (the memory copy is exact).
+const TOUCH_EVERY_MS: i64 = 10 * 60 * 1000;
+/// Enrollment rows stay this long after they expire, then go.
+const ENROLL_KEEP_MS: i64 = 3_600_000;
+/// Tokens stay this long after they expire, then go.
+const TOKEN_KEEP_MS: i64 = 86_400_000;
 
-/// Why a credential was refused. Every variant answers `unauthenticated`.
+/// Why a credential was refused (every variant but `Store` answers `unauthenticated`), or why a
+/// change could not be made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuthError {
     UnknownToken,
@@ -49,6 +61,8 @@ pub enum AuthError {
     UnknownCredential,
     Limit(&'static str),
     NotFound,
+    /// The registry refused or failed to write the change.
+    Store(String),
 }
 
 impl AuthError {
@@ -61,139 +75,15 @@ impl AuthError {
             AuthError::UnknownCredential => "no such credential".into(),
             AuthError::Limit(why) => (*why).into(),
             AuthError::NotFound => "no such enrollment".into(),
+            AuthError::Store(why) => format!("the credential registry failed: {why}"),
         }
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct Device {
-    pub id: String,
-    pub agent_id: String,
-    pub name: String,
-    pub platform: String,
-    pub protection: i32,
-    pub public_key: Vec<u8>,
-    pub enrolled_at: i64,
-    pub last_used_at: Option<i64>,
-    pub revoked: bool,
-    pub enrolled_by: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct AdminKey {
-    pub id: String,
-    pub kind: i32,
-    pub name: String,
-    pub public_key: Vec<u8>,
-    pub created_at: i64,
-    pub revoked: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EnrollState {
-    Pending,
-    Approved,
-    Denied,
-}
-
-impl EnrollState {
-    fn word(self) -> &'static str {
-        match self {
-            EnrollState::Pending => "pending",
-            EnrollState::Approved => "approved",
-            EnrollState::Denied => "denied",
-        }
+impl From<agent_memory_core::storage::StoreError> for AuthError {
+    fn from(e: agent_memory_core::storage::StoreError) -> Self {
+        AuthError::Store(e.message)
     }
-}
-
-/// What a device asked for.
-#[derive(Debug, Clone)]
-pub struct NewEnrollment {
-    pub agent_id: Option<String>,
-    pub create: Option<(String, String)>,
-    pub admin_key: bool,
-    pub device_name: String,
-    pub platform: String,
-    pub protection: i32,
-    pub public_key: Vec<u8>,
-    pub source: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct Enrollment {
-    pub id: String,
-    pub code_hash: String,
-    pub spec: NewEnrollment,
-    pub nonce: Vec<u8>,
-    pub created_at: i64,
-    pub expires_at: i64,
-    pub state: EnrollState,
-    pub device_id: Option<String>,
-    pub agent_result: Option<String>,
-}
-
-#[derive(Debug, Clone)]
-pub struct TokenRec {
-    pub token_id: String,
-    pub hash: String,
-    pub credential_id: String,
-    pub agent: Option<String>,
-    pub role: Role,
-    pub issued_at: i64,
-    pub expires_at: i64,
-    pub revoked: bool,
-    pub label: String,
-}
-
-/// Who a valid token (or a valid proof) stands for.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Principal {
-    pub role: Role,
-    pub agent: Option<String>,
-    pub credential_id: String,
-    pub token_id: String,
-    pub expires_at_ms: i64,
-    pub protection: i32,
-}
-
-impl Principal {
-    /// The caller the dispatcher authorizes.
-    pub fn caller(&self) -> Caller {
-        match (self.role, &self.agent) {
-            (Role::Admin, _) => Caller::admin(self.credential_id.clone()),
-            (_, Some(a)) => Caller::agent(a.clone(), self.credential_id.clone()),
-            _ => Caller::anonymous(),
-        }
-    }
-}
-
-/// A verified key proof.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Identified {
-    pub credential_id: String,
-    pub agent: Option<String>,
-    pub role: Role,
-    pub protection: i32,
-}
-
-/// A freshly issued token (the plain text is shown once).
-#[derive(Debug, Clone)]
-pub struct Issued {
-    pub token: String,
-    pub token_id: String,
-    pub expires_at_ms: i64,
-    pub role: Role,
-    pub agent: Option<String>,
-    pub credential_id: String,
-}
-
-/// An enrollment just created.
-#[derive(Debug, Clone)]
-pub struct Started {
-    pub id: String,
-    pub user_code: String,
-    pub nonce: Vec<u8>,
-    pub expires_at: i64,
 }
 
 #[derive(Default)]
@@ -203,14 +93,17 @@ struct State {
     enrollments: BTreeMap<String, Enrollment>,
     /// By token hash.
     tokens: HashMap<String, TokenRec>,
+    /// When each device's `last_used_at` last reached the registry.
+    touched: HashMap<String, i64>,
+    /// The connection each pending enrollment was started on (memory only).
+    started_on: HashMap<String, u64>,
 }
 
 /// The credential service.
 pub struct Auth {
     clock: Arc<dyn Clock>,
     server_id: String,
-    snapshot: Option<PathBuf>,
-    log: Option<PathBuf>,
+    backend: Arc<dyn Backend>,
     state: Mutex<State>,
 }
 
@@ -223,32 +116,73 @@ fn code_hash(code: &str) -> String {
 }
 
 impl Auth {
-    /// In-memory only (tests, the bench).
+    /// In memory only (tests, the bench): a throwaway registry.
     pub fn ephemeral(clock: Arc<dyn Clock>, server_id: impl Into<String>) -> Auth {
+        let backend: Arc<dyn Backend> = Arc::new(agent_memory_store_memory::MemoryBackend::new());
         Auth {
             clock,
             server_id: server_id.into(),
-            snapshot: None,
-            log: None,
+            backend,
             state: Mutex::new(State::default()),
         }
     }
 
-    /// Persistent: the snapshot and the audit log under `dir` (which must be private).
-    pub fn open(dir: &std::path::Path, clock: Arc<dyn Clock>, server_id: impl Into<String>) -> Result<Auth, String> {
-        let snapshot = dir.join("auth.json");
-        let mut state = State::default();
-        if snapshot.exists() {
-            let bytes = agent_memory_platform::fs::read_private(&snapshot, 64 << 20).map_err(|e| format!("auth.json: {e}"))?;
-            state = parse_state(&String::from_utf8_lossy(&bytes))?;
-        }
-        Ok(Auth {
+    /// Over a backend's registry. A P0 snapshot `auth.json` in `legacy_dir` is imported once (in
+    /// one transaction; the file is renamed after).
+    pub fn open(
+        backend: Arc<dyn Backend>,
+        legacy_dir: Option<&Path>,
+        clock: Arc<dyn Clock>,
+        server_id: impl Into<String>,
+    ) -> Result<Auth, String> {
+        let auth = Auth {
             clock,
             server_id: server_id.into(),
-            snapshot: Some(snapshot),
-            log: Some(dir.join("auth.log")),
-            state: Mutex::new(state),
-        })
+            backend,
+            state: Mutex::new(State::default()),
+        };
+        if let Some(dir) = legacy_dir {
+            auth.import_snapshot(dir)?;
+        }
+        let snap = auth
+            .backend
+            .registry()
+            .credential_snapshot()
+            .map_err(|e| format!("registry: {e}"))?;
+        *auth.lock() = State::from_snapshot(snap);
+        Ok(auth)
+    }
+
+    /// The one-time import of P0's `server/auth.json` (idempotent: rows already in the registry
+    /// stay as they are; the file is renamed to `auth.json.imported` once everything is in).
+    fn import_snapshot(&self, dir: &Path) -> Result<(), String> {
+        let path = dir.join("auth.json");
+        if !path.exists() {
+            return Ok(());
+        }
+        let bytes = agent_memory_platform::fs::read_private(&path, 64 << 20).map_err(|e| format!("auth.json: {e}"))?;
+        let mut snap = snapshot::parse_state(&String::from_utf8_lossy(&bytes))?.into_snapshot();
+        // A key P0 named `owner` and stored as `service` is the owner key.
+        for k in &mut snap.admin_keys {
+            if k.kind == AdminKind::Service && k.name == "owner" {
+                k.kind = AdminKind::Owner;
+            }
+        }
+        let n = snap.devices.len() + snap.admin_keys.len() + snap.tokens.len();
+        let log = rec::AuthLogRow {
+            at: self.now(),
+            event: "snapshot_imported".into(),
+            detail: format!("{{\"records\":{n}}}"),
+            ..Default::default()
+        };
+        self.backend
+            .registry()
+            .apply(RegistryChange::Credentials(vec![
+                CredentialChange::Import(Box::new(snap)),
+                CredentialChange::Log(log),
+            ]))
+            .map_err(|e| format!("importing auth.json: {e}"))?;
+        std::fs::rename(&path, dir.join("auth.json.imported")).map_err(|e| format!("auth.json: {e}"))
     }
 
     pub fn server_id(&self) -> &str {
@@ -259,28 +193,55 @@ impl Auth {
         self.clock.now_ms()
     }
 
+    /// The registry the credentials live in (tests read `auth_log` through it).
+    pub fn registry(&self) -> &dyn agent_memory_core::storage::Registry {
+        self.backend.registry()
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn persist(&self, s: &State) {
-        let Some(path) = &self.snapshot else { return };
-        let text = state_to_json(s);
-        if let Err(e) = agent_memory_platform::fs::write_private_atomic(path, text.as_bytes(), true) {
-            eprintln!("agent-memoryd: cannot write auth.json: {e}");
-        }
+    fn commit(&self, changes: Vec<CredentialChange>) -> Result<(), AuthError> {
+        Ok(self.backend.registry().apply(RegistryChange::Credentials(changes))?)
+    }
+
+    fn log_row(&self, s: &State, event: &str, row: &AuditRow<'_>) -> CredentialChange {
+        CredentialChange::Log(rec::AuthLogRow {
+            seq: 0,
+            at: self.now(),
+            event: event.into(),
+            credential_id: (!row.credential.is_empty()).then(|| row.credential.to_string()),
+            agent_id: row.agent.map(str::to_string),
+            kind: s.kind_of(row.credential).map(str::to_string),
+            source: row.source.map(str::to_string),
+            detail: if row.detail.is_empty() {
+                "{}".into()
+            } else {
+                json_detail(row.detail)
+            },
+        })
     }
 
     /// One audit line: what happened, which credential, a short detail. Never a token, key or
-    /// signature (access §6.7).
+    /// signature (access §6.7). Admin events carry the credential's kind (`owner`, `service`).
     pub fn audit(&self, event: &str, credential: &str, detail: &str) {
-        let Some(path) = &self.log else { return };
-        use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
-        let line =
-            json!({"at": agent_memory_proto::time::format_ms(self.now()), "event": event, "credential": credential, "detail": detail});
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).mode(0o600).open(path) {
-            let _ = writeln!(f, "{line}");
+        self.audit_row(
+            event,
+            &AuditRow {
+                credential,
+                detail,
+                ..Default::default()
+            },
+        );
+    }
+
+    pub fn audit_row(&self, event: &str, row: &AuditRow<'_>) {
+        let s = self.lock();
+        let change = self.log_row(&s, event, row);
+        drop(s);
+        if let Err(e) = self.commit(vec![change]) {
+            eprintln!("agent-memoryd: cannot write the audit log: {}", e.message());
         }
     }
 
@@ -296,7 +257,9 @@ impl Auth {
         role: Role,
         ttl_ms: i64,
         label: &str,
-    ) -> Issued {
+        event: &str,
+        by: &str,
+    ) -> Result<Issued, AuthError> {
         let now = self.now();
         let token = format!("amt_{}", util::base64url(&util::random::<32>()));
         let rec = TokenRec {
@@ -311,21 +274,38 @@ impl Auth {
             label: label.to_string(),
         };
         let expires_at_ms = rec.expires_at;
-        s.tokens.insert(rec.hash.clone(), rec);
         // Expired tokens older than a day are dropped, so the table does not grow without bound.
-        s.tokens.retain(|_, t| t.expires_at + 86_400_000 > now);
-        Issued {
+        let changes = vec![
+            CredentialChange::PutToken(token_rec(&rec)),
+            CredentialChange::PruneTokens {
+                before: now - TOKEN_KEEP_MS,
+            },
+            self.log_row(
+                s,
+                event,
+                &AuditRow {
+                    credential: by,
+                    agent: agent.as_deref(),
+                    detail: &token_id,
+                    ..Default::default()
+                },
+            ),
+        ];
+        self.commit(changes)?;
+        s.tokens.insert(rec.hash.clone(), rec);
+        s.tokens.retain(|_, t| t.expires_at + TOKEN_KEEP_MS > now);
+        Ok(Issued {
             token,
             token_id,
             expires_at_ms,
             role,
             agent,
             credential_id: credential.to_string(),
-        }
+        })
     }
 
     /// The token for a verified proof: agents 60 minutes, admins 5.
-    pub fn issue_for(&self, who: &Identified) -> Issued {
+    pub fn issue_for(&self, who: &Identified) -> Result<Issued, AuthError> {
         let ttl = if who.role == Role::Admin {
             ADMIN_TOKEN_TTL_MS
         } else {
@@ -333,18 +313,24 @@ impl Auth {
         };
         let mut s = self.lock();
         let token_id = util::new_id("tok", self.now());
-        let issued = self.mint(&mut s, token_id, &who.credential_id, who.agent.clone(), who.role, ttl, "");
-        self.persist(&s);
-        drop(s);
-        self.audit("token_issued", &who.credential_id, &issued.token_id);
-        issued
+        self.mint(
+            &mut s,
+            token_id,
+            &who.credential_id,
+            who.agent.clone(),
+            who.role,
+            ttl,
+            "",
+            "token_renewed",
+            &who.credential_id,
+        )
     }
 
     /// `token issue`: a host's short-lived token for one agent; its credential is the token itself.
-    pub fn issue_to_agent(&self, agent: &str, ttl_s: u32, label: &str, by: &str) -> Issued {
+    pub fn issue_to_agent(&self, agent: &str, ttl_s: u32, label: &str, by: &str) -> Result<Issued, AuthError> {
         let mut s = self.lock();
         let token_id = util::new_id("tok", self.now());
-        let issued = self.mint(
+        self.mint(
             &mut s,
             token_id.clone(),
             &token_id,
@@ -352,11 +338,9 @@ impl Auth {
             Role::Agent,
             i64::from(ttl_s) * 1000,
             label,
-        );
-        self.persist(&s);
-        drop(s);
-        self.audit("token_issued", by, &issued.token_id);
-        issued
+            "token_issued",
+            by,
+        )
     }
 
     /// Checks a token on a use: known, not revoked, before its expiry, its credential still active.
@@ -392,15 +376,34 @@ impl Auth {
         })
     }
 
-    pub fn revoke_token(&self, token_id: &str) -> Option<TokenRec> {
+    /// Revokes a token (the next call with it is refused); `by` is the acting credential.
+    pub fn revoke_token(&self, token_id: &str, by: &str) -> Result<Option<TokenRec>, AuthError> {
         let mut s = self.lock();
-        let rec = s.tokens.values_mut().find(|t| t.token_id == token_id)?;
+        let Some(hash) = s.tokens.values().find(|t| t.token_id == token_id).map(|t| t.hash.clone()) else {
+            return Ok(None);
+        };
+        let now = self.now();
+        let agent = s.tokens.get(&hash).and_then(|t| t.agent.clone());
+        let changes = vec![
+            CredentialChange::RevokeToken {
+                id: token_id.to_string(),
+                at: now,
+            },
+            self.log_row(
+                &s,
+                "token_revoked",
+                &AuditRow {
+                    credential: by,
+                    agent: agent.as_deref(),
+                    detail: token_id,
+                    ..Default::default()
+                },
+            ),
+        ];
+        self.commit(changes)?;
+        let rec = s.tokens.get_mut(&hash).ok_or(AuthError::UnknownToken)?;
         rec.revoked = true;
-        let out = rec.clone();
-        self.persist(&s);
-        drop(s);
-        self.audit("token_revoked", &out.credential_id, token_id);
-        Some(out)
+        Ok(Some(rec.clone()))
     }
 
     pub fn tokens(&self, agent: Option<&str>) -> Vec<TokenRec> {
@@ -458,8 +461,22 @@ impl Auth {
             .map_err(|_| bad("the signature does not verify"))?;
         drop(s);
         let mut s = self.lock();
+        let mut persist = false;
         if let Some(d) = s.devices.get_mut(&p.credential_id) {
             d.last_used_at = Some(now);
+            persist = true;
+        }
+        if persist && s.touched.get(&p.credential_id).is_none_or(|t| now - t >= TOUCH_EVERY_MS) {
+            // A missed touch is only a stale `last_used_at`, never a refused call.
+            if self
+                .commit(vec![CredentialChange::TouchDevice {
+                    id: p.credential_id.clone(),
+                    at: now,
+                }])
+                .is_ok()
+            {
+                s.touched.insert(p.credential_id.clone(), now);
+            }
         }
         Ok(Identified {
             credential_id: p.credential_id.clone(),
@@ -468,252 +485,19 @@ impl Auth {
             protection,
         })
     }
-
-    // ---- enrollment ---------------------------------------------------------------------------
-
-    pub fn start_enrollment(&self, spec: NewEnrollment) -> Result<Started, AuthError> {
-        let now = self.now();
-        let mut s = self.lock();
-        let pending: Vec<&Enrollment> = s
-            .enrollments
-            .values()
-            .filter(|e| e.state == EnrollState::Pending && e.expires_at > now)
-            .collect();
-        if pending.len() >= MAX_PENDING {
-            return Err(AuthError::Limit("too many pending enrollments on this server"));
-        }
-        if pending.iter().filter(|e| e.spec.source == spec.source).count() >= MAX_PENDING_PER_SOURCE {
-            return Err(AuthError::Limit("too many pending enrollments from this address"));
-        }
-        let id = util::new_id("enr", now);
-        let user_code = util::user_code();
-        let nonce = util::random::<32>().to_vec();
-        let rec = Enrollment {
-            id: id.clone(),
-            code_hash: code_hash(&user_code),
-            spec,
-            nonce: nonce.clone(),
-            created_at: now,
-            expires_at: now + ENROLL_TTL_MS,
-            state: EnrollState::Pending,
-            device_id: None,
-            agent_result: None,
-        };
-        s.enrollments.insert(id.clone(), rec);
-        s.enrollments.retain(|_, e| e.expires_at + 3_600_000 > now);
-        self.persist(&s);
-        drop(s);
-        self.audit("enrollment_requested", "", &id);
-        Ok(Started {
-            id,
-            user_code,
-            nonce,
-            expires_at: now + ENROLL_TTL_MS,
-        })
-    }
-
-    /// The enrollment, if it exists (expiry is the caller's to read from `expires_at`).
-    pub fn enrollment(&self, id: &str) -> Option<Enrollment> {
-        self.lock().enrollments.get(id).cloned()
-    }
-
-    pub fn enrollment_by_code(&self, code: &str) -> Option<Enrollment> {
-        let h = code_hash(code);
-        self.lock().enrollments.values().find(|e| e.code_hash == h).cloned()
-    }
-
-    pub fn pending_enrollments(&self) -> Vec<Enrollment> {
-        let now = self.now();
-        self.lock()
-            .enrollments
-            .values()
-            .filter(|e| e.state == EnrollState::Pending && e.expires_at > now)
-            .cloned()
-            .collect()
-    }
-
-    /// Approves a pending enrollment: registers the device for `agent_id` (or the admin key).
-    pub fn approve_enrollment(&self, id: &str, agent_id: &str, by: &str, method: &str) -> Result<Enrollment, AuthError> {
-        let now = self.now();
-        let mut s = self.lock();
-        let e = s.enrollments.get(id).cloned().ok_or(AuthError::NotFound)?;
-        if e.state != EnrollState::Pending {
-            return Err(AuthError::Limit("the enrollment is not pending"));
-        }
-        if e.expires_at <= now {
-            return Err(AuthError::Limit("the enrollment has expired"));
-        }
-        let device_id = if e.spec.admin_key {
-            let key = AdminKey {
-                id: util::new_id("adm", now),
-                kind: agent_memory_proto::v1::AdminKeyKind::Owner as i32,
-                name: e.spec.device_name.clone(),
-                public_key: e.spec.public_key.clone(),
-                created_at: now,
-                revoked: false,
-            };
-            let id = key.id.clone();
-            s.admin_keys.insert(id.clone(), key);
-            id
-        } else {
-            let dev = Device {
-                id: util::new_id("dev", now),
-                agent_id: agent_id.to_string(),
-                name: e.spec.device_name.clone(),
-                platform: e.spec.platform.clone(),
-                protection: e.spec.protection,
-                public_key: e.spec.public_key.clone(),
-                enrolled_at: now,
-                last_used_at: None,
-                revoked: false,
-                enrolled_by: format!("{by} ({method})"),
-            };
-            let id = dev.id.clone();
-            s.devices.insert(id.clone(), dev);
-            id
-        };
-        let rec = s.enrollments.get_mut(id).ok_or(AuthError::NotFound)?;
-        rec.state = EnrollState::Approved;
-        rec.device_id = Some(device_id.clone());
-        rec.agent_result = Some(agent_id.to_string());
-        let out = rec.clone();
-        self.persist(&s);
-        drop(s);
-        self.audit(
-            if method == "auto" {
-                "enrollment_approved_auto"
-            } else {
-                "enrollment_approved"
-            },
-            by,
-            &format!("{id} -> {device_id}"),
-        );
-        Ok(out)
-    }
-
-    pub fn deny_enrollment(&self, id: &str, by: &str) -> Result<(), AuthError> {
-        let mut s = self.lock();
-        let e = s.enrollments.get_mut(id).ok_or(AuthError::NotFound)?;
-        if e.state != EnrollState::Pending {
-            return Err(AuthError::Limit("the enrollment is not pending"));
-        }
-        e.state = EnrollState::Denied;
-        self.persist(&s);
-        drop(s);
-        self.audit("enrollment_denied", by, id);
-        Ok(())
-    }
-
-    // ---- devices and admin keys ---------------------------------------------------------------
-
-    pub fn device(&self, id: &str) -> Option<Device> {
-        self.lock().devices.get(id).cloned()
-    }
-
-    pub fn devices(&self, agent: Option<&str>) -> Vec<Device> {
-        self.lock()
-            .devices
-            .values()
-            .filter(|d| agent.is_none_or(|a| d.agent_id == a))
-            .cloned()
-            .collect()
-    }
-
-    /// Revokes a device and every token it obtained; returns the device and the token count.
-    pub fn revoke_device(&self, id: &str, by: &str) -> Option<(Device, usize)> {
-        let mut s = self.lock();
-        let d = s.devices.get_mut(id)?;
-        d.revoked = true;
-        let dev = d.clone();
-        let mut n = 0;
-        for t in s.tokens.values_mut().filter(|t| t.credential_id == id && !t.revoked) {
-            t.revoked = true;
-            n += 1;
-        }
-        self.persist(&s);
-        drop(s);
-        self.audit("device_revoked", by, id);
-        Some((dev, n))
-    }
-
-    /// Revokes every device and token of an agent (`agent delete`, access §6.7); the count.
-    pub fn revoke_agent(&self, agent: &str, by: &str) -> usize {
-        let mut s = self.lock();
-        let mut n = 0;
-        let ids: Vec<String> = s
-            .devices
-            .values()
-            .filter(|d| d.agent_id == agent && !d.revoked)
-            .map(|d| d.id.clone())
-            .collect();
-        for id in ids {
-            if let Some(d) = s.devices.get_mut(&id) {
-                d.revoked = true;
-                n += 1;
-            }
-        }
-        for t in s.tokens.values_mut().filter(|t| t.agent.as_deref() == Some(agent) && !t.revoked) {
-            t.revoked = true;
-            n += 1;
-        }
-        self.persist(&s);
-        drop(s);
-        self.audit("agent_credentials_revoked", by, agent);
-        n
-    }
-
-    pub fn add_admin_key(&self, kind: i32, name: &str, public_key: Vec<u8>) -> AdminKey {
-        let now = self.now();
-        let key = AdminKey {
-            id: util::new_id("adm", now),
-            kind,
-            name: name.to_string(),
-            public_key,
-            created_at: now,
-            revoked: false,
-        };
-        let mut s = self.lock();
-        s.admin_keys.insert(key.id.clone(), key.clone());
-        self.persist(&s);
-        drop(s);
-        self.audit("admin_key_added", &key.id, name);
-        key
-    }
-
-    /// Registers a pre-made admin key id (the one `init` wrote its key file under).
-    pub fn add_admin_key_with_id(&self, id: &str, kind: i32, name: &str, public_key: Vec<u8>) {
-        let key = AdminKey {
-            id: id.to_string(),
-            kind,
-            name: name.to_string(),
-            public_key,
-            created_at: self.now(),
-            revoked: false,
-        };
-        let mut s = self.lock();
-        s.admin_keys.insert(key.id.clone(), key);
-        self.persist(&s);
-    }
-
-    pub fn admin_keys(&self) -> Vec<AdminKey> {
-        self.lock().admin_keys.values().cloned().collect()
-    }
-
-    pub fn revoke_admin_key(&self, id: &str) -> Option<AdminKey> {
-        let mut s = self.lock();
-        let k = s.admin_keys.get_mut(id)?;
-        k.revoked = true;
-        let out = k.clone();
-        for t in s.tokens.values_mut().filter(|t| t.credential_id == id) {
-            t.revoked = true;
-        }
-        self.persist(&s);
-        Some(out)
-    }
 }
 
+/// A detail string as the JSON object `auth_log.detail` holds.
+fn json_detail(detail: &str) -> String {
+    format!("{{\"detail\":{}}}", serde_json::Value::String(detail.to_string()))
+}
+
+mod convert;
+mod records;
+mod types;
+pub use types::*;
 mod snapshot;
-use snapshot::{parse_state, state_to_json};
+use convert::*;
 
 #[cfg(test)]
 mod tests;

@@ -46,7 +46,6 @@ pub struct Opts {
     pub limits: Limits,
     pub delay: Option<Duration>,
     pub virtual_clock: bool,
-    pub single_user: bool,
     pub admin: bool,
     pub tls: bool,
 }
@@ -58,7 +57,6 @@ impl Default for Opts {
             limits: Limits::default(),
             delay: None,
             virtual_clock: false,
-            single_user: true,
             admin: true,
             tls: true,
         }
@@ -117,17 +115,18 @@ impl World {
             env.clock = Some(Arc::new(move || v.now_ms()));
         }
         let settings = Settings {
-            single_user: opts.single_user,
             tls_listen: "127.0.0.1:0".into(),
             socket: Some(sock.to_string_lossy().into_owned()),
         };
-        let report = init::run(InitOptions {
-            layout: layout.clone(),
-            settings,
-            owner_admin_key: opts.admin,
-            config_dir: Some(env.config_dir.clone()),
-        })
-        .expect("init");
+        let mut init_opts = InitOptions::new(layout.clone(), settings);
+        // Without `admin` the owner key still exists, in a directory the agents' CLI does not see.
+        init_opts.owner_admin_key = true;
+        init_opts.config_dir = Some(if opts.admin {
+            env.config_dir.clone()
+        } else {
+            root.join("admin-config")
+        });
+        let report = init::run(init_opts).expect("init");
         let mut w = World {
             root,
             layout,
@@ -173,6 +172,23 @@ impl World {
         }
     }
 
+    /// The audit log as text: one line per `auth_log` row, `event credential kind agent detail`.
+    pub fn audit(&self) -> String {
+        let rows = self.running().gateway.auth.registry().auth_log(0, 100_000).expect("auth_log");
+        rows.iter()
+            .map(|r| {
+                format!(
+                    "{} {} {} {} {}\n",
+                    r.event,
+                    r.credential_id.as_deref().unwrap_or("-"),
+                    r.kind.as_deref().unwrap_or("-"),
+                    r.agent_id.as_deref().unwrap_or("-"),
+                    r.detail
+                )
+            })
+            .collect()
+    }
+
     pub fn running(&self) -> &Running {
         self.running.as_ref().expect("the server is running")
     }
@@ -198,8 +214,30 @@ impl World {
 
     /// `agent-memory init <handle>` in the world's repository; asserts it worked.
     pub fn init_agent(&self, handle: &str) -> Out {
-        let out = self.cli(&["init", handle, "--name", &format!("Agent {handle}")]);
+        if self.opts.admin {
+            let out = self.cli(&["init", handle, "--name", &format!("Agent {handle}")]);
+            assert_eq!(out.code, 0, "init {handle}: {}", out.all());
+            return out;
+        }
+        // The agents' machine holds no admin key: enroll with the owner's key from its own
+        // directory, then move the device key over.
+        let mut admin = self.env.clone();
+        admin.config_dir = self.root.join("admin-config");
+        let out = run_cli(&admin, &["init", handle, "--name", &format!("Agent {handle}")]);
         assert_eq!(out.code, 0, "init {handle}: {}", out.all());
+        for srv in std::fs::read_dir(admin.config_dir.join("keys")).unwrap().flatten() {
+            let name = srv.file_name();
+            if !name.to_string_lossy().starts_with("srv_") {
+                continue;
+            }
+            let dest = self.env.config_dir.join("keys").join(&name);
+            agent_memory_platform::fs::ensure_private_dir(&dest).unwrap();
+            for f in std::fs::read_dir(srv.path()).unwrap().flatten() {
+                if !f.file_name().to_string_lossy().starts_with("adm_") {
+                    std::fs::rename(f.path(), dest.join(f.file_name())).unwrap();
+                }
+            }
+        }
         out
     }
 

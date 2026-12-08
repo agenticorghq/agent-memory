@@ -47,8 +47,14 @@ pub fn handled(spec: &MethodSpec) -> bool {
             | "EnrollmentApprove"
             | "EnrollmentDeny"
             | "AdminKeyList"
+            | "AdminKeyAdd"
             | "AdminKeyRevoke"
     )
+}
+
+/// A registry failure: the caller did nothing wrong.
+fn store_err(e: AuthError) -> ApiError {
+    ApiError::internal(e.message())
 }
 
 fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
@@ -77,10 +83,11 @@ pub fn run(
         "DeviceList" => device_list(gw, input),
         "DeviceRevoke" => device_revoke(gw, who, input),
         "EnrollmentList" => enrollment_list(gw),
-        "EnrollmentApprove" => enrollment_approve(gw, who, input),
+        "EnrollmentApprove" => enrollment_approve(gw, conn, who, input),
         "EnrollmentDeny" => enrollment_deny(gw, who, input),
         "AdminKeyList" => admin_key_list(gw),
-        "AdminKeyRevoke" => admin_key_revoke(gw, input),
+        "AdminKeyAdd" => admin_key_add(gw, who, input),
+        "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
         _ => Ok(None),
     }
 }
@@ -278,46 +285,26 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
             ))
         }
     }
-    // Automatic enrollment, P0 behaviour: only over the Unix socket, from the server's own OS
-    // user, with `single_user`; never for an admin key, never over TLS (even on loopback). The
-    // client learns the approval from its first poll. Round 18 (access §6.3, AM-ADR-77) replaces
-    // this with the CLI approving its own request with the owner admin key (P1a A6).
-    let automatic = gw.info.single_user && conn.is_server_user_on_unix() && !spec.admin_key;
-    if let (true, Some(a)) = (automatic, &spec.agent_id) {
-        agent_exists(gw, a)?;
-    }
-    let started = gw.auth.start_enrollment(spec.clone()).map_err(|e| match e {
+    // Nothing is approved here: not by the peer uid, not by the listener, not by the address
+    // (round 18, access §6.3). An owner key approves its own request through `enrollment
+    // approve` on this same connection, which the audit records as `enroll_auto`.
+    let started = gw.auth.start_enrollment(spec.clone(), conn.conn_id).map_err(|e| match e {
         AuthError::Limit(why) => ApiError::new(ErrorCode::Busy, why),
+        AuthError::Store(_) => store_err(e),
         other => ApiError::new(ErrorCode::Unauthenticated, other.message()),
     })?;
-    let mut out = EnrollStartOutput {
+    let approve_hint = format!("ask the admin to run: agent-memory enrollment approve {}", started.user_code);
+    let out = EnrollStartOutput {
         enrollment_id: started.id.clone(),
         user_code: started.user_code.clone(),
         expires_in_s: (ENROLL_TTL_MS / 1000) as u32,
         interval_s: ENROLL_INTERVAL_S,
         nonce: started.nonce.clone(),
-        approve_hint: String::new(),
+        approve_hint: approve_hint.clone(),
     };
-    if automatic {
-        let (agent_id, display) = match (&spec.agent_id, &spec.create) {
-            (Some(a), _) => (a.clone(), String::new()),
-            (None, Some((handle, name))) => {
-                let info = create_agent(gw, handle, name)?;
-                (info.agent_id, name.clone())
-            }
-            _ => return Err(ApiError::internal("no target")),
-        };
-        let _ = display;
-        gw.auth
-            .approve_enrollment(&started.id, &agent_id, "auto", "auto")
-            .map_err(|e| ApiError::internal(e.message()))?;
-        out.user_code = String::new();
-        return done(&out, format!("ok enrollment {} approved\n", started.id));
-    }
-    out.approve_hint = format!("ask the admin to run: agent-memory enrollment approve {}", started.user_code);
     done(
         &out,
-        format!("enrollment {} code {}\n{}\n", started.id, started.user_code, out.approve_hint),
+        format!("enrollment {} code {}\n{}\n", started.id, started.user_code, approve_hint),
     )
 }
 
@@ -404,7 +391,7 @@ fn enrollment_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
     done(&EnrollmentListOutput { enrollments }, text)
 }
 
-fn enrollment_approve(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+fn enrollment_approve(gw: &Gateway, conn: &ConnInfo, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: EnrollmentApproveInput = decode(input)?;
     let e = gw
         .auth
@@ -424,10 +411,17 @@ fn enrollment_approve(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Do
         _ => return Err(ApiError::internal("no target")),
     };
     let by = who.caller.credential.clone();
-    let rec = gw
-        .auth
-        .approve_enrollment(&e.id, &agent_id, &by, "admin")
-        .map_err(|err| ApiError::new(ErrorCode::Conflict, err.message()))?;
+    // The owner key approving a request it started itself, on the same connection (`init` and
+    // `login` on the owner's machine, access §6.3): `enroll_auto`, with the key's id.
+    let method = if gw.auth.admin_kind_of(&by) == Some("owner") && gw.auth.started_on(&e.id, conn.conn_id) {
+        "auto"
+    } else {
+        "admin"
+    };
+    let rec = gw.auth.approve_enrollment(&e.id, &agent_id, &by, method).map_err(|err| match err {
+        AuthError::Store(_) => store_err(err),
+        other => ApiError::new(ErrorCode::Conflict, other.message()),
+    })?;
     let device = rec
         .device_id
         .as_deref()
@@ -448,9 +442,10 @@ fn enrollment_deny(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>
         .auth
         .enrollment_by_code(&inp.user_code)
         .ok_or_else(|| ApiError::not_found("no enrollment has this code").field("user_code"))?;
-    gw.auth
-        .deny_enrollment(&e.id, &who.caller.credential)
-        .map_err(|err| ApiError::new(ErrorCode::Conflict, err.message()))?;
+    gw.auth.deny_enrollment(&e.id, &who.caller.credential).map_err(|err| match err {
+        AuthError::Store(_) => store_err(err),
+        other => ApiError::new(ErrorCode::Conflict, other.message()),
+    })?;
     done(
         &EnrollmentDenyOutput {
             enrollment_id: e.id.clone(),
@@ -513,6 +508,7 @@ fn logout(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, A
         let (device, n) = gw
             .auth
             .revoke_device(&p.credential_id, &p.credential_id)
+            .map_err(store_err)?
             .ok_or_else(|| ApiError::not_found("no such device"))?;
         return done(
             &LogoutOutput {
@@ -523,7 +519,7 @@ fn logout(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, A
         );
     }
     // A host-issued token: revoke just that token.
-    gw.auth.revoke_token(&p.token_id);
+    gw.auth.revoke_token(&p.token_id, &p.credential_id).map_err(store_err)?;
     done(
         &LogoutOutput {
             device: None,
@@ -548,6 +544,7 @@ fn device_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, 
     let (device, n) = gw
         .auth
         .revoke_device(&inp.device_id, &who.caller.credential)
+        .map_err(store_err)?
         .ok_or_else(|| ApiError::not_found("no such device").field("device_id"))?;
     done(
         &DeviceRevokeOutput {
@@ -583,7 +580,10 @@ fn token_issue(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, Ap
         return Err(ApiError::invalid("label", "label is at most 64 bytes"));
     }
     agent_exists(gw, &inp.agent_id).map_err(|e| if e.code == ErrorCode::NotFound { e.field("agent_id") } else { e })?;
-    let issued = gw.auth.issue_to_agent(&inp.agent_id, inp.ttl_s, &inp.label, &who.caller.credential);
+    let issued = gw
+        .auth
+        .issue_to_agent(&inp.agent_id, inp.ttl_s, &inp.label, &who.caller.credential)
+        .map_err(store_err)?;
     done(
         &TokenIssueOutput {
             token_id: issued.token_id.clone(),
@@ -604,11 +604,12 @@ fn token_list(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
     done(&TokenListOutput { tokens }, text)
 }
 
-fn token_revoke(gw: &Gateway, _who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+fn token_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: TokenRevokeInput = decode(input)?;
     let rec = gw
         .auth
-        .revoke_token(&inp.token_id)
+        .revoke_token(&inp.token_id, &who.caller.credential)
+        .map_err(store_err)?
         .ok_or_else(|| ApiError::not_found("no such token").field("token_id"))?;
     done(
         &TokenRevokeOutput {
@@ -632,18 +633,55 @@ fn admin_key_info(k: &crate::auth::AdminKey) -> AdminKeyInfo {
 
 fn admin_key_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
     let keys: Vec<AdminKeyInfo> = gw.auth.admin_keys().iter().map(admin_key_info).collect();
-    let text: String = keys
+    let text: String = gw
+        .auth
+        .admin_keys()
         .iter()
-        .map(|k| format!("{} {} {}\n", k.credential_id, k.name, k.state))
+        .map(|k| {
+            format!(
+                "{} {} {} {}\n",
+                k.id,
+                k.kind_word(),
+                k.name,
+                if k.revoked { "revoked" } else { "active" }
+            )
+        })
         .collect();
     done(&AdminKeyListOutput { keys }, text)
 }
 
-fn admin_key_revoke(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
+/// `admin key add`: an owner or service key from the public key the caller made (access §6.5).
+fn admin_key_add(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: AdminKeyAddInput = decode(input)?;
+    let kind = match AdminKeyKind::try_from(inp.kind) {
+        Ok(k @ (AdminKeyKind::Owner | AdminKeyKind::Service)) => k,
+        Ok(AdminKeyKind::Fido2) => return Err(ApiError::unsupported("FIDO2 admin keys are a later option").field("kind")),
+        _ => return Err(ApiError::invalid("kind", "kind is owner or service")),
+    };
+    if inp.name.is_empty() || inp.name.len() > 64 {
+        return Err(ApiError::invalid("name", "name is 1 to 64 bytes"));
+    }
+    let point = proof::point_from_spki(&inp.public_key)
+        .ok_or_else(|| ApiError::invalid("public_key", "public_key must be a P-256 SubjectPublicKeyInfo"))?
+        .to_vec();
+    let key = gw
+        .auth
+        .add_admin_key(kind as i32, &inp.name, point, &who.caller.credential)
+        .map_err(store_err)?;
+    done(
+        &AdminKeyAddOutput {
+            key: Some(admin_key_info(&key)),
+        },
+        format!("ok {} {}\n", key.id, key.kind_word()),
+    )
+}
+
+fn admin_key_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: AdminKeyRevokeInput = decode(input)?;
     let key = gw
         .auth
-        .revoke_admin_key(&inp.credential_id)
+        .revoke_admin_key(&inp.credential_id, &who.caller.credential)
+        .map_err(store_err)?
         .ok_or_else(|| ApiError::not_found("no such admin key").field("credential_id"))?;
     done(
         &AdminKeyRevokeOutput {

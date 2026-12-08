@@ -51,7 +51,7 @@ fn a_cached_token_renews_once_after_expiry_and_a_retry_repeats_the_idempotency_k
     // Revocation is checked on the next use: the CLI renews once with the device key and retries
     // with the same idempotency key, so the write is not duplicated.
     for t in auth.tokens(None) {
-        auth.revoke_token(&t.token_id).unwrap();
+        auth.revoke_token(&t.token_id, "adm_test").unwrap();
     }
     let again = w.cli(&["remember", "Renewal test: the first write", "--idempotency-key", "key-1"]);
     assert_eq!(again.code, 0, "{}", again.all());
@@ -68,19 +68,13 @@ fn a_cached_token_renews_once_after_expiry_and_a_retry_repeats_the_idempotency_k
     let dev = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
         .unwrap()
         .unwrap();
-    auth.revoke_device(&dev.device_id, "adm_test").unwrap();
+    auth.revoke_device(&dev.device_id, "adm_test").unwrap().unwrap();
     let denied = w.cli(&["remember", "after the device was revoked"]);
     assert_eq!(denied.code, 1, "{}", denied.all());
     assert!(denied.err.contains("unauthenticated"), "{}", denied.err);
     // Tokens never appear in the audit log (AC-8, AC-13).
-    let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
-    for event in [
-        "enrollment_requested",
-        "enrollment_approved_auto",
-        "token_issued",
-        "token_revoked",
-        "device_revoked",
-    ] {
+    let log = w.audit();
+    for event in ["enroll_requested", "enroll_auto", "token_renewed", "device_revoked"] {
         assert!(log.contains(event), "{event} in {log}");
     }
     assert!(!log.contains("amt_"));
@@ -243,9 +237,9 @@ fn the_owner_admin_manages_agents_and_issues_host_tokens() {
         .unwrap_or(0);
     assert_eq!(leftover, 0, "an admin token is held in memory only");
     // The audit records the admin operations by credential.
-    let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
+    let log = w.audit();
     assert!(
-        log.contains("admin_key_created") && log.contains("token_issued") && log.contains("token_revoked"),
+        log.contains("token_issued") && log.contains("token_revoked") && !log.contains("admin_op owner") && log.contains("admin_op adm_"),
         "{log}"
     );
     let _ = std::fs::remove_dir_all(&sandbox_root);

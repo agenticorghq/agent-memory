@@ -4,6 +4,7 @@
 //! transaction rolls back exactly. Not durable. Intended for tests, the bench and small stores.
 #![forbid(unsafe_code)]
 
+mod credentials;
 mod lexical;
 mod query;
 mod read;
@@ -13,6 +14,7 @@ mod txn;
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
+use agent_memory_core::credentials::*;
 use agent_memory_core::storage::*;
 
 pub use state::State;
@@ -21,6 +23,7 @@ pub use state::State;
 #[derive(Debug, Default)]
 pub struct MemoryRegistry {
     stores: RwLock<BTreeMap<AgentId, StoreRecord>>,
+    creds: RwLock<credentials::Creds>,
 }
 
 impl Registry for MemoryRegistry {
@@ -29,6 +32,9 @@ impl Registry for MemoryRegistry {
     }
 
     fn apply(&self, change: RegistryChange) -> Result<(), StoreError> {
+        if let RegistryChange::Credentials(changes) = change {
+            return self.creds.write().map_err(poisoned)?.apply(changes);
+        }
         let mut stores = self.stores.write().map_err(poisoned)?;
         match change {
             RegistryChange::SetState { agent, state } => {
@@ -42,8 +48,29 @@ impl Registry for MemoryRegistry {
                     rec.last_used_at = Some(rec.last_used_at.map_or(at, |l| l.max(at)));
                 }
             }
+            RegistryChange::Credentials(_) => {}
         }
         Ok(())
+    }
+
+    fn token(&self, hash: &TokenHash) -> Result<Option<AccessToken>, StoreError> {
+        Ok(self.creds.read().map_err(poisoned)?.token(hash))
+    }
+
+    fn credential(&self, id: &CredentialId) -> Result<Option<Credential>, StoreError> {
+        Ok(self.creds.read().map_err(poisoned)?.credential(id))
+    }
+
+    fn enrollment(&self, code_hash: &CodeHash) -> Result<Option<EnrollmentRec>, StoreError> {
+        Ok(self.creds.read().map_err(poisoned)?.enrollment(code_hash))
+    }
+
+    fn credential_snapshot(&self) -> Result<CredentialSnapshot, StoreError> {
+        Ok(self.creds.read().map_err(poisoned)?.snapshot())
+    }
+
+    fn auth_log(&self, after: i64, limit: u32) -> Result<Vec<AuthLogRow>, StoreError> {
+        Ok(self.creds.read().map_err(poisoned)?.auth_log(after, limit))
     }
 
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError> {

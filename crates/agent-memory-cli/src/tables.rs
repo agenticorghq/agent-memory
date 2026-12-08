@@ -74,6 +74,11 @@ pub fn by_method(method: &str) -> Option<&'static Op> {
 }
 
 /// Whether some operation's CLI words start with this word followed by a space (`rule`, `note`).
+/// Whether some operation's name starts with `prefix` (which ends in a space).
+pub fn cli_prefix_exists(prefix: &str) -> bool {
+    OPS.iter().any(|o| o.cli.starts_with(prefix))
+}
+
 pub fn is_group(word: &str) -> bool {
     OPS.iter().any(|o| o.cli.split_once(' ').is_some_and(|(first, _)| first == word))
 }

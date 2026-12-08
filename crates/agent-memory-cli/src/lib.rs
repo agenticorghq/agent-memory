@@ -11,6 +11,7 @@
 pub mod account;
 pub mod client;
 pub mod commands;
+mod enroll;
 pub mod env;
 pub mod help;
 pub mod identity;

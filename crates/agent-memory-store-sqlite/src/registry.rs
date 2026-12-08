@@ -132,6 +132,10 @@ impl Registry for SqliteRegistry {
                     return Err(StoreError::new(StoreErrorKind::NotFound, "unknown agent"));
                 }
             }
+            RegistryChange::Credentials(changes) => {
+                drop(c);
+                return crate::credentials::apply(&self.c(), &changes);
+            }
             RegistryChange::Touch { agent, at } => {
                 // `stores.last_used_at` (round 14); the core throttles touches to one per store every
                 // 10 minutes and one on close, so this is a rare one-row update.
@@ -143,6 +147,32 @@ impl Registry for SqliteRegistry {
             }
         }
         Ok(())
+    }
+
+    fn token(
+        &self,
+        hash: &agent_memory_core::credentials::TokenHash,
+    ) -> Result<Option<agent_memory_core::credentials::AccessToken>, StoreError> {
+        crate::credentials::token_by_hash(&self.c(), hash)
+    }
+
+    fn credential(&self, id: &CredentialId) -> Result<Option<agent_memory_core::credentials::Credential>, StoreError> {
+        crate::credentials::credential_by_id(&self.c(), id)
+    }
+
+    fn enrollment(
+        &self,
+        code_hash: &agent_memory_core::credentials::CodeHash,
+    ) -> Result<Option<agent_memory_core::credentials::EnrollmentRec>, StoreError> {
+        crate::credentials::enrollment_by_code(&self.c(), code_hash)
+    }
+
+    fn credential_snapshot(&self) -> Result<agent_memory_core::credentials::CredentialSnapshot, StoreError> {
+        crate::credentials::snapshot(&self.c())
+    }
+
+    fn auth_log(&self, after: i64, limit: u32) -> Result<Vec<agent_memory_core::credentials::AuthLogRow>, StoreError> {
+        crate::credentials::auth_log(&self.c(), after, limit)
     }
 
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError> {

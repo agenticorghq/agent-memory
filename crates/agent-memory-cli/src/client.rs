@@ -172,7 +172,12 @@ fn connect_error(e: ConnectError) -> CallError {
     }
 }
 
+/// The next call of a chain on one connection, given the result of the call that just finished
+/// (`None`: the chain is over).
+pub type Next<'a> = &'a mut dyn FnMut(&v1::Result) -> Option<(String, Vec<u8>)>;
+
 /// One attempt on one target.
+#[allow(clippy::too_many_arguments)]
 fn attempt(
     route: &Route,
     target: &Target,
@@ -181,6 +186,7 @@ fn attempt(
     method: &str,
     request: &[u8],
     json: Option<&str>,
+    mut more: Option<Next<'_>>,
 ) -> Result<Reply, CallError> {
     let mut first = PREFACE.to_vec();
     let keyed = matches!(who, Who::Device { .. } | Who::Admin { .. }) && token.is_none();
@@ -228,6 +234,7 @@ fn attempt(
     let mut hello_ok: Option<v1::HelloOk> = None;
     let started = Instant::now();
     let mut answered_challenge = false;
+    let mut call_id = 1u64;
     loop {
         let Some(f) = rd.next()? else {
             return Err(CallError::Offline("the connection closed before the result".into()));
@@ -257,7 +264,15 @@ fn attempt(
                     route.timeout.saturating_sub(started.elapsed()).max(Duration::from_millis(100)),
                 ));
             }
-            Some(Body::Result(r)) if f.id == 1 => {
+            Some(Body::Result(r)) if f.id == call_id => {
+                if let Some(next) = more.as_mut() {
+                    if let Some((m, req)) = next(&r) {
+                        call_id += 1;
+                        let bytes = frame::encode(call_id, call_frame(&m, &req, None));
+                        rd.wire.write_all(&bytes).map_err(|e| CallError::Offline(e.to_string()))?;
+                        continue;
+                    }
+                }
                 let hello_ok = hello_ok.unwrap_or_default();
                 return Ok(Reply {
                     hello_ok,
@@ -292,14 +307,14 @@ fn call_on(route: &Route, target: &Target, who: &Who, method: &str, request: &[u
     };
     if let Some(who_id) = cache_key {
         if let Some(cached) = keys::cache_get(route.env, route.server_id, who_id) {
-            let reply = attempt(route, target, who, Some(&cached.token), method, request, json)?;
+            let reply = attempt(route, target, who, Some(&cached.token), method, request, json, None)?;
             if !reply.unauthenticated() {
                 return Ok(reply);
             }
             keys::cache_remove(route.env, route.server_id, who_id);
         }
     }
-    let reply = attempt(route, target, who, None, method, request, json)?;
+    let reply = attempt(route, target, who, None, method, request, json, None)?;
     if let (Some(who_id), Some(grant)) = (cache_key, reply.hello_ok.grant.as_ref()) {
         if let Some(exp) = &grant.expires_at {
             keys::cache_put(
@@ -312,4 +327,19 @@ fn call_on(route: &Route, target: &Target, who: &Who, method: &str, request: &[u
         }
     }
     Ok(reply)
+}
+
+/// Several calls on one connection (the owner's self-approval, access §6.3: `enroll start`, then
+/// `enrollment approve` with an admin token, then `enroll poll`): `first` goes with `Hello`, and
+/// `next` is asked for the following call after each result. The reply is the last call's.
+pub fn call_chain(route: &Route, who: &Who, first: (&str, &[u8]), next: Next<'_>) -> Result<Reply, CallError> {
+    let mut last: Option<CallError> = None;
+    for target in route.targets {
+        // Each target restarts the chain, so the callback sees every chain from its first result.
+        match attempt(route, target, who, None, first.0, first.1, None, Some(&mut *next)) {
+            Err(CallError::Offline(m)) => last = Some(CallError::Offline(m)),
+            other => return other,
+        }
+    }
+    Err(last.unwrap_or_else(|| CallError::Offline("no server address is known".into())))
 }

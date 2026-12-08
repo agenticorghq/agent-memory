@@ -38,6 +38,10 @@ pub const CASES: &[(&str, Case)] = &[
     ("lexical_oversampling_retries", lexical_oversampling_retries),
     ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
     ("recent_and_salient", recent_and_salient),
+    // P1a-A1
+    ("credential_records", credential_records),
+    ("credential_import_is_idempotent", credential_import_is_idempotent),
+    ("credentials_survive_reopen", credentials_survive_reopen),
 ];
 
 /// Runs every case on `kind`; returns the failures.
@@ -56,10 +60,12 @@ macro_rules! ensure {
     };
 }
 
+mod credential_cases;
 mod graph_cases;
 mod lexical_cases;
 mod store_cases;
 
+use credential_cases::*;
 use graph_cases::*;
 use lexical_cases::*;
 use store_cases::*;
