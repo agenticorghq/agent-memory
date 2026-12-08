@@ -2,6 +2,7 @@
 //! shared machinery of the read paths (recall §2, §3.1, §7, §8).
 
 pub mod about;
+pub mod about_sections;
 pub mod check;
 pub mod context;
 pub mod entities;
