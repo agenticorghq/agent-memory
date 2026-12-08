@@ -102,6 +102,7 @@ pub struct Gateway {
     pub info: ServerInfo,
     seq: AtomicU64,
     background: Option<Arc<crate::pipeline::Background>>,
+    tls: Option<Arc<crate::identity::TlsRotation>>,
     /// Test support: every call except `hello` waits this long first, so a test can hold calls in
     /// flight to exercise cancel, deadlines, back-pressure and shutdown.
     delay: std::time::Duration,
@@ -115,6 +116,7 @@ impl Gateway {
             info,
             seq: AtomicU64::new(1_000_000_000),
             background: None,
+            tls: None,
             delay: std::time::Duration::ZERO,
         }
     }
@@ -130,6 +132,22 @@ impl Gateway {
     pub fn with_background(mut self, background: Arc<crate::pipeline::Background>) -> Gateway {
         self.background = Some(background);
         self
+    }
+
+    /// The TLS rotation handle (`tls rotate`); without one the pins are the start-up ones.
+    pub fn with_tls(mut self, tls: Arc<crate::identity::TlsRotation>) -> Gateway {
+        self.tls = Some(tls);
+        self
+    }
+
+    /// The pins identity files carry now: the current key's and the next key's.
+    pub fn pins(&self) -> Vec<String> {
+        self.tls.as_ref().map_or_else(|| self.info.pins.clone(), |t| t.pins())
+    }
+
+    /// The TLS rotation handle, when the server has a TLS identity.
+    pub fn tls(&self) -> Option<&Arc<crate::identity::TlsRotation>> {
+        self.tls.as_ref()
     }
 
     /// Hands a call to the engine, then queues the agent's pipeline after a write.

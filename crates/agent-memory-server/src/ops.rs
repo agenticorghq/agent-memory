@@ -49,6 +49,7 @@ pub fn handled(spec: &MethodSpec) -> bool {
             | "AdminKeyList"
             | "AdminKeyAdd"
             | "AdminKeyRevoke"
+            | "TlsRotate"
     )
 }
 
@@ -88,6 +89,7 @@ pub fn run(
         "AdminKeyList" => admin_key_list(gw),
         "AdminKeyAdd" => admin_key_add(gw, who, input),
         "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
+        "TlsRotate" => tls_rotate(gw, who),
         _ => Ok(None),
     }
 }
@@ -223,7 +225,7 @@ fn identity(gw: &Gateway, handle: &str, agent_id: &str, display_name: &str) -> A
         server: Some(ServerRef {
             id: gw.info.server_id.clone(),
             urls: gw.info.urls.clone(),
-            tls_pins: gw.info.pins.clone(),
+            tls_pins: gw.pins(),
         }),
         created_at: Some(ms_timestamp(gw.auth.now())),
     }
@@ -697,4 +699,17 @@ fn admin_key_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done
         },
         format!("ok revoked {}\n", key.id),
     )
+}
+
+/// `tls rotate` (server and CLI §4.3): the next key becomes current, a new next key is made, the
+/// listener presents the new current key to new connections, and the pins come back for identity
+/// files (which already carry the old next key's pin as their second one, so they keep working).
+fn tls_rotate(gw: &Gateway, who: &Who) -> Result<Option<Done>, ApiError> {
+    let tls = gw
+        .tls()
+        .ok_or_else(|| ApiError::unsupported("this server has no TLS identity to rotate"))?;
+    let pins = tls.rotate().map_err(ApiError::internal)?;
+    gw.auth.audit("tls_rotated", &who.caller.credential, &pins.join(" "));
+    let text: String = pins.iter().map(|p| format!("{p}\n")).collect();
+    done(&TlsRotateOutput { tls_pins: pins }, text)
 }

@@ -231,7 +231,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
     };
     let background = Background::start(engine.clone());
-    let mut gateway = Gateway::new(engine, auth, info).with_background(background.clone());
+    let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
+    let mut gateway = Gateway::new(engine, auth, info)
+        .with_background(background.clone())
+        .with_tls(rotation);
     if let Some(d) = cfg.test_delay {
         gateway = gateway.with_test_delay(d);
     }
@@ -243,7 +246,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         listeners.push(listener::unix(shared.clone(), p).map_err(|e| format!("cannot listen on {}: {e}", p.display()))?);
     }
     if let Some((bound, _)) = tls_bound {
-        listeners.push(listener::tls(shared.clone(), bound, identity.tls_config()?).map_err(|e| format!("tls listener: {e}"))?);
+        listeners.push(listener::tls(shared.clone(), bound, tls_config).map_err(|e| format!("tls listener: {e}"))?);
     }
     let listening: Vec<String> = unix_path
         .iter()
