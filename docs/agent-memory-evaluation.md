@@ -155,8 +155,13 @@ in `ranking_traces.rs`, on both backends) while the P1a harness skips them. The 
 `expect_appraisal` and the `etag_same_as` / `etag_differs_from` matchers only: identity is checked
 with `op` steps on `identity show`, `explain` and `changes` (the etag, lineage roles, change-feed
 rows), and FP-1's residue scan is a test of its own (`b7.rs`), so the plan's `expect_identity` and
-`expect_residue` were never schema keys (round 22). S3's "with `R` and `I` ≥ without − 1 point" on graded relevance is measured on
-LongMemEval only so far (§6.2); the same comparison on the S3 corpus is a follow-up of round 21.
+`expect_residue` were never schema keys (round 22). S3's "with `R` and `I` ≥ without − 1 point" on graded relevance was measured on
+LongMemEval (§6.2) and, in round 23, on the S3 corpus ([results](../crates/agent-memory-testkit/external-results/p1b-f17/README.md);
+the bench's `--tune ni=1,nr=1`, real embedder, both backends alike): on `s03_retrieval_p1a` recall@k is
+0.861 with and 0.866 without, NDCG@k 0.733 with and 0.750 without, **1.7 points below, so the gate
+fails on NDCG@k** (recall's 0.5 holds); `s03_retrieval_p1b` is 1.000 / 1.000 either way. The loss is
+`I` (without it alone 0.750; without `R` alone 0.739), on a corpus with no outcomes or feedback where
+`I` reads novelty-only salience. The defaults are unchanged pending the architect's decision.
 
 ### 4.2 Calibrating fusion weights
 
