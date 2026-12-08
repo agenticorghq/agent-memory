@@ -21,14 +21,14 @@ use crate::session::{self, Cred, Failure, Session};
 use crate::spool::Spool;
 use crate::tables::by_cli;
 
-/// An operation call with typed input and output (`render: none`).
-pub(crate) fn typed_call<I: Message, O: Message + Default>(
+/// One call with typed input, the reply as the server sent it (`render: none`).
+pub(crate) fn call_reply<I: Message>(
     env: &Env,
     s: &Session,
     g: &request::Globals,
     method: &str,
     input: &I,
-) -> Result<Result<O, v1::Error>, CallError> {
+) -> Result<client::Reply, CallError> {
     let meta = MetaParts {
         agent: &s.agent_id,
         render: Render::None,
@@ -45,7 +45,18 @@ pub(crate) fn typed_call<I: Message, O: Message + Default>(
         content_trust: None,
     };
     let req = request::encode_request(&meta, &input.encode_to_vec());
-    let reply = client::call(&route(env, s, g), &s.cred.as_who(), method, &req, None)?;
+    client::call(&route(env, s, g), &s.cred.as_who(), method, &req, None)
+}
+
+/// An operation call with typed input and output (`render: none`).
+pub(crate) fn typed_call<I: Message, O: Message + Default>(
+    env: &Env,
+    s: &Session,
+    g: &request::Globals,
+    method: &str,
+    input: &I,
+) -> Result<Result<O, v1::Error>, CallError> {
+    let reply = call_reply(env, s, g, method, input)?;
     let raw =
         RawResp::decode(reply.result.response.as_slice()).map_err(|e| CallError::Protocol(format!("the response does not decode: {e}")))?;
     if let Some(e) = raw.error {
@@ -235,6 +246,33 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     0
 }
 
+/// Whether the server refuses the enrolled device: it answers `unauthenticated` to the device's
+/// key proof because the device was revoked (or is unknown to it). An unreachable server, or any
+/// other answer, is not a refusal.
+fn device_refused(env: &Env, base: &Session, g: &request::Globals, agent_id: &str, d: keys::DeviceKey) -> bool {
+    let s = Session {
+        agent_id: agent_id.to_string(),
+        resolved: None,
+        server_id: base.server_id.clone(),
+        targets: base.targets.clone(),
+        cred: Cred::Device {
+            agent_id: agent_id.to_string(),
+            device_id: d.device_id,
+            key: d.key,
+        },
+    };
+    let method = by_cli("whoami").map(|o| o.path()).unwrap_or_default();
+    match call_reply(env, &s, g, &method, &v1::WhoamiInput {}) {
+        // The server's refusal of the key proof is on the connection's `HelloOk`: "the credential
+        // has been revoked", or "no such credential" for a device it does not know. A proof
+        // refused for another reason (a clock outside the window, a bad signature) is not this.
+        Ok(reply) => reply.hello_ok.error.as_ref().is_some_and(|e| {
+            e.code == ErrorCode::Unauthenticated as i32 && (e.message.contains("revoked") || e.message.contains("no such credential"))
+        }),
+        Err(_) => false,
+    }
+}
+
 /// `agent-memory login [--agent <handle>] [--no-wait]`.
 pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     let mut parsed = match request::parse(None, 1, args) {
@@ -258,10 +296,7 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
             ),
         );
     };
-    if let Ok(Some(d)) = keys::load_device(env, &identity.server_id, &identity.agent_id) {
-        io.say(&format!("ok already logged in as {} (device {})\n", identity.handle, d.device_id));
-        return 0;
-    }
+    let device = keys::load_device(env, &identity.server_id, &identity.agent_id);
     let mut anonymous = match session::anonymous_session(env, &g) {
         Ok(s) => s,
         Err(f) => return print_failure(io, g.json, &f),
@@ -286,6 +321,22 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
                     &Failure::new("invalid_input", e, "fix server.urls in the identity file"),
                 )
             }
+        }
+    }
+    if let Ok(Some(d)) = device {
+        // The device may have been revoked since: ask the server with the device's own key.
+        // Only its refusal clears the local files; an unreachable server leaves them alone.
+        let device_id = d.device_id.clone();
+        if !device_refused(env, &anonymous, &g, &identity.agent_id, d) {
+            io.say(&format!("ok already logged in as {} (device {device_id})\n", identity.handle));
+            return 0;
+        }
+        if let Err(e) = keys::delete_device(env, &identity.server_id, &identity.agent_id) {
+            return print_failure(io, g.json, &Failure::new("internal", e, ""));
+        }
+        keys::cache_remove(env, &identity.server_id, &identity.agent_id);
+        if !g.json {
+            io.warn("note: the server no longer accepts this device (revoked); its local key was removed and this machine enrolls again\n");
         }
     }
     let key_path = keys::key_path(env, &identity.server_id, &identity.agent_id);

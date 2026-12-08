@@ -68,7 +68,7 @@ pub struct SqliteConfig {
     /// The data root (§2.2).
     pub root: PathBuf,
     pub durability: Durability,
-    /// Reader connections per open store (§7.2: up to 2).
+    /// Reader connections per open store (§7.2: up to 4).
     pub readers_per_store: usize,
     /// Page cache per connection (§7.2: writers 256 KiB, readers 1.5 MiB).
     pub writer_cache_kib: i64,
@@ -96,7 +96,7 @@ impl SqliteConfig {
         Self {
             root: root.into(),
             durability: Durability::Full,
-            readers_per_store: 2,
+            readers_per_store: 4,
             writer_cache_kib: 256,
             reader_cache_kib: 1536,
             reader_pool: 128,
@@ -307,10 +307,18 @@ impl Backend for SqliteBackend {
                         dest = trash.join(format!("{location}.{}", rec.created_at.max(0)));
                     }
                     std::fs::rename(&dir, &dest).map_err(|e| io("archive", e))?;
+                    // The archive's age is the directory's modification time: now (the rename
+                    // keeps the store's older one), so the 30 days run from the deletion.
+                    if let Ok(f) = std::fs::File::open(&dest) {
+                        let _ = f.set_modified(std::time::SystemTime::now());
+                    }
                 }
             }
             ArchiveMode::Purge => {
-                for d in [dir.clone(), self.cfg.root.join("trash").join(&location)] {
+                // An archive that found its name taken is `<location>.<created_at>` (storage §12).
+                let trash = self.cfg.root.join("trash");
+                let suffixed = trash.join(format!("{location}.{}", rec.created_at.max(0)));
+                for d in [dir.clone(), trash.join(&location), suffixed] {
                     if d.exists() {
                         std::fs::remove_dir_all(&d).map_err(|e| io("purge", e))?;
                     }

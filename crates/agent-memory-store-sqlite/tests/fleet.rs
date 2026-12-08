@@ -265,16 +265,19 @@ fn readers_are_pooled_globally_with_the_most_recently_used_stores() {
 }
 
 #[test]
-fn a_store_has_at_most_two_readers() {
+fn a_store_has_at_most_four_readers() {
     let r = root("two");
     let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
     let id = new_store(b.as_ref(), 0);
     let s = b.open(&id).unwrap();
-    let (a, c) = (s.read().unwrap(), s.read().unwrap());
-    assert_eq!(s.read().err().unwrap().kind, StoreErrorKind::Busy);
-    drop(a);
+    let held: Vec<_> = (0..4).map(|_| s.read().unwrap()).collect();
+    let busy = s.read().err().unwrap();
+    assert_eq!(busy.kind, StoreErrorKind::Busy);
+    assert_eq!(busy.message, "no read connection free within 100 ms; retry");
+    let mut held = held;
+    drop(held.pop());
     drop(s.read().unwrap());
-    drop(c);
+    drop(held);
     let _ = std::fs::remove_dir_all(r);
 }
 
@@ -313,5 +316,108 @@ fn tune_sets_mmap_on_the_stores_connections() {
     s.write(WriteOpts::default()).unwrap().commit().unwrap();
     s.tune(&StoreTuning { mmap_bytes: 0 }).unwrap();
     assert_eq!(s.reader_mmap_size().unwrap(), 0);
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn four_readers_per_store_stay_inside_the_global_pool() {
+    // The descriptor formula (storage §7.2) counts `max_open / 2` readers in the whole process,
+    // whatever the per-store cap: 4 per store must never raise the live total above the pool.
+    let r = root("four_global");
+    let mut cfg = SqliteConfig::new(&r);
+    assert_eq!(cfg.readers_per_store, 4);
+    cfg.reader_pool = 6;
+    let b = Arc::new(SqliteBackend::open(cfg).unwrap());
+    let stores: Vec<Arc<dyn Store>> = (0..4)
+        .map(|n| {
+            let id = new_store(b.as_ref(), n);
+            b.open(&id).unwrap()
+        })
+        .collect();
+    let budget = b.reader_budget().clone();
+    for s in &stores {
+        let held: Vec<_> = (0..4).map(|_| s.read().unwrap()).collect();
+        assert!(budget.live() <= 6, "{}", budget.live());
+        drop(held);
+    }
+    assert!(budget.live() <= 6);
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn attach_refuses_a_store_whose_agent_id_breaks_the_grammar() {
+    // AM-ADR-79: a store copied from another root may carry any id; it is refused before it moves.
+    let r = root("attach_id");
+    let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
+    let id = new_store(b.as_ref(), 0);
+    let dir = b.detach(&id).unwrap();
+    {
+        let c = rusqlite::Connection::open(dir.join("memory.db")).unwrap();
+        c.execute("UPDATE store_meta SET value = 'an agent' WHERE key = 'agent_id'", [])
+            .unwrap();
+    }
+    let err = b.attach(&dir, None).unwrap_err();
+    assert_eq!(err.kind, StoreErrorKind::Invalid, "{err:?}");
+    assert!(err.message.contains("agent_id"), "{}", err.message);
+    assert!(dir.join("memory.db").is_file(), "nothing moved");
+    // The same store with a good id attaches.
+    {
+        let c = rusqlite::Connection::open(dir.join("memory.db")).unwrap();
+        c.execute("UPDATE store_meta SET value = 'agt0' WHERE key = 'agent_id'", [])
+            .unwrap();
+    }
+    assert_eq!(b.attach(&dir, None).unwrap().agent, "agt0");
+    let _ = std::fs::remove_dir_all(r);
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let dest = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            std::fs::copy(e.path(), dest).unwrap();
+        }
+    }
+}
+
+#[test]
+fn archiving_dates_the_trash_entry_and_purge_removes_the_suffixed_archive_too() {
+    let r = root("purge_suffixed");
+    let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
+    let id = new_store(b.as_ref(), 0);
+    let location = std::fs::read_dir(r.join("agents"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .into_owned();
+    // The store directory is old; the archive's age runs from the archiving, not from the files.
+    let old = std::time::SystemTime::now() - Duration::from_secs(90 * 24 * 3600);
+    std::fs::File::open(r.join("agents").join(&location))
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    b.archive(&id, ArchiveMode::Archive).unwrap();
+    let first = r.join("trash").join(&location);
+    assert!(first.join("memory.db").is_file());
+    let age = first.metadata().unwrap().modified().unwrap().elapsed().unwrap();
+    assert!(age < Duration::from_secs(60), "dated by the archive: {age:?}");
+    // The same agent comes back from a copy and is archived again: the name is taken, so the
+    // second archive is `<location>.<created_at>`.
+    let copy = r.join("copy");
+    copy_dir(&first, &copy);
+    assert_eq!(b.attach(&copy, None).unwrap().state, AgentState::Active);
+    b.archive(&id, ArchiveMode::Archive).unwrap();
+    let suffixed = r.join("trash").join(format!("{location}.0"));
+    assert!(first.is_dir() && suffixed.is_dir(), "two archives in trash/");
+    // Purge takes both, and the registry row.
+    b.archive(&id, ArchiveMode::Purge).unwrap();
+    assert!(!first.exists() && !suffixed.exists(), "both archives are gone");
+    assert_eq!(std::fs::read_dir(r.join("trash")).unwrap().count(), 0);
+    assert!(b.registry().store_by_agent(&"agt0".to_string()).unwrap().is_none());
     let _ = std::fs::remove_dir_all(r);
 }

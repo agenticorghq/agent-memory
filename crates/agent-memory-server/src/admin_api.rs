@@ -136,9 +136,14 @@ pub fn agent_attach(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Re
         return Err(ApiError::invalid("path", "the directory is an absolute path"));
     }
     let backend = gw.engine.store_manager().backend().clone();
-    let rec = backend
-        .attach(path, inp.agent_id.as_ref())
-        .map_err(|e| ApiError::from(e).field("path"))?;
+    let rec = backend.attach(path, inp.agent_id.as_ref()).map_err(|e| {
+        let e = ApiError::from(e);
+        if e.field.is_some() {
+            e
+        } else {
+            e.field("path")
+        }
+    })?;
     gw.engine.store_manager().forget(&rec.agent);
     gw.auth.audit("agent_attached", &who.caller.credential, &rec.agent);
     let agent = shown(gw, &rec.agent).or(Some(AgentInfo {

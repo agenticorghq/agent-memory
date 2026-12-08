@@ -21,16 +21,9 @@ const CHUNK: usize = 256 * 1024;
 /// Records per read page.
 const PAGE: u32 = 2_000;
 
-/// The agent ids the CLI takes: `[A-Za-z0-9_-]`, 1 to 128 bytes (the server also takes any other
-/// id `agent create` accepted, so this only refuses the empty and the oversized).
+/// The agent ids the server takes, everywhere (AM-ADR-79): `[A-Za-z0-9_-]`, 1 to 128 bytes.
 pub(crate) fn check_agent(id: &str) -> Result<(), ApiError> {
-    if id.is_empty() || id.len() > 128 {
-        return Err(ApiError::invalid("agent_id", "an agent id is 1 to 128 bytes"));
-    }
-    if id.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err(ApiError::invalid("agent_id", "an agent id has no whitespace or control characters"));
-    }
-    Ok(())
+    agent_memory_core::dispatch::check_id_grammar("agent_id", id)
 }
 
 /// Lines out: hashed, counted and cut into chunks.

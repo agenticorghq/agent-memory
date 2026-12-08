@@ -80,3 +80,71 @@ fn an_agent_cannot_delete_itself_and_an_unknown_agent_is_not_found() {
     assert_eq!(missing.code, 1, "{}", missing.all());
     assert!(missing.err.contains("not_found"), "{}", missing.err);
 }
+
+#[test]
+fn the_housekeeping_thread_sweeps_stale_uploads_checkpoints_and_old_archives() {
+    let mut w = world();
+    w.init_agent("backend");
+    w.stop();
+    let root = w.layout.root.clone();
+    let age = |p: &std::path::Path, days: u64| {
+        std::fs::File::open(p)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(days * 24 * 3600))
+            .unwrap();
+    };
+    let put = |rel: &str, days: u64| {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, b"x").unwrap();
+        age(&p, days);
+    };
+    put("uploads/up_stale.part", 2);
+    put("uploads/up_stale.export", 2);
+    put("uploads/up_fresh.part", 0);
+    put("imports/stale.json", 2);
+    put("imports/fresh.json", 0);
+    for (name, days) in [("gone--111111111111", 31), ("kept--222222222222", 5)] {
+        let d = root.join("trash").join(name);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("memory.db"), b"x").unwrap();
+        age(&d, days);
+    }
+    w.restart();
+    let t = std::time::Instant::now();
+    while root.join("trash/gone--111111111111").exists() {
+        assert!(t.elapsed() < std::time::Duration::from_secs(10), "the sweep did not run");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    for gone in ["uploads/up_stale.part", "uploads/up_stale.export", "imports/stale.json"] {
+        assert!(!root.join(gone).exists(), "{gone}");
+    }
+    for kept in ["uploads/up_fresh.part", "imports/fresh.json", "trash/kept--222222222222/memory.db"] {
+        assert!(root.join(kept).exists(), "{kept}");
+    }
+}
+
+#[test]
+fn purge_removes_an_archive_saved_under_the_suffixed_name() {
+    let w = world();
+    w.init_agent("backend");
+    let id = agent_memory_cli::identity::find_all(&w.repo).remove(0).1.unwrap();
+    assert_eq!(w.cli(&["agent", "delete", &id.agent_id]).code, 0);
+    let trash = w.layout.root.join("trash");
+    let first = std::fs::read_dir(&trash).unwrap().next().unwrap().unwrap().path();
+    // A copy of the archive attached again, then archived again: its name is taken.
+    let copy = w.root.join("copy");
+    let cp = std::process::Command::new("cp").arg("-r").arg(&first).arg(&copy).status().unwrap();
+    assert!(cp.success());
+    let attached = w.cli(&["agent", "attach", copy.to_str().unwrap(), "--agent-id", &id.agent_id]);
+    assert_eq!(attached.code, 0, "{}", attached.all());
+    assert_eq!(w.cli(&["agent", "delete", &id.agent_id]).code, 0);
+    assert_eq!(
+        std::fs::read_dir(&trash).unwrap().count(),
+        2,
+        "the second archive got a suffixed name"
+    );
+    let purged = w.cli(&["agent", "delete", &id.agent_id, "--purge"]);
+    assert_eq!(purged.code, 0, "{}", purged.all());
+    assert_eq!(std::fs::read_dir(&trash).unwrap().count(), 0, "both archives are gone");
+}

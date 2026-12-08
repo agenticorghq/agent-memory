@@ -1,6 +1,6 @@
 //! The fleet side of the store manager (storage §7.2, §13; P1a-A3): the descriptor limit raised and
 //! checked at start, and the low-priority housekeeping thread that runs the background migrator
-//! and the idle close.
+//! the idle close and the sweep of the data root's leftovers.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -55,6 +55,8 @@ pub fn apply_durability_mode(cfg: &mut agent_memory_store_sqlite::SqliteConfig) 
 const MIGRATE_EVERY: Duration = Duration::from_millis(100);
 /// Idle close is checked this often.
 const IDLE_EVERY: Duration = Duration::from_secs(30);
+/// Stale uploads, import checkpoints and old archives are swept this often ([`crate::sweep`]).
+const SWEEP_EVERY: Duration = Duration::from_secs(3600);
 
 /// The housekeeping thread: one step of the background migrator at a time while a store's lane is
 /// idle, and the idle close.
@@ -64,13 +66,16 @@ pub struct Housekeeper {
 }
 
 impl Housekeeper {
-    pub fn start(engine: Arc<Engine>) -> Arc<Housekeeper> {
+    /// `root` is the data root whose `uploads/`, `imports/` and `trash/` are swept (`None`: not).
+    pub fn start(engine: Arc<Engine>, root: Option<std::path::PathBuf>) -> Arc<Housekeeper> {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let thread = std::thread::Builder::new()
             .name("housekeeping".into())
             .spawn(move || {
                 let mut last_idle = Instant::now();
+                // `None`: the first pass sweeps what a stopped server left behind.
+                let mut last_sweep: Option<Instant> = None;
                 let mut nap = MIGRATE_EVERY;
                 while !flag.load(Ordering::Relaxed) {
                     std::thread::sleep(nap);
@@ -86,6 +91,18 @@ impl Housekeeper {
                     if last_idle.elapsed() >= IDLE_EVERY {
                         last_idle = Instant::now();
                         engine.close_idle_stores();
+                    }
+                    if let Some(root) = &root {
+                        if last_sweep.is_none_or(|t| t.elapsed() >= SWEEP_EVERY) {
+                            last_sweep = Some(Instant::now());
+                            let s = crate::sweep::sweep_root(root, std::time::SystemTime::now());
+                            if s != crate::sweep::Swept::default() {
+                                eprintln!(
+                                    "agent-memoryd: swept {} uploads, {} import checkpoints, {} archives",
+                                    s.uploads, s.imports, s.trash
+                                );
+                            }
+                        }
                     }
                 }
             })

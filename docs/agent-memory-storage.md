@@ -682,8 +682,8 @@ The store manager (in `agent-memory-core::runtime`) keeps an LRU of open agent s
 | Setting | Default | Notes |
 | --- | --- | --- |
 | `stores.max_open` | 256 | File descriptors (S-7): a writer uses 3 (`memory.db`, `-wal`, `-shm`), with design B the stage 1 (its `-wal` descriptor, kept until the store closes), each open reader 2 more (the `-shm` mapping is shared per process), plus at most 1 deferred `memory.db` descriptor per store (SQLite keeps a closed reader's descriptor while the writer is open, because POSIX locks are per process). `max_open` is lowered to the largest value whose stores and `max_open / 2` readers fit: `5 × max_open + 2 × (max_open / 2) ≤ RLIMIT_NOFILE − reserve` (reserve 256 for sockets, listeners, logs and the model files; the formula first written, `(RLIMIT_NOFILE − reserve − 2 × readers) / 5`, was circular because the readers depend on `max_open`; round 19, as built in `FleetPlan`). The server raises `RLIMIT_NOFILE` to its hard limit at start and refuses to start when not even one store fits. S-7 measured about 1,080 descriptors with 256 stores and 64 readers |
-| Per open store | 1 writer connection (owned by its lane) + up to 2 reader connections, opened lazily | Readers are `SQLITE_OPEN_READ_ONLY`, `query_only = 1` |
-| Global readers | `max_open / 2` connections (128 by default) | Kept with the most recently used stores and LRU-evicted, so most reads of an open store find a reader (with 64 readers for 256 stores, 22-57 % of S-7's hits had to open one). A request waits ≤ 100 ms for a reader, then answers `busy` |
+| Per open store | 1 writer connection (owned by its lane) + up to 4 reader connections, opened lazily | Readers are `SQLITE_OPEN_READ_ONLY`, `query_only = 1`. 4, not 2: with 2, four sandboxes recalling on one agent at once got `busy` in about 6.5 % of calls (P1a A13); with 4 none did (round 20) |
+| Global readers | `max_open / 2` connections (128 by default) | Kept with the most recently used stores and LRU-evicted, so most reads of an open store find a reader (with 64 readers for 256 stores, 22-57 % of S-7's hits had to open one). The per-store cap does not change the formula: the process still holds at most `max_open / 2` readers whatever the cap, so `5 × max_open + 2 × (max_open / 2)` stands (a store can hold up to 4 of the pool, taking idle ones from the least recently used other stores). A request waits ≤ 100 ms for a reader, then answers `busy` with its own message, "no read connection free within 100 ms; retry" (not the writer lane's "full") |
 | Page cache | 256 MiB global: readers 1.5 MiB each (192 MiB at 128), writers 256 KiB each (64 MiB at 256) | A fixed split, not "divided across open connections": 2 MiB for each of 256 writers and 64 readers would need 640 MiB |
 | Parsed schema | About 0.5 MiB per connection (schema v1: 33 tables, 91 indexes, 4 FTS5 tables) | In the RSS budget: about 190 MiB for 256 writers and 128 readers, on top of the page cache; `malloc_trim` after evictions, because freed heap is otherwise kept (S-7: 559 MiB after closing 256 stores) |
 | mmap | 64 MiB for the 32 most recently used stores, off for the rest | Granted on a store's **second** use, so a flood of single-use opens never takes mmap from the hot stores (round 19) |
@@ -2026,9 +2026,13 @@ days pass. A detached agent is served nowhere until it is attached: `agent expor
 `not_found`, `agent import` into it `conflict`. Restoring is
 `agent attach` of its directory in `trash/`, whichever of the two names it got (attach reads the
 store's own `store_meta`, never the directory name); its revoked credentials stay revoked, so its
-machines enroll again. **Not built yet** (follow-ups, round 19): the sweep that removes archives
-older than 30 days, and `--purge` of an agent whose archive got the suffixed name (it removes
-`trash/<location>` only).
+machines enroll again. **Built in round 20** (F5, F6): the server's housekeeping thread sweeps
+`trash/` hourly (and once at start), removing archives older than 30 days (an archive's age is its
+directory's modification time, which `agent delete` sets when it moves the store there), and
+`--purge` removes both `trash/<location>` and `trash/<location>.<created_at>`. The registry row of
+a swept archive stays `archived`; its files are gone, so `agent attach` of it is a `not_found`.
+The same pass removes `uploads/*.part` and `uploads/*.export` and the files of `imports/` (the
+import checkpoints) older than 24 hours.
 
 ### 12.1 Creation policy
 

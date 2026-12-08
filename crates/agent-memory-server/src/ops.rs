@@ -97,7 +97,7 @@ pub fn run(
         "AdminKeyAdd" => admin_key_add(gw, who, input),
         "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
         "ModelList" | "ModelInstall" | "ModelUse" | "ModelGc" => crate::model::run(gw, spec, input),
-        "TlsRotate" => tls_rotate(gw, who),
+        "TlsRotate" => tls_rotate(gw, who, meta),
         "AgentDelete" => crate::admin_api::agent_delete(gw, who, input),
         "AgentUpload" => crate::admin_import::upload(gw, who, input),
         "AgentImport" => crate::admin_import::import(gw, who, input),
@@ -282,9 +282,7 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
     };
     match inp.target {
         Some(enroll_start_input::Target::AgentId(a)) => {
-            if a.is_empty() || a.len() > 128 {
-                return Err(ApiError::invalid("agent_id", "agent_id must be 1 to 128 bytes"));
-            }
+            agent_memory_core::dispatch::check_id_grammar("agent_id", &a)?;
             spec.agent_id = Some(a);
         }
         Some(enroll_start_input::Target::Create(c)) => {
@@ -718,14 +716,43 @@ fn admin_key_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done
     )
 }
 
+/// The idempotency key `agent-memory tls rotate --force` sends: the IDL has no field for the flag.
+pub const FORCE_KEY: &str = "force";
+
 /// `tls rotate` (server and CLI §4.3): the next key becomes current, a new next key is made, the
 /// listener presents the new current key to new connections, and the pins come back for identity
 /// files (which already carry the old next key's pin as their second one, so they keep working).
-fn tls_rotate(gw: &Gateway, who: &Who) -> Result<Option<Done>, ApiError> {
+///
+/// A second rotation inside the window (24 hours by default) is refused unless `--force` is given:
+/// clients pinned to the previous key would match neither key (round 20). The IDL has no field for
+/// the flag, so the CLI sends it as the reserved idempotency key [`FORCE_KEY`].
+fn tls_rotate(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, ApiError> {
     let tls = gw
         .tls()
         .ok_or_else(|| ApiError::unsupported("this server has no TLS identity to rotate"))?;
+    let now = gw.auth.now();
+    if let (Some(last), false) = (tls.last_rotated_ms(), meta.idempotency_key == FORCE_KEY) {
+        let window = tls.window().as_millis() as i64;
+        let age = now.saturating_sub(last).max(0);
+        if age < window {
+            let (ago, left) = (age / 60_000, (window - age) / 60_000);
+            return Err(ApiError::new(
+                ErrorCode::Conflict,
+                format!(
+                    "the TLS key was rotated {}h{:02}m ago: clients pinned to the previous key will fail; update identity-file pins first",
+                    ago / 60,
+                    ago % 60
+                ),
+            )
+            .hint(format!(
+                "put the two pins of the last rotation in the identity files and AGENT_MEMORY_SERVER_PIN, then run: agent-memory tls rotate --force (or wait {}h{:02}m)",
+                left / 60,
+                left % 60
+            )));
+        }
+    }
     let pins = tls.rotate().map_err(ApiError::internal)?;
+    tls.note_rotated(now);
     gw.auth.audit("tls_rotated", &who.caller.credential, &pins.join(" "));
     let text: String = pins.iter().map(|p| format!("{p}\n")).collect();
     done(&TlsRotateOutput { tls_pins: pins }, text)

@@ -388,3 +388,44 @@ fn logout_revokes_the_device_and_deletes_the_key_and_the_tokens() {
     assert_eq!(w.cli(&["remember", "after a login the agent writes again"]).code, 0);
     assert!(w.cli(&["login"]).out.trim_end().starts_with("ok already logged in"));
 }
+
+#[test]
+fn login_with_a_revoked_device_clears_the_stale_files_and_enrolls_again() {
+    let w = World::new();
+    w.init_agent("backend");
+    assert_eq!(w.cli(&["remember", "written before the revocation"]).code, 0);
+    let id = identity::find_all(&w.repo).remove(0).1.unwrap();
+    let old = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
+        .unwrap()
+        .expect("a device key");
+    let old_key = std::fs::read(agent_memory_cli::keys::key_path(&w.env, &id.server_id, &id.agent_id)).unwrap();
+    // A healthy device: login changes nothing.
+    let same = w.cli(&["login"]);
+    assert!(same.out.starts_with("ok already logged in"), "{}", same.all());
+    // The admin revokes the device on the server; this machine still holds its key and id.
+    w.running().gateway.auth.revoke_device(&old.device_id, "adm_test").unwrap().unwrap();
+    let denied = w.cli(&["recall", "revocation"]);
+    assert_eq!(denied.code, 1, "{}", denied.all());
+    let login = w.cli(&["login"]);
+    assert_eq!(login.code, 0, "{}", login.all());
+    assert!(!login.out.contains("already logged in"), "{}", login.all());
+    assert!(login.err.contains("revoked"), "the stale device is explained: {}", login.err);
+    let new = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
+        .unwrap()
+        .expect("a fresh device key");
+    assert_ne!(new.device_id, old.device_id, "a new enrollment");
+    let new_key = std::fs::read(agent_memory_cli::keys::key_path(&w.env, &id.server_id, &id.agent_id)).unwrap();
+    assert_ne!(new_key, old_key, "a new key pair, not the revoked one");
+    assert_eq!(w.running().gateway.auth.device(&old.device_id).map(|d| d.revoked), Some(true));
+    assert_eq!(w.running().gateway.auth.device(&new.device_id).map(|d| d.revoked), Some(false));
+    assert_eq!(w.cli(&["remember", "written after logging in again"]).code, 0);
+    assert!(w.cli(&["login"]).out.starts_with("ok already logged in"));
+    // An unreachable server is not a refusal: the local key stays.
+    let mut w = w;
+    w.stop();
+    let offline = w.cli(&["login"]);
+    assert!(offline.out.starts_with("ok already logged in"), "{}", offline.all());
+    assert!(agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
+        .unwrap()
+        .is_some());
+}

@@ -79,3 +79,55 @@ fn only_an_admin_rotates() {
     assert!(out.err.contains("forbidden"), "{}", out.err);
     assert_eq!(w.running().gateway.pins(), w.pins(), "nothing rotated");
 }
+
+#[test]
+fn a_second_rotation_inside_the_window_is_refused_unless_forced() {
+    let mut w = World::start(Opts {
+        virtual_clock: true,
+        ..Opts::default()
+    });
+    let clock = w.virtual_clock.clone().unwrap();
+    w.init_agent("backend");
+    let first = w.cli(&["tls", "rotate"]);
+    assert_eq!(first.code, 0, "{}", first.all());
+    let pins_after_first = w.running().gateway.pins();
+    // Two hours later, with no pin update in between: refused, with the reason and the way out.
+    clock.advance(2 * 3600 * 1000).unwrap();
+    let again = w.cli(&["tls", "rotate"]);
+    assert_eq!(again.code, 1, "{}", again.all());
+    assert!(again.err.contains("conflict"), "{}", again.err);
+    assert!(
+        again
+            .err
+            .contains("clients pinned to the previous key will fail; update identity-file pins first"),
+        "{}",
+        again.err
+    );
+    assert!(again.err.contains("--force"), "{}", again.err);
+    assert_eq!(w.running().gateway.pins(), pins_after_first, "nothing rotated");
+    // The refusal survives a restart: the time is on disk.
+    w.restart();
+    assert!(w.running().gateway.tls().unwrap().last_rotated_ms().is_some());
+    assert_eq!(w.cli(&["tls", "rotate"]).code, 1);
+    assert_eq!(w.running().gateway.pins(), pins_after_first);
+    // `--force` rotates anyway, and the window restarts from it.
+    let forced = w.cli(&["tls", "rotate", "--force"]);
+    assert_eq!(forced.code, 0, "{}", forced.all());
+    let pins_forced: Vec<String> = forced.out.lines().map(str::to_string).collect();
+    assert_eq!(pins_forced[0], pins_after_first[1], "the next key became current");
+    assert_eq!(w.cli(&["tls", "rotate"]).code, 1);
+    // After the window (24 hours by default) it rotates without a flag.
+    w.virtual_clock.clone().unwrap().advance(25 * 3600 * 1000).unwrap();
+    let later = w.cli(&["tls", "rotate"]);
+    assert_eq!(later.code, 0, "{}", later.all());
+    // The window is configurable.
+    let tls = w.running().gateway.tls().unwrap().clone();
+    tls.set_window(Duration::from_secs(600));
+    assert_eq!(w.cli(&["tls", "rotate"]).code, 1, "inside ten minutes");
+    w.virtual_clock.clone().unwrap().advance(11 * 60 * 1000).unwrap();
+    assert_eq!(w.cli(&["tls", "rotate"]).code, 0, "after ten minutes");
+    let audit = w.audit();
+    // The log of this run: the forced rotation, the one after the window and the one after ten
+    // minutes (the refusals are admin operations that rotated nothing).
+    assert_eq!(audit.matches("tls_rotated").count(), 3, "{audit}");
+}
