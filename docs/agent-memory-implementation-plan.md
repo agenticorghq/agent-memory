@@ -43,8 +43,8 @@ agent-memory/
   apps/
     agent-memory/                  # light CLI main.rs ≤ 50 lines
     agent-memoryd/                 # server main.rs ≤ 50 lines
-    agent-memory-keys/             # later option (P2 or later): TPM keystore (tss-esapi) and FIDO2 admin keys
-                                   #   (libfido2); spawned only for admin commands and token renewals
+    agent-memory-keys/             # P2 helper: TPM keystore (tss-esapi); FIDO2 admin keys (libfido2) later,
+                                   #   optional; spawned only for admin commands and token renewals
     agent-memory-auth/             # later "signed builds" milestone only: Secure Enclave keys, Touch ID
     agent-memory-bench/            # evaluation harness
   migrations/{sqlite,postgres}/{store,registry}/NNNN_name.sql
@@ -143,7 +143,7 @@ pub trait ModelFetcher: Send + Sync {
 In `agent-memory-cli` (keystores implemented in `agent-memory-platform`):
 
 ```rust
-/// Non-exportable where the platform allows (TPM through the agent-memory-keys helper, a later option;
+/// Non-exportable where the platform allows (TPM through the agent-memory-keys helper from P2;
 /// Secure Enclave with signed builds later); `protection()` says which. Linux: the 0600 key file.
 pub trait Keystore {
     fn protection(&self) -> KeyProtection;

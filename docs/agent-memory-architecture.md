@@ -213,11 +213,11 @@ model-facing text, one writer lane per agent store.
 | `agent-memory-server` | AMP frame listeners (Unix socket and TLS), authentication (tokens, device and admin key proofs; credentials only, no OS-user checks beyond the Unix socket's peer-uid hygiene), enrollment, lifecycle (locks, signals), model download, hook payload adapters, setup, admin grammar, MCP bridge | core, proto, platform, rustls |
 | `agent-memory-http` | HTTP/JSON API edge (feature `http`, P3b): routes generated from the IDL, AMP-JSON bodies, Server-Sent Events, browser sessions; owns the TLS port's acceptor when enabled and hands ALPN `amp/1` connections to the frame reader; the only crate with `tokio` | server, axum, hyper, tokio, tokio-rustls |
 | `agent-memory-cli` | Light CLI library: generated command tables, identity files and resolution, credentials (keystores, tokens), frame client over the Unix socket or TLS, spool writer and replay, help and primer text | proto (no `json`), platform, rustls |
-| `agent-memory-platform` | The only OS-conditional code (`libc`, Security.framework): peer credentials, keystores (login Keychain items, the kernel keyring token cache by raw system calls, `0600` key files; TPM in the `agent-memory-keys` helper, a later option; no signed-build features), `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
+| `agent-memory-platform` | The only OS-conditional code (`libc`, Security.framework): peer credentials, keystores (login Keychain items, the kernel keyring token cache by raw system calls, `0600` key files; TPM in the `agent-memory-keys` helper from P2; no signed-build features), `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
 | `agent-memory-testkit` | Conformance and plan suites, fakes (clock, embedder, worker), fixtures, golden outputs, suites S1-S11 | core, proto |
 | `apps/agent-memory` | Light CLI `main.rs` (≤ 50 lines) | cli |
 | `apps/agent-memoryd` | Server `main.rs` (≤ 50 lines) composing server, stores, embed, extract | server, stores, embed, extract |
-| `apps/agent-memory-keys` | Later option (P2 or later): TPM 2.0 device keys (`tss-esapi`, which links `libtss2` and OpenSSL's `libcrypto`) and FIDO2 admin keys (CTAP2 through libfido2) as optional hardening; spawned by the light CLI only for admin commands and token renewals, so the light CLI links no C library ([access §6.5](agent-memory-access.md#65-admin-credentials)) | platform, tss-esapi, libfido2 |
+| `apps/agent-memory-keys` | Keystore helper (P2): TPM 2.0 device keys (`tss-esapi`, which links `libtss2` and OpenSSL's `libcrypto`); FIDO2 admin keys (CTAP2 through libfido2) may join it later as optional hardening; spawned by the light CLI only for admin commands and token renewals, so the light CLI links no C library ([access §6.5](agent-memory-access.md#65-admin-credentials)) | platform, tss-esapi, libfido2 |
 | `apps/agent-memory-auth` | Signed macOS helper for Secure Enclave keys (and Touch ID for admin keys, optional hardening): **later "signed builds" milestone**, not built in P0-P1b (owner decision, OQ-5) | platform |
 | `apps/agent-memory-bench` | Evaluation harness | testkit, core |
 
@@ -449,7 +449,7 @@ speaker's trust and provenance.
 | Server, lean | embedded backend, lexical + graph only. For tests and embedding only: never the default, never distributed as the server | ≤ 15 MB |
 | Server, default | embedded backend, `vector`, `embed-candle`, `extract-command`, `mcp`, TLS; from P3b also `http` (the HTTP/JSON API, off in the configuration until `http.enabled`) | ≤ 45 MB (the embedding path adds 6.45 MB), plus ≤ 6 MB for `http`; the model (220.2 MB) is downloaded on first start into the data directory, not shipped |
 | Server, optional | `postgres`, `extract-http`, `embed-ort` (the owner-selectable alternative runtime, `load-dynamic`) | Per-feature size reported in CI |
-| Helper `agent-memory-keys` (a later option) | TPM keystore and FIDO2 admin keys; links `libtss2`, `libcrypto` and libfido2, which the light CLI never does | Size reported in CI (the S-5 TPM part alone: 1.57 MB) |
+| Helper `agent-memory-keys` (P2) | TPM keystore (FIDO2 admin keys later, optional); links `libtss2`, `libcrypto` and libfido2, which the light CLI never does | Size reported in CI (the S-5 TPM part alone: 1.57 MB) |
 
 The default server needs no external service at runtime: the local embedding model is required,
 downloaded on demand from a configurable mirror (or installed offline with `model install --from

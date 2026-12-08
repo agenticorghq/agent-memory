@@ -1904,7 +1904,7 @@ import "google/protobuf/timestamp.proto";
 import "agentmemory/v1/common.proto";
 
 // SECURE_ENCLAVE: reserved for the signed-builds milestone (access §6.8); unsigned macOS uses KEYCHAIN
-// TPM, FIDO2: later options (TPM device keys and FIDO2 admin keys through the agent-memory-keys helper)
+// TPM: device keys through the agent-memory-keys helper (P2); FIDO2: admin keys, a later option
 // 4 was SECRET_SERVICE (dropped in round 18: on Linux the 0600 FILE is the device keystore)
 enum KeyProtection { KEY_PROTECTION_UNSPECIFIED = 0; KEY_PROTECTION_SECURE_ENCLAVE = 1; KEY_PROTECTION_TPM = 2;
                      KEY_PROTECTION_KEYCHAIN = 3; reserved 4; KEY_PROTECTION_FILE = 5;
