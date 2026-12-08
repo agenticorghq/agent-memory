@@ -338,8 +338,8 @@ All background work of an agent is in its store's `pipeline_jobs` table
 | consolidate | Set detail archiving by salience; initialize activation (creation event), `decay`, `tier_check_at`; queue extraction of a long detail (> 2 KiB, `S ≥ 0.5`) when a worker is configured | Activation and tier fields, detail `archive_at`, stage |
 
 All four run in-process on pipeline worker threads; each commits through the agent's writer lane at
-pipeline priority, checking `row_version` (§5). In P1 there is no staging: lessons and preferences
-are `active` at intake; staging arrives with `trajectory resolve` in P2 (§13).
+pipeline priority, checking `row_version` (§5). Lessons and preferences written under an open
+trajectory are `staged` until `trajectory resolve` (§13, C2); everything else is `active` at intake.
 
 ## 7. Extraction
 
@@ -728,7 +728,7 @@ not built either ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model
 
 ## 13. Trajectories (staging)
 
-Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are active at once.
+Staging ships with `trajectory resolve` (C2, round 28, AM-ADR-101).
 
 - A trajectory id is an opaque string (≤ 128 bytes): a task id or a session attempt.
 - Lessons and preferences written under a trajectory (directly, by reflection or by extraction) are
@@ -737,6 +737,11 @@ Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are
   outcome is also an appraisal signal for the trajectory's memories.
 - `purge` aborts staged items of trajectories idle for `staging_ttl` (default 24 h, from the last
   write of the trajectory).
+- As built (C2): a trajectory resolves once (the verdict is kept in `store_meta` as
+  `trajectory:<id>`; a second `resolve` answers `conflict`), and a lesson or preference written
+  under a resolved trajectory is `active` at once. Extraction stages the same way (V8). The
+  outcome reaches the trajectory's live memories as an `outcome` signal at half the `task`
+  default's intensity, like a captured outcome; `staging_ttl` is fixed at 24 h.
 
 ## 14. Direct write semantics
 
