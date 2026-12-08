@@ -25,6 +25,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             out.store_state = rec.state.word().to_string();
             out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
             out.dead_jobs = depth.dead_jobs.min(u64::from(u32::MAX)) as u32;
+            // The read side effects this agent lost to back-pressure since the engine started.
+            out.side_effects_dropped = ctx.engine.side_effects().dropped_of(&rec.agent);
             if backpressure::backlog(&depth, &ctx.engine.cfg.backpressure) {
                 warnings.push("pipeline_backlog".to_string());
             }
@@ -37,6 +39,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             ));
         }
         None => text.push_str(&format!("server {}\n", out.server)),
+    }
+    if out.side_effects_dropped > 0 {
+        text.push_str(&format!("{} read side effects dropped\n", out.side_effects_dropped));
     }
     // The server's degraded capabilities.
     match ctx.engine.embedder() {

@@ -45,6 +45,8 @@ pub enum Effect {
 pub struct SideEffects {
     buf: Mutex<HashMap<AgentId, Vec<Effect>>>,
     dropped: AtomicU64,
+    /// Dropped effects by agent (`status` of an agent reports its own).
+    dropped_by: Mutex<HashMap<AgentId, u64>>,
     applied: AtomicU64,
 }
 
@@ -57,7 +59,8 @@ impl SideEffects {
         let Ok(mut b) = self.buf.lock() else { return };
         let held: usize = b.values().map(Vec::len).sum();
         if held + effects.len() > DROP_AT {
-            self.dropped.fetch_add(effects.len() as u64, Ordering::Relaxed);
+            drop(b);
+            self.count_dropped(agent, effects.len());
             return;
         }
         b.entry(agent.clone()).or_default().extend(effects);
@@ -66,6 +69,11 @@ impl SideEffects {
     /// Effects dropped under back-pressure since the engine started (`status`).
     pub fn dropped(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
+    }
+
+    /// Effects of one agent dropped under back-pressure since the engine started.
+    pub fn dropped_of(&self, agent: &AgentId) -> u64 {
+        self.dropped_by.lock().ok().and_then(|m| m.get(agent).copied()).unwrap_or(0)
     }
 
     /// Effects written since the engine started.
@@ -82,8 +90,11 @@ impl SideEffects {
         self.buf.lock().ok().and_then(|mut b| b.remove(agent)).unwrap_or_default()
     }
 
-    fn count_dropped(&self, n: usize) {
+    fn count_dropped(&self, agent: &AgentId, n: usize) {
         self.dropped.fetch_add(n as u64, Ordering::Relaxed);
+        if let Ok(mut m) = self.dropped_by.lock() {
+            *m.entry(agent.clone()).or_default() += n as u64;
+        }
     }
 }
 
@@ -120,7 +131,7 @@ pub fn apply(engine: &Engine, agent: &AgentId) -> Result<usize, ApiError> {
         return Ok(0);
     };
     if engine.lanes.queued(agent) > DROP_AT {
-        engine.side_effects.count_dropped(effects.len());
+        engine.side_effects.count_dropped(agent, effects.len());
         return Ok(0);
     }
     let n = effects.len();
@@ -176,7 +187,7 @@ pub fn apply(engine: &Engine, agent: &AgentId) -> Result<usize, ApiError> {
         }
         // A full lane: the effects are dropped, never retried (they cost a little utility only).
         Err(e) if e.code == agent_memory_proto::v1::ErrorCode::Busy => {
-            engine.side_effects.count_dropped(n);
+            engine.side_effects.count_dropped(agent, n);
             Ok(0)
         }
         Err(e) => Err(e),
