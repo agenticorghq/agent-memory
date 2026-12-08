@@ -319,13 +319,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         stale: false,
         row_version: 0,
     };
-    let session = ctx.meta.session.as_ref().map(|s| SessionWrite {
-        id: s.id.clone(),
-        parent: s.parent.clone(),
-        label: s.label.clone(),
-        model: s.model.clone(),
-        now,
-    });
+    let session = ctx.session_write()?;
     let link_hints = LinkHints {
         about: input.about.iter().map(|a| a.trim().to_string()).collect(),
         entity_kinds: input.entity_kinds.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
@@ -422,7 +416,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
         superseded.push(old.r#ref.clone());
     }
     if let Some(s) = &p.session {
-        txn.put_session(s)?;
+        crate::write::threads::upsert(txn, s)?;
     }
     // C2: a lesson or preference under an open trajectory is staged (V8).
     memory.status = crate::write::trajectory::initial_status(txn, &memory)?;

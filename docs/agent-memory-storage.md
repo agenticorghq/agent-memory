@@ -261,6 +261,7 @@ Internal foreign keys are integer `rid`s; public ids are UUIDv7 with short refs 
 | `embedding_spaces`, `memory_vectors`, `memory_codes` | Spaces, canonical vectors, and their binary codes with tier and status flags in a table of their own (the resident code index is built from it) |
 | `episodes`, `episode_messages`, `episode_fts` | Captured transcripts with authors |
 | `episode_message_memories`, `memory_evidence` (schema version 2) | Which memories a captured message was also written as; the messages an extracted memory cites |
+| `sessions` thread columns, `episode_messages.injected` and `.hash` (schema version 4, T1) | A session's kind, title, link and fork point; host-injected messages; the hash a fork's capture checks |
 | `pipeline_jobs` | Background work queue |
 | `signals`, `self_report_stats` | Appraisal evidence log; self-report calibration |
 | `core_memories`, `identity_log` | Identity layer and its audit trail |
@@ -1222,6 +1223,22 @@ CREATE TABLE memory_evidence (                          -- the messages an extra
   PRIMARY KEY (memory_rid, episode_rid, seq)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX memory_evidence_episode ON memory_evidence(episode_rid, seq);
+
+-- Schema version 4 (T1, round 27: threads and provenance; additive: columns and indexes, migration
+-- 0004_threads). A session records what kind of thread it is, a title, the host's link to reopen
+-- it and the parent message it was forked from (set once); a captured message records whether the
+-- host injected it (never extracted) and a hash of role and text that a forked session's capture
+-- checks against its fork lineage (`model::thread::message_hash`).
+ALTER TABLE sessions ADD COLUMN kind INTEGER CHECK (kind IN (0,1,2,3));   -- main thread subagent task
+ALTER TABLE sessions ADD COLUMN title TEXT CHECK (length(title) <= 128);
+ALTER TABLE sessions ADD COLUMN link TEXT CHECK (length(link) <= 512);
+ALTER TABLE sessions ADD COLUMN fork_rid INTEGER REFERENCES sessions(rid) ON DELETE SET NULL;
+ALTER TABLE sessions ADD COLUMN fork_episode TEXT;                       -- the parent's episode ref
+ALTER TABLE sessions ADD COLUMN fork_seq INTEGER;
+ALTER TABLE episode_messages ADD COLUMN injected INTEGER NOT NULL DEFAULT 0 CHECK (injected IN (0,1));
+ALTER TABLE episode_messages ADD COLUMN hash INTEGER;
+CREATE INDEX episode_messages_hash ON episode_messages(hash) WHERE hash IS NOT NULL;
+CREATE INDEX episodes_ref ON episodes(ref);
 
 CREATE TABLE pipeline_jobs (
   rid              INTEGER PRIMARY KEY,

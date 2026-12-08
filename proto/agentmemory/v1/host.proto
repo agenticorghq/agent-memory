@@ -13,7 +13,9 @@ message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 proto
                       reserved 8; }                       // was single_user (round 18: the peer uid approves nothing)
 
 // capture
-message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5; }
+// injected (T1): text the host put into the conversation (a carry-over document, a compaction summary): stored, never extracted
+message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5;
+                          optional bool injected = 6; }
 message EpisodeEvent { repeated CapturedMessage messages = 1; }
 message OutcomeEvent { string source_kind = 1; Outcome outcome = 2; string summary = 3; optional string detail = 4; repeated string about = 5;
                        optional float intensity = 6; optional float stakes = 7; optional string evidence = 8; repeated string refs = 9; }
@@ -26,7 +28,8 @@ message CaptureEvent {
 // A harness hook's raw payload, parsed server-side by a versioned adapter; `file` carries a transcript the server asked for
 message HookPayload { string harness = 1; string format = 2; string payload = 3; optional string file_path = 4; optional bytes file = 5; }
 message CaptureInput { repeated CaptureEvent events = 1; optional HookPayload hook = 2; }   // <= 50 events, or one hook payload
-message CaptureAccepted { uint32 event = 1; optional string ref = 2; optional string episode = 3; Stage stage = 4; }
+// inherited (T1): messages left out because a forked session's parent lineage already holds them
+message CaptureAccepted { uint32 event = 1; optional string ref = 2; optional string episode = 3; Stage stage = 4; uint32 inherited = 5; }
 message CaptureOutput { repeated CaptureAccepted accepted = 1; optional string need_file = 2; }   // need_file: send that path's bytes
 
 // sources

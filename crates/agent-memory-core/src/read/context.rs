@@ -128,6 +128,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         t.render()
     });
     let primer = (first || input.include_primer == Some(true)).then(|| PRIMER.to_string());
+    let thread = thread_line(ctx, txn)?;
     let out = ContextOutput {
         pinned: Some(PinnedBlock {
             etag: tag,
@@ -142,6 +143,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         deltas: (!staged.is_empty()).then(|| staged.clone()),
         reminders: reminder_text.clone(),
         primer: primer.clone(),
+        thread: thread.clone(),
     };
     let mut o = Output::new(&out);
     if walk::contradiction(&always) {
@@ -151,6 +153,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         o.warnings.push("core_suppressed".to_string());
     }
     let mut rendered = primer.unwrap_or_default();
+    rendered.push_str(thread.as_deref().unwrap_or(""));
     if !unchanged {
         rendered.push_str(&pinned);
     }
@@ -158,4 +161,59 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     rendered.push_str(reminder_text.as_deref().unwrap_or(""));
     o.text = Some(rendered);
     Ok(o)
+}
+
+/// T1: where this session is, when it is not the agent's main conversation: a thread, a fork, a
+/// sub-agent or a task. Outside the pinned text and its etag, so every session keeps the same
+/// pinned prefix. The session's stored fields, else the request's.
+fn thread_line(ctx: &Ctx, txn: &dyn crate::storage::ReadTxn) -> Result<Option<String>, ApiError> {
+    use crate::model::thread::{SessionKind, ThreadMeta};
+    let Some(meta) = ctx.meta.session.as_ref().filter(|s| !s.id.is_empty()) else {
+        return Ok(None);
+    };
+    let asked = ThreadMeta::from_wire(meta)?;
+    let stored = txn.session_infos(std::slice::from_ref(&meta.id))?.into_iter().next();
+    let t = match &stored {
+        Some(s) => ThreadMeta {
+            kind: asked.kind.or(s.thread.kind),
+            title: asked.title.clone().or(s.thread.title.clone()),
+            link: asked.link.clone().or(s.thread.link.clone()),
+            fork_of: s.thread.fork_of.clone().or(asked.fork_of.clone()),
+        },
+        None => asked,
+    };
+    let kind = t.kind.unwrap_or(if t.fork_of.is_some() {
+        SessionKind::Thread
+    } else {
+        SessionKind::Main
+    });
+    if kind == SessionKind::Main && t.fork_of.is_none() {
+        return Ok(None);
+    }
+    let name = match &t.title {
+        Some(title) => format!("{} '{}'", kind.word(), for_render(title)),
+        None => format!("a {}", kind.word()),
+    };
+    let mut line = format!("this session: {name}");
+    if let Some(f) = &t.fork_of {
+        let parent = txn.session_infos(std::slice::from_ref(&f.session))?.into_iter().next();
+        let parent_name = parent
+            .as_ref()
+            .map_or_else(|| format!("session {}", for_render(&f.session)), |p| p.name());
+        line.push_str(&format!(", forked from {parent_name}"));
+        if let Some(e) = &f.episode {
+            line.push_str(&format!(" at {}", for_render(e)));
+            if let Some(seq) = f.seq {
+                line.push_str(&format!(" message {seq}"));
+            }
+        }
+    }
+    let mut text = Text::new();
+    text.line("THREAD", line);
+    text.after(
+        "Your memory is one for all your threads: what you remember here is shared with them and records this \
+         thread as its source; get --trace <ref> reopens where a memory was learned."
+            .to_string(),
+    );
+    Ok(Some(text.render()))
 }

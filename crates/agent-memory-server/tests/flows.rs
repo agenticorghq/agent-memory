@@ -146,6 +146,7 @@ fn two_agents_never_see_each_other() {
         deadline_ms: None,
         act_as: None,
         content_trust: None,
+        thread: Default::default(),
     };
     let get_input = agent_memory_proto::v1::GetInput {
         refs: vec![ref_a.clone()],

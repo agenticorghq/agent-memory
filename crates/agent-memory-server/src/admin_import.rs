@@ -680,6 +680,7 @@ mod tests {
                 parent: None,
                 label: None,
                 model: None,
+                thread: Default::default(),
                 started_at: 0
             }),
             Some("x"),

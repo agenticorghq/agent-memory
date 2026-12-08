@@ -95,10 +95,10 @@ impl WriteTxn for Txn<'_> {
     }
 
     fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError> {
-        if let Some((rid, old)) = self.st().sessions.get(&s.id).cloned() {
-            let id = s.id.clone();
-            // The session keeps the instant it started (SQLite's `started_at`).
-            let w = SessionWrite { now: old.now, ..s.clone() };
+        let old = self.st().sessions.get(&s.id).cloned();
+        let s = &crate::threads::merged(self.st(), s, old.as_ref().map(|o| &o.1));
+        if let Some((rid, _)) = old {
+            let (id, w) = (s.id.clone(), s.clone());
             self.log(|st| st.set_session(id, Some((rid, w))));
             return Ok(rid);
         }

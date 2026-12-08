@@ -36,6 +36,7 @@ mod registry;
 mod rows;
 mod spaces;
 mod store;
+mod threads;
 mod walsync;
 mod write;
 

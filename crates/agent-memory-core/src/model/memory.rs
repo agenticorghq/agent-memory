@@ -243,6 +243,8 @@ pub struct SessionWrite {
     pub parent: Option<String>,
     pub label: Option<String>,
     pub model: Option<String>,
+    /// T1: kind, title, link and fork point; absent fields keep the session's.
+    pub thread: crate::model::thread::ThreadMeta,
     pub now: Millis,
 }
 

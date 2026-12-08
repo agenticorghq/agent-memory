@@ -160,6 +160,15 @@ macro_rules! read_impl {
             fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
                 crate::episode_search::message_authors(self.reads().0, episode)
             }
+            fn episodes_by_ref(&self, r: &str) -> Result<Vec<EpisodeRid>, StoreError> {
+                crate::threads::episodes_by_ref(self.reads().0, r)
+            }
+            fn session_infos(&self, ids: &[String]) -> Result<Vec<agent_memory_core::model::thread::SessionInfo>, StoreError> {
+                crate::threads::session_infos(self.reads().0, ids)
+            }
+            fn seen_messages(&self, sessions: &[SessionRid], hashes: &[i64]) -> Result<Vec<i64>, StoreError> {
+                crate::threads::seen_messages(self.reads().0, sessions, hashes)
+            }
             // P1a-A11: export (storage §14)
             fn export_rids(&self, table: ExportTable, after: u64, limit: u32) -> Result<Vec<u64>, StoreError> {
                 self.reads().export_rids(table, after, limit)

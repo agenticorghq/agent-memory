@@ -411,6 +411,7 @@ fn episodes_and_events_mix_in_one_call() {
                     author: None,
                     name: None,
                     text: "please run the billing tests".into(),
+                    injected: None,
                 }],
             })),
         };

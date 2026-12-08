@@ -375,6 +375,13 @@ pub trait ReadTxn {
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
     /// The authors of an episode's messages that have one: `(seq, node)`, by seq.
     fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError>;
+    // T1 (round 27): threads and provenance
+    /// Episodes whose short ref is `r` (`e-…`); several on a collision.
+    fn episodes_by_ref(&self, r: &str) -> Result<Vec<EpisodeRid>, StoreError>;
+    /// The sessions with these ids, in the order given; unknown ids are left out.
+    fn session_infos(&self, ids: &[String]) -> Result<Vec<crate::model::thread::SessionInfo>, StoreError>;
+    /// Which of `hashes` (`model::thread::message_hash`) a message of an episode of `sessions` has.
+    fn seen_messages(&self, sessions: &[SessionRid], hashes: &[i64]) -> Result<Vec<i64>, StoreError>;
     // P1a-A11: export (storage §14). The enumerations the core's page writer is built on, and the
     // page writer itself; `export` is one page of the stream from `opts.cursor`, in rid order, so a
     // large store is read in short snapshots.

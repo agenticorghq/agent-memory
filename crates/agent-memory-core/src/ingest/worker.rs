@@ -168,6 +168,8 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 stale: None,
             });
         };
+        // T1: host-injected text (carry-over, summaries) is never evidence.
+        let messages: Vec<_> = messages.into_iter().filter(|m| !m.injected).collect();
         // The local ids resolve through the mapping stored at the claim, by stable ids (never by
         // position or rid). When it cannot be trusted, nothing is applied and the job is released
         // to be claimed again with a fresh mapping.

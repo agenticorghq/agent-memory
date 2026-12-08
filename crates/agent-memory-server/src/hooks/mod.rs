@@ -216,12 +216,7 @@ pub fn capture(gw: &Gateway, conn: &ConnInfo, who: &Who, meta: &RequestMeta, inp
     }
     let mut meta = meta.clone();
     if meta.session.is_none() {
-        meta.session = adapted.session.map(|id| wire::Session {
-            id,
-            parent: None,
-            label: None,
-            model: None,
-        });
+        meta.session = adapted.session.map(|id| wire::Session { id, ..Default::default() });
     }
     let request = agent_memory_core::dispatch::reply::RawRequest {
         meta: Some(meta),

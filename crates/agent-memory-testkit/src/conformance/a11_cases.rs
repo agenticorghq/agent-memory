@@ -29,6 +29,7 @@ pub fn fill_rich(store: &dyn Store, ids: &SeqIds) -> Result<(), String> {
         label: Some(format!("label-{id}")),
         model: Some("model-x".into()),
         now,
+        thread: Default::default(),
     };
     let s1 = s(w.put_session(&sess("sess-1", None, 1_000)))?;
     s(w.put_session(&sess("sess-2", Some("sess-1"), 2_000)))?;
@@ -155,6 +156,7 @@ pub fn fill_rich(store: &dyn Store, ids: &SeqIds) -> Result<(), String> {
                 name: None,
                 text: "who reviews billing?".into(),
                 memories: vec![r1],
+                injected: false,
             },
             EpisodeMessage {
                 seq: 1,
@@ -163,6 +165,7 @@ pub fn fill_rich(store: &dyn Store, ids: &SeqIds) -> Result<(), String> {
                 name: Some("search".into()),
                 text: "Ana".into(),
                 memories: vec![],
+                injected: false,
             },
         ],
     }))?;

@@ -51,6 +51,8 @@ pub struct SessionRec {
     pub parent: Option<String>,
     pub label: Option<String>,
     pub model: Option<String>,
+    /// T1: kind, title, link and fork point (written to the export only when set).
+    pub thread: crate::model::thread::ThreadMeta,
     pub started_at: Millis,
 }
 
@@ -167,6 +169,8 @@ pub struct MessageRec {
     pub memories: Vec<Uuid>,
     /// Who said it: a person or agent node (round 22).
     pub author: Option<Uuid>,
+    /// T1: host-injected text, never extracted (written to the export only when true).
+    pub injected: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

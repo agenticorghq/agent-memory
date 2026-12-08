@@ -111,7 +111,9 @@ message ContextInput { optional Touched touched = 1; optional bool include_notes
 // rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
 message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
 // primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
-message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4; }
+// thread: where this session is (a thread, a fork, a sub-agent), outside the pinned text and its etag (T1)
+message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4;
+                        optional string thread = 5; }
 
 // notes
 message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
@@ -134,9 +136,13 @@ message WatchDoneInput { string ref = 1; }
 message WatchDoneOutput { Watchpoint watchpoint = 1; }
 
 // get, list, status
-message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; }
+// T1: trace adds each memory's evidence, its session and the evidence messages with `window` messages around them;
+// around and window read an episode ref's messages around one seq (window default 3); sessions: session ids to describe
+message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; bool trace = 4; optional uint32 around = 5;
+                   optional uint32 window = 6; repeated string sessions = 7; }
 message GetOutput { repeated Memory memories = 1; repeated Node nodes = 2; repeated Source sources = 3; repeated Episode episodes = 4;
-                    repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6; }
+                    repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6;
+                    repeated SessionInfo sessions = 7; }
 enum ListMode { LIST_MODE_UNSPECIFIED = 0; LIST_MODE_ITEMS = 1; LIST_MODE_COUNT = 2; LIST_MODE_TIMELINE = 3; }
 message Around { string ref = 1; optional string before = 2; optional string after = 3; optional string edge = 4; } // "7d"; "start" (default) | "end"
 message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; optional string subject = 3; optional string predicate = 4;
@@ -144,8 +150,9 @@ message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; op
                     optional string text = 9; optional google.protobuf.Timestamp as_of = 10; optional TimeWindow valid_between = 11;
                     optional Around around = 12; repeated Status statuses = 13; optional bool stale = 14; optional float min_salience = 15;
                     optional Emotion emotion = 16; optional ListMode mode = 17; optional string group_by = 18; optional string order = 19;
-                    optional uint32 limit = 20; optional string cursor = 21; }
-// group_by: kind | predicate | subject | emotion | day | month | source; order: newest | oldest | salience (keys and defaults: §8.11)
+                    optional uint32 limit = 20; optional string cursor = 21;
+                    optional string session = 22; }                                    // session: memories written in that session (T1)
+// group_by: kind | predicate | subject | emotion | day | month | source | session; order: newest | oldest | salience (keys and defaults: §8.11)
 message CountGroup { string key = 1; uint64 count = 2; }
 message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
 message StatusInput {}

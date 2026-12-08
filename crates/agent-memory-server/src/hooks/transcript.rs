@@ -39,9 +39,18 @@ fn text_blocks(content: &Value) -> Vec<String> {
     }
 }
 
+/// T1: a compaction summary Claude Code put into the conversation: kept, marked injected (never
+/// extracted), and never the prompt that opens a turn.
+fn is_summary(entry: &Value) -> bool {
+    entry.get("isCompactSummary").and_then(Value::as_bool) == Some(true)
+}
+
 /// Whether a user entry carries what a person typed (not only tool results, not a meta entry).
 fn is_human(entry: &Value) -> bool {
-    if entry.get("type").and_then(Value::as_str) != Some("user") || entry.get("isMeta").and_then(Value::as_bool) == Some(true) {
+    if entry.get("type").and_then(Value::as_str) != Some("user")
+        || entry.get("isMeta").and_then(Value::as_bool) == Some(true)
+        || is_summary(entry)
+    {
         return false;
     }
     let content = &entry["message"]["content"];
@@ -55,6 +64,7 @@ fn message(role: &str, text: String) -> CapturedMessage {
         author: None,
         name: None,
         text,
+        injected: None,
     }
 }
 
@@ -80,7 +90,11 @@ pub fn last_turn(bytes: &[u8]) -> Vec<CapturedMessage> {
                 }
                 for t in text_blocks(content) {
                     if !t.trim().is_empty() {
-                        out.push(message("user", cut(&t, MESSAGE_CUT)));
+                        let mut m = message("user", cut(&t, MESSAGE_CUT));
+                        if is_summary(e) {
+                            m.injected = Some(true);
+                        }
+                        out.push(m);
                     }
                 }
                 if let Value::Array(items) = content {
@@ -138,6 +152,25 @@ mod tests {
                 "assistant: [tool_use Bash] {\"command\":\"cargo test -p billing\"}",
                 "tool: test billing::rounding::half_even ... FAILED",
                 "assistant: One test fails: billing::rounding::half_even.",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_compaction_summary_is_kept_as_injected_and_never_opens_a_turn() {
+        let t = concat!(
+            "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix the export\"}}\n",
+            "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}}\n",
+            "{\"type\":\"user\",\"isCompactSummary\":true,\"message\":{\"role\":\"user\",\"content\":\"This session is being continued. Summary: ...\"}}\n",
+        );
+        let m = last_turn(t.as_bytes());
+        let shown: Vec<(String, Option<bool>)> = m.iter().map(|m| (m.text.clone(), m.injected)).collect();
+        assert_eq!(
+            shown,
+            vec![
+                ("fix the export".to_string(), None),
+                ("done".to_string(), None),
+                ("This session is being continued. Summary: ...".to_string(), Some(true)),
             ]
         );
     }

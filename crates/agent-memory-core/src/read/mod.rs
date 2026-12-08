@@ -14,4 +14,5 @@ pub mod relations;
 pub mod reminders;
 pub mod rules;
 pub mod status;
+pub mod trace;
 pub mod walk;

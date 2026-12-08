@@ -530,9 +530,15 @@ against its gate ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memo
 | A2-6 | Utility worked example reproduced ([recall §11](agent-memory-recall.md#11-utility-model)), U continuous at the first rating; eviction reversible; epoch bumps leave rules, facts, preferences and core memories untouched; suspect lessons auto-restore on helpful use |
 | A2-7 | AC-11 TPM part through the `agent-memory-keys` helper; the light CLI's closure still excludes TPM and HID libraries; TPM signing latency measured on hardware TPMs |
 
+**T1 - threads and provenance (round 27, [plan](plans/t1-threads.md))**, built ahead of P2's
+extraction at scale so a fork's copied context never enters a real store twice: session thread
+fields, `get --trace`, `get e-… --around`, `get --sessions`, `list --session`, fork-aware capture,
+injected text, the THREAD line of `context`, notes copied on fork. Left for P2: the source tag in
+recall (after the importance-ranking change lands), the years-long fixture (T1-A6, T1-A7).
+
 ### P3a - Agentic Org integration (3 weeks, Agentic Org repository)
 
-See §5. Acceptance AO-1 to AO-12.
+See §5. Acceptance AO-1 to AO-14.
 
 ### P3b - Emergent identity, events, remote access (4 weeks)
 
@@ -646,6 +652,8 @@ Proposed files (placement subject to the lead):
 | AO-10 | `agent-os memory about @alice` resolves the person through the member identity; sub-agents of a managed session write to the same agent store with their own session ids |
 | AO-11 | From inside a managed agent's sandbox, the Unix socket, the service admin key and the data root are unreachable; the TLS listener answers only to a valid injected token |
 | AO-12 | An injected agent token is scoped to its agent, expires with the session (≤ 24 h), is rotated through the token file, and is revoked when the session ends early |
+| AO-13 | Thread provenance end to end (T1): a managed session sends `session.kind`, `title` and `link` from the conversation and `thread_root_id`; a memory saved in a thread is recalled in the main conversation and `get --trace` returns that thread's link |
+| AO-14 | Fork without duplicates (T1): a forked thread sends `fork_of`; capturing its copied context stores nothing twice; the carry-over document is captured `injected` and never extracted |
 
 ## 6. Test plan summary
 
