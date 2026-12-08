@@ -345,10 +345,16 @@ signal log is append-only) and S, v, s recomputed. Salience can fall only throug
 signals (a near miss later marked resolved halves the `stakes` and `surprise` contributions), never
 silently.
 
-**As built in P1b** (round 21). A captured outcome or feedback writes its signals on its own event
-memory and on the memories its `refs` name; the `refs` signals are appended without queueing their
-re-appraisal yet, and the trajectory's other memories are reached only by behavioural tagging: both
-are follow-ups ([REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)). `reflect` with `from`
+**As built in P1b** (rounds 21 and 23). A captured outcome or feedback writes its signals on its own
+event memory and on the memories its `refs` name, and queues those memories' re-appraisal. An outcome
+captured with `meta.trajectory` also gives each other live memory of that trajectory (at most 200,
+recorded before it, not a rule, not already named by a ref) one `outcome` signal: the outcome's
+valence at half its intensity, with no tags, from the event's own source kind and trust, so the
+hook and external caps apply to it as to the event, and the memory is re-appraised. The tags stay
+off so that a trajectory's memories never count as failures of their own for the first-success row,
+and take no emotion label from an outcome they did not record. Behavioural tagging still reaches
+the neighbours in time with its own `tag` signal. A merged duplicate's survivor gets a `repetition`
+signal, a re-encounter use event, `support_count + 1` and a re-appraisal. `reflect` with `from`
 and no lesson attaches its self-report to those memories and re-appraises them. Stores written
 before P1b are backfilled (decision D6): each sleep cycle first queues `reappraise` jobs at the
 lowest priority for the next 200 memories (the cursor in `store_meta.appraisal_backfill`, `done` at
@@ -461,9 +467,8 @@ Petrov's (2006) approximation, so storage per memory is constant.
 **As built in P1b** (round 21): creation is recorded, at the memory's `recorded_at`, when it is
 consolidated (by the D6 backfill for older memories); `used` by `feedback --verdict helpful` and
 `reflect --helped` (`trajectory resolve` is P2); `opened` by `get` (never for a rule). Recall logs
-exposures (shown, weight 0) in the trajectory's or the session's scope. `about` drill-downs record
-nothing yet, and a merged duplicate's survivor gets its repetition signal but no re-encounter use
-event (follow-ups, [REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)). A memory with no
+exposures (shown, weight 0) in the trajectory's or the session's scope. A merged duplicate's survivor records a
+re-encounter use event (round 23). A memory with no
 use event yet ranks with `R = 1` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)).
 
 ### 6.2 Tiers

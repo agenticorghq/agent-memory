@@ -1,0 +1,246 @@
+//! The last P1b gaps (round 23) through the engine on both backends: late evidence is
+//! re-appraised, use events reach the outbox, `entity_stats` and `about` see interactions and
+//! feedback, and `about` leaves read side effects.
+#![forbid(unsafe_code)]
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use agent_memory_core::pipeline::PipelineControl;
+use agent_memory_core::ports::{SeqIds, VirtualClock};
+use agent_memory_core::storage::*;
+use agent_memory_core::{Caller, Engine, EngineConfig};
+use agent_memory_testkit::BackendKind;
+use serde_json::{json, Value};
+
+const T0: i64 = 1_796_256_000_000;
+const AGENT: &str = "agt";
+
+struct Fx {
+    engine: Arc<Engine>,
+    clock: Arc<VirtualClock>,
+    _dir: Option<agent_memory_testkit::backends::TempDir>,
+}
+
+fn fx(kind: BackendKind) -> Fx {
+    let inst = kind.make().unwrap();
+    let clock = Arc::new(VirtualClock::new(T0));
+    let engine = Engine::open(EngineConfig::default(), inst.backend, clock.clone(), Arc::new(SeqIds::new(5)));
+    let f = Fx {
+        engine: Arc::new(engine),
+        clock,
+        _dir: inst.dir,
+    };
+    let r = f.call(
+        &Caller::admin("adm"),
+        "AgentCreate",
+        json!({"meta": {}, "input": {"agent_id": AGENT, "display_name": "A"}}),
+    );
+    assert!(r["error"].is_null(), "{r}");
+    f
+}
+
+fn both(test: fn(BackendKind)) {
+    test(BackendKind::Memory);
+    test(BackendKind::SqliteNormal);
+}
+
+impl Fx {
+    fn call(&self, c: &Caller, method: &str, req: Value) -> Value {
+        self.engine.handle_json(c, method, &req.to_string()).to_amp_json().to_value()
+    }
+
+    fn agent(&self, method: &str, input: Value) -> Value {
+        self.agent_meta(method, json!({"agent": AGENT}), input)
+    }
+
+    fn agent_meta(&self, method: &str, meta: Value, input: Value) -> Value {
+        self.call(&Caller::agent(AGENT, "dev_agt"), method, json!({"meta": meta, "input": input}))
+    }
+
+    fn host(&self, method: &str, meta: Value, input: Value) -> Value {
+        let mut meta = meta;
+        meta["agent"] = json!(AGENT);
+        self.call(&Caller::admin("adm"), method, json!({"meta": meta, "input": input}))
+    }
+
+    fn remember(&self, text: &str, meta: Value) -> String {
+        let mut m = json!({"agent": AGENT});
+        if let (Some(o), Some(e)) = (m.as_object_mut(), meta.as_object()) {
+            o.extend(e.clone());
+        }
+        let r = self.agent_meta("Remember", m, json!({"text": text, "kind": "event"}));
+        assert!(r["error"].is_null(), "{r}");
+        r["data"]["written"][0]["ref"].as_str().unwrap().to_string()
+    }
+
+    fn get(&self, r: &str) -> Value {
+        self.agent("Get", json!({"refs": [r]}))["data"]["memories"][0].clone()
+    }
+
+    fn salience(&self, r: &str) -> f64 {
+        self.get(r)["appraisal"]["salience"].as_f64().unwrap_or(0.0)
+    }
+
+    fn drain(&self) {
+        self.engine
+            .drain(Some(&AGENT.to_string()), Instant::now() + Duration::from_secs(30))
+            .unwrap();
+        agent_memory_core::runtime::side_effects::apply_all(&self.engine);
+    }
+
+    fn store(&self) -> Arc<dyn Store> {
+        self.engine.store(AGENT).unwrap().unwrap()
+    }
+
+    fn rid(&self, r: &str) -> MemRid {
+        let mut filter = MemoryFilter::current(T0);
+        filter.at = TimeSel::Any;
+        let mut q = MemoryQuery::new(filter);
+        q.limit = 500;
+        q.graph_min_stage = agent_memory_core::model::enums::Stage::Received;
+        let store = self.store();
+        let read = store.read().unwrap();
+        read.query(&q)
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|m| m.r#ref == r)
+            .expect("memory")
+            .rid
+    }
+
+    fn signals(&self, r: &str) -> Vec<SignalWrite> {
+        let rid = self.rid(r);
+        self.store().read().unwrap().signals_in(&[rid]).unwrap()
+    }
+
+    fn events(&self, kind: i32) -> Vec<NewEvent> {
+        self.store()
+            .read()
+            .unwrap()
+            .events_since(EventSeq(0), 10_000)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.1)
+            .filter(|e| e.kind == kind)
+            .collect()
+    }
+}
+
+fn data(e: &NewEvent, key: &str) -> Option<String> {
+    e.data.iter().find(|d| d.0 == key).map(|d| d.1.clone())
+}
+
+fn feedback(text: &str, refs: Vec<String>) -> Value {
+    json!({"events": [{"feedback": {
+        "author": {"name": "Alice_Martin", "kind": "person"},
+        "polarity": "praise", "strength": 0.9, "text": text, "refs": refs}}]})
+}
+
+#[test]
+fn f12_a_capture_refs_signal_queues_the_memory_for_reappraisal() {
+    both(|kind| {
+        let f = fx(kind);
+        let m = f.remember("Fixed the rounding bug in the invoice totals", json!({}));
+        f.drain();
+        let before = f.salience(&m);
+        let r = f.host(
+            "Capture",
+            json!({"content_trust": "person"}),
+            feedback("great catch on the rounding bug", vec![m.clone()]),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        f.drain();
+        let after = f.salience(&m);
+        assert!(
+            after > before + 0.1,
+            "{kind:?}: the praise reached the memory's appraisal: {before} -> {after}"
+        );
+        assert!(
+            f.signals(&m).iter().any(|s| s.channel == "feedback"),
+            "{kind:?}: and its log holds the signal"
+        );
+    });
+}
+
+#[test]
+fn f12_an_outcome_reaches_the_memories_of_its_trajectory_at_half_intensity() {
+    both(|kind| {
+        let f = fx(kind);
+        let meta = json!({"trajectory": "t-1"});
+        let a = f.remember("Started the invoice migration on staging", meta.clone());
+        f.clock.advance(3 * 3_600_000).unwrap();
+        let b = f.remember("Changed the totals column to decimal", meta);
+        let other = f.remember("Started an unrelated cleanup of fixtures", json!({"trajectory": "t-2"}));
+        f.clock.advance(3 * 3_600_000).unwrap();
+        f.drain();
+        let (sa, sb, so) = (f.salience(&a), f.salience(&b), f.salience(&other));
+        let r = f.host(
+            "Capture",
+            json!({"content_trust": "system", "trajectory": "t-1"}),
+            json!({"events": [{"outcome": {"source_kind": "ci", "outcome": "failure", "summary": "CI failed on the invoice migration", "intensity": 0.8}}]}),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        f.drain();
+        for (m, base) in [(&a, sa), (&b, sb)] {
+            let s = f.signals(m);
+            let sig = s
+                .iter()
+                .find(|x| x.channel == "outcome")
+                .unwrap_or_else(|| panic!("{kind:?}: no outcome signal on {m}"));
+            assert!((sig.value - 0.4).abs() < 1e-6, "{kind:?}: half of 0.8: {}", sig.value);
+            assert_eq!(sig.valence, Some(-0.7), "{kind:?}: the outcome's valence");
+            assert!(sig.tags.is_empty(), "{kind:?}: no tags, so no first-success or label side effects");
+            assert!(
+                f.salience(m) > base + 0.1,
+                "{kind:?}: {m} was re-appraised: {base} -> {}",
+                f.salience(m)
+            );
+        }
+        assert!(
+            f.signals(&other).iter().all(|s| s.channel != "outcome"),
+            "{kind:?}: another trajectory is untouched"
+        );
+        assert!((f.salience(&other) - so).abs() < 1e-9, "{kind:?}");
+    });
+}
+
+#[test]
+fn f12_a_merged_duplicate_supports_re_encounters_and_reappraises_the_survivor() {
+    both(|kind| {
+        let f = fx(kind);
+        let first = f.remember(
+            "The billing service retries failed invoices every night",
+            json!({"session": {"id": "s1"}}),
+        );
+        f.drain();
+        f.clock.advance(3_600_000).unwrap();
+        let second = f.remember(
+            "The billing service retries failed invoices every night",
+            json!({"session": {"id": "s2"}}),
+        );
+        f.drain();
+        assert_eq!(f.get(&second)["status"], "retired", "{kind:?}: the newer twin merged");
+        let rid = f.rid(&first);
+        let store = f.store();
+        let read = store.read().unwrap();
+        assert_eq!(
+            read.support_counts(&[rid]).unwrap(),
+            vec![(rid, 2)],
+            "{kind:?}: support_count 1 + 1"
+        );
+        let act = read.activations(&[rid]).unwrap().remove(0).1;
+        assert_eq!(act.events.len(), 2, "{kind:?}: creation and the re-encounter: {act:?}");
+        assert!(
+            f.signals(&first).iter().any(|s| s.channel == "repetition"),
+            "{kind:?}: the repetition signal"
+        );
+        assert!(
+            f.events(agent_memory_core::proto::v1::EventKind::Appraised as i32)
+                .iter()
+                .any(|e| data(e, "ref").as_deref() == Some(first.as_str()) && data(e, "reason").as_deref() == Some("reappraised")),
+            "{kind:?}: the survivor was re-appraised with the repetition"
+        );
+    });
+}

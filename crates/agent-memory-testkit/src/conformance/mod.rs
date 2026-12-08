@@ -94,6 +94,8 @@ pub const CASES: &[(&str, Case)] = &[
     ("p1b_activation_port", p1b_cases::activation_port),
     // P1b-B11
     ("p1b_episode_search", p1b_cases::episode_search),
+    // P1b-gaps
+    ("p1b_gaps_support_counts", gaps_cases::support_counts),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -125,6 +127,7 @@ mod b5_cases;
 mod b6_cases;
 mod b7_cases;
 mod credential_cases;
+mod gaps_cases;
 mod graph_cases;
 mod lexical_cases;
 mod p1b_cases;

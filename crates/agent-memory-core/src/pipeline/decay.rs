@@ -74,6 +74,16 @@ pub fn record_use(txn: &mut dyn WriteTxn, m: &Memory, mut act: Activation, kind:
     settle(txn, m, act, pinned, at)
 }
 
+/// Records a use of `m` at `at` (a duplicate's re-encounter, a read, a helpful verdict): a memory
+/// with no activation yet gets its creation event first (and its detail's archive time), then the
+/// use is recorded and the tier settled. Returns whether the tier moved.
+pub fn use_memory(txn: &mut dyn WriteTxn, m: &Memory, kind: Use, at: Millis, now: Millis) -> Result<bool, ApiError> {
+    super::consolidate::init_activation(txn, m, now)?;
+    let act = txn.activations(&[m.rid])?.into_iter().next().map(|a| a.1).unwrap_or_default();
+    let pinned = txn.pinned(&[m.rid], now)?.contains(&m.rid);
+    record_use(txn, m, act, kind, at.max(m.recorded_at), pinned)
+}
+
 /// One batch of the sweep.
 pub fn step(txn: &mut dyn WriteTxn, now: Millis) -> Result<Step, ApiError> {
     let due = txn.tier_due(now, BATCH)?;
