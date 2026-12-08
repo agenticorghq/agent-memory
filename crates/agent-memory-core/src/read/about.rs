@@ -171,6 +171,44 @@ impl Budget {
     }
 }
 
+/// What `about` leaves behind, like `recall` (ingestion §3.8): the shown memories' exposures, a
+/// `recalled` event, and, for a drill-down (a section or a cursor asked for), an `opened` use
+/// event for each shown memory.
+fn side_effects(ctx: &Ctx, input: &AboutInput, node: &Node, shown: &[(MemRid, String)]) -> Result<(), ApiError> {
+    use crate::runtime::side_effects::Effect;
+    let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
+        (Some(t), _) => Some(format!("t:{t}")),
+        (None, Some(s)) => Some(format!("s:{s}")),
+        (None, None) => None,
+    };
+    let drill = !input.sections.is_empty() || !input.cursors.is_empty();
+    let mut effects = Vec::new();
+    for (i, (rid, _)) in shown.iter().enumerate() {
+        if let Some(scope) = &scope {
+            effects.push(Effect::Exposure {
+                scope: scope.clone(),
+                rid: *rid,
+                rank: i as u32 + 1,
+            });
+        }
+        if drill {
+            effects.push(Effect::Use {
+                rid: *rid,
+                kind: crate::model::activation::Use::Opened,
+                at: ctx.now,
+            });
+        }
+    }
+    effects.push(Effect::Recalled {
+        refs: shown.iter().take(20).map(|x| x.1.clone()).collect(),
+        query_hash: blake3::hash(format!("about {}", node.r#ref).as_bytes()).to_hex()[..16].to_string(),
+        session: ctx.session_id(),
+        at: ctx.now,
+    });
+    ctx.engine.side_effects.push(ctx.agent()?, effects);
+    Ok(())
+}
+
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: AboutInput = decode_input(input)?;
     let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
@@ -401,10 +439,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         ..Default::default()
     };
     let mut cursor_hint = None;
+    // The memories the answer shows, for the read's side effects (ingestion §3.8).
+    let mut shown: Vec<(MemRid, String)> = Vec::new();
     if want(AboutSection::Facts) {
         let lines: Vec<String> = facts.iter().map(fact_line).collect();
         let (s, n, next) = bud.page(&input, ("facts", "FACTS", 'f'), &lines, 20, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("facts", c)));
+        shown.extend(facts[s..s + n].iter().map(|m| (m.rid, m.r#ref.clone())));
         out.facts = Some(AboutPage {
             items: facts[s..s + n].iter().map(item).collect(),
             total: facts.len() as u32,
@@ -436,6 +477,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let lines: Vec<String> = episodes.iter().map(episode_line).collect();
         let (s, n, next) = bud.page(&input, ("episodes", "EPISODES", 'e'), &lines, 25, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("episodes", c)));
+        shown.extend(episodes[s..s + n].iter().map(|m| (m.rid, m.r#ref.clone())));
         out.episodes = Some(AboutPage {
             items: episodes[s..s + n].iter().map(item).collect(),
             total: episodes.len() as u32,
@@ -473,6 +515,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             node.r#ref
         ));
     }
+    side_effects(ctx, &input, &node, &shown)?;
     let rendered = text.render();
     if ctx.render_text() {
         out.text = rendered.clone();

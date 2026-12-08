@@ -467,8 +467,8 @@ Petrov's (2006) approximation, so storage per memory is constant.
 **As built in P1b** (round 21): creation is recorded, at the memory's `recorded_at`, when it is
 consolidated (by the D6 backfill for older memories); each use event that adds activation also writes a `used` event; `used` by `feedback --verdict helpful` and
 `reflect --helped` (`trajectory resolve` is P2); `opened` by `get` (never for a rule). Recall logs
-exposures (shown, weight 0) in the trajectory's or the session's scope. A merged duplicate's survivor records a
-re-encounter use event (round 23). A memory with no
+exposures (shown, weight 0) in the trajectory's or the session's scope. `about` drill-downs record `opened` and a merged
+duplicate's survivor a re-encounter (round 23). A memory with no
 use event yet ranks with `R = 1` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)).
 
 ### 6.2 Tiers

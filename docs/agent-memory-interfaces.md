@@ -1026,8 +1026,7 @@ and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 
 Events never carry memory text; a subscriber fetches what it is allowed to read with `get`.
 
-As built in P1b (rounds 21 and 23): `recalled` comes from `recall` only until round 23's `about`
-(F16); a `used` event is written in the transaction of each use event that adds activation (a
+As built in P1b (rounds 21 and 23): `recalled` comes from `recall`, and from `about` since round 23; a `used` event is written in the transaction of each use event that adds activation (a
 helpful `feedback`, `reflect --helped`, `get`'s `opened`, a merged duplicate's `reencounter`; never
 for creation, exposures or replay); `entity link` and a captured author write `entity_created` when
 they create the node and `entity_updated` when they change one.

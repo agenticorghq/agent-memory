@@ -237,7 +237,9 @@ the agent's lane queue is past 1,024 operations; the count is the agent's own
 `status.side_effects_dropped` (round 22), not an event. Buffered effects not written yet are lost
 with the process, like an unsynced background commit. They are never in `ops_log`, never part of an
 idempotent replay and never change a read's `revision`. The effects built are recall's exposures
-and `recalled` event and `get`'s `opened` use event; `about` and `list` leave none yet.
+and `recalled` event, `get`'s `opened` use event, and (round 23) `about`'s: exposures and a `recalled` event
+for the facts and episodes it shows, and an `opened` use event for each of them when the call is a
+drill-down (a section or a cursor asked for); `list` leaves none yet.
 
 ## 4. Capture and episodes
 

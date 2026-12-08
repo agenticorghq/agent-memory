@@ -377,3 +377,38 @@ fn f13_entity_stats_count_interactions_and_feedback_and_about_shows_the_last_fee
         );
     });
 }
+
+#[test]
+fn f16_about_leaves_exposures_a_recalled_event_and_drill_down_uses() {
+    both(|kind| {
+        let f = fx(kind);
+        let meta = json!({"agent": AGENT, "session": {"id": "s-about"}});
+        let r = f.agent_meta(
+            "Remember",
+            meta.clone(),
+            json!({"text": "Billing_Service retries failed invoices nightly", "about": ["Billing_Service"], "kind": "fact"}),
+        );
+        let a = r["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        f.drain();
+        let revision = f.agent("Status", json!({}))["meta"]["revision"].clone();
+        let about = f.agent_meta("About", meta.clone(), json!({"entity": "Billing_Service"}));
+        assert!(about["error"].is_null(), "{kind:?}: {about}");
+        f.drain();
+        let recalled = f.events(EventKind::Recalled as i32);
+        assert_eq!(recalled.len(), 1, "{kind:?}: one recalled event");
+        assert!(data(&recalled[0], "refs").unwrap_or_default().contains(&a), "{kind:?}");
+        let rid = f.rid(&a);
+        let exp = f.store().read().unwrap().exposures_of(&[rid]).unwrap();
+        assert_eq!(exp.len(), 1, "{kind:?}: an exposure in the session's scope");
+        assert_eq!(exp[0].scope.0, "s:s-about");
+        assert!(used(&f, &a).is_empty(), "{kind:?}: the first page is not a drill-down");
+        // A drill-down into one section opens what it shows.
+        let _ = f.agent_meta("About", meta, json!({"entity": "Billing_Service", "sections": ["facts"]}));
+        f.drain();
+        let ev = used(&f, &a);
+        assert_eq!(ev.len(), 1, "{kind:?}: opened by the drill-down");
+        assert_eq!(data(&ev[0], "use").as_deref(), Some("opened"));
+        // Read side effects never change the revision.
+        assert_eq!(f.agent("Status", json!({}))["meta"]["revision"], revision, "{kind:?}");
+    });
+}
