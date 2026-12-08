@@ -31,6 +31,7 @@ pub struct ReaderBudget {
     inner: Mutex<BudgetInner>,
     cv: Condvar,
     tick: AtomicU64,
+    opened: AtomicU64,
     next_id: AtomicU64,
 }
 
@@ -41,6 +42,7 @@ impl ReaderBudget {
             inner: Mutex::new(BudgetInner::default()),
             cv: Condvar::new(),
             tick: AtomicU64::new(0),
+            opened: AtomicU64::new(0),
             next_id: AtomicU64::new(0),
         })
     }
@@ -48,6 +50,11 @@ impl ReaderBudget {
     /// Reader connections alive now (for status and tests).
     pub fn live(&self) -> usize {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).live
+    }
+
+    /// Reader connections opened so far (a reopen after a close counts again; tests, status).
+    pub fn opens(&self) -> u64 {
+        self.opened.load(Ordering::Relaxed)
     }
 
     pub fn max(&self) -> usize {
@@ -188,7 +195,10 @@ impl ReaderPool {
                 let made = p
                     .budget
                     .reserve(p, deadline)
-                    .and_then(|()| open().inspect_err(|_| p.budget.release(1)));
+                    .and_then(|()| open().inspect_err(|_| p.budget.release(1)))
+                    .inspect(|_| {
+                        p.budget.opened.fetch_add(1, Ordering::Relaxed);
+                    });
                 if made.is_err() {
                     let mut g = p.state.lock().unwrap_or_else(|e| e.into_inner());
                     g.live -= 1;
@@ -224,13 +234,15 @@ impl ReaderPool {
         p.budget.release(1);
     }
 
-    /// Closes the idle connections (a setting changed: they reopen with it).
-    pub fn drain_idle(&self) {
+    /// Keeps the idle connections for which `keep` answers true (it may change them in place) and
+    /// closes the others.
+    pub fn retain_idle(&self, keep: impl Fn(&Connection) -> bool) {
         let p = &self.shared;
         let n = {
             let mut g = p.state.lock().unwrap_or_else(|e| e.into_inner());
-            let n = g.idle.len();
-            g.idle.clear();
+            let before = g.idle.len();
+            g.idle.retain(|c| keep(c));
+            let n = before - g.idle.len();
             g.live -= n;
             n
         };

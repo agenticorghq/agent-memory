@@ -22,6 +22,8 @@ impl SqliteWriteTxn {
             let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
             if r.is_err() {
                 let _ = c.execute_batch("ROLLBACK");
+            } else {
+                self.tally.apply();
             }
             self.slot.put(c);
             r?;
@@ -35,10 +37,13 @@ impl SqliteWriteTxn {
             return Err(rows::integrity("transaction"));
         };
         let slot = self.slot.clone();
+        let mut tally = self.tally.take();
         Ok(CommitStep::Durable(Box::new(move || {
             let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
             if r.is_err() {
                 let _ = c.execute_batch("ROLLBACK");
+            } else {
+                tally.apply();
             }
             slot.put(c);
             r.map(|_| rev)

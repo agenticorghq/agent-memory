@@ -229,14 +229,16 @@ fn run(
         // The write is committed: a busy or failing read for `pending` and `revision` must not
         // turn it into an error, so it becomes a warning.
         let post = (|| -> Result<(), ApiError> {
-            let r = store.read()?;
-            let depth = r.pipeline_depth()?;
+            let depth = crate::storage::PipelineDepth {
+                pending_memories: store.pending_memories()?,
+                ..Default::default()
+            };
             meta_out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
             if crate::runtime::backpressure::backlog(&depth, &engine.cfg.backpressure) {
                 meta_out.warnings.push("pipeline_backlog".into());
             }
             if out.revision.is_none() {
-                meta_out.revision = r.revision()?.0;
+                meta_out.revision = store.read()?.revision()?.0;
             }
             Ok(())
         })();
