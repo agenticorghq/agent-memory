@@ -1447,7 +1447,9 @@
       "said",
       "multilingual",
       "temporal",
-      "rules"
+      "rules",
+      "importance",
+      "importance_guard"
      ],
      "description": "Query subset for per-subset metrics (S3)."
     },

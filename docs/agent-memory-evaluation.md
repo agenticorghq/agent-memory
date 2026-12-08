@@ -161,7 +161,12 @@ the bench's `--tune ni=1,nr=1`, real embedder, both backends alike): on `s03_ret
 0.861 with and 0.866 without, NDCG@k 0.733 with and 0.750 without, **1.7 points below, so the gate
 fails on NDCG@k** (recall's 0.5 holds); `s03_retrieval_p1b` is 1.000 / 1.000 either way. The loss is
 `I` (without it alone 0.750; without `R` alone 0.739), on a corpus with no outcomes or feedback where
-`I` reads novelty-only salience. The defaults are unchanged pending the architect's decision.
+`I` reads novelty-only salience. Round 24 switched `I` off (AM-ADR-90); round 25 made it boost-only,
+evidence-backed and gated to near-ties, and switched it on (AM-ADR-91): without the vector model,
+`s03_retrieval_p1a` NDCG@k is 0.668 with and without it (0.660 with the round-24 form), and the new
+`s03_importance_p1b` trace shows the lift (near-ties 0.641 to 1.000) and the guard (a clearly better
+plain note stays first: 1.000, against 0.587 with the round-24 form). The gate with the real
+embedder is to be re-run once the model can be fetched.
 
 ### 4.2 Calibrating fusion weights
 

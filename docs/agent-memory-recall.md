@@ -140,7 +140,7 @@ final(d) = rrf(d) · T · C · U · S · B · X · R · I
 | `B` time-bounded | 1.15 for a current time-bounded memory (plans, freezes): read as current with a `valid_to` (a superseded memory is never current) | |
 | `X` stale | 0.7 when the memory's source anchor is stale | Re-read before relying |
 | `R` activation | `0.75 + 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25 ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
-| `I` salience | `0.9 + 0.3 · S`; 1 unless `recall.salience_factor` is on (off by default, AM-ADR-90, round 24) | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
+| `I` importance | `1 + g · e · (0.2 + 0.1 · |v|)`, range 1.0-1.3: `e = max(0, S − 0.55) / 0.45` is the salience above what engine-computed channels reach alone (§3.2.1), `|v|` the emotional intensity, `g` the near-tie gate. Never below 1. On by default (round 25, AM-ADR-91; it was `0.9 + 0.3 · S` and off, AM-ADR-90) | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
 
 Factors by phase: P1a uses `T`, `C`, `S` and `B`; P1b adds `R` and `I` (appraisal and activation);
 P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
@@ -153,9 +153,38 @@ LongMemEval-S the grid's best is again `w_L = 1.0, w_V = 0.75, w_G = 0.75, k = 2
 confirm 0.752), and the factors cost 0.5 points of turn NDCG@10 there, where `R` has no use events
 to read ([evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)).
 
-`R` and `I` are deliberately bounded (together at most ×1.5, at least ×0.68) so relevance decides
+#### 3.2.1 Importance (`I`), as of round 25
+
+Round 24 switched `I` off (AM-ADR-90): its affine form `0.9 + 0.3 · S` cost S3 1.7 NDCG points. Two
+causes, both fixed in round 25 (AM-ADR-91):
+
+- **It lowered memories.** A memory with no evidence scored 0.9, so `I` reordered a corpus with no
+  outcomes or feedback by its novelty-only salience (novelty is `1 −` the nearest cosine, so a
+  memory that restates or updates an earlier topic, the answer to a knowledge-update question, was
+  the one pushed down). Now `I` reads only salience above `0.55`, the cap appraisal puts on
+  `novelty`, `repetition`, `goal` and `self_report` (model §4.3); `social` with `novelty` stays
+  under it. Above it there is evidence: a person's feedback, an outcome, stakes, surprise or a tag.
+  `I` is `1 + e · (0.2 + 0.1 · |v|)`: never below 1, and emotional intensity (a strong success or a
+  strong failure alike: the sign of `v` never matters) adds to the lift. Residual: `social` with a
+  `goal` signal (0.58) passes the floor by 0.03 without evidence, a lift of at most ×1.01.
+- **RRF keeps ranks, not margins.** At `k = 20` the first and third places of one list differ by
+  about 9 %, however far apart their BM25 scores are, so any multiplier above that can lift a
+  memory past a clearly better match. `I` is therefore gated: `g = clamp((q − 0.6) / 0.3, 0, 1)` with
+  `q` the memory's closeness to the best of its list, the larger of its BM25 score over the list's
+  best and its cosine's place between the vector list's lowest and highest. A near-tie (`q ≥ 0.9`)
+  gets the whole lift; a memory well behind (`q ≤ 0.6`), or found only by the graph or as a
+  neighbour, gets none.
+
+Measured (no vector model in that run; `s03_importance_p1b`, 24 components with one
+evidence-backed event and two plain notes each, all at system trust): near-tie queries, where the
+event is the answer, NDCG@10 0.641 without `I`, 1.000 with it; guard queries, where a detail only a
+note has makes the note the answer, 1.000 without `I`, 0.587 with the round-24 form, **1.000 with
+the gated form**; `s03_retrieval_p1a` (no evidence anywhere) 0.668 with and without, against 0.660
+with the round-24 form. Memory and SQLite give the same numbers.
+
+`R` and `I` are deliberately bounded (together at most ×1.625, at least ×0.75) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
-relevance dominant. Valence does not enter the score. All weights are configuration, calibrated by
+relevance dominant. The sign of valence does not enter the score; its intensity lifts an evidence-backed memory (§3.2.1). All weights are configuration, calibrated by
 the procedure of [evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights) (S3,
 LongMemEval and S8). The defaults above come from the first calibration (E2, round 16): E1's
 weights (`w_L = 1.0, w_V = 1.0, w_G = 0.8, k = 60`) let the weaker generator's head interleave with

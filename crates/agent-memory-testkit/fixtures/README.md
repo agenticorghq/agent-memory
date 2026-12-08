@@ -17,7 +17,7 @@ fixtures/
   trace.schema.json         JSON Schema (2020-12) of one trace line
   traces/*.jsonl            the traces, one suite part per file
   tools/validate.py         validator (Python 3, standard library, no network)
-  tools/gen_s02_high_fanout.py, tools/gen_s03_retrieval.py, tools/gen_notes_watch.py, tools/gen_b4_p1b.py, tools/gen_p1b_ranking.py   generators of the large traces, of the notes and watchpoint pair, of the P1b capture pair and of the P1b ranking files (S3, S5, S6, S8)
+  tools/gen_s02_high_fanout.py, tools/gen_s03_retrieval.py, tools/gen_notes_watch.py, tools/gen_b4_p1b.py, tools/gen_p1b_ranking.py, tools/gen_importance.py   generators of the large traces, of the notes and watchpoint pair, of the P1b capture pair and of the P1b ranking files (S3, S5, S6, S8)
   external/longmemeval.md   adapter design for LongMemEval
 ```
 
@@ -29,6 +29,7 @@ fixtures/
 | `s02_rules_p1b.jsonl` | S2 | P1b: `rule apply` to several agents (created, unchanged, superseded on a changed text, a per-agent `not_found`, idempotent replay), `rule retract` by key for listed agents and for every holder, an agent credential refused, contradicting rules (require and forbid one target) both delivered with `rule_contradiction` by `recall`, `about` and `context`. All steps `phase: P1b` |
 | `s03_retrieval_p1a.jsonl` | S3 | Generated: 300 memories of a software team (pt and es included), 64 graded queries (two small-store frequent-term cases): lexical, paraphrase, entity, "what did X say about Y", multilingual |
 | `s03_retrieval_p1b.jsonl` | S3 | Generated (round 22): the activation and salience factors on equal text (a salient failure ahead of a plain note, a memory found helpful ahead of its unused twin) and the `said` subset through an authored episode (the author's message boosted x1.5, B11's generator E); the large-corpus gate (with `R` and `I` on, within 1 point) is the bench's |
+| `s03_importance_p1b.jsonl` | S3 | Generated (round 25, `tools/gen_importance.py`): 24 components, each with one evidence-backed event (captured incident, revert, CI failure, rejected review, or a person's correction or praise) and two plain notes at equal trust; 24 near-tie queries where the event is the answer (subset `importance`) and 12 where a detail only a note has makes the note the answer (`importance_guard`): `I` should lift the first and leave the second |
 | `s04_governance_isolation.jsonl` | S4 | Trust by connection, trust caps, collapse by trust, untrusted filtering, isolation of two agents, every admin operation refused to an agent credential |
 | `s05_structured_queries.jsonl` | S5 | Counts, timelines, around, valid_between, group_by kind, predicate, subject, month, day |
 | `s07_live_pipeline_p1a.jsonl` | S7 | No-settle retrievability at `received`, gist and detail at intake, `meta.pending`, idempotent replay |

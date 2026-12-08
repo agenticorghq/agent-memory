@@ -555,7 +555,7 @@ query_embed_max_tokens = 32                 # the query is embedded from its fir
 graph_waits_for_vector = false              # true: the graph's second wave waits for V until the cut-off (deterministic harnesses)
 embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk
 lexical_max_terms = 24                      # experiment: fewer keeps only the highest-IDF terms; the lexical candidate limit stays 50 (AM-ADR-82)
-salience_factor = false                     # rank with I (salience); off by default: S3 lost 1.7 NDCG points to novelty-only salience (AM-ADR-90)
+salience_factor = true                      # rank with I (importance): boost-only, evidence-backed salience, near-ties only (AM-ADR-91)
 
 [worker]
 extractor = "none"                          # none | command | http
