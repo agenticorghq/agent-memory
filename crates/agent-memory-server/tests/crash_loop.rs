@@ -205,11 +205,12 @@ fn present(env: &Env, sock: &Path, token: &str, agent: &str, refs: &[String]) ->
         let body = json!({"meta": {"agent": agent, "render": "json"}, "input": {"refs": chunk}});
         loop {
             match call(env, sock, token, "Get", &body) {
-                Ok(v) => {
+                // An error answer (busy, draining) is not "absent": ask again.
+                Ok(v) if v.pointer("/data/memories").is_some() => {
                     found += v.pointer("/data/memories").and_then(Value::as_array).map_or(0, Vec::len);
                     break;
                 }
-                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                _ => std::thread::sleep(Duration::from_millis(20)),
             }
         }
     }
@@ -270,6 +271,24 @@ fn crash_loop(cycles: usize) {
             .collect()
     };
 
+    // Between kills: every writer's newest 150 acknowledgements and every 25th older one (the whole
+    // set is checked once at the end; a full check every cycle is quadratic).
+    let sample_of = |agent: &str| -> Vec<String> {
+        writers
+            .iter()
+            .filter(|w| w.agent == agent)
+            .flat_map(|w| {
+                let v = w.acked.lock().unwrap();
+                let n = v.len();
+                v.iter()
+                    .enumerate()
+                    .filter(|(i, _)| i + 150 >= n || i % 25 == 0)
+                    .map(|(_, (_, r))| r.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
+
     let mut rng = 0x2545_f491_4f6c_dd1du64;
     let mut checked = 0usize;
     for cycle in 1..=cycles {
@@ -278,7 +297,7 @@ fn crash_loop(cycles: usize) {
         rng ^= rng >> 7;
         rng ^= rng << 17;
         std::thread::sleep(Duration::from_millis(150 + rng % 450));
-        let before: BTreeMap<String, Vec<String>> = agents.iter().map(|(a, _)| (a.clone(), refs_of(a))).collect();
+        let before: BTreeMap<String, Vec<String>> = agents.iter().map(|(a, _)| (a.clone(), sample_of(a))).collect();
         server.kill().expect("kill -9");
         let _ = server.wait();
         server = m.serve();

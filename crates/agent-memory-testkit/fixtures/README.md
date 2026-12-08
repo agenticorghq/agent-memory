@@ -17,7 +17,7 @@ fixtures/
   trace.schema.json         JSON Schema (2020-12) of one trace line
   traces/*.jsonl            the traces, one suite part per file
   tools/validate.py         validator (Python 3, standard library, no network)
-  tools/gen_s02_high_fanout.py, tools/gen_s03_retrieval.py   generators of the two large traces
+  tools/gen_s02_high_fanout.py, tools/gen_s03_retrieval.py, tools/gen_notes_watch.py   generators of the large traces and of the notes and watchpoint pair
   external/longmemeval.md   adapter design for LongMemEval
 ```
 
@@ -30,8 +30,10 @@ fixtures/
 | `s04_governance_isolation.jsonl` | S4 | Trust by connection, trust caps, collapse by trust, untrusted filtering, isolation of two agents, every admin operation refused to an agent credential |
 | `s05_structured_queries.jsonl` | S5 | Counts, timelines, around, valid_between, group_by kind, predicate, subject, month, day |
 | `s07_live_pipeline_p1a.jsonl` | S7 | No-settle retrievability at `received`, gist and detail at intake, `meta.pending`, idempotent replay |
+| `s07_notes_p1a.jsonl` | S7 | Generated (A13): per-session note deltas, `note commit` of the caller's own, the stale-`if_etag` conflict per section, `too_large`, session-scope privacy, pinned NOTES and a byte-identical etag in `context` (I-10) |
 | `s10_boundaries_p1a.jsonl` | S10 | `act_as`, `content_trust`, `attribution` refused to agents; naming another agent; host tokens: scope, revocation, expiry, agent delete |
 | `s11_entities_p1a.jsonl` | S11 | Exact resolution, kind hints, about sections, budget, pagination, personal memories, `about self`, relations by direction, predicate, depth 2, as_of; same-name people (P1b steps) |
+| `s11_watchpoints_p1a.jsonl` | S11 | Generated (A13): `watch add`, `watch list`, `watch done`, REMINDERS in `context`, `recall` and `about` from `touched` values or a spotted entity, one-shot completion, at most 5 at once |
 
 Run `python3 tools/validate.py` after any change; it must print `all pass`.
 

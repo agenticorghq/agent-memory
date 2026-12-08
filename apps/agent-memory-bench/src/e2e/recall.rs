@@ -238,6 +238,14 @@ pub fn run(o: &Options) -> Result<(), String> {
                             .map(|((qs, tok), sb)| json!({"op": "calls", "cli": cli_s, "verb": ["recall"], "args": qs, "env": env_of(&m, &sb.host_ip, tok)}))
                             .collect();
                         let lines = run_workers(&mut boxes, &o.work, &bench, &o.cli, specs)?;
+                        let mut why: std::collections::BTreeMap<String, usize> = Default::default();
+                        for l in lines.iter().flatten().filter(|l| !l["ok"].as_bool().unwrap_or(false)) {
+                            let text = l["err"].as_str().unwrap_or("exit 0 but not ok").trim().replace('\n', " ");
+                            *why.entry(text.chars().take(120).collect()).or_default() += 1;
+                        }
+                        if !why.is_empty() {
+                            eprintln!("    failed calls: {why:?}");
+                        }
                         let row = summarize(size, kname, clients, label, if cache == "cold" { "cold" } else { "warm" }, &lines);
                         eprintln!(
                             "  {kname} x{clients} {label:>4} {cache}: n={} p50 {:.1} p95 {:.1} p99 {:.1} ms, server p50 {:.1}, late {:.1}% (load {})",

@@ -2,7 +2,9 @@
 //! acknowledgement, over the Unix socket and over loopback `tls://`, against a real
 //! `agent-memoryd` holding a store of 10k or 100k memories (server and CLI §11: p95 <= 10 ms on
 //! Linux NVMe; architecture §8: the acknowledgement alone <= 5 ms). The server's share is
-//! `meta.elapsed_ms`, in whole milliseconds. The two transports are interleaved block by block.
+//! `meta.elapsed_ms`, in whole milliseconds. The two transports are interleaved block by block, and
+//! calls are paced at 80 ms: the per-agent write limit is 20 a second (ingestion §3.5), which a
+//! closed loop would hit and be answered `busy`.
 
 use std::path::PathBuf;
 
@@ -53,7 +55,7 @@ pub fn run(o: &Options) -> Result<(), String> {
                     )]
                 })
                 .collect();
-            lines(&json!({"cli": cli, "verb": ["remember"], "env": env, "args": args}));
+            lines(&json!({"cli": cli, "verb": ["remember"], "env": env, "args": args, "pace_ms": 80}));
         }
         // Interleaved in blocks of 25 so that drift in load hits both.
         let block = 25;
@@ -70,7 +72,9 @@ pub fn run(o: &Options) -> Result<(), String> {
                         )]
                     })
                     .collect();
-                got[t].extend(lines(&json!({"cli": cli, "verb": ["remember"], "env": env, "args": args})));
+                got[t].extend(lines(
+                    &json!({"cli": cli, "verb": ["remember"], "env": env, "args": args, "pace_ms": 80}),
+                ));
             }
             done += n;
         }

@@ -55,7 +55,11 @@ pub fn calls(spec: &Value, out: &mut impl Write) -> Result<(), String> {
         .iter()
         .filter_map(|(k, v)| v.as_str().map(|v| (k.as_str(), v)))
         .collect();
+    let pace = std::time::Duration::from_millis(spec["pace_ms"].as_u64().unwrap_or(0));
     for args in spec["args"].as_array().ok_or("args")? {
+        if !pace.is_zero() {
+            std::thread::sleep(pace);
+        }
         let args: Vec<&str> = args.as_array().ok_or("args")?.iter().filter_map(Value::as_str).collect();
         let mut c = Command::new(cli);
         c.env_clear().args(&verb).args(&args).args(["--format", "json"]);
@@ -80,7 +84,7 @@ pub fn calls(spec: &Value, out: &mut impl Write) -> Result<(), String> {
                 "srv_ms": meta["elapsed_ms"].as_f64().unwrap_or(-1.0),
                 "late": degraded.contains(&"vector_late"),
                 "no_vector": degraded.contains(&"vector_unavailable"),
-                "err": if o.status.success() { Value::Null } else { Value::String(String::from_utf8_lossy(&o.stderr).chars().take(200).collect()) },
+                "err": if o.status.success() && body["ok"].as_bool() == Some(true) { Value::Null } else { Value::String(format!("{} {}", body["error"], String::from_utf8_lossy(&o.stderr)).chars().take(200).collect()) },
             })
         )
         .ok();

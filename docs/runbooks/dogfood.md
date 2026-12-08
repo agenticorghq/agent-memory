@@ -1,0 +1,126 @@
+# Dogfood runbook: running agent-memory for the team
+
+Status: P1a exit (A13). Every command below was run once against the binaries of this branch
+(`agent-memoryd`, `agent-memory`), on Linux. Outputs are abbreviated; ids and pins differ on your
+machine. Admin is whoever holds an admin key file: there is no root step and no polkit.
+
+## 1. Start a server
+
+```sh
+agent-memoryd init --listen 0.0.0.0:7720        # use the address sandboxes reach; default 127.0.0.1:7720
+agent-memoryd serve                             # foreground; run it under your supervisor; SIGTERM stops it cleanly
+```
+
+`init` creates the data root (`$AGENT_MEMORY_DATA_ROOT`, else `~/.local/share/agent-memory`), the
+server id, two TLS key pins (current and next), the Unix socket path (`$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock`)
+and the **owner admin key**, a `0600` file under `~/.config/agent-memory/keys/<server id>/adm_….key`.
+It prints the pins and the key's id. Whoever can read that file administers the server, and every
+admin action is audited with its id. A second `init` refuses. `serve` prints
+`agent-memoryd serving: unix:… tls://…` when it accepts calls; a second `serve` on the same data root
+exits and names the first one's listeners.
+
+Serve with the embedding model by `serve --model-dir <dir>` (build feature `embed`), or leave it off:
+recall then runs lexical and graph only and says `vector_unavailable`.
+
+## 2. Give each agent an identity file, committed in the repository
+
+On the machine that holds the owner key (same user as the server, over the Unix socket the approval is automatic):
+
+```sh
+cd my-repo
+agent-memory init backend --name "Backend agent"
+```
+
+This creates the agent on the server, enrolls this machine (a device key, `0600`, under the
+configuration directory) and writes `.agents/agent-memory/backend/agent-memory.json`: schema, handle,
+agent id, display name, the server id, its URLs and its two TLS pins, no secrets. **Commit it.**
+Add to the agent's instructions the line `init` prints
+(`Your long-term memory is agent-memory: run agent-memory primer, then remember and recall as it says.`).
+
+Anyone who clones the repository and has a credential for that agent uses the identity file as is:
+`agent-memory whoami`, `remember`, `recall`. A second machine of a person logs in with
+`agent-memory login` (it waits for an admin's approval: `agent-memory enrollment list|approve|deny`).
+With several identity files in one repository the agent must be named (`--agent <handle>` or
+`AGENT_MEMORY_AGENT`); the CLI never guesses.
+
+## 3. Sandboxes
+
+A sandbox (CI job, container, a coding agent's VM) has no device key and no identity file. It gets
+three environment variables and nothing else.
+
+**Over TLS, with an injected token** (the server on another host, or a sandbox in its own network namespace):
+
+```sh
+# on the admin side: a token for the agent, at most 86,400 s (24 h), prints tok_… then amt_…
+agent-memory token issue agt_01m99zy726e1rt500qdxp6x3yw --ttl-s 3600 --label ci-sandbox
+
+# in the sandbox
+export AGENT_MEMORY_SERVER=tls://memory.internal:7720
+export AGENT_MEMORY_SERVER_PIN=sha256:0a49…46f0          # either pin from `init`, or from the identity file
+export AGENT_MEMORY_TOKEN=amt_…                          # or AGENT_MEMORY_TOKEN_FILE=/run/secrets/memory-token
+agent-memory recall "rounding mode"
+```
+
+The token is bound to the agent: `--agent` naming another agent is refused before any call, and the
+server says `not_found`. A token file that the host rewrites before expiry is re-read on every call.
+Re-issue before the token expires; a sandbox never renews.
+
+**By mounting the Unix socket** (a container on the same host as the server): bind-mount
+`$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` and set `AGENT_MEMORY_SERVER=unix:/path/in/container`
+and `AGENT_MEMORY_TOKEN`. The socket's peer user is checked as hygiene, never as a right: the token
+is what grants access.
+
+Sandboxes and the server on one host: bind the server to an address the sandbox reaches (a veth, a
+bridge) or to `0.0.0.0`. Measured end to end, recall from a fresh CLI process in its own network
+namespace is in the A1a-9 report; the network hop itself is a few tens of microseconds.
+
+**A host that needs to administer** (create agents, issue tokens) without the owner's key holds a
+service admin key. Create it with the server stopped:
+
+```sh
+mkdir -m 700 /srv/keys
+agent-memoryd admin key add --kind service --name ci-host --out /srv/keys/ci-host.key
+```
+
+then on that host `export AGENT_MEMORY_ADMIN_KEY=/srv/keys/ci-host.key` (the directory must be `0700`; the
+key's id is the sidecar `ci-host.key.id`). When the CLI is pointed at the server by
+`AGENT_MEMORY_SERVER` also set `AGENT_MEMORY_SERVER_ID=srv_…`, or the proof is for no server and is
+refused. `agent-memory admin key list` shows keys and their kind; `admin key revoke <id>` ends a key and its tokens.
+`agentmemoryd init --service-admin <file>` makes one at the start.
+
+## 4. Issue and revoke
+
+```sh
+agent-memory token list                       # id, agent, label
+agent-memory token revoke tok_01m99zybwz…     # the next call with that token: error unauthenticated: the credential has been revoked
+agent-memory device list                      # enrolled machines
+agent-memory device revoke dev_01m99zy72m…    # its tokens go with it
+agent-memory agent delete <agent id>          # archives the store and revokes every credential of the agent (--purge deletes it)
+```
+
+A revoked device is not noticed by `agent-memory login` (it says `already logged in`): delete the
+device's two files under `~/.config/agent-memory/keys/<server id>/` (`agt_….device`, `agt_….key`) and
+run `agent-memory login` again.
+
+## 5. Rotate the TLS key
+
+```sh
+agent-memory tls rotate
+sha256:871e…c8        # the pin now current (it was the "next" one)
+sha256:3a44…bd        # the new next pin
+```
+
+Identity files and sandboxes list two pins (current and next). Rotating once needs no edit: the
+pin that was next is now current, so every client still matches. **Before the next rotation**, replace
+the pins in the committed identity files and in `AGENT_MEMORY_SERVER_PIN` by the two printed ones;
+rotating twice with no edit leaves clients with a pin that matches neither.
+
+## 6. What to watch while dogfooding
+
+- `agent-memory status`: the agent, its pipeline depth (pending, ready, running, dead jobs) and whether the embedder is ready.
+- A recall answering `meta.degraded: ["vector_late"]` lost its vector branch to the 80 ms deadline; it is
+  counted in the A1a-9 bench. Everything else of the result is complete.
+- Offline: a `remember` made while the server is down is spooled on the client and replayed with the same
+  idempotency key at the next successful call (`agent-memory spool list`, `agent-memory spool flush`).
+- Triage issues from the week of use against the exit criterion in the P1a plan (daily use over the Unix
+  socket and TLS).
