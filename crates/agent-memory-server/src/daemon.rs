@@ -18,6 +18,8 @@ agent-memoryd - the agent-memory server
   serve    run the server in the foreground (SIGTERM or Ctrl-C stops it)
   schema   print the JSON Schemas of the operations: schema [<op>|all]
   setup    install the capture hooks of a harness: setup --harness claude-code|codex (setup --help)
+  <op>     any other operation word (remember, recall, agent list, ...): forwarded to the running server
+           as the owner admin key (--agent <id> to act for an agent); exit 1 when no server runs
   admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
 Options (init, serve):
   --data-root <dir>          default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
@@ -45,6 +47,7 @@ fn usage(msg: &str) -> i32 {
 
 /// Runs the command line; returns the process exit code.
 pub fn run(args: Vec<OsString>) -> i32 {
+    let all = args.clone();
     let mut parser = lexopt::Parser::from_args(args);
     let cmd = match parser.next() {
         Ok(Some(Value(v))) => v.to_string_lossy().into_owned(),
@@ -69,8 +72,24 @@ pub fn run(args: Vec<OsString>) -> i32 {
             print!("{HELP}");
             0
         }
-        other => usage(&format!("unknown command {other:?}")),
+        _ => forward_cmd(all),
     }
+}
+
+/// `agentmemoryd <op> ...`: not one of the daemon's own commands, so an operation for the running
+/// server (server and CLI §2, §6.2), sent over the Unix socket as the owner admin key `init`
+/// created, and printed as the light CLI prints it. Nothing is started and nothing is spooled.
+fn forward_cmd(args: Vec<OsString>) -> i32 {
+    let args: Vec<String> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let mut env = agent_memory_cli::Env::from_process();
+    crate::oneshot::point_at_server(&mut env, &default_data_root());
+    let (mut out, mut err, mut input) = (std::io::stdout(), std::io::stderr(), std::io::stdin());
+    let mut io = agent_memory_cli::Io {
+        out: &mut out,
+        err: &mut err,
+        input: &mut input,
+    };
+    crate::oneshot::forward(&env, args, &mut io)
 }
 
 fn parse_addr(s: &str) -> Result<SocketAddr, String> {

@@ -23,6 +23,8 @@ agent-memory-store-memory.workspace = true
 agent-memory-store-sqlite = { workspace = true, optional = true }
 agent-memory-embed = { workspace = true, optional = true }
 agent-memory-platform.workspace = true
+# The one-shot `agentmemoryd <op>` forwards with the light CLI's request building and rendering.
+agent-memory-cli.workspace = true
 prost.workspace = true
 blake3.workspace = true
 serde_json.workspace = true
@@ -32,4 +34,3 @@ rcgen.workspace = true
 lexopt.workspace = true
 
 [dev-dependencies]
-agent-memory-cli.workspace = true

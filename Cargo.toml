@@ -46,7 +46,7 @@ prost-build = { version = "=0.14.6", default-features = false, features = ["form
 protox = "=0.10.0"
 prost-reflect = { version = "=0.16.5", default-features = false }
 # AMP-JSON (agent-memory-proto feature `json`), the testkit and the bench only.
-serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["std"] }
 blake3 = { version = "=1.8.9", default-features = false, features = ["std"] }
 unicode-normalization = { version = "=0.1.26", default-features = false, features = ["std"] }
 # Budget note (E1a): the embedded backend. rusqlite with bundled SQLite 3.54.1 (FTS5, trigram,

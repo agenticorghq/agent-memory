@@ -21,3 +21,18 @@ id = "agent-memory-env-token"
 description = "A token assigned to the host-injected variable"
 regex = '''AGENT_MEMORY_TOKEN\s*=\s*['"]?amt_[A-Za-z0-9_-]{20,}'''
 keywords = ["AGENT_MEMORY_TOKEN"]
+
+# Fakes that look like the real thing on purpose: test fixtures and the documented wire examples.
+# Nothing here is a credential of any server (checked over the full history, round 22).
+[allowlist]
+description = "fake tokens in tests and docs; a PEM header inside the redaction test"
+regexes = [
+  # 43 `A` characters: the all-zero token the TLS and keyring tests use.
+  '''amt_A{43}''',
+  # The 32 bytes 00 01 02 ... 1f, base64url: the documented AMP sample (protocol 5).
+  '''amt_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBka[A-Za-z0-9_-]*''',
+]
+paths = [
+  # `redact.rs` tests that a PEM block is redacted; the "key" is `MIIabc`.
+  '''crates/agent-memory-core/src/redact\.rs''',
+]
