@@ -1,0 +1,4 @@
+agent-memory-bench: the block-level power-loss test cannot run here; missing:
+  - dmsetup: not on PATH: the device-mapper tool that creates the log-writes device
+  - device-mapper in the kernel: /proc/devices has no device-mapper entry (CONFIG_BLK_DEV_DM, and CONFIG_DM_LOG_WRITES for the target, are not built or loaded)
+it needs the reference runner (owner decision D2). Nothing was run and nothing was faked.
