@@ -344,6 +344,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let rules_tokens = estimate_tokens(&text.render());
     let mut warnings = Vec::new();
+    if walk::contradiction(&delivered) {
+        warnings.push("rule_contradiction".to_string());
+    }
     if rules_tokens > max_tokens {
         warnings.push("rules_over_budget".to_string());
     }

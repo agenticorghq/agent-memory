@@ -49,6 +49,14 @@ pub type ServerFactory = Arc<dyn Fn(Arc<Engine>, Arc<VirtualClock>) -> ServerCal
 /// The phase this harness gates: steps of later phases are skipped.
 pub const HARNESS_PHASE: &str = "P1a";
 
+/// P1b traces whose later-phase steps run now: each P1b package appends the files of the suites it
+/// has built (append-only; the other P1b steps stay skipped until their package lands).
+pub const P1B_RUNNING: &[&str] = &[
+    // P1b-B5
+    "s11_entities_p1a",
+    "s02_rules_p1b",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Pass,
@@ -252,7 +260,8 @@ impl<'a> Runner<'a> {
             }
         }
         if let Some(p) = step.get("phase").and_then(Value::as_str) {
-            if phase_rank(p) > phase_rank(HARNESS_PHASE) {
+            let runs_now = p == "P1b" && P1B_RUNNING.contains(&self.trace.name.as_str());
+            if phase_rank(p) > phase_rank(HARNESS_PHASE) && !runs_now {
                 self.kill_labels(step, Status::Skipped);
                 let op = method_of(t, step).map(|m| m.cli).unwrap_or(t);
                 self.record(line, step, op, Status::Skipped, Some(format!("phase {p}")));
@@ -450,7 +459,8 @@ impl<'a> Runner<'a> {
         let want_error = exp.get("error").and_then(Value::as_str);
         let (status, reason, metrics) = self.judge(step, t, &env, code.as_deref(), want_error, before != after);
         self.collect(step, t, &caller.engine_caller(), spec, &request, &env, status, metrics);
-        if status == Status::Pass && code.is_none() {
+        // A step that expected its error binds from it too (`error.candidates.0.ref`, S11).
+        if status == Status::Pass && (code.is_none() || want_error.is_some()) {
             self.bind(step, t, &env, &agent);
         } else {
             self.kill_labels(step, status);

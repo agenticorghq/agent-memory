@@ -25,7 +25,7 @@ fn every_trace_runs_on_sqlite() {
 fn check(kind: BackendKind) {
     let dir = trace::fixtures_dir();
     let report = run_suite_on(&dir, "all", kind).expect("run");
-    assert_eq!(report.files.len(), 11, "eleven trace files");
+    assert!(report.files.len() >= 11, "at least the eleven P1a trace files");
     let mut failures = Vec::new();
     for f in &report.files {
         assert!(

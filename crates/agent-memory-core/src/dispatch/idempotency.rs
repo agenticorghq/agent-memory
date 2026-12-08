@@ -80,6 +80,22 @@ where
 {
     let agent = ctx.agent()?.clone();
     let store = ctx.store()?.clone();
+    write_in(ctx, &agent, store, priority, f)
+}
+
+/// [`write`] in a named agent's store (P1b B5: a fan-out call writes to each listed agent in its
+/// own lane, with the call's idempotency key kept per store).
+pub fn write_in<F>(
+    ctx: &Ctx,
+    agent: &crate::storage::AgentId,
+    store: std::sync::Arc<dyn crate::storage::Store>,
+    priority: Priority,
+    f: F,
+) -> Result<(Applied, Revision), ApiError>
+where
+    F: FnOnce(&mut dyn WriteTxn) -> Result<Done, ApiError> + Send + 'static,
+{
+    let agent = agent.clone();
     let dry_run = ctx.meta.dry_run;
     let key = Some(ctx.meta.idempotency_key.clone()).filter(|k| !k.is_empty() && !dry_run);
     let hash = ctx.input_hash.clone();
