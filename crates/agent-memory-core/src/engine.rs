@@ -121,6 +121,10 @@ pub struct Engine {
     pub(crate) query_vectors: QueryVectors,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
+    /// Weak seeds: the entities each session's recent calls touched (recall §2.3).
+    pub(crate) focus: crate::read::recall::focus::Focus,
+    /// Exposures, use events and `recalled` events of reads, waiting to be written (ingestion §3.8).
+    pub(crate) side_effects: crate::runtime::side_effects::SideEffects,
     /// Recall's generators (all, except in the bench's S3 ablations).
     generators: AtomicU8,
     /// Bench only: another lexical shape (the unwindowed shape the frequent-term rule is gated
@@ -162,6 +166,8 @@ impl Engine {
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             context_sessions: Mutex::new(Default::default()),
+            focus: Default::default(),
+            side_effects: Default::default(),
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
             fusion_override: Mutex::new(None),
@@ -362,6 +368,11 @@ impl Engine {
 
     pub fn ids(&self) -> &Arc<dyn IdSource> {
         &self.ids
+    }
+
+    /// The side effects of reads: how many were written and dropped (`status`).
+    pub fn side_effects(&self) -> &crate::runtime::side_effects::SideEffects {
+        &self.side_effects
     }
 
     /// The writer lanes (the pipeline pool, maintenance and tests submit through them).

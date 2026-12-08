@@ -86,6 +86,11 @@ pub struct MemoryQuery {
     pub around: Vec<AroundWindow>,
     pub exclude: Option<MemRid>,
     pub stale: Option<bool>,
+    /// P1b-B2: salience at least this (interfaces §8.11 `min_salience`).
+    pub min_salience: Option<f32>,
+    /// P1b-B2: the wire `Emotion` number the memory carries as its first or second label
+    /// (`neutral` also matches a memory with no label).
+    pub emotion: Option<i32>,
     pub order: Order,
     pub limit: u32,
     pub offset: u32,
@@ -122,6 +127,8 @@ impl MemoryQuery {
             around: vec![],
             exclude: None,
             stale: None,
+            min_salience: None,
+            emotion: None,
             order: Order::Newest,
             limit: 50,
             offset: 0,
@@ -155,6 +162,15 @@ impl MemoryFilter {
     }
 }
 
+/// Whether a memory carries the wire emotion `want` (`neutral` is no label at all).
+pub fn emotion_matches(m: &Memory, want: i32) -> bool {
+    let (a, b) = (m.appraisal.emotion, m.appraisal.emotion2);
+    if want <= 1 {
+        return a <= 1;
+    }
+    a == want || b == want
+}
+
 /// The group key of a memory (interfaces §8.11): kind word, predicate, subject name, emotion
 /// word, UTC day or month of `valid_from`. Both backends group with this function.
 pub fn group_key(m: &Memory, by: GroupBy) -> String {
@@ -164,7 +180,7 @@ pub fn group_key(m: &Memory, by: GroupBy) -> String {
         GroupBy::Kind => m.kind().word().to_string(),
         GroupBy::Predicate => m.triple.as_ref().map(|t| t.predicate.clone()).unwrap_or_default(),
         GroupBy::Subject => m.triple.as_ref().map(|t| t.subject.clone()).unwrap_or_default(),
-        GroupBy::Emotion => crate::model::emotion_word(m.appraisal.emotion).to_string(),
+        GroupBy::Emotion => crate::model::emotion_word(m.appraisal.emotion.max(1)).to_string(),
         GroupBy::Day => format_day(m.valid_from),
         GroupBy::Month => format_month(m.valid_from),
     }

@@ -63,6 +63,12 @@ fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
     if !q.around.is_empty() && !q.around.iter().any(|w| w.contains(m.valid_from)) {
         return false;
     }
+    if q.min_salience.is_some_and(|min| m.appraisal.salience < min) {
+        return false;
+    }
+    if q.emotion.is_some_and(|e| !agent_memory_core::model::query::emotion_matches(m, e)) {
+        return false;
+    }
     q.stale.is_none_or(|s| m.stale == s)
 }
 

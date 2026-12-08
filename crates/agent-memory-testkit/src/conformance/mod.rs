@@ -80,6 +80,12 @@ pub const CASES: &[(&str, Case)] = &[
         "entity_links_aliases_identities_names",
         b5_cases::entity_links_aliases_identities_names,
     ),
+    // P1b-B2
+    ("p1b_appraisal_port", p1b_cases::appraisal_port),
+    // P1b-B3
+    ("p1b_activation_port", p1b_cases::activation_port),
+    // P1b-B11
+    ("p1b_episode_search", p1b_cases::episode_search),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -111,6 +117,7 @@ mod b5_cases;
 mod credential_cases;
 mod graph_cases;
 mod lexical_cases;
+mod p1b_cases;
 mod store_cases;
 
 use a10_cases::*;

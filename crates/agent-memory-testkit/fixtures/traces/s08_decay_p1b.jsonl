@@ -1,0 +1,150 @@
+{"t":"meta","suite":"S8","name":"s08_decay_p1b","phase":"P1b","modes":["settle"],"spec":["agent-memory-evaluation.md#4-deterministic-quality-suites","agent-memory-evaluation.md#41-suite-subsets-by-phase","agent-memory-model.md#6-forgetting-as-accessibility","agent-memory-ingestion.md#38-side-effects-of-reads","agent-memory-ingestion.md#12-maintenance-and-sleep-cycles","agent-memory-recall.md#32-fusion-and-multipliers"],"description":"Decay and retrieval practice, P1b subset: a memory used once is hot for 72 hours, warm after, and cold when B(t) = -d ln(age in days) falls below -2.3, d = 0.5 (1 - 0.6 S): about 193 days at S = 0.21 and 343 days at S = 0.35 (checked at 85 % and 111 % of them, within the +-10 % of the gate); a memory shown by a weekly recall for a year is cold on the same day (shown but never used does not strengthen); a memory fed back helpful monthly stays warm; a cold memory is still found lexically by its words, and a helpful use makes it hot at once.","gates":{"retention_curve":"within 10 %","shown_not_used_strengthens":"never"},"metrics":{"k":10},"later":"P1b with B4: the S >= 0.6 band (captured outcomes). P2: reflection threshold, replay.","generated_by":"tools/gen_p1b_ranking.py"}
+{"t":"clock","at":"2026-01-01T09:00:00.000Z"}
+{"t":"agent","create":"agt_s8_decay","display_name":"S8 decay agent"}
+{"t":"remember","agent":"agt_s8_decay","label":"plain_once","input":{"text":"Quartz pipeline runs nightly inside staging cluster","kind":"event"}}
+{"t":"remember","agent":"agt_s8_decay","label":"plain_shown","input":{"text":"Marble queue drains weekly through archive tier","kind":"event"}}
+{"t":"remember","agent":"agt_s8_decay","label":"plain_monthly","input":{"text":"Velvet cache warms hourly for catalogue pages","kind":"event"}}
+{"t":"remember","agent":"agt_s8_decay","label":"strong_once","input":{"text":"Harbor deploy shipped glowing review","kind":"event","outcome":"success","intensity":0.95}}
+{"t":"settle","agent":"agt_s8_decay"}
+{"t":"advance","by":"2d"}
+{"t":"expect_tier","id":"t1_hot","agent":"agt_s8_decay","labels":{"plain_once":"hot","plain_shown":"hot","plain_monthly":"hot","strong_once":"hot"},"note":"Created within 72 hours."}
+{"t":"advance","by":"3d"}
+{"t":"expect_tier","id":"t2_warm","agent":"agt_s8_decay","labels":{"plain_once":"warm","strong_once":"warm"},"note":"Five days: the hot window has ended."}
+{"t":"advance","by":"2d"}
+{"t":"recall","id":"w01","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w02","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w03","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w04","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"2d"}
+{"t":"op","op":"feedback","id":"f01","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"5d"}
+{"t":"recall","id":"w05","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w06","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w07","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w08","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"4d"}
+{"t":"op","op":"feedback","id":"f02","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"3d"}
+{"t":"recall","id":"w09","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w10","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w11","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w12","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"6d"}
+{"t":"op","op":"feedback","id":"f03","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"1d"}
+{"t":"recall","id":"w13","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w14","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w15","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w16","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w17","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"1d"}
+{"t":"op","op":"feedback","id":"f04","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"6d"}
+{"t":"recall","id":"w18","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w19","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w20","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w21","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"3d"}
+{"t":"op","op":"feedback","id":"f05","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"4d"}
+{"t":"recall","id":"w22","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w23","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"4d"}
+{"t":"expect_tier","id":"t3_165","agent":"agt_s8_decay","labels":{"plain_once":"warm","plain_shown":"warm","plain_monthly":"warm","strong_once":"warm"},"note":"85 % of 193 days."}
+{"t":"advance","by":"3d"}
+{"t":"recall","id":"w24","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w25","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"5d"}
+{"t":"op","op":"feedback","id":"f06","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"2d"}
+{"t":"recall","id":"w26","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w27","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w28","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w29","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w30","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"op","op":"feedback","id":"f07","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"5d"}
+{"t":"expect_tier","id":"t4_215","agent":"agt_s8_decay","labels":{"plain_once":"cold","plain_shown":"cold","plain_monthly":"warm","strong_once":"warm"},"note":"111 % of 193 days: shown 30 times, never used, it is as cold as the memory nobody read; monthly use keeps one warm."}
+{"t":"advance","by":"2d"}
+{"t":"recall","id":"w31","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w32","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w33","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w34","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"2d"}
+{"t":"op","op":"feedback","id":"f08","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"5d"}
+{"t":"recall","id":"w35","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w36","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w37","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w38","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"4d"}
+{"t":"op","op":"feedback","id":"f09","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"3d"}
+{"t":"recall","id":"w39","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w40","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w41","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w42","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"6d"}
+{"t":"expect_tier","id":"t5_300","agent":"agt_s8_decay","labels":{"strong_once":"warm","plain_monthly":"warm"},"note":"87 % of 343 days."}
+{"t":"op","op":"feedback","id":"f10","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"1d"}
+{"t":"recall","id":"w43","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w44","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w45","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w46","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w47","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"1d"}
+{"t":"op","op":"feedback","id":"f11","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"6d"}
+{"t":"recall","id":"w48","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w49","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w50","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"7d"}
+{"t":"recall","id":"w51","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"3d"}
+{"t":"op","op":"feedback","id":"f12","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_monthly"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"advance","by":"4d"}
+{"t":"recall","id":"w52","agent":"agt_s8_decay","input":{"query":"marble queue archive tier drains weekly","k":5},"expect":{"active":{"plain_shown":3},"min_recall":1.0}}
+{"t":"advance","by":"11d"}
+{"t":"expect_tier","id":"t6_375","agent":"agt_s8_decay","labels":{"strong_once":"cold","plain_shown":"cold","plain_once":"cold","plain_monthly":"warm"},"note":"109 % of 343 days."}
+{"t":"advance","by":"1d"}
+{"t":"recall","id":"cold_cue","agent":"agt_s8_decay","input":{"query":"quartz pipeline nightly staging cluster","k":5},"expect":{"active":{"plain_once":3},"min_recall":1.0},"note":"Cold memories stay in lexical and graph search; only the hot vector index leaves them out."}
+{"t":"op","op":"feedback","id":"revive","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_once"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
+{"t":"expect_tier","id":"t7_revived","agent":"agt_s8_decay","labels":{"plain_once":"hot"},"note":"Used, it is hot again."}

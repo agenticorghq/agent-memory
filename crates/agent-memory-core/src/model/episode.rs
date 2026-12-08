@@ -82,3 +82,17 @@ pub struct Evidence {
     pub episode: EpisodeRid,
     pub seq: u32,
 }
+
+/// A message found by the episode generator (recall §3.1 `E`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EpisodeHit {
+    pub episode: EpisodeRid,
+    pub episode_ref: String,
+    pub seq: u32,
+    pub author: Option<crate::model::memory::NodeRid>,
+    /// BM25, times 1.5 for a seed's message.
+    pub score: f64,
+    /// The episode's `occurred_at`.
+    pub at: crate::model::memory::Millis,
+    pub text: String,
+}
