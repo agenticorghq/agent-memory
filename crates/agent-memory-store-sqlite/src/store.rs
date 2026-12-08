@@ -429,8 +429,10 @@ impl Store for SqliteStore {
     fn tune(&self, t: &StoreTuning) -> Result<(), StoreError> {
         if self.mmap.swap(t.mmap_bytes, Ordering::AcqRel) != t.mmap_bytes {
             self.mmap_dirty.store(true, Ordering::Release);
-            // Pooled readers reopen with the new setting.
-            self.readers.drain_idle();
+            // Idle readers take the new setting in place (a reopen would parse the schema again);
+            // one that cannot is closed. A reader in use keeps its old setting until it is closed.
+            let pragma = format!("PRAGMA mmap_size = {}", t.mmap_bytes);
+            self.readers.retain_idle(|c| c.execute_batch(&pragma).is_ok());
         }
         Ok(())
     }

@@ -8,7 +8,9 @@
 //! - **Never evicted**: a store whose handle is held elsewhere (queued writes, a batch or a durable
 //!   commit in flight, an open read: the lanes keep their `Arc` until the batch is answered) or
 //!   whose pipeline holds leased jobs. Idle close also needs no ready jobs.
-//! - **mmap** (64 MiB) for the 32 most recently used stores, set with `Store::tune`.
+//! - **mmap** (64 MiB) for up to 32 hot stores, set with `Store::tune`. Hysteresis: a store keeps
+//!   mmap until another store needs the slot and it has been idle for `mmap_hold`; a fleet of more
+//!   hot stores than slots does not trade the slots on every request (each trade is a `tune`).
 //! - **Opens run outside the manager's lock**; a request that finds the store being opened by
 //!   another waits at most `open_wait_ms`, then answers `unavailable` (retryable), as for a store
 //!   that is migrating on first open (§13).
@@ -47,9 +49,11 @@ pub struct ManagerConfig {
     pub max_open: usize,
     /// Slots kept free by evicting early, so an open never waits for a close.
     pub free_slots: usize,
-    /// Stores with mmap on (the most recently used).
+    /// Stores with mmap on, at most (the hot ones).
     pub mmap_stores: usize,
     pub mmap_bytes: u64,
+    /// A store with mmap on gives its slot to another only after this long without a request.
+    pub mmap_hold: Duration,
     /// Idle close after this long without requests.
     pub idle_close_ms: Millis,
     /// How long a request waits for another's open of the same store before `unavailable`.
@@ -64,6 +68,7 @@ impl ManagerConfig {
             free_slots: (max_open / 32).min(8),
             mmap_stores: 32,
             mmap_bytes: 64 << 20,
+            mmap_hold: Duration::from_secs(30),
             idle_close_ms: 10 * 60 * 1000,
             open_wait_ms: 250,
         }
@@ -138,6 +143,8 @@ struct Entry {
     /// memory backend) holds it: more than this means a request, a lane or a read has it.
     base: usize,
     last: u64,
+    /// The latest request, for the mmap hold.
+    used: Instant,
     /// The latest use by the caller's clock (`touch`), for idle close.
     last_ms: Option<Millis>,
     uses: u32,
@@ -153,6 +160,8 @@ struct State {
     opening: HashSet<AgentId>,
     closing: HashSet<AgentId>,
     mmap_count: usize,
+    /// Promotions and demotions so far (each one is a `Store::tune` that changes the setting).
+    mmap_changes: u64,
 }
 
 struct Shared {
@@ -362,6 +371,7 @@ impl StoreManager {
                 store: store.clone(),
                 base,
                 last: tick,
+                used: Instant::now(),
                 last_ms: None,
                 uses: 1,
                 mmap: false,
@@ -382,6 +392,7 @@ impl StoreManager {
         let store = {
             let e = g.map.get_mut(agent).expect("checked by the caller");
             e.last = tick;
+            e.used = Instant::now();
             e.uses = e.uses.saturating_add(1);
             e.store.clone()
         };
@@ -389,8 +400,10 @@ impl StoreManager {
         (store, tune)
     }
 
-    /// The 32 most recently used stores have mmap on. A store is promoted on its second use, so
-    /// a flood of single-use stores does not churn the hot ones' readers.
+    /// Up to `mmap_stores` hot stores have mmap on. A store is promoted on its second use, so a
+    /// flood of single-use stores does not churn the hot ones; when the slots are taken, the least
+    /// recently used holder gives its slot up only if it has been idle for `mmap_hold` (otherwise
+    /// the newcomer waits, and is promoted by a later request once a slot has gone idle).
     fn promote(&self, g: &mut State, agent: &AgentId) -> Tunings {
         let mut tune = Vec::new();
         let Some(e) = g.map.get(agent) else { return tune };
@@ -399,17 +412,19 @@ impl StoreManager {
         }
         let last = e.last;
         if g.mmap_count >= self.cfg.mmap_stores {
+            let hold = self.cfg.mmap_hold;
             let victim = g
                 .map
                 .iter()
                 .filter(|(_, v)| v.mmap)
                 .min_by_key(|(_, v)| v.last)
-                .map(|(k, v)| (k.clone(), v.last));
+                .map(|(k, v)| (k.clone(), v.last, v.used.elapsed() >= hold));
             match victim {
-                Some((k, l)) if l < last => {
+                Some((k, l, idle)) if l < last && idle => {
                     if let Some(v) = g.map.get_mut(&k) {
                         v.mmap = false;
                         tune.push((v.store.clone(), 0));
+                        g.mmap_changes += 1;
                     }
                     g.mmap_count -= 1;
                 }
@@ -420,6 +435,7 @@ impl StoreManager {
             e.mmap = true;
             tune.push((e.store.clone(), self.cfg.mmap_bytes));
             g.mmap_count += 1;
+            g.mmap_changes += 1;
         }
         tune
     }
@@ -644,6 +660,11 @@ impl StoreManager {
     /// Open stores with mmap on (status, tests).
     pub fn mmap_count(&self) -> usize {
         lock(&self.shared.state).mmap_count
+    }
+
+    /// How many times the manager changed a store's mmap setting, on or off (tests, status).
+    pub fn mmap_changes(&self) -> u64 {
+        lock(&self.shared.state).mmap_changes
     }
 
     /// One bounded pass of the background migrator (storage §13): up to `max_stores` stores that
