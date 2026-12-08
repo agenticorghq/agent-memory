@@ -26,3 +26,7 @@ target/
 
 # Claude Code local worktrees and settings
 .claude/
+
+# Python bytecode
+__pycache__/
+*.pyc
