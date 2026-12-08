@@ -11,6 +11,11 @@
 //! - **mmap** (64 MiB) for up to 32 hot stores, set with `Store::tune`. Hysteresis: a store keeps
 //!   mmap until another store needs the slot and it has been idle for `mmap_hold`; a fleet of more
 //!   hot stores than slots does not trade the slots on every request (each trade is a `tune`).
+//! - **The registry record is cached in the open entry** and used while no registry change has
+//!   touched a record since it was read ([`RecordEpoch`], advanced by every `create`, `archive`,
+//!   `detach`, `attach` and record-changing `apply` through this manager's backend), and for at most
+//!   [`RECORD_TTL`] as a bound for a change made behind the manager's back. A request on an open
+//!   store thus does not query the registry.
 //! - **Opens run outside the manager's lock**; a request that finds the store being opened by
 //!   another waits at most `open_wait_ms`, then answers `unavailable` (retryable), as for a store
 //!   that is migrating on first open (§13).
@@ -27,10 +32,14 @@ use std::time::{Duration, Instant};
 use agent_memory_proto::v1::ErrorCode;
 
 use crate::error::ApiError;
+use crate::runtime::record_epoch::{EpochBackend, RecordEpoch};
 use crate::storage::{AgentId, AgentState, Backend, MigrationPlan, Millis, RegistryChange, Store, StoreRecord, StoreTuning};
 
 /// `stores.last_used_at` is written at most this often per store, and on close (round 14).
 pub const TOUCH_EVERY_MS: Millis = 10 * 60 * 1000;
+
+/// A cached record is read again after this long, whatever the registry changes seen.
+pub const RECORD_TTL: Duration = Duration::from_secs(5);
 
 /// An agent's registry record with its open store.
 pub type OpenStore = (StoreRecord, Arc<dyn Store>);
@@ -54,6 +63,9 @@ pub struct ManagerConfig {
     pub mmap_bytes: u64,
     /// A store with mmap on gives its slot to another only after this long without a request.
     pub mmap_hold: Duration,
+    /// A cached registry record is read again after this long (a bound for a change made behind
+    /// the manager's back).
+    pub record_ttl: Duration,
     /// Idle close after this long without requests.
     pub idle_close_ms: Millis,
     /// How long a request waits for another's open of the same store before `unavailable`.
@@ -69,6 +81,7 @@ impl ManagerConfig {
             mmap_stores: 32,
             mmap_bytes: 64 << 20,
             mmap_hold: Duration::from_secs(30),
+            record_ttl: RECORD_TTL,
             idle_close_ms: 10 * 60 * 1000,
             open_wait_ms: 250,
         }
@@ -139,6 +152,10 @@ impl FleetPlan {
 
 struct Entry {
     store: Arc<dyn Store>,
+    /// The registry record, valid while `epoch` is the manager's and `rec_at` is within the TTL.
+    rec: StoreRecord,
+    epoch: u64,
+    rec_at: Instant,
     /// `Arc::strong_count` of the handle when nobody but the manager (and the backend, for the
     /// memory backend) holds it: more than this means a request, a lane or a read has it.
     base: usize,
@@ -178,6 +195,7 @@ struct Closer {
 /// Open stores, least recently used evicted beyond `max_open`.
 pub struct StoreManager {
     backend: Arc<dyn Backend>,
+    epoch: Arc<RecordEpoch>,
     cfg: ManagerConfig,
     shared: Arc<Shared>,
     closer: Closer,
@@ -215,6 +233,9 @@ impl StoreManager {
     }
 
     pub fn with_config(backend: Arc<dyn Backend>, cfg: ManagerConfig) -> Self {
+        // Every record-changing call through `backend()` advances the epoch the cache checks.
+        let epoch = Arc::new(RecordEpoch::default());
+        let backend: Arc<dyn Backend> = Arc::new(EpochBackend::new(backend, epoch.clone()));
         let shared = Arc::new(Shared {
             state: Mutex::new(State::default()),
             cv: Condvar::new(),
@@ -246,6 +267,7 @@ impl StoreManager {
             .ok();
         Self {
             backend,
+            epoch,
             cfg,
             shared,
             closer: Closer {
@@ -320,6 +342,11 @@ impl StoreManager {
     /// An active agent's open store; `None` for an unknown or archived agent (callers answer
     /// `not_found`, storage §12).
     pub fn active(&self, agent: &AgentId) -> Result<Option<OpenStore>, ApiError> {
+        // Read before the registry: a change that lands after this makes what we store stale at once.
+        let epoch = self.epoch.get();
+        if let Some(hit) = self.cached(agent, epoch) {
+            return Ok(Some(hit));
+        }
         let Some(rec) = self.record(agent)? else { return Ok(None) };
         if rec.state != AgentState::Active {
             return Ok(None);
@@ -327,7 +354,8 @@ impl StoreManager {
         let deadline = Instant::now() + Duration::from_millis(self.cfg.open_wait_ms);
         let mut g = lock(&self.shared.state);
         loop {
-            if g.map.contains_key(agent) {
+            if let Some(e) = g.map.get_mut(agent) {
+                (e.rec, e.epoch, e.rec_at) = (rec.clone(), epoch, Instant::now());
                 let (store, tune) = self.hit(&mut g, agent);
                 drop(g);
                 self.apply_tuning(tune);
@@ -369,6 +397,9 @@ impl StoreManager {
             agent.clone(),
             Entry {
                 store: store.clone(),
+                rec: rec.clone(),
+                epoch,
+                rec_at: Instant::now(),
                 base,
                 last: tick,
                 used: Instant::now(),
@@ -383,6 +414,20 @@ impl StoreManager {
         self.apply_tuning(tune);
         self.evict_to(self.cfg.max_open.saturating_sub(self.cfg.free_slots).max(1), Some(agent));
         Ok(Some((rec, store)))
+    }
+
+    /// The open store of `agent` with its cached record, if the record is still good.
+    fn cached(&self, agent: &AgentId, epoch: u64) -> Option<OpenStore> {
+        let mut g = lock(&self.shared.state);
+        let e = g.map.get(agent)?;
+        if e.epoch != epoch || e.rec_at.elapsed() >= self.cfg.record_ttl {
+            return None;
+        }
+        let rec = e.rec.clone();
+        let (store, tune) = self.hit(&mut g, agent);
+        drop(g);
+        self.apply_tuning(tune);
+        Some((rec, store))
     }
 
     /// A use of an open store: the LRU tick, the use count and the mmap rank.
