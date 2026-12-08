@@ -1,6 +1,6 @@
 //! Access: AC-2 (a host token beats `--agent`), AC-8 (tokens: expiry on the clock, one renewal and
 //! a retry with the same idempotency key, revocation on the next call), AC-9 (roles), AC-12 (host
-//! tokens), AC-13 (audit) and the unprotected admin of P0, over the Unix socket's challenge.
+//! tokens), AC-13 (audit) and the owner's admin key, over the Unix socket's challenge.
 #![forbid(unsafe_code)]
 
 mod support;
@@ -88,7 +88,10 @@ fn a_cached_token_renews_once_after_expiry_and_a_retry_repeats_the_idempotency_k
 
 #[test]
 fn roles_an_agent_credential_cannot_call_admin_operations_or_relay_trust() {
-    let w = World::new();
+    let w = World::start(Opts {
+        admin: false,
+        ..Opts::default()
+    });
     w.init_agent("backend");
     for args in [
         vec!["agent", "list"],
@@ -123,19 +126,18 @@ fn roles_an_agent_credential_cannot_call_admin_operations_or_relay_trust() {
 }
 
 #[test]
-fn without_the_opt_in_admin_operations_are_refused_with_the_fix() {
-    let w = World::new();
+fn a_machine_without_an_admin_key_is_refused_with_the_fix() {
+    let w = World::start(Opts {
+        admin: false,
+        ..Opts::default()
+    });
     let out = w.cli(&["agent", "list"]);
     assert_eq!(out.code, 1, "{}", out.all());
-    assert!(
-        out.err.contains("forbidden") && out.err.contains("--admin-presence none"),
-        "{}",
-        out.err
-    );
+    assert!(out.err.contains("forbidden") && out.err.contains("admin key"), "{}", out.err);
 }
 
 #[test]
-fn the_unprotected_admin_manages_agents_and_issues_host_tokens() {
+fn the_owner_admin_manages_agents_and_issues_host_tokens() {
     let w = admin_world();
     let created = w.cli(&[
         "agent",
@@ -262,5 +264,5 @@ fn the_admin_key_file_is_a_private_0600_key_in_the_s5_format() {
     assert_eq!(agent_memory_platform::fs::mode_of(&dir).unwrap(), 0o700);
     let keys = w.running().gateway.auth.admin_keys();
     assert_eq!(keys.len(), 1);
-    assert_eq!(keys[0].kind, agent_memory_proto::v1::AdminKeyKind::Unprotected as i32);
+    assert_eq!(keys[0].kind, agent_memory_proto::v1::AdminKeyKind::Service as i32);
 }

@@ -19,8 +19,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use agent_memory_proto::frame::{self, Reader};
-use agent_memory_proto::v1::frame::Body;
 use agent_memory_proto::v1;
+use agent_memory_proto::v1::frame::Body;
 use agent_memory_server::identity::ServerIdentity;
 use agent_memory_server::tls_io;
 use support::*;
@@ -39,7 +39,9 @@ fn build_cli() -> PathBuf {
         .status()
         .expect("cargo build");
     assert!(status.success());
-    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| workspace_root().join("target"));
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| workspace_root().join("target"));
     target.join("cli").join("agent-memory")
 }
 
@@ -131,7 +133,9 @@ fn the_light_cli_meets_its_size_and_latency_budgets() {
     let real = (format!("unix:{}", w.sock.display()), String::new());
     let status = command(&["init", "backend", "--server", &real.0], None).status().unwrap();
     assert!(status.success(), "init through the binary");
-    let status = command(&["remember", "Budget measurements need a cached token"], Some((&real.0, ""))).status().unwrap();
+    let status = command(&["remember", "Budget measurements need a cached token"], Some((&real.0, "")))
+        .status()
+        .unwrap();
     assert!(status.success());
 
     // The stub: the same TLS identity and server id, answering at once.
@@ -174,18 +178,34 @@ fn the_light_cli_meets_its_size_and_latency_budgets() {
     let tls_url = format!("tls://127.0.0.1:{tls_port}");
     let (u50, u95, umin) = measure(|| {
         let t = Instant::now();
-        assert!(command(&["recall", "deploy steps"], Some((&unix_url, &pin))).status().unwrap().success());
+        assert!(command(&["recall", "deploy steps"], Some((&unix_url, &pin)))
+            .status()
+            .unwrap()
+            .success());
         t.elapsed()
     });
     let (t50, t95, tmin) = measure(|| {
         let t = Instant::now();
-        assert!(command(&["recall", "deploy steps"], Some((&tls_url, &pin))).status().unwrap().success());
+        assert!(command(&["recall", "deploy steps"], Some((&tls_url, &pin)))
+            .status()
+            .unwrap()
+            .success());
         t.elapsed()
     });
     let ms = |d: Duration| d.as_secs_f64() * 1000.0;
     println!("exec floor (--version): p50 {:.2} ms, p95 {:.2} ms", ms(f50), ms(f95));
-    println!("unix socket:            p50 {:.2} ms, p95 {:.2} ms (min {:.2})", ms(u50), ms(u95), ms(umin));
-    println!("loopback TLS:           p50 {:.2} ms, p95 {:.2} ms (min {:.2})", ms(t50), ms(t95), ms(tmin));
+    println!(
+        "unix socket:            p50 {:.2} ms, p95 {:.2} ms (min {:.2})",
+        ms(u50),
+        ms(u95),
+        ms(umin)
+    );
+    println!(
+        "loopback TLS:           p50 {:.2} ms, p95 {:.2} ms (min {:.2})",
+        ms(t50),
+        ms(t95),
+        ms(tmin)
+    );
 
     // Peak memory, where /usr/bin/time exists.
     if Path::new("/usr/bin/time").exists() {
@@ -201,11 +221,21 @@ fn the_light_cli_meets_its_size_and_latency_budgets() {
             .env("AGENT_MEMORY_SERVER_PIN", &pin)
             .output()
             .unwrap();
-        let kb: u64 = String::from_utf8_lossy(&out.stderr).lines().last().and_then(|l| l.trim().parse().ok()).unwrap_or(0);
+        let kb: u64 = String::from_utf8_lossy(&out.stderr)
+            .lines()
+            .last()
+            .and_then(|l| l.trim().parse().ok())
+            .unwrap_or(0);
         println!("peak memory over TLS:   {kb} KiB");
         assert!(kb > 0 && kb <= 10_000, "peak memory at most 10 MB: {kb} KiB");
     }
     let _ = std::fs::remove_dir_all(&home);
-    assert!(u50 <= Duration::from_millis(3) && u95 <= Duration::from_millis(6), "the Unix socket budget: p50 {u50:?}, p95 {u95:?}");
-    assert!(t50 <= Duration::from_millis(3) && t95 <= Duration::from_millis(6), "the loopback TLS budget: p50 {t50:?}, p95 {t95:?}");
+    assert!(
+        u50 <= Duration::from_millis(3) && u95 <= Duration::from_millis(6),
+        "the Unix socket budget: p50 {u50:?}, p95 {u95:?}"
+    );
+    assert!(
+        t50 <= Duration::from_millis(3) && t95 <= Duration::from_millis(6),
+        "the loopback TLS budget: p50 {t50:?}, p95 {t95:?}"
+    );
 }

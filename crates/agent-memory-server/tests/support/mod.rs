@@ -59,7 +59,7 @@ impl Default for Opts {
             delay: None,
             virtual_clock: false,
             single_user: true,
-            admin: false,
+            admin: true,
             tls: true,
         }
     }
@@ -120,12 +120,11 @@ impl World {
             single_user: opts.single_user,
             tls_listen: "127.0.0.1:0".into(),
             socket: Some(sock.to_string_lossy().into_owned()),
-            admin_presence: if opts.admin { "none".into() } else { "unconfigured".into() },
         };
         let report = init::run(InitOptions {
             layout: layout.clone(),
             settings,
-            admin_unprotected: opts.admin,
+            owner_admin_key: opts.admin,
             config_dir: Some(env.config_dir.clone()),
         })
         .expect("init");

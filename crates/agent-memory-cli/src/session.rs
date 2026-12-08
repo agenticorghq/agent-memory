@@ -314,7 +314,7 @@ pub fn admin_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
         return Err(Failure::new(
             "forbidden",
             "this machine holds no admin credential for the server",
-            "admin operations need presence: approve in a local graphical session (P1a), use a FIDO2 key (P2), or opt in with: agentmemoryd init --admin-presence none",
+            "admin operations need an admin key: the owner's key is created by `agentmemoryd init` in the user's configuration directory, a host holds a service admin key",
         ));
     };
     Ok(Session {

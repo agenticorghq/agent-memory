@@ -1,0 +1,23 @@
+# gitleaks rules shipped with agent-memory (access §3.1, AC-1): an agent identity file is
+# committed and holds no secret, so a token or key that reaches a repository is a mistake CI
+# should catch. The identity file's own schema refuses unknown fields; these rules catch the same
+# mistake anywhere else in a repository.
+title = "agent-memory"
+
+[[rules]]
+id = "agent-memory-access-token"
+description = "An agent-memory access token: amt_ and 43 base64url characters (access §6.4)"
+regex = '''amt_[A-Za-z0-9_-]{43}'''
+keywords = ["amt_"]
+
+[[rules]]
+id = "agent-memory-key-file"
+description = "Key material: the AMKEY header of the file keystore (S-5 format), or a PEM private key"
+regex = '''AMKEY\x01|-----BEGIN (EC |RSA |)PRIVATE KEY-----'''
+keywords = ["AMKEY", "PRIVATE KEY"]
+
+[[rules]]
+id = "agent-memory-env-token"
+description = "A token assigned to the host-injected variable"
+regex = '''AGENT_MEMORY_TOKEN\s*=\s*['"]?amt_[A-Za-z0-9_-]{20,}'''
+keywords = ["AGENT_MEMORY_TOKEN"]

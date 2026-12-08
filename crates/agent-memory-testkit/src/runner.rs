@@ -162,7 +162,9 @@ impl<'a> Runner<'a> {
             engine.pause(None);
         }
         let engine = Arc::new(engine);
-        let server = factory.filter(|_| trace.layer() == "server").map(|f| f(engine.clone(), clock.clone()));
+        let server = factory
+            .filter(|_| trace.layer() == "server")
+            .map(|f| f(engine.clone(), clock.clone()));
         let result = ModeResult {
             mode: mode.to_string(),
             steps: vec![],

@@ -23,7 +23,6 @@ init:
   --listen <host:port>       TLS listener, default 127.0.0.1:7720
   --socket <path>            Unix socket, default $XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock
   --single-user <true|false> automatic enrollment over the Unix socket, default true
-  --admin-presence none      the explicit opt-in: create an unprotected admin key
 serve:
   --backend <sqlite|memory>  default sqlite
   --listen <host:port|off>   --socket <path|off>   override the settings
@@ -70,7 +69,6 @@ fn parse_addr(s: &str) -> Result<SocketAddr, String> {
 fn init_cmd(mut p: lexopt::Parser) -> i32 {
     let mut root = default_data_root();
     let mut settings = Settings::default();
-    let mut admin = false;
     loop {
         let arg = match p.next() {
             Ok(Some(a)) => a,
@@ -101,17 +99,6 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
                     }
                     other => Err(format!("--single-user takes true or false, not {other:?}")),
                 }),
-            Long("admin-presence") => p
-                .value()
-                .map_err(|e| e.to_string())
-                .and_then(|v| match v.to_string_lossy().as_ref() {
-                    "none" => {
-                        admin = true;
-                        settings.admin_presence = "none".into();
-                        Ok(())
-                    }
-                    other => Err(format!("--admin-presence takes none (the explicit opt-in), not {other:?}")),
-                }),
             Long("help") | Short('h') => {
                 print!("{HELP}");
                 return 0;
@@ -125,7 +112,7 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
     match init::run(InitOptions {
         layout: Layout::new(root),
         settings,
-        admin_unprotected: admin,
+        owner_admin_key: true,
         config_dir: None,
     }) {
         Ok(r) => {

@@ -266,9 +266,8 @@ impl Conn {
                 *lock(&self.auth) = AuthState::Anonymous;
                 let e = ApiError::new(
                     ErrorCode::Unsupported,
-                    "admin presence (the polkit password check) arrives with P1a",
-                )
-                .hint("use an admin key: agentmemoryd init --admin-presence none");
+                    "admin credentials are keys: send the admin key's proof in hello.key",
+                );
                 self.hello_ok(None, None, None, Some(e.to_wire()));
             }
         }

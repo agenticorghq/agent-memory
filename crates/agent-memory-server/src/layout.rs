@@ -71,8 +71,6 @@ pub struct Settings {
     pub tls_listen: String,
     /// The Unix socket path; `None`: the default.
     pub socket: Option<String>,
-    /// `auth.admin_presence`: `none` (the explicit opt-in) or `unconfigured` (P0 default).
-    pub admin_presence: String,
 }
 
 impl Default for Settings {
@@ -81,7 +79,6 @@ impl Default for Settings {
             single_user: true,
             tls_listen: DEFAULT_TLS_LISTEN.into(),
             socket: None,
-            admin_presence: "unconfigured".into(),
         }
     }
 }
@@ -92,7 +89,6 @@ impl Settings {
             "single_user": self.single_user,
             "tls_listen": self.tls_listen,
             "socket": self.socket,
-            "admin_presence": self.admin_presence,
         });
         serde_json::to_string_pretty(&v).unwrap_or_default() + "\n"
     }
@@ -104,10 +100,6 @@ impl Settings {
             single_user: v.get("single_user").and_then(Value::as_bool).unwrap_or(d.single_user),
             tls_listen: v.get("tls_listen").and_then(Value::as_str).map_or(d.tls_listen, str::to_string),
             socket: v.get("socket").and_then(Value::as_str).map(str::to_string),
-            admin_presence: v
-                .get("admin_presence")
-                .and_then(Value::as_str)
-                .map_or(d.admin_presence, str::to_string),
         })
     }
 
@@ -138,7 +130,6 @@ mod tests {
             single_user: false,
             tls_listen: "0.0.0.0:9000".into(),
             socket: Some("/tmp/x.sock".into()),
-            admin_presence: "none".into(),
         };
         assert_eq!(Settings::from_json(&s.to_json()).unwrap(), s);
         assert_eq!(Settings::from_json("{}").unwrap(), Settings::default());
