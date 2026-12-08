@@ -1,6 +1,7 @@
 # agent-memory: review and decision ledger
 
-This file is the single decision ledger. Read it top down:
+This file is the single decision ledger. The newest entry, [round 22](#round-22-2026-12-08-p1b-closeout)
+(the P1b closeout), is first below. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
 2. [Round 20](#round-20-2026-12-08-p1a-closeout): the P1a closeout: four readers per store, the
@@ -69,6 +70,38 @@ This file is the single decision ledger. Read it top down:
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 21. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 22 (2026-12-08): P1b closeout
+
+The gaps the P1b builders reported, closed in code: six commits, one per item, in the order of
+the brief. No store migration; the only IDL change is additive (`StatusOutput.side_effects_dropped`).
+The round 21 docs pass is the architect's and is not touched here.
+
+- **Export carries the P1b tables** ([storage §14](agent-memory-storage.md#14-export-and-import)).
+  New records `core`, `identity_log` (each row followed by its `identity_lineage` rows),
+  `entity_stats`, `forget_log` and `meta` (`forgotten_seq`, `privacy_epoch`), plus `activation`,
+  staged `note_delta`s, `event`s (the page writer supports them; the request has no flag, so the
+  wire stays `includes.events: false` until an IDL addition) and the author of an episode message.
+  Sections come after what they name, in row-id order; import restores them exactly and refuses
+  a log that is not the next one. Still not exported, with the reason: sources and chunks and
+  `epochs` (nothing writes them until P2), the uncertainty columns, episode message spans (no port
+  handle for a message row), `exposures` (a 30-day log of reads), the detail archive state and the
+  engine's own tables (`pipeline_jobs`, `ops_log`). `agent move` keeps `identity show` byte
+  identical with the same etag, the lineage, the revert and the forget log (`a11_admin.rs`).
+- **`status.side_effects_dropped`** ([interfaces §3.2, §14](agent-memory-interfaces.md#32-response)):
+  the named agent's dropped read side effects; `core_suppressed` is in the §3.2 warnings table.
+- **Captured authors**: an episode message's `author` is recorded (the x1.5 boost applies), a
+  feedback's author is linked with the role `author`, an unknown identity creates its node (admin
+  connections only; a hook never does).
+- **`reflect` record mode**: the lesson, its evidence links, the use events of `helped`.
+  `SPEC:` prompt mode and `core`/`facet` stay `unsupported` (P2, P3b); the lesson's origin is
+  `remember`.
+- **Traces**: `s03_retrieval_p1b` (`R`, `I` and the `said` subset), gated in `ranking_traces.rs`;
+  the fixtures README lists every P1b file. `SPEC:` `expect_identity` and `expect_residue` are not
+  schema keys: evaluation §4 does not define them.
+- **LazyFS lock**: the power-loss test and `agent-memory-bench powerloss` hold an exclusive
+  `flock` on `<lazyfs>/mnt.lock` for the whole run (`InstanceLock::acquire_waiting`, no new
+  `unsafe`), wait up to five minutes, then skip with a `SKIPPED` line naming the holder's pid.
 
 ## Current decisions
 

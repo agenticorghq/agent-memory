@@ -141,6 +141,15 @@ impl LazyFs {
         (mounted && fs.fifo.exists()).then_some(fs)
     }
 
+    /// The lock file of this mount, next to it (not inside: the mount is LazyFS's). Two runs on one
+    /// mount corrupt each other (`DatabaseCorrupt` on the seed), so a run holds an exclusive `flock`
+    /// on it for its whole length.
+    pub fn lock_path(&self) -> PathBuf {
+        let mut name = self.mnt.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+        name.push(".lock");
+        self.mnt.with_file_name(name)
+    }
+
     /// Drops everything not yet synced (`lazyfs::clear-cache`) and waits for LazyFS to say so.
     pub fn clear_cache(&self) -> Result<Duration, String> {
         use std::os::unix::fs::OpenOptionsExt;
