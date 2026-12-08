@@ -4,6 +4,7 @@
 //! `ring` provider, ALPN `amp/1`, no session tickets, no resumption, no early data.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use agent_memory_platform::fs::{self, FsError};
@@ -127,10 +128,22 @@ impl ServerIdentity {
     /// The configuration and the handle `tls rotate` uses to swap the certificate of a running
     /// listener (new connections use the new key; open ones keep theirs).
     pub fn tls_rotation(&self, layout: Layout) -> Result<(Arc<rustls::ServerConfig>, Arc<TlsRotation>), String> {
+        let last = std::fs::read_to_string(layout.server_dir().join(ROTATED_AT))
+            .ok()
+            .and_then(|t| t.trim().parse::<i64>().ok());
+        // The minimum time between two rotations: `AGENT_MEMORY_TLS_ROTATE_WINDOW_S` (seconds; 0
+        // allows any), 24 hours by default. The settings file takes it with the rest of the
+        // configuration (architecture §12, F2).
+        let window_ms = std::env::var("AGENT_MEMORY_TLS_ROTATE_WINDOW_S")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .map_or(DEFAULT_ROTATE_WINDOW_MS, |s| s.saturating_mul(1000));
         let rotation = Arc::new(TlsRotation {
             layout,
             cell: Arc::new(CertCell(RwLock::new(Some(self.current.certified()?)))),
             identity: Mutex::new(self.clone()),
+            last_rotated_ms: Mutex::new(last),
+            window_ms: AtomicU64::new(window_ms),
         });
         Ok((rotation.config()?, rotation))
     }
@@ -164,7 +177,16 @@ pub struct TlsRotation {
     layout: Layout,
     cell: Arc<CertCell>,
     identity: Mutex<ServerIdentity>,
+    /// When the keys were last rotated, by the server's clock (kept in `server/tls-rotated-at`).
+    last_rotated_ms: Mutex<Option<i64>>,
+    /// The least time between two rotations unless forced.
+    window_ms: AtomicU64,
 }
+
+/// The file in `server/` that holds the time of the last rotation, in milliseconds.
+const ROTATED_AT: &str = "tls-rotated-at";
+/// Two rotations less than this apart strand clients that were not updated in between.
+pub const DEFAULT_ROTATE_WINDOW_MS: u64 = 24 * 3600 * 1000;
 
 impl TlsRotation {
     fn config(&self) -> Result<Arc<rustls::ServerConfig>, String> {
@@ -185,6 +207,27 @@ impl TlsRotation {
     /// The current pins: the current key's, then the next key's.
     pub fn pins(&self) -> Vec<String> {
         self.identity.lock().unwrap_or_else(|p| p.into_inner()).pins()
+    }
+
+    /// When the keys were last rotated (the server's clock), if they ever were.
+    pub fn last_rotated_ms(&self) -> Option<i64> {
+        *self.last_rotated_ms.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// The least time between two rotations without `--force`.
+    pub fn window(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(self.window_ms.load(Ordering::Relaxed))
+    }
+
+    pub fn set_window(&self, window: std::time::Duration) {
+        self.window_ms
+            .store(window.as_millis().min(u128::from(u64::MAX)) as u64, Ordering::Relaxed);
+    }
+
+    /// Records a rotation at `now_ms`; a failure to write the file only forgets it at a restart.
+    pub fn note_rotated(&self, now_ms: i64) {
+        *self.last_rotated_ms.lock().unwrap_or_else(|p| p.into_inner()) = Some(now_ms);
+        let _ = fs::write_private_atomic(&self.layout.server_dir().join(ROTATED_AT), format!("{now_ms}\n").as_bytes(), true);
     }
 
     /// Rotates the keys on disk and in the running listener; returns the new pins.

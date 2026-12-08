@@ -1975,7 +1975,7 @@ message AdminKeyListInput {}
 message AdminKeyListOutput { repeated AdminKeyInfo keys = 1; }
 message AdminKeyRevokeInput { string credential_id = 1; }
 message AdminKeyRevokeOutput { AdminKeyInfo key = 1; }
-message TlsRotateInput {}
+message TlsRotateInput { bool force = 1; }   // force (round 20): rotate again within the window; clients pinned to the previous key fail
 message TlsRotateOutput { repeated string tls_pins = 1; }
 // browser UI login (access §6.9): url = https://<server>/ui/#login=<one-time code>
 message UiLoginInput {}

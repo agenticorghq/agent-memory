@@ -301,6 +301,18 @@ pub fn decode_input<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
     M::decode(input).map_err(|_| ApiError::invalid("input", "the input does not decode"))
 }
 
+/// One grammar for agent and server ids (AM-ADR-79): `[A-Za-z0-9_-]`, 1 to 128 bytes.
+pub fn check_id_grammar(field: &str, id: &str) -> Result<(), ApiError> {
+    check_len(field, id, 1, 128)?;
+    if !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+        return Err(ApiError::invalid(
+            field,
+            format!("{field} is letters, digits, _ and - only (1 to 128 bytes)"),
+        ));
+    }
+    Ok(())
+}
+
 /// Checks a string's byte length: `min..=max`.
 pub fn check_len(field: &str, value: &str, min: usize, max: usize) -> Result<(), ApiError> {
     if value.len() < min || value.len() > max {

@@ -268,7 +268,10 @@ impl ::prost::Name for AdminKeyRevokeOutput {
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct TlsRotateInput {}
+pub struct TlsRotateInput {
+    #[prost(bool, tag = "1")]
+    pub force: bool,
+}
 impl ::prost::Name for TlsRotateInput {
     const NAME: &'static str = "TlsRotateInput";
     const PACKAGE: &'static str = "agentmemory.v1";

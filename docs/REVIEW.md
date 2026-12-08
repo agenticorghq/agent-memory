@@ -3,67 +3,71 @@
 This file is the single decision ledger. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 19](#round-19-2026-12-08-specs-in-line-with-p1a-as-built): the specs brought in line
+2. [Round 20](#round-20-2026-12-08-p1a-closeout): the P1a closeout: four readers per store, the
+   fusion reserve at 4 ms, one id grammar on the server (F1), login after a revoked device, a service
+   admin key without `AGENT_MEMORY_SERVER_ID`, the upload, import and trash sweeps (F5, F6) and
+   `tls rotate` refusing a second rotation within 24 hours.
+3. [Round 19](#round-19-2026-12-08-specs-in-line-with-p1a-as-built): the specs brought in line
    with P1a as built: where each of the builders' 35 `SPEC:` notes, A11's notes and the earlier
    phases' notes went, one id grammar (AM-ADR-79), the extraction prompt profiles (AM-ADR-80), no
    `vector_wait_ms` (AM-ADR-81), a lexical candidate floor of 50 (AM-ADR-82), and the follow-ups for
    the code.
-3. [Round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox):
+4. [Round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox):
    the owner's principle "the memory cares only what a credential may do to it" (no polkit check, no
    Secret Service, the owner admin key, the peer uid as hygiene; D5 and D7 resolved) and recall
    within 99 ms end to end from a sandbox (deadline-driven recall, the 32-token query cap, A1a-9)
    (RC-71, RC-72, AM-ADR-77, 78; the exact IDL change).
-4. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
+5. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
    and P1b ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md)), the spec gaps they found (storage schema version 2 and port
    additions, scope moved between P1a and P1b, recall's episode generator) and eight owner decisions.
-5. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
+6. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
    the engine (turn / session `recall_all@10` 0.821 / 0.881), the first fusion calibration and the
    new defaults, QA ready and waiting for the owner; P0 next.
-6. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
+7. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
    10k and 100k re-budgeted to 10 ms (AM-ADR-75), how the fusion weights are calibrated
    (AM-ADR-76), `mentions.current` kept, and E1b's read-path readings written into the specs.
-7. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
+8. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
    runtime POPCNT scan (AM-ADR-74) and E1a's storage readings (link-hint triples, foreign-key
    indexes, triggers, port additions, `ops_log` BLOB, store ids, background commits).
-8. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+9. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
    build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
    hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
-9. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+10. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-10. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+11. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-11. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+12. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-12. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+13. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-13. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+14. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60; the polkit check, the Secret Service and mandatory presence withdrawn in
    round 18).
-14. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+15. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-15. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+16. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-16. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+17. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-17. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+18. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-18. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+19. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-19. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+20. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-20. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+21. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Current decisions
@@ -204,9 +208,46 @@ by the round-4 decisions.
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine done in E2 (round 16, [evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)); QA ready (dry run passes, about $2.84) and gated on the owner's approval: E2-2 | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | P1 implementation decisions (round 17) | All answered: D1, D3, D4, D6, D8 accepted; D2 deferred until after P1; **D5 and D7 resolved in round 18** (no polkit check; no Secret Service) | Nothing open ([round 17](#round-17-2026-12-08-p1-implementation-plans), [round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox)) |
-| Round 19 follow-ups | Open | For the coordinator: the server-side id grammar (F1), reading the configuration file (F2), the IDL comment words (F3), the export's missing tables (F4), the upload, import and trash sweeps (F5, F6), the dispatch wait in recall's deadline (F7), the weak seeds (F8), incremental export (F9). For the owner: Agentic Org's member agent ids under AM-ADR-79; where the weak seeds land ([round 19](#follow-ups-for-the-code-for-the-coordinator)) |
+| Round 19 follow-ups | Open: F1, F5 and F6 done in round 20 | For the coordinator: reading the configuration file (F2), the IDL comment words (F3), the export's missing tables (F4), the dispatch wait in recall's deadline (F7), the weak seeds (F8), incremental export (F9). For the owner: Agentic Org's member agent ids under AM-ADR-79; where the weak seeds land ([round 19](#follow-ups-for-the-code-for-the-coordinator)) |
 | Round 18 follow-ups | Open | The compatibility-gate snapshot (re-cut the pre-release v1.0 snapshot, recommended); recall at 1M within 99 ms end to end (needs lexical + graph ≤ 65 ms p95 at 1M); the query cap (32 on `candle`, 64 with `ort`) ([round 18](#open-items-for-the-owner)) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 20 (2026-12-08): P1a closeout
+
+Small fixes found by the P1a exit bench (A13), the dogfood runbook and the round 19 follow-ups. Code
+changes, one commit each, no IDL change.
+
+- **Readers per store 2 to 4** (storage §7.2). Four sandboxes recalling on one agent got `busy` in
+  about 6.5 % of calls with 2 readers, none with 4 (A13). The process-wide pool stays `max_open / 2`,
+  so the descriptor formula `5 × max_open + 2 × (max_open / 2) ≤ RLIMIT_NOFILE − reserve` is
+  unchanged. A reader timeout now answers "no read connection free within 100 ms; retry" (it was
+  mapped to "the agent's writer lane is full").
+- **Fusion reserve** (architecture §8 and §12, recall §3.5): 15 to 4 ms as A13 set it, so the cut-off
+  is 76 ms; fuse + pack measured p99.9 2.2 ms.
+- **F1, AM-ADR-79 enforced on the server**: agent ids are `[A-Za-z0-9_-]`, 1 to 128 bytes in
+  `agent create`, enroll start with an agent id, the admin calls (`check_agent`: export, detach,
+  import's header and `as_agent`, attach's `agent_id`) and attach (the store's own `agent_id`, refused
+  before anything moves, new `StoreErrorKind::Invalid`). Answer `invalid_input` naming `agent_id`.
+  Enroll `create` takes a handle (`[a-z0-9-]`) and generates the id (`agt_<ulid>`), so it already
+  complied. `agent delete` keeps its length-free lookup, so an agent created before the grammar
+  can still be deleted.
+- **`login` with a revoked device**: it asks the server with the device's own key; the revocation
+  answer on `Hello` ("the credential has been revoked", or an unknown credential) clears the stale
+  key, device id and cached tokens and enrolls again. An unreachable server, or a proof refused for
+  another reason (clock outside the window), leaves the files alone.
+- **Service admin key without `AGENT_MEMORY_SERVER_ID`**: the id is learned from an anonymous
+  `whoami` on the pinned connection, as `agent move` does; the variable stays an override.
+- **F5, F6**: the housekeeping thread sweeps the data root hourly and at start: `uploads/*.part` and
+  `*.export` and `imports/` files older than 24 hours, `trash/` archives older than 30 days (an
+  archive's age is its directory's mtime, set when `agent delete` moves it). `agent delete --purge`
+  removes the `trash/<location>.<created_at>` archive too. The registry row of a swept archive stays
+  `archived`.
+- **`tls rotate` twice**: refused within 24 hours (`AGENT_MEMORY_TLS_ROTATE_WINDOW_S`) with
+  `conflict`, "clients pinned to the previous key will fail; update identity-file pins first", unless
+  `--force`, an additive IDL field `TlsRotateInput.force = 1` (a first build sent the flag as a
+  reserved idempotency key; replaced before merge, since a replayed key could return the earlier
+  answer without rotating); the last rotation's time is `server/tls-rotated-at`. Runbook and server
+  and CLI §4.3 updated.
 
 ## Round 19 (2026-12-08): specs in line with P1a as built
 
@@ -349,12 +390,12 @@ recall §3.1 and storage §10.3 state the floor; A1a-3's NQ gate is read at 50.
 
 | # | Follow-up | From |
 | --- | --- | --- |
-| F1 | Enforce the id grammar on the server: `core/src/write/agents.rs::check_agent_id`, `server/src/admin_export.rs::check_agent`, `enroll start` with `create`, `agent import` (header and `as_agent`), `agent attach` (the store's `store_meta.agent_id`) | AM-ADR-79 |
+| F1 | **Done in round 20.** Enforce the id grammar on the server: `core/src/write/agents.rs::check_agent_id`, `server/src/admin_export.rs::check_agent`, `enroll start` with `create`, `agent import` (header and `as_agent`), `agent attach` (the store's `store_meta.agent_id`) | AM-ADR-79 |
 | F2 | Read the configuration file of architecture §12 (keeping the P1a variables as overrides) instead of only `server/settings.json`, flags and variables; drop `vector_wait_ms` from any parser | note 32, AM-ADR-81 |
 | F3 | Next IDL round (comments only): `ResponseMeta.warnings` gains `status_unavailable` and `dead_jobs`; `degraded`'s comment can say that a missing model is `vector_unavailable`. Interfaces §14 was left alone in this round | note 24 |
 | F4 | Export the tables of storage §14's known gap (sources and chunks, core memories, the identity log and lineage, the forget log, epochs, activation and uncertainty, events, `entity_stats`, message authors and spans, note deltas), with port additions, as their features land and before A1a-5 is claimed for stores that hold them | A11-c |
-| F5 | Sweep stale upload `.part` files and abandoned import checkpoints (for example in the hourly purge, after 7 days) | A11-h |
-| F6 | Sweep `trash/` after 30 days; make `agent delete --purge` remove a suffixed `trash/<location>.<created_at>` too | found while verifying |
+| F5 | **Done in round 20** (hourly sweep after 24 hours, not 7 days). Sweep stale upload `.part` files and abandoned import checkpoints (for example in the hourly purge, after 7 days) | A11-h |
+| F6 | **Done in round 20.** Sweep `trash/` after 30 days; make `agent delete --purge` remove a suffixed `trash/<location>.<created_at>` too | found while verifying |
 | F7 | Measure, in A13, the time a call waits for a worker before dispatch; if it matters, start recall's deadline at the frame read rather than at dispatch | note 17 |
 | F8 | Recall's weak seeds (workspace, session focus) and `.`: place them in a package (recommended: P1b's B2) | recall §2.2-§2.3 |
 | F9 | `agent export --since` (incremental export), with the Postgres layouts (P4) | A11-d |

@@ -197,8 +197,10 @@ instead of waiting for its slowest branch, which is the query embedding.
   engine's dispatcher receives the call (`Ctx.started`), never on the engine's virtual clock, which
   only dates what is written; time a call spends queued for a worker before dispatch is not counted
   (A13's bench measures it).
-- **The cut-off** is `D − R`, where `R` is `recall.fusion_reserve_ms` (default 15 ms: fusion,
-  multipliers, collapse, packing and rendering, measured in A1a-9 and re-set from it). At the cut-off
+- **The cut-off** is `D − R`, where `R` is `recall.fusion_reserve_ms` (default 4 ms, so the cut-off is 76 ms
+  at the default deadline: fusion, multipliers, collapse, packing and rendering; A13 measured fuse + pack
+  at p50 0.61, p95 0.83, p99 1.11 and **p99.9 2.2 ms** (max 3.4 ms, 300 cold calls per class at 10k and
+  100k), and re-set it from 15 ms). At the cut-off
   recall fuses the generators that are done. If the vector branch (the query embedding or V) is still
   running, V is left out and the answer carries **`meta.degraded: ["vector_late"]`**; fusion (§3.2)
   works unchanged with one list fewer, as when the model is still loading.
@@ -222,7 +224,7 @@ instead of waiting for its slowest branch, which is the query embedding.
   per-agent cache keeps 1,000 vectors and evicts the least recently used one ([storage §11](agent-memory-storage.md#11-server-side-caches)). Chosen from spike S-2 (candle, 2 threads, p50 / p95): 26.2 / 34.0 ms
   at ≤ 16 tokens and 56.9 / 67.3 ms at 64; about 36 / 45 ms at 32 tokens by interpolation (an
   estimate; A1a-9 measures it; budget p95 ≤ 55 ms). The vector branch is then about 50 ms p95 at
-  100k (V ≤ 5 ms), inside the 65 ms cut-off; a 64-token cap (about 72 ms) would miss it for long
+  100k (V ≤ 5 ms), inside the 76 ms cut-off; a 64-token cap (about 72 ms) leaves little margin for long
   queries. With `ort`, about 2× faster ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
   the owner can raise the cap to 64. The retrieval suites (E2 and S3, local models only) run with the
   cap, and any loss against the uncut query is reported to the owner, who may raise it.
@@ -231,7 +233,7 @@ instead of waiting for its slowest branch, which is the query embedding.
 | --- | --- | --- | --- |
 | Light CLI: fresh process, identity, `tls://` handshake, `Hello` with the token, the call, printing | ≤ 6 ms | ≤ 6 ms | S-1: 2.83 ms ([server and CLI §11](agent-memory-server-and-cli.md#11-budgets)) |
 | Sandbox network hop (namespace or container; 3 round trips) | ≤ 3 ms | ≤ 3 ms | A1a-9 measures it |
-| Server: the call read to its `Result` written | ≤ 80 ms | ≤ 80 ms | `D`: cut-off 65 ms + fusion reserve 15 ms |
+| Server: the call read to its `Result` written | ≤ 80 ms | ≤ 80 ms | `D`: cut-off 76 ms + fusion reserve 4 ms |
 | Scheduling margin | 10 ms | 10 ms | |
 | **End to end** | **≤ 99 ms** | **≤ 99 ms** | A1a-9 |
 
@@ -243,7 +245,7 @@ about 40 to 50 ms.
 - **1M memories: the deadline rule.** L + G take up to 80 ms p95 at 1M (H16), past the cut-off, so
   recall waits for them and leaves out a late V: the server's p95 is ≤ 100 ms (from 110 / 130 ms,
   [architecture §8](agent-memory-architecture.md#8-performance-budgets)), about 110 ms end to end.
-  The 99 ms target holds at 1M only once L + G fit the cut-off (≤ 65 ms p95): an open item for the
+  The 99 ms target holds at 1M only once L + G fit the cut-off (≤ 76 ms p95): an open item for the
   owner, not a P1a gate.
 - **Remote links** add 3 round trips for a fresh CLI process (TCP, TLS 1.3, then `Hello` and the
   call pipelined): 3 ms on a 1 ms LAN, 30 ms over 10 ms. Sandboxed agents should use a server on the
@@ -660,5 +662,5 @@ p50, and the query pool's queue was not the cause; the binary-code scan and rera
 10k; fusion and packing took 0.7 ms p50 and 1-2 ms p95 against the 15 ms reserve. Two experiment
 flags, off by default, test remedies without changing the default: `recall.embed_first` (queue the
 embedding before spotting, rules and the walk) and `recall.lexical_max_terms` (keep only the
-highest-IDF terms). A13 re-sets `recall.fusion_reserve_ms` from measurement and runs A1a-9 on a quiet
-machine; the budgets stand until then.
+highest-IDF terms). A13 re-set `recall.fusion_reserve_ms` from 15 to 4 ms from measurement (fuse + pack p99.9 2.2 ms), so
+the cut-off is 76 ms; the budgets stand.

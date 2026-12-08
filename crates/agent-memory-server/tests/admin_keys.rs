@@ -154,3 +154,52 @@ fn the_owner_key_approves_its_own_init_and_login_as_enroll_auto_ac_5() {
     let dev = w.running().gateway.auth.devices(None).remove(0);
     assert_eq!(dev.enrolled_by, owner);
 }
+
+#[test]
+fn a_service_key_works_without_the_server_id_which_is_learned_on_the_pinned_connection() {
+    let w = World::start(Opts {
+        admin: true,
+        tls: true,
+        ..Opts::default()
+    });
+    let keyfile = w.root.join("host-private").join("service.key");
+    let added = w.cli(&[
+        "admin",
+        "key",
+        "add",
+        "--kind",
+        "service",
+        "--name",
+        "ci-host",
+        "--out",
+        &keyfile.to_string_lossy(),
+    ]);
+    assert_eq!(added.code, 0, "{}", added.all());
+    let mut host = w.env.clone();
+    host.config_dir = w.root.join("host-config");
+    host.state_dir = w.root.join("host-state");
+    host.set("AGENT_MEMORY_ADMIN_KEY", &keyfile.to_string_lossy());
+    host.set("AGENT_MEMORY_SERVER", &format!("tls://{}", w.tls_addr()));
+    host.set("AGENT_MEMORY_SERVER_PIN", &w.pins().join(","));
+    // No AGENT_MEMORY_SERVER_ID: the id is learned from the server on the pinned connection.
+    let listed = run_cli(&host, &["agent", "list"]);
+    assert_eq!(listed.code, 0, "{}", listed.all());
+    // The same over the Unix socket.
+    let mut unix = host.clone();
+    unix.set("AGENT_MEMORY_SERVER", &format!("unix:{}", w.sock.display()));
+    unix.set("AGENT_MEMORY_SERVER_PIN", "");
+    assert_eq!(run_cli(&unix, &["agent", "list"]).code, 0);
+    // The variable stays an override: a wrong id is a proof for no server, as before.
+    host.set("AGENT_MEMORY_SERVER_ID", "srv_not_this_server");
+    let wrong = run_cli(&host, &["agent", "list"]);
+    assert_eq!(wrong.code, 1, "{}", wrong.all());
+    // The right id works too.
+    host.set("AGENT_MEMORY_SERVER_ID", &w.server_id);
+    assert_eq!(run_cli(&host, &["agent", "list"]).code, 0);
+    // A wrong pin never gets as far as learning an id.
+    let mut pinned = host.clone();
+    pinned.set("AGENT_MEMORY_SERVER_ID", "");
+    pinned.set("AGENT_MEMORY_SERVER_PIN", &format!("sha256:{}", "0".repeat(64)));
+    let refused = run_cli(&pinned, &["agent", "list"]);
+    assert_ne!(refused.code, 0, "{}", refused.all());
+}

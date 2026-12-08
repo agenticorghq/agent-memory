@@ -331,7 +331,7 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 **Recall plans to a deadline** (round 18, RC-72, [recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
 `recall` starts the query embedding at once and runs the lexical and graph generators while it
 computes; the query is embedded from its first 32 tokens. At the cut-off (the deadline, 80 ms by
-default or `RequestMeta.deadline_ms`, less a 15 ms fusion reserve) it fuses what is done and leaves
+default or `RequestMeta.deadline_ms`, less a 4 ms fusion reserve: A13 measured fuse + pack at p99.9 2.2 ms, max 3.4 ms; it was 15 ms) it fuses what is done and leaves
 out a late vector branch (`vector_late`, at most 5 % of recalls at 10k and 100k). The rows "with the
 vector branch in time" are the 32-token embedding's p95 budget (55 ms) plus the vector generator
 (storage H17) and fusion. End to end, the light CLI (≤ 6 ms p95) and the sandbox's network hop
@@ -356,7 +356,7 @@ longer one, and ≤ 130 ms still holds. Run serially, the generators would need 
 without the embedding. **Round 18 replaces the 110 and 130 ms rows by the deadline rule**: recall
 waits for the lexical and graph generators (≤ 80 ms) and leaves out a vector branch that is still
 running, so full `recall` at 1M is ≤ 100 ms p95 for any query length, about 110 ms end to end. The
-99 ms end-to-end target holds at 1M only once lexical + graph fit the 65 ms cut-off (an open owner
+99 ms end-to-end target holds at 1M only once lexical + graph fit the 76 ms cut-off (an open owner
 item). `--deep` at 1M (≤ 200 ms) is unchanged. The embedding budgets come from spike S-2, measured on a shared
 4-vCPU VM where `candle` ran its AVX2 kernels; they are expected to hold on an AVX2 laptop (an
 estimate) and are unmeasured on Apple Silicon (an implementation-plan check).
@@ -546,7 +546,7 @@ frequent_term_floor = 500                   # no term is "frequent" in fewer tha
 
 [recall]                                    # recall §3.5 (round 18)
 deadline_ms = 80                            # from the call's receipt; RequestMeta.deadline_ms replaces it; 20 .. 10000
-fusion_reserve_ms = 15                      # cut-off = deadline - reserve: a vector branch not done then is left out (vector_late)
+fusion_reserve_ms = 4                       # cut-off = deadline - reserve (76 ms at the default; A13: fuse + pack p99.9 2.2 ms, was 15): a vector branch not done then is left out (vector_late)
 query_embed_max_tokens = 32                 # the query is embedded from its first 32 tokens (64 with ort); lexical uses all of it
 graph_waits_for_vector = false              # true: the graph's second wave waits for V until the cut-off (deterministic harnesses)
 embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk

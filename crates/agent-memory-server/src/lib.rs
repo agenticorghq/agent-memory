@@ -26,6 +26,7 @@ pub mod ops;
 pub mod pipeline;
 pub mod pool;
 pub mod runtime;
+pub mod sweep;
 pub mod tls_io;
 pub mod util;
 

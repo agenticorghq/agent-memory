@@ -7,7 +7,7 @@ use agent_memory_proto::v1::{
     ServerRef,
 };
 
-use crate::dispatch::{check_len, decode_input, Ctx, Output};
+use crate::dispatch::{check_id_grammar, check_len, decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{Status, Trust};
 use crate::model::query::{MemoryFilter, MemoryQuery, TimeSel};
@@ -31,12 +31,9 @@ pub fn default_agent_id(id: &Uuid) -> String {
     format!("agt_{s}")
 }
 
+/// AM-ADR-79: `[A-Za-z0-9_-]`, 1 to 128 bytes.
 fn check_agent_id(id: &str) -> Result<(), ApiError> {
-    check_len("agent_id", id, 1, 128)?;
-    if id.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err(ApiError::invalid("agent_id", "an agent id has no whitespace or control characters"));
-    }
-    Ok(())
+    check_id_grammar("agent_id", id)
 }
 
 fn info(ctx: &Ctx, rec: &StoreRecord) -> Result<AgentInfo, ApiError> {

@@ -227,7 +227,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     engine.store_manager().set_trim_hook(Some(Arc::new(|| {
         agent_memory_platform::malloc_trim();
     })));
-    let housekeeper = crate::fleet::Housekeeper::start(engine.clone());
+    let housekeeper = crate::fleet::Housekeeper::start(engine.clone(), Some(layout.root.clone()));
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
     let auth = Arc::new(Auth::open(
         backend.clone(),
