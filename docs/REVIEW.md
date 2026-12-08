@@ -341,7 +341,7 @@ Secret Service tests removed.
 
 | Item | Recommendation |
 | --- | --- |
-| **The I-4 compatibility gate fails on the round-18 removals** | Re-cut the pre-release `agentmemory-v1.0.descriptor.bin` from the new descriptor (nothing has been released; the owner asked for removal with reserved numbers). The alternative, deprecated fields kept until v2, contradicts that request |
+| ~~The I-4 compatibility gate fails on the round-18 removals~~ **Resolved (owner, 2026-12-08):** the pre-release `agentmemory-v1.0.descriptor.bin` is re-cut from the round-18 descriptor (nothing had been released; removed numbers stay reserved). The gate is green and guards every change from here | Done |
 | Recall at 1M within 99 ms end to end | Not gated now: it needs lexical + graph ≤ 65 ms p95 at 1M (H16 is ≤ 70 ms); revisit with the pruning lexical engine or `ort` |
 | The query cap | 32 tokens on `candle`; 64 if the owner selects `ort`. The retrieval suites report any loss |
 | The fixtures' README S10 paragraph still describes the polkit check and the opt-in | Fixtures were outside this round's edit scope and no fixture or validator needed a change; reword it when the S10 P1a cases are next touched |
