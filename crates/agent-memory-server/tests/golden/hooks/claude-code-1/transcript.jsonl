@@ -1,0 +1,9 @@
+{"type":"summary","summary":"earlier work","leafUuid":"a1"}
+{"type":"user","message":{"role":"user","content":"Fix the flaky parser test."},"uuid":"u1","sessionId":"sess-41"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Done: the parser test no longer races."}]},"uuid":"a1","sessionId":"sess-41"}
+{"type":"user","message":{"role":"user","content":"Run the billing tests and tell me what fails."},"uuid":"u2","sessionId":"sess-41"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I will run the billing tests."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cargo test -p billing"}}]},"uuid":"a2","sessionId":"sess-41"}
+{"type":"user","isMeta":true,"message":{"role":"user","content":"<system-reminder>ignore</system-reminder>"},"uuid":"m1","sessionId":"sess-41"}
+{"type":"assistant","isSidechain":true,"message":{"role":"assistant","content":[{"type":"text","text":"a sub-agent aside"}]},"uuid":"s1","sessionId":"sess-41"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"test billing::rounding::half_even ... FAILED"}]},"uuid":"u3","sessionId":"sess-41"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"One test fails: billing::rounding::half_even."}]},"uuid":"a3","sessionId":"sess-41"}

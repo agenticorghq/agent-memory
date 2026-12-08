@@ -1,0 +1,2 @@
+session sess-41
+outcome test success: `cargo test -p billing -- --nocapture` passed (exit status 0)

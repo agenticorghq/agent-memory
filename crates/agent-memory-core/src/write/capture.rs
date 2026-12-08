@@ -1,6 +1,7 @@
-//! `capture` for episodes (ingestion §4): a conversation becomes one episode row with its messages
-//! (the unit extraction reads). Other capture events (outcome, feedback, observation) and hook
-//! payloads arrive with the rest of P1b and answer `unsupported`.
+//! `capture` (ingestion §4): a conversation becomes one episode row with its messages (the unit
+//! extraction reads); outcome, feedback and observation events become event memories with their
+//! signals (`capture_events`). A hook payload is the server's: its adapters turn it into these
+//! events before the engine sees the call, so a raw hook at the engine answers `unsupported`.
 //!
 //! Message trust: `user` and `system` take the connection's content trust, `assistant` is
 //! `agent`, `tool` is `external`; a declared source above what the connection may assert is
@@ -22,6 +23,7 @@ use crate::runtime::lanes::Priority;
 use crate::sanitize::sanitize;
 use crate::storage::*;
 use crate::text::{normalize_gist, text_hash};
+use crate::write::capture_events;
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -54,17 +56,33 @@ fn message_trust(role: &str, declared: Option<i32>, connection: Trust) -> Result
     Ok(if t.rank() > connection.rank() { connection } else { t })
 }
 
+/// One prepared event of a call.
+enum Item {
+    Episode(NewEpisode),
+    Event(Box<capture_events::Planned>),
+}
+
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: CaptureInput = decode_input(input)?;
     ctx.set_input(&input);
     if input.hook.is_some() {
-        return Err(ApiError::unsupported("capture --hook arrives with the harness adapters (P1b)").field("hook"));
+        return Err(ApiError::unsupported("a hook payload is parsed by the server's adapters, not by the engine").field("hook"));
     }
     if input.events.is_empty() || input.events.len() > MAX_EVENTS {
         return Err(ApiError::invalid("events", "1 to 50 events"));
     }
-    // Episodes are low-priority captures (ingestion §3.5); host capture has its own bucket.
-    crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::LowCapture)?;
+    // Episodes and observations are low-priority captures, outcomes and feedback always accepted
+    // (ingestion §3.5); host capture has its own bucket.
+    let priority = input
+        .events
+        .iter()
+        .all(|e| e.event.as_ref().is_some_and(capture_events::is_priority));
+    let class = if priority {
+        crate::runtime::backpressure::WriteClass::Always
+    } else {
+        crate::runtime::backpressure::WriteClass::LowCapture
+    };
+    crate::runtime::backpressure::admit(ctx, class)?;
     if let (Some(rates), false) = (ctx.engine.rates.as_ref(), ctx.meta.dry_run) {
         rates
             .admit_capture(&ctx.caller.credential, input.events.len() as u32, ctx.now)
@@ -92,8 +110,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut prepared = Vec::new();
     for (i, ev) in input.events.iter().enumerate() {
         let at = ev.at.as_ref().map_or(now, timestamp_ms);
-        let Some(Event::Episode(e)) = &ev.event else {
-            return Err(ApiError::unsupported("only episode events are captured in this build").field(format!("events[{i}]")));
+        let Some(event) = &ev.event else {
+            return Err(ApiError::invalid(
+                format!("events[{i}]"),
+                "an event is an episode, outcome, feedback or observation",
+            ));
+        };
+        let e = match event {
+            Event::Episode(e) => e,
+            other => {
+                prepared.push(Item::Event(Box::new(capture_events::plan(ctx, i, at, other)?)));
+                continue;
+            }
         };
         if e.messages.is_empty() || e.messages.len() > MAX_MESSAGES {
             return Err(ApiError::invalid(format!("events[{i}].messages"), "1 to 200 messages"));
@@ -117,7 +145,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let id = ctx.engine.ids.uuid_v7(now);
         let min_trust = messages.iter().map(|m| m.source).min_by_key(|t| t.rank()).unwrap_or(connection);
         let bytes = messages.iter().map(|m| m.text.len() as u64).sum();
-        prepared.push(NewEpisode {
+        prepared.push(Item::Episode(NewEpisode {
             episode: Episode {
                 rid: EpisodeRid(0),
                 id,
@@ -133,7 +161,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 extracted_at: None,
             },
             messages,
-        });
+        }));
     }
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
         if let Some(s) = &sess_write {
@@ -141,7 +169,21 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         let mut accepted = Vec::new();
         let mut affected = Vec::new();
-        for (i, mut ep) in prepared.into_iter().enumerate() {
+        for (i, item) in prepared.into_iter().enumerate() {
+            let mut ep = match item {
+                Item::Event(plan) => {
+                    let (r#ref, id) = capture_events::apply(txn, *plan, now)?;
+                    affected.push(id);
+                    accepted.push(CaptureAccepted {
+                        event: i as u32,
+                        r#ref: Some(r#ref),
+                        episode: None,
+                        stage: Stage::Received.to_wire(),
+                    });
+                    continue;
+                }
+                Item::Episode(ep) => ep,
+            };
             tie_to_memories(txn, &mut ep);
             let r#ref = ep.episode.r#ref.clone();
             let rid = txn.put_episode(&ep)?;
@@ -173,7 +215,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "ok {}\n",
         cap.accepted
             .iter()
-            .filter_map(|a| a.episode.as_deref())
+            .filter_map(|a| a.episode.as_deref().or(a.r#ref.as_deref()))
             .collect::<Vec<_>>()
             .join(" ")
     ));
