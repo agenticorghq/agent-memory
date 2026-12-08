@@ -307,10 +307,18 @@ impl Backend for SqliteBackend {
                         dest = trash.join(format!("{location}.{}", rec.created_at.max(0)));
                     }
                     std::fs::rename(&dir, &dest).map_err(|e| io("archive", e))?;
+                    // The archive's age is the directory's modification time: now (the rename
+                    // keeps the store's older one), so the 30 days run from the deletion.
+                    if let Ok(f) = std::fs::File::open(&dest) {
+                        let _ = f.set_modified(std::time::SystemTime::now());
+                    }
                 }
             }
             ArchiveMode::Purge => {
-                for d in [dir.clone(), self.cfg.root.join("trash").join(&location)] {
+                // An archive that found its name taken is `<location>.<created_at>` (storage §12).
+                let trash = self.cfg.root.join("trash");
+                let suffixed = trash.join(format!("{location}.{}", rec.created_at.max(0)));
+                for d in [dir.clone(), trash.join(&location), suffixed] {
                     if d.exists() {
                         std::fs::remove_dir_all(&d).map_err(|e| io("purge", e))?;
                     }

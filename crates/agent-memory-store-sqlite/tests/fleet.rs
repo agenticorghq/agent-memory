@@ -369,3 +369,55 @@ fn attach_refuses_a_store_whose_agent_id_breaks_the_grammar() {
     assert_eq!(b.attach(&dir, None).unwrap().agent, "agt0");
     let _ = std::fs::remove_dir_all(r);
 }
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let dest = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            std::fs::copy(e.path(), dest).unwrap();
+        }
+    }
+}
+
+#[test]
+fn archiving_dates_the_trash_entry_and_purge_removes_the_suffixed_archive_too() {
+    let r = root("purge_suffixed");
+    let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
+    let id = new_store(b.as_ref(), 0);
+    let location = std::fs::read_dir(r.join("agents"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .into_owned();
+    // The store directory is old; the archive's age runs from the archiving, not from the files.
+    let old = std::time::SystemTime::now() - Duration::from_secs(90 * 24 * 3600);
+    std::fs::File::open(r.join("agents").join(&location))
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    b.archive(&id, ArchiveMode::Archive).unwrap();
+    let first = r.join("trash").join(&location);
+    assert!(first.join("memory.db").is_file());
+    let age = first.metadata().unwrap().modified().unwrap().elapsed().unwrap();
+    assert!(age < Duration::from_secs(60), "dated by the archive: {age:?}");
+    // The same agent comes back from a copy and is archived again: the name is taken, so the
+    // second archive is `<location>.<created_at>`.
+    let copy = r.join("copy");
+    copy_dir(&first, &copy);
+    assert_eq!(b.attach(&copy, None).unwrap().state, AgentState::Active);
+    b.archive(&id, ArchiveMode::Archive).unwrap();
+    let suffixed = r.join("trash").join(format!("{location}.0"));
+    assert!(first.is_dir() && suffixed.is_dir(), "two archives in trash/");
+    // Purge takes both, and the registry row.
+    b.archive(&id, ArchiveMode::Purge).unwrap();
+    assert!(!first.exists() && !suffixed.exists(), "both archives are gone");
+    assert_eq!(std::fs::read_dir(r.join("trash")).unwrap().count(), 0);
+    assert!(b.registry().store_by_agent(&"agt0".to_string()).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(r);
+}

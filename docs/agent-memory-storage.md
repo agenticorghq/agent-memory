@@ -2026,9 +2026,13 @@ days pass. A detached agent is served nowhere until it is attached: `agent expor
 `not_found`, `agent import` into it `conflict`. Restoring is
 `agent attach` of its directory in `trash/`, whichever of the two names it got (attach reads the
 store's own `store_meta`, never the directory name); its revoked credentials stay revoked, so its
-machines enroll again. **Not built yet** (follow-ups, round 19): the sweep that removes archives
-older than 30 days, and `--purge` of an agent whose archive got the suffixed name (it removes
-`trash/<location>` only).
+machines enroll again. **Built in round 20** (F5, F6): the server's housekeeping thread sweeps
+`trash/` hourly (and once at start), removing archives older than 30 days (an archive's age is its
+directory's modification time, which `agent delete` sets when it moves the store there), and
+`--purge` removes both `trash/<location>` and `trash/<location>.<created_at>`. The registry row of
+a swept archive stays `archived`; its files are gone, so `agent attach` of it is a `not_found`.
+The same pass removes `uploads/*.part` and `uploads/*.export` and the files of `imports/` (the
+import checkpoints) older than 24 hours.
 
 ### 12.1 Creation policy
 
