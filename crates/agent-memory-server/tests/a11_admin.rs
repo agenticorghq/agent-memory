@@ -447,3 +447,98 @@ fn admin_calls_naming_an_archived_agent_answer_not_found() {
         AgentState::Archived
     );
 }
+
+/// Moves `handle`'s agent from `from` to `to` and checks what A1a-5 asks.
+fn move_between(from: BackendChoice, to: BackendChoice) {
+    let a = world(from);
+    let b = world(to);
+    let id = seed(&a, "coder");
+    let (_, source_lines) = export_to(&a, &id, "source.export");
+    // This machine holds the target server's admin key as well (the owner of both).
+    let src_keys = b.env.config_dir.join("keys").join(&b.server_id);
+    let dst_keys = a.env.config_dir.join("keys").join(&b.server_id);
+    std::fs::create_dir_all(&dst_keys).unwrap();
+    std::fs::set_permissions(&dst_keys, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    for f in std::fs::read_dir(&src_keys).unwrap().flatten() {
+        if f.file_name().to_string_lossy().starts_with("adm_") {
+            std::fs::copy(f.path(), dst_keys.join(f.file_name())).unwrap();
+        }
+    }
+    let to_url = format!("tls://{}", b.tls_addr());
+    let out = a.cli(&["agent", "move", &id, "--to", &to_url, "--to-pin", &b.pins().join(",")]);
+    assert_eq!(out.code, 0, "{}", out.all());
+    let block = out
+        .out
+        .lines()
+        .find_map(|l| l.strip_prefix("server: "))
+        .expect("the server block")
+        .to_string();
+    let block: serde_json::Value = serde_json::from_str(&block).unwrap();
+    assert_eq!(block["id"].as_str().unwrap(), b.server_id);
+    // The agent is archived here, and lives on the target under the same id, record for record.
+    assert!(a.cli(&["agent", "show", &id]).out.contains("archived"));
+    let mut admin_b = a.env.clone();
+    admin_b.set("AGENT_MEMORY_SERVER", &to_url);
+    admin_b.set("AGENT_MEMORY_SERVER_PIN", &b.pins().join(","));
+    admin_b.set("AGENT_MEMORY_SERVER_ID", &b.server_id);
+    let shown = run_cli(&admin_b, &["agent", "show", &id]);
+    assert_eq!(shown.code, 0, "{}", shown.all());
+    assert!(shown.out.contains(&id) && shown.out.contains("active"), "{}", shown.out);
+    let moved = w_export(&admin_b, &id, &a.root.join("moved.export"));
+    same_records(&source_lines, &moved, "the same records after the move");
+    // The identity file gets the new `server` block, and works against the new server.
+    let (file, ident) = {
+        let mut all = agent_memory_cli::identity::find_all(&a.repo);
+        let (handle, parsed) = all.remove(0);
+        (agent_memory_cli::identity::identity_path(&a.repo, &handle), parsed.unwrap())
+    };
+    let mut ident = ident;
+    ident.server_id = block["id"].as_str().unwrap().to_string();
+    ident.urls = block["urls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u.as_str().unwrap().to_string())
+        .collect();
+    ident.pins = block["tls_pins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u.as_str().unwrap().to_string())
+        .collect();
+    std::fs::write(&file, agent_memory_cli::identity::to_text(&ident)).unwrap();
+    assert_eq!(ident.agent_id, id, "the agent id is the same");
+    let login = a.cli(&["login"]);
+    assert_eq!(login.code, 0, "{}", login.all());
+    let recalled = a.cli(&["recall", "billing rounding"]);
+    assert_eq!(recalled.code, 0, "{}", recalled.all());
+    assert!(recalled.out.contains("half-even"), "{}", recalled.out);
+    assert_eq!(a.cli(&["remember", "written on the new server"]).code, 0);
+    let audit = a.audit();
+    assert!(audit.contains("agent_archived") && audit.contains("agent_exported"), "{audit}");
+    assert!(
+        b.audit().contains("agent_imported") && b.audit().contains("agent_uploaded"),
+        "{}",
+        b.audit()
+    );
+}
+
+fn w_export(env: &agent_memory_cli::Env, id: &str, path: &std::path::Path) -> Vec<String> {
+    let out = run_cli(
+        env,
+        &["agent", "export", id, "--out", path.to_str().unwrap(), "--episodes", "--vectors"],
+    );
+    assert_eq!(out.code, 0, "{}", out.all());
+    std::fs::read_to_string(path).unwrap().lines().map(str::to_string).collect()
+}
+
+#[test]
+fn agent_move_between_two_sqlite_servers_keeps_the_agent_id() {
+    move_between(BackendChoice::Sqlite, BackendChoice::Sqlite);
+}
+
+#[test]
+fn a_memory_server_to_a_sqlite_server_and_back_gives_identical_records() {
+    move_between(BackendChoice::Memory, BackendChoice::Sqlite);
+    move_between(BackendChoice::Sqlite, BackendChoice::Memory);
+}
