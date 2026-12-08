@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Variables, directories and the working directory a run sees.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Env {
     vars: BTreeMap<String, String>,
     /// The working directory (where the repository root is looked for).
@@ -19,6 +20,14 @@ pub struct Env {
     pub runtime_dir: Option<PathBuf>,
     /// The default Unix socket (`unix:default`).
     pub default_socket: PathBuf,
+    /// A time source for tests that share a virtual clock with the server; `None`: the system's.
+    pub clock: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
+}
+
+impl std::fmt::Debug for Env {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Env").field("cwd", &self.cwd).field("config_dir", &self.config_dir).finish_non_exhaustive()
+    }
 }
 
 impl Env {
@@ -32,6 +41,7 @@ impl Env {
             state_dir: agent_memory_platform::dirs::state_dir(),
             runtime_dir: agent_memory_platform::dirs::runtime_dir(),
             default_socket: agent_memory_platform::dirs::default_socket(),
+            clock: None,
         }
     }
 
@@ -44,6 +54,7 @@ impl Env {
             state_dir: root.join("state"),
             runtime_dir: Some(root.join("run")),
             default_socket: root.join("run/agent-memoryd.sock"),
+            clock: None,
         }
     }
 
@@ -60,6 +71,9 @@ impl Env {
     }
 
     pub fn now_ms(&self) -> i64 {
+        if let Some(clock) = &self.clock {
+            return clock();
+        }
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as i64)

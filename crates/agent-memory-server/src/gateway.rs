@@ -104,6 +104,9 @@ pub struct Gateway {
     pub info: ServerInfo,
     seq: AtomicU64,
     background: Option<Arc<crate::pipeline::Background>>,
+    /// Test support: every call except `hello` waits this long first, so a test can hold calls in
+    /// flight to exercise cancel, deadlines, back-pressure and shutdown.
+    delay: std::time::Duration,
 }
 
 impl Gateway {
@@ -114,7 +117,14 @@ impl Gateway {
             info,
             seq: AtomicU64::new(1_000_000_000),
             background: None,
+            delay: std::time::Duration::ZERO,
         }
+    }
+
+    /// Test support: see the `delay` field.
+    pub fn with_test_delay(mut self, delay: std::time::Duration) -> Gateway {
+        self.delay = delay;
+        self
     }
 
     /// Runs the live pipeline on a background thread after writes (the server does; the bench
@@ -175,6 +185,9 @@ impl Gateway {
         let Some(spec) = catalogue::by_method(method) else {
             return self.engine.handle(&Caller::anonymous(), method, &[]);
         };
+        if !self.delay.is_zero() && spec.name != "Hello" {
+            std::thread::sleep(self.delay);
+        }
         let who = match self.resolve(cred) {
             Ok(w) => w,
             Err(e) if spec.role == Role::None => {

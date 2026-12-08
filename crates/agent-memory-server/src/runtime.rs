@@ -40,6 +40,8 @@ pub struct ServeConfig {
     /// Overrides of the settings: `Some(None)` turns the listener off.
     pub unix_socket: Option<Option<PathBuf>>,
     pub tls_listen: Option<Option<SocketAddr>>,
+    /// Test support: hold every call for this long (see `Gateway::with_test_delay`).
+    pub test_delay: Option<std::time::Duration>,
 }
 
 impl ServeConfig {
@@ -53,6 +55,7 @@ impl ServeConfig {
             limits: Limits::default(),
             unix_socket: None,
             tls_listen: None,
+            test_delay: None,
         }
     }
 }
@@ -164,7 +167,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
     };
     let background = Background::start(engine.clone());
-    let gateway = Arc::new(Gateway::new(engine, auth, info).with_background(background.clone()));
+    let mut gateway = Gateway::new(engine, auth, info).with_background(background.clone());
+    if let Some(d) = cfg.test_delay {
+        gateway = gateway.with_test_delay(d);
+    }
+    let gateway = Arc::new(gateway);
     let shared = Shared::new(gateway.clone(), cfg.limits.clone());
 
     let mut listeners = Vec::new();

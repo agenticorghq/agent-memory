@@ -239,7 +239,10 @@ impl Conn {
                     self.hello_ok(Some(&p), None, None, None);
                 }
                 Err(e) => {
-                    *lock(&self.auth) = AuthState::Anonymous;
+                    // The token stays the connection's credential: every call re-checks it and
+                    // answers `unauthenticated` with the reason (expired, revoked), while
+                    // `hello`, `schema` and enrollment still work.
+                    *lock(&self.auth) = AuthState::Token(token);
                     self.hello_ok(None, None, None, Some(gateway::unauthenticated(&e).to_wire()));
                 }
             },

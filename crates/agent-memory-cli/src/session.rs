@@ -176,7 +176,9 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
             }
         }
         return Ok(Session {
-            agent_id: String::new(),
+            // Empty means the token's own agent; an explicit flag is sent as given, and the
+            // server answers `not_found` for any agent but the token's.
+            agent_id: g.agent.clone().unwrap_or_default(),
             resolved: None,
             server_id: id,
             targets,
