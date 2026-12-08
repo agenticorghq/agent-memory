@@ -146,7 +146,9 @@ pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
     let (name, rest) = spec
         .split_once(':')
         .ok_or_else(|| format!("--tune {spec}: expected name:key=value,..."))?;
-    let mut t = RecallTuning::default();
+    // From the engine's defaults (round 25: the advice weight is on), so `ni=1` changes only `I`;
+    // `av=1` gives the I1-I3 baseline.
+    let mut t: RecallTuning = agent_memory_core::engine::EngineConfig::default().tuning;
     for kv in rest.split(',').filter(|x| !x.is_empty()) {
         let (k, v) = kv.split_once('=').ok_or_else(|| format!("--tune {spec}: {kv}"))?;
         let f = |v: &str| v.parse::<f64>().map_err(|e| format!("--tune {spec}: {kv}: {e}"));

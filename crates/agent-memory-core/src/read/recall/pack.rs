@@ -63,10 +63,75 @@ pub fn cut_gist(text: &str, r#ref: &str) -> String {
     format!("{}... (get {})", &text[..end], r#ref)
 }
 
-/// One memory's line: events carry their date.
-pub fn line_of(m: &Memory) -> String {
-    let date = (m.kind() == Kind::Event).then(|| format_day(m.valid_from));
-    memory_line(&m.r#ref, date.as_deref(), &cut_gist(&m.text, &m.r#ref), m.trust)
+/// How long before `now` a time is, in whole UTC days, as an agent reads it.
+pub fn age(ms: Millis, now: Millis) -> String {
+    const DAY: i64 = 86_400_000;
+    match now.div_euclid(DAY) - ms.div_euclid(DAY) {
+        0 => "today".into(),
+        1 => "yesterday".into(),
+        -1 => "tomorrow".into(),
+        d if d > 1 => format!("{d} days ago"),
+        d => format!("in {} days", -d),
+    }
+}
+
+/// The claim a memory states, for the newest / older marks: its subject (node, or name key before
+/// the link stage) and predicate.
+fn claim_of(m: &Memory) -> Option<(String, String)> {
+    let t = m.triple.as_ref()?;
+    let subject = match m.subject_rid {
+        Some(n) => format!("n:{}", n.0),
+        None => format!("k:{}", crate::text::name_key(&t.subject)),
+    };
+    Some((subject, t.predicate.clone()))
+}
+
+/// Marks for memories that state the same claim (subject and predicate) as another candidate:
+/// `newest of N` for the one that became true last, `older` for the rest, so a reader takes the
+/// current value of something that changed (round 25). Single-valued claims are already collapsed
+/// (§3.3); these are the multi-valued ones and claims the registry does not know.
+pub fn claim_marks(ranked: &[(Memory, f64)]) -> std::collections::HashMap<MemRid, String> {
+    let mut groups: std::collections::HashMap<(String, String), Vec<&Memory>> = std::collections::HashMap::new();
+    for (m, _) in ranked {
+        if let Some(k) = claim_of(m) {
+            groups.entry(k).or_default().push(m);
+        }
+    }
+    let mut out = std::collections::HashMap::new();
+    for ms in groups.values().filter(|g| g.len() > 1) {
+        let newest = ms.iter().max_by_key(|m| (m.valid_from, m.rid)).map(|m| m.rid);
+        for m in ms {
+            let mark = if Some(m.rid) == newest {
+                format!("newest of {}", ms.len())
+            } else {
+                "older".to_string()
+            };
+            out.insert(m.rid, mark);
+        }
+    }
+    out
+}
+
+/// One memory's line at `now`: an event carries its day and how long ago it was; a claim carries
+/// since when it holds, and its mark when another candidate states the same claim (round 25:
+/// relative dates spare the reader date arithmetic, the marks tell it which value is current).
+pub fn line_of(m: &Memory, now: Millis, mark: Option<&str>) -> String {
+    let gist = cut_gist(&m.text, &m.r#ref);
+    if m.kind() == Kind::Event {
+        let date = format!("{}, {}", format_day(m.valid_from), age(m.valid_from, now));
+        let text = match mark {
+            Some(k) => format!("{gist} ({k})"),
+            None => gist,
+        };
+        return memory_line(&m.r#ref, Some(&date), &text, m.trust);
+    }
+    let text = match (m.triple.is_some(), mark) {
+        (true, Some(k)) => format!("{gist} (since {}, {}; {k})", format_day(m.valid_from), age(m.valid_from, now)),
+        (true, None) => format!("{gist} (since {}, {})", format_day(m.valid_from), age(m.valid_from, now)),
+        (false, Some(k)) => format!("{gist} ({k})"),
+        (false, None) => gist,
+    };
+    memory_line(&m.r#ref, None, &text, m.trust)
 }
 
 // SPEC: recall §8 delivers proposed rules as `PROPOSED RULE (unconfirmed)` in `recall` and
@@ -111,7 +176,10 @@ pub fn pack(
     max_tokens: u32,
     relationship: &[String],
     evidence: &[Snippet],
+    now: Millis,
 ) -> Packed {
+    // Marks among what can be packed: a memory is never marked older than one the reader cannot see.
+    let marks = claim_marks(&ranked[..ranked.len().min(k)]);
     let mut text = Text::new();
     for d in rules {
         text.rule(delivered_line(d));
@@ -186,7 +254,7 @@ pub fn pack(
             break;
         }
         let sec = section(&m);
-        let line = line_of(&m);
+        let line = line_of(&m, now, marks.get(&m.rid).map(String::as_str));
         let mut c = cost(&line);
         if !opened.contains(&sec) {
             c += cost(sec);
@@ -210,4 +278,21 @@ pub fn pack(
     out.text = text.render();
     out.tokens = estimate_tokens(&out.text);
     out
+}
+
+#[cfg(test)]
+mod line_tests {
+    use super::*;
+
+    const DAY: i64 = 86_400_000;
+
+    #[test]
+    fn ages_read_as_an_agent_would() {
+        let now = 100 * DAY + 5_000;
+        assert_eq!(age(now - 1_000, now), "today");
+        assert_eq!(age(now - DAY, now), "yesterday");
+        assert_eq!(age(now - 35 * DAY, now), "35 days ago");
+        assert_eq!(age(now + DAY, now), "tomorrow");
+        assert_eq!(age(now + 3 * DAY, now), "in 3 days");
+    }
 }

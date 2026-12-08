@@ -342,7 +342,12 @@ mod tests {
             agent_memory_core::read::recall::tuning::Diversity::SessionCap { cap: 2 }
         );
         assert!(agent::parse_tuning("x:bogus=1").is_err());
-        assert_eq!(agent::parse_tuning("off:").unwrap().1, Default::default());
+        // An empty spec is the engine's defaults (round 25: the advice weight on); `av=1` is I1's off.
+        assert_eq!(
+            agent::parse_tuning("dflt:").unwrap().1,
+            agent_memory_core::engine::EngineConfig::default().tuning
+        );
+        assert_eq!(agent::parse_tuning("off:av=1").unwrap().1, Default::default());
     }
 
     #[test]

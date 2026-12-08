@@ -641,6 +641,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         max_tokens,
         &relationship,
         &snippets,
+        as_of.unwrap_or(t),
     );
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());

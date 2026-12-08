@@ -7,7 +7,9 @@ among the packed sessions (`lme_i3_pack`; the I2 notes block is gone).
 
 `--cond name=<rankings.jsonl>,<facts.jsonl>:SPEC:F[:MODE]` where SPEC is an I1 packing (`S2f:16000`,
 or `S0f:16000`-style specs), F the facts cap in tokens (0: no facts, the I1 context) and MODE `items`
-(default) or `day`. A facts-only condition is `SPEC` with a one-session cap, e.g. `S0:16000` with
+(default) or `day`, optionally followed by round-25 flags joined with `+`: `rel` (every date line says
+how many days before the question it is) and `marks` (facts of one claim marked newest / older),
+e.g. `items+rel+marks` (`lme_i4_pack`). A facts-only condition is `SPEC` with a one-session cap, e.g. `S0:16000` with
 F > 0 packs no sessions.
 Writes <out>/batches/<cond>_NN.jsonl, <out>/batches/manifest.json and <out>/dry_run.json (every
 prompt parsed back: the facts item's lines against the engine's facts, the sessions against the
@@ -26,6 +28,7 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lme_i1_batches as B  # noqa: E402
 import lme_i3_pack as P2  # noqa: E402
+import lme_i4_pack as P4  # noqa: E402
 
 
 def main():
@@ -74,12 +77,14 @@ def main():
         name, rest = c.split("=", 1)
         paths, spec_f = rest.split(":", 1)
         parts = spec_f.split(":")
-        mode = "items"
-        if parts[-1] in ("items", "day"):
-            mode = parts.pop()
+        mode, flags = "items", set()
+        if parts[-1].split("+")[0] in ("items", "day"):
+            mode, *fl = parts.pop().split("+")
+            flags = set(fl)
+            assert flags <= {"rel", "marks"}, f"--cond {c}: unknown flags {flags}"
         spec, f = ":".join(parts[:-1]), parts[-1]
         rpath, _, fpath = paths.partition(",")
-        conds[name] = (rpath, fpath, P.parse(spec), int(f), mode)
+        conds[name] = (rpath, fpath, P.parse(spec), int(f), mode, flags)
     batches = out / "batches"
     if batches.exists():
         shutil.rmtree(batches)
@@ -93,7 +98,7 @@ def main():
         "groups": {qid: groups[qid] for qid in order}, "conditions": {}, "files": [],
     }
     loaded = {}
-    for cond, (rpath, fpath, p, f, mode) in conds.items():
+    for cond, (rpath, fpath, p, f, mode, flags) in conds.items():
         ranking = {r["question_id"]: r["ranked"] for r in C.read_jsonl(rpath)}
         facts = {r["question_id"]: r["facts"] for r in C.read_jsonl(fpath)} if fpath else {}
         loaded[cond] = (ranking, facts)
@@ -101,6 +106,7 @@ def main():
         for qid in order:
             q = Sq[qid]
             items, info = P2.pack(C, MB, T, q, ranking[qid], facts.get(qid, []), p["spec"], f, mode)
+            items = P4.annotate(items, q["question_date"], facts.get(qid, []), "rel" in flags, "marks" in flags)
             infos[qid] = info
             rows.append({"question_id": qid, "question_type": q["question_type"], "prompt": T.reader_prompt(MB.history(items), q["question_date"], q["question"])})
         files, toks_all = [], []
@@ -128,7 +134,7 @@ def main():
             "questions": n, "files": len(files), "approx_input_tokens": sum(toks_all),
             "approx_tokens_per_prompt": {"min": min(toks_all), "median": sorted(toks_all)[n // 2], "mean": round(sum(toks_all) / n), "max": max(toks_all)},
             "est_output_tokens": {"planning_mean": n * MB.READER_OUT_MEAN, "max": n * MB.READER_OUT_MAX},
-            "selection": {"packing": p["spec"], "facts_cap_tokens": f, "facts_mode": mode, "history_cap_tokens": p["cap"],
+            "selection": {"packing": p["spec"], "facts_cap_tokens": f, "facts_mode": mode, "flags": sorted(flags), "history_cap_tokens": p["cap"],
                           "facts_per_prompt_mean": round(sum(i["facts"] for i in infos.values()) / n, 2),
                           "sessions_or_rounds_per_prompt_mean": round(sum(i["rounds"] for i in infos.values()) / n, 2),
                           "ranking": str(pathlib.Path(rpath).resolve()), "facts": str(pathlib.Path(fpath).resolve()) if fpath else None,
@@ -156,7 +162,7 @@ def is_fact_block(entry, mode):
     return len(entry) == 1 and entry[0].get("role") == "assistant" and entry[0].get("content", "").startswith(prefix)
 
 
-def check_prompt(R, VP, T, C, r, tk, q, ranked, facts, p, f, mode="items"):
+def check_prompt(R, VP, T, C, r, tk, q, ranked, facts, p, f, mode="items", flags=frozenset()):
     """The session checks of lme_i1_batches on the history without the fact items, and the fact items' own:
     every fact is an engine-retrieved fact's text under that fact's own date (the dataset's date format),
     the facts fit their cap, and facts and sessions together are in date order and numbered 1..n."""
@@ -171,14 +177,34 @@ def check_prompt(R, VP, T, C, r, tk, q, ranked, facts, p, f, mode="items"):
     if not R.check(blocks is not None and len(blocks) > 0, f"{tag}: history does not parse"):
         return
     R.check([b[0] for b in blocks] == list(range(1, len(blocks) + 1)), f"{tag}: item numbering")
-    R.check(len(hist) <= p["cap"] * C.CHARS_PER_TOKEN, f"{tag}: history over the cap")
+    # The cap holds for the packed items; round-25 annotations (relative dates, marks) add a few
+    # tokens per item on top, bounded by --max-prompt-tokens.
+    plain = hist
+    if flags:
+        plain = "".join(T.session_block(n, P4.strip_date(d, q["question_date"]) if "rel" in flags and d[22:] == P4.age_phrase(d[:22], q["question_date"]) else d,
+                                        [{"role": "assistant", "content": P2.NOTE + P4.strip_mark(e[0]["content"][len(P2.NOTE):])}] if is_fact_block(e, mode) and mode == "items" else e)
+                        for n, d, e in blocks)
+    R.check(len(plain) <= p["cap"] * C.CHARS_PER_TOKEN, f"{tag}: history over the cap")
     allowed = {}
     for x in facts:
         if x.get("valid_from") is not None:
             allowed.setdefault(x["text"], set()).add(P2.stamp(x["valid_from"])[0])
     day_ok = {P2.stamp_of_day(P2.day_key(x["valid_from"])) for x in facts if x.get("valid_from") is not None}
     fact_chars, sessions, order = 0, [], []
+    marks = P4.fact_marks(facts) if "marks" in flags else {}
     for num, date, entry in blocks:
+        if "rel" in flags:
+            # Round 25: the date line names its distance to the question; it must be the right one.
+            try:
+                date = P4.strip_date(date, q["question_date"])
+            except ValueError:
+                R.check(False, f"{tag}: item {num}: wrong relative date")
+                continue
+        if marks and is_fact_block(entry, mode) and mode == "items":
+            text = entry[0]["content"][len(P2.NOTE):]
+            plain = P4.strip_mark(text)
+            R.check(marks.get(plain, "") == text[len(plain):], f"{tag}: item {num}: wrong newest/older mark")
+            entry = [{"role": "assistant", "content": P2.NOTE + plain}]
         try:
             order.append(C.parse_date(date))
         except ValueError:
@@ -212,7 +238,7 @@ def dry_run(a, conds, loaded, manifest, Sq, C, MB, T, VP, A, P, out):
     batches = out / "batches"
     stats = {"prompts": 0, "with_facts_item": 0, "files": 0}
     want = list(manifest["groups"])
-    for cond, (rpath, fpath, p, f, mode) in conds.items():
+    for cond, (rpath, fpath, p, f, mode, flags) in conds.items():
         ranking, facts = loaded[cond]
         files = [x for x in manifest["files"] if x["condition"] == cond]
         seen = []
@@ -228,14 +254,14 @@ def dry_run(a, conds, loaded, manifest, Sq, C, MB, T, VP, A, P, out):
             for r, tk in zip(rows, toks):
                 stats["prompts"] += 1
                 stats["with_facts_item"] += P2.NOTE in r["prompt"] or "Notes:" in r["prompt"]
-                check_prompt(R, VP, T, C, r, tk, Sq[r["question_id"]], ranking[r["question_id"]], facts.get(r["question_id"], []), p, f, mode)
+                check_prompt(R, VP, T, C, r, tk, Sq[r["question_id"]], ranking[r["question_id"]], facts.get(r["question_id"], []), p, f, mode, flags)
                 R.check(tk <= a.max_prompt_tokens, f"{cond}/{r['question_id']}: {tk} tokens over {a.max_prompt_tokens}")
         R.check(seen == want, f"{cond}: ids do not cover the confirm set in dataset order")
     split = json.load(open(a.split))
     R.check(not set(want) & set(split["fit"]), "a fit-half question is in the batches")
     # Negative controls on the last condition that has fact items.
     last = [c for c, v in conds.items() if v[3] > 0 and v[2].get("n", 0) > 0][-1]
-    _, _, lp, lf, lmode = conds[last]
+    _, _, lp, lf, lmode, lflags = conds[last]
     lrank, lfacts = loaded[last]
     rows = C.read_jsonl(batches / f"{last}_01.jsonl")
     marker = f'"content": "{P2.NOTE}' if lmode == "items" else '"content": "Notes:\\n- '
@@ -256,10 +282,12 @@ def dry_run(a, conds, loaded, manifest, Sq, C, MB, T, VP, A, P, out):
         "wrong question date": pr.replace(f"Current Date: {q['question_date']}", "Current Date: 2099/01/01 (Thu) 00:00"),
         "edited turn": pr.replace('"role": "user", "content": "', '"role": "user", "content": "X', 1),
     }
+    if "rel" in lflags:
+        mutants["wrong relative date"] = pr.replace(" days before the current date)", "0 days before the current date)", 1)
     caught = {}
     for name, mp in mutants.items():
         N = VP.Report()
-        check_prompt(N, VP, T, C, {**r, "prompt": mp}, C.est_tokens(mp), q, lrank[r["question_id"]], lfacts.get(r["question_id"], []), lp, lf, lmode)
+        check_prompt(N, VP, T, C, {**r, "prompt": mp}, C.est_tokens(mp), q, lrank[r["question_id"]], lfacts.get(r["question_id"], []), lp, lf, lmode, lflags)
         caught[name] = bool(N.fail)
         R.check(N.fail, f"negative control not caught: {name}")
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="i2_dry_"))

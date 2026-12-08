@@ -1,7 +1,7 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry, [round 25](#round-25-2026-12-08-importance-ranks-again)
-(importance ranks again: boost-only, evidence-backed, near-ties only), is first below, then
+(importance ranks again; relative dates, newest marks and the advice weight for answer quality), is first below, then
 [round 24](#round-24-2026-12-08-p1b-exit) (the P1b exit: P1 is done), then [round 23](#round-23-2026-12-08-p1b-gaps-closed)
 (the P1b gaps closed); [round 22](#round-22-2026-12-08-p1b-closeout) is the P1b closeout. Read it top down:
 
@@ -84,7 +84,10 @@ This file is the single decision ledger. The newest entry, [round 25](#round-25-
 ## Round 25 (2026-12-08): importance ranks again
 
 The owner asked for answer quality of at least 90 % (from 85.3 % with GPT-4o on the I2 confirm half)
-and for importance and emotion to raise scores rather than cost them. No paid run in this round:
+and for importance and emotion to raise scores rather than cost them. Where the points go (I2's GPT-4o run):
+the evidence was in the reader's context for 96.7 % of questions and 37 of 252 answers were wrong, so most
+of the gap is reading (temporal 14 wrong, multi-session 10, preference 6, knowledge-update 5 with all
+evidence present). The reader template is already the paper's chain-of-note. No paid run in this round:
 every number below is a free metric on the bench's traces, without the vector model (the cloud
 environment could not download it).
 
@@ -93,6 +96,8 @@ environment could not download it).
 | Id | Decision |
 | --- | --- |
 | AM-ADR-91 | **`I` is boost-only, evidence-backed and gated to near-ties, and on by default** (`recall.salience_factor = true`; supersedes AM-ADR-90). `I = 1 + g · e · (0.2 + 0.1 · |v|)`: `e = max(0, S − 0.55) / 0.45` reads only salience above the cap of the engine-computed channels (feedback, outcomes, stakes, surprise and tags lift it; novelty never does), `|v|` lets a strong success or failure lift more, and `g` (closeness of the memory's BM25 score or cosine to the best of its list, 0.6 to 0.9) keeps `I` from lifting a memory past a clearly better match, which weighted RRF alone cannot see. [Recall §3.2.1](agent-memory-recall.md#321-importance-i-as-of-round-25) |
+| AM-ADR-92 | **Recall lines carry relative dates and newest marks** ([interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets)): an event `<day>, N days ago`, a claim `(since <day>, N days ago)`, and candidates stating the same claim `newest of N` / `older`. The LongMemEval packer gains the same as condition flags (`tools/lme_i4_pack.py`; `--cond ...:items+rel+marks` in `lme_i3_batches.py`), with dry-run checks that every annotation is the right one (`tools/test_lme_i4.py`); the official template is unchanged. To be confirmed by the paid QA run (temporal and knowledge-update questions) |
+| AM-ADR-93 | **The advice weight is on by default** (vector ×2 for questions asking for suggestions; [recall §3.6](agent-memory-recall.md#36-optional-levers-from-the-improvement-cycles)): I1 measured it on both halves of LongMemEval (preference turn NDCG@10 0.505 to 0.569 on the confirm half) with no other type changed. The bench's `--tune` now starts from the engine's defaults; `av=1` gives the I1-I3 baseline |
 
 ### Measured
 

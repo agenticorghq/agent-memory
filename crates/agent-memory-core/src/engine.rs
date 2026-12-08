@@ -41,7 +41,10 @@ pub struct EngineConfig {
     /// The agent's purpose as the extraction prompt shows it (ingestion §7.2); the self-model
     /// that would supply it is not built yet.
     pub extraction_purpose: String,
-    /// Optional answer-quality levers of `recall` (improvement cycle I1); all off by default.
+    /// Optional answer-quality levers of `recall` (improvement cycle I1). Off by default except the
+    /// advice weight (round 25): an advice request ranks with twice the vector weight, which I1
+    /// measured on LongMemEval as preference turn NDCG@10 0.629 to 0.680 (fit) and 0.505 to 0.569
+    /// (confirm) with no other question type changed.
     pub tuning: crate::read::recall::tuning::RecallTuning,
     /// Date an extracted event by the date its text names when the model left it on the episode's
     /// day (validator V10, improvement cycle I3). On by default; off reproduces I2.
@@ -76,7 +79,13 @@ impl Default for EngineConfig {
             commit_threads: 64,
             lexical: Default::default(),
             fusion: Default::default(),
-            tuning: Default::default(),
+            tuning: crate::read::recall::tuning::RecallTuning {
+                advice: crate::read::recall::tuning::AdviceTuning {
+                    vector_scale: 2.0,
+                    lexical_scale: 1.0,
+                },
+                ..Default::default()
+            },
             date_events: true,
             supersede_extracted: true,
             rate_limits: None,

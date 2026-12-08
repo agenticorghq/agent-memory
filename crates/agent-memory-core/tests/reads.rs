@@ -18,6 +18,7 @@ const A: &str = "agt_r";
 
 struct Fx {
     engine: Engine,
+    clock: Arc<VirtualClock>,
 }
 
 fn request<I: Message>(meta: RequestMeta, input: I) -> Vec<u8> {
@@ -50,10 +51,10 @@ impl Fx {
         let engine = Engine::open(
             EngineConfig::default(),
             Arc::new(MemoryBackend::new()),
-            clock,
+            clock.clone(),
             Arc::new(SeqIds::new(7)),
         );
-        let f = Fx { engine };
+        let f = Fx { engine, clock };
         let r = f.call(
             &Caller::admin("adm"),
             "AgentCreate",
@@ -442,4 +443,20 @@ fn frequent_terms_scored_in_the_core_and_absent_terms_dropped() {
     let (out, _) = run("zebra yak", None);
     assert!(out.memories.is_empty());
     assert_eq!(out.unmatched_terms, ["zebra", "yak"]);
+}
+
+#[test]
+fn recall_lines_carry_relative_dates_and_newest_marks() {
+    const DAY: i64 = 86_400_000;
+    let f = Fx::new();
+    let old = f.remember("Maya owns a road bike.", Some(("Maya", "OWNS", "Road_Bike")), &[]);
+    f.clock.set(T0 + 10 * DAY).unwrap();
+    let new = f.remember("Maya owns a gravel bike.", Some(("Maya", "OWNS", "Gravel_Bike")), &[]);
+    f.clock.set(T0 + 12 * DAY).unwrap();
+    f.settle();
+    let (out, _) = f.recall(q("Maya owns bike"));
+    let t = &out.text;
+    let line = |r: &str| t.lines().find(|l| l.contains(r)).unwrap_or_default().to_string();
+    assert!(line(&old).contains("(since 2026-03-01, 12 days ago; older)"), "{t}");
+    assert!(line(&new).contains("(since 2026-03-11, 2 days ago; newest of 2)"), "{t}");
 }

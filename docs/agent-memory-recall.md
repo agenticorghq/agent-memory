@@ -303,7 +303,7 @@ about 40 to 50 ms.
 
 The improvement cycles I1 and I3 ([I1](plans/i1-answer-quality.md), [I3](plans/i3-fixes.md)) added
 levers to the engine's configuration (`EngineConfig.tuning`, `RecallTuning`). They are **off by
-default**, so recall behaves as calibrated above until a configuration turns one on; they are not
+default** (except the advice weight, on since round 25), so recall behaves as calibrated above until a configuration turns one on; they are not
 keys of the configuration file yet, and the bench sets them per run (round 19, folding the cycles'
 `SPEC:` notes).
 
@@ -311,7 +311,7 @@ keys of the configuration file yet, and the bench sets them per run (round 19, f
 | --- | --- | --- |
 | Session diversity | After fusion, either at most `cap` memories per session ahead of the rest, or a greedy re-rank where each further memory of an already chosen session counts `decay` times less, so a question that needs several sessions is not answered by many hits of one | Off |
 | Time-aware ranking | The question's time expressions (the deterministic temporal spotter: relative dates, months, ordinals, "before" and "after") boost memories valid inside the named window (`window`), and an ordering cue (`earliest`, `most recent`) favours older or newer candidates (`order`) | Off (0, 0) |
-| Advice requests | A question that asks for suggestions, tips or recommendations scales the vector and lexical weights (`vector_scale`, `lexical_scale`), since such questions are about the person's tastes rather than the words | Off (1.0, 1.0) |
+| Advice requests | A question that asks for suggestions, tips or recommendations scales the vector and lexical weights (`vector_scale`, `lexical_scale`), since such questions are about the person's tastes rather than the words | **On since round 25: vector ×2**, lexical ×1 (I1: LongMemEval preference turn NDCG@10 0.629 to 0.680 fit, 0.505 to 0.569 confirm, no other type changed; the bench's `av=1` turns it off) |
 | Neighbours | The memories written just before and after one of the `top` fused hits in the same session join the candidates at `decay` times the hit's score | Off (`top` 0) |
 | Facts generator (I3) | A recall that names `kinds` asks every generator for `generator_size` candidates before the kinds filter (instead of 50), so a facts-only recall is not limited to the facts that happen to be in each list's top 50 | Off (0) |
 
