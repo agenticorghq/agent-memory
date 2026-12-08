@@ -72,6 +72,13 @@ pub(super) fn encode(r: &ExportRecord, o: &mut Obj) -> bool {
             put(o, "terms", Value::Array(terms));
             put(o, "at", t(m.at));
         }
+        ExportRecord::Utility(u) => {
+            put(o, "memory", id(&u.memory));
+            put(o, "alpha", u.utility.alpha);
+            put(o, "beta", u.utility.beta);
+            put(o, "obs", u.utility.obs);
+            put(o, "wins", u.utility.wins);
+        }
         ExportRecord::NoteDelta(d) => {
             put(o, "session", d.session.as_str());
             put(o, "scope", scope_word(d.scope));
@@ -168,6 +175,7 @@ pub(super) fn decode(ty: &str, o: &In) -> Option<R<ExportRecord>> {
     Some(match ty {
         "activation" => activation(o),
         "feedback_mark" => feedback_mark(o),
+        "utility" => utility(o),
         "note_delta" => note_delta(o),
         "core" => core(o),
         "identity_log" => identity_log(o),
@@ -235,6 +243,24 @@ fn feedback_mark(o: &In) -> R<ExportRecord> {
         any,
         terms,
         at: o.time("at")?,
+    }))
+}
+
+fn utility(o: &In) -> R<ExportRecord> {
+    let count = |k: &str| -> R<u32> {
+        o.raw(k)?
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| format!("{k:?} is not a count"))
+    };
+    Ok(ExportRecord::Utility(UtilityRec {
+        memory: o.uuid("memory")?,
+        utility: agent_memory_core::model::utility::Utility {
+            alpha: f64_of(o, "alpha")?,
+            beta: f64_of(o, "beta")?,
+            obs: count("obs")?,
+            wins: count("wins")?,
+        },
     }))
 }
 

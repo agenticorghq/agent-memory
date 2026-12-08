@@ -9,7 +9,8 @@
 //!   the self-report is attached to the `from` memories as late evidence (they are re-appraised);
 //! - `helped` refs get a use event (weight 1.0, retrieval practice) and lose their feedback marks
 //!   (F1); `misled` and `irrelevant` leave a mark for any question
-//!   and add no activation (utility evidence arrives with P2).
+//!   and add no activation; `helped` and `misled` rate the preferences and lessons among them at
+//!   full weight (C2, recall §11).
 //!
 //! Prompt mode (nothing to record) is P2 and `core`/`facet` (a supporting memory for the identity
 //! job) wait for P3b's emergent formation: both answer `unsupported`.
@@ -160,7 +161,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             (&misled, false, mark(MarkVerdict::Harmful)),
             (&irrelevant, false, mark(MarkVerdict::Irrelevant)),
         ] {
-            let ids = apply_verdict(txn, list, helpful, &marking, now)?;
+            let ids = apply_verdict(txn, list, helpful, &marking, crate::model::utility::FULL, now)?;
             for rid in list {
                 if !judged.contains(rid) {
                     judged.push(*rid);

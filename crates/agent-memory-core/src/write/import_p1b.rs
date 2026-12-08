@@ -31,6 +31,7 @@ pub(super) fn apply(txn: &mut dyn WriteTxn, r: &ExportRecord, policy: ConflictPo
     match r {
         ExportRecord::Activation(a) => activation(txn, a, policy),
         ExportRecord::FeedbackMark(m) => feedback_mark(txn, m),
+        ExportRecord::Utility(u) => utility(txn, u, policy),
         ExportRecord::NoteDelta(d) => note_delta(txn, d),
         ExportRecord::Core(c) => core(txn, c, policy),
         ExportRecord::IdentityLog(l) => identity_log(txn, l, policy),
@@ -78,6 +79,19 @@ fn feedback_mark(txn: &mut dyn WriteTxn, m: &FeedbackMarkRec) -> R<ImportEffect>
         return Ok(ImportEffect::Skipped);
     }
     txn.put_feedback_marks(&[mark])?;
+    Ok(ImportEffect::Applied)
+}
+
+/// C2: a target memory that was rated already keeps its utility unless the policy overwrites.
+fn utility(txn: &mut dyn WriteTxn, u: &UtilityRec, policy: ConflictPolicy) -> R<ImportEffect> {
+    let Some(rid) = txn.by_id(&u.memory)? else {
+        return Ok(ImportEffect::Skipped);
+    };
+    let have = txn.utilities(&[rid])?.into_iter().next().map(|x| x.1).unwrap_or_default();
+    if have == u.utility || (!have.is_prior() && policy != ConflictPolicy::Overwrite) {
+        return Ok(ImportEffect::Skipped);
+    }
+    txn.put_utility(rid, &u.utility)?;
     Ok(ImportEffect::Applied)
 }
 

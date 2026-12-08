@@ -780,6 +780,9 @@ impl WriteTxn for Txn<'_> {
     fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError> {
         self.drop_feedback_terms_impl(terms)
     }
+    fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
+        self.put_utility_impl(rid, u)
+    }
     fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
         self.put_lineage_impl(change, lineage)
     }

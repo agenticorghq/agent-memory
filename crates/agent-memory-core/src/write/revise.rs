@@ -67,10 +67,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 }
                 let to = if action == ReviseAction::Retract {
                     (Status::Retired, Some(RetiredReason::Retracted), Some(now))
-                } else if old.status == Status::Retired && old.retired_reason == Some(RetiredReason::Retracted) {
+                } else if old.status == Status::Retired
+                    && matches!(old.retired_reason, Some(RetiredReason::Retracted | RetiredReason::Evicted))
+                {
+                    // C2: restoring an evicted memory starts its utility again from the prior.
+                    if old.retired_reason == Some(RetiredReason::Evicted) {
+                        txn.put_utility(old.rid, &crate::model::utility::Utility::default())?;
+                    }
                     (Status::Active, None, None)
                 } else if old.status == Status::Retired {
-                    return Err(ApiError::conflict("only a retracted memory can be restored").field("ref"));
+                    return Err(ApiError::conflict("only a retracted or evicted memory can be restored").field("ref"));
                 } else {
                     (old.status, old.retired_reason, old.retired_at)
                 };

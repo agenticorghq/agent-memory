@@ -34,6 +34,7 @@ mod read;
 mod readers;
 mod registry;
 mod rows;
+mod spaces;
 mod store;
 mod walsync;
 mod write;

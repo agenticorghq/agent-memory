@@ -21,4 +21,5 @@ pub mod remember;
 pub mod revise;
 pub mod rule_keys;
 pub mod rules;
+pub(crate) mod utility;
 pub mod watch;

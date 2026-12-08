@@ -604,6 +604,25 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
+    // C2: `U` for rated preferences and lessons (recall §11); 1.0 for every other memory.
+    {
+        let rids: Vec<MemRid> = scored
+            .iter()
+            .filter(|(m, _)| crate::model::utility::applies(m.kind()))
+            .map(|(m, _)| m.rid)
+            .collect();
+        if !rids.is_empty() {
+            let us: HashMap<MemRid, crate::model::utility::Utility> = txn.utilities(&rids)?.into_iter().collect();
+            if us.values().any(|u| u.obs > 0) {
+                let n = crate::write::utility::events(txn)?;
+                for (m, s) in scored.iter_mut() {
+                    if let Some(u) = us.get(&m.rid) {
+                        *s *= u.factor(n);
+                    }
+                }
+            }
+        }
+    }
     // F1: feedback marks. `D`, the smallest `d` of the open marks that apply to this question,
     // multiplies the score (demoted, never hidden); a mark still strong enough is named to the agent.
     let mut marked: HashMap<MemRid, crate::model::feedback::FeedbackMark> = HashMap::new();

@@ -270,6 +270,9 @@ macro_rules! read_impl {
             fn feedback_marks(&self, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError> {
                 crate::activation::feedback_marks(self.reads().0, rids)
             }
+            fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError> {
+                crate::activation::utilities(self.reads().0, rids)
+            }
         }
     };
 }

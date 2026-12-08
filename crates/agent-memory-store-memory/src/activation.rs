@@ -34,6 +34,7 @@ pub fn keys_of(st: &State, rid: MemRid) -> Vec<String> {
             *k == &act_key(rid)
                 || *k == &arc_key(rid)
                 || *k == &crate::feedback::fbm_key(rid)
+                || *k == &crate::feedback::ut_key(rid)
                 || *k == &sup_key(rid)
                 || (k.starts_with("exp:") && k.ends_with(&format!("\u{0}{:020}", rid.0)))
         })
