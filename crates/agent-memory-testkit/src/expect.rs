@@ -187,7 +187,11 @@ pub fn evaluate(exp: &Value, env: &Value, cx: &EvalCtx) -> (Vec<String>, StepMet
                 }
             }
             "etag_same_as" | "etag_differs_from" => {
-                let etag = |e: &Value| e.get("data").and_then(|d| d.get("pinned")).and_then(|p| p.get("etag")).cloned();
+                // The pinned etag of `context`, or the self-model's etag of `identity show` (S9).
+                let etag = |e: &Value| {
+                    let d = e.get("data")?;
+                    d.get("pinned").and_then(|p| p.get("etag")).or_else(|| d.get("etag")).cloned()
+                };
                 let mine = etag(env);
                 let theirs = want.as_str().and_then(|id| cx.responses.get(id)).and_then(etag);
                 let same = mine.is_some() && mine == theirs;

@@ -9,6 +9,7 @@ mod appraisal;
 mod credentials;
 mod episode_search;
 mod export;
+mod identity;
 mod lease;
 mod lexical;
 mod links;

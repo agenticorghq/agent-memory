@@ -1,0 +1,22 @@
+{"t":"meta","suite":"S11","name":"s11_entities_p1b","phase":"P1b","modes":["settle"],"spec":["agent-memory-evaluation.md#4-deterministic-quality-suites","agent-memory-evaluation.md#41-suite-subsets-by-phase","agent-memory-recall.md#5-about-an-entity","agent-memory-storage.md#35-people-and-other-agents","agent-memory-model.md#81-facets-and-the-self-model","agent-memory-interfaces.md#83-about"],"description":"Entities, P1b subset of S11: about's relationship section (the agent's relationship core memory for a person, with entity stats) and appraisal section (emotion counts, mean valence and its monthly trend, the most salient memories), nothing of either for an entity that is not a person, agent, team or project, and about self with its self-knowledge core memories.","later":"Forgetting a person (B7) is added to this file."}
+{"t":"clock","at":"2026-06-01T09:00:00.000Z"}
+{"t":"agent","create":"agt_s11b_a","display_name":"S11 relationship and appraisal"}
+{"t":"op","op":"entity link","id":"link_ana","agent":"agt_s11b_a","input":{"identity":"acme:member/ana","name":"Ana_Ruiz","kind":"person","aliases":["Ana"]}}
+{"t":"remember","agent":"agt_s11b_a","label":"ana1","input":{"text":"Ana_Ruiz reviewed the migration plan and asked for a smaller first step.","kind":"event","about":["acme:member/ana"]}}
+{"t":"advance","by":"35d"}
+{"t":"remember","agent":"agt_s11b_a","label":"ana2","input":{"text":"Ana_Ruiz approved the rollout after the staging run passed.","kind":"event","about":["acme:member/ana"]}}
+{"t":"advance","by":"35d"}
+{"t":"remember","agent":"agt_s11b_a","label":"ana3","input":{"text":"Ana_Ruiz prefers small pull requests with tests attached.","kind":"preference","about":["acme:member/ana"]}}
+{"t":"remember","agent":"agt_s11b_a","label":"svc1","input":{"text":"Billing_Service writes invoices as PDFs.","kind":"fact","about":["Billing_Service"]}}
+{"t":"settle","agent":"agt_s11b_a"}
+{"t":"about","id":"p01_no_relationship_yet","agent":"agt_s11b_a","input":{"entity":"Ana_Ruiz","sections":["relationship"]},"expect":{"data":{"relationship":{"core":null,"stats":{"mentions":{"$ge":3}}}}},"note":"Before any relationship core memory the section still carries the entity stats of a person."}
+{"t":"op","op":"identity edit","id":"rel_edit","agent":"agt_s11b_a","bind":{"core_ana":"data.core.ref"},"input":{"facet":"relationship","counterpart":"Ana_Ruiz","text":"Ana (lead): prefers small PRs; trusts test evidence over explanations.","reason":"how to work with Ana"}}
+{"t":"settle","agent":"agt_s11b_a"}
+{"t":"about","id":"p02_relationship","agent":"agt_s11b_a","input":{"entity":"Ana_Ruiz","sections":["relationship"]},"expect":{"data":{"relationship":{"core":{"ref":{"$ref":"core_ana"},"facet":"relationship","status":"active","text":"Ana (lead): prefers small PRs; trusts test evidence over explanations."},"stats":{"mentions":{"$ge":4},"interactions":0}}}},"note":"The agent's relationship core memory for the entity, with its stats (H27, H28)."}
+{"t":"about","id":"p03_text","agent":"agt_s11b_a","input":{"entity":"Ana_Ruiz","sections":["relationship"]},"expect":{"data":{"text":{"$has":"Ana (lead): prefers small PRs"}}}}
+{"t":"about","id":"p04_appraisal","agent":"agt_s11b_a","input":{"entity":"Ana_Ruiz","sections":["appraisal"],"max_tokens":3000},"expect":{"data":{"appraisal":{"trend":{"$len":3},"most_salient":{"$len":3}}}},"note":"The appraisal history: a monthly trend (at most 12 months) and the three most salient memories involving the entity."}
+{"t":"about","id":"p05_default_sections","agent":"agt_s11b_a","input":{"entity":"acme:member/ana"},"expect":{"data":{"relationship":{"core":{"facet":"relationship"}},"appraisal":{"trend":{"$len":3}}}},"note":"Both sections are in the default set."}
+{"t":"about","id":"p06_not_a_person","agent":"agt_s11b_a","input":{"entity":"Billing_Service"},"expect":{"data":{"relationship":null}},"note":"A concept has no relationship section."}
+{"t":"op","op":"identity edit","id":"self_know","agent":"agt_s11b_a","input":{"facet":"self_knowledge","text":"I tend to over-scope refactors; agree scope first."}}
+{"t":"settle","agent":"agt_s11b_a"}
+{"t":"about","id":"p07_about_self","agent":"agt_s11b_a","input":{"entity":"self"},"expect":{"data":{"text":{"$has":"self_knowledge: I tend to over-scope refactors"}}},"note":"about self adds the self-knowledge core memories (recall §5.2)."}

@@ -79,6 +79,8 @@ pub struct State {
     pub notes: BTreeMap<(u64, String), NoteRow>,
     pub note_deltas: Vec<NoteDelta>,
     pub watchpoints: BTreeMap<WatchRid, Watchpoint>,
+    /// P1b B6: core memories, the identity log and its lineage, entity stats.
+    pub identity: crate::identity::IdentityState,
     /// P1b: small keyed values (calibration statistics, activation, exposures, `store_meta`), the
     /// memory backend's stand-in for tables a feature adds without a type of its own.
     pub kv: BTreeMap<String, String>,
@@ -124,6 +126,7 @@ pub enum Undo {
     NoteRow((u64, String), Option<NoteRow>),
     NoteDeltas(Vec<NoteDelta>),
     Watch(WatchRid, Option<Box<Watchpoint>>),
+    Identity(Box<crate::identity::IdentityState>),
     Kv(String, Option<String>),
     /// The whole state before a rare bulk change (purge, expiry).
     State(Box<State>),
@@ -328,6 +331,7 @@ impl State {
             }
             Undo::NoteDeltas(v) => self.note_deltas = v,
             Undo::State(s) => *self = *s,
+            Undo::Identity(s) => self.identity = *s,
             Undo::Kv(k, v) => {
                 self.set_kv(k, v);
             }

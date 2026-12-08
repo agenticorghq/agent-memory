@@ -87,7 +87,8 @@ message ResponseMeta {
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
                                         //   fuzzy_match | lexical_window | pipeline_backlog | status_unavailable | dead_jobs
-                                        //   (round 18: the four admin_* presence warnings removed)
+                                        //   (round 18: the four admin_* presence warnings removed); core_suppressed (P1b B6: a core
+                                        //   memory left out of the self-model because its claim conflicts with an active rule)
   repeated string deprecations = 11;
   uint32 pending = 12; uint32 elapsed_ms = 13;
 }
