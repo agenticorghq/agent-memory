@@ -12,6 +12,7 @@ fn sess(id: &str) -> SessionWrite {
         label: None,
         model: None,
         now: 1,
+        thread: Default::default(),
     }
 }
 

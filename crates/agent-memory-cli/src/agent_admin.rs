@@ -28,6 +28,7 @@ const TRIES: u32 = 4;
 
 pub(crate) fn meta(agent: &str, render: Render) -> MetaParts<'_> {
     MetaParts {
+        thread: Default::default(),
         agent,
         render,
         idempotency_key: None,

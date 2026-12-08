@@ -107,7 +107,7 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 | `dry_run` | Validate and authorize, return what would change, write nothing |
 | `render` | `none` (typed data only), `text` (compact text in `data.text` and the frame's `rendered`), `json` (AMP-JSON in `rendered`). Absent: `none` for hosts and on the HTTP/JSON API, `text` for the light CLI. HTTP clients render typed data themselves and may ask for `text` (in `data.text`); `json` adds nothing over HTTP and is treated as `none` ([server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)) |
 | `agent` | The agent store this call is about: fixed by an agent credential (the server answers `not_found` when it names another agent, or an archived or unknown one); any agent for an admin. An agent credential may leave it empty: empty means the credential's own agent. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)), and raises `forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an injected token |
-| `session` | `{id, parent?, label?, model?}`: instance or sub-agent, for working memory and provenance; `model` is honoured for calibration only on an admin connection |
+| `session` | `{id, parent?, label?, model?, kind?, title?, link?, fork_of?}`: instance or sub-agent, for working memory and provenance; `model` is honoured for calibration only on an admin connection. **T1 (round 27)**: a session is a thread of the one agent: `kind` (`main`, `thread`, `subagent`, `task`; absent: `main`), `title` (≤ 128 bytes), `link` (≤ 512 bytes: the host's locator to reopen the thread, opaque here) and `fork_of {session, episode?, seq?}` (the parent session and the message the fork copied up to). Fields a later call leaves out keep the session's; the fork point is set once. A session's thread fields name where each of its memories was learned ([§8.11](#811-get-and-list)) |
 | `trajectory` | The current task or attempt |
 | `workspace` | Git root or host-declared repository; becomes a weak retrieval seed and the session's workspace |
 | `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; combined with `content_trust` it answers `forbidden` (`field: meta.content_trust`), since the agent itself could not raise its content's trust; absent: `admin` |
@@ -680,7 +680,12 @@ byte-identical pinned text and the same `etag` (first 16 hex digits of blake3), 
 the stable prompt prefix; this holds from a session's first call, because the primer (on a
 session's first call or with `include_primer`) is returned in its own `primer` field, outside the
 pinned text and the etag, and rendered before it. `if_etag` omits an unchanged pinned text and its
-rules.
+rules. **T1 (round 27)**: in a session that is not the agent's main conversation (a `thread`,
+`subagent` or `task`, or any session with `fork_of`), `thread` carries a THREAD line (its kind,
+title and the session it was forked from, fenced as data) and the engine's reminder that the memory
+is one for all threads and that `get --trace` reopens where a memory was learned; it is outside the
+pinned text and its etag, so every session keeps the same pinned prefix. A forked session's first
+write copies its parent's committed session notes, which it owns from then on.
 
 ```json
 → { "input": { "if_etag": "c41f0e9a7b2d33a1" } }
@@ -728,8 +733,14 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 
 ### 8.11 `get` and `list`
 
-- `get {refs, detail?, signals?}`: memories, nodes, sources, episodes, core memories or watchpoints
-  by ref (at most 100 refs), with provenance (session, source anchor, evidence, signals). `get` returns retired
+- `get {refs, detail?, signals?, trace?, around?, window?, sessions?}`: memories, nodes, sources, episodes, core memories or watchpoints
+  by ref (at most 100 refs and sessions), with provenance (session, source anchor, evidence, signals).
+  **T1 (round 27)**: an episode ref (`e-…`) returns its messages, with `around` the `window` (default
+  3, at most 50) messages on each side of that seq, and `total_messages`; `trace` adds to each memory
+  its `evidence` (episode ref and seq of each cited message), the evidence messages with 2 on each
+  side (cited ones marked `*` in the text), and the session it was learned in; `sessions` describes
+  sessions by id (kind, title, link, fork point, parent, dates, memory and episode counts). This is
+  the agent's way back to the conversation behind a memory. `get` returns retired
   memories too (retracted, merged, evicted), with `status` and `retired_reason`; a merged ref also
   returns the surviving memory.
 - `list`: `kinds?`, `about?`, `subject?`, `predicate?`, `object?`, `source?` (+ `anchor?`), `tags?`,
@@ -742,11 +753,11 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 | --- | --- |
 | Modes | `items` (default) and `count` see the memories current at now (or at `as_of`). `timeline` also includes history: every non-retired version whatever its validity (superseded and expired versions with their `valid_from` and `valid_to`), the "history of how we sign JWTs". `count` returns `total` and `groups` and no memories |
 | Statuses | Default `active`, `probation`, `suspect` and the caller's own `staged`; `statuses` replaces the set (`retired` for audits) |
-| Filters | `subject`, `predicate`, `object`: the memory's triple (claim edge); `about`: a mention in any role; `tags`: all given tags; `text`: lexical match. Graph filters (`subject`, `predicate`, `object`, `about`) see a memory from its link stage; the others from `received` |
+| Filters | `subject`, `predicate`, `object`: the memory's triple (claim edge); `about`: a mention in any role; `tags`: all given tags; `text`: lexical match; `session` (T1): memories written in that session. Graph filters (`subject`, `predicate`, `object`, `about`) see a memory from its link stage; the others from `received` |
 | `valid_between {from, to}` | `valid_from` in `[from, to)` |
 | `around {ref, before?, after?, edge?}` | Anchor: the ref's `valid_from` (`edge: start`, default) or its `valid_to` (`edge: end`, falling back to `valid_from`). `after: d` selects `valid_from` in `(anchor, anchor + d]`, `before: d` in `[anchor − d, anchor)`, both when both are given; the anchor memory itself is excluded |
 | `order` | `newest` (`valid_from` descending; the default for `items`), `oldest` (ascending; the default for `timeline`), `salience` (descending); ties by `recorded_at`, then ref |
-| `group_by` keys | `kind`: the memory kind word (`fact`, `event`, ...); `predicate`: the predicate name; `subject`: the subject node's name (canonical, after merges); `emotion`: the emotion word; `day` and `month`: `YYYY-MM-DD` and `YYYY-MM` of `valid_from` in UTC; `source`: the source URI. A memory without a value for the key (no triple, no source) counts under the key `""`, so `total` always equals the sum of the groups. Groups are ordered by count descending, then key; `day` and `month` by key |
+| `group_by` keys | `kind`: the memory kind word (`fact`, `event`, ...); `predicate`: the predicate name; `subject`: the subject node's name (canonical, after merges); `emotion`: the emotion word; `day` and `month`: `YYYY-MM-DD` and `YYYY-MM` of `valid_from` in UTC; `source`: the source URI; `session` (T1): the id of the session that wrote the memory. A memory without a value for the key (no triple, no source) counts under the key `""`, so `total` always equals the sum of the groups. Groups are ordered by count descending, then key; `day` and `month` by key |
 | Without `group_by` | `count` returns `total` and no groups |
 | Paging | `limit` 1-1,000, default 50 (`invalid_input` outside); `cursor` is opaque, returned as `next_cursor` while more items remain |
 | `timeline` and `as_of` | Together they answer `invalid_input` (`field: as_of`): a timeline shows every version; use `valid_between` to bound it |
@@ -759,7 +770,7 @@ the agent's store; objective events also become appraisal signals.
 
 | Event | Fields | Becomes |
 | --- | --- | --- |
-| `episode` | `messages` [{`role`, `source?`, `author?` {identity?, name, kind}, `name?`, `text`}] 1-200, ≤ 256 KiB | An episode (searchable at once; extraction queued from P2) |
+| `episode` | `messages` [{`role`, `source?`, `author?` {identity?, name, kind}, `name?`, `text`, `injected?`}] 1-200, ≤ 256 KiB | An episode (searchable at once; extraction queued from P2). **T1 (round 27)**: `injected` marks text the host put into the conversation (a carry-over document, a compaction summary): stored and searchable, never extracted and never evidence; an episode of only injected text queues no extraction. In a forked session (one with `fork_of`, or forked from one), the leading messages that the session's fork lineage already holds (same role and text) are left out and counted in `accepted[].inherited`: a fork's copied context, or a transcript sent again from its start, is not captured twice. Only a prefix is left out, and a session that is not a fork is unchanged; an episode left empty is not stored (`episode` absent) |
 | `outcome` | `source_kind` (`ci`, `test`, `review`, `merge`, `revert`, `incident`, `cost`, `task`), `outcome` (`Outcome`), `summary`, `detail?`, `about?`, `intensity?`, `stakes?`, `evidence?`, `refs?` | An `event` memory with an `outcome` signal; re-appraisal of `refs` and of the trajectory's memories |
 | `feedback` | `author` (a person), `polarity` (`praise`, `correction`, `rebuke`), `strength?`, `text`, `refs?` | An `event` memory authored by the person with a `feedback` signal (`person` trust when an admin client verified the author) |
 | `observation` | `text`, `about?`, `detail?` | An `event` memory (kind observation) |
@@ -1368,7 +1379,11 @@ enum SourceAuthority { SOURCE_AUTHORITY_UNSPECIFIED = 0; SOURCE_AUTHORITY_NONE =
 enum RulePolicy { RULE_POLICY_UNSPECIFIED = 0; RULE_POLICY_IGNORE = 1; RULE_POLICY_PROPOSE = 2; RULE_POLICY_ADOPT = 3; }
 enum NoteScope { NOTE_SCOPE_UNSPECIFIED = 0; NOTE_SCOPE_SESSION = 1; NOTE_SCOPE_AGENT = 2; }
 
-message Session { string id = 1; optional string parent = 2; optional string label = 3; optional string model = 4; }
+// T1 (round 27): a thread of the same agent. kind: "main" | "thread" | "subagent" | "task" (absent: main);
+// title <= 128 bytes; link <= 512 bytes, the host's locator to reopen the thread, opaque to agent-memory.
+message ForkPoint { string session = 1; optional string episode = 2; optional uint32 seq = 3; }   // the parent and the message copied up to
+message Session { string id = 1; optional string parent = 2; optional string label = 3; optional string model = 4;
+                  optional string kind = 5; optional string title = 6; optional string link = 7; optional ForkPoint fork_of = 8; }
 message Author { optional string identity = 1; string name = 2; string kind = 3; }        // kind: "person" | "agent"
 message Attribution { optional Author author = 1; string via = 2; }                       // data only: who asked, through which client
 message RequestMeta {
@@ -1439,7 +1454,14 @@ message Memory {
   optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
   optional float score = 36;                                                           // recall only
   optional FeedbackMark feedback = 37;                                                // recall only: the open mark that demoted it (F1)
+  repeated EvidenceRef evidence = 38;                                                  // get --trace only (T1)
 }
+message EvidenceRef { string episode = 1; uint32 seq = 2; }                               // a message of an episode (T1)
+// T1: a session as provenance: where a memory was learned and how to reopen it
+message SessionInfo { string id = 1; optional string kind = 2; optional string title = 3; optional string link = 4;
+                      optional ForkPoint fork_of = 5; optional string parent = 6; optional string label = 7;
+                      google.protobuf.Timestamp started_at = 8; google.protobuf.Timestamp last_seen_at = 9;
+                      uint64 memories = 10; uint64 episodes = 11; }
 message Node { string id = 1; string ref = 2; string name = 3; string kind = 4; repeated string aliases = 5;
                repeated string identities = 6; bool is_self = 7; optional string summary = 8; }
 message GraphNode { Node node = 1; uint32 depth = 2; }
@@ -1452,9 +1474,11 @@ message Source { string id = 1; string ref = 2; string node = 3; string uri = 4;
 // memory: the ref of the memory that carries the text; counterpart: a node ref
 message CoreMemory { string id = 1; string ref = 2; string memory = 3; Facet facet = 4; optional string counterpart = 5;
                      CoreStatus status = 6; float strength = 7; string text = 8; reserved 9; optional uint64 last_change = 10; }
-message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; optional string author = 4; optional string name = 5; string text = 6; }
+message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; optional string author = 4; optional string name = 5; string text = 6;
+                         bool injected = 7; }                                         // injected: host-injected text (carry-over, summary), never extracted (T1)
 message Episode { string id = 1; string ref = 2; optional string session = 3; optional string trajectory = 4;
-                  google.protobuf.Timestamp occurred_at = 5; string state = 6; repeated EpisodeMessage messages = 7; bool purged = 8; }
+                  google.protobuf.Timestamp occurred_at = 5; string state = 6; repeated EpisodeMessage messages = 7; bool purged = 8;
+                  uint32 total_messages = 9; }                                         // messages may be a window of total_messages (T1)
 message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional google.protobuf.Timestamp first_at = 3;
                       optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
                       map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }
@@ -1581,7 +1605,9 @@ message ContextInput { optional Touched touched = 1; optional bool include_notes
 // rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
 message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
 // primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
-message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4; }
+// thread: where this session is (a thread, a fork, a sub-agent), outside the pinned text and its etag (T1)
+message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4;
+                        optional string thread = 5; }
 
 // notes
 message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
@@ -1604,9 +1630,13 @@ message WatchDoneInput { string ref = 1; }
 message WatchDoneOutput { Watchpoint watchpoint = 1; }
 
 // get, list, status
-message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; }
+// T1: trace adds each memory's evidence, its session and the evidence messages with `window` messages around them;
+// around and window read an episode ref's messages around one seq (window default 3); sessions: session ids to describe
+message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; bool trace = 4; optional uint32 around = 5;
+                   optional uint32 window = 6; repeated string sessions = 7; }
 message GetOutput { repeated Memory memories = 1; repeated Node nodes = 2; repeated Source sources = 3; repeated Episode episodes = 4;
-                    repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6; }
+                    repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6;
+                    repeated SessionInfo sessions = 7; }
 enum ListMode { LIST_MODE_UNSPECIFIED = 0; LIST_MODE_ITEMS = 1; LIST_MODE_COUNT = 2; LIST_MODE_TIMELINE = 3; }
 message Around { string ref = 1; optional string before = 2; optional string after = 3; optional string edge = 4; } // "7d"; "start" (default) | "end"
 message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; optional string subject = 3; optional string predicate = 4;
@@ -1614,8 +1644,9 @@ message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; op
                     optional string text = 9; optional google.protobuf.Timestamp as_of = 10; optional TimeWindow valid_between = 11;
                     optional Around around = 12; repeated Status statuses = 13; optional bool stale = 14; optional float min_salience = 15;
                     optional Emotion emotion = 16; optional ListMode mode = 17; optional string group_by = 18; optional string order = 19;
-                    optional uint32 limit = 20; optional string cursor = 21; }
-// group_by: kind | predicate | subject | emotion | day | month | source; order: newest | oldest | salience (keys and defaults: §8.11)
+                    optional uint32 limit = 20; optional string cursor = 21;
+                    optional string session = 22; }                                    // session: memories written in that session (T1)
+// group_by: kind | predicate | subject | emotion | day | month | source | session; order: newest | oldest | salience (keys and defaults: §8.11)
 message CountGroup { string key = 1; uint64 count = 2; }
 message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
 message StatusInput {}
@@ -1642,7 +1673,9 @@ message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 proto
                       reserved 8; }                       // was single_user (round 18: the peer uid approves nothing)
 
 // capture
-message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5; }
+// injected (T1): text the host put into the conversation (a carry-over document, a compaction summary): stored, never extracted
+message CapturedMessage { string role = 1; optional Trust source = 2; optional Author author = 3; optional string name = 4; string text = 5;
+                          optional bool injected = 6; }
 message EpisodeEvent { repeated CapturedMessage messages = 1; }
 message OutcomeEvent { string source_kind = 1; Outcome outcome = 2; string summary = 3; optional string detail = 4; repeated string about = 5;
                        optional float intensity = 6; optional float stakes = 7; optional string evidence = 8; repeated string refs = 9; }
@@ -1655,7 +1688,8 @@ message CaptureEvent {
 // A harness hook's raw payload, parsed server-side by a versioned adapter; `file` carries a transcript the server asked for
 message HookPayload { string harness = 1; string format = 2; string payload = 3; optional string file_path = 4; optional bytes file = 5; }
 message CaptureInput { repeated CaptureEvent events = 1; optional HookPayload hook = 2; }   // <= 50 events, or one hook payload
-message CaptureAccepted { uint32 event = 1; optional string ref = 2; optional string episode = 3; Stage stage = 4; }
+// inherited (T1): messages left out because a forked session's parent lineage already holds them
+message CaptureAccepted { uint32 event = 1; optional string ref = 2; optional string episode = 3; Stage stage = 4; uint32 inherited = 5; }
 message CaptureOutput { repeated CaptureAccepted accepted = 1; optional string need_file = 2; }   // need_file: send that path's bytes
 
 // sources

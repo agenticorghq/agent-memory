@@ -47,6 +47,7 @@ pub fn apply(txn: &mut dyn WriteTxn, r: &ExportRecord, policy: ConflictPolicy) -
                 parent: s.parent.clone(),
                 label: s.label.clone(),
                 model: s.model.clone(),
+                thread: s.thread.clone(),
                 now: s.started_at,
             })?;
             Ok(ImportEffect::Applied)
@@ -94,6 +95,7 @@ pub(super) fn ensure_session(txn: &mut dyn WriteTxn, id: &str, at: Millis) -> R<
         parent: None,
         label: None,
         model: None,
+        thread: Default::default(),
         now: at,
     })
 }
@@ -363,6 +365,7 @@ fn episode(txn: &mut dyn WriteTxn, e: &EpisodeRec, policy: ConflictPolicy) -> R<
             name: m.name.clone(),
             text,
             memories,
+            injected: m.injected,
         });
     }
     if changed {

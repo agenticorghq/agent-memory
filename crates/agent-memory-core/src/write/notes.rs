@@ -69,28 +69,23 @@ pub(crate) fn note_to_wire(n: &Note) -> wire::Note {
 }
 
 /// The session the call acts as.
-fn session_write(ctx: &Ctx) -> SessionWrite {
-    match ctx.meta.session.as_ref().filter(|s| !s.id.is_empty()) {
-        Some(s) => SessionWrite {
-            id: s.id.clone(),
-            parent: s.parent.clone(),
-            label: s.label.clone(),
-            model: s.model.clone(),
-            now: ctx.now,
-        },
+fn session_write(ctx: &Ctx) -> Result<SessionWrite, ApiError> {
+    Ok(match ctx.session_write()? {
+        Some(s) => s,
         None => SessionWrite {
             id: format!("cred:{}", ctx.caller.credential),
             parent: None,
             label: None,
             model: None,
+            thread: Default::default(),
             now: ctx.now,
         },
-    }
+    })
 }
 
 /// The session's rid without writing, when the store has seen it.
 fn session_rid_of(ctx: &Ctx, txn: &dyn ReadTxn) -> Result<Option<SessionRid>, ApiError> {
-    Ok(txn.session_rid(&session_write(ctx).id)?)
+    Ok(txn.session_rid(&session_write(ctx)?.id)?)
 }
 
 pub fn get(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
@@ -152,11 +147,11 @@ fn stage(
     }
     let text = crate::sanitize::sanitize(&crate::redact::redact(&text).text);
     let max = ctx.engine.cfg.notes_max_tokens;
-    let sess = session_write(ctx);
+    let sess = session_write(ctx)?;
     let now = ctx.now;
     let sec = section.clone();
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
-        let session = txn.put_session(&sess)?;
+        let session = crate::write::threads::upsert(txn, &sess)?;
         txn.put_note_delta(&NoteDelta {
             scope,
             section: sec.clone(),
@@ -230,11 +225,11 @@ pub fn commit(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     ctx.set_input(&input);
     let scope = scope_of(input.scope)?;
     let max = ctx.engine.cfg.notes_max_tokens;
-    let sess = session_write(ctx);
+    let sess = session_write(ctx)?;
     let now = ctx.now;
     let by = ctx.caller.credential.clone();
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
-        let session = txn.put_session(&sess)?;
+        let session = crate::write::threads::upsert(txn, &sess)?;
         let mut changed = 0u32;
         let mut conflicts = Vec::new();
         let mut affected = Vec::new();

@@ -66,6 +66,9 @@ pub struct EpisodeMessage {
     pub name: Option<String>,
     pub text: String,
     pub memories: Vec<MemRid>,
+    /// T1: host-injected text (a carry-over document, a compaction summary): searchable, never
+    /// extracted and never evidence.
+    pub injected: bool,
 }
 
 /// An episode to insert: the store assigns `rid`.

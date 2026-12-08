@@ -40,5 +40,6 @@
   "polarity": null,
   "rule_scope": null,
   "score": null,
-  "feedback": null
+  "feedback": null,
+  "evidence": []
 }

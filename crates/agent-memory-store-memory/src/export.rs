@@ -43,6 +43,7 @@ pub(crate) fn session_rows(st: &State, rids: &[SessionRid]) -> Vec<(SessionRid, 
                     parent: w.parent.clone(),
                     label: w.label.clone(),
                     model: w.model.clone(),
+                    thread: w.thread.clone(),
                     started_at: w.now,
                 },
             )

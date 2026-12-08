@@ -21,6 +21,7 @@ const ENROLL_WAIT: Duration = Duration::from_secs(600);
 /// The metadata of a call that needs none (`render: none`, no agent).
 fn bare_meta() -> MetaParts<'static> {
     MetaParts {
+        thread: Default::default(),
         agent: "",
         render: Render::None,
         idempotency_key: None,

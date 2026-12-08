@@ -68,6 +68,8 @@ pub struct Globals {
     pub to_pin: Option<String>,
     pub to_server_id: Option<String>,
     pub policy: Option<String>,
+    /// T1: the session's thread fields (`AGENT_MEMORY_THREAD_*`, `AGENT_MEMORY_FORK_OF`).
+    pub thread: ThreadFlags,
     pub help: bool,
     pub no_wait: bool,
     pub all: bool,
@@ -402,8 +404,38 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
 
 // ---- the request ------------------------------------------------------------------------------------
 
+/// T1: what kind of thread the session is, its title and link, and the session it was forked from.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ThreadFlags {
+    pub kind: Option<String>,
+    pub title: Option<String>,
+    pub link: Option<String>,
+    pub fork_of: Option<String>,
+}
+
+impl ThreadFlags {
+    /// The wire session with these thread fields.
+    pub fn session(&self, id: &str, parent: Option<String>, label: Option<String>, model: Option<String>) -> v1::Session {
+        v1::Session {
+            id: id.to_string(),
+            parent,
+            label,
+            model,
+            kind: self.kind.clone(),
+            title: self.title.clone(),
+            link: self.link.clone(),
+            fork_of: self.fork_of.as_ref().map(|s| v1::ForkPoint {
+                session: s.clone(),
+                episode: None,
+                seq: None,
+            }),
+        }
+    }
+}
+
 /// What the metadata of a request needs besides the flags.
 pub struct MetaParts<'a> {
+    pub thread: ThreadFlags,
     pub agent: &'a str,
     pub render: v1::Render,
     pub idempotency_key: Option<&'a str>,
@@ -433,11 +465,13 @@ pub fn encode_request(m: &MetaParts, input: &[u8]) -> Vec<u8> {
         dry_run: m.dry_run,
         render: Some(m.render as i32),
         agent: m.agent.to_string(),
-        session: m.session.map(|id| v1::Session {
-            id: id.to_string(),
-            parent: m.parent_session.map(str::to_string),
-            label: m.subagent.map(str::to_string),
-            model: m.model.map(str::to_string),
+        session: m.session.map(|id| {
+            m.thread.session(
+                id,
+                m.parent_session.map(str::to_string),
+                m.subagent.map(str::to_string),
+                m.model.map(str::to_string),
+            )
         }),
         trajectory: m.trajectory.map(str::to_string),
         workspace: m.workspace.map(str::to_string),
@@ -666,6 +700,7 @@ mod tests {
         let p = parse(Some(op), 1, &args(&["remember", "text text text"])).unwrap();
         let bytes = encode_request(
             &MetaParts {
+                thread: Default::default(),
                 agent: "agt_a",
                 render: v1::Render::Text,
                 idempotency_key: Some("01JE8S5Q7W9X2Y4Z6A8B0C1D3E"),
@@ -690,6 +725,7 @@ mod tests {
         assert_eq!(req.input.unwrap().text, "text text text");
         let j = json_request(
             &MetaParts {
+                thread: Default::default(),
                 agent: "agt_a",
                 render: v1::Render::Json,
                 idempotency_key: Some("k"),

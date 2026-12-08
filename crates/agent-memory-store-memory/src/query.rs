@@ -69,6 +69,9 @@ fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
     if q.emotion.is_some_and(|e| !agent_memory_core::model::query::emotion_matches(m, e)) {
         return false;
     }
+    if q.session.as_ref().is_some_and(|id| m.session.as_ref() != Some(id)) {
+        return false;
+    }
     q.stale.is_none_or(|s| m.stale == s)
 }
 

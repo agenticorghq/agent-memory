@@ -1,8 +1,10 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 27](#round-27-2026-12-08-t1-threads-and-provenance) (threads and provenance: one agent, many
+threads, one memory), is first below, then
 [round 26](#round-26-2026-12-08-feedback-that-changes-recall-f1) (feedback that changes recall, and
-hook outcomes recorded without signals), is first below, then
+hook outcomes recorded without signals), then
 [round 25](#round-25-2026-12-08-importance-ranks-again) (importance ranks again; relative dates,
 newest marks and the advice weight for answer quality), then
 [round 24](#round-24-2026-12-08-p1b-exit) (the P1b exit: P1 is done) and
@@ -84,6 +86,23 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 27 (2026-12-08): T1, threads and provenance
+
+The owner's direction: one persistent agent, talked to for years in a main conversation and in
+threads forked from it, with one memory bank; each memory records the thread it came from and a
+reference to go back for more context. The engine already kept one store per agent and each
+memory's session; T1 adds what was missing ([plan](plans/t1-threads.md)): thread fields on
+sessions, a way back from a memory to its messages and thread, capture that does not take a fork's
+copied context twice, and text the host injected that is never extracted. Schema version 4
+(migration 0004, additive). The source tag in recall waits for round 25's ranking change.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-96 | **Threads are sessions of one agent; their fields are provenance.** `meta.session` gains `kind` (`main`, `thread`, `subagent`, `task`), `title`, `link` (the host's locator, opaque) and `fork_of {session, episode?, seq?}`, stored on the session. Memories reach them by join (no per-memory copy). A later call that leaves a field out keeps it; the fork point is set once. No per-thread memory or scope: a thread's memories are the agent's at once |
+| AM-ADR-97 | **A fork's copied context is not captured twice.** In a session whose fork lineage (itself and the sessions it was forked from, at most 32) has two or more sessions, capture leaves out the episode's leading messages whose hash of role and normalized text is already in an episode of the lineage, renumbers the rest and returns the count as `inherited`. Only a prefix is left out (a later repeated message is kept), sessions that are not forks are unchanged, and an episode left empty is not stored |
+| AM-ADR-98 | **Injected text is never extracted.** A captured message marked `injected` (a carry-over document, a compaction summary) is stored and searchable but never in the extraction input or evidence; an episode of only injected text queues no extraction; the Claude Code adapter marks `isCompactSummary` entries injected and never opens a turn with one |
+| AM-ADR-99 | **The way back.** `get e-…` reads an episode (`around`, `window` ≤ 50, `total_messages`); `get --trace` adds a memory's evidence, the cited messages with 2 on each side and the thread; `get --sessions` describes sessions; `list --session` and `group_by: session`. `context.thread` names the thread outside the pinned text (the etag is the same in every session); a fork's first write copies the parent's committed session notes |
 
 ## Round 26 (2026-12-08): feedback that changes recall (F1)
 
@@ -377,6 +396,7 @@ by the round-4 decisions.
 | 77-78 | Round 18 | Accepted ([below](#new-decisions-am-adr-77-and-78)): the memory cares only what a credential may do to it (owner decision; supersedes 58, amends 40, 59 and 60); deadline-driven recall and the 32-token query cap (amends 45's query budgets and the round-11 recall rows at 1M) |
 | 79-82 | Round 19 | Accepted ([below](#new-decisions-am-adr-79-to-82)): one grammar for agent and server ids (amends 25 and 40); the extraction prompt profiles `agent` and `conversation`; no `vector_wait_ms` (amends 35); the lexical candidate limit stays at 50 or more (constrains 67) |
 | 83-89 | Round 21 | Accepted ([below](#new-decisions-am-adr-83-to-89)): the `surprise` label scores `w · s`; the inflation gate compares an inflating reporter with a typical one; capture trust follows the connection and only admin connections create author nodes; `identity revert` undoes every later change; forgetting a person in one final transaction with exhaustive scans, replay responses dropped; the configuration file as a TOML subset without a dependency; the entity dictionary and the archived-detail split wait for a measurement |
+| 96-99 | Round 27 | Accepted ([below](#round-27-2026-12-08-t1-threads-and-provenance)): threads are sessions of one agent with kind, title, link and fork point; a fork's copied context is not captured twice; injected text is never extracted; `get --trace`, `get e-… --around`, `get --sessions`, `list --session` and the THREAD line of `context` |
 
 ### Spikes and questions that still need the owner
 

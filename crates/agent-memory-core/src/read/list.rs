@@ -40,11 +40,12 @@ fn group_by(word: &str) -> Result<GroupBy, ApiError> {
         "day" => GroupBy::Day,
         "month" => GroupBy::Month,
         "emotion" => GroupBy::Emotion,
+        "session" => GroupBy::Session,
         "source" => return Err(unsupported("group_by", "source needs document projections (P2)")),
         _ => {
             return Err(ApiError::invalid(
                 "group_by",
-                "kind, predicate, subject, emotion, day, month or source",
+                "kind, predicate, subject, emotion, day, month, source or session",
             ))
         }
     })
@@ -114,6 +115,7 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
         }
         q.valid_from_in = Some((from, to));
     }
+    q.session = input.session.clone().filter(|s| !s.is_empty());
     q.stale = input.stale;
     q.min_salience = input.min_salience;
     q.emotion = input.emotion;

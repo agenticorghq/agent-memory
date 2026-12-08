@@ -65,7 +65,11 @@ enum SourceAuthority { SOURCE_AUTHORITY_UNSPECIFIED = 0; SOURCE_AUTHORITY_NONE =
 enum RulePolicy { RULE_POLICY_UNSPECIFIED = 0; RULE_POLICY_IGNORE = 1; RULE_POLICY_PROPOSE = 2; RULE_POLICY_ADOPT = 3; }
 enum NoteScope { NOTE_SCOPE_UNSPECIFIED = 0; NOTE_SCOPE_SESSION = 1; NOTE_SCOPE_AGENT = 2; }
 
-message Session { string id = 1; optional string parent = 2; optional string label = 3; optional string model = 4; }
+// T1 (round 27): a thread of the same agent. kind: "main" | "thread" | "subagent" | "task" (absent: main);
+// title <= 128 bytes; link <= 512 bytes, the host's locator to reopen the thread, opaque to agent-memory.
+message ForkPoint { string session = 1; optional string episode = 2; optional uint32 seq = 3; }   // the parent and the message copied up to
+message Session { string id = 1; optional string parent = 2; optional string label = 3; optional string model = 4;
+                  optional string kind = 5; optional string title = 6; optional string link = 7; optional ForkPoint fork_of = 8; }
 message Author { optional string identity = 1; string name = 2; string kind = 3; }        // kind: "person" | "agent"
 message Attribution { optional Author author = 1; string via = 2; }                       // data only: who asked, through which client
 message RequestMeta {

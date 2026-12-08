@@ -417,6 +417,7 @@ fn episodes(txn: &dyn ReadTxn, rids: &[u64], out: &mut Out) -> R<()> {
                     Some(n) => Some(*author_ids.get(n).ok_or_else(|| missing("node"))?),
                     None => None,
                 },
+                injected: m.injected,
             });
         }
         out.put(ExportRecord::Episode(Box::new(EpisodeRec {

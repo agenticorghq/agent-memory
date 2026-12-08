@@ -368,6 +368,7 @@ pub(super) fn idempotency_and_events(kind: BackendKind) -> Result<(), String> {
         label: Some("main".into()),
         model: None,
         now: 1,
+        thread: Default::default(),
     }))?;
     let again = s(w.put_session(&SessionWrite {
         id: "s-1".into(),
@@ -375,6 +376,7 @@ pub(super) fn idempotency_and_events(kind: BackendKind) -> Result<(), String> {
         label: Some("main".into()),
         model: Some("m".into()),
         now: 2,
+        thread: Default::default(),
     }))?;
     ensure!(sess == again, "session upsert");
     let mut sm = mem(&f.ids, "with a session", Kind::Fact, 0);

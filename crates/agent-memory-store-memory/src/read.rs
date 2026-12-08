@@ -202,6 +202,15 @@ macro_rules! read_impl {
             fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
                 Ok(crate::episode_search::message_authors(self.st(), episode))
             }
+            fn episodes_by_ref(&self, r: &str) -> Result<Vec<EpisodeRid>, StoreError> {
+                Ok(crate::threads::episodes_by_ref(self.st(), r))
+            }
+            fn session_infos(&self, ids: &[String]) -> Result<Vec<agent_memory_core::model::thread::SessionInfo>, StoreError> {
+                Ok(crate::threads::session_infos(self.st(), ids))
+            }
+            fn seen_messages(&self, sessions: &[SessionRid], hashes: &[i64]) -> Result<Vec<i64>, StoreError> {
+                Ok(crate::threads::seen_messages(self.st(), sessions, hashes))
+            }
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 let mut out: Vec<Evidence> = self.st().evidence.iter().filter(|e| e.episode == episode).copied().collect();
                 out.sort();

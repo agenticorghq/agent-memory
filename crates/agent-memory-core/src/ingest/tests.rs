@@ -21,6 +21,7 @@ fn msg(seq: u32, role: &str, source: Trust) -> EpisodeMessage {
         name: None,
         text: format!("message {seq}"),
         memories: vec![],
+        injected: false,
     }
 }
 

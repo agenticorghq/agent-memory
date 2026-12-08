@@ -91,18 +91,7 @@ impl WriteTxn for SqliteWriteTxn {
     }
 
     fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError> {
-        let rid: i64 = self
-            .c()
-            .prepare_cached(
-                "INSERT INTO sessions(id, parent_rid, label, model, started_at, last_seen_at)
-                 VALUES (?1, (SELECT rid FROM sessions WHERE id = ?2), ?3, ?4, ?5, ?5)
-                 ON CONFLICT(id) DO UPDATE SET last_seen_at = excluded.last_seen_at,
-                   parent_rid = excluded.parent_rid, label = excluded.label, model = excluded.model
-                 RETURNING rid",
-            )
-            .and_then(|mut st| st.query_row(params![s.id, s.parent, s.label, s.model, s.now], |r| r.get(0)))
-            .map_err(|e| err("put_session", e))?;
-        Ok(SessionRid(rid as u64))
+        crate::threads::put_session(self.c(), s)
     }
 
     fn insert_memories(&mut self, m: &[NewMemory]) -> Result<Vec<MemRid>, StoreError> {

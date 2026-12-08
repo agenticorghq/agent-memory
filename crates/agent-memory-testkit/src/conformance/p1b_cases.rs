@@ -174,6 +174,7 @@ pub(super) fn episode_search(kind: BackendKind) -> Result<(), String> {
         name: None,
         text: text.into(),
         memories: vec![],
+        injected: false,
     };
     let id = f.ids.uuid_v7(5);
     let ep = s(w.put_episode(&NewEpisode {

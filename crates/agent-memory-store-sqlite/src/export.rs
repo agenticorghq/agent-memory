@@ -71,12 +71,17 @@ impl Reads<'_> {
                         parent: r.get(2)?,
                         label: r.get(3)?,
                         model: r.get(4)?,
+                        thread: Default::default(),
                         started_at: r.get(5)?,
                     },
                 ))
             })
             .and_then(|it| it.collect::<Result<Vec<_>, _>>())
             .map_err(|e| err("session_rows", e))?;
+        let mut rows = rows;
+        for (rid, rec) in &mut rows {
+            rec.thread = crate::threads::thread_of(self.0, *rid)?;
+        }
         Ok(rows)
     }
 

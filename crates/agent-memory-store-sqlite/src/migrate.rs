@@ -45,6 +45,14 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    // T1 (round 27): threads and provenance; the engine reads and writes the new columns.
+    Step {
+        version: 4,
+        name: "0004_threads",
+        sql: include_str!("../../../migrations/sqlite/store/0004_threads.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

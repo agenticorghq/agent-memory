@@ -11,6 +11,7 @@ pub const RULES_HEADER: &str = "RULES (set by your admin; they apply to you)";
 /// Fenced sections in their fixed order (interfaces §9, with `about`'s, `context`'s and the
 /// structured reads' sections in place). A name starting with `_` is a block without a header line.
 pub const SECTIONS: &[&str] = &[
+    "THREAD",
     "CONFLICTS",
     "REMINDERS",
     "RELATIONSHIP",

@@ -72,6 +72,21 @@ impl Ctx<'_> {
         self.meta.session.as_ref().map(|s| s.id.clone()).filter(|s| !s.is_empty())
     }
 
+    /// The session upsert of the call (T1: with its thread fields, validated); `None` without one.
+    pub fn session_write(&self) -> Result<Option<crate::storage::SessionWrite>, crate::error::ApiError> {
+        let Some(s) = self.meta.session.as_ref().filter(|s| !s.id.is_empty()) else {
+            return Ok(None);
+        };
+        Ok(Some(crate::storage::SessionWrite {
+            id: s.id.clone(),
+            parent: s.parent.clone(),
+            label: s.label.clone(),
+            model: s.model.clone(),
+            thread: crate::model::thread::ThreadMeta::from_wire(s)?,
+            now: self.now,
+        }))
+    }
+
     /// Records the decoded input for idempotency (its canonical re-encoding is hashed).
     pub fn set_input<M: Message>(&mut self, input: &M) {
         self.input_hash = Some(idempotency::input_hash(self.spec.name, &input.encode_to_vec(), &self.meta));
