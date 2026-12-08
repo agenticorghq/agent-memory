@@ -5,6 +5,7 @@ pub mod backpressure;
 pub mod codes;
 pub mod commit_pool;
 pub mod lanes;
+pub mod query_pool;
 pub mod ratelimit;
 pub mod scheduler;
 pub mod store_manager;

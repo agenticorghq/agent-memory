@@ -53,6 +53,8 @@ pub struct EngineConfig {
     /// Token-bucket limits on agent writes (ingestion §3.5); `None`: unlimited (the engine
     /// default, so traces and benches run unthrottled; the server sets the defaults).
     pub rate_limits: Option<crate::runtime::ratelimit::RateConfig>,
+    /// Recall's deadline, fusion reserve and query cap (`[recall]`, recall §3.5).
+    pub recall: crate::config::RecallConfig,
     /// Where `maintain backup` writes its copies (`<data root>/backups`); `None`: no backups.
     pub backup_dir: Option<std::path::PathBuf>,
     /// A note section's limit in estimated tokens (`limits.notes_max_tokens`, architecture §12).
@@ -79,6 +81,7 @@ impl Default for EngineConfig {
             date_events: true,
             supersede_extracted: true,
             rate_limits: None,
+            recall: Default::default(),
             backup_dir: None,
             notes_max_tokens: 1200,
             backpressure: Default::default(),
@@ -88,6 +91,9 @@ impl Default for EngineConfig {
         }
     }
 }
+
+/// The query-embedding cache: `(agent, space and cut key)` to vector.
+pub(crate) type QueryVectors = Arc<Mutex<HashMap<(String, String), Vec<f32>>>>;
 
 /// The agent-memory engine: synchronous; callers may share it across threads.
 pub struct Engine {
@@ -99,11 +105,16 @@ pub struct Engine {
     pub(crate) pipeline: PipelineState,
     pub(crate) rates: Option<crate::runtime::ratelimit::RateLimits>,
     pub(crate) embed_gate: crate::runtime::workers::Gate,
+    /// Query embeddings run here (2 threads), never behind the pipeline's batches.
+    pub(crate) query_pool: Arc<crate::runtime::query_pool::QueryPool>,
+    /// Test only: hold the lexical generator this long (recall deadline tests).
+    #[cfg(feature = "testkit")]
+    recall_delay: Mutex<Option<std::time::Duration>>,
     scheduler: Arc<crate::runtime::scheduler::Scheduler>,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
-    pub(crate) query_vectors: Mutex<HashMap<(String, String), Vec<f32>>>,
+    pub(crate) query_vectors: QueryVectors,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
     /// Recall's generators (all, except in the bench's S3 ablations).
@@ -139,10 +150,13 @@ impl Engine {
             pipeline: PipelineState::default(),
             rates,
             embed_gate,
+            query_pool: Arc::new(crate::runtime::query_pool::QueryPool::new(2)),
+            #[cfg(feature = "testkit")]
+            recall_delay: Mutex::new(None),
             scheduler,
             embedder: None,
             codes: Codes::default(),
-            query_vectors: Mutex::new(HashMap::new()),
+            query_vectors: Arc::new(Mutex::new(HashMap::new())),
             context_sessions: Mutex::new(Default::default()),
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
@@ -222,6 +236,26 @@ impl Engine {
                 };
                 dispatch::reply::build(Some(spec), meta, Some(err.to_wire()), None, None)
             }
+        }
+    }
+
+    /// Bench and tests only: hold recall's lexical generator for this long (`None`: no delay).
+    #[cfg(feature = "testkit")]
+    pub fn set_recall_delay(&self, d: Option<std::time::Duration>) {
+        if let Ok(mut x) = self.recall_delay.lock() {
+            *x = d;
+        }
+    }
+
+    /// The test delay of the lexical generator, if any.
+    pub(crate) fn recall_delay(&self) -> Option<std::time::Duration> {
+        #[cfg(feature = "testkit")]
+        {
+            self.recall_delay.lock().ok().and_then(|d| *d)
+        }
+        #[cfg(not(feature = "testkit"))]
+        {
+            None
         }
     }
 

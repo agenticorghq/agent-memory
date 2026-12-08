@@ -19,7 +19,7 @@ pub mod stfile;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose};
+use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 use candle_core::{DType, Device};
 use tokenizers::{Tokenizer, TruncationParams};
 
@@ -237,5 +237,39 @@ impl Embedder for GraniteEmbedder {
             Purpose::Document => &self.background_pool,
         };
         pool.install(|| self.embed_ids(&ids))
+    }
+
+    /// The first `cap` tokens of the query (recall §3.5), cut at the tokenizer: the text is those
+    /// tokens decoded, and the cache key is the hash of their ids, so two queries that share their
+    /// first `cap` tokens share one embedding. A query within the cap is embedded as it is.
+    fn query_cut(&self, text: &str, cap: usize) -> QueryCut {
+        let cap = cap.clamp(1, 512);
+        let enc = match self.tokenizer.encode(text, false) {
+            Ok(e) => e,
+            Err(_) => {
+                let h = blake3::hash(text.as_bytes()).to_hex().to_string();
+                return QueryCut {
+                    text: text.to_string(),
+                    key: h,
+                };
+            }
+        };
+        let ids = enc.get_ids();
+        let mut hasher = blake3::Hasher::new();
+        for id in ids.iter().take(cap) {
+            hasher.update(&id.to_le_bytes());
+        }
+        let key = hasher.finalize().to_hex().to_string();
+        if ids.len() <= cap {
+            return QueryCut {
+                text: text.to_string(),
+                key,
+            };
+        }
+        let cut = self
+            .tokenizer
+            .decode(&ids[..cap], true)
+            .unwrap_or_else(|_| text.split_whitespace().take(cap).collect::<Vec<_>>().join(" "));
+        QueryCut { text: cut, key }
     }
 }

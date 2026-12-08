@@ -179,6 +179,11 @@ pub fn extract_sessions(
         extract_jobs: true,
         date_events,
         commit_threads: 2,
+        recall: agent_memory_core::config::RecallConfig {
+            graph_waits_for_vector: true,
+            deadline_ms: 10_000,
+            ..Default::default()
+        },
         ..EngineConfig::default()
     };
     let backend = Arc::new(agent_memory_store_memory::MemoryBackend::new());

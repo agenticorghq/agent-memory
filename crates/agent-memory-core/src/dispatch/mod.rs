@@ -32,6 +32,8 @@ pub struct Ctx<'a> {
     pub store: Option<crate::runtime::store_manager::OpenStore>,
     /// The engine clock at receipt: every write of the call happens at this time.
     pub now: Millis,
+    /// When the call was read (monotonic): recall's deadline counts from here.
+    pub started: Instant,
     /// blake3 of the operation, its canonical input and the write-shaping metadata.
     pub input_hash: Option<String>,
 }
@@ -122,7 +124,7 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
     };
     let mut render: Option<i32> = None;
     let mut authorized: Option<String> = None;
-    let result = run(engine, caller, spec, request, &mut meta, &mut render, &mut authorized);
+    let result = run(engine, caller, spec, request, &mut meta, &mut render, &mut authorized, started);
     meta.elapsed_ms = started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
     match result {
         Ok(out) => {
@@ -177,6 +179,7 @@ fn render_json(reply: &mut Reply, render: Option<i32>) {
 #[cfg(not(feature = "json"))]
 fn render_json(_reply: &mut Reply, _render: Option<i32>) {}
 
+#[allow(clippy::too_many_arguments)]
 fn run(
     engine: &Engine,
     caller: &Caller,
@@ -185,6 +188,7 @@ fn run(
     meta_out: &mut ResponseMeta,
     render: &mut Option<i32>,
     authorized: &mut Option<String>,
+    started: Instant,
 ) -> Result<Output, ApiError> {
     // decode
     if request.len() > MAX_REQUEST {
@@ -210,6 +214,7 @@ fn run(
         grant,
         store,
         now: engine.now(),
+        started,
         input_hash: None,
     };
     if let Some(agent) = ctx.grant.agent.clone() {

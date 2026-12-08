@@ -147,6 +147,10 @@ impl<'a> Runner<'a> {
             .bytes()
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
         let mut cfg = EngineConfig::default();
+        // The harness waits for the vector branch so that an answer never depends on timing.
+        cfg.recall.graph_waits_for_vector = true;
+        // ... and has no deadline: a debug build's embedding is slower than the server's cut-off.
+        cfg.recall.deadline_ms = 10_000;
         if let Some(f) = opts.fusion {
             cfg.fusion = f;
         }
