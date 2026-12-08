@@ -114,6 +114,19 @@ impl Lanes {
         self.stats.lock().map(|s| *s).unwrap_or_default()
     }
 
+    /// True when the agent's lane has nothing queued and no batch running (the background
+    /// migrator yields to foreground work, storage §13).
+    pub fn is_idle(&self, agent: &AgentId) -> bool {
+        let lane = match self.lanes.lock() {
+            Ok(l) => l.get(agent).cloned(),
+            Err(_) => return false,
+        };
+        match lane {
+            None => true,
+            Some(l) => l.state.lock().map(|s| !s.running && s.queue.is_empty()).unwrap_or(false),
+        }
+    }
+
     fn lane(&self, agent: &AgentId) -> Result<Arc<Lane>, ApiError> {
         let mut lanes = self.lanes.lock().map_err(|_| ApiError::internal("lanes lock"))?;
         Ok(lanes.entry(agent.clone()).or_default().clone())
@@ -228,6 +241,9 @@ impl Lanes {
             let batch = take_batch(&mut st.queue, self.max_batch);
             drop(st);
             let tickets: Vec<u64> = batch.iter().map(|q| q.ticket).collect();
+            // The batch's store stays referenced until its answers are released, so the store
+            // manager never evicts a store with a commit in flight (storage §7.2).
+            let keep = batch.first().map(|q| q.store.clone());
             if let Ok(mut s) = self.stats.lock() {
                 s.batches += 1;
                 s.ops += tickets.len() as u64;
@@ -248,7 +264,10 @@ impl Lanes {
             // Operations a slice left unfinished stay queued under their tickets.
             let tickets: Vec<u64> = tickets.into_iter().filter(|t| !leftover.iter().any(|q| q.ticket == *t)).collect();
             match end {
-                BatchEnd::Committed(outcome) => release(&lane, &tickets, outcome, leftover),
+                BatchEnd::Committed(outcome) => {
+                    release(&lane, &tickets, outcome, leftover);
+                    drop(keep);
+                }
                 BatchEnd::Durable(commit) => {
                     let lane2 = lane.clone();
                     self.pool.run(Box::new(move || {
@@ -261,6 +280,7 @@ impl Lanes {
                             })
                             .map_err(ApiError::from);
                         release(&lane2, &tickets, outcome, leftover);
+                        drop(keep);
                     }));
                 }
             }

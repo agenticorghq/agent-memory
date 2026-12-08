@@ -207,3 +207,38 @@ pub fn leased_job(c: &Connection, job: JobRid) -> Result<Option<Lease>, StoreErr
         })
     }))
 }
+
+/// The `store_meta` key of a job's payload (no migration: the table is a plain key-value store).
+fn payload_key(job: JobRid) -> String {
+    format!("job_payload:{}", job.0)
+}
+
+pub fn job_payload(c: &Connection, job: JobRid) -> Result<Option<String>, StoreError> {
+    c.query_row("SELECT value FROM store_meta WHERE key = ?", [payload_key(job)], |r| r.get(0))
+        .optional()
+        .map_err(|e| err("job_payload", e))
+}
+
+pub fn set_job_payload(c: &Connection, job: JobRid, token: &str, payload: &str) -> Result<bool, StoreError> {
+    let held: i64 = c
+        .query_row(
+            "SELECT count(*) FROM pipeline_jobs WHERE rid = ? AND state = 1 AND lease_token = ?",
+            params![job.0 as i64, token],
+            |r| r.get(0),
+        )
+        .map_err(|e| err("set_job_payload", e))?;
+    if held == 0 {
+        return Ok(false);
+    }
+    c.prepare_cached("INSERT INTO store_meta(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+        .and_then(|mut st| st.execute(params![payload_key(job), payload]))
+        .map_err(|e| err("set_job_payload", e))?;
+    Ok(true)
+}
+
+pub fn clear_job_payload(c: &Connection, job: JobRid) -> Result<(), StoreError> {
+    c.prepare_cached("DELETE FROM store_meta WHERE key = ?")
+        .and_then(|mut st| st.execute([payload_key(job)]))
+        .map_err(|e| err("clear_job_payload", e))?;
+    Ok(())
+}

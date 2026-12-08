@@ -224,3 +224,57 @@ pub(super) fn maintenance_calls_on_the_store(kind: BackendKind) -> Result<(), St
     }
     Ok(())
 }
+
+/// A purged memory leaves its episode's message ties and the evidence tables (the foreign keys
+/// of SQLite; the memory backend does the same), so a later extraction submit finds no stale tie.
+pub(super) fn purging_a_memory_drops_its_episode_ties(kind: BackendKind) -> Result<(), String> {
+    use agent_memory_core::model::enums::Trust;
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let rid = s(w.insert_memories(&[mem(&f.ids, "the raw turn of a host that stores both", Kind::Fact, 0)]))?[0];
+    let id = f.ids.uuid_v7(1);
+    let ep = s(w.put_episode(&NewEpisode {
+        episode: Episode {
+            rid: EpisodeRid(0),
+            id,
+            r#ref: format!("e-{}", id.tail10()),
+            session: None,
+            trajectory: None,
+            created_by: "dev".into(),
+            min_trust: Trust::Agent,
+            bytes: 10,
+            occurred_at: 0,
+            recorded_at: 0,
+            state: EpisodeState::Stored,
+            extracted_at: None,
+        },
+        messages: vec![EpisodeMessage {
+            seq: 0,
+            role: "user".into(),
+            source: Trust::Agent,
+            name: None,
+            text: "the raw turn of a host that stores both".into(),
+            memories: vec![rid],
+        }],
+    }))?;
+    s(w.put_evidence(rid, ep, &[0]))?;
+    ensure!(s(w.episode(ep))?.ok_or("episode")?.1[0].memories == vec![rid], "tied");
+    ensure!(
+        s(w.delete_memories(
+            &[rid],
+            &Tombstone {
+                kind: "memory",
+                deleted_at: 5,
+                reason: "t".into()
+            }
+        ))? == 1,
+        "purged"
+    );
+    ensure!(
+        s(w.episode(ep))?.ok_or("episode")?.1[0].memories.is_empty(),
+        "the tie went with the memory"
+    );
+    ensure!(s(w.evidence_of(&[rid]))?.is_empty(), "no evidence for a purged memory");
+    s(w.commit())?;
+    Ok(())
+}

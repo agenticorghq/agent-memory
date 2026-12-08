@@ -53,6 +53,11 @@ pub const CASES: &[(&str, Case)] = &[
     ("requeue_dead_runs_jobs_again", requeue_dead_runs_jobs_again),
     ("purge_all_content_leaves_the_store_empty", purge_all_content_leaves_the_store_empty),
     ("maintenance_calls_on_the_store", maintenance_calls_on_the_store),
+    ("purging_a_memory_drops_its_episode_ties", purging_a_memory_drops_its_episode_ties),
+    (
+        "a3_migrate_and_tune_leave_a_current_store_alone",
+        a3_cases::migrate_and_tune_leave_a_current_store_alone,
+    ),
 ];
 
 /// Runs every case on `kind`; returns the failures.
@@ -73,6 +78,7 @@ macro_rules! ensure {
 
 mod a10_cases;
 mod a2_cases;
+mod a3_cases;
 mod a9_cases;
 mod graph_cases;
 mod lexical_cases;

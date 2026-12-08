@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod episodes;
+mod fleet;
 mod json;
 mod lease;
 mod lexical;
@@ -19,6 +20,7 @@ mod migrate;
 mod notes;
 mod query;
 mod read;
+mod readers;
 mod registry;
 mod rows;
 mod store;
@@ -30,8 +32,20 @@ use std::sync::{Arc, Mutex};
 use agent_memory_core::storage::*;
 
 pub use migrate::{latest as latest_version, Step, REGISTRY as REGISTRY_STEPS, STORE as STORE_STEPS};
+pub use readers::ReaderBudget;
 pub use registry::SqliteRegistry;
 pub use store::{SqliteStore, APPLICATION_ID};
+
+/// A hook the platform layer fills in: `posix_fadvise(WILLNEED)` on a store file when it opens
+/// (storage §7.2). The crate itself forbids `unsafe`, so the server passes the platform call in.
+#[derive(Clone)]
+pub struct PrefetchHook(pub Arc<dyn Fn(&Path) + Send + Sync>);
+
+impl std::fmt::Debug for PrefetchHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PrefetchHook")
+    }
+}
 
 /// The commit mode of acknowledged batches (storage §7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +67,12 @@ pub struct SqliteConfig {
     /// Page cache per connection (§7.2: writers 256 KiB, readers 1.5 MiB).
     pub writer_cache_kib: i64,
     pub reader_cache_kib: i64,
+    /// Reader connections kept in the whole process (§7.2: `max_open / 2`, 128 by default),
+    /// pooled globally with the most recently used stores.
+    pub reader_pool: usize,
+    /// The schema steps of agent stores (the build's `STORE_STEPS`; a test passes its own).
+    pub steps: &'static [Step],
+    pub prefetch: Option<PrefetchHook>,
 }
 
 impl SqliteConfig {
@@ -63,6 +83,9 @@ impl SqliteConfig {
             readers_per_store: 2,
             writer_cache_kib: 256,
             reader_cache_kib: 1536,
+            reader_pool: 128,
+            steps: STORE_STEPS,
+            prefetch: None,
         }
     }
 }
@@ -89,7 +112,8 @@ pub fn store_dir_name(agent: &str, display_name: &str) -> String {
 /// The embedded backend over one data root.
 pub struct SqliteBackend {
     cfg: Arc<SqliteConfig>,
-    registry: SqliteRegistry,
+    registry: Arc<SqliteRegistry>,
+    budget: Arc<ReaderBudget>,
     /// Serializes create, archive and purge (directory moves).
     admin: Mutex<()>,
 }
@@ -104,12 +128,19 @@ impl SqliteBackend {
         for d in [cfg.root.clone(), cfg.root.join("agents"), cfg.root.join("trash")] {
             std::fs::create_dir_all(&d).map_err(|e| io("data root", e))?;
         }
-        let registry = SqliteRegistry::open(&cfg.root.join("registry.db"))?;
+        let registry = Arc::new(SqliteRegistry::open(&cfg.root.join("registry.db"))?);
+        let budget = ReaderBudget::new(cfg.reader_pool);
         Ok(Self {
             cfg: Arc::new(cfg),
             registry,
+            budget,
             admin: Mutex::new(()),
         })
+    }
+
+    /// The process-wide reader budget (status, tests).
+    pub fn reader_budget(&self) -> &Arc<ReaderBudget> {
+        &self.budget
     }
 
     pub fn root(&self) -> &Path {
@@ -133,7 +164,7 @@ impl Backend for SqliteBackend {
     }
 
     fn registry(&self) -> &dyn Registry {
-        &self.registry
+        self.registry.as_ref()
     }
 
     fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError> {
@@ -141,8 +172,26 @@ impl Backend for SqliteBackend {
             .registry
             .by_store_id(id)?
             .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
-        let store = SqliteStore::open(self.cfg.clone(), self.store_path(&location), rec.id, rec.agent, rec.created_at)?;
+        // The registry's `schema_version` follows the store's: what the background migrator reads.
+        let registry = self.registry.clone();
+        let sid = rec.id.clone();
+        let on_version: Arc<dyn Fn(u32) + Send + Sync> = Arc::new(move |v| {
+            let _ = registry.set_schema_version(&sid, v);
+        });
+        let store = SqliteStore::open_with(
+            self.cfg.clone(),
+            &self.budget,
+            Some(on_version),
+            self.store_path(&location),
+            rec.id,
+            rec.agent,
+            rec.created_at,
+        )?;
         Ok(Arc::new(store))
+    }
+
+    fn pending_migrations(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<AgentId>, StoreError> {
+        self.registry.behind(migrate::latest(self.cfg.steps), after, limit)
     }
 
     fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError> {
@@ -169,7 +218,7 @@ impl Backend for SqliteBackend {
             return Err(e);
         }
         drop(made);
-        self.registry.insert(&id, spec, &location, migrate::latest(migrate::STORE))?;
+        self.registry.insert(&id, spec, &location, migrate::latest(self.cfg.steps))?;
         Ok(id)
     }
 

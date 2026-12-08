@@ -277,3 +277,52 @@ fn a_graceful_shutdown_under_load_loses_no_acknowledged_write_sc_8() {
     let total: usize = count(&w).parse().unwrap();
     assert!(total >= acked.len(), "{total} stored, {} acknowledged", acked.len());
 }
+
+#[test]
+fn replay_keeps_a_record_on_a_transient_answer_and_rejects_only_a_permanent_one() {
+    use prost::Message;
+    let mut w = durable();
+    w.init_agent("backend");
+    w.stop();
+    assert!(w.cli(&["remember", "A seed write"]).out.starts_with("ok spooled"));
+    let sp = Spool::open(&w.env);
+    let seed = sp.list().remove(0);
+    let meta = v1::RememberRequest::decode(seed.call.request.as_slice()).unwrap().meta;
+    sp.remove(&seed);
+    // A forget of a ref that does not exist answers `not_found`: kept (the agent may be detached).
+    let forget = v1::ForgetRequest {
+        meta: meta.clone(),
+        input: Some(v1::ForgetInput {
+            target: Some(v1::forget_input::Target::Refs(v1::RefList {
+                refs: vec!["m-ffffffffff".into()],
+            })),
+            ..Default::default()
+        }),
+    };
+    let transient = v1::SpooledCall {
+        method: "Forget".into(),
+        request: forget.encode_to_vec(),
+        idempotency_key: String::new(),
+        ..seed.call.clone()
+    };
+    // A remember without text answers `invalid_input`: rejected.
+    let invalid = v1::SpooledCall {
+        request: v1::RememberRequest {
+            meta,
+            input: Some(v1::RememberInput::default()),
+        }
+        .encode_to_vec(),
+        idempotency_key: String::new(),
+        ..seed.call.clone()
+    };
+    let kept_id = sp.add(transient, &w.env).unwrap();
+    sp.add(invalid, &w.env).unwrap();
+    w.restart();
+    let flushed = w.cli(&["spool", "flush"]);
+    assert!(flushed.out.contains("replayed 0, 1 left"), "{}", flushed.all());
+    let sp = Spool::open(&w.env);
+    let left = sp.list();
+    assert_eq!(left.len(), 1, "the not_found record is still spooled");
+    assert_eq!(left[0].id, kept_id);
+    assert_eq!(sp.rejected_count(), 1, "only the invalid_input record was rejected");
+}

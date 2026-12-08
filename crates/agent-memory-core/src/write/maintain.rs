@@ -222,16 +222,10 @@ pub fn shutdown(engine: &Engine, agents: &[AgentId]) -> ShutdownReport {
             r.leases_released += crate::runtime::workers::release_stale_leases(engine, a).unwrap_or(0);
         }
     }
-    // SPEC: the manager lists no open stores in this base, so the stores this process served
-    // (the pool's agents) are the ones checkpointed and closed; with A3's `close_all` merged this
-    // becomes one call that covers every open store.
     for a in agents {
-        if let Ok(Some((_, store))) = engine.stores.active(a) {
-            let _ = store.close();
-            engine.stores.forget(a);
-            engine.codes.forget(a);
-            r.stores_closed += 1;
-        }
+        engine.codes.forget(a);
     }
+    // Every open store, whoever opened it: each is checkpointed `TRUNCATE` as it closes.
+    r.stores_closed = engine.stores.close_all();
     r
 }

@@ -31,6 +31,7 @@ impl Txn<'_> {
                 j.lease_token = None;
                 j.lease_owner = None;
                 j.lease_expires_at = None;
+                j.payload = None;
                 self.log(|st| st.set_job(rid, Some(j)));
             }
             n += 1;

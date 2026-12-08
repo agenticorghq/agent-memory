@@ -211,3 +211,87 @@ mod tests {
         assert!(outcomes.iter().any(|ok| *ok), "the last ones ran: {outcomes:?}");
     }
 }
+
+/// The per-store query-embedding cache (storage §11): at most [`MAX_CACHED`] vectors per agent,
+/// the least recently used one leaving first. A key is the embedding space and the hash of the
+/// query's cut (its first tokens), so a query repeated in any length class is a hit.
+#[derive(Default)]
+pub struct QueryCache {
+    agents: std::collections::HashMap<String, AgentCache>,
+}
+
+#[derive(Default)]
+struct AgentCache {
+    vectors: std::collections::HashMap<String, Vec<f32>>,
+    /// Keys, least recently used first.
+    order: VecDeque<String>,
+}
+
+/// Query vectors kept per store.
+pub const MAX_CACHED: usize = 1_000;
+
+impl QueryCache {
+    /// The vector for `key`, marking it recently used.
+    pub fn get(&mut self, agent: &str, key: &str) -> Option<Vec<f32>> {
+        let c = self.agents.get_mut(agent)?;
+        let v = c.vectors.get(key)?.clone();
+        if let Some(i) = c.order.iter().position(|k| k == key) {
+            if let Some(k) = c.order.remove(i) {
+                c.order.push_back(k);
+            }
+        }
+        Some(v)
+    }
+
+    pub fn insert(&mut self, agent: &str, key: String, v: Vec<f32>) {
+        let c = self.agents.entry(agent.to_string()).or_default();
+        if c.vectors.insert(key.clone(), v).is_some() {
+            c.order.retain(|k| *k != key);
+        }
+        c.order.push_back(key);
+        while c.vectors.len() > MAX_CACHED {
+            match c.order.pop_front() {
+                Some(old) => {
+                    c.vectors.remove(&old);
+                }
+                None => break,
+            }
+        }
+    }
+
+    /// Drops an agent's vectors (a purge of all its content).
+    pub fn forget(&mut self, agent: &str) {
+        self.agents.remove(agent);
+    }
+
+    pub fn len(&self, agent: &str) -> usize {
+        self.agents.get(agent).map_or(0, |c| c.vectors.len())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.agents.values().all(|c| c.vectors.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    #[test]
+    fn evicts_the_least_recently_used_not_everything() {
+        let mut c = QueryCache::default();
+        for i in 0..MAX_CACHED {
+            c.insert("a", format!("k{i}"), vec![i as f32]);
+        }
+        assert!(c.get("a", "k0").is_some(), "touch the oldest");
+        c.insert("a", "new".into(), vec![0.0]);
+        assert_eq!(c.len("a"), MAX_CACHED);
+        assert!(c.get("a", "k0").is_some(), "the touched one stays");
+        assert!(c.get("a", "k1").is_none(), "the least recently used left");
+        assert!(c.get("a", "k2").is_some(), "the rest stay");
+        c.insert("b", "x".into(), vec![1.0]);
+        c.forget("a");
+        assert_eq!(c.len("a"), 0);
+        assert_eq!(c.len("b"), 1);
+    }
+}

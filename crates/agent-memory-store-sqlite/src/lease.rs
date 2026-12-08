@@ -8,10 +8,10 @@ use crate::rows::err;
 /// Returns every job leased by `worker` to the ready state. A job whose `(kind, target)` already
 /// has a ready job behind it is dropped (the newer one covers the target, `jobs_once`).
 pub fn release_leases(c: &Connection, worker: &str) -> Result<u64, StoreError> {
-    // A job dropped for its ready twin takes its payload with it (the claim's extraction mapping).
+    // The claim's extraction mapping belongs to the released lease: it goes with it, for the jobs
+    // that return to ready as for those dropped for their ready twin (a re-claim clears it too).
     c.execute(
-        "DELETE FROM store_meta WHERE key IN (SELECT 'job_payload:' || rid FROM pipeline_jobs WHERE state = 1 AND lease_owner = ?1
-           AND EXISTS (SELECT 1 FROM pipeline_jobs r WHERE r.state = 0 AND r.kind = pipeline_jobs.kind AND r.target = pipeline_jobs.target))",
+        "DELETE FROM store_meta WHERE key IN (SELECT 'job_payload:' || rid FROM pipeline_jobs WHERE state = 1 AND lease_owner = ?1)",
         params![worker],
     )
     .map_err(|e| err("release_leases", e))?;

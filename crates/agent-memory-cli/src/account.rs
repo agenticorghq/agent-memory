@@ -677,6 +677,13 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
                 left -= 1;
             }
             Ok(reply) if reply.unauthenticated() => break,
+            // A transient answer (`busy`, `unavailable`, `internal`, `storage`, `not_found` while an
+            // agent is detached, ...) keeps the record for the next replay.
+            Ok(reply) if !permanent_refusal(reply.result.code) => {
+                if reply.result.code == ErrorCode::Busy as i32 || reply.result.code == ErrorCode::Unavailable as i32 {
+                    break;
+                }
+            }
             Ok(reply) => {
                 let why = RawResp::decode(reply.result.response.as_slice())
                     .ok()
@@ -689,4 +696,35 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
         }
     }
     (applied, left)
+}
+
+/// The answers that no retry can change: only these move a spooled record to `rejected/`
+/// (interfaces §5: `invalid_input`, `forbidden`, `conflict`).
+pub fn permanent_refusal(code: i32) -> bool {
+    [ErrorCode::InvalidInput, ErrorCode::Forbidden, ErrorCode::Conflict]
+        .iter()
+        .any(|c| *c as i32 == code)
+}
+
+#[cfg(test)]
+mod replay_tests {
+    use super::*;
+
+    #[test]
+    fn only_permanent_codes_reject_a_spooled_record() {
+        for c in [ErrorCode::InvalidInput, ErrorCode::Forbidden, ErrorCode::Conflict] {
+            assert!(permanent_refusal(c as i32), "{c:?}");
+        }
+        for c in [
+            ErrorCode::Busy,
+            ErrorCode::Unavailable,
+            ErrorCode::Internal,
+            ErrorCode::Storage,
+            ErrorCode::NotFound,
+            ErrorCode::DeadlineExceeded,
+            ErrorCode::Cancelled,
+        ] {
+            assert!(!permanent_refusal(c as i32), "{c:?}");
+        }
+    }
 }

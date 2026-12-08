@@ -1,6 +1,5 @@
 //! `Engine::open` and `Engine::handle`, the dispatcher entry (plan §2.1).
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -93,7 +92,7 @@ impl Default for EngineConfig {
 }
 
 /// The query-embedding cache: `(agent, space and cut key)` to vector.
-pub(crate) type QueryVectors = Arc<Mutex<HashMap<(String, String), Vec<f32>>>>;
+pub(crate) type QueryVectors = Arc<Mutex<crate::runtime::query_pool::QueryCache>>;
 
 /// The agent-memory engine: synchronous; callers may share it across threads.
 pub struct Engine {
@@ -127,9 +126,6 @@ pub struct Engine {
     /// Bench only: other recall levers (the I1 ablations).
     tuning_override: Mutex<Option<crate::read::recall::tuning::RecallTuning>>,
     op_seq: AtomicU64,
-    /// The local ids handed out with each claimed extraction job, read back at submit.
-    #[cfg(feature = "extraction")]
-    pub(crate) extract_claims: Mutex<HashMap<(String, u64), crate::ingest::input::Built>>,
 }
 
 impl Engine {
@@ -156,15 +152,13 @@ impl Engine {
             scheduler,
             embedder: None,
             codes: Codes::default(),
-            query_vectors: Arc::new(Mutex::new(HashMap::new())),
+            query_vectors: Arc::new(Mutex::new(Default::default())),
             context_sessions: Mutex::new(Default::default()),
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
             fusion_override: Mutex::new(None),
             tuning_override: Mutex::new(None),
             op_seq: AtomicU64::new(0),
-            #[cfg(feature = "extraction")]
-            extract_claims: Mutex::new(HashMap::new()),
         }
     }
 
@@ -344,6 +338,23 @@ impl Engine {
 
     pub fn open_stores(&self) -> usize {
         self.stores.open_count()
+    }
+
+    /// The store manager (storage §7.2): the closer thread's trim hook, idle close, the status
+    /// counts. P1a-A3.
+    pub fn store_manager(&self) -> &StoreManager {
+        &self.stores
+    }
+
+    /// Closes the stores idle for 10 minutes (called by the scheduler's idle-close slot).
+    pub fn close_idle_stores(&self) -> usize {
+        self.stores.close_idle(self.clock.now_ms())
+    }
+
+    /// One bounded pass of the background migrator over at most `max_stores` stores behind the
+    /// build's schema; a store with foreground work in its lane is left for the next pass.
+    pub fn migrate_in_background(&self, max_stores: u32) -> Result<crate::runtime::store_manager::MigrateProgress, crate::error::ApiError> {
+        self.stores.migrate_some(max_stores, &|agent| self.lanes.is_idle(agent))
     }
 
     /// The store revision of an agent (testkit: "a refused call writes nothing").

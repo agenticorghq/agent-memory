@@ -155,8 +155,8 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
     let agent = ctx.agent()?.clone();
     let space = e.space().space_name();
     let cut = e.query_cut(query, ctx.engine.cfg.recall.clamped().query_embed_max_tokens);
-    let key = (agent.clone(), format!("{space}\u{0}{}", cut.key));
-    let cached = ctx.engine.query_vectors.lock().ok().and_then(|c| c.get(&key).cloned());
+    let key = format!("{space}\u{0}{}", cut.key);
+    let cached = ctx.engine.query_vectors.lock().ok().and_then(|mut c| c.get(&agent, &key));
     if let Some(v) = cached {
         return Ok(VectorBranch {
             handle: Some(QueryHandle::ready(v)),
@@ -168,11 +168,8 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
         let mut vs = e.embed(Purpose::Query, &[cut.text.as_str()])?;
         let v = vs.pop().ok_or_else(|| EmbedError("the embedder returned no vector".into()))?;
         if let Ok(mut c) = cache.lock() {
-            // At most 1,000 query vectors per store (storage §11).
-            if c.keys().filter(|k| k.0 == agent).count() >= 1_000 {
-                c.retain(|k, _| k.0 != agent);
-            }
-            c.insert(key, v.clone());
+            // At most 1,000 query vectors per store, the least recently used leaving first.
+            c.insert(&agent, key, v.clone());
         }
         Ok(v)
     });

@@ -298,3 +298,38 @@ fn rules_are_never_dropped_by_the_deadline() {
     assert_eq!(o.rules.len(), 1, "the rule is delivered whatever V does");
     assert_eq!(degraded(&r), vec!["vector_late".to_string()]);
 }
+
+/// A repeated query is a cache hit in every length class, also after the cache has seen more than
+/// 1,000 distinct queries (it evicts the least recently used, not everything).
+#[test]
+fn a_repeated_query_hits_the_cache_in_every_length_class() {
+    let f = fx(1);
+    f.remember(DOC);
+    f.settle();
+    let embedded = || f.fake.queries.lock().unwrap().len();
+    for words in [5usize, 10, 22, 45, 100, 290] {
+        let q: Vec<String> = (0..words).map(|i| format!("class{words}w{i}")).collect();
+        let q = q.join(" ");
+        f.recall(&q, None);
+        std::thread::sleep(Duration::from_millis(20));
+        let after_first = embedded();
+        f.recall(&q, None);
+        f.recall(&q, None);
+        assert_eq!(embedded(), after_first, "{words} words: the repeats were cache hits");
+    }
+    // 1,200 distinct queries pass through; the recent ones are still cached afterwards.
+    let q = |i: usize| format!("distinct query number {i} about the quokka census");
+    for i in 0..1_200 {
+        f.recall(&q(i), None);
+    }
+    std::thread::sleep(Duration::from_millis(50));
+    let n = embedded();
+    for i in 300..400 {
+        f.recall(&q(i), None);
+    }
+    assert_eq!(
+        embedded(),
+        n,
+        "queries 300..400 are still cached (the last 1,000 are kept): the cache did not drop everything"
+    );
+}

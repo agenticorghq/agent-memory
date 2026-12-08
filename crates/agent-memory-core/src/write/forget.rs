@@ -74,7 +74,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if let Ok(agent) = ctx.agent().cloned() {
             ctx.engine.codes.forget(&agent);
             if let Ok(mut c) = ctx.engine.query_vectors.lock() {
-                c.retain(|k, _| k.0 != agent);
+                c.forget(&agent);
             }
         }
     }

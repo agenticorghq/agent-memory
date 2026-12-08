@@ -42,7 +42,18 @@ fn check_agent_id(id: &str) -> Result<(), ApiError> {
 fn info(ctx: &Ctx, rec: &StoreRecord) -> Result<AgentInfo, ApiError> {
     let mut memories = 0;
     if rec.state == AgentState::Active {
-        let store = ctx.engine.stores.backend().open(&rec.id)?;
+        // Through the store manager: one handle per store, never a second open beside it.
+        let Some((_, store)) = ctx.engine.stores.active(&rec.agent)? else {
+            return Ok(AgentInfo {
+                agent_id: rec.agent.clone(),
+                display_name: rec.display_name.clone(),
+                state: rec.state.word().into(),
+                layout: rec.layout.clone(),
+                memories: 0,
+                devices: 0,
+                last_used_at: rec.last_used_at.map(ms_timestamp),
+            });
+        };
         let mut filter = MemoryFilter::current(ctx.now);
         filter.at = TimeSel::Any;
         filter.statuses = [

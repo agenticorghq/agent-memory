@@ -421,6 +421,7 @@ impl WriteTxn for Txn<'_> {
                 lease_owner: None,
                 lease_expires_at: None,
                 last_error: None,
+                payload: None,
             };
             self.log(|st| st.set_job(rid, Some(job)));
         }
@@ -450,6 +451,7 @@ impl WriteTxn for Txn<'_> {
             j.lease_token = Some(token.clone());
             j.lease_owner = Some(w.to_string());
             j.lease_expires_at = Some(now + lease);
+            j.payload = None;
             out.push(Lease {
                 job: j.rid,
                 kind: j.kind,
@@ -474,6 +476,7 @@ impl WriteTxn for Txn<'_> {
             JobOutcome::Done => self.log(|st| st.set_job(job, None)),
             JobOutcome::Failed { error, retry_at } => {
                 j.attempts += 1;
+                j.payload = None;
                 j.last_error = Some(error.chars().take(1024).collect());
                 j.lease_token = None;
                 j.lease_owner = None;
@@ -488,6 +491,18 @@ impl WriteTxn for Txn<'_> {
                 self.log(|st| st.set_job(job, Some(j)));
             }
         }
+        Ok(true)
+    }
+
+    fn set_job_payload(&mut self, job: JobRid, token: &LeaseToken, payload: &str) -> Result<bool, StoreError> {
+        let Some(mut j) = self.st().jobs.get(&job).cloned() else {
+            return Ok(false);
+        };
+        if j.state != JobState::Leased || j.lease_token.as_deref() != Some(token.as_str()) {
+            return Ok(false);
+        }
+        j.payload = Some(payload.to_string());
+        self.log(|st| st.set_job(job, Some(j)));
         Ok(true)
     }
 
