@@ -123,6 +123,11 @@ impl CallState {
         self.state.compare_exchange(from, to, Ordering::SeqCst, Ordering::SeqCst).is_ok()
     }
 
+    /// Whether the call has been answered (a streaming call stops sending when it was cancelled).
+    pub fn is_answered(&self) -> bool {
+        self.state.load(Ordering::SeqCst) == ANSWERED
+    }
+
     /// The worker takes the call; false when it was answered while it waited.
     pub fn start(&self) -> bool {
         self.cas(QUEUED, RUNNING)

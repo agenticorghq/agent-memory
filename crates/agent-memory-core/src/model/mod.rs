@@ -3,6 +3,7 @@
 
 pub mod enums;
 pub mod episode;
+pub mod export;
 pub mod graph;
 pub mod lexical;
 pub mod memory;

@@ -11,6 +11,10 @@ use std::sync::Arc;
 
 use crate::model::enums::RuleScope;
 pub use crate::model::episode::*;
+pub use crate::model::export::{
+    ConflictPolicy, ExportCursor, ExportOpts, ExportRecord, ExportSection, ExportStats, ExportTable, ImportEffect, RecordSink, SessionRec,
+    TombstoneRec,
+};
 pub use crate::model::graph::*;
 pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
@@ -152,6 +156,26 @@ pub trait Backend: Send + Sync + 'static {
     fn pending_migrations(&self, _after: Option<&AgentId>, _limit: u32) -> Result<Vec<AgentId>, StoreError> {
         Ok(Vec::new())
     }
+    // P1a-A11: file-level moves between data roots (storage §12). The caller has closed the
+    // store's handle (drained its lane) before `detach`.
+    /// Checkpoints (`wal_checkpoint(TRUNCATE)`) and closes the store's file, registry `detached`;
+    /// returns the directory holding the store, ready to copy.
+    fn detach(&self, _id: &StoreId) -> Result<std::path::PathBuf, StoreError> {
+        Err(StoreError::new(
+            StoreErrorKind::Unsupported,
+            "this backend has no store files to detach",
+        ))
+    }
+    /// Takes over the store directory `path` (from `trash/`, another data root, or a store detached
+    /// here): verifies `store_meta` and the schema version, registers or reactivates the agent
+    /// (`agent` must be the store's own when given) and returns its record.
+    fn attach(&self, _path: &std::path::Path, _agent: Option<&AgentId>) -> Result<StoreRecord, StoreError> {
+        Err(StoreError::new(
+            StoreErrorKind::Unsupported,
+            "this backend has no store files to attach",
+        ))
+    }
+    // P1a-A11 end
 }
 
 pub trait Registry: Send + Sync {
@@ -438,6 +462,25 @@ pub trait ReadTxn {
     fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
     /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
+    // P1a-A11: export (storage §14). The enumerations the core's page writer is built on, and the
+    // page writer itself; `export` is one page of the stream from `opts.cursor`, in rid order, so a
+    // large store is read in short snapshots.
+    /// Row ids of `table` after `after`, ascending, at most `limit`.
+    fn export_rids(&self, table: ExportTable, after: u64, limit: u32) -> Result<Vec<u64>, StoreError>;
+    /// Sessions by row id, with their parent's id and start.
+    fn session_rows(&self, rids: &[SessionRid]) -> Result<Vec<(SessionRid, SessionRec)>, StoreError>;
+    fn node_by_id(&self, id: &crate::ports::Uuid) -> Result<Option<NodeRid>, StoreError>;
+    /// The appraisal signals of the memories, in the order written.
+    fn signals_in(&self, memories: &[MemRid]) -> Result<Vec<SignalWrite>, StoreError>;
+    /// The spans of the given texts of `target`.
+    fn spans_in(&self, target: SpanTarget, rids: &[u64]) -> Result<Vec<MentionSpan>, StoreError>;
+    /// Canonical vectors of a space after `after`, ascending by row id, at most `limit`.
+    fn vector_rows(&self, space: SpaceId, after: VecRid, limit: u32) -> Result<Vec<VectorRow>, StoreError>;
+    /// Tombstones ordered by id, skipping `offset`, at most `limit`.
+    fn tombstones(&self, offset: u64, limit: u32) -> Result<Vec<TombstoneRec>, StoreError>;
+    fn tombstone(&self, id: &str) -> Result<Option<TombstoneRec>, StoreError>;
+    fn export(&self, opts: &ExportOpts, sink: &mut dyn RecordSink) -> Result<ExportStats, StoreError>;
+    // P1a-A11 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -653,6 +696,13 @@ pub trait WriteTxn: ReadTxn {
     /// previous process held; graceful shutdown releases its own). A job whose `(kind, target)`
     /// has a ready job behind it is dropped (ingestion §5). Returns how many were released.
     fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError>;
+    // P1a-A11: import (storage §14)
+    /// Records a deletion without deleting anything (an import's tombstones).
+    fn put_tombstone(&mut self, t: &TombstoneRec) -> Result<(), StoreError>;
+    /// Applies one record of a stream by the policy (idempotent by id): redaction re-runs on its
+    /// texts, ids resolve to this store's rows, and nothing is re-appraised or re-linked.
+    fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
+    // P1a-A11 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

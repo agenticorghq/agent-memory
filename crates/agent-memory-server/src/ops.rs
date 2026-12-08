@@ -52,6 +52,11 @@ pub fn handled(spec: &MethodSpec) -> bool {
                 | "AdminKeyRevoke"
                 | "TlsRotate"
                 | "AgentDelete"
+                | "AgentExport"
+                | "AgentUpload"
+                | "AgentImport"
+                | "AgentDetach"
+                | "AgentAttach"
         )
 }
 
@@ -94,6 +99,10 @@ pub fn run(
         "ModelList" | "ModelInstall" | "ModelUse" | "ModelGc" => crate::model::run(gw, spec, input),
         "TlsRotate" => tls_rotate(gw, who),
         "AgentDelete" => crate::admin_api::agent_delete(gw, who, input),
+        "AgentUpload" => crate::admin_import::upload(gw, who, input),
+        "AgentImport" => crate::admin_import::import(gw, who, input),
+        "AgentDetach" => crate::admin_api::agent_detach(gw, who, input),
+        "AgentAttach" => crate::admin_api::agent_attach(gw, who, input),
         _ => Ok(None),
     }
 }

@@ -157,6 +157,35 @@ macro_rules! read_impl {
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 crate::episodes::evidence_in(self.reads().0, episode)
             }
+            // P1a-A11: export (storage §14)
+            fn export_rids(&self, table: ExportTable, after: u64, limit: u32) -> Result<Vec<u64>, StoreError> {
+                self.reads().export_rids(table, after, limit)
+            }
+            fn session_rows(&self, rids: &[SessionRid]) -> Result<Vec<(SessionRid, SessionRec)>, StoreError> {
+                self.reads().session_rows(rids)
+            }
+            fn node_by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<NodeRid>, StoreError> {
+                self.reads().node_by_id(id)
+            }
+            fn signals_in(&self, memories: &[MemRid]) -> Result<Vec<SignalWrite>, StoreError> {
+                self.reads().signals_in(memories)
+            }
+            fn spans_in(&self, target: SpanTarget, rids: &[u64]) -> Result<Vec<MentionSpan>, StoreError> {
+                self.reads().spans_in(target, rids)
+            }
+            fn vector_rows(&self, space: SpaceId, after: VecRid, limit: u32) -> Result<Vec<VectorRow>, StoreError> {
+                self.reads().vector_rows(space, after, limit)
+            }
+            fn tombstones(&self, offset: u64, limit: u32) -> Result<Vec<TombstoneRec>, StoreError> {
+                self.reads().tombstones(offset, limit)
+            }
+            fn tombstone(&self, id: &str) -> Result<Option<TombstoneRec>, StoreError> {
+                self.reads().tombstone(id)
+            }
+            fn export(&self, opts: &ExportOpts, sink: &mut dyn RecordSink) -> Result<ExportStats, StoreError> {
+                agent_memory_core::write::export::export_page(self, opts, sink)
+            }
+            // P1a-A11 end
         }
     };
 }

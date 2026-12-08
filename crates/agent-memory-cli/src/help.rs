@@ -23,6 +23,14 @@ Output: text by default; --format json for {ok,data,meta,error}. Exit 0 ok, 1 re
 Help: agent-memory help <verb>
 ";
 
+/// `agent-memory agent move --help`: the one admin command that is the client's own (access §7).
+pub const AGENT_MOVE: &str = "\
+agent-memory agent move <agent_id> --to <url[,url]> [--to-pin sha256:<hex>[,...]] [--to-server-id srv_<id>] [--policy skip|overwrite|fail]
+  Moves an agent to another server: exports it here, uploads it to the target, imports it there under the same agent id,
+  then archives it here (restorable for 30 days). Needs this machine's admin key for both servers.
+  Prints the new `server` block: put it in the agent's identity files, then run: agent-memory login
+";
+
 /// `agent-memory primer`: how your memory works, at most 1 KiB (interfaces §11).
 pub const PRIMER: &str = "YOUR MEMORY
 Yours, persistent, shared by all your instances. The host also records results (tests, CI,
@@ -256,6 +264,9 @@ pub fn page(words: &[String]) -> Result<String, String> {
         return Ok(HELP.to_string());
     }
     let joined = words.join(" ");
+    if joined == "agent move" {
+        return Ok(AGENT_MOVE.to_string());
+    }
     if let Some(op) = by_cli(&joined).or_else(|| by_cli(&words[0])) {
         return Ok(verb_page(op));
     }

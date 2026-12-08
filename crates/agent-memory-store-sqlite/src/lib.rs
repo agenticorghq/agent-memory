@@ -10,8 +10,11 @@
 //! (global reader budget, idle close, `store.lock`, mmap and fadvise) arrive with P1a.
 #![forbid(unsafe_code)]
 
+mod attach;
+mod commit;
 mod credentials;
 mod episodes;
+mod export;
 mod fleet;
 mod json;
 mod lease;
@@ -242,6 +245,15 @@ impl Backend for SqliteBackend {
 
     fn pending_migrations(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<AgentId>, StoreError> {
         self.registry.behind(migrate::latest(self.cfg.steps), after, limit)
+    }
+
+    // P1a-A11: file-level moves (the work is in `attach.rs`)
+    fn detach(&self, id: &StoreId) -> Result<PathBuf, StoreError> {
+        self.detach_store(id)
+    }
+
+    fn attach(&self, path: &Path, agent: Option<&AgentId>) -> Result<StoreRecord, StoreError> {
+        self.attach_store(path, agent)
     }
 
     fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError> {

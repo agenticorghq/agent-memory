@@ -176,6 +176,9 @@ fn connect_error(e: ConnectError) -> CallError {
 /// (`None`: the chain is over).
 pub type Next<'a> = &'a mut dyn FnMut(&v1::Result) -> Option<(String, Vec<u8>)>;
 
+/// Takes the payload of each `Event` frame of a streaming call (`AgentExport`).
+pub type Events<'a> = &'a mut dyn FnMut(&[u8]);
+
 /// One attempt on one target.
 #[allow(clippy::too_many_arguments)]
 fn attempt(
@@ -187,6 +190,7 @@ fn attempt(
     request: &[u8],
     json: Option<&str>,
     mut more: Option<Next<'_>>,
+    mut events: Option<Events<'_>>,
 ) -> Result<Reply, CallError> {
     let mut first = PREFACE.to_vec();
     let keyed = matches!(who, Who::Device { .. } | Who::Admin { .. }) && token.is_none();
@@ -264,6 +268,13 @@ fn attempt(
                     route.timeout.saturating_sub(started.elapsed()).max(Duration::from_millis(100)),
                 ));
             }
+            Some(Body::Event(e)) if f.id == call_id => {
+                if let Some(on) = events.as_mut() {
+                    on(&e.item);
+                }
+                // A stream lives as long as it makes progress: each event restarts the wait.
+                rd.wire.set_read_timeout(Some(route.timeout));
+            }
             Some(Body::Result(r)) if f.id == call_id => {
                 if let Some(next) = more.as_mut() {
                     if let Some((m, req)) = next(&r) {
@@ -292,7 +303,7 @@ fn attempt(
 pub fn call(route: &Route, who: &Who, method: &str, request: &[u8], json: Option<&str>) -> Result<Reply, CallError> {
     let mut last: Option<CallError> = None;
     for target in route.targets {
-        match call_on(route, target, who, method, request, json) {
+        match call_on(route, target, who, method, request, json, None) {
             Err(CallError::Offline(m)) => last = Some(CallError::Offline(m)),
             other => return other,
         }
@@ -300,21 +311,57 @@ pub fn call(route: &Route, who: &Who, method: &str, request: &[u8], json: Option
     Err(last.unwrap_or_else(|| CallError::Offline("no server address is known".into())))
 }
 
-fn call_on(route: &Route, target: &Target, who: &Who, method: &str, request: &[u8], json: Option<&str>) -> Result<Reply, CallError> {
+/// A call that streams (`AgentExport`): `on_event` gets each event's payload as it arrives, and the
+/// reply is the stream's `Result`. The first target that answers serves the whole stream.
+pub fn call_stream(route: &Route, who: &Who, method: &str, request: &[u8], on_event: Events<'_>) -> Result<Reply, CallError> {
+    let mut last: Option<CallError> = None;
+    for target in route.targets {
+        match call_on(route, target, who, method, request, None, Some(&mut *on_event)) {
+            Err(CallError::Offline(m)) => last = Some(CallError::Offline(m)),
+            other => return other,
+        }
+    }
+    Err(last.unwrap_or_else(|| CallError::Offline("no server address is known".into())))
+}
+
+fn call_on(
+    route: &Route,
+    target: &Target,
+    who: &Who,
+    method: &str,
+    request: &[u8],
+    json: Option<&str>,
+    mut events: Option<Events<'_>>,
+) -> Result<Reply, CallError> {
     let cache_key = match who {
         Who::Device { agent_id, .. } => Some(*agent_id),
         _ => None,
     };
+    let mut forward = |item: &[u8]| {
+        if let Some(on) = events.as_mut() {
+            on(item);
+        }
+    };
     if let Some(who_id) = cache_key {
         if let Some(cached) = keys::cache_get(route.env, route.server_id, who_id) {
-            let reply = attempt(route, target, who, Some(&cached.token), method, request, json, None)?;
+            let reply = attempt(
+                route,
+                target,
+                who,
+                Some(&cached.token),
+                method,
+                request,
+                json,
+                None,
+                Some(&mut forward),
+            )?;
             if !reply.unauthenticated() {
                 return Ok(reply);
             }
             keys::cache_remove(route.env, route.server_id, who_id);
         }
     }
-    let reply = attempt(route, target, who, None, method, request, json, None)?;
+    let reply = attempt(route, target, who, None, method, request, json, None, Some(&mut forward))?;
     if let (Some(who_id), Some(grant)) = (cache_key, reply.hello_ok.grant.as_ref()) {
         if let Some(exp) = &grant.expires_at {
             keys::cache_put(
@@ -336,7 +383,7 @@ pub fn call_chain(route: &Route, who: &Who, first: (&str, &[u8]), next: Next<'_>
     let mut last: Option<CallError> = None;
     for target in route.targets {
         // Each target restarts the chain, so the callback sees every chain from its first result.
-        match attempt(route, target, who, None, first.0, first.1, None, Some(&mut *next)) {
+        match attempt(route, target, who, None, first.0, first.1, None, Some(&mut *next), None) {
             Err(CallError::Offline(m)) => last = Some(CallError::Offline(m)),
             other => return other,
         }
