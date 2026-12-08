@@ -257,18 +257,15 @@ impl WriteTxn for SqliteWriteTxn {
             }
             if let Some(claim) = &ch.claim {
                 sets.extend(["subject_rid = ?", "predicate = ?", "object_rid = ?"]);
-                match claim {
-                    Some(c) => args.extend([
-                        V::Integer(c.subject.0 as i64),
-                        V::Text(c.predicate.clone()),
-                        V::Integer(c.object.0 as i64),
-                    ]),
-                    None => args.extend([V::Null, V::Null, V::Null]),
-                }
+                args.extend(rows::claim_values(claim.as_ref()));
             }
             if let Some(s) = ch.supersedes {
                 sets.push("supersedes_rid = ?");
                 args.push(s.map_or(V::Null, |r| V::Integer(r.0 as i64)));
+            }
+            if let Some(n) = ch.support_add {
+                sets.push("support_count = support_count + ?");
+                args.push(V::Integer(i64::from(n)));
             }
             args.push(V::Integer(ch.rid.0 as i64));
             if let Some(s) = ch.stage {

@@ -15,7 +15,7 @@ use agent_memory_proto::v1::{self as wire, FeedbackEvent, MemoryKind, Observatio
 
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
-use crate::model::enums::Trust;
+use crate::model::enums::{Status, Trust};
 use crate::model::memory::Origin;
 use crate::storage::*;
 use crate::write::authors::{self, AuthorRef};
@@ -28,11 +28,23 @@ pub struct Planned {
     pub prepared: Prepared,
     /// Signals for `refs` (re-appraisal evidence on earlier memories): `(field, ref, signal)`.
     pub ref_signals: Vec<(String, String, SignalWrite)>,
+    /// An outcome captured with `meta.trajectory`: the evidence the trajectory's other memories
+    /// get (model §4.4, half the outcome's intensity), or nothing.
+    pub trajectory_signal: Option<SignalWrite>,
     /// A feedback's author. A node that holds its identity (an admin connection creates one when
     /// none does) is linked to the memory with the mention role `author`, not `mention`; an author
     /// no node resolves to stays a name for the link stage.
     pub author: Option<AuthorRef>,
+    /// A feedback's polarity: `Some(true)` praise, `Some(false)` correction or rebuke; counted in
+    /// the author's `entity_stats` with an interaction.
+    pub positive: Option<bool>,
 }
+
+/// The share of an outcome's intensity that reaches the other memories of its trajectory.
+pub const TRAJECTORY_SHARE: f32 = 0.5;
+
+/// The most memories of a trajectory one outcome re-appraises.
+const TRAJECTORY_LIMIT: u32 = 200;
 
 /// Whether the event is one of the always-accepted kinds (back-pressure, ingestion §3.5).
 pub fn is_priority(e: &Event) -> bool {
@@ -150,10 +162,21 @@ fn outcome(ctx: &Ctx, i: usize, at: i64, e: &OutcomeEvent) -> Result<Planned, Ap
             )
         })
         .collect();
+    // SPEC: model §4.4 says an outcome re-appraises its trajectory's memories without saying which
+    // signal each gets; each gets the outcome's valence at half its intensity, with no tags (so the
+    // "first success after two failures" rule and the emotion labels read only the event's own).
+    let trajectory_signal = prepared
+        .memory
+        .memory
+        .trajectory
+        .is_some()
+        .then(|| signal(ctx, "outcome", x * TRAJECTORY_SHARE, Some(default.valence), vec![], source, at));
     Ok(Planned {
         prepared,
         ref_signals,
+        trajectory_signal,
         author: None,
+        positive: None,
     })
 }
 
@@ -199,7 +222,9 @@ fn feedback(ctx: &Ctx, i: usize, at: i64, e: &FeedbackEvent) -> Result<Planned, 
     Ok(Planned {
         prepared,
         ref_signals,
+        trajectory_signal: None,
         author: Some(author),
+        positive: Some(polarity == wire::FeedbackPolarity::Praise),
     })
 }
 
@@ -210,7 +235,9 @@ fn observation(ctx: &Ctx, i: usize, at: i64, e: &ObservationEvent) -> Result<Pla
     Ok(Planned {
         prepared,
         ref_signals: vec![],
+        trajectory_signal: None,
         author: None,
+        positive: None,
     })
 }
 
@@ -233,6 +260,16 @@ pub fn apply(
             let hints = &mut plan.prepared.memory.link_hints;
             hints.about.retain(|x| crate::text::name_key(x) != key);
             hints.entity_kinds.retain(|(n, _)| crate::text::name_key(n) != key);
+            // The person interacted with the agent, and said something good or bad about its work.
+            if let Some(p) = plan.positive {
+                let delta = crate::model::identity::EntityStats {
+                    interactions: 1,
+                    feedback_pos: u32::from(p),
+                    feedback_neg: u32::from(!p),
+                    ..Default::default()
+                };
+                txn.put_entity_stats(&[crate::model::identity::EntityStatsDelta { node, delta }])?;
+            }
             author_node = Some(node);
         }
     }
@@ -245,6 +282,7 @@ pub fn apply(
         });
     }
     let id = plan.prepared.memory.memory.id.hyphenated();
+    let trajectory = plan.prepared.memory.memory.trajectory.clone();
     let (written, _, rid) = intake::apply(txn, plan.prepared, now)?;
     if let Some(node) = author_node {
         if let Some(m) = txn.memories(&[rid])?.into_iter().next() {
@@ -256,8 +294,27 @@ pub fn apply(
             }])?;
         }
     }
+    // The trajectory's other live memories, earlier than the event, that no ref named already.
+    if let (Some(t), Some(s)) = (&trajectory, &plan.trajectory_signal) {
+        let named: Vec<MemRid> = targets.iter().map(|x| x.memory).collect();
+        let window = txn.trajectory_window(t, 0, now, TRAJECTORY_LIMIT)?;
+        for m in txn.memories(&window)? {
+            if m.rid != rid
+                && !named.contains(&m.rid)
+                && !m.is_rule()
+                && matches!(m.status, Status::Active | Status::Probation | Status::Suspect)
+            {
+                targets.push(SignalWrite {
+                    memory: m.rid,
+                    ..s.clone()
+                });
+            }
+        }
+    }
     if !targets.is_empty() {
         txn.put_signals(&targets)?;
+        let rids: Vec<MemRid> = targets.iter().map(|x| x.memory).collect();
+        crate::pipeline::appraise::request(txn, &rids, now)?;
     }
     Ok((written.r#ref, id))
 }

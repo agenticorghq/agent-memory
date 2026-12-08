@@ -194,6 +194,10 @@ impl WriteTxn for Txn<'_> {
                     }
                 }
             }
+            if let Some(n) = ch.support_add {
+                let total = crate::activation::support_counts(self.st(), &[ch.rid])[0].1 + n;
+                self.log(|st| st.set_kv(crate::activation::sup_key(ch.rid), Some(total.to_string())));
+            }
             if let Some(s) = ch.supersedes {
                 m.supersedes = s;
             }
@@ -213,18 +217,8 @@ impl WriteTxn for Txn<'_> {
             self.log(|st| st.set_detail(rid, None));
             self.log(|st| st.set_mentions(rid, None));
             self.log(|st| st.set_hints(rid, None));
-            // P1b: the memory's activation, archive state and exposures go with it.
-            let gone: Vec<String> = self
-                .st()
-                .kv
-                .keys()
-                .filter(|k| {
-                    *k == &crate::activation::act_key(rid)
-                        || *k == &crate::activation::arc_key(rid)
-                        || (k.starts_with("exp:") && k.ends_with(&format!("\u{0}{:020}", rid.0)))
-                })
-                .cloned()
-                .collect();
+            // P1b: the memory's activation, support, archive state and exposures go with it.
+            let gone = crate::activation::keys_of(self.st(), rid);
             for k in gone {
                 self.log(|st| st.set_kv(k, None));
             }

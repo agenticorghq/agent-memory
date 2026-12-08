@@ -34,6 +34,7 @@ fn the_export_streams_in_chunks_and_a_cancel_stops_it() {
             episodes: true,
             vectors: false,
             since: None,
+            events: false,
         },
     );
     let mut chunks = Vec::new();

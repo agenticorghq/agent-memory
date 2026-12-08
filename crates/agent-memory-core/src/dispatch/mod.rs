@@ -57,6 +57,13 @@ impl Ctx<'_> {
         self.grant.role == Effective::Admin
     }
 
+    /// The model label calibration statistics are kept under (model §4.3): the session's `model`,
+    /// honoured only on an admin connection (interfaces §3.1), at most 64 bytes.
+    pub fn calibration_model(&self) -> Option<String> {
+        let m = self.meta.session.as_ref()?.model.as_deref()?.trim();
+        (self.is_admin() && !m.is_empty() && m.len() <= 64).then(|| m.to_string())
+    }
+
     pub fn render_text(&self) -> bool {
         self.meta.render == Some(Render::Text as i32)
     }

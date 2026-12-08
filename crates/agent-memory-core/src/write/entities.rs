@@ -103,6 +103,7 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             (None, None) => None,
         };
         let created = found.is_none();
+        let before = found.clone();
         let node = match found {
             Some(n) => update(
                 txn,
@@ -131,9 +132,8 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 now,
             )?,
         };
-        // SPEC: `EventKind` has `entity_created` but no kind for linking an identity or renaming;
-        // an update of an existing node writes no event.
-        if created {
+        // A new node is `entity_created`; a link or rename of an existing one `entity_updated`.
+        if created && node.id == node_id {
             txn.append_events(&[NewEvent {
                 at: now,
                 kind: EventKind::EntityCreated as i32,
@@ -141,6 +141,8 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 session: None,
                 data: vec![("via".into(), "entity_link".into())],
             }])?;
+        } else {
+            updated_event(txn, before.as_ref(), &node, "entity_link", now)?;
         }
         let out = EntityLinkOutput {
             node: Some(node_to_wire(&node)),
@@ -155,6 +157,35 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let o = <EntityLinkOutput as prost::Message>::decode(out.data.as_slice()).unwrap_or_default();
     out.text = Some(format!("ok {}\n", o.node.map(|n| n.r#ref).unwrap_or_default()));
     Ok(out)
+}
+
+/// Writes `entity_updated` when a node's name, kind, identities or aliases changed (`before`
+/// `None`: an existing node adopted the identity of a capture, which is what changed).
+pub fn updated_event(txn: &mut dyn WriteTxn, before: Option<&Node>, after: &Node, via: &str, now: Millis) -> Result<(), ApiError> {
+    let changed: Vec<&str> = match before {
+        None => vec!["identity"],
+        Some(b) => [
+            ("name", b.name != after.name),
+            ("kind", b.kind != after.kind),
+            ("identity", b.identities != after.identities),
+            ("aliases", b.aliases != after.aliases),
+        ]
+        .into_iter()
+        .filter(|x| x.1)
+        .map(|x| x.0)
+        .collect(),
+    };
+    if changed.is_empty() {
+        return Ok(());
+    }
+    txn.append_events(&[NewEvent {
+        at: now,
+        kind: EventKind::EntityUpdated as i32,
+        subject: format!("n:{}", after.id.hyphenated()),
+        session: None,
+        data: vec![("via".into(), via.into()), ("changed".into(), changed.join(" "))],
+    }])?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

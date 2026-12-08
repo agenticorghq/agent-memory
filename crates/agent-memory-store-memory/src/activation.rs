@@ -11,6 +11,35 @@ pub fn act_key(rid: MemRid) -> String {
     format!("act:{:020}", rid.0)
 }
 
+pub fn sup_key(rid: MemRid) -> String {
+    format!("sup:{:020}", rid.0)
+}
+
+/// P1b-gaps: the support counts (1 until a duplicate is merged in).
+pub fn support_counts(st: &State, rids: &[MemRid]) -> Vec<(MemRid, u32)> {
+    let mut sorted: Vec<MemRid> = rids.iter().copied().filter(|r| st.memories.contains_key(r)).collect();
+    sorted.sort();
+    sorted.dedup();
+    sorted
+        .into_iter()
+        .map(|r| (r, st.kv.get(&sup_key(r)).and_then(|v| v.parse().ok()).unwrap_or(1)))
+        .collect()
+}
+
+/// The `kv` keys that belong to a memory (activation, support, archive state, exposures).
+pub fn keys_of(st: &State, rid: MemRid) -> Vec<String> {
+    st.kv
+        .keys()
+        .filter(|k| {
+            *k == &act_key(rid)
+                || *k == &arc_key(rid)
+                || *k == &sup_key(rid)
+                || (k.starts_with("exp:") && k.ends_with(&format!("\u{0}{:020}", rid.0)))
+        })
+        .cloned()
+        .collect()
+}
+
 fn opt(v: Option<i64>) -> String {
     v.map_or("-".to_string(), |x| x.to_string())
 }

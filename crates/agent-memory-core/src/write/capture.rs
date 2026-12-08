@@ -220,6 +220,21 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
             if !said.is_empty() {
                 txn.set_message_authors(rid, &said)?;
+                // An interaction per episode a person or agent authored a message of (storage §7.4).
+                let mut nodes: Vec<NodeRid> = said.iter().map(|x| x.1).collect();
+                nodes.sort();
+                nodes.dedup();
+                let deltas: Vec<_> = nodes
+                    .into_iter()
+                    .map(|node| crate::model::identity::EntityStatsDelta {
+                        node,
+                        delta: crate::model::identity::EntityStats {
+                            interactions: 1,
+                            ..Default::default()
+                        },
+                    })
+                    .collect();
+                txn.put_entity_stats(&deltas)?;
             }
             let ep = ep.0;
             if extract {

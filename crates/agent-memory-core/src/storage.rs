@@ -449,6 +449,11 @@ pub trait ReadTxn {
     /// `limit`; a message authored by one of `authors` scores 1.5 times its BM25.
     fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
     // P1b-B11 end
+    // P1b-gaps
+    /// The support counts of the memories that exist (a memory starts at 1; every duplicate merged
+    /// into it adds 1, ingestion §3.7).
+    fn support_counts(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, u32)>, StoreError>;
+    // P1b-gaps end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).

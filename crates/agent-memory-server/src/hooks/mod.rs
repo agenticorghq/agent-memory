@@ -201,6 +201,7 @@ pub fn capture(gw: &Gateway, conn: &ConnInfo, who: &Who, meta: &RequestMeta, inp
             return Ok(Some(Done {
                 data: out.encode_to_vec(),
                 text: format!("need_file {path}\n"),
+                meta: None,
             }));
         }
         Step::Done(a) => a,
@@ -210,6 +211,7 @@ pub fn capture(gw: &Gateway, conn: &ConnInfo, who: &Who, meta: &RequestMeta, inp
         return Ok(Some(Done {
             data: out.encode_to_vec(),
             text: "ok nothing to capture\n".into(),
+            meta: None,
         }));
     }
     let mut meta = meta.clone();
@@ -243,6 +245,8 @@ pub fn capture(gw: &Gateway, conn: &ConnInfo, who: &Who, meta: &RequestMeta, inp
     Ok(Some(Done {
         data: raw.data.unwrap_or_default(),
         text: reply.rendered.clone().unwrap_or_default(),
+        // The engine's `meta.pending`, the idempotent-replay markers and its warnings stay.
+        meta: reply.raw().meta,
     }))
 }
 

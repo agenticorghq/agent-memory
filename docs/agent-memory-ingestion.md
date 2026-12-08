@@ -237,7 +237,9 @@ the agent's lane queue is past 1,024 operations; the count is the agent's own
 `status.side_effects_dropped` (round 22), not an event. Buffered effects not written yet are lost
 with the process, like an unsynced background commit. They are never in `ops_log`, never part of an
 idempotent replay and never change a read's `revision`. The effects built are recall's exposures
-and `recalled` event and `get`'s `opened` use event; `about` and `list` leave none yet.
+and `recalled` event, `get`'s `opened` use event, and (round 23) `about`'s: exposures and a `recalled` event
+for the facts and episodes it shows, and an `opened` use event for each of them when the call is a
+drill-down (a section or a cursor asked for); `list` leaves none yet.
 
 ## 4. Capture and episodes
 
@@ -272,7 +274,7 @@ or episodes in the agent's store at intake:
   the trajectory's memories is a follow-up, [model §4.4](agent-memory-model.md#44-combination-tagging-and-re-appraisal));
   its `evidence` goes in the memory's detail. A feedback from an agent connection is accepted at
   trust and source `agent`. `entity_stats` counts mentions, instants, valence, salience and labels
-  at the link stage; interactions and feedback counts are not fed yet (a follow-up).
+  at the link stage; round 23: a captured feedback adds an interaction and a positive (praise) or negative (correction, rebuke) count to its author's row, and an episode adds an interaction for each distinct author of its messages; `about`'s `last_feedback` is the latest feedback memory the entity authored.
 - **Hook capture** (standalone): events arrive with the agent's credential, trust `agent` and source kind
   `hook`; the server parses raw hook payloads with versioned adapters (`claude-code/1`,
   `codex/1`, [interfaces §8.12](agent-memory-interfaces.md#812-capture)), keeping payload text as
@@ -285,7 +287,7 @@ or episodes in the agent's store at intake:
   As built: the Claude Code adapter captures only the matched test or build segment of a `Bash`
   command (never the tool's output), from a built-in list of patterns (no configuration key), with
   the exit status of `PostToolUse` or `PostToolUseFailure`; a hook capture goes through the server
-  layer, which loses the engine's `meta.pending` and idempotent-replay markers (a follow-up).
+  layer, which keeps the engine's response metadata (`pending`, `revision`, `status`, warnings; round 23).
 - Limits: 1-200 messages; 256 KiB after redaction; longer messages cut at a character boundary.
 - Retention: episodes are kept until forgotten (owner decision). Only if the admin sets
   `episode_retention_days` (default 0: off) is message text purged that long after the episode is

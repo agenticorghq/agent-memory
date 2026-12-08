@@ -71,7 +71,31 @@ pub fn settle(txn: &mut dyn WriteTxn, m: &Memory, mut act: Activation, pinned: b
 /// hot again at once.
 pub fn record_use(txn: &mut dyn WriteTxn, m: &Memory, mut act: Activation, kind: Use, at: Millis, pinned: bool) -> Result<bool, ApiError> {
     act.record(at, kind);
+    // The outbox half of I-12: every use event that adds activation is a `used` event.
+    if kind.weight() > 0.0 && kind != Use::Creation {
+        txn.append_events(&[NewEvent {
+            at,
+            kind: EventKind::Used as i32,
+            subject: format!("m:{}", m.id.hyphenated()),
+            session: None,
+            data: vec![
+                ("ref".into(), m.r#ref.clone()),
+                ("weight".into(), kind.weight().to_string()),
+                ("use".into(), kind.word().into()),
+            ],
+        }])?;
+    }
     settle(txn, m, act, pinned, at)
+}
+
+/// Records a use of `m` at `at` (a duplicate's re-encounter, a read, a helpful verdict): a memory
+/// with no activation yet gets its creation event first (and its detail's archive time), then the
+/// use is recorded and the tier settled. Returns whether the tier moved.
+pub fn use_memory(txn: &mut dyn WriteTxn, m: &Memory, kind: Use, at: Millis, now: Millis) -> Result<bool, ApiError> {
+    super::consolidate::init_activation(txn, m, now)?;
+    let act = txn.activations(&[m.rid])?.into_iter().next().map(|a| a.1).unwrap_or_default();
+    let pinned = txn.pinned(&[m.rid], now)?.contains(&m.rid);
+    record_use(txn, m, act, kind, at.max(m.recorded_at), pinned)
 }
 
 /// One batch of the sweep.

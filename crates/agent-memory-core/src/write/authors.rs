@@ -95,6 +95,9 @@ pub fn ensure(txn: &mut dyn WriteTxn, a: &AuthorRef, may_create: bool, by: Asser
                     session: None,
                     data: vec![("via".into(), "capture".into())],
                 }])?;
+            } else {
+                // An existing node of that name adopted the identity.
+                super::entities::updated_event(txn, None, &node, "capture", now)?;
             }
             Ok(Some(node.rid))
         }

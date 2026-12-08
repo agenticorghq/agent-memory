@@ -514,7 +514,7 @@ replaced atomically, and a path that resolves outside the repository (or the hom
 
 | Harness | Scope | File | Hooks |
 | --- | --- | --- | --- |
-| Claude Code | `local` (default) | `<repo>/.claude/settings.local.json` (not committed) | `PostToolUse` on `Bash`, `PostToolUseFailure` on `Bash` (from 2.0.0) and `Stop`, each running `agent-memory capture --hook claude-code [--agent <handle>]` (the adapter also reads a `SessionEnd` payload, which setup does not install) |
+| Claude Code | `local` (default) | `<repo>/.claude/settings.local.json` (not committed) | `PostToolUse` on `Bash`, `PostToolUseFailure` on `Bash` (from 2.0.0), `Stop` and `SessionEnd` (round 23; the same 1.0.38 threshold as `Stop`), each running `agent-memory capture --hook claude-code [--agent <handle>]` |
 | Claude Code | `project` | `<repo>/.claude/settings.json` (committed, shared) | As above |
 | Claude Code | `user` | `~/.claude/settings.json` | As above |
 | Codex | | `$CODEX_HOME/config.toml`, else `~/.codex/config.toml` | `notify` = `agent-memory capture --hook codex` |

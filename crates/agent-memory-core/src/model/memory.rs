@@ -176,6 +176,8 @@ pub struct MemoryChange {
     pub claim: Option<Option<Claim>>,
     /// `supersedes_rid` (the link stage's supersession).
     pub supersedes: Option<Option<MemRid>>,
+    /// Added to `support_count` (a merged duplicate, ingestion §3.7).
+    pub support_add: Option<u32>,
 }
 
 /// A claim edge's ends (storage §3.1): the predicate with its subject and object nodes.

@@ -18,12 +18,16 @@ use crate::gateway::{ConnInfo, Gateway, Who};
 pub struct Done {
     pub data: Vec<u8>,
     pub text: String,
+    /// The engine's response metadata when the layer answered through the engine (a hook capture):
+    /// `pending`, `revision`, `warnings` and the other markers it set.
+    pub meta: Option<ResponseMeta>,
 }
 
 pub(crate) fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiError> {
     Ok(Some(Done {
         data: m.encode_to_vec(),
         text: text.into(),
+        meta: None,
     }))
 }
 

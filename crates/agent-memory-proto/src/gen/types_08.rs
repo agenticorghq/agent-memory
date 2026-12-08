@@ -245,6 +245,7 @@ pub enum EventKind {
     CoreEvolved = 27,
     CoreEdited = 28,
     PersonForgotten = 29,
+    EntityUpdated = 30,
 }
 impl EventKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -283,6 +284,7 @@ impl EventKind {
             Self::CoreEvolved => "EVENT_KIND_CORE_EVOLVED",
             Self::CoreEdited => "EVENT_KIND_CORE_EDITED",
             Self::PersonForgotten => "EVENT_KIND_PERSON_FORGOTTEN",
+            Self::EntityUpdated => "EVENT_KIND_ENTITY_UPDATED",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -318,6 +320,7 @@ impl EventKind {
             "EVENT_KIND_CORE_EVOLVED" => Some(Self::CoreEvolved),
             "EVENT_KIND_CORE_EDITED" => Some(Self::CoreEdited),
             "EVENT_KIND_PERSON_FORGOTTEN" => Some(Self::PersonForgotten),
+            "EVENT_KIND_ENTITY_UPDATED" => Some(Self::EntityUpdated),
             _ => None,
         }
     }
@@ -887,14 +890,4 @@ pub struct WatchDoneResponse {
     pub error: ::core::option::Option<Error>,
     #[prost(message, optional, tag = "3")]
     pub data: ::core::option::Option<WatchDoneOutput>,
-}
-impl ::prost::Name for WatchDoneResponse {
-    const NAME: &'static str = "WatchDoneResponse";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.WatchDoneResponse".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.WatchDoneResponse".into()
-    }
 }

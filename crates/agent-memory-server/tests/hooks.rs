@@ -232,3 +232,47 @@ fn recall_after_a_hook_capture_finds_it_and_adds_no_writes() {
     assert!(found.out.contains("exit status 101"), "{}", found.out);
     assert_eq!(memories(&w, &id).len(), before);
 }
+
+/// F14: a hook capture answered through the server's layer keeps the engine's response metadata
+/// (the `revision` of its write, a dry run's status), which the layer used to drop.
+#[test]
+fn a_hook_reply_keeps_the_engines_meta() {
+    use agent_memory_core::Caller;
+    use agent_memory_proto::v1::{CaptureInput, HookPayload, RequestMeta, ResponseStatus};
+    use agent_memory_server::gateway::{ConnInfo, Credential, Payload};
+    let w = World::new();
+    w.init_agent("billing");
+    let id = agent_id(&w, "billing");
+    let payload = golden("claude-code-1/post_tool_use_failure_test.json");
+    let call = |dry_run: bool| {
+        let meta = RequestMeta {
+            agent: id.clone(),
+            dry_run,
+            ..Default::default()
+        };
+        let input = CaptureInput {
+            events: vec![],
+            hook: Some(HookPayload {
+                harness: "claude-code".into(),
+                format: String::new(),
+                payload: payload.clone(),
+                file_path: None,
+                file: None,
+            }),
+        };
+        let req = request(meta, &input);
+        let cred = Credential::Trusted(Caller::agent(&id, "dev_hook"));
+        let reply = w
+            .running()
+            .gateway
+            .call(&ConnInfo::in_process(), &cred, &method("Capture"), Payload::Binary(&req));
+        assert!(reply.ok(), "{:?}", reply.raw().error);
+        reply.raw().meta.expect("meta")
+    };
+    let dry = call(true);
+    assert_eq!(dry.status, ResponseStatus::DryRun as i32, "a dry run's status survives");
+    assert!(memories(&w, &id).is_empty(), "a dry run stores nothing");
+    let real = call(false);
+    assert!(real.revision > 0, "the write's revision survives: {real:?}");
+    assert_eq!(memories(&w, &id).len(), 1);
+}

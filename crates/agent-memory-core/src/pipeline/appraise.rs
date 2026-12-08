@@ -17,8 +17,8 @@ use crate::storage::*;
 
 use super::{jobs, StageCtx};
 
-/// The model label of calibration statistics: an admin client may assert one (model §4.3); the
-/// requests carry none today, so every agent calibrates against the unlabelled statistics.
+/// The model label of the statistics a self-report without a `model:` tag calibrates against: the
+/// unlabelled ones. An admin connection's `meta.session.model` labels its self-reports (model §4.3).
 pub const MODEL_LABEL: &str = "";
 /// `S` at which a salient memory tags its trajectory's neighbours (model §4.4).
 pub const TAG_AT: f64 = 0.6;
@@ -49,11 +49,17 @@ fn calibrate_self_report(txn: &mut dyn WriteTxn, m: &Memory, sigs: &mut Vec<Sign
     let raws: Vec<SignalWrite> = sigs.iter().filter(|s| s.source_kind == SELF_REPORT).cloned().collect();
     for raw in raws {
         let mut best: f64 = 0.0;
+        let label = raw
+            .tags
+            .iter()
+            .find_map(|t| t.strip_prefix(crate::write::intake::MODEL_TAG))
+            .unwrap_or(MODEL_LABEL)
+            .to_string();
         for dim in dimensions(&raw) {
-            let stat = txn.self_report_stats(MODEL_LABEL, &dim)?;
+            let stat = txn.self_report_stats(&label, &dim)?;
             let r = f64::from(raw.value).clamp(0.0, 1.0);
             best = best.max(calibrate::x_self(r, stat.as_ref()));
-            txn.put_self_report_stats(MODEL_LABEL, &dim, &calibrate::update(stat.as_ref(), r, now))?;
+            txn.put_self_report_stats(&label, &dim, &calibrate::update(stat.as_ref(), r, now))?;
         }
         let cal = SignalWrite {
             memory: m.rid,

@@ -309,6 +309,11 @@ macro_rules! read_impl {
                 Ok(crate::episode_search::lexical_episodes(self.st(), q, authors, limit))
             }
             // P1b-B11 end
+            // P1b-gaps
+            fn support_counts(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, u32)>, StoreError> {
+                Ok(crate::activation::support_counts(self.st(), rids))
+            }
+            // P1b-gaps end
         }
     };
 }
