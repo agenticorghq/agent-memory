@@ -143,6 +143,12 @@ pub trait Backend: Send + Sync + 'static {
     /// Creates the store and registers it.
     fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError>;
     fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError>;
+    // P1a-A3: the background migrator (storage §13). The agents whose store is on an older schema
+    // than this build, by agent id after `after` (registry `schema_version`); none for a backend
+    // that has no schema versions of its own.
+    fn pending_migrations(&self, _after: Option<&AgentId>, _limit: u32) -> Result<Vec<AgentId>, StoreError> {
+        Ok(Vec::new())
+    }
 }
 
 pub trait Registry: Send + Sync {
@@ -171,6 +177,54 @@ pub trait Store: Send + Sync {
     /// Called only by the store's writer lane.
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
     fn close(&self) -> Result<(), StoreError>;
+    // P1a-A3: the background migrator and the store manager's tuning (storage §7.2, §13).
+    /// Applies pending schema steps, each in its own short transaction on the writer connection
+    /// (so it waits for the store's current batch and runs between batches). A store opened on an
+    /// older schema because every pending step is `servable_before` is migrated this way; an
+    /// up-to-date store reports nothing applied.
+    fn migrate(&self, _plan: &MigrationPlan) -> Result<MigrationReport, StoreError> {
+        let v = self.schema_version()?;
+        Ok(MigrationReport {
+            from: v,
+            to: v,
+            applied: Vec::new(),
+            remaining: 0,
+        })
+    }
+    /// Settings the store manager changes while a store is open (mmap for the most recently used
+    /// stores). A backend without such knobs ignores them.
+    fn tune(&self, _tuning: &StoreTuning) -> Result<(), StoreError> {
+        Ok(())
+    }
+}
+
+// P1a-A3
+/// What `Store::migrate` may do in one call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MigrationPlan {
+    /// Steps to apply now (each its own transaction); 0 means every pending step.
+    pub max_steps: u32,
+}
+
+// P1a-A3
+/// What `Store::migrate` did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MigrationReport {
+    pub from: SchemaVersion,
+    pub to: SchemaVersion,
+    /// The names of the steps applied, in order.
+    pub applied: Vec<String>,
+    /// Steps still pending after this call.
+    pub remaining: u32,
+}
+
+// P1a-A3
+/// Per-store settings the store manager changes while the store is open.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StoreTuning {
+    /// `mmap_size` for the store's connections; 0 is off (storage §7.2: 64 MiB for the 32 most
+    /// recently used stores).
+    pub mmap_bytes: u64,
 }
 
 /// Pipeline depth of a store: memories not yet consolidated and jobs by state.
