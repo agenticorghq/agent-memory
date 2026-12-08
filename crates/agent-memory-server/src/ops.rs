@@ -282,9 +282,7 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
     };
     match inp.target {
         Some(enroll_start_input::Target::AgentId(a)) => {
-            if a.is_empty() || a.len() > 128 {
-                return Err(ApiError::invalid("agent_id", "agent_id must be 1 to 128 bytes"));
-            }
+            agent_memory_core::dispatch::check_id_grammar("agent_id", &a)?;
             spec.agent_id = Some(a);
         }
         Some(enroll_start_input::Target::Create(c)) => {

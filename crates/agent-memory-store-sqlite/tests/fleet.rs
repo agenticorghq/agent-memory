@@ -343,3 +343,29 @@ fn four_readers_per_store_stay_inside_the_global_pool() {
     assert!(budget.live() <= 6);
     let _ = std::fs::remove_dir_all(r);
 }
+
+#[test]
+fn attach_refuses_a_store_whose_agent_id_breaks_the_grammar() {
+    // AM-ADR-79: a store copied from another root may carry any id; it is refused before it moves.
+    let r = root("attach_id");
+    let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
+    let id = new_store(b.as_ref(), 0);
+    let dir = b.detach(&id).unwrap();
+    {
+        let c = rusqlite::Connection::open(dir.join("memory.db")).unwrap();
+        c.execute("UPDATE store_meta SET value = 'an agent' WHERE key = 'agent_id'", [])
+            .unwrap();
+    }
+    let err = b.attach(&dir, None).unwrap_err();
+    assert_eq!(err.kind, StoreErrorKind::Invalid, "{err:?}");
+    assert!(err.message.contains("agent_id"), "{}", err.message);
+    assert!(dir.join("memory.db").is_file(), "nothing moved");
+    // The same store with a good id attaches.
+    {
+        let c = rusqlite::Connection::open(dir.join("memory.db")).unwrap();
+        c.execute("UPDATE store_meta SET value = 'agt0' WHERE key = 'agent_id'", [])
+            .unwrap();
+    }
+    assert_eq!(b.attach(&dir, None).unwrap().agent, "agt0");
+    let _ = std::fs::remove_dir_all(r);
+}

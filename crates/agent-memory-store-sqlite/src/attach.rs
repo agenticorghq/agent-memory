@@ -116,6 +116,10 @@ impl SqliteBackend {
         let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
         let dir = if path.is_file() { path.parent().unwrap_or(path) } else { path };
         let meta = read_meta(dir)?;
+        // AM-ADR-79: a store from another data root or an older build may carry any id; it is
+        // refused before anything moves.
+        agent_memory_core::dispatch::check_id_grammar("agent_id", &meta.agent)
+            .map_err(|e| StoreError::new(StoreErrorKind::Invalid, format!("the store's {}", e.message)))?;
         if agent.is_some_and(|a| *a != meta.agent) {
             return Err(bad("the store belongs to another agent"));
         }

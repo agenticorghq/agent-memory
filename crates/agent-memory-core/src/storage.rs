@@ -48,6 +48,8 @@ pub enum StoreErrorKind {
     Busy,
     /// The store's schema is newer than this build (storage §13: never written to).
     VersionUnsupported,
+    /// The input names something outside its grammar (an attached store's `agent_id`, AM-ADR-79).
+    Invalid,
 }
 
 /// The message of a [`StoreErrorKind::Busy`] from a reader pool that had no connection in time.

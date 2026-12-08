@@ -117,6 +117,7 @@ impl From<StoreError> for ApiError {
             K::Unsupported => ApiError::unsupported(e.message),
             K::Busy if e.message == crate::storage::READER_BUSY_MESSAGE => ApiError::busy_because(e.message, 100),
             K::Busy => ApiError::busy_because("the store is busy; retry", 100),
+            K::Invalid => ApiError::invalid("agent_id", e.message),
             K::VersionUnsupported => ApiError::new(ErrorCode::Unavailable, "the store's schema is newer than this build"),
             // Storage failures are redacted and never echo content (§5): the message is generic.
             K::Io | K::Integrity => ApiError::new(ErrorCode::Storage, "storage failure"),
