@@ -16,6 +16,7 @@ pub use crate::model::export::{
     TombstoneRec,
 };
 pub use crate::model::graph::*;
+pub use crate::model::identity::*;
 pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
 pub use crate::model::notes::*;
@@ -533,6 +534,24 @@ pub trait ReadTxn {
     fn tombstone(&self, id: &str) -> Result<Option<TombstoneRec>, StoreError>;
     fn export(&self, opts: &ExportOpts, sink: &mut dyn RecordSink) -> Result<ExportStats, StoreError>;
     // P1a-A11 end
+    // P1b-B6: identity (storage §5, model §8)
+    /// Core memories in the given states (all when empty): by facet, strongest first, then ref.
+    fn core_memories(&self, statuses: &[CoreStatus]) -> Result<Vec<CoreMemory>, StoreError>;
+    /// Core memories by row id.
+    fn cores(&self, rids: &[CoreRid]) -> Result<Vec<CoreMemory>, StoreError>;
+    /// `c-` refs; several on a collision.
+    fn core_by_ref(&self, short: &ShortRef) -> Result<Vec<CoreMemory>, StoreError>;
+    /// The agent's relationship core memory for an entity, in probation or active (H27).
+    fn relationship(&self, counterpart: NodeRid) -> Result<Option<CoreMemory>, StoreError>;
+    // SPEC: storage §5 names only `identity_lineage`; the change feed reads `identity_log`.
+    /// The identity log, newest first, filtered and paged by `q`.
+    fn identity_log(&self, q: &IdentityQuery) -> Result<Vec<IdentityLogRow>, StoreError>;
+    fn identity_change(&self, seq: u64) -> Result<Option<IdentityLogRow>, StoreError>;
+    /// The memories behind a change, with their weights.
+    fn identity_lineage(&self, change: u64) -> Result<Vec<LineageRow>, StoreError>;
+    /// Derived aggregates of an entity (H28).
+    fn entity_stats(&self, node: NodeRid) -> Result<Option<EntityStats>, StoreError>;
+    // P1b-B6 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -764,6 +783,15 @@ pub trait WriteTxn: ReadTxn {
     /// Sets a node's display name and name key (the caller keeps the old name as an alias).
     fn set_node_name(&mut self, node: NodeRid, name: &str, name_key: &str, at: Millis) -> Result<(), StoreError>;
     // P1b-B5 end
+    // P1b-B6: identity
+    /// Inserts a core memory (one live row per memory; a relationship needs its counterpart).
+    fn put_core(&mut self, c: &NewCore) -> Result<CoreRid, StoreError>;
+    fn update_cores(&mut self, c: &[CoreChange]) -> Result<(), StoreError>;
+    /// Appends a row to the identity log with its lineage; returns its `seq`.
+    fn log_identity(&mut self, row: &NewIdentityLog, lineage: &[LineageRow]) -> Result<u64, StoreError>;
+    /// Folds deltas into the entities' stats (additive counters, extremes for instants and salience).
+    fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError>;
+    // P1b-B6 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

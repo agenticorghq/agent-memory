@@ -233,6 +233,32 @@ macro_rules! read_impl {
                 agent_memory_core::write::export::export_page(self, opts, sink)
             }
             // P1a-A11 end
+            // P1b-B6: identity
+            fn core_memories(&self, statuses: &[CoreStatus]) -> Result<Vec<CoreMemory>, StoreError> {
+                Ok(crate::identity::core_memories(self.st(), statuses))
+            }
+            fn cores(&self, rids: &[CoreRid]) -> Result<Vec<CoreMemory>, StoreError> {
+                Ok(crate::identity::cores_by_rid(self.st(), rids))
+            }
+            fn core_by_ref(&self, short: &ShortRef) -> Result<Vec<CoreMemory>, StoreError> {
+                Ok(crate::identity::core_by_ref(self.st(), short))
+            }
+            fn relationship(&self, counterpart: NodeRid) -> Result<Option<CoreMemory>, StoreError> {
+                Ok(crate::identity::relationship(self.st(), counterpart))
+            }
+            fn identity_log(&self, q: &IdentityQuery) -> Result<Vec<IdentityLogRow>, StoreError> {
+                Ok(crate::identity::identity_log(self.st(), q))
+            }
+            fn identity_change(&self, seq: u64) -> Result<Option<IdentityLogRow>, StoreError> {
+                Ok(crate::identity::identity_change(self.st(), seq))
+            }
+            fn identity_lineage(&self, change: u64) -> Result<Vec<LineageRow>, StoreError> {
+                Ok(crate::identity::identity_lineage(self.st(), change))
+            }
+            fn entity_stats(&self, node: NodeRid) -> Result<Option<EntityStats>, StoreError> {
+                Ok(crate::identity::entity_stats(self.st(), node))
+            }
+            // P1b-B6 end
         }
     };
 }

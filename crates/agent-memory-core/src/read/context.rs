@@ -63,9 +63,14 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for d in &always {
         text.rule(pack::delivered_line(d));
     }
+    // SELF: the self-model, after the rules (rules outrank identity), inside the fence (recall §9).
+    let model = crate::identity::self_model::build(txn, ctx.now)?;
+    for l in &model.lines {
+        text.line("SELF", l.clone());
+    }
     // NOTES: the committed agent-scope notes, by section key, inside the fence. Session notes and
     // staged deltas are never part of the pinned text, so a session's own uncommitted delta never
-    // changes the etag. SELF (core memories) arrives with P1b.
+    // changes the etag.
     if input.include_notes.unwrap_or(true) {
         for n in txn.notes(NoteScope::Agent, SessionRid(0))? {
             if !n.committed.is_empty() {
@@ -140,6 +145,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut o = Output::new(&out);
     if walk::contradiction(&always) {
         o.warnings.push("rule_contradiction".to_string());
+    }
+    if !model.suppressed.is_empty() {
+        o.warnings.push("core_suppressed".to_string());
     }
     let mut rendered = primer.unwrap_or_default();
     if !unchanged {

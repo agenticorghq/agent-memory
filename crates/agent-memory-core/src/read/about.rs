@@ -7,7 +7,9 @@
 //! custom families; collapsed by cardinality; by trust, salience, recency); relations (claims of
 //! the `social` and `work` families, one hop, with direction); episodes (episodic memories
 //! mentioning it, by `0.5 · recency + 0.5 · salience`); timeline on request (every version, oldest
-//! first). The relationship, sources and appraisal sections arrive with P1b and P2. Sections share
+//! first); relationship (the agent's relationship core memory and the entity's stats) and appraisal
+//! (emotions, valence trend, most salient memories) for people, agents, teams and projects
+//! (`read/about_sections.rs`); sources arrive with P2. Sections share
 //! the budget left after the rules (profile 10 %, facts 20 %, relations 15 %, relationship 15 %,
 //! episodes 25 %, sources 10 %, appraisal 5 %; unused shares pass on), whole lines only, at most
 //! `per_section` items each, with a `MORE` line and a cursor per cut section.
@@ -19,6 +21,7 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{Kind, Trust};
 use crate::model::{node_to_wire, predicates};
+use crate::read::about_sections;
 use crate::read::entities::{ambiguous, resolve, Resolved};
 use crate::read::recall::{pack, rank};
 use crate::read::walk::{self, Key};
@@ -375,6 +378,19 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         } else {
             bud.truncated = true;
         }
+        // `about self` adds what the agent knows about itself: its self-knowledge core memories
+        // (recall §5.2), whole lines within the profile's share.
+        if node.is_self {
+            for l in about_sections::self_knowledge(txn)? {
+                let c = estimate_tokens(&l) + 1;
+                if c > b {
+                    bud.truncated = true;
+                    break;
+                }
+                text.line("SELF", l);
+                b -= c;
+            }
+        }
         bud.carry = b;
     }
     let mut out = AboutOutput {
@@ -406,9 +422,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         });
     }
     if want(AboutSection::Relationship) {
-        // SPEC (gap): the relationship core memory and entity_stats arrive with P1b; its 15 %
-        // share passes on.
-        bud.carry += bud.remaining * 15 / 100;
+        match about_sections::relationship(txn, &node, &mems)? {
+            Some(rel) => {
+                let (s, n, next) = bud.page(&input, ("relationship", "RELATIONSHIP (yours)", 'p'), &rel.lines, 15, &mut text)?;
+                cursor_hint = cursor_hint.or(next.map(|c| ("relationship", c)));
+                out.relationship = if s == 0 { rel.typed(n) } else { None };
+            }
+            // Not a person, agent, team or project, or never met: the share passes on.
+            None => bud.carry += bud.remaining * 15 / 100,
+        }
     }
     if want(AboutSection::Episodes) {
         let lines: Vec<String> = episodes.iter().map(episode_line).collect();
@@ -423,6 +445,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if want(AboutSection::Sources) {
         // Document projections are P2: an empty section; its share passes on.
         bud.carry += bud.remaining * 10 / 100;
+    }
+    if want(AboutSection::Appraisal) {
+        match about_sections::appraisal(txn, &node, &mems, &item)? {
+            Some(ap) => {
+                let (s, n, next) = bud.page(&input, ("appraisal", "APPRAISAL", 'a'), &ap.lines, 5, &mut text)?;
+                cursor_hint = cursor_hint.or(next.map(|c| ("appraisal", c)));
+                out.appraisal = if s == 0 { ap.typed(n) } else { None };
+            }
+            None => bud.carry += bud.remaining * 5 / 100,
+        }
     }
     if want(AboutSection::Timeline) {
         let lines: Vec<String> = timeline.iter().map(timeline_line).collect();

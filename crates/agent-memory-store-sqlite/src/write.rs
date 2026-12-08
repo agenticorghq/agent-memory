@@ -652,6 +652,24 @@ impl WriteTxn for SqliteWriteTxn {
     }
     // P1b-B5 end
 
+    // P1b-B6
+    fn put_core(&mut self, c: &NewCore) -> Result<CoreRid, StoreError> {
+        crate::identity::put_core(self.c(), c)
+    }
+
+    fn update_cores(&mut self, c: &[CoreChange]) -> Result<(), StoreError> {
+        crate::identity::update_cores(self.c(), c)
+    }
+
+    fn log_identity(&mut self, row: &NewIdentityLog, lineage: &[LineageRow]) -> Result<u64, StoreError> {
+        crate::identity::log_identity(self.c(), row, lineage)
+    }
+
+    fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError> {
+        crate::identity::put_entity_stats(self.c(), s)
+    }
+    // P1b-B6 end
+
     fn commit_notes(
         &mut self,
         scope: NoteScope,

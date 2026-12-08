@@ -35,7 +35,7 @@ fn run(suite: &str, kind: BackendKind) -> (Vec<(String, usize, String, String)>,
 #[test]
 fn the_graph_and_identity_traces_pass_when_gated_on_both_backends() {
     for kind in [BackendKind::Memory, BackendKind::Sqlite] {
-        for (suite, at_least) in [("S2", 30), ("S11", 60), ("S9", 20)] {
+        for (suite, at_least) in [("S2", 30), ("S11", 60), ("S9", 25)] {
             let (failures, ran) = run(suite, kind);
             assert!(failures.is_empty(), "{suite} on {}: {failures:#?}", kind.name());
             assert!(ran >= at_least, "{suite} on {}: only {ran} steps ran", kind.name());

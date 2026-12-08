@@ -6,6 +6,7 @@
 
 mod credentials;
 mod export;
+mod identity;
 mod lease;
 mod lexical;
 mod links;

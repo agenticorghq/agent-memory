@@ -271,6 +271,14 @@
     "same_response_as": {
      "type": "string",
      "description": "Step id: this response's data and error equal that step's (idempotent replay)."
+    },
+    "etag_same_as": {
+     "type": "string",
+     "description": "Step id of an earlier `identity show` step with the same self-model etag (data.etag)."
+    },
+    "etag_differs_from": {
+     "type": "string",
+     "description": "Step id of an earlier `identity show` step with another self-model etag."
     }
    }
   },

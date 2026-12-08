@@ -3,7 +3,7 @@
 
 use super::{not_built, Ctx, Output};
 use crate::error::ApiError;
-use crate::{read, write};
+use crate::{identity, read, write};
 
 pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     match ctx.spec.name {
@@ -49,6 +49,12 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         // P1b-B5
         "RuleApply" => write::rule_keys::apply(ctx, input),
         "EntityLink" => write::entities::link(ctx, input),
+        // P1b-B6
+        "IdentityShow" => identity::ops::show(ctx, input),
+        "IdentityExplain" => identity::ops::explain(ctx, input),
+        "IdentityChanges" => identity::ops::changes(ctx, input),
+        "IdentityEdit" => identity::edit::edit(ctx, input),
+        "IdentityRevert" => identity::edit::revert(ctx, input),
         _ => Err(not_built(ctx.spec)),
     }
 }

@@ -610,6 +610,24 @@ impl WriteTxn for Txn<'_> {
     }
     // P1b-B5 end
 
+    // P1b-B6
+    fn put_core(&mut self, c: &NewCore) -> Result<CoreRid, StoreError> {
+        self.put_core_impl(c)
+    }
+
+    fn update_cores(&mut self, c: &[CoreChange]) -> Result<(), StoreError> {
+        self.update_cores_impl(c)
+    }
+
+    fn log_identity(&mut self, row: &NewIdentityLog, lineage: &[LineageRow]) -> Result<u64, StoreError> {
+        self.log_identity_impl(row, lineage)
+    }
+
+    fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError> {
+        self.put_entity_stats_impl(s)
+    }
+    // P1b-B6 end
+
     fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
         self.put_note_delta_impl(d)
     }

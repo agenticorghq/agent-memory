@@ -79,6 +79,8 @@ pub struct State {
     pub notes: BTreeMap<(u64, String), NoteRow>,
     pub note_deltas: Vec<NoteDelta>,
     pub watchpoints: BTreeMap<WatchRid, Watchpoint>,
+    /// P1b B6: core memories, the identity log and its lineage, entity stats.
+    pub identity: crate::identity::IdentityState,
     /// The lexical index of this state version, built on the first search; any change drops it.
     pub lex: std::sync::OnceLock<std::sync::Arc<crate::lexical::LexCache>>,
 }
@@ -121,6 +123,7 @@ pub enum Undo {
     NoteRow((u64, String), Option<NoteRow>),
     NoteDeltas(Vec<NoteDelta>),
     Watch(WatchRid, Option<Box<Watchpoint>>),
+    Identity(Box<crate::identity::IdentityState>),
     /// The whole state before a rare bulk change (purge, expiry).
     State(Box<State>),
 }
@@ -315,6 +318,7 @@ impl State {
             }
             Undo::NoteDeltas(v) => self.note_deltas = v,
             Undo::State(s) => *self = *s,
+            Undo::Identity(s) => self.identity = *s,
             Undo::Watch(rid, v) => {
                 match v {
                     Some(w) => self.watchpoints.insert(rid, *w),
