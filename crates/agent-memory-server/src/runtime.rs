@@ -40,6 +40,9 @@ pub struct ServeConfig {
     /// Overrides of the settings: `Some(None)` turns the listener off.
     pub unix_socket: Option<Option<PathBuf>>,
     pub tls_listen: Option<Option<SocketAddr>>,
+    /// The rate limits on agent writes (ingestion §3.5): `None` keeps the defaults, `Some(None)`
+    /// turns them off (the engine-capacity bench and tests that write in bulk).
+    pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
     /// Test support: hold every call for this long (see `Gateway::with_test_delay`).
     pub test_delay: Option<std::time::Duration>,
 }
@@ -55,6 +58,7 @@ impl ServeConfig {
             limits: Limits::default(),
             unix_socket: None,
             tls_listen: None,
+            rate_limits: None,
             test_delay: None,
         }
     }
@@ -141,6 +145,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let backend = open_backend(cfg.backend, &layout)?;
     let engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
+        rate_limits: cfg.rate_limits.unwrap_or_else(|| Some(Default::default())),
         ..EngineConfig::default()
     };
     #[allow(unused_mut)]

@@ -15,6 +15,7 @@ use super::intake;
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: RememberInput = decode_input(input)?;
     ctx.set_input(&input);
+    crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::Remember)?;
     let prepared = intake::prepare(ctx, &input, Origin::Remember, None, "")?;
     let now = ctx.now;
     let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {

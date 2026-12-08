@@ -121,7 +121,8 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
         ..Default::default()
     };
     let mut render: Option<i32> = None;
-    let result = run(engine, caller, spec, request, &mut meta, &mut render);
+    let mut authorized: Option<String> = None;
+    let result = run(engine, caller, spec, request, &mut meta, &mut render, &mut authorized);
     meta.elapsed_ms = started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
     match result {
         Ok(out) => {
@@ -147,6 +148,7 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
             };
             let mut reply = reply::build(Some(spec), meta, None, Some(out.data), rendered);
             render_json(&mut reply, render);
+            reply.agent = authorized;
             reply
         }
         Err(e) => {
@@ -159,6 +161,7 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
             });
             let mut reply = reply::build(Some(spec), meta, Some(e.to_wire()), None, rendered);
             render_json(&mut reply, render);
+            reply.agent = authorized;
             reply
         }
     }
@@ -181,6 +184,7 @@ fn run(
     request: &[u8],
     meta_out: &mut ResponseMeta,
     render: &mut Option<i32>,
+    authorized: &mut Option<String>,
 ) -> Result<Output, ApiError> {
     // decode
     if request.len() > MAX_REQUEST {
@@ -197,6 +201,7 @@ fn run(
         Some(agent) => Some(engine.stores.active(agent)?.ok_or_else(|| ApiError::not_found("no such agent"))?),
         None => None,
     };
+    *authorized = grant.agent.clone().filter(|_| store.is_some());
     let mut ctx = Ctx {
         engine,
         caller,
@@ -210,20 +215,72 @@ fn run(
     if let Some(agent) = ctx.grant.agent.clone() {
         engine.stores.touch(&agent, ctx.now);
     }
+    // rate limits on agent writes (ingestion §3.5)
+    rate_limit(&ctx)?;
     // route (idempotency is applied inside the agent's lane by the write helper)
     let input = raw.input.unwrap_or_default();
     let out = route::route(&mut ctx, &input)?;
     if let Some(store) = ctx.store.as_ref().map(|(_, s)| s.clone()) {
-        let depth = store.read()?.pipeline_depth()?;
-        meta_out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
-        if depth.ready_jobs > 10_000 {
-            meta_out.warnings.push("pipeline_backlog".into());
-        }
-        if out.revision.is_none() {
-            meta_out.revision = store.read()?.revision()?.0;
+        // The write is committed: a busy or failing read for `pending` and `revision` must not
+        // turn it into an error, so it becomes a warning.
+        let post = (|| -> Result<(), ApiError> {
+            let r = store.read()?;
+            let depth = r.pipeline_depth()?;
+            meta_out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
+            if crate::runtime::backpressure::backlog(&depth, &engine.cfg.backpressure) {
+                meta_out.warnings.push("pipeline_backlog".into());
+            }
+            if out.revision.is_none() {
+                meta_out.revision = r.revision()?.0;
+            }
+            Ok(())
+        })();
+        if post.is_err() {
+            if ctx.spec.writes {
+                meta_out.warnings.push("status_unavailable".into());
+            } else {
+                post?;
+            }
         }
     }
     Ok(out)
+}
+
+/// The operations that spend the agent's write budget (ingestion §3.5: agent writes, per session,
+/// host capture); reads, admin and credential operations never do.
+const RATE_LIMITED: &[&str] = &[
+    "Remember",
+    "Forget",
+    "Capture",
+    "Revise",
+    "RuleAdd",
+    "RuleRetract",
+    "NoteSet",
+    "NoteAppend",
+    "NoteClear",
+    "NoteCommit",
+    "WatchAdd",
+    "WatchDone",
+];
+
+fn rate_limit(ctx: &Ctx) -> Result<(), ApiError> {
+    let Some(rates) = ctx.engine.rates.as_ref() else {
+        return Ok(());
+    };
+    if !RATE_LIMITED.contains(&ctx.spec.name) || ctx.meta.dry_run {
+        return Ok(());
+    }
+    let Some(agent) = ctx.grant.agent.as_ref() else {
+        return Ok(());
+    };
+    let busy = |after: u32| {
+        let mut e = ApiError::new(ErrorCode::Busy, "the write rate limit is reached; retry later");
+        e.retry_after_ms = Some(after.max(1));
+        e
+    };
+    rates
+        .admit_write(agent, ctx.meta.session.as_ref().map(|s| s.id.as_str()), ctx.now)
+        .map_err(busy)
 }
 
 /// `unsupported` for an operation this build does not have yet.

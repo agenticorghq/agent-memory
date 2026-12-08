@@ -714,6 +714,10 @@ impl WriteTxn for SqliteWriteTxn {
         r.map(|_| rev)
     }
 
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
+        crate::lease::release_leases(self.c(), worker)
+    }
+
     fn prepare_commit(mut self: Box<Self>) -> Result<CommitStep, StoreError> {
         if self.background {
             return self.commit().map(CommitStep::Committed);

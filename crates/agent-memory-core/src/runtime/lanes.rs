@@ -13,10 +13,16 @@
 //! until the commit returns (a store has one writer connection), the next batch forms meanwhile,
 //! and the pool thread releases the batch's answers. Background batches (pipeline, maintenance)
 //! commit on the lane with `synchronous = NORMAL` and nothing waits for their sync.
+//!
+//! **Slicing** (P1a A2, storage §7.3): a background operation submitted with
+//! [`Lanes::submit_sliced`] works through its items one at a time; while foreground work waits,
+//! its batch ends after [`SLICE`] (5 ms) and the rest of the items ride in the next batch, so a
+//! foreground acknowledgement waits for at most one short background slice.
 
 use std::collections::{HashMap, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::error::ApiError;
 use crate::runtime::commit_pool::CommitPool;
@@ -32,13 +38,29 @@ pub enum Priority {
     Ack = 3,
 }
 
+/// How long a background batch runs while foreground work waits (storage §7.3: ≤ 5 ms).
+pub const SLICE: Duration = Duration::from_millis(5);
+
 type Op = Box<dyn FnOnce(&mut dyn WriteTxn) -> bool + Send>;
+
+/// One call of a sliced operation: it has done one item and more remain, or it is finished
+/// (`true`: keep its writes, `false`: roll back this batch's part of them).
+enum Slice {
+    More,
+    Done(bool),
+}
+type SlicedOp = Box<dyn FnMut(&mut dyn WriteTxn) -> Slice + Send>;
+
+enum Work {
+    Once(Op),
+    Sliced(SlicedOp),
+}
 
 struct Queued {
     ticket: u64,
     priority: Priority,
     store: Arc<dyn Store>,
-    op: Op,
+    op: Work,
 }
 
 #[derive(Default)]
@@ -108,14 +130,70 @@ impl Lanes {
     ) -> Result<(T, Revision), ApiError> {
         let slot: Arc<Mutex<Option<Result<T, ApiError>>>> = Arc::new(Mutex::new(None));
         let out = slot.clone();
-        let boxed: Op = Box::new(move |txn: &mut dyn WriteTxn| {
+        let boxed = Work::Once(Box::new(move |txn: &mut dyn WriteTxn| {
             let r = op(txn);
             let ok = r.is_ok();
             if let Ok(mut s) = out.lock() {
                 *s = Some(r);
             }
             ok
-        });
+        }));
+        let revision = self.run(agent, store, priority, boxed)?;
+        let result = slot.lock().map_err(|_| ApiError::internal("lane slot"))?.take();
+        match result {
+            Some(Ok(v)) => Ok((v, revision)),
+            Some(Err(e)) => Err(e),
+            None => Err(ApiError::internal("a lane operation produced no result")),
+        }
+    }
+
+    /// Runs `step` once per item, in the agent's lane, as one operation that the lane may cut
+    /// into slices: while foreground work waits, a background batch ends after [`SLICE`] and the
+    /// remaining items run in the next batch (so each slice commits separately). `step` does its
+    /// own per-item savepoints. Returns the items' results; the revision is the last slice's. A
+    /// failing item fails the call; the slices already committed stay.
+    pub fn submit_sliced<I: Send + 'static, T: Send + 'static>(
+        &self,
+        agent: &AgentId,
+        store: Arc<dyn Store>,
+        priority: Priority,
+        items: Vec<I>,
+        mut step: impl FnMut(&mut dyn WriteTxn, I) -> Result<T, ApiError> + Send + 'static,
+    ) -> Result<(Vec<T>, Revision), ApiError> {
+        type Slot<T> = Arc<Mutex<(Vec<T>, Option<ApiError>)>>;
+        let slot: Slot<T> = Arc::new(Mutex::new((Vec::new(), None)));
+        let out = slot.clone();
+        let mut rest: VecDeque<I> = items.into();
+        let boxed = Work::Sliced(Box::new(move |txn: &mut dyn WriteTxn| {
+            let Some(item) = rest.pop_front() else {
+                return Slice::Done(true);
+            };
+            let r = step(txn, item);
+            let mut o = out.lock().unwrap_or_else(|e| e.into_inner());
+            match r {
+                Ok(v) => {
+                    o.0.push(v);
+                    if rest.is_empty() {
+                        Slice::Done(true)
+                    } else {
+                        Slice::More
+                    }
+                }
+                Err(e) => {
+                    o.1 = Some(e);
+                    Slice::Done(false)
+                }
+            }
+        }));
+        let revision = self.run(agent, store, priority, boxed)?;
+        let mut o = slot.lock().map_err(|_| ApiError::internal("lane slot"))?;
+        match o.1.take() {
+            Some(e) => Err(e),
+            None => Ok((std::mem::take(&mut o.0), revision)),
+        }
+    }
+
+    fn run(&self, agent: &AgentId, store: Arc<dyn Store>, priority: Priority, work: Work) -> Result<Revision, ApiError> {
         let lane = self.lane(agent)?;
         let ticket = {
             let mut st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
@@ -128,18 +206,11 @@ impl Lanes {
                 ticket,
                 priority,
                 store,
-                op: boxed,
+                op: work,
             });
             ticket
         };
-        let batch = self.wait(lane, ticket)?;
-        let revision = batch?;
-        let result = slot.lock().map_err(|_| ApiError::internal("lane slot"))?.take();
-        match result {
-            Some(Ok(v)) => Ok((v, revision)),
-            Some(Err(e)) => Err(e),
-            None => Err(ApiError::internal("a lane operation produced no result")),
-        }
+        self.wait(lane, ticket)?
     }
 
     /// Waits for `ticket`, running batches whenever the lane is idle.
@@ -161,10 +232,23 @@ impl Lanes {
                 s.batches += 1;
                 s.ops += tickets.len() as u64;
             }
-            let end = catch_unwind(AssertUnwindSafe(|| run_batch(batch)))
-                .unwrap_or_else(|_| BatchEnd::Committed(Err(ApiError::internal("a lane operation panicked"))));
+            let foreground_waiting = || {
+                lane.state
+                    .lock()
+                    .map(|s| s.queue.iter().any(|q| q.priority >= Priority::Foreground))
+                    .unwrap_or(false)
+            };
+            let (end, leftover) = match catch_unwind(AssertUnwindSafe(|| run_batch(batch, &foreground_waiting))) {
+                Ok(r) => r,
+                Err(_) => (
+                    BatchEnd::Committed(Err(ApiError::internal("a lane operation panicked"))),
+                    Vec::new(),
+                ),
+            };
+            // Operations a slice left unfinished stay queued under their tickets.
+            let tickets: Vec<u64> = tickets.into_iter().filter(|t| !leftover.iter().any(|q| q.ticket == *t)).collect();
             match end {
-                BatchEnd::Committed(outcome) => release(&lane, &tickets, outcome),
+                BatchEnd::Committed(outcome) => release(&lane, &tickets, outcome, leftover),
                 BatchEnd::Durable(commit) => {
                     let lane2 = lane.clone();
                     self.pool.run(Box::new(move || {
@@ -176,7 +260,7 @@ impl Lanes {
                                 ))
                             })
                             .map_err(ApiError::from);
-                        release(&lane2, &tickets, outcome);
+                        release(&lane2, &tickets, outcome, leftover);
                     }));
                 }
             }
@@ -186,11 +270,12 @@ impl Lanes {
 }
 
 /// Answers a batch's operations and frees the lane for its next batch.
-fn release(lane: &Lane, tickets: &[u64], outcome: Result<Revision, ApiError>) {
+fn release(lane: &Lane, tickets: &[u64], outcome: Result<Revision, ApiError>, leftover: Vec<Queued>) {
     let mut st = lane.state.lock().unwrap_or_else(|e| e.into_inner());
     for t in tickets {
         st.done.insert(*t, outcome.clone());
     }
+    st.queue.extend(leftover);
     st.running = false;
     lane.cv.notify_all();
 }
@@ -207,25 +292,74 @@ fn take_batch(queue: &mut VecDeque<Queued>, max: usize) -> Vec<Queued> {
 }
 
 /// One transaction for the batch, a savepoint per operation; a foreground batch's durable commit
-/// is returned for the commit pool.
-fn run_batch(batch: Vec<Queued>) -> BatchEnd {
+/// is returned for the commit pool. A background batch with a sliced operation stops after
+/// [`SLICE`] while `foreground_waiting`, returning what is left to run in a later batch.
+fn run_batch(batch: Vec<Queued>, foreground_waiting: &dyn Fn() -> bool) -> (BatchEnd, Vec<Queued>) {
     let Some(store) = batch.first().map(|q| q.store.clone()) else {
-        return BatchEnd::Committed(Err(ApiError::internal("empty batch")));
+        return (BatchEnd::Committed(Err(ApiError::internal("empty batch"))), Vec::new());
     };
     let background = batch.iter().all(|q| q.priority <= Priority::Pipeline);
-    let run = || -> Result<CommitStep, ApiError> {
+    let has_foreground = batch.iter().any(|q| q.priority >= Priority::Foreground);
+    // The background budget starts with the first background operation of the batch: foreground
+    // operations run first (the batch is ordered by priority) and are quick.
+    let mut bg_started: Option<Instant> = None;
+    let mut leftover: Vec<Queued> = Vec::new();
+    let run = |leftover: &mut Vec<Queued>| -> Result<CommitStep, ApiError> {
         let mut txn = store.write(WriteOpts { background })?;
+        let mut cut = false;
         for q in batch {
+            if cut {
+                leftover.push(q);
+                continue;
+            }
+            let Queued {
+                ticket,
+                priority,
+                store,
+                op,
+            } = q;
             let sp = txn.savepoint()?;
-            if !(q.op)(&mut *txn) {
-                txn.rollback_to(sp)?;
+            match op {
+                Work::Once(op) => {
+                    if !op(&mut *txn) {
+                        txn.rollback_to(sp)?;
+                    }
+                }
+                Work::Sliced(mut f) => {
+                    let started = *bg_started.get_or_insert_with(Instant::now);
+                    let finished = loop {
+                        match f(&mut *txn) {
+                            Slice::Done(ok) => break Some(ok),
+                            Slice::More => {
+                                if priority <= Priority::Pipeline && started.elapsed() >= SLICE && (has_foreground || foreground_waiting())
+                                {
+                                    break None;
+                                }
+                            }
+                        }
+                    };
+                    match finished {
+                        Some(true) => {}
+                        Some(false) => txn.rollback_to(sp)?,
+                        None => {
+                            cut = true;
+                            leftover.push(Queued {
+                                ticket,
+                                priority,
+                                store,
+                                op: Work::Sliced(f),
+                            });
+                        }
+                    }
+                }
             }
         }
         Ok(txn.prepare_commit()?)
     };
-    match run() {
+    let end = match run(&mut leftover) {
         Ok(CommitStep::Committed(rev)) => BatchEnd::Committed(Ok(rev)),
         Ok(CommitStep::Durable(commit)) => BatchEnd::Durable(commit),
         Err(e) => BatchEnd::Committed(Err(e)),
-    }
+    };
+    (end, leftover)
 }

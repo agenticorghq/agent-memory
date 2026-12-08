@@ -432,6 +432,11 @@ pub trait WriteTxn: ReadTxn {
     fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError>;
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
+    // P1a-A2: background runtime
+    /// Returns every job leased by `worker` to the ready state (a restart reclaims what the
+    /// previous process held; graceful shutdown releases its own). A job whose `(kind, target)`
+    /// has a ready job behind it is dropped (ingestion §5). Returns how many were released.
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError>;
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

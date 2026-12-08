@@ -43,7 +43,7 @@ impl<'a> Txn<'a> {
         st
     }
 
-    fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {
+    pub(crate) fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {
         let u = f(self.st_mut());
         self.undo.push(u);
     }
@@ -552,6 +552,10 @@ impl WriteTxn for Txn<'_> {
         entry.response = None;
         self.st_mut().ops.push((rev, entry));
         Ok(rev)
+    }
+
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
+        self.release_leases_impl(worker)
     }
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {

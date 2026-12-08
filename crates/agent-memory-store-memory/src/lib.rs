@@ -4,6 +4,7 @@
 //! transaction rolls back exactly. Not durable. Intended for tests, the bench and small stores.
 #![forbid(unsafe_code)]
 
+mod lease;
 mod lexical;
 mod query;
 mod read;

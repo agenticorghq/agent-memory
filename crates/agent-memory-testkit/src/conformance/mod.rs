@@ -38,6 +38,8 @@ pub const CASES: &[(&str, Case)] = &[
     ("lexical_oversampling_retries", lexical_oversampling_retries),
     ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
     ("recent_and_salient", recent_and_salient),
+    // P1a-A2
+    ("release_leases_returns_jobs_to_ready", release_leases_returns_jobs_to_ready),
 ];
 
 /// Runs every case on `kind`; returns the failures.
@@ -56,10 +58,12 @@ macro_rules! ensure {
     };
 }
 
+mod a2_cases;
 mod graph_cases;
 mod lexical_cases;
 mod store_cases;
 
+use a2_cases::*;
 use graph_cases::*;
 use lexical_cases::*;
 use store_cases::*;

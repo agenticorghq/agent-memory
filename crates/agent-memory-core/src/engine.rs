@@ -50,6 +50,13 @@ pub struct EngineConfig {
     /// Supersede extracted claims of a single-valued predicate across episodes at the link stage
     /// (I3). On by default; off reproduces I2 for extracted memories.
     pub supersede_extracted: bool,
+    /// Token-bucket limits on agent writes (ingestion §3.5); `None`: unlimited (the engine
+    /// default, so traces and benches run unthrottled; the server sets the defaults).
+    pub rate_limits: Option<crate::runtime::ratelimit::RateConfig>,
+    /// The pipeline back-pressure thresholds (ingestion §3.5).
+    pub backpressure: crate::runtime::backpressure::Thresholds,
+    /// Pipeline threads that may embed at once (`embedding.background_threads`, ingestion §3.3).
+    pub embed_background_threads: usize,
 }
 
 impl Default for EngineConfig {
@@ -67,6 +74,9 @@ impl Default for EngineConfig {
             tuning: Default::default(),
             date_events: true,
             supersede_extracted: true,
+            rate_limits: None,
+            backpressure: Default::default(),
+            embed_background_threads: 1,
             extract_jobs: false,
             extraction_purpose: "Remember what the people it talks to say about themselves, their lives, plans, preferences and the things they ask for, so later conversations can build on it.".into(),
         }
@@ -81,6 +91,9 @@ pub struct Engine {
     pub(crate) stores: StoreManager,
     pub(crate) lanes: Lanes,
     pub(crate) pipeline: PipelineState,
+    pub(crate) rates: Option<crate::runtime::ratelimit::RateLimits>,
+    pub(crate) embed_gate: crate::runtime::workers::Gate,
+    scheduler: Arc<crate::runtime::scheduler::Scheduler>,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
@@ -108,6 +121,9 @@ impl Engine {
         let stores = StoreManager::new(backend, cfg.max_open_stores);
         let pool = Arc::new(CommitPool::new(cfg.commit_threads));
         let lanes = Lanes::new(cfg.lane_queue, cfg.lane_batch, pool);
+        let rates = cfg.rate_limits.map(crate::runtime::ratelimit::RateLimits::new);
+        let embed_gate = crate::runtime::workers::Gate::new(cfg.embed_background_threads);
+        let scheduler = Arc::new(crate::runtime::scheduler::Scheduler::new(clock.clone()));
         Engine {
             cfg,
             clock,
@@ -115,6 +131,9 @@ impl Engine {
             stores,
             lanes,
             pipeline: PipelineState::default(),
+            rates,
+            embed_gate,
+            scheduler,
             embedder: None,
             codes: Codes::default(),
             query_vectors: Mutex::new(HashMap::new()),
@@ -139,6 +158,12 @@ impl Engine {
     /// The embedder, if one is configured.
     pub fn embedder(&self) -> Option<&Arc<dyn Embedder>> {
         self.embedder.as_ref()
+    }
+
+    /// The scheduler of periodic work (the server drives it; tests call `run_due` on the
+    /// virtual clock).
+    pub fn scheduler(&self) -> &Arc<crate::runtime::scheduler::Scheduler> {
+        &self.scheduler
     }
 
     /// The resident code indexes (vector search, storage §10.3).
@@ -256,6 +281,16 @@ impl Engine {
 
     pub fn ids(&self) -> &Arc<dyn IdSource> {
         &self.ids
+    }
+
+    /// The writer lanes (the pipeline pool, maintenance and tests submit through them).
+    pub fn lanes(&self) -> &Lanes {
+        &self.lanes
+    }
+
+    /// The agent's open store; `None` when the agent does not exist or is not active.
+    pub fn store(&self, agent: &str) -> Result<Option<Arc<dyn crate::storage::Store>>, crate::error::ApiError> {
+        Ok(self.stores.active(&agent.to_string())?.map(|(_, s)| s))
     }
 
     pub fn lane_stats(&self) -> LaneStats {

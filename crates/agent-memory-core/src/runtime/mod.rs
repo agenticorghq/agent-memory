@@ -1,7 +1,11 @@
 //! The runtime: the store manager (open handles), the writer lanes (one per agent store) with the
 //! commit pool of design A, and the resident code indexes.
 
+pub mod backpressure;
 pub mod codes;
 pub mod commit_pool;
 pub mod lanes;
+pub mod ratelimit;
+pub mod scheduler;
 pub mod store_manager;
+pub mod workers;
