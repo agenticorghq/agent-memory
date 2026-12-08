@@ -147,6 +147,10 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
             degraded.push("vector_loading".into());
             return Ok(VectorBranch::off());
         }
+        EmbedderState::Downloading { .. } => {
+            degraded.push("vector_downloading".into());
+            return Ok(VectorBranch::off());
+        }
         _ => {
             degraded.push("vector_unavailable".into());
             return Ok(VectorBranch::off());

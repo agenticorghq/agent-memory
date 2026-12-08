@@ -212,3 +212,18 @@ pub fn fadvise_willneed(path: &Path, len: u64) {
         let _ = (path, len);
     }
 }
+
+/// `syncfs(2)`: flushes every dirty page and the metadata of the file system holding `file`
+/// (design B's `syncfs` round, storage §7.3). Linux only.
+pub fn syncfs(file: &std::fs::File) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: syncfs takes a descriptor that is open for the call.
+        cvt(unsafe { libc::syncfs(file.as_raw_fd()) })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = file;
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
+}

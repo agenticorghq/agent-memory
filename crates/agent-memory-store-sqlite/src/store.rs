@@ -13,6 +13,7 @@ use rusqlite::{params, Connection, OpenFlags};
 use crate::read::{read_impl, Reads};
 use crate::readers::{ReaderBudget, ReaderPool};
 use crate::rows::err;
+use crate::walsync::{Design, Rounds, WalStage};
 use crate::write::SqliteWriteTxn;
 use crate::{migrate, Durability, SqliteConfig};
 
@@ -69,9 +70,13 @@ pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str,
         Durability::Full => "FULL",
         Durability::Normal => "NORMAL",
     };
-    c.execute_batch("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 67108864;")
-        .map_err(|e| err("pragmas", e))?;
+    c.execute_batch(&format!(
+        "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = {};",
+        cfg.journal_size_limit
+    ))
+    .map_err(|e| err("pragmas", e))?;
     pragmas(&c, cfg.writer_cache_kib, sync, 0)?;
+    persist_wal(&c, cfg);
     // Storage §13: a store whose pending steps can all be served before they run opens at once on
     // its old schema; the background migrator applies them later. A new file, or a store with a
     // step that cannot be served before, migrates here.
@@ -134,6 +139,17 @@ fn seed(c: &Connection, agent: &str, store_id: &str, now: i64) -> Result<(), Sto
         .map_err(|e| err("seed", e))
 }
 
+/// `SQLITE_FCNTL_PERSIST_WAL` under design B: the `-wal` file is created once and survives close
+/// (idle close and eviction would otherwise delete it, and every reopen create a new inode), so the
+/// WAL-sync stage's descriptor stays valid; `journal_size_limit` and `wal_checkpoint(TRUNCATE)`
+/// still bound it by truncating.
+fn persist_wal(c: &Connection, cfg: &SqliteConfig) {
+    if matches!(cfg.design, Design::B(_)) {
+        let mut on: i32 = 1;
+        let _ = c.file_control(Some("main"), rusqlite::FileControl::PersistWal(&mut on));
+    }
+}
+
 /// Loads the schema and the FTS5 structure pages into the page cache and the OS cache on open
 /// (storage §7.2), so the first request to a freshly opened store does not pay for them.
 fn prefetch(c: &Connection, cfg: &SqliteConfig, path: &Path) {
@@ -164,20 +180,35 @@ pub struct SqliteStore {
     mmap_dirty: AtomicBool,
     /// Told the schema version after open and after a migration (the registry's `schema_version`).
     on_version: Option<Arc<dyn Fn(u32) + Send + Sync>>,
+    /// Design B's WAL-sync stage.
+    stage: Option<Arc<WalStage>>,
+}
+
+/// What a store shares with the rest of the process.
+#[derive(Clone)]
+pub struct FleetCtx {
+    pub budget: Arc<ReaderBudget>,
+    /// Told the schema version after open and after a migration.
+    pub on_version: Option<Arc<dyn Fn(u32) + Send + Sync>>,
+    /// The `syncfs` rounds of design B's `syncfs` mode.
+    pub rounds: Option<Arc<Rounds>>,
 }
 
 impl SqliteStore {
     /// Opens a store with its own reader budget of `cfg.reader_pool` connections.
     pub fn open(cfg: Arc<SqliteConfig>, path: PathBuf, id: StoreId, agent: AgentId, now: i64) -> Result<Self, StoreError> {
-        let budget = ReaderBudget::new(cfg.reader_pool);
-        Self::open_with(cfg, &budget, None, path, id, agent, now)
+        let ctx = FleetCtx {
+            budget: ReaderBudget::new(cfg.reader_pool),
+            on_version: None,
+            rounds: None,
+        };
+        Self::open_with(cfg, &ctx, path, id, agent, now)
     }
 
     /// Opens a store whose readers count against the process-wide `budget` (storage §7.2).
     pub fn open_with(
         cfg: Arc<SqliteConfig>,
-        budget: &Arc<ReaderBudget>,
-        on_version: Option<Arc<dyn Fn(u32) + Send + Sync>>,
+        ctx: &FleetCtx,
         path: PathBuf,
         id: StoreId,
         agent: AgentId,
@@ -186,10 +217,14 @@ impl SqliteStore {
         let w = open_writer(&path, &cfg, &agent, &id, now)?;
         prefetch(&w, &cfg, &path);
         let version = migrate::user_version(&w)?;
-        if let Some(f) = &on_version {
+        if let Some(f) = &ctx.on_version {
             f(version);
         }
+        let (budget, on_version) = (&ctx.budget, ctx.on_version.clone());
+        let stage = matches!(cfg.design, Design::B(_))
+            .then(|| Arc::new(WalStage::new(path.clone(), ctx.rounds.clone()).skipping(cfg.skip_wal_sync)));
         Ok(Self {
+            stage,
             id,
             agent,
             path,
@@ -206,6 +241,7 @@ impl SqliteStore {
         let c = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
             .map_err(|e| err("open reader", e))?;
         pragmas(&c, self.cfg.reader_cache_kib, "NORMAL", self.mmap.load(Ordering::Relaxed))?;
+        persist_wal(&c, &self.cfg);
         crate::lexical::create_vocab(&c)?;
         c.execute_batch("PRAGMA query_only = 1").map_err(|e| err("open reader", e))?;
         Ok(c)
@@ -221,6 +257,31 @@ impl SqliteStore {
         self.readers.give_back(c);
     }
 
+    /// `PRAGMA integrity_check` and `foreign_key_check` of the whole store: the problems found,
+    /// empty when the store is sound (the power-loss verifier; `maintain check` is A10's).
+    pub fn integrity(&self) -> Result<Vec<String>, StoreError> {
+        let c = self.reader()?;
+        let r = (|| -> rusqlite::Result<Vec<String>> {
+            let mut out = Vec::new();
+            let mut st = c.prepare("PRAGMA integrity_check")?;
+            for row in st.query_map([], |r| r.get::<_, String>(0))? {
+                let m = row?;
+                if m != "ok" {
+                    out.push(format!("integrity: {m}"));
+                }
+            }
+            let mut st = c.prepare("PRAGMA foreign_key_check")?;
+            let n = st.query_map([], |_| Ok(()))?.count();
+            if n > 0 {
+                out.push(format!("foreign_key_check: {n} violations"));
+            }
+            Ok(out)
+        })()
+        .map_err(|e| err("integrity", e));
+        self.give_back(c);
+        r
+    }
+
     /// The `mmap_size` a reader connection of this store runs with (tests, status).
     pub fn reader_mmap_size(&self) -> Result<i64, StoreError> {
         let c = self.reader()?;
@@ -229,6 +290,11 @@ impl SqliteStore {
             .map_err(|e| err("mmap_size", e));
         self.give_back(c);
         v
+    }
+
+    /// Design B's WAL-sync stage, when this store runs it.
+    pub fn wal_stage(&self) -> Option<&Arc<WalStage>> {
+        self.stage.as_ref()
     }
 
     /// Reader connections of this store alive now.
@@ -308,8 +374,14 @@ impl Store for SqliteStore {
         if self.mmap_dirty.swap(false, Ordering::AcqRel) {
             let _ = c.execute_batch(&format!("PRAGMA mmap_size = {}", self.mmap.load(Ordering::Relaxed)));
         }
-        let full = self.cfg.durability == Durability::Full;
-        Ok(Box::new(SqliteWriteTxn::begin(c, self.writer.clone(), opts.background, full)?))
+        let full = self.cfg.durability == Durability::Full && self.stage.is_none();
+        Ok(Box::new(SqliteWriteTxn::begin(
+            c,
+            self.writer.clone(),
+            opts.background,
+            full,
+            self.stage.clone(),
+        )?))
     }
 
     fn migrate(&self, plan: &MigrationPlan) -> Result<MigrationReport, StoreError> {

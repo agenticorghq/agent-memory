@@ -13,6 +13,7 @@ pub mod longmemeval;
 pub mod matchers;
 pub mod metrics;
 pub mod patterns;
+pub mod powerloss;
 pub mod report;
 pub mod runner;
 pub mod schema;

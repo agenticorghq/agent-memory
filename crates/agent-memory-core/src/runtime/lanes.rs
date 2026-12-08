@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use crate::error::ApiError;
 use crate::runtime::commit_pool::CommitPool;
-use crate::storage::{AgentId, CommitStep, Revision, Store, WriteOpts, WriteTxn};
+use crate::storage::{AgentId, CommitStep, Revision, Store, WalTicket, WriteOpts, WriteTxn};
 
 /// Priorities inside a lane (storage §7.3): acknowledgements first, then other foreground
 /// writes, then pipeline stage commits, then maintenance.
@@ -63,12 +63,23 @@ struct Queued {
     op: Work,
 }
 
+/// A batch committed under design B, waiting for its WAL sync (P1a-A4).
+struct SyncSlot {
+    id: u64,
+    tickets: Vec<u64>,
+    outcome: Option<Result<Revision, ApiError>>,
+}
+
 #[derive(Default)]
 struct LaneState {
     queue: VecDeque<Queued>,
     running: bool,
     next_ticket: u64,
     done: HashMap<u64, Result<Revision, ApiError>>,
+    /// Design B: batches committed and not yet answered, in commit order. Answers are released
+    /// from the front only, so acknowledgements leave in commit order.
+    syncing: VecDeque<SyncSlot>,
+    sync_next: u64,
 }
 
 #[derive(Default)]
@@ -97,6 +108,8 @@ pub struct Lanes {
 enum BatchEnd {
     Committed(Result<Revision, ApiError>),
     Durable(Box<dyn FnOnce() -> Result<Revision, crate::storage::StoreError> + Send>),
+    /// Design B: committed `NORMAL`; the WAL-sync stage answers (P1a-A4).
+    Synced(Revision, WalTicket),
 }
 
 impl Lanes {
@@ -123,7 +136,11 @@ impl Lanes {
         };
         match lane {
             None => true,
-            Some(l) => l.state.lock().map(|s| !s.running && s.queue.is_empty()).unwrap_or(false),
+            Some(l) => l
+                .state
+                .lock()
+                .map(|s| !s.running && s.queue.is_empty() && s.syncing.is_empty())
+                .unwrap_or(false),
         }
     }
 
@@ -268,6 +285,37 @@ impl Lanes {
                     release(&lane, &tickets, outcome, leftover);
                     drop(keep);
                 }
+                BatchEnd::Synced(revision, wal) => {
+                    // The store's writer is free at once: its next batch commits while this one
+                    // syncs. The answers leave in commit order, after the sync.
+                    let id = {
+                        let mut st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
+                        let id = st.sync_next;
+                        st.sync_next += 1;
+                        st.syncing.push_back(SyncSlot {
+                            id,
+                            tickets,
+                            outcome: None,
+                        });
+                        st.running = false;
+                        lane.cv.notify_all();
+                        id
+                    };
+                    let lane2 = lane.clone();
+                    self.pool.run(Box::new(move || {
+                        let outcome = catch_unwind(AssertUnwindSafe(|| wal.stage.wait_durable(wal.seq)))
+                            .unwrap_or_else(|_| {
+                                Err(crate::storage::StoreError::new(
+                                    crate::storage::StoreErrorKind::Io,
+                                    "wal sync panicked",
+                                ))
+                            })
+                            .map(|()| revision)
+                            .map_err(ApiError::from);
+                        finish_sync(&lane2, id, outcome);
+                        drop(keep);
+                    }));
+                }
                 BatchEnd::Durable(commit) => {
                     let lane2 = lane.clone();
                     self.pool.run(Box::new(move || {
@@ -287,6 +335,24 @@ impl Lanes {
             st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
         }
     }
+}
+
+/// Records a synced batch's outcome and answers every batch at the front of the lane's queue
+/// whose sync is done, in commit order.
+fn finish_sync(lane: &Lane, id: u64, outcome: Result<Revision, ApiError>) {
+    let mut st = lane.state.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(slot) = st.syncing.iter_mut().find(|s| s.id == id) {
+        slot.outcome = Some(outcome);
+    }
+    while st.syncing.front().is_some_and(|s| s.outcome.is_some()) {
+        if let Some(slot) = st.syncing.pop_front() {
+            let outcome = slot.outcome.unwrap_or_else(|| Err(ApiError::internal("no outcome")));
+            for t in slot.tickets {
+                st.done.insert(t, outcome.clone());
+            }
+        }
+    }
+    lane.cv.notify_all();
 }
 
 /// Answers a batch's operations and frees the lane for its next batch.
@@ -379,6 +445,7 @@ fn run_batch(batch: Vec<Queued>, foreground_waiting: &dyn Fn() -> bool) -> (Batc
     let end = match run(&mut leftover) {
         Ok(CommitStep::Committed(rev)) => BatchEnd::Committed(Ok(rev)),
         Ok(CommitStep::Durable(commit)) => BatchEnd::Durable(commit),
+        Ok(CommitStep::Synced { revision, wal }) => BatchEnd::Synced(revision, wal),
         Err(e) => BatchEnd::Committed(Err(e)),
     };
     (end, leftover)

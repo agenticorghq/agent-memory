@@ -285,7 +285,9 @@ fn the_embed_exception_stays_in_agent_memory_embed() {
             );
         }
     }
-    for banned in ["tokio", "candle-transformers", "onig", "onig_sys", "hf-hub", "ureq", "reqwest"] {
+    // `ureq` is allowed here alone besides the extract crate: the model download (plan P1a-A5,
+    // feature `download`, never in the light CLI).
+    for banned in ["tokio", "candle-transformers", "onig", "onig_sys", "hf-hub", "reqwest"] {
         assert!(!embed.contains(banned), "agent-memory-embed depends on {banned}");
     }
 }
@@ -294,7 +296,8 @@ fn the_embed_exception_stays_in_agent_memory_embed() {
 /// `agent-memory-extract` only. Neither the core, the proto crate, the stores, the embedder nor the
 /// codegen tool may reach it; the crates that depend on the extract crate (the testkit and the
 /// bench, which run workers) see it through that one edge, and the only crate with a direct edge
-/// to `ureq` is the extract crate itself.
+/// to `ureq` is the extract crate itself, and (P1a-A5) the embedder's model download, which the
+/// light CLI never links.
 #[test]
 fn http_and_tls_stay_in_agent_memory_extract() {
     let graph = lock_graph();
@@ -308,7 +311,6 @@ fn http_and_tls_stay_in_agent_memory_extract() {
         "agent-memory-core",
         "agent-memory-store-memory",
         "agent-memory-store-sqlite",
-        "agent-memory-embed",
         "agent-memory-codegen",
     ] {
         let c = closure(&graph, krate);
@@ -329,10 +331,12 @@ fn http_and_tls_stay_in_agent_memory_extract() {
         "agent-memory",
         "agent-memoryd",
     ];
-    for krate in graph
-        .keys()
-        .filter(|k| k.starts_with("agent-memory") && *k != "agent-memory-extract" && !transport_crates.contains(&k.as_str()))
-    {
+    for krate in graph.keys().filter(|k| {
+        k.starts_with("agent-memory")
+            && *k != "agent-memory-extract"
+            && *k != "agent-memory-embed"
+            && !transport_crates.contains(&k.as_str())
+    }) {
         let c = closure(&graph, krate);
         if http.iter().any(|h| c.contains(*h)) {
             assert!(
@@ -344,7 +348,10 @@ fn http_and_tls_stay_in_agent_memory_extract() {
     // Direct edges to the HTTP client: the extract crate alone.
     for (pkg, deps) in &graph {
         if deps.iter().any(|d| d == "ureq") {
-            assert_eq!(pkg, "agent-memory-extract", "{pkg} depends on ureq directly");
+            assert!(
+                pkg == "agent-memory-extract" || pkg == "agent-memory-embed",
+                "{pkg} depends on ureq directly"
+            );
         }
     }
     // The workers' dependencies are not tokio and not a regex engine either.
