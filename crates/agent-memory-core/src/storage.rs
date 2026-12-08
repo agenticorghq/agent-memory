@@ -14,6 +14,7 @@ pub use crate::model::episode::*;
 pub use crate::model::graph::*;
 pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
+pub use crate::model::notes::*;
 pub use crate::model::query::*;
 pub use crate::model::vectors::*;
 
@@ -132,6 +133,8 @@ pub enum ArchiveMode {
 pub enum RegistryChange {
     SetState { agent: AgentId, state: AgentState },
     Touch { agent: AgentId, at: Millis },
+    // P1a-A1: credentials and the audit log; the changes of one call are one transaction.
+    Credentials(Vec<crate::credentials::CredentialChange>),
 }
 
 /// A storage driver: an embedded data root, a Postgres database, or memory.
@@ -156,7 +159,75 @@ pub trait Registry: Send + Sync {
     fn apply(&self, change: RegistryChange) -> Result<(), StoreError>;
     /// `agent list`: stores ordered by agent id, after the given one (round 13).
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
+    // P1a-A1: credentials (storage §5). Lookups return the stored state; the changes go through
+    // `apply(RegistryChange::Credentials(..))`.
+    /// An access token by the blake3 hash of its text, with its credential's state.
+    fn token(&self, hash: &crate::credentials::TokenHash) -> Result<Option<crate::credentials::AccessToken>, StoreError>;
+    /// A device or an admin key by id.
+    fn credential(&self, id: &CredentialId) -> Result<Option<crate::credentials::Credential>, StoreError>;
+    /// An enrollment by the blake3 hash of its user code.
+    fn enrollment(&self, code_hash: &crate::credentials::CodeHash) -> Result<Option<crate::credentials::EnrollmentRec>, StoreError>;
+    /// Every credential record (a server's start).
+    fn credential_snapshot(&self) -> Result<crate::credentials::CredentialSnapshot, StoreError>;
+    /// `auth_log` rows with `seq` above `after`, oldest first.
+    fn auth_log(&self, after: i64, limit: u32) -> Result<Vec<crate::credentials::AuthLogRow>, StoreError>;
 }
+
+// P1a-A10: maintenance, purge and the outbox
+/// `maintain check`: what the integrity check found (empty `problems`: sound).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CheckReport {
+    pub ok: bool,
+    pub problems: Vec<String>,
+}
+
+/// What `rebuild_derived` rebuilt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RebuildReport {
+    pub memories: u64,
+    pub details: u64,
+    pub episode_messages: u64,
+}
+
+/// The cut-off times of the hourly purge (ingestion §12): rows older than these go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PurgePolicy {
+    pub now: Millis,
+    /// Idempotency keys and stored responses (24 h).
+    pub idempotency_before: Millis,
+    /// Events (30 days).
+    pub events_before: Millis,
+    /// Dead jobs (30 days).
+    pub dead_jobs_before: Millis,
+    /// Exposures (30 days).
+    pub exposures_before: Millis,
+}
+
+impl PurgePolicy {
+    /// The defaults at `now`.
+    pub fn at(now: Millis) -> Self {
+        const DAY: i64 = 86_400_000;
+        Self {
+            now,
+            idempotency_before: now - DAY,
+            events_before: now - 30 * DAY,
+            dead_jobs_before: now - 30 * DAY,
+            exposures_before: now - 30 * DAY,
+        }
+    }
+}
+
+/// What the hourly purge removed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PurgeReport {
+    pub idempotency_keys: u64,
+    pub events: u64,
+    pub dead_jobs: u64,
+    pub exposures: u64,
+    /// `mentions.current` cleared for memories whose validity ended.
+    pub mentions_expired: u64,
+}
+// P1a-A10 end
 
 /// The store schema version (storage §13).
 pub type SchemaVersion = u32;
@@ -196,6 +267,16 @@ pub trait Store: Send + Sync {
     fn tune(&self, _tuning: &StoreTuning) -> Result<(), StoreError> {
         Ok(())
     }
+    // P1a-A10: maintenance
+    /// Integrity check (`PRAGMA integrity_check` and `foreign_key_check` on SQLite).
+    fn check(&self) -> Result<CheckReport, StoreError>;
+    /// A consistent copy of the store into `dest` (`VACUUM INTO`); `unsupported` where there is no file.
+    fn backup_into(&self, dest: &std::path::Path) -> Result<(), StoreError>;
+    /// Compacts the store file.
+    fn vacuum(&self) -> Result<(), StoreError>;
+    /// Moves the write-ahead log into the file (`wal_checkpoint(TRUNCATE)`).
+    fn checkpoint(&self) -> Result<(), StoreError>;
+    // P1a-A10 end
 }
 
 // P1a-A3
@@ -250,6 +331,21 @@ pub trait ReadTxn {
     fn revision(&self) -> Result<Revision, StoreError>;
     // memories
     fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
+    // P1a-A9: working memory
+    /// The session's rid, if the store has seen it.
+    fn session_rid(&self, id: &str) -> Result<Option<SessionRid>, StoreError>;
+    /// The scope's sections, committed, with `session`'s staged view (`Session`: the notes whose
+    /// owner is `session`; `Agent`: the shared ones), by section.
+    fn notes(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<Note>, StoreError>;
+    /// `session`'s staged deltas in a scope, in the order staged.
+    fn note_deltas(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<NoteDelta>, StoreError>;
+    /// Watchpoints, oldest first; with `active_only`, those not done.
+    fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
+    // P1a-A9 end
+    // P1a-A10: the outbox
+    /// Events after `seq`, in order, at most `limit` (interfaces §10).
+    fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<(EventSeq, NewEvent)>, StoreError>;
+    // P1a-A10 end
     /// Several on a short-ref collision.
     fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
     /// Inputs take a ref or an id (interfaces §3.3).
@@ -331,6 +427,9 @@ pub trait ReadTxn {
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
     /// A leased job (any worker) with the token it is leased under; `None` when it is not leased.
     fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;
+    /// The payload stored with a leased job by `set_job_payload` (the extraction's ref mapping);
+    /// `None` when the job has none (never set, or the job was finished or claimed again).
+    fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError>;
     // episodes (ingestion §4)
     /// An episode with its messages in order.
     fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError>;
@@ -508,6 +607,9 @@ pub trait WriteTxn: ReadTxn {
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
     /// Extends a held lease to `now + lease`; `None` when the lease was lost.
     fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError>;
+    /// Stores a payload with a job leased under `token`, durably and in the transaction; false when
+    /// the lease is not held. It is dropped when the job is claimed again or finished.
+    fn set_job_payload(&mut self, job: JobRid, token: &LeaseToken, payload: &str) -> Result<bool, StoreError>;
     /// Inserts an episode and its messages (and the memories of each message).
     fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError>;
     fn set_episode_state(&mut self, rid: EpisodeRid, state: EpisodeState, extracted_at: Option<Millis>) -> Result<(), StoreError>;
@@ -515,6 +617,42 @@ pub trait WriteTxn: ReadTxn {
     fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError>;
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
+    // P1a-A9: working memory
+    /// Stages a delta for its session; deltas of other sessions are never touched.
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError>;
+    /// Applies only `session`'s deltas of the scope, in order, to the committed text (merge rules
+    /// of `model::notes`), deletes them, and reports what changed. `max_tokens` bounds a section.
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError>;
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError>;
+    /// Marks a watchpoint done; false when it is unknown or already done.
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError>;
+    // P1a-A9 end
+    // P1a-A10: maintenance and purge
+    /// Rebuilds the derived indexes (the full-text tables) from the rows; the result equals a fresh build.
+    fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError>;
+    /// The hourly purge (ingestion §12).
+    fn purge_expired(&mut self, p: &PurgePolicy) -> Result<PurgeReport, StoreError>;
+    /// Frees an idempotency key whose replay window ended, so the key can be used again.
+    fn clear_idempotency(&mut self, caller: &CredentialId, key: &str) -> Result<(), StoreError>;
+    /// Dead jobs back to ready with their attempts reset; returns how many.
+    fn requeue_dead(&mut self, now: Millis) -> Result<u64, StoreError>;
+    /// Deletes all of the agent's content (memories, episodes, entities but the self node, notes,
+    /// watchpoints, jobs, vectors) with tombstones for memories and episodes; the store, its
+    /// sessions, `ops_log` and events remain. Returns how many memories were purged.
+    fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError>;
+    // P1a-A10 end
+    // P1a-A2: background runtime
+    /// Returns every job leased by `worker` to the ready state (a restart reclaims what the
+    /// previous process held; graceful shutdown releases its own). A job whose `(kind, target)`
+    /// has a ready job behind it is dropped (ingestion §5). Returns how many were released.
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError>;
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

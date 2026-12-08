@@ -28,10 +28,11 @@ use agent_memory_proto::time::ms_timestamp;
 use agent_memory_proto::v1::frame::Body;
 use agent_memory_proto::v1::{self, ErrorCode};
 
+use crate::admit::Admission;
 use crate::auth::AuthError;
 use crate::gateway::{self, ConnInfo, Credential, Gateway, Payload};
 use crate::ops;
-use crate::pool::{CallState, Pool, SerialQueue, Slots, Timers};
+use crate::pool::{CallState, Pool, SerialQueue, Slots, TimerKey, Timers};
 
 /// The limits of a server, with the protocol's values as defaults (overridable for tests).
 #[derive(Debug, Clone)]
@@ -46,6 +47,15 @@ pub struct Limits {
     pub max_in_flight: usize,
     /// Worker threads that run calls.
     pub workers: usize,
+    /// Live connections (Unix and TLS together); over this a new one is closed before a thread is
+    /// spawned. `0`: no cap.
+    pub max_connections: usize,
+    /// Live connections per peer IP (TLS). `0`: no cap.
+    pub max_connections_per_ip: usize,
+    /// From accept to the first `Hello` (the TLS handshake included): a silent close after it.
+    pub hello_deadline: Duration,
+    /// The longest `deadline_ms` honoured; a larger one is clamped to it.
+    pub max_call_deadline: Duration,
 }
 
 impl Default for Limits {
@@ -56,6 +66,10 @@ impl Default for Limits {
             drain: Duration::from_millis(frame::DRAIN_MS),
             max_in_flight: frame::MAX_IN_FLIGHT,
             workers: std::thread::available_parallelism().map_or(8, |n| (n.get() * 2).max(8)),
+            max_connections: 1024,
+            max_connections_per_ip: 64,
+            hello_deadline: Duration::from_secs(10),
+            max_call_deadline: Duration::from_secs(3600),
         }
     }
 }
@@ -84,6 +98,7 @@ pub struct Shared {
     pub limits: Limits,
     pub pool: Arc<Pool>,
     pub timers: Arc<Timers>,
+    pub admission: Arc<Admission>,
     pub draining: AtomicBool,
     conns: Mutex<HashMap<u64, Arc<Conn>>>,
     next_conn: AtomicU64,
@@ -97,6 +112,7 @@ impl Shared {
     pub fn new(gateway: Arc<Gateway>, limits: Limits) -> Arc<Shared> {
         let pool = Pool::new(limits.workers, "calls");
         Arc::new(Shared {
+            admission: Admission::new(limits.max_connections, limits.max_connections_per_ip),
             gateway,
             limits,
             pool,
@@ -170,9 +186,13 @@ pub struct Conn {
     slots: Slots,
     writes: Arc<SerialQueue>,
     last_activity: Mutex<Instant>,
+    /// When the first `Hello` is due.
+    hello_by: Instant,
 }
 
 struct Pending {
+    /// The call's deadline timer, cancelled when the call ends.
+    timer: Mutex<Option<TimerKey>>,
     state: Arc<CallState>,
     spec: Option<&'static MethodSpec>,
     render: Option<i32>,
@@ -255,7 +275,7 @@ impl Conn {
                 }
             },
             Some(v1::hello::Auth::Key(p)) => match &self.binding {
-                Binding::Exporter(exporter) => self.finish_key_proof(&p, exporter),
+                Binding::Exporter(exporter) => self.finish_key_proof(&p, exporter, false),
                 Binding::Challenge => {
                     let challenge = crate::util::random::<32>();
                     *lock(&self.auth) = AuthState::Challenged { challenge };
@@ -267,26 +287,37 @@ impl Conn {
 
     /// A key proof over `binding`: on success the connection holds a fresh token and the client
     /// gets it as `HelloOk.grant`.
-    fn finish_key_proof(&self, p: &v1::KeyProof, binding: &[u8]) {
+    fn finish_key_proof(&self, p: &v1::KeyProof, binding: &[u8], unix: bool) {
         let gw = &self.shared.gateway;
-        match gw.auth.verify_proof(p, binding) {
+        match gw.auth.verify_proof_on(p, binding, unix) {
             Ok(who) => {
-                let issued = gw.auth.issue_for(&who);
+                let issued = match gw.auth.issue_for(&who) {
+                    Ok(i) => i,
+                    Err(e) => {
+                        *lock(&self.auth) = AuthState::Anonymous;
+                        let err = ApiError::new(ErrorCode::Internal, e.message());
+                        self.hello_ok(None, None, None, Some(err.to_wire()));
+                        return;
+                    }
+                };
                 let principal = gw.auth.check_token(&issued.token).ok();
                 *lock(&self.auth) = AuthState::Token(issued.token.clone());
-                let grant = v1::Grant {
+                // An admin token is bound to the connection that proved the key (access 6.5): it
+                // is never sent out, so it cannot be used anywhere else.
+                let is_admin = issued.role == v1::Role::Admin;
+                let grant = (!is_admin).then(|| v1::Grant {
                     access_token: issued.token,
                     expires_at: Some(ms_timestamp(issued.expires_at_ms)),
                     role: issued.role as i32,
                     agent_id: issued.agent.clone(),
                     credential_id: issued.credential_id.clone(),
-                };
-                self.hello_ok(principal.as_ref(), None, Some(grant), None);
+                });
+                self.hello_ok(principal.as_ref(), None, grant, None);
             }
             Err(e) => {
                 *lock(&self.auth) = AuthState::Anonymous;
                 if !matches!(e, AuthError::UnknownCredential) {
-                    gw.auth.audit("proof_refused", &p.credential_id, &e.message());
+                    gw.auth.audit("proof_failed", &p.credential_id, &e.message());
                 }
                 self.hello_ok(None, None, None, Some(gateway::unauthenticated(&e).to_wire()));
             }
@@ -302,7 +333,7 @@ impl Conn {
         match auth.key {
             Some(p) => {
                 debug_assert_eq!(challenge.len(), proof::BINDING_LEN);
-                self.finish_key_proof(&p, &challenge);
+                self.finish_key_proof(&p, &challenge, true);
             }
             None => {
                 *lock(&self.auth) = AuthState::Anonymous;
@@ -328,23 +359,22 @@ impl Conn {
         let meta = gateway::peek_meta(&call.request);
         let write = spec.is_some_and(|s| s.writes);
         let state = CallState::new(write);
-        lock(&self.calls).insert(
-            id,
-            Arc::new(Pending {
-                state: state.clone(),
-                spec,
-                render: meta.render,
-            }),
-        );
+        let pending = Arc::new(Pending {
+            timer: Mutex::new(None),
+            state: state.clone(),
+            spec,
+            render: meta.render,
+        });
+        lock(&self.calls).insert(id, pending.clone());
         if let Some(ms) = meta.deadline_ms.filter(|ms| *ms > 0) {
             let weak: Weak<Conn> = Arc::downgrade(self);
-            self.shared
-                .timers
-                .at(Instant::now() + Duration::from_millis(u64::from(ms)), move || {
-                    if let Some(c) = weak.upgrade() {
-                        c.answer_early(id, ErrorCode::DeadlineExceeded, "the call's deadline passed before it finished");
-                    }
-                });
+            let wait = Duration::from_millis(u64::from(ms)).min(self.shared.limits.max_call_deadline);
+            let key = self.shared.timers.at(Instant::now() + wait, move || {
+                if let Some(c) = weak.upgrade() {
+                    c.answer_early(id, ErrorCode::DeadlineExceeded, "the call's deadline passed before it finished");
+                }
+            });
+            *lock(&pending.timer) = Some(key);
         }
         let conn = self.clone();
         let cred = match &*lock(&self.auth) {
@@ -393,7 +423,10 @@ impl Conn {
     }
 
     fn end_call(&self, id: u64) {
-        lock(&self.calls).remove(&id);
+        let ended = lock(&self.calls).remove(&id);
+        if let Some(key) = ended.and_then(|p| lock(&p.timer).take()) {
+            self.shared.timers.cancel(key);
+        }
         self.touch();
         self.slots.release();
     }
@@ -423,8 +456,18 @@ impl Conn {
 
     fn serve_frames<R: Read>(self: &Arc<Self>, reader: &mut Reader<R>, seq: &mut ClientSequence) {
         let mut held: Vec<(u64, v1::Call)> = Vec::new();
+        let mut hello_seen = false;
         loop {
-            let remaining = self.shared.limits.idle.saturating_sub(lock(&self.last_activity).elapsed());
+            let mut remaining = self.shared.limits.idle.saturating_sub(lock(&self.last_activity).elapsed());
+            if !hello_seen {
+                // The whole of accept, handshake and `Hello` has one deadline.
+                let left = self.hello_by.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    self.go_away_and_close("hello_timeout".into(), seq.last_call_id());
+                    return;
+                }
+                remaining = remaining.min(left);
+            }
             self.ctl.set_read_timeout(Some(remaining.max(Duration::from_millis(1))));
             let frame = match reader.next() {
                 Ok(Some(f)) => f,
@@ -451,7 +494,10 @@ impl Conn {
                 }
             };
             match incoming {
-                Incoming::Hello(h) => self.handle_hello(h),
+                Incoming::Hello(h) => {
+                    hello_seen = true;
+                    self.handle_hello(h);
+                }
                 Incoming::Auth(a) => {
                     if self.handle_auth(a) {
                         for (id, call) in held.drain(..) {
@@ -462,9 +508,17 @@ impl Conn {
                 Incoming::Cancel { id } => self.answer_early(id, ErrorCode::Cancelled, "the call was cancelled"),
                 Incoming::Call { id, call } => {
                     if matches!(&*lock(&self.auth), AuthState::Challenged { .. }) {
-                        // "Holds Call id 1 until Auth" (protocol §7.4).
+                        // "Holds Call id 1 until Auth" (protocol §7.4), at most as many as the
+                        // connection may have in flight; a call beyond that is refused `busy`.
                         lock(&self.gate).last_call = id;
-                        held.push((id, call));
+                        if held.len() + self.slots.in_flight() >= self.shared.limits.max_in_flight {
+                            let spec = catalogue::by_method(&call.method);
+                            let render = gateway::peek_meta(&call.request).render;
+                            let reply = self.shared.gateway.error_reply(spec, render, ApiError::busy(1_000));
+                            self.send_result(id, reply);
+                        } else {
+                            held.push((id, call));
+                        }
                     } else {
                         self.dispatch(id, call);
                     }
@@ -481,8 +535,27 @@ where
     R: Read,
     W: Write + Send + 'static,
 {
+    let hello_by = Instant::now() + shared.limits.hello_deadline;
+    serve_by(shared, info, binding, reader, writer, ctl, hello_by);
+}
+
+/// [`serve`] with the instant by which the first `Hello` is due (a TLS connection counts its
+/// handshake in it).
+pub fn serve_by<R, W>(
+    shared: Arc<Shared>,
+    mut info: ConnInfo,
+    binding: Binding,
+    reader: R,
+    writer: W,
+    ctl: Box<dyn SocketControl>,
+    hello_by: Instant,
+) where
+    R: Read,
+    W: Write + Send + 'static,
+{
     let (tx, rx) = channel::<Out>();
     let id = shared.next_conn.fetch_add(1, Ordering::SeqCst);
+    info.conn_id = id;
     let conn = Arc::new(Conn {
         slots: Slots::new(shared.limits.max_in_flight),
         shared: shared.clone(),
@@ -495,6 +568,7 @@ where
         calls: Mutex::new(HashMap::new()),
         writes: Arc::new(SerialQueue::default()),
         last_activity: Mutex::new(Instant::now()),
+        hello_by,
     });
     let writer_conn = Arc::downgrade(&conn);
     let writer_thread = std::thread::Builder::new()

@@ -40,7 +40,13 @@ fn corpus_embed_resumes_and_is_deterministic() {
     std::fs::create_dir_all(&dir).unwrap();
     let input = dir.join("c.jsonl");
     let rows: String = (0..70)
-        .map(|i| format!("{{\"rid\":{},\"title\":\"T{i}\",\"text\":\"sentence number {i} about the weather in town {}\"}}\n", i + 1, i % 7))
+        .map(|i| {
+            format!(
+                "{{\"rid\":{},\"title\":\"T{i}\",\"text\":\"sentence number {i} about the weather in town {}\"}}\n",
+                i + 1,
+                i % 7
+            )
+        })
         .collect();
     std::fs::write(&input, rows).unwrap();
     let (full, part) = (dir.join("full.f32"), dir.join("part.f32"));
@@ -68,7 +74,10 @@ fn corpus_embed_resumes_and_is_deterministic() {
     run(&part);
     assert_eq!(std::fs::read(&part).unwrap(), bytes, "the resumed run equals the uninterrupted one");
     // Unit norm.
-    let first: Vec<f32> = bytes[..384 * 4].chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+    let first: Vec<f32> = bytes[..384 * 4]
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
     let norm: f32 = first.iter().map(|x| x * x).sum::<f32>().sqrt();
     assert!((norm - 1.0).abs() < 1e-3, "{norm}");
     let _ = std::fs::remove_dir_all(dir);
@@ -83,17 +92,46 @@ fn s3_real_runs_both_gates_on_a_tiny_corpus() {
         std::fs::create_dir_all(dir.join(d)).unwrap();
     }
     // Wiki: 600 sentences, 40 queries (sentences of the corpus themselves). NQ: 300 passages, 20 queries.
-    let words = ["river", "bridge", "stone", "market", "winter", "garden", "harbour", "forest", "castle", "valley"];
-    let sent = |i: usize| format!("The {} near the {} was built in {} and rebuilt after the {} flood number {i}.", words[i % 10], words[(i / 10) % 10], 1500 + i % 400, words[(i / 7) % 10]);
-    let corpus: String = (0..600).map(|i| format!("{{\"rid\":{},\"text\":\"{}\"}}\n", i + 1, sent(i))).collect();
+    let words = [
+        "river", "bridge", "stone", "market", "winter", "garden", "harbour", "forest", "castle", "valley",
+    ];
+    let sent = |i: usize| {
+        format!(
+            "The {} near the {} was built in {} and rebuilt after the {} flood number {i}.",
+            words[i % 10],
+            words[(i / 10) % 10],
+            1500 + i % 400,
+            words[(i / 7) % 10]
+        )
+    };
+    let corpus: String = (0..600)
+        .map(|i| format!("{{\"rid\":{},\"text\":\"{}\"}}\n", i + 1, sent(i)))
+        .collect();
     std::fs::write(dir.join("wiki/corpus_100k.jsonl"), corpus).unwrap();
-    let wq: String = (0..40).map(|i| format!("{{\"qid\":\"w{i}\",\"text\":\"{}\"}}\n", sent(i * 13 + 3))).collect();
+    let wq: String = (0..40)
+        .map(|i| format!("{{\"qid\":\"w{i}\",\"text\":\"{}\"}}\n", sent(i * 13 + 3)))
+        .collect();
     std::fs::write(dir.join("wiki/queries.jsonl"), wq).unwrap();
     let nqc: String = (0..300)
-        .map(|i| format!("{{\"rid\":{},\"id\":\"d{i}\",\"title\":\"{}\",\"text\":\"{}\"}}\n", i + 1, words[i % 10], sent(i)))
+        .map(|i| {
+            format!(
+                "{{\"rid\":{},\"id\":\"d{i}\",\"title\":\"{}\",\"text\":\"{}\"}}\n",
+                i + 1,
+                words[i % 10],
+                sent(i)
+            )
+        })
         .collect();
     std::fs::write(dir.join("nq/corpus.jsonl"), nqc).unwrap();
-    let nqq: String = (0..20).map(|i| format!("{{\"qid\":\"q{i}\",\"text\":\"which {} was rebuilt after flood {}\"}}\n", words[i % 10], i * 7)).collect();
+    let nqq: String = (0..20)
+        .map(|i| {
+            format!(
+                "{{\"qid\":\"q{i}\",\"text\":\"which {} was rebuilt after flood {}\"}}\n",
+                words[i % 10],
+                i * 7
+            )
+        })
+        .collect();
     std::fs::write(dir.join("nq/queries.jsonl"), nqq).unwrap();
     let qrels: String = (0..20).map(|i| format!("q{i}\t{}\t1\n", i * 7 + 1)).collect();
     std::fs::write(dir.join("nq/qrels.tsv"), qrels).unwrap();
@@ -103,16 +141,36 @@ fn s3_real_runs_both_gates_on_a_tiny_corpus() {
         ("nq/queries.jsonl", "nq/queries.f32", true),
     ] {
         let (i, o) = (dir.join(inp), dir.join(out));
-        let mut args = vec!["corpus-embed", "--model", m.to_str().unwrap(), "--in", i.to_str().unwrap(), "--out", o.to_str().unwrap(), "--threads", "2"];
+        let mut args = vec![
+            "corpus-embed",
+            "--model",
+            m.to_str().unwrap(),
+            "--in",
+            i.to_str().unwrap(),
+            "--out",
+            o.to_str().unwrap(),
+            "--threads",
+            "2",
+        ];
         if query {
             args.push("--query");
         }
         let r = bench(&args);
         assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
     }
-    let r = bench(&["s3-real", "--corpora", dir.to_str().unwrap(), "--out", dir.join("report.md").to_str().unwrap()]);
+    let r = bench(&[
+        "s3-real",
+        "--corpora",
+        dir.to_str().unwrap(),
+        "--out",
+        dir.join("report.md").to_str().unwrap(),
+    ]);
     let out = String::from_utf8_lossy(&r.stdout).to_string();
-    assert!(out.contains("A1a-8") && out.contains("A1a-3"), "{out}\n{}", String::from_utf8_lossy(&r.stderr));
+    assert!(
+        out.contains("A1a-8") && out.contains("A1a-3"),
+        "{out}\n{}",
+        String::from_utf8_lossy(&r.stderr)
+    );
     assert!(out.contains("held-out sentences") && out.contains("NDCG@10"), "{out}");
     let _ = std::fs::remove_dir_all(dir);
 }

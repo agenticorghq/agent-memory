@@ -251,6 +251,14 @@ impl std::fmt::Display for EmbedError {
 
 impl std::error::Error for EmbedError {}
 
+/// What a query is embedded from (recall §3.5): its first tokens, and a key naming exactly that
+/// cut, so the per-store query-embedding cache is keyed by the truncated token sequence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueryCut {
+    pub text: String,
+    pub key: String,
+}
+
 /// The embedding model (plan §2.2).
 pub trait Embedder: Send + Sync {
     fn space(&self) -> &EmbeddingSpaceSpec;
@@ -258,6 +266,16 @@ pub trait Embedder: Send + Sync {
     fn state(&self) -> EmbedderState;
     /// Unit-norm vectors of exactly `space().dims`; prefixes applied per purpose.
     fn embed(&self, purpose: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError>;
+    // P1a-A14
+    /// The first `cap` tokens of a query (the cut text is what gets embedded). The default cuts at
+    /// `cap` whitespace-separated words, a token being at most a word; a model with a tokenizer
+    /// overrides it to cut at tokens.
+    fn query_cut(&self, text: &str, cap: usize) -> QueryCut {
+        let cut: Vec<&str> = text.split_whitespace().take(cap.max(1)).collect();
+        let text = cut.join(" ");
+        let key = blake3::hash(text.as_bytes()).to_hex().to_string();
+        QueryCut { text, key }
+    }
 }
 
 #[cfg(test)]

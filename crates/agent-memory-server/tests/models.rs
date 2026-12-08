@@ -16,7 +16,7 @@ use agent_memory_core::dispatch::Caller;
 use agent_memory_core::ports::SystemClock;
 use agent_memory_embed::{model_or_skip, GRANITE_R2};
 use agent_memory_proto::v1::*;
-use agent_memory_server::gateway::{ConnInfo, Credential, Payload, Transport};
+use agent_memory_server::gateway::{ConnInfo, Credential, Payload};
 use agent_memory_server::init::{self, InitOptions};
 use agent_memory_server::model::{DownloadMode, ModelsConfig};
 use agent_memory_server::{BackendChoice, Layout, Running, ServeConfig, Settings};
@@ -99,11 +99,11 @@ fn start(tag: &str, models: ModelsConfig) -> (Running, PathBuf) {
     init::run(InitOptions {
         layout: layout.clone(),
         settings: Settings {
-            single_user: true,
             tls_listen: "127.0.0.1:0".into(),
             socket: Some(root.join("run").join("s.sock").to_string_lossy().into_owned()),
         },
         owner_admin_key: false,
+        service_admin: None,
         config_dir: Some(root.join("cfg")),
     })
     .expect("init");
@@ -117,11 +117,7 @@ fn start(tag: &str, models: ModelsConfig) -> (Running, PathBuf) {
 }
 
 fn conn() -> ConnInfo {
-    ConnInfo {
-        transport: Transport::InProcess,
-        source: "test".into(),
-        server_uid: 0,
-    }
+    ConnInfo::in_process()
 }
 
 fn call<M: Message, R: Message + Default>(r: &Running, method: &str, req: &M) -> (R, Option<Error>) {

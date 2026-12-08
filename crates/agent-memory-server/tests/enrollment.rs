@@ -78,8 +78,11 @@ fn the_same_identity_file_on_a_second_machine_reads_the_same_memory_ac_3() {
         "{}",
         before.err
     );
-    let login = run_cli(&env2, &["login"]);
-    assert_eq!(login.code, 0, "{}", login.all());
+    // The second machine holds no admin key: the admin approves its code.
+    let (login, out, _err) = spawn_cli(env2.clone(), vec!["login".into()]);
+    let code = wait_for(&out, "enrollment approve ");
+    assert_eq!(w.cli(&["enrollment", "approve", &code]).code, 0);
+    assert_eq!(login.join().unwrap(), 0, "{}", out.text());
     let after = run_cli(&env2, &["recall", "invoice export"]);
     assert_eq!(after.code, 0, "{}", after.all());
     assert!(after.out.contains("invoice export job"), "same agent, same memory: {}", after.out);
@@ -103,14 +106,18 @@ fn the_same_identity_file_on_a_second_machine_reads_the_same_memory_ac_3() {
 
 #[test]
 fn an_admin_approves_or_denies_a_device_code_and_the_poll_proves_the_key() {
+    // No owner admin key on the CLI's machine: every request waits for an admin.
     let w = World::start(Opts {
-        single_user: false,
         admin: true,
         ..Opts::default()
     });
+    // The agent's machine holds no admin key (a second config directory); the admin's does.
+    let mut env = w.env.clone();
+    env.config_dir = w.root.join("nokeys");
+    env.state_dir = w.root.join("nokeys-state");
     // Approve.
     let (init, out, _err) = spawn_cli(
-        w.env.clone(),
+        env.clone(),
         vec!["init".into(), "backend".into(), "--name".into(), "Backend agent".into()],
     );
     let code = wait_for(&out, "enrollment approve ");
@@ -129,28 +136,31 @@ fn an_admin_approves_or_denies_a_device_code_and_the_poll_proves_the_key() {
     assert_eq!(approve.code, 0, "{}", approve.all());
     assert_eq!(init.join().unwrap(), 0);
     assert!(w.repo.join(".agents/agent-memory/backend/agent-memory.json").exists());
-    let wrote = w.cli(&["remember", "Enrolled by an admin, with a device code"]);
+    let wrote = run_cli(&env, &["remember", "Enrolled by an admin, with a device code"]);
     assert_eq!(wrote.code, 0, "{}", wrote.all());
     // A code is single use.
     assert_eq!(w.cli(&["enrollment", "approve", &code]).code, 1);
     // Deny.
-    let (init2, out2, err2) = spawn_cli(w.env.clone(), vec!["init".into(), "denied-one".into()]);
+    let (init2, out2, err2) = spawn_cli(env.clone(), vec!["init".into(), "denied-one".into()]);
     let code2 = wait_for(&out2, "enrollment approve ");
     assert_eq!(w.cli(&["enrollment", "deny", &code2]).code, 0);
     assert_eq!(init2.join().unwrap(), 1);
     assert!(err2.text().contains("denied"), "{}", err2.text());
     assert!(!w.repo.join(".agents/agent-memory/denied-one").exists());
     // The audit records who approved and how.
-    let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
-    assert!(log.contains("enrollment_approved") && log.contains("enrollment_denied"), "{log}");
-    assert!(!log.contains("enrollment_approved_auto"), "single_user is off: {log}");
+    let log = w.audit();
+    assert!(log.contains("enroll_approved") && log.contains("enroll_denied"), "{log}");
+    assert!(
+        !log.contains("enroll_auto"),
+        "an admin approved these, not the owner key itself: {log}"
+    );
 }
 
 #[test]
 fn an_enroll_poll_without_the_keys_signature_never_returns_a_device() {
     use agent_memory_proto::v1;
     let w = World::start(Opts {
-        single_user: false,
+        admin: false,
         ..Opts::default()
     });
     let (init, out, _err) = spawn_cli(w.env.clone(), vec!["init".into(), "pending-one".into()]);

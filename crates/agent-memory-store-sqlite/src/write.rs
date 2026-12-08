@@ -15,12 +15,12 @@ use crate::store::WriterSlot;
 use crate::walsync::WalStage;
 
 pub struct SqliteWriteTxn {
-    conn: Option<Connection>,
-    slot: Arc<WriterSlot>,
-    background: bool,
+    pub(crate) conn: Option<Connection>,
+    pub(crate) slot: Arc<WriterSlot>,
+    pub(crate) background: bool,
     next_sp: u64,
     /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
-    stage: Option<Arc<WalStage>>,
+    pub(crate) stage: Option<Arc<WalStage>>,
 }
 
 impl SqliteWriteTxn {
@@ -54,7 +54,7 @@ impl SqliteWriteTxn {
         }
     }
 
-    fn reads(&self) -> Reads<'_> {
+    pub(crate) fn reads(&self) -> Reads<'_> {
         Reads(self.c())
     }
 
@@ -568,6 +568,7 @@ impl WriteTxn for SqliteWriteTxn {
                 )
                 .and_then(|mut st| st.query_row(params![w, now + lease, rid], |r| r.get(0)))
                 .map_err(|e| err("claim", e))?;
+            crate::episodes::clear_job_payload(self.c(), JobRid(rid as u64))?;
             let Some(kind) = kinds.iter().copied().find(|k| *k as i64 == kind) else {
                 continue;
             };
@@ -597,6 +598,7 @@ impl WriteTxn for SqliteWriteTxn {
             return Ok(false);
         }
         let rid = job.0 as i64;
+        crate::episodes::clear_job_payload(self.c(), job)?;
         match outcome {
             JobOutcome::Done => {
                 self.exec("finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
@@ -643,6 +645,10 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
         crate::episodes::renew_lease(self.c(), job, token, now, lease)
+    }
+
+    fn set_job_payload(&mut self, job: JobRid, token: &LeaseToken, payload: &str) -> Result<bool, StoreError> {
+        crate::episodes::set_job_payload(self.c(), job, token, payload)
     }
 
     fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError> {
@@ -724,39 +730,54 @@ impl WriteTxn for SqliteWriteTxn {
         r.map(|_| rev)
     }
 
-    fn prepare_commit(mut self: Box<Self>) -> Result<CommitStep, StoreError> {
-        if self.background {
-            return self.commit().map(CommitStep::Committed);
-        }
-        let rev = self.reads().revision()?;
-        if let Some(stage) = self.stage.clone() {
-            // Design B: commit here with NORMAL, free the writer, and hand the core a ticket.
-            let Some(c) = self.conn.take() else {
-                return Err(rows::integrity("transaction"));
-            };
-            let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
-            if r.is_err() {
-                let _ = c.execute_batch("ROLLBACK");
-            }
-            self.slot.put(c);
-            r?;
-            let seq = stage.commit_seq();
-            return Ok(CommitStep::Synced {
-                revision: rev,
-                wal: WalTicket { stage, seq },
-            });
-        }
-        let Some(c) = self.conn.take() else {
-            return Err(rows::integrity("transaction"));
-        };
-        let slot = self.slot.clone();
-        Ok(CommitStep::Durable(Box::new(move || {
-            let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
-            if r.is_err() {
-                let _ = c.execute_batch("ROLLBACK");
-            }
-            slot.put(c);
-            r.map(|_| rev)
-        })))
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
+        crate::notes::put_note_delta(self.c(), d)
+    }
+
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError> {
+        crate::notes::commit_notes(self.c(), scope, session, now, by, max_tokens)
+    }
+
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
+        crate::notes::put_watchpoint(self.c(), w)
+    }
+
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
+        crate::notes::finish_watchpoint(self.c(), w, now)
+    }
+
+    fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
+        crate::maintain::rebuild_derived(self.c())
+    }
+
+    fn purge_expired(&mut self, p: &PurgePolicy) -> Result<PurgeReport, StoreError> {
+        crate::maintain::purge_expired(self.c(), p)
+    }
+
+    fn clear_idempotency(&mut self, caller: &CredentialId, key: &str) -> Result<(), StoreError> {
+        crate::maintain::clear_idempotency(self.c(), caller, key)
+    }
+
+    fn requeue_dead(&mut self, now: Millis) -> Result<u64, StoreError> {
+        crate::maintain::requeue_dead(self.c(), now)
+    }
+
+    fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
+        crate::maintain::purge_all_content(self.c(), now, reason)
+    }
+
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
+        crate::lease::release_leases(self.c(), worker)
+    }
+
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
+        self.prepare()
     }
 }

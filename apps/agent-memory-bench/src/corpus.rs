@@ -22,8 +22,8 @@ use agent_memory_core::ports::{Embedder, Purpose, SeqIds};
 use agent_memory_core::read::lexical::{search, LexConfig};
 use agent_memory_core::runtime::codes::{CodeIndex, CODE_CANDIDATES};
 use agent_memory_core::storage::*;
-use agent_memory_testkit::embed::{EmbedConfig, GraniteEmbedder, GRANITE_R2};
 use agent_memory_testkit::conformance::mem;
+use agent_memory_testkit::embed::{EmbedConfig, GraniteEmbedder, GRANITE_R2};
 use agent_memory_testkit::BackendKind;
 use serde_json::Value;
 
@@ -91,7 +91,11 @@ pub fn embed(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), St
     if let Ok(f) = std::fs::OpenOptions::new().write(true).open(&out) {
         let _ = f.set_len((have * DIMS * 4) as u64);
     }
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&out).map_err(|e| e.to_string())?;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&out)
+        .map_err(|e| e.to_string())?;
     let purpose = if query { Purpose::Query } else { Purpose::Document };
     let t0 = Instant::now();
     let total = texts.len();
@@ -133,8 +137,7 @@ fn read_f32(p: &Path) -> Result<Vec<Vec<f32>>, String> {
     if b.len() % (DIMS * 4) != 0 {
         return Err(format!("{}: not a whole number of {DIMS}-dim rows", p.display()));
     }
-    Ok(b
-        .chunks_exact(DIMS * 4)
+    Ok(b.chunks_exact(DIMS * 4)
         .map(|r| r.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
         .collect())
 }
@@ -276,7 +279,12 @@ fn ndcg10(ranked: &[u64], rel: &HashMap<u64, u32>) -> f64 {
         .sum();
     let mut grades: Vec<u32> = rel.values().copied().collect();
     grades.sort_unstable_by(|a, b| b.cmp(a));
-    let idcg: f64 = grades.iter().take(10).enumerate().map(|(i, g)| f64::from(*g) / ((i + 2) as f64).log2()).sum();
+    let idcg: f64 = grades
+        .iter()
+        .take(10)
+        .enumerate()
+        .map(|(i, g)| f64::from(*g) / ((i + 2) as f64).log2())
+        .sum();
     if idcg == 0.0 {
         0.0
     } else {
@@ -288,7 +296,10 @@ fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, Strin
     let corpus = jsonl(&dir.join("nq/corpus.jsonl"))?;
     let queries = jsonl(&dir.join("nq/queries.jsonl"))?;
     let mut qrels: HashMap<String, HashMap<u64, u32>> = HashMap::new();
-    for l in std::fs::read_to_string(dir.join("nq/qrels.tsv")).map_err(|e| e.to_string())?.lines() {
+    for l in std::fs::read_to_string(dir.join("nq/qrels.tsv"))
+        .map_err(|e| e.to_string())?
+        .lines()
+    {
         let p: Vec<&str> = l.split('\t').collect();
         if let [q, rid, s] = p.as_slice() {
             qrels
@@ -324,14 +335,13 @@ fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, Strin
                 // passages are cut there, as the engine's own store would take them.
                 // The corpus has 17 empty passages; a gist cannot be empty, so one is stored as its title.
                 let raw = r.get("text").and_then(Value::as_str).unwrap_or("");
-                let raw = if raw.trim().is_empty() { r.get("title").and_then(Value::as_str).unwrap_or("-") } else { raw };
+                let raw = if raw.trim().is_empty() {
+                    r.get("title").and_then(Value::as_str).unwrap_or("-")
+                } else {
+                    raw
+                };
                 let text: String = raw.chars().take(2000).collect();
-                let mut m = mem(
-                    &ids,
-                    &text,
-                    agent_memory_core::model::enums::Kind::Fact,
-                    (c * 1000 + i) as i64,
-                );
+                let mut m = mem(&ids, &text, agent_memory_core::model::enums::Kind::Fact, (c * 1000 + i) as i64);
                 m.memory.search_extra = r.get("title").and_then(Value::as_str).unwrap_or("").to_string();
                 m
             })
@@ -367,7 +377,7 @@ fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, Strin
             let Some(rel) = qrels.get(qid) else { continue };
             let txn = store.read().map_err(|e| e.to_string())?;
             let r = search(txn.as_ref(), &filter, text, 10, &cfg).map_err(|e| e.to_string())?;
-            let ranked: Vec<u64> = r.hits.iter().map(|(m, _)| m.rid.0 as u64).collect();
+            let ranked: Vec<u64> = r.hits.iter().map(|(m, _)| m.rid.0).collect();
             nd += ndcg10(&ranked, rel);
             let found = ranked.iter().take(10).filter(|x| rel.contains_key(x)).count();
             rc += found as f64 / rel.len().max(1) as f64;

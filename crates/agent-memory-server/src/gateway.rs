@@ -23,8 +23,6 @@ pub struct ServerInfo {
     pub urls: Vec<String>,
     /// `sha256:<hex>` of the current and the next TLS key.
     pub pins: Vec<String>,
-    /// `auth.single_user`: automatic enrollment over the Unix socket.
-    pub single_user: bool,
     /// `agent-memoryd/<version>`.
     pub name: String,
 }
@@ -32,7 +30,8 @@ pub struct ServerInfo {
 /// The transport of a connection, as far as authorization cares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Transport {
-    /// A Unix-domain socket whose peer was checked against the server's uid.
+    /// A Unix-domain socket whose peer was checked against the server's uid (hygiene, never an
+    /// access right: nothing is approved or granted because of it, access §6.4).
     Unix { peer_uid: u32 },
     /// TLS over TCP: the peer's OS user is unknown.
     Tls,
@@ -48,19 +47,18 @@ pub struct ConnInfo {
     pub source: String,
     /// The server's own OS user.
     pub server_uid: u32,
+    /// The connection's number (0: in process); `enroll start` and an owner key's `enrollment
+    /// approve` on one connection are the owner's self-approval.
+    pub conn_id: u64,
 }
 
 impl ConnInfo {
-    /// A request from the server's own OS user over the Unix socket (automatic enrollment).
-    pub fn is_server_user_on_unix(&self) -> bool {
-        matches!(self.transport, Transport::Unix { peer_uid } if peer_uid == self.server_uid)
-    }
-
     pub fn in_process() -> ConnInfo {
         ConnInfo {
             transport: Transport::InProcess,
             source: "in-process".into(),
             server_uid: agent_memory_platform::effective_uid(),
+            conn_id: 0,
         }
     }
 }
@@ -153,11 +151,9 @@ impl Gateway {
             Payload::Json(j) => self.engine.handle_json(&who.caller, method, j),
         };
         if let Some(bg) = &self.background {
-            let agent = who.caller.agent.clone().or_else(|| match payload {
-                Payload::Binary(b) => Some(peek_meta(b).agent).filter(|a| !a.is_empty()),
-                Payload::Json(_) => None,
-            });
-            if let Some(agent) = agent {
+            // Only the agent the engine authorized and found: a name a caller merely sends
+            // (anonymous, refused or unknown) queues nothing and is never remembered.
+            if let Some(agent) = reply.agent.clone() {
                 bg.first_touch(&agent);
                 if spec.writes && reply.ok() {
                     bg.notify(&agent);
@@ -209,6 +205,13 @@ impl Gateway {
             Err(e) => return self.refuse(spec, payload, unauthenticated(&e)),
         };
         if !ops::handled(spec) {
+            if spec.role == Role::Admin && who.caller.role == CallerRole::Admin {
+                let agent = match payload {
+                    Payload::Binary(b) => Some(peek_meta(b).agent).filter(|a| !a.is_empty()),
+                    Payload::Json(_) => None,
+                };
+                self.audit_admin(&who, spec, agent.as_deref(), conn);
+            }
             return self.engine_call(&who, spec, method, payload);
         }
         // The server's own operations take the request as bytes.
@@ -229,11 +232,32 @@ impl Gateway {
             return self.finish(spec, render, Err(e));
         }
         let input = raw.input.unwrap_or_default();
+        if spec.role == Role::Admin && who.caller.role == CallerRole::Admin {
+            let agent = Some(meta.agent.as_str()).filter(|a| !a.is_empty());
+            self.audit_admin(&who, spec, agent, conn);
+        }
         match ops::run(self, conn, &who, spec, &meta, &input) {
             Ok(Some(done)) => self.finish(spec, render, Ok(done)),
             Ok(None) => self.engine_call(&who, spec, method, payload),
             Err(e) => self.finish(spec, render, Err(e)),
         }
+    }
+
+    /// Every admin operation is audited with the credential id and its kind (`owner`, `service`);
+    /// a caller the embedding program vouches for (the bench, in-process tests) has no key.
+    fn audit_admin(&self, who: &Who, spec: &MethodSpec, agent: Option<&str>, conn: &ConnInfo) {
+        if who.principal.is_none() {
+            return;
+        }
+        self.auth.audit_row(
+            "admin_op",
+            &crate::auth::AuditRow {
+                credential: &who.caller.credential,
+                agent,
+                source: Some(&conn.source),
+                detail: spec.cli,
+            },
+        );
     }
 
     fn refuse(&self, spec: &'static MethodSpec, payload: Payload<'_>, e: ApiError) -> Reply {

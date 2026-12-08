@@ -31,6 +31,18 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "About" => read::about::handle(ctx, input),
         "Relations" => read::relations::handle(ctx, input),
         "Context" => read::context::handle(ctx, input),
+        // P1a-A9
+        "NoteGet" => write::notes::get(ctx, input),
+        "NoteSet" => write::notes::set(ctx, input),
+        "NoteAppend" => write::notes::append(ctx, input),
+        "NoteClear" => write::notes::clear(ctx, input),
+        "NoteCommit" => write::notes::commit(ctx, input),
+        "WatchAdd" => write::watch::add(ctx, input),
+        "WatchList" => write::watch::list(ctx, input),
+        "WatchDone" => write::watch::done(ctx, input),
+        // P1a-A10
+        "Maintain" => write::maintain::handle(ctx, input),
+        "Status" => read::status::handle(ctx, input),
         "AgentCreate" => write::agents::create(ctx, input),
         "AgentList" => write::agents::list(ctx, input),
         "AgentShow" => write::agents::show(ctx, input),

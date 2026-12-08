@@ -334,6 +334,11 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let cfg = EngineConfig {
         commit_threads: 2,
         max_open_stores: 4,
+        recall: agent_memory_core::config::RecallConfig {
+            graph_waits_for_vector: true,
+            deadline_ms: 10_000,
+            ..Default::default()
+        },
         extract_jobs: s.episodes && s.extract_cache.is_some(),
         date_events: s.date_events,
         supersede_extracted: s.supersede_extracted,

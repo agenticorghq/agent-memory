@@ -297,9 +297,13 @@ fn enrolled_device(w: &World) -> (String, String, agent_memory_cli::keys::Device
 }
 
 fn proof_for(dev: &agent_memory_cli::keys::DeviceKey, server: &str, agent: &str, binding: &[u8], at_ms: i64) -> v1::KeyProof {
+    proof_on(false, dev, server, agent, binding, at_ms)
+}
+
+fn proof_on(unix: bool, dev: &agent_memory_cli::keys::DeviceKey, server: &str, agent: &str, binding: &[u8], at_ms: i64) -> v1::KeyProof {
     let sig = dev
         .key
-        .sign(&proof::auth_bytes(server, binding, agent, &dev.device_id, at_ms as u64))
+        .sign(&proof::auth_bytes_for(unix, server, binding, agent, &dev.device_id, at_ms as u64))
         .unwrap();
     v1::KeyProof {
         credential_id: dev.device_id.clone(),
@@ -403,7 +407,7 @@ fn over_the_unix_socket_the_server_challenges_and_the_proof_signs_the_challenge(
         };
         assert_eq!(challenge.len(), 32);
         let signed = if honest { challenge.clone() } else { vec![7u8; 32] };
-        let proof = proof_for(&dev, &server, &agent, &signed, now);
+        let proof = proof_on(true, &dev, &server, &agent, &signed, now);
         c.send(&frame::encode(0, Body::Auth(v1::Auth { key: Some(proof) })));
         let h = match c.recv(T).unwrap().body {
             Some(Body::HelloOk(h)) => h,

@@ -386,11 +386,9 @@ fn a_deadline_answers_deadline_exceeded_and_a_queued_write_never_runs() {
     }
     assert_eq!(by_id[&3], ErrorCode::DeadlineExceeded as i32);
     assert_eq!(by_id[&2], 0);
-    // The first was auto-approved (single user, same uid): nothing pending, and the second left no trace.
+    // The first is pending (nothing is approved by the peer uid), and the second left no trace.
     let after = w.running().gateway.auth.pending_enrollments().len();
-    assert_eq!(before, after);
-    let devices = w.running().gateway.auth.devices(None).len();
-    assert_eq!(devices, 1, "only the first write ran");
+    assert_eq!(before + 1, after, "only the first write ran");
 }
 
 #[test]

@@ -107,8 +107,13 @@ pub fn parse(text: &str, dir_name: &str) -> Result<Identity, String> {
         return Err("server needs an id and at least one url".into());
     }
     for u in &urls {
-        if !(u.starts_with("unix:") || u.starts_with("tls://")) {
-            return Err(format!("server url {u:?} must be unix:default, unix:<path> or tls://host:port"));
+        // A committed file is shared: a relative or odd socket path would point the CLI at a
+        // socket another person controls (audit finding 1).
+        let unix_ok = u == "unix:default" || u.strip_prefix("unix:").is_some_and(|p| p.starts_with('/') && !p.contains('\0'));
+        if !(unix_ok || u.starts_with("tls://")) {
+            return Err(format!(
+                "server url {u:?} must be unix:default, unix:/absolute/path or tls://host:port"
+            ));
         }
     }
     if pins.len() > 2 || pins.iter().any(|p| proof::parse_pin(p).is_none() || !p.starts_with("sha256:")) {

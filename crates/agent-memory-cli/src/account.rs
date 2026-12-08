@@ -1,6 +1,6 @@
 //! `init`, `whoami`, `login`, `logout` (access §5) and the spool commands: the commands that are
-//! not one operation call. `init` and `login` enroll this machine's device key (device code,
-//! automatic for the server's own OS user over the Unix socket in single-user mode); `whoami`
+//! not one operation call. `init` and `login` enroll this machine's device key (device code; the
+//! owner admin key, when this machine holds it, approves its own request, access §6.3); `whoami`
 //! asks the server to confirm the credential; `logout` revokes and forgets it; `spool` shows and
 //! replays the writes that waited for the server.
 
@@ -21,10 +21,8 @@ use crate::session::{self, Cred, Failure, Session};
 use crate::spool::Spool;
 use crate::tables::by_cli;
 
-const ENROLL_WAIT: Duration = Duration::from_secs(600);
-
 /// An operation call with typed input and output (`render: none`).
-fn typed_call<I: Message, O: Message + Default>(
+pub(crate) fn typed_call<I: Message, O: Message + Default>(
     env: &Env,
     s: &Session,
     g: &request::Globals,
@@ -60,14 +58,14 @@ fn typed_call<I: Message, O: Message + Default>(
 
 /// Any `XResponse` with its data left encoded.
 #[derive(Clone, PartialEq, Message)]
-struct RawResp {
+pub(crate) struct RawResp {
     #[prost(message, optional, tag = "2")]
-    error: Option<v1::Error>,
+    pub(crate) error: Option<v1::Error>,
     #[prost(bytes = "vec", optional, tag = "3")]
-    data: Option<Vec<u8>>,
+    pub(crate) data: Option<Vec<u8>>,
 }
 
-fn error_failure(e: &v1::Error) -> Failure {
+pub(crate) fn error_failure(e: &v1::Error) -> Failure {
     let code = match ErrorCode::try_from(e.code) {
         Ok(ErrorCode::Unauthenticated) => "unauthenticated",
         Ok(ErrorCode::Forbidden) => "forbidden",
@@ -82,7 +80,7 @@ fn error_failure(e: &v1::Error) -> Failure {
     Failure::new(code, e.message.clone(), e.hint.clone())
 }
 
-fn call_failure(e: CallError) -> Failure {
+pub(crate) fn call_failure(e: CallError) -> Failure {
     match e {
         CallError::Offline(m) => Failure::new(
             "unavailable",
@@ -98,123 +96,16 @@ fn call_failure(e: CallError) -> Failure {
     }
 }
 
-fn platform() -> &'static str {
+pub(crate) fn platform() -> &'static str {
     std::env::consts::OS
 }
 
-fn device_name(env: &Env) -> String {
+pub(crate) fn device_name(env: &Env) -> String {
     env.var("HOSTNAME")
         .map(str::to_string)
         .or_else(|| std::fs::read_to_string("/etc/hostname").ok().map(|h| h.trim().to_string()))
         .filter(|h| !h.is_empty() && h.len() <= 48)
         .unwrap_or_else(|| "this machine".into())
-}
-
-/// The enrollment of this machine's key: `enroll start`, then `enroll poll` signed with the key
-/// until the server approves (automatic, or an admin approves the printed code), is refused or the
-/// code expires. Returns the device id and the identity the server issued.
-fn enroll(
-    env: &Env,
-    io: &mut Io,
-    s: &Session,
-    g: &request::Globals,
-    key: &agent_memory_platform::keystore::Key,
-    target: v1::enroll_start_input::Target,
-    no_wait: bool,
-) -> Result<(String, String, v1::AgentIdentity), Failure> {
-    let spki =
-        proof::spki_from_point(&key.public_point()).ok_or_else(|| Failure::new("internal", "the key's public point is malformed", ""))?;
-    let start_input = v1::EnrollStartInput {
-        device_name: device_name(env),
-        platform: platform().into(),
-        public_key: spki,
-        protection: KeyProtection::File as i32,
-        fido2_credential: None,
-        target: Some(target),
-    };
-    // The first contact is anonymous: the server's id comes back in its `HelloOk`.
-    let none_meta = || MetaParts {
-        agent: "",
-        render: Render::None,
-        idempotency_key: None,
-        session: None,
-        parent_session: None,
-        subagent: None,
-        model: None,
-        trajectory: None,
-        workspace: None,
-        dry_run: false,
-        deadline_ms: None,
-        act_as: None,
-        content_trust: None,
-    };
-    let method = by_cli("enroll start").map(|o| o.path()).unwrap_or_default();
-    let req = request::encode_request(&none_meta(), &start_input.encode_to_vec());
-    let reply = client::call(&route(env, s, g), &Cred::Anonymous.as_who(), &method, &req, None).map_err(call_failure)?;
-    let raw = RawResp::decode(reply.result.response.as_slice()).map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
-    if let Some(e) = raw.error {
-        return Err(error_failure(&e));
-    }
-    let started = v1::EnrollStartOutput::decode(raw.data.unwrap_or_default().as_slice())
-        .map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
-    let server_id = reply.server_id().to_string();
-    let mut printed = false;
-    let deadline = Instant::now() + ENROLL_WAIT;
-    loop {
-        let message = proof::enroll_bytes(&started.enrollment_id, &started.nonce);
-        let signature = key.sign(&message).map_err(|e| Failure::new("internal", e.to_string(), ""))?;
-        let poll_input = v1::EnrollPollInput {
-            enrollment_id: started.enrollment_id.clone(),
-            signature: signature.to_vec(),
-        };
-        let req = request::encode_request(&none_meta(), &poll_input.encode_to_vec());
-        let method = by_cli("enroll poll").map(|o| o.path()).unwrap_or_default();
-        let reply = client::call(&route(env, s, g), &Cred::Anonymous.as_who(), &method, &req, None).map_err(call_failure)?;
-        let raw = RawResp::decode(reply.result.response.as_slice()).map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
-        if let Some(e) = raw.error {
-            return Err(error_failure(&e));
-        }
-        let out = v1::EnrollPollOutput::decode(raw.data.unwrap_or_default().as_slice())
-            .map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
-        match out.state.as_str() {
-            "approved" => {
-                let device = out
-                    .device_id
-                    .ok_or_else(|| Failure::new("internal", "approved without a device id", ""))?;
-                let identity = out
-                    .identity
-                    .ok_or_else(|| Failure::new("internal", "approved without an identity", ""))?;
-                return Ok((server_id, device, identity));
-            }
-            "denied" => {
-                return Err(Failure::new(
-                    "forbidden",
-                    "the admin denied this enrollment",
-                    "ask the admin why, then run the command again",
-                ))
-            }
-            "expired" => {
-                return Err(Failure::new(
-                    "unauthenticated",
-                    "the enrollment code expired before it was approved",
-                    "run the command again",
-                ))
-            }
-            _ => {}
-        }
-        if !printed {
-            io.say(&format!("approval needed: {}\n", started.approve_hint));
-            printed = true;
-        }
-        if no_wait || Instant::now() >= deadline {
-            return Err(Failure::new(
-                "unauthenticated",
-                "this machine is not enrolled yet: waiting for the admin's approval",
-                format!("{}; then run: agent-memory login", started.approve_hint),
-            ));
-        }
-        std::thread::sleep(Duration::from_secs(u64::from(started.interval_s.max(1))));
-    }
 }
 
 fn first_positional(p: &request::Parsed) -> Option<&str> {
@@ -284,7 +175,7 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         handle: handle.clone(),
         display_name: display_name.clone(),
     });
-    let (server_id, device_id, issued) = match enroll(env, io, &anonymous, &g, &key, target, g.no_wait) {
+    let (server_id, device_id, issued) = match crate::enroll::enroll(env, io, &anonymous, &g, &key, target, g.no_wait) {
         Ok(r) => r,
         Err(f) => {
             let _ = std::fs::remove_file(&pending);
@@ -419,7 +310,7 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         }
     };
     let target = v1::enroll_start_input::Target::AgentId(identity.agent_id.clone());
-    match enroll(env, io, &anonymous, &g, &key, target, g.no_wait) {
+    match crate::enroll::enroll(env, io, &anonymous, &g, &key, target, g.no_wait) {
         Ok((server_id, device_id, issued)) => {
             if !issued.agent_id.is_empty() && issued.agent_id != identity.agent_id {
                 return print_failure(
@@ -677,6 +568,13 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
                 left -= 1;
             }
             Ok(reply) if reply.unauthenticated() => break,
+            // A transient answer (`busy`, `unavailable`, `internal`, `storage`, `not_found` while an
+            // agent is detached, ...) keeps the record for the next replay.
+            Ok(reply) if !permanent_refusal(reply.result.code) => {
+                if reply.result.code == ErrorCode::Busy as i32 || reply.result.code == ErrorCode::Unavailable as i32 {
+                    break;
+                }
+            }
             Ok(reply) => {
                 let why = RawResp::decode(reply.result.response.as_slice())
                     .ok()
@@ -689,4 +587,35 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
         }
     }
     (applied, left)
+}
+
+/// The answers that no retry can change: only these move a spooled record to `rejected/`
+/// (interfaces §5: `invalid_input`, `forbidden`, `conflict`).
+pub fn permanent_refusal(code: i32) -> bool {
+    [ErrorCode::InvalidInput, ErrorCode::Forbidden, ErrorCode::Conflict]
+        .iter()
+        .any(|c| *c as i32 == code)
+}
+
+#[cfg(test)]
+mod replay_tests {
+    use super::*;
+
+    #[test]
+    fn only_permanent_codes_reject_a_spooled_record() {
+        for c in [ErrorCode::InvalidInput, ErrorCode::Forbidden, ErrorCode::Conflict] {
+            assert!(permanent_refusal(c as i32), "{c:?}");
+        }
+        for c in [
+            ErrorCode::Busy,
+            ErrorCode::Unavailable,
+            ErrorCode::Internal,
+            ErrorCode::Storage,
+            ErrorCode::NotFound,
+            ErrorCode::DeadlineExceeded,
+            ErrorCode::Cancelled,
+        ] {
+            assert!(!permanent_refusal(c as i32), "{c:?}");
+        }
+    }
 }
