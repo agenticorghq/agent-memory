@@ -97,7 +97,7 @@ pub fn run(
         "AdminKeyAdd" => admin_key_add(gw, who, input),
         "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
         "ModelList" | "ModelInstall" | "ModelUse" | "ModelGc" => crate::model::run(gw, spec, input),
-        "TlsRotate" => tls_rotate(gw, who, meta),
+        "TlsRotate" => tls_rotate(gw, who, input),
         "AgentDelete" => crate::admin_api::agent_delete(gw, who, input),
         "AgentUpload" => crate::admin_import::upload(gw, who, input),
         "AgentImport" => crate::admin_import::import(gw, who, input),
@@ -716,22 +716,19 @@ fn admin_key_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done
     )
 }
 
-/// The idempotency key `agent-memory tls rotate --force` sends: the IDL has no field for the flag.
-pub const FORCE_KEY: &str = "force";
-
 /// `tls rotate` (server and CLI §4.3): the next key becomes current, a new next key is made, the
 /// listener presents the new current key to new connections, and the pins come back for identity
 /// files (which already carry the old next key's pin as their second one, so they keep working).
 ///
 /// A second rotation inside the window (24 hours by default) is refused unless `--force` is given:
-/// clients pinned to the previous key would match neither key (round 20). The IDL has no field for
-/// the flag, so the CLI sends it as the reserved idempotency key [`FORCE_KEY`].
-fn tls_rotate(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, ApiError> {
+/// clients pinned to the previous key would match neither key (round 20); `input.force` overrides.
+fn tls_rotate(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: TlsRotateInput = decode(input)?;
     let tls = gw
         .tls()
         .ok_or_else(|| ApiError::unsupported("this server has no TLS identity to rotate"))?;
     let now = gw.auth.now();
-    if let (Some(last), false) = (tls.last_rotated_ms(), meta.idempotency_key == FORCE_KEY) {
+    if let (Some(last), false) = (tls.last_rotated_ms(), inp.force) {
         let window = tls.window().as_millis() as i64;
         let age = now.saturating_sub(last).max(0);
         if age < window {

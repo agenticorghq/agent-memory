@@ -178,8 +178,7 @@ every flow as a diagram.
   identity files carry both pins, so rotation needs no file edits until the following rotation. A
   second rotation within 24 hours (configurable, `AGENT_MEMORY_TLS_ROTATE_WINDOW_S`) answers
   `conflict` ("clients pinned to the previous key will fail; update identity-file pins first")
-  unless `--force` is given (round 20). The IDL has no field for the flag, so the CLI sends it as the
-  reserved idempotency key `force`.
+  unless `--force` (`TlsRotateInput.force`) is given (round 20).
 - **A token on every connection**: the access token (or a device proof) travels in `Hello`, inside
   TLS, and on the HTTP API in every request's `Authorization` header; there is no unauthenticated
   call except `hello`, `schema` and enrollment.

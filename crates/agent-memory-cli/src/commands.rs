@@ -350,10 +350,7 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
     let root = identity::repo_root(env);
     let workspace = root.join(".git").exists().then(|| root.to_string_lossy().into_owned());
     // Every write carries an idempotency key: a retry, a renewal or a spool replay repeats it.
-    let key = if op.name == "TlsRotate" && g.force {
-        // The IDL has no field for the flag: the server reads this reserved key.
-        Some("force".to_string())
-    } else if op.writes {
+    let key = if op.writes {
         Some(g.idempotency_key.clone().unwrap_or_else(|| crate::util::ulid(env.now_ms())))
     } else {
         g.idempotency_key.clone()

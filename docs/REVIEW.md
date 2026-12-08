@@ -244,9 +244,10 @@ changes, one commit each, no IDL change.
   `archived`.
 - **`tls rotate` twice**: refused within 24 hours (`AGENT_MEMORY_TLS_ROTATE_WINDOW_S`) with
   `conflict`, "clients pinned to the previous key will fail; update identity-file pins first", unless
-  `--force`. The IDL has no field for the flag, so the CLI sends it as the reserved idempotency key
-  `force`; the last rotation's time is `server/tls-rotated-at`. Runbook and server and CLI §4.3
-  updated.
+  `--force`, an additive IDL field `TlsRotateInput.force = 1` (a first build sent the flag as a
+  reserved idempotency key; replaced before merge, since a replayed key could return the earlier
+  answer without rotating); the last rotation's time is `server/tls-rotated-at`. Runbook and server
+  and CLI §4.3 updated.
 
 ## Round 19 (2026-12-08): specs in line with P1a as built
 
