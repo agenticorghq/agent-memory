@@ -75,7 +75,9 @@ pub fn unix(shared: Arc<Shared>, path: &Path) -> io::Result<Listener> {
             }
             let Ok(stream) = stream else { continue };
             let shared = shared.clone();
-            let _ = std::thread::Builder::new().name("conn-unix".into()).spawn(move || serve_unix(shared, stream, server_uid));
+            let _ = std::thread::Builder::new()
+                .name("conn-unix".into())
+                .spawn(move || serve_unix(shared, stream, server_uid));
         }
     })?;
     let wake_path = path.to_path_buf();
@@ -104,7 +106,14 @@ fn serve_unix(shared: Arc<Shared>, stream: UnixStream, server_uid: u32) {
         source: "unix".into(),
         server_uid,
     };
-    conn::serve(shared, info, Binding::Challenge, reader, writer, Box::new(StreamControl { stream: ctl }));
+    conn::serve(
+        shared,
+        info,
+        Binding::Challenge,
+        reader,
+        writer,
+        Box::new(StreamControl { stream: ctl }),
+    );
 }
 
 /// Binds the TLS port (port 0 picks a free one); the listener starts with [`tls`], once the
@@ -154,7 +163,9 @@ fn serve_tls(shared: Arc<Shared>, tcp: TcpStream, config: Arc<rustls::ServerConf
     let Ok(ctl) = tcp.try_clone() else { return };
     // A peer that does not finish the handshake in time is dropped silently.
     let handshake_timeout = shared.limits.preface_timeout.max(Duration::from_secs(2));
-    let Ok(accepted) = tls_io::accept(tcp, config, handshake_timeout) else { return };
+    let Ok(accepted) = tls_io::accept(tcp, config, handshake_timeout) else {
+        return;
+    };
     let info = ConnInfo {
         transport: Transport::Tls,
         source,

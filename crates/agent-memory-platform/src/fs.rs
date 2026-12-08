@@ -70,7 +70,11 @@ pub fn check_private_dir(dir: &Path) -> Result<(), FsError> {
         return Err(FsError::Unsafe(format!("{} is owned by uid {}", dir.display(), md.uid())));
     }
     if md.mode() & 0o077 != 0 {
-        return Err(FsError::Unsafe(format!("{} has mode {:o}, want 0700", dir.display(), md.mode() & 0o7777)));
+        return Err(FsError::Unsafe(format!(
+            "{} has mode {:o}, want 0700",
+            dir.display(),
+            md.mode() & 0o7777
+        )));
     }
     Ok(())
 }
@@ -129,7 +133,9 @@ pub(crate) fn libc_nofollow() -> i32 {
 /// directory. A crash leaves at most a temporary file. The directory must be private already.
 pub fn write_private_atomic(path: &Path, bytes: &[u8], replace: bool) -> Result<(), FsError> {
     let dir = path.parent().ok_or_else(|| FsError::Unsafe("the path has no directory".into()))?;
-    let name = path.file_name().ok_or_else(|| FsError::Unsafe("the path has no file name".into()))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| FsError::Unsafe("the path has no file name".into()))?;
     let mut tmp_name = std::ffi::OsString::from(".");
     tmp_name.push(name);
     tmp_name.push(format!(".tmp.{}.{}", std::process::id(), next_tmp()));
@@ -147,7 +153,11 @@ pub fn write_private_atomic(path: &Path, bytes: &[u8], replace: bool) -> Result<
         if replace {
             fs::rename(&tmp, path)?;
         } else if let Err(e) = sys::rename_noreplace(&tmp, path) {
-            return Err(if e.kind() == io::ErrorKind::AlreadyExists { FsError::Exists } else { FsError::Io(e) });
+            return Err(if e.kind() == io::ErrorKind::AlreadyExists {
+                FsError::Exists
+            } else {
+                FsError::Io(e)
+            });
         }
         fsync_dir(dir)?;
         Ok(())
@@ -206,7 +216,10 @@ mod tests {
         ensure_private_dir(&d).unwrap();
         fs::set_permissions(&d, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(matches!(check_private_dir(&d), Err(FsError::Unsafe(_))));
-        assert!(matches!(ensure_private_dir(&d), Err(FsError::Unsafe(_))), "an existing wide directory is refused");
+        assert!(
+            matches!(ensure_private_dir(&d), Err(FsError::Unsafe(_))),
+            "an existing wide directory is refused"
+        );
         let link = tmp("link");
         symlink(&d, &link).unwrap();
         assert!(matches!(check_private_dir(&link), Err(FsError::Unsafe(_))), "a symlink is refused");

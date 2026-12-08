@@ -54,7 +54,11 @@ fn no_preface_in_time_closes_silently() {
     let mut c = Raw::connect(&w.sock);
     let t = Instant::now();
     assert!(c.closed_within(WAIT));
-    assert!(t.elapsed() >= Duration::from_millis(250), "not before the timeout: {:?}", t.elapsed());
+    assert!(
+        t.elapsed() >= Duration::from_millis(250),
+        "not before the timeout: {:?}",
+        t.elapsed()
+    );
 }
 
 #[test]
@@ -81,7 +85,15 @@ fn protocol_errors_send_go_away_with_the_last_call_id_and_close() {
     // A reused id, and a lower one: GoAway reports the highest accepted.
     for bad in [3u64, 2] {
         let mut c = Raw::connect(&w.sock);
-        c.send(&[preface(), hello(None), call_frame(1, &method("Hello"), hello_call()), call_frame(3, &method("Hello"), hello_call())].concat());
+        c.send(
+            &[
+                preface(),
+                hello(None),
+                call_frame(1, &method("Hello"), hello_call()),
+                call_frame(3, &method("Hello"), hello_call()),
+            ]
+            .concat(),
+        );
         c.send(&call_frame(bad, &method("Hello"), hello_call()));
         let mut results = 0;
         let go_away = loop {
@@ -122,10 +134,10 @@ fn protocol_errors_send_go_away_with_the_last_call_id_and_close() {
 fn bad_lengths_and_undecodable_frames_close_with_go_away() {
     let w = World::new();
     for body in [
-        vec![0, 0, 0, 0],                         // length 0
-        vec![0, 0x40, 0, 1],                      // 4 MiB + 1
-        vec![0xff, 0xff, 0xff, 0xff],             // far over
-        vec![0, 0, 0, 3, 0x22, 0xff, 0xff],       // a frame that does not decode
+        vec![0, 0, 0, 0],                   // length 0
+        vec![0, 0x40, 0, 1],                // 4 MiB + 1
+        vec![0xff, 0xff, 0xff, 0xff],       // far over
+        vec![0, 0, 0, 3, 0x22, 0xff, 0xff], // a frame that does not decode
     ] {
         let mut c = Raw::connect(&w.sock);
         c.send(&[preface(), hello(None), body].concat());
@@ -189,7 +201,11 @@ fn hello_and_call_in_one_write_get_hello_ok_and_a_result() {
     let r = result_of(&second);
     assert_eq!(r.code, 0);
     assert_eq!(r.exit, v1::ExitClass::Ok as i32);
-    assert!(String::from_utf8_lossy(&r.rendered).starts_with("agent-memoryd/"), "{:?}", r.rendered);
+    assert!(
+        String::from_utf8_lossy(&r.rendered).starts_with("agent-memoryd/"),
+        "{:?}",
+        r.rendered
+    );
     assert!(r.response.is_empty(), "with render text the response is omitted (protocol §5)");
 }
 
@@ -207,7 +223,14 @@ fn a_protocol_major_the_server_does_not_speak_is_refused_in_hello_ok() {
             auth: None,
         }),
     );
-    c.send(&[preface(), bytes, call_frame(1, &method("Whoami"), request(Default::default(), &v1::WhoamiInput {}))].concat());
+    c.send(
+        &[
+            preface(),
+            bytes,
+            call_frame(1, &method("Whoami"), request(Default::default(), &v1::WhoamiInput {})),
+        ]
+        .concat(),
+    );
     let h = match c.recv(WAIT).unwrap().body {
         Some(Body::HelloOk(h)) => h,
         other => panic!("{other:?}"),
@@ -239,7 +262,10 @@ fn a_thousand_pipelined_calls_are_matched_by_id_and_answered_once() {
     writer.join().unwrap();
     assert_eq!(seen.iter().next(), Some(&1));
     assert_eq!(seen.iter().next_back(), Some(&1000));
-    assert!(c.recv(Duration::from_millis(200)).is_none(), "nothing more than one Result per call");
+    assert!(
+        c.recv(Duration::from_millis(200)).is_none(),
+        "nothing more than one Result per call"
+    );
 }
 
 #[test]
@@ -248,7 +274,11 @@ fn cancel_answers_cancelled_once_and_a_started_write_keeps_its_result() {
     let mut c = Raw::connect(&w.sock);
     c.send(&[preface(), hello(None)].concat());
     // A read that is cancelled while it runs.
-    c.send(&call_frame(1, &method("Schema"), request(Default::default(), &v1::SchemaInput { op: "remember".into() })));
+    c.send(&call_frame(
+        1,
+        &method("Schema"),
+        request(Default::default(), &v1::SchemaInput { op: "remember".into() }),
+    ));
     std::thread::sleep(Duration::from_millis(100));
     let t = Instant::now();
     c.send(&frame::encode(1, Body::Cancel(v1::Cancel {})));
@@ -302,15 +332,26 @@ fn a_deadline_answers_deadline_exceeded_and_a_queued_write_never_runs() {
         deadline_ms: Some(80),
         ..Default::default()
     };
-    c.send(&call_frame(1, &method("Schema"), request(meta, &v1::SchemaInput { op: "remember".into() })));
+    c.send(&call_frame(
+        1,
+        &method("Schema"),
+        request(meta, &v1::SchemaInput { op: "remember".into() }),
+    ));
     let t = Instant::now();
     let mut f = c.recv(Duration::from_secs(2)).unwrap();
     if matches!(f.body, Some(Body::HelloOk(_))) {
         f = c.recv(Duration::from_secs(2)).unwrap();
     }
     assert_eq!((f.id, result_of(&f).code), (1, ErrorCode::DeadlineExceeded as i32));
-    assert!(t.elapsed() < Duration::from_millis(350), "answered at the deadline, not when the call finished: {:?}", t.elapsed());
-    assert!(c.recv(Duration::from_millis(600)).is_none(), "the late result is dropped: one Result per call");
+    assert!(
+        t.elapsed() < Duration::from_millis(350),
+        "answered at the deadline, not when the call finished: {:?}",
+        t.elapsed()
+    );
+    assert!(
+        c.recv(Duration::from_millis(600)).is_none(),
+        "the late result is dropped: one Result per call"
+    );
     // Two writes on one connection run in order: the second waits behind the first (400 ms) and
     // its 50 ms deadline passes while it is queued, so it answers deadline_exceeded and never runs.
     let mk = |handle: &str| v1::EnrollStartInput {
@@ -362,7 +403,11 @@ fn the_server_stops_reading_at_the_in_flight_limit() {
     let mut c = Raw::connect(&w.sock);
     let mut wire = [preface(), hello(None)].concat();
     for id in 1..=6u64 {
-        wire.extend(call_frame(id, &method("Schema"), request(Default::default(), &v1::SchemaInput { op: "recall".into() })));
+        wire.extend(call_frame(
+            id,
+            &method("Schema"),
+            request(Default::default(), &v1::SchemaInput { op: "recall".into() }),
+        ));
     }
     let t = Instant::now();
     c.send(&wire);
@@ -385,7 +430,11 @@ fn idle_connections_get_go_away_idle_but_not_while_a_call_is_in_flight() {
     });
     let mut c = Raw::connect(&w.sock);
     c.send(&[preface(), hello(None)].concat());
-    c.send(&call_frame(1, &method("Schema"), request(Default::default(), &v1::SchemaInput { op: "recall".into() })));
+    c.send(&call_frame(
+        1,
+        &method("Schema"),
+        request(Default::default(), &v1::SchemaInput { op: "recall".into() }),
+    ));
     let mut frames = vec![];
     let t = Instant::now();
     while let Some(f) = c.recv(Duration::from_secs(3)) {
@@ -395,11 +444,21 @@ fn idle_connections_get_go_away_idle_but_not_while_a_call_is_in_flight() {
             break;
         }
     }
-    let result_at = frames.iter().find(|(_, f)| matches!(f.body, Some(Body::Result(_)))).map(|(t, _)| *t).expect("the call's result");
-    let go_away = frames.iter().find(|(_, f)| matches!(f.body, Some(Body::GoAway(_)))).expect("GoAway idle");
+    let result_at = frames
+        .iter()
+        .find(|(_, f)| matches!(f.body, Some(Body::Result(_))))
+        .map(|(t, _)| *t)
+        .expect("the call's result");
+    let go_away = frames
+        .iter()
+        .find(|(_, f)| matches!(f.body, Some(Body::GoAway(_))))
+        .expect("GoAway idle");
     assert_eq!(go_away_of(&go_away.1).reason, "idle");
     assert_eq!(go_away_of(&go_away.1).last_call_id, 1);
-    assert!(result_at >= Duration::from_millis(450), "the call was not interrupted by the idle timer: {result_at:?}");
+    assert!(
+        result_at >= Duration::from_millis(450),
+        "the call was not interrupted by the idle timer: {result_at:?}"
+    );
     assert!(go_away.0 > result_at, "idle counts from the end of the last call");
     assert!(c.closed_within(WAIT));
 }
@@ -410,7 +469,11 @@ fn graceful_shutdown_sends_go_away_and_finishes_the_calls_in_flight() {
     let mut c = Raw::connect(&w.sock);
     c.send(&[preface(), hello(None)].concat());
     for id in 1..=3u64 {
-        c.send(&call_frame(id, &method("Schema"), request(Default::default(), &v1::SchemaInput { op: "recall".into() })));
+        c.send(&call_frame(
+            id,
+            &method("Schema"),
+            request(Default::default(), &v1::SchemaInput { op: "recall".into() }),
+        ));
     }
     std::thread::sleep(Duration::from_millis(100));
     let running = w.running.take().unwrap();
@@ -473,7 +536,12 @@ fn another_os_user_is_refused() {
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(stdout.trim(), "0", "the other user got nothing: {stdout} {}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(
+        stdout.trim(),
+        "0",
+        "the other user got nothing: {stdout} {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     // The same connection as the server's own user works.
     let mut c = Raw::connect(&w.sock);
     c.send(&[preface(), hello(None)].concat());

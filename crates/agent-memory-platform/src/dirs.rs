@@ -22,7 +22,9 @@ pub fn config_dir() -> PathBuf {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        env_dir("XDG_CONFIG_HOME").unwrap_or_else(|| home().join(".config")).join("agent-memory")
+        env_dir("XDG_CONFIG_HOME")
+            .unwrap_or_else(|| home().join(".config"))
+            .join("agent-memory")
     }
 }
 
@@ -37,7 +39,9 @@ pub fn state_dir() -> PathBuf {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        env_dir("XDG_STATE_HOME").unwrap_or_else(|| home().join(".local/state")).join("agent-memory")
+        env_dir("XDG_STATE_HOME")
+            .unwrap_or_else(|| home().join(".local/state"))
+            .join("agent-memory")
     }
 }
 

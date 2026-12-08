@@ -11,6 +11,7 @@
 
 pub mod catalogue;
 pub mod cli_tables;
+pub mod compat;
 pub mod compile;
 pub mod docs;
 pub mod envelopes;

@@ -91,7 +91,14 @@ pub fn render(pool: &DescriptorPool) -> Result<String, String> {
     s.push_str("// The field tree of every operation's input and the OpSpec of every method (interfaces §2.3).\n\n");
     for (full, e) in &walk.enums {
         let words: Vec<String> = enum_words(e).iter().map(|(w, n)| format!("({w:?}, {n})")).collect();
-        writeln!(s, "static E_{}: [(&str, i32); {}] = [{}];", static_name(full), words.len(), words.join(", ")).map_err(|e| e.to_string())?;
+        writeln!(
+            s,
+            "static E_{}: [(&str, i32); {}] = [{}];",
+            static_name(full),
+            words.len(),
+            words.join(", ")
+        )
+        .map_err(|e| e.to_string())?;
     }
     for (full, m) in &walk.messages {
         let mut fields = Vec::new();
@@ -105,7 +112,14 @@ pub fn render(pool: &DescriptorPool) -> Result<String, String> {
                 f.is_map()
             ));
         }
-        writeln!(s, "static M_{}: [F; {}] = [{}];", static_name(full), fields.len(), fields.join(", ")).map_err(|e| e.to_string())?;
+        writeln!(
+            s,
+            "static M_{}: [F; {}] = [{}];",
+            static_name(full),
+            fields.len(),
+            fields.join(", ")
+        )
+        .map_err(|e| e.to_string())?;
     }
     s.push_str("\npub static OPS: &[Op] = &[\n");
     for (m, input) in methods.iter().zip(&inputs) {

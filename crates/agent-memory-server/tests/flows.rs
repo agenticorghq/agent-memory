@@ -13,7 +13,11 @@ use support::*;
 fn init_remember_get_forget_over_the_unix_socket() {
     let w = World::new();
     let init = w.init_agent("backend");
-    assert!(init.out.contains("agt_") && init.out.contains(".agents/agent-memory/backend/agent-memory.json"), "{}", init.out);
+    assert!(
+        init.out.contains("agt_") && init.out.contains(".agents/agent-memory/backend/agent-memory.json"),
+        "{}",
+        init.out
+    );
     // The identity file: the schema of access §3, no secrets, the server's id, URLs and both pins.
     let file = w.repo.join(".agents/agent-memory/backend/agent-memory.json");
     let id = identity::parse(&std::fs::read_to_string(&file).unwrap(), "backend").unwrap();
@@ -22,9 +26,17 @@ fn init_remember_get_forget_over_the_unix_socket() {
     assert!(id.urls.iter().any(|u| u.starts_with("unix:")) && id.urls.iter().any(|u| u.starts_with("tls://127.0.0.1:")));
     assert!(id.agent_id.starts_with("agt_") && id.display_name == "Agent backend");
     let text = std::fs::read_to_string(&file).unwrap();
-    assert!(!text.contains("amt_") && !text.contains("key") || text.contains("tls_pins"), "no secrets: {text}");
+    assert!(
+        !text.contains("amt_") && !text.contains("key") || text.contains("tls_pins"),
+        "no secrets: {text}"
+    );
     // remember -> get -> forget -> get (the tombstone).
-    let remembered = w.cli(&["remember", "Billing tests fail on macOS because the rounding mode differs from Linux", "--kind", "lesson"]);
+    let remembered = w.cli(&[
+        "remember",
+        "Billing tests fail on macOS because the rounding mode differs from Linux",
+        "--kind",
+        "lesson",
+    ]);
     assert_eq!(remembered.code, 0, "{}", remembered.all());
     assert!(remembered.out.starts_with("ok m-"), "{:?}", remembered.out);
     let r = remembered.written_ref();
@@ -38,14 +50,22 @@ fn init_remember_get_forget_over_the_unix_socket() {
     assert_eq!(after.code, 0, "{}", after.all());
     assert!(after.out.contains(&r), "the tombstone is still there: {}", after.out);
     let tomb = w.cli(&["get", &r, "--format", "json"]);
-    assert!(tomb.out.contains("\"status\":\"retired\"") && tomb.out.contains("\"retired_reason\":\"retracted\""), "{}", tomb.out);
+    assert!(
+        tomb.out.contains("\"status\":\"retired\"") && tomb.out.contains("\"retired_reason\":\"retracted\""),
+        "{}",
+        tomb.out
+    );
     // JSON output is the envelope of interfaces §3.2.
     let json = w.cli(&["get", &r, "--format", "json"]);
     assert!(json.out.starts_with("{\"ok\":true,\"data\":"), "{}", json.out);
     // whoami asks the server to confirm the credential.
     let who = w.cli(&["whoami"]);
     assert_eq!(who.code, 0, "{}", who.all());
-    assert!(who.out.contains("backend (agt_") && who.out.contains("only identity file") && who.out.contains("role    agent"), "{}", who.out);
+    assert!(
+        who.out.contains("backend (agt_") && who.out.contains("only identity file") && who.out.contains("role    agent"),
+        "{}",
+        who.out
+    );
     assert!(who.out.contains("0600 key file"), "{}", who.out);
 }
 
@@ -54,12 +74,19 @@ fn the_same_round_trip_over_tls_with_the_server_key_pinned() {
     let w = World::new();
     w.init_agent("backend");
     let env = w.tls_env(&w.repo);
-    let remembered = run_cli(&env, &["remember", "The deploy runs from the release branch only", "--about", "Deploy"]);
+    let remembered = run_cli(
+        &env,
+        &["remember", "The deploy runs from the release branch only", "--about", "Deploy"],
+    );
     assert_eq!(remembered.code, 0, "{}", remembered.all());
     let r = remembered.written_ref();
     // The first call had no token: the device proof signed the TLS exporter and the grant was cached.
     let tokens = env.runtime_dir.clone().unwrap().join("tokens");
-    assert_eq!(std::fs::read_dir(&tokens).unwrap().count(), 1, "the token is cached under the runtime directory");
+    assert_eq!(
+        std::fs::read_dir(&tokens).unwrap().count(),
+        1,
+        "the token is cached under the runtime directory"
+    );
     let got = run_cli(&env, &["get", &r]);
     assert_eq!(got.code, 0, "{}", got.all());
     assert!(got.out.contains("release branch"), "{}", got.out);
@@ -95,9 +122,16 @@ fn two_agents_never_see_each_other() {
     assert!(!found.out.contains("secret recipe"), "{}", found.all());
     // B's credential naming A's agent id: the server answers not_found, never forbidden, and the
     // answer is the one for an agent that does not exist.
-    let a_id = identity::parse(&std::fs::read_to_string(w.root.join("repo-a/.agents/agent-memory/alpha/agent-memory.json")).unwrap(), "alpha").unwrap().agent_id;
+    let a_id = identity::parse(
+        &std::fs::read_to_string(w.root.join("repo-a/.agents/agent-memory/alpha/agent-memory.json")).unwrap(),
+        "alpha",
+    )
+    .unwrap()
+    .agent_id;
     let b_ident = identity::find_all(&w.root.join("repo-b")).remove(0).1.unwrap();
-    let dev = agent_memory_cli::keys::load_device(&eb, &b_ident.server_id, &b_ident.agent_id).unwrap().unwrap();
+    let dev = agent_memory_cli::keys::load_device(&eb, &b_ident.server_id, &b_ident.agent_id)
+        .unwrap()
+        .unwrap();
     let meta = agent_memory_cli::request::MetaParts {
         agent: &a_id,
         render: agent_memory_proto::v1::Render::Text,
@@ -131,7 +165,12 @@ fn two_agents_never_see_each_other() {
         key: &dev.key,
     };
     let reply = agent_memory_cli::client::call(&route, &who, &method("Get"), &req, None).unwrap();
-    assert_eq!(reply.result.code, agent_memory_proto::v1::ErrorCode::NotFound as i32, "{:?}", reply.result);
+    assert_eq!(
+        reply.result.code,
+        agent_memory_proto::v1::ErrorCode::NotFound as i32,
+        "{:?}",
+        reply.result
+    );
     assert!(!String::from_utf8_lossy(&reply.result.rendered).contains("secret recipe"));
     // A still sees its own.
     let own = run_cli(&ea, &["recall", "sourdough starters"]);
@@ -151,13 +190,36 @@ fn two_identity_files_without_a_choice_are_ambiguous_and_nothing_is_called() {
     w.stop();
     let out = w.cli(&["recall", "deploy steps"]);
     assert_eq!(out.code, 2, "{}", out.all());
-    assert!(out.err.starts_with("error ambiguous_agent: 2 agents in this repository; say which one you are"), "{}", out.err);
-    assert!(out.err.contains("backend") && out.err.contains("ui") && out.err.contains("Agent backend"), "{}", out.err);
-    assert!(out.err.contains("hint: ask the user which agent you are, then: agent-memory --agent <handle> recall"), "{}", out.err);
+    assert!(
+        out.err
+            .starts_with("error ambiguous_agent: 2 agents in this repository; say which one you are"),
+        "{}",
+        out.err
+    );
+    assert!(
+        out.err.contains("backend") && out.err.contains("ui") && out.err.contains("Agent backend"),
+        "{}",
+        out.err
+    );
+    assert!(
+        out.err
+            .contains("hint: ask the user which agent you are, then: agent-memory --agent <handle> recall"),
+        "{}",
+        out.err
+    );
     let json = w.cli(&["recall", "deploy steps", "--format", "json"]);
     assert_eq!(json.code, 2);
-    assert!(json.out.contains("\"code\":\"ambiguous_agent\"") && json.out.contains("\"field\":\"agent\""), "{}", json.out);
-    assert!(json.out.contains("\"candidates\":[{\"ref\":\"backend\",\"name\":\"Agent backend\",\"kind\":\"agent\",\"summary\":\"\"}"), "{}", json.out);
+    assert!(
+        json.out.contains("\"code\":\"ambiguous_agent\"") && json.out.contains("\"field\":\"agent\""),
+        "{}",
+        json.out
+    );
+    assert!(
+        json.out
+            .contains("\"candidates\":[{\"ref\":\"backend\",\"name\":\"Agent backend\",\"kind\":\"agent\",\"summary\":\"\"}"),
+        "{}",
+        json.out
+    );
     // With the server back, an explicit choice works, and is remembered as a hint (never applied).
     w.restart();
     let ok = w.cli(&["--agent", "ui", "remember", "The UI agent owns the design tokens"]);
@@ -176,7 +238,11 @@ fn two_identity_files_without_a_choice_are_ambiguous_and_nothing_is_called() {
     // An unknown handle is an error with the fix, not a guess.
     let unknown = w.cli(&["--agent", "nobody", "recall", "x"]);
     assert_eq!(unknown.code, 1);
-    assert!(unknown.err.contains("invalid_input") && unknown.err.contains("nobody"), "{}", unknown.err);
+    assert!(
+        unknown.err.contains("invalid_input") && unknown.err.contains("nobody"),
+        "{}",
+        unknown.err
+    );
 }
 
 #[test]
@@ -184,7 +250,11 @@ fn no_identity_file_and_no_choice_says_how_to_create_one() {
     let w = World::new();
     let out = w.cli(&["remember", "something worth remembering"]);
     assert_eq!(out.code, 1, "{}", out.all());
-    assert!(out.err.contains("invalid_input") && out.err.contains("agent-memory init <handle>"), "{}", out.err);
+    assert!(
+        out.err.contains("invalid_input") && out.err.contains("agent-memory init <handle>"),
+        "{}",
+        out.err
+    );
 }
 
 #[test]
@@ -207,7 +277,10 @@ fn automatic_enrollment_is_only_over_the_unix_socket_in_single_user_mode() {
     let w = World::new();
     let started = enroll_start(&w, true);
     assert!(!started.approved, "TLS is never automatic");
-    assert!(started.user_code.len() == 9 && started.approve_hint.contains("enrollment approve"), "{started:?}");
+    assert!(
+        started.user_code.len() == 9 && started.approve_hint.contains("enrollment approve"),
+        "{started:?}"
+    );
     let unix = enroll_start(&w, false);
     assert!(unix.approved, "the server's own user over the Unix socket is approved at once");
     // single_user = false: not even the Unix socket.
@@ -217,8 +290,14 @@ fn automatic_enrollment_is_only_over_the_unix_socket_in_single_user_mode() {
     });
     assert!(!enroll_start(&w2, false).approved);
     let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
-    assert!(log.contains("enrollment_approved_auto") && log.contains("enrollment_requested"), "{log}");
-    assert!(!log.contains("amt_") && !log.to_lowercase().contains("signature"), "no secrets in the audit: {log}");
+    assert!(
+        log.contains("enrollment_approved_auto") && log.contains("enrollment_requested"),
+        "{log}"
+    );
+    assert!(
+        !log.contains("amt_") && !log.to_lowercase().contains("signature"),
+        "no secrets in the audit: {log}"
+    );
 }
 
 fn enroll_start(w: &World, tls: bool) -> agent_memory_proto::v1::EnrollStartOutput {
@@ -257,7 +336,13 @@ fn enroll_start(w: &World, tls: bool) -> agent_memory_proto::v1::EnrollStartOutp
         targets: std::slice::from_ref(&target),
         timeout: std::time::Duration::from_secs(5),
     };
-    let req = request(v1::RequestMeta { render: Some(v1::Render::None as i32), ..Default::default() }, &input);
+    let req = request(
+        v1::RequestMeta {
+            render: Some(v1::Render::None as i32),
+            ..Default::default()
+        },
+        &input,
+    );
     let reply = call(&route, &Who::Anonymous, &method("EnrollStart"), &req, None).expect("enroll start");
     assert_eq!(reply.result.code, 0);
     #[derive(Clone, PartialEq, prost::Message)]
@@ -282,8 +367,15 @@ fn logout_revokes_the_device_and_deletes_the_key_and_the_tokens() {
     let env = w.tls_env(&w.repo);
     assert_eq!(run_cli(&env, &["remember", "a memory that makes a token get cached"]).code, 0);
     let id = identity::find_all(&w.repo).remove(0).1.unwrap();
-    let device = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id).unwrap().expect("a device key");
-    let token_file = std::fs::read_dir(env.runtime_dir.clone().unwrap().join("tokens")).unwrap().next().unwrap().unwrap().path();
+    let device = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
+        .unwrap()
+        .expect("a device key");
+    let token_file = std::fs::read_dir(env.runtime_dir.clone().unwrap().join("tokens"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
     let token = std::fs::read_to_string(&token_file).unwrap().lines().nth(1).unwrap().to_string();
     assert!(w.running().gateway.auth.check_token(&token).is_ok());
     let out = w.cli(&["logout"]);
@@ -302,5 +394,5 @@ fn logout_revokes_the_device_and_deletes_the_key_and_the_tokens() {
     let login = w.cli(&["login"]);
     assert_eq!(login.code, 0, "{}", login.all());
     assert_eq!(w.cli(&["remember", "after a login the agent writes again"]).code, 0);
-    assert_eq!(w.cli(&["login"]).out.trim_end().starts_with("ok already logged in"), true);
+    assert!(w.cli(&["login"]).out.trim_end().starts_with("ok already logged in"));
 }

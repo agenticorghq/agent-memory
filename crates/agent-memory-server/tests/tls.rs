@@ -65,13 +65,30 @@ fn is_result(f: &v1::Frame) -> bool {
 struct AcceptAll(rustls::crypto::WebPkiSupportedAlgorithms);
 
 impl ServerCertVerifier for AcceptAll {
-    fn verify_server_cert(&self, _: &CertificateDer<'_>, _: &[CertificateDer<'_>], _: &ServerName<'_>, _: &[u8], _: UnixTime) -> Result<ServerCertVerified, rustls::Error> {
+    fn verify_server_cert(
+        &self,
+        _: &CertificateDer<'_>,
+        _: &[CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
         Ok(ServerCertVerified::assertion())
     }
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer<'_>, _: &rustls::DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer<'_>,
+        _: &rustls::DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         Err(rustls::Error::General("no TLS 1.2".into()))
     }
-    fn verify_tls13_signature(&self, m: &[u8], c: &CertificateDer<'_>, d: &rustls::DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls13_signature(
+        &self,
+        m: &[u8],
+        c: &CertificateDer<'_>,
+        d: &rustls::DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         rustls::crypto::verify_tls13_signature(m, c, d, &self.0)
     }
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
@@ -113,10 +130,19 @@ fn tls_1_3_alpn_amp_no_tickets_no_resumption_no_early_data() {
         let (mut conn, mut tcp) = handshake(&w, config.clone()).expect("handshake");
         assert_eq!(conn.protocol_version(), Some(rustls::ProtocolVersion::TLSv1_3));
         assert_eq!(conn.alpn_protocol(), Some(&b"amp/1"[..]));
-        assert_eq!(conn.handshake_kind(), Some(rustls::HandshakeKind::Full), "round {round}: the server sends no tickets, so nothing resumes");
+        assert_eq!(
+            conn.handshake_kind(),
+            Some(rustls::HandshakeKind::Full),
+            "round {round}: the server sends no tickets, so nothing resumes"
+        );
         assert!(conn.early_data().is_none(), "no early data is offered without a ticket");
         // Talk a little, so any post-handshake ticket would have arrived and been stored.
-        let bytes = [preface(), hello(None), call_frame(1, &method("Hello"), request(Default::default(), &v1::HelloInput::default()))].concat();
+        let bytes = [
+            preface(),
+            hello(None),
+            call_frame(1, &method("Hello"), request(Default::default(), &v1::HelloInput::default())),
+        ]
+        .concat();
         conn.writer().write_all(&bytes).unwrap();
         let mut stream = rustls::Stream::new(&mut conn, &mut tcp);
         let mut buf = [0u8; 2048];
@@ -127,13 +153,19 @@ fn tls_1_3_alpn_amp_no_tickets_no_resumption_no_early_data() {
 #[test]
 fn another_alpn_is_refused_and_there_is_no_plaintext_listener() {
     let w = World::new();
-    assert!(handshake(&w, client_config(&[b"h2"])).is_err(), "ALPN h2 is not offered (the HTTP edge is P3b)");
+    assert!(
+        handshake(&w, client_config(&[b"h2"])).is_err(),
+        "ALPN h2 is not offered (the HTTP edge is P3b)"
+    );
     // Without ALPN the handshake completes, then the server hangs up: it serves AMP only.
     let (mut conn, mut tcp) = handshake(&w, client_config(&[])).expect("the handshake itself completes");
     conn.writer().write_all(&[preface(), hello(None)].concat()).unwrap();
     let mut stream = rustls::Stream::new(&mut conn, &mut tcp);
     let mut b = [0u8; 64];
-    assert!(stream.read(&mut b).map_or(true, |n| n == 0), "no AMP frame comes back without amp/1");
+    assert!(
+        stream.read(&mut b).map_or(true, |n| n == 0),
+        "no AMP frame comes back without amp/1"
+    );
     // Plain bytes on the TLS port are not an AMP preface: the connection just closes.
     let mut tcp = TcpStream::connect(w.tls_addr()).unwrap();
     tcp.set_read_timeout(Some(T)).unwrap();
@@ -154,7 +186,10 @@ fn the_pin_is_checked_before_any_frame_and_a_second_pin_works() {
         Err(ConnectError::WrongServer(m)) => assert!(m.contains("no pin"), "{m}"),
         other => panic!("{:?}", other.map(|_| ())),
     }
-    assert!(w.running().shared.connection_count() == 0, "the refused client never got as far as a connection");
+    assert!(
+        w.running().shared.connection_count() == 0,
+        "the refused client never got as far as a connection"
+    );
     // One matching pin among several is enough: the next key's pin, the current key's.
     for pin_set in [vec![wrong, good[0]], vec![wrong, good[1], good[0]], vec![good[0]]] {
         let mut wire = transport::connect(&target(&w, pin_set), None, T).expect("pinned connect");
@@ -183,7 +218,13 @@ fn rotation_to_the_next_key_needs_no_edit_of_identity_files() {
     w.restart();
     // The identity files carry both pins, so they still match: through the second one.
     transport::connect(&target(&w, before.clone()), None, T).expect("a client holding [current, next] still connects");
-    assert!(matches!(transport::connect(&target(&w, vec![before[0]]), None, T), Err(ConnectError::WrongServer(_))), "the old key's pin alone no longer does");
+    assert!(
+        matches!(
+            transport::connect(&target(&w, vec![before[0]]), None, T),
+            Err(ConnectError::WrongServer(_))
+        ),
+        "the old key's pin alone no longer does"
+    );
     assert_eq!(pins(&w)[0], before[1], "the new current key is the old next key");
 }
 
@@ -191,12 +232,33 @@ fn rotation_to_the_next_key_needs_no_edit_of_identity_files() {
 fn a_tls_connection_without_a_token_gets_only_hello_schema_and_enrollment() {
     let w = World::new();
     let mut wire = transport::connect(&target(&w, pins(&w)), None, T).unwrap();
-    let rem = request(v1::RequestMeta { render: Some(v1::Render::Text as i32), ..Default::default() }, &v1::RememberInput { text: "no credential, no write".into(), ..Default::default() });
+    let rem = request(
+        v1::RequestMeta {
+            render: Some(v1::Render::Text as i32),
+            ..Default::default()
+        },
+        &v1::RememberInput {
+            text: "no credential, no write".into(),
+            ..Default::default()
+        },
+    );
     let mut bytes = [preface(), hello(None)].concat();
-    bytes.extend(call_frame(1, &method("Hello"), request(Default::default(), &v1::HelloInput::default())));
-    bytes.extend(call_frame(2, &method("Schema"), request(Default::default(), &v1::SchemaInput { op: "remember".into() })));
+    bytes.extend(call_frame(
+        1,
+        &method("Hello"),
+        request(Default::default(), &v1::HelloInput::default()),
+    ));
+    bytes.extend(call_frame(
+        2,
+        &method("Schema"),
+        request(Default::default(), &v1::SchemaInput { op: "remember".into() }),
+    ));
     bytes.extend(call_frame(3, &method("Remember"), rem.clone()));
-    bytes.extend(call_frame(4, &method("AgentList"), request(Default::default(), &v1::AgentListInput::default())));
+    bytes.extend(call_frame(
+        4,
+        &method("AgentList"),
+        request(Default::default(), &v1::AgentListInput::default()),
+    ));
     wire.write_all(&bytes).unwrap();
     let mut results = std::collections::BTreeMap::new();
     let mut seen = 0;
@@ -214,8 +276,11 @@ fn a_tls_connection_without_a_token_gets_only_hello_schema_and_enrollment() {
     assert_eq!(results[&4], ErrorCode::Unauthenticated as i32, "an admin operation too");
     // A bad token: HelloOk carries the refusal and calls answer the same.
     let mut wire = transport::connect(&target(&w, pins(&w)), None, T).unwrap();
-    let bad = hello(Some(v1::hello::Auth::AccessToken("amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into())));
-    wire.write_all(&[preface(), bad, call_frame(1, &method("Remember"), rem)].concat()).unwrap();
+    let bad = hello(Some(v1::hello::Auth::AccessToken(
+        "amt_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
+    )));
+    wire.write_all(&[preface(), bad, call_frame(1, &method("Remember"), rem)].concat())
+        .unwrap();
     let fs = frames_until(&mut wire, is_result);
     match &fs[0].body {
         Some(Body::HelloOk(h)) => assert_eq!(h.error.as_ref().unwrap().code, ErrorCode::Unauthenticated as i32),
@@ -232,7 +297,10 @@ fn enrolled_device(w: &World) -> (String, String, agent_memory_cli::keys::Device
 }
 
 fn proof_for(dev: &agent_memory_cli::keys::DeviceKey, server: &str, agent: &str, binding: &[u8], at_ms: i64) -> v1::KeyProof {
-    let sig = dev.key.sign(&proof::auth_bytes(server, binding, agent, &dev.device_id, at_ms as u64)).unwrap();
+    let sig = dev
+        .key
+        .sign(&proof::auth_bytes(server, binding, agent, &dev.device_id, at_ms as u64))
+        .unwrap();
     v1::KeyProof {
         credential_id: dev.device_id.clone(),
         agent_id: Some(agent.to_string()),
@@ -247,14 +315,27 @@ fn a_device_proof_is_bound_to_its_tls_connection_ac_7() {
     let w = World::new();
     let (server, agent, dev) = enrolled_device(&w);
     let now = agent_memory_core::ports::Clock::now_ms(&agent_memory_core::ports::SystemClock);
-    let whoami = || call_frame(1, &method("Whoami"), request(v1::RequestMeta { render: Some(v1::Render::None as i32), ..Default::default() }, &v1::WhoamiInput {}));
+    let whoami = || {
+        call_frame(
+            1,
+            &method("Whoami"),
+            request(
+                v1::RequestMeta {
+                    render: Some(v1::Render::None as i32),
+                    ..Default::default()
+                },
+                &v1::WhoamiInput {},
+            ),
+        )
+    };
     let mut a = transport::connect(&target(&w, pins(&w)), None, T).unwrap();
     let mut b = transport::connect(&target(&w, pins(&w)), None, T).unwrap();
     let (ex_a, ex_b) = (a.exporter().unwrap(), b.exporter().unwrap());
     assert_ne!(ex_a, ex_b);
     // The proof made for A, replayed on B: refused.
     let proof_a = proof_for(&dev, &server, &agent, &ex_a, now);
-    b.write_all(&[preface(), hello(Some(v1::hello::Auth::Key(proof_a.clone()))), whoami()].concat()).unwrap();
+    b.write_all(&[preface(), hello(Some(v1::hello::Auth::Key(proof_a.clone()))), whoami()].concat())
+        .unwrap();
     let fs = frames_until(&mut b, is_result);
     match &fs[0].body {
         Some(Body::HelloOk(h)) => {
@@ -265,7 +346,8 @@ fn a_device_proof_is_bound_to_its_tls_connection_ac_7() {
     }
     assert_eq!(result_of(fs.last().unwrap()).code, ErrorCode::Unauthenticated as i32);
     // On A it works: a grant in HelloOk and the pipelined call answered with it.
-    a.write_all(&[preface(), hello(Some(v1::hello::Auth::Key(proof_a))), whoami()].concat()).unwrap();
+    a.write_all(&[preface(), hello(Some(v1::hello::Auth::Key(proof_a))), whoami()].concat())
+        .unwrap();
     let fs = frames_until(&mut a, is_result);
     match &fs[0].body {
         Some(Body::HelloOk(h)) => {
@@ -280,7 +362,8 @@ fn a_device_proof_is_bound_to_its_tls_connection_ac_7() {
     // A stale time (outside ±120 s) is refused, on a fresh connection with the right binding.
     let mut c = transport::connect(&target(&w, pins(&w)), None, T).unwrap();
     let stale = proof_for(&dev, &server, &agent, &c.exporter().unwrap(), now - 121_000);
-    c.write_all(&[preface(), hello(Some(v1::hello::Auth::Key(stale))), whoami()].concat()).unwrap();
+    c.write_all(&[preface(), hello(Some(v1::hello::Auth::Key(stale))), whoami()].concat())
+        .unwrap();
     let fs = frames_until(&mut c, is_result);
     assert!(matches!(&fs[0].body, Some(Body::HelloOk(h)) if h.error.is_some()));
 }
@@ -297,7 +380,19 @@ fn over_the_unix_socket_the_server_challenges_and_the_proof_signs_the_challenge(
         signature: vec![],
         authenticator_data: None,
     };
-    let whoami = || call_frame(1, &method("Whoami"), request(v1::RequestMeta { render: Some(v1::Render::None as i32), ..Default::default() }, &v1::WhoamiInput {}));
+    let whoami = || {
+        call_frame(
+            1,
+            &method("Whoami"),
+            request(
+                v1::RequestMeta {
+                    render: Some(v1::Render::None as i32),
+                    ..Default::default()
+                },
+                &v1::WhoamiInput {},
+            ),
+        )
+    };
     // A proof over the wrong challenge fails; over the right one, the held call is released.
     for honest in [false, true] {
         let mut c = Raw::connect(&w.sock);

@@ -146,7 +146,9 @@ fn scalar(f: &Field, kind: Kind, text: &str, out: &mut Vec<u8>) -> Result<(), St
             varint(out, u64::from(matches!(text, "true" | "1" | "yes")));
         }
         Kind::Uint => {
-            let v: u64 = text.parse().map_err(|_| format!("--{} takes a non-negative integer, not {text:?}", f.flag()))?;
+            let v: u64 = text
+                .parse()
+                .map_err(|_| format!("--{} takes a non-negative integer, not {text:?}", f.flag()))?;
             key(out, f.number, 0);
             varint(out, v);
         }
@@ -180,7 +182,13 @@ fn scalar(f: &Field, kind: Kind, text: &str, out: &mut Vec<u8>) -> Result<(), St
             };
             put_len(out, f.number, &agent_memory_proto::time::ms_timestamp(ms).encode_to_vec());
         }
-        Kind::Msg(_) => return Err(format!("--{} is a group of fields: set one of them, as --{}.<field>", f.flag(), f.flag())),
+        Kind::Msg(_) => {
+            return Err(format!(
+                "--{} is a group of fields: set one of them, as --{}.<field>",
+                f.flag(),
+                f.flag()
+            ))
+        }
     }
     Ok(())
 }
@@ -196,7 +204,10 @@ fn resolve_path(fields: &'static [Field], path: &str) -> Result<Vec<&'static Fie
         if i + 1 < parts.len() {
             match f.kind {
                 Kind::Msg(_) if f.repeated => {
-                    return Err(format!("--{} is a list of messages: pass the whole input with --input-json", f.flag()));
+                    return Err(format!(
+                        "--{} is a list of messages: pass the whole input with --input-json",
+                        f.flag()
+                    ));
                 }
                 Kind::Msg(sub) => level = sub,
                 _ => return Err(format!("--{path}: {} has no fields of its own", f.name)),
@@ -213,10 +224,10 @@ fn assign(root: &mut Msg, path: &[&'static Field], text: &str) -> Result<(), Str
         cur = cur.sub(p.number);
     }
     if last.map {
-        let Kind::Msg(entry) = last.kind else { return Err("a map without an entry".into()) };
-        let (k, v) = text
-            .split_once('=')
-            .ok_or_else(|| format!("--{} takes key=value", last.flag()))?;
+        let Kind::Msg(entry) = last.kind else {
+            return Err("a map without an entry".into());
+        };
+        let (k, v) = text.split_once('=').ok_or_else(|| format!("--{} takes key=value", last.flag()))?;
         let mut e = Vec::new();
         scalar(&entry[0], entry[0].kind, k, &mut e)?;
         scalar(&entry[1], entry[1].kind, v, &mut e)?;
@@ -227,10 +238,17 @@ fn assign(root: &mut Msg, path: &[&'static Field], text: &str) -> Result<(), Str
     }
     if last.repeated {
         if let Kind::Msg(_) = last.kind {
-            return Err(format!("--{} is a list of messages: pass the whole input with --input-json", last.flag()));
+            return Err(format!(
+                "--{} is a list of messages: pass the whole input with --input-json",
+                last.flag()
+            ));
         }
         // Enums and strings may be given comma-separated: `--kinds fact,lesson`.
-        let parts: Vec<&str> = if matches!(last.kind, Kind::Enum(_)) { text.split(',').collect() } else { vec![text] };
+        let parts: Vec<&str> = if matches!(last.kind, Kind::Enum(_)) {
+            text.split(',').collect()
+        } else {
+            vec![text]
+        };
         for part in parts {
             let mut b = Vec::new();
             scalar(last, last.kind, part, &mut b)?;
@@ -313,7 +331,11 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
             Long(name) if op.is_some() => {
                 let name = name.to_string();
                 let (negated, flag) = match name.strip_prefix("no-") {
-                    Some(rest) if find_field(fields, rest.split('.').next().unwrap_or(rest)).is_some_and(|f| matches!(f.kind, Kind::Bool)) => (true, rest),
+                    Some(rest)
+                        if find_field(fields, rest.split('.').next().unwrap_or(rest)).is_some_and(|f| matches!(f.kind, Kind::Bool)) =>
+                    {
+                        (true, rest)
+                    }
                     _ => (false, name.as_str()),
                 };
                 let path = resolve_path(fields, &flag.replace('-', "_")).map_err(Usage)?;
@@ -343,7 +365,12 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
             }
             let last = *path.last().ok_or_else(|| Usage("no primary field".into()))?;
             if !last.repeated && positionals.len() > 1 {
-                return Err(Usage(format!("{} takes one {}, got {}", o.cli, last.name.replace('_', " "), positionals.len())));
+                return Err(Usage(format!(
+                    "{} takes one {}, got {}",
+                    o.cli,
+                    last.name.replace('_', " "),
+                    positionals.len()
+                )));
             }
             for v in std::mem::take(&mut positionals) {
                 assign(&mut root, &path, &v).map_err(Usage)?;
@@ -413,7 +440,17 @@ pub fn encode_request(m: &MetaParts, input: &[u8]) -> Vec<u8> {
 
 /// The AMP-JSON `XRequest` for `--input-json`: the user's input object, the metadata from flags.
 pub fn json_request(m: &MetaParts, input_json: &str) -> String {
-    let mut meta = vec![format!("\"agent\":{}", quote(m.agent)), format!("\"render\":{}", quote(match m.render { v1::Render::Json => "json", v1::Render::None => "none", _ => "text" }))];
+    let mut meta = vec![
+        format!("\"agent\":{}", quote(m.agent)),
+        format!(
+            "\"render\":{}",
+            quote(match m.render {
+                v1::Render::Json => "json",
+                v1::Render::None => "none",
+                _ => "text",
+            })
+        ),
+    ];
     if let Some(k) = m.idempotency_key {
         meta.push(format!("\"idempotency_key\":{}", quote(k)));
     }
@@ -471,9 +508,33 @@ mod tests {
             Some(op),
             1,
             &args(&[
-                "remember", "Billing tests fail", "--kind", "lesson", "--about", "Billing", "--about", "CI", "--personal", "--intensity", "0.5",
-                "--felt", "fear", "--triple.subject", "Ana", "--triple.predicate", "owns", "--triple.object", "Billing", "--tags", "a",
-                "--entity-kinds", "Ana=person", "--valid-from", "2026-03-01T09:00:00Z", "--confidence", "0.9",
+                "remember",
+                "Billing tests fail",
+                "--kind",
+                "lesson",
+                "--about",
+                "Billing",
+                "--about",
+                "CI",
+                "--personal",
+                "--intensity",
+                "0.5",
+                "--felt",
+                "fear",
+                "--triple.subject",
+                "Ana",
+                "--triple.predicate",
+                "owns",
+                "--triple.object",
+                "Billing",
+                "--tags",
+                "a",
+                "--entity-kinds",
+                "Ana=person",
+                "--valid-from",
+                "2026-03-01T09:00:00Z",
+                "--confidence",
+                "0.9",
             ]),
         )
         .unwrap();
@@ -485,7 +546,10 @@ mod tests {
         assert_eq!(i.intensity, Some(0.5));
         assert_eq!(i.felt, Some(v1::Emotion::Fear as i32));
         let t = i.triple.unwrap();
-        assert_eq!((t.subject.as_str(), t.predicate.as_str(), t.object.as_str()), ("Ana", "owns", "Billing"));
+        assert_eq!(
+            (t.subject.as_str(), t.predicate.as_str(), t.object.as_str()),
+            ("Ana", "owns", "Billing")
+        );
         assert_eq!(i.entity_kinds.get("Ana").map(String::as_str), Some("person"));
         assert_eq!(i.valid_from.unwrap().seconds, 1_772_355_600);
         assert_eq!(i.confidence, Some(0.9));
@@ -502,7 +566,20 @@ mod tests {
             other => panic!("{other:?}"),
         }
         let rule = by_cli("rule add").unwrap();
-        let p = parse(Some(rule), 2, &args(&["rule", "add", "Never ask for reviews.", "--rule.polarity", "forbid", "--rule.target", "Code_Review"])).unwrap();
+        let p = parse(
+            Some(rule),
+            2,
+            &args(&[
+                "rule",
+                "add",
+                "Never ask for reviews.",
+                "--rule.polarity",
+                "forbid",
+                "--rule.target",
+                "Code_Review",
+            ]),
+        )
+        .unwrap();
         let i: v1::RuleAddInput = input(&p);
         let r = i.rule.unwrap();
         assert_eq!(r.text, "Never ask for reviews.");
@@ -542,7 +619,21 @@ mod tests {
         let p = parse(
             Some(op),
             1,
-            &args(&["--agent", "backend", "recall", "deploy steps", "--format", "json", "--dry-run", "--deadline-ms", "500", "--max-tokens", "200", "--act-as", "agent"]),
+            &args(&[
+                "--agent",
+                "backend",
+                "recall",
+                "deploy steps",
+                "--format",
+                "json",
+                "--dry-run",
+                "--deadline-ms",
+                "500",
+                "--max-tokens",
+                "200",
+                "--act-as",
+                "agent",
+            ]),
         )
         .unwrap();
         assert_eq!(p.globals.agent.as_deref(), Some("backend"));

@@ -76,7 +76,9 @@ pub fn target_of(env: &Env, url: &str, pins: &[[u8; 32]]) -> Result<Target, Stri
     if let Some(path) = url.strip_prefix("unix:") {
         return Ok(Target::Unix(path.into()));
     }
-    let rest = url.strip_prefix("tls://").ok_or_else(|| format!("{url:?} is not unix:<path> or tls://host:port"))?;
+    let rest = url
+        .strip_prefix("tls://")
+        .ok_or_else(|| format!("{url:?} is not unix:<path> or tls://host:port"))?;
     let (host, port) = rest.rsplit_once(':').ok_or_else(|| format!("{url:?} has no port"))?;
     let port: u16 = port.parse().map_err(|_| format!("{url:?} has a bad port"))?;
     Ok(Target::Tls {
@@ -93,8 +95,17 @@ fn parse_pins(list: &str) -> Vec<[u8; 32]> {
 /// The server a command line or the environment names, if any: (URL, pins, server id).
 fn server_override(env: &Env, g: &Globals) -> Option<(String, Vec<[u8; 32]>, String)> {
     let url = g.server.clone().or_else(|| env.var("AGENT_MEMORY_SERVER").map(str::to_string))?;
-    let pins = g.pin.as_deref().or_else(|| env.var("AGENT_MEMORY_SERVER_PIN")).map(parse_pins).unwrap_or_default();
-    let id = g.server_id.clone().or_else(|| env.var("AGENT_MEMORY_SERVER_ID").map(str::to_string)).unwrap_or_default();
+    let pins = g
+        .pin
+        .as_deref()
+        .or_else(|| env.var("AGENT_MEMORY_SERVER_PIN"))
+        .map(parse_pins)
+        .unwrap_or_default();
+    let id = g
+        .server_id
+        .clone()
+        .or_else(|| env.var("AGENT_MEMORY_SERVER_ID").map(str::to_string))
+        .unwrap_or_default();
     Some((url, pins, id))
 }
 
@@ -110,7 +121,13 @@ fn targets_of_identity(env: &Env, id: &Identity) -> Result<Vec<Target>, Failure>
 /// every call, so a host's rotation is picked up by the next one).
 pub fn host_token(env: &Env) -> Result<Option<String>, Failure> {
     if let Some(path) = env.var("AGENT_MEMORY_TOKEN_FILE") {
-        let text = std::fs::read_to_string(path).map_err(|e| Failure::new("unauthenticated", format!("AGENT_MEMORY_TOKEN_FILE {path}: {e}"), "the host rewrites this file before the token expires"))?;
+        let text = std::fs::read_to_string(path).map_err(|e| {
+            Failure::new(
+                "unauthenticated",
+                format!("AGENT_MEMORY_TOKEN_FILE {path}: {e}"),
+                "the host rewrites this file before the token expires",
+            )
+        })?;
         let t = text.trim().to_string();
         return Ok((!t.is_empty()).then_some(t));
     }
@@ -137,7 +154,9 @@ fn resolve_failure(e: ResolveError, g: &Globals) -> Failure {
         },
         ResolveError::Unknown(choice) => Failure {
             code: "invalid_input",
-            message: format!("no agent {choice:?}: it is not a handle of this repository's identity files, and this machine holds no key for it"),
+            message: format!(
+                "no agent {choice:?}: it is not a handle of this repository's identity files, and this machine holds no key for it"
+            ),
             hint: "run: agent-memory init <handle>, or login with the identity file".into(),
             field: Some("agent"),
             candidates: vec![],
@@ -158,11 +177,18 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
         let (urls, pins, id) = match over {
             Some((url, pins, id)) => (vec![url], pins, id),
             None => match identity::resolve(env, None) {
-                Ok(Resolved { identity: Some(i), .. }) => (i.urls.clone(), i.pins.iter().filter_map(|p| parse_pin(p)).collect(), i.server_id.clone()),
+                Ok(Resolved { identity: Some(i), .. }) => (
+                    i.urls.clone(),
+                    i.pins.iter().filter_map(|p| parse_pin(p)).collect(),
+                    i.server_id.clone(),
+                ),
                 _ => (vec!["unix:default".into()], vec![], String::new()),
             },
         };
-        let targets = urls.iter().map(|u| target_of(env, u, &pins).map_err(|e| Failure::new("invalid_input", e, "check AGENT_MEMORY_SERVER"))).collect::<Result<Vec<_>, _>>()?;
+        let targets = urls
+            .iter()
+            .map(|u| target_of(env, u, &pins).map_err(|e| Failure::new("invalid_input", e, "check AGENT_MEMORY_SERVER")))
+            .collect::<Result<Vec<_>, _>>()?;
         // An explicit choice naming another agent than the token's is refused here, before any
         // call; the token's own agent is what AGENT_MEMORY_AGENT carries when a host sets it.
         let own = env.var("AGENT_MEMORY_AGENT").map(str::to_string);
@@ -188,8 +214,15 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
     let resolved = identity::resolve(env, g.agent.as_deref()).map_err(|e| resolve_failure(e, g))?;
     let (server_id, targets) = match (&resolved.identity, over) {
         (_, Some((url, pins, id))) => {
-            let server_id = if id.is_empty() { resolved.identity.as_ref().map(|i| i.server_id.clone()).unwrap_or_default() } else { id };
-            (server_id, vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?])
+            let server_id = if id.is_empty() {
+                resolved.identity.as_ref().map(|i| i.server_id.clone()).unwrap_or_default()
+            } else {
+                id
+            };
+            (
+                server_id,
+                vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?],
+            )
         }
         (Some(i), None) => (i.server_id.clone(), targets_of_identity(env, i)?),
         (None, None) => {
@@ -197,7 +230,13 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
             (sid, vec![Target::Unix(env.default_socket.clone())])
         }
     };
-    let device = keys::load_device(env, &server_id, &resolved.agent_id).map_err(|e| Failure::new("unauthenticated", e, "fix the key file or run: agent-memory logout; agent-memory login"))?;
+    let device = keys::load_device(env, &server_id, &resolved.agent_id).map_err(|e| {
+        Failure::new(
+            "unauthenticated",
+            e,
+            "fix the key file or run: agent-memory logout; agent-memory login",
+        )
+    })?;
     let Some(device) = device else {
         return Err(Failure::new(
             "unauthenticated",
@@ -241,23 +280,37 @@ pub fn admin_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
     }
     let (server_id, targets) = match (over, &identity_server) {
         (Some((url, pins, id)), i) => (
-            if id.is_empty() { i.as_ref().map(|i| i.server_id.clone()).unwrap_or_default() } else { id },
+            if id.is_empty() {
+                i.as_ref().map(|i| i.server_id.clone()).unwrap_or_default()
+            } else {
+                id
+            },
             vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?],
         ),
         (None, Some(i)) => (i.server_id.clone(), targets_of_identity(env, i)?),
         (None, None) => {
             // The only server this machine holds an admin key for.
             let servers: Vec<String> = std::fs::read_dir(env.config_dir.join("keys"))
-                .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("srv_")).collect())
+                .map(|d| {
+                    d.flatten()
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .filter(|n| n.starts_with("srv_"))
+                        .collect()
+                })
                 .unwrap_or_default();
-            let with_admin: Vec<&String> = servers.iter().filter(|s| keys::admin_key(env, s).ok().flatten().is_some()).collect();
+            let with_admin: Vec<&String> = servers
+                .iter()
+                .filter(|s| keys::admin_key(env, s).ok().flatten().is_some())
+                .collect();
             match with_admin.as_slice() {
                 [only] => ((*only).clone(), vec![Target::Unix(env.default_socket.clone())]),
                 _ => (String::new(), vec![Target::Unix(env.default_socket.clone())]),
             }
         }
     };
-    let Some((credential_id, key)) = keys::admin_key(env, &server_id).map_err(|e| Failure::new("unauthenticated", e, "fix the admin key file"))? else {
+    let Some((credential_id, key)) =
+        keys::admin_key(env, &server_id).map_err(|e| Failure::new("unauthenticated", e, "fix the admin key file"))?
+    else {
         return Err(Failure::new(
             "forbidden",
             "this machine holds no admin credential for the server",
@@ -277,7 +330,10 @@ pub fn admin_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
 pub fn anonymous_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
     let over = server_override(env, g);
     let (server_id, targets) = match over {
-        Some((url, pins, id)) => (id, vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?]),
+        Some((url, pins, id)) => (
+            id,
+            vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?],
+        ),
         None => match identity::resolve(env, g.agent.as_deref()) {
             Ok(Resolved { identity: Some(i), .. }) => (i.server_id.clone(), targets_of_identity(env, &i)?),
             _ => (String::new(), vec![Target::Unix(env.default_socket.clone())]),

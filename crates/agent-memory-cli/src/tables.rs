@@ -106,7 +106,10 @@ mod tests {
     fn the_tables_match_the_catalogue() {
         assert_eq!(OPS.len(), agent_memory_proto::catalogue::METHODS.len());
         for (o, m) in OPS.iter().zip(agent_memory_proto::catalogue::METHODS) {
-            assert_eq!((o.name, o.cli, o.primary, o.writes, o.phase), (m.name, m.cli, m.primary_field, m.writes, m.phase));
+            assert_eq!(
+                (o.name, o.cli, o.primary, o.writes, o.phase),
+                (m.name, m.cli, m.primary_field, m.writes, m.phase)
+            );
             assert_eq!(u32::from(o.role), m.role as u32, "{}", o.cli);
         }
         assert!(is_group("rule") && is_group("note") && !is_group("remember"));

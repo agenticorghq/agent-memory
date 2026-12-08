@@ -65,21 +65,40 @@ struct Pinned {
 }
 
 impl ServerCertVerifier for Pinned {
-    fn verify_server_cert(&self, end_entity: &CertificateDer<'_>, _: &[CertificateDer<'_>], _: &ServerName<'_>, _: &[u8], _: UnixTime) -> Result<ServerCertVerified, TlsError> {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _: &[CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: UnixTime,
+    ) -> Result<ServerCertVerified, TlsError> {
         let spki = proof::spki_of_certificate(end_entity).ok_or_else(|| TlsError::General("not an X.509 certificate".into()))?;
         let digest = sha256(spki);
-        if self.pins.iter().any(|p| *p == digest) {
+        if self.pins.contains(&digest) {
             Ok(ServerCertVerified::assertion())
         } else {
-            Err(TlsError::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure))
+            Err(TlsError::InvalidCertificate(
+                rustls::CertificateError::ApplicationVerificationFailure,
+            ))
         }
     }
 
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer<'_>, _: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, TlsError> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer<'_>,
+        _: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, TlsError> {
         Err(TlsError::General("TLS 1.2 is not offered".into()))
     }
 
-    fn verify_tls13_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, TlsError> {
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, TlsError> {
         rustls::crypto::verify_tls13_signature(message, cert, dss, &self.algs)
     }
 
@@ -197,7 +216,9 @@ pub fn connect(target: &Target, first_write: Option<&[u8]>, timeout: Duration) -
         }
         Target::Tls { host, port, pins } => {
             if pins.is_empty() {
-                return Err(ConnectError::WrongServer("no TLS pin is known for this server (identity file or AGENT_MEMORY_SERVER_PIN)".into()));
+                return Err(ConnectError::WrongServer(
+                    "no TLS pin is known for this server (identity file or AGENT_MEMORY_SERVER_PIN)".into(),
+                ));
             }
             let addr = (host.as_str(), *port)
                 .to_socket_addrs()

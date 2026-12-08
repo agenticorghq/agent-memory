@@ -36,7 +36,9 @@ fn only_keys(v: &J, allowed: &[&str], what: &str) -> Result<(), String> {
     if let J::Obj(fields) = v {
         for (k, _) in fields {
             if !allowed.contains(&k.as_str()) {
-                return Err(format!("{what}: unknown field {k:?} (an identity file holds no secrets and nothing else)"));
+                return Err(format!(
+                    "{what}: unknown field {k:?} (an identity file holds no secrets and nothing else)"
+                ));
             }
         }
         Ok(())
@@ -46,20 +48,33 @@ fn only_keys(v: &J, allowed: &[&str], what: &str) -> Result<(), String> {
 }
 
 fn string<'a>(v: &'a J, key: &str, what: &str) -> Result<&'a str, String> {
-    v.get(key).and_then(J::as_str).ok_or_else(|| format!("{what}: {key} is missing or not a string"))
+    v.get(key)
+        .and_then(J::as_str)
+        .ok_or_else(|| format!("{what}: {key} is missing or not a string"))
 }
 
 fn strings(v: &J, key: &str, what: &str) -> Result<Vec<String>, String> {
-    let arr = v.get(key).and_then(J::as_arr).ok_or_else(|| format!("{what}: {key} is missing or not a list"))?;
+    let arr = v
+        .get(key)
+        .and_then(J::as_arr)
+        .ok_or_else(|| format!("{what}: {key} is missing or not a list"))?;
     arr.iter()
-        .map(|x| x.as_str().map(str::to_string).ok_or_else(|| format!("{what}: {key} holds a non-string")))
+        .map(|x| {
+            x.as_str()
+                .map(str::to_string)
+                .ok_or_else(|| format!("{what}: {key} holds a non-string"))
+        })
         .collect()
 }
 
 /// Parses and validates an identity file; `dir_name` is the directory it sits in (the handle).
 pub fn parse(text: &str, dir_name: &str) -> Result<Identity, String> {
     let v = json::parse(text).map_err(|e| format!("not a valid identity file: {e}"))?;
-    only_keys(&v, &["schema", "handle", "agent_id", "display_name", "server", "created_at"], "identity file")?;
+    only_keys(
+        &v,
+        &["schema", "handle", "agent_id", "display_name", "server", "created_at"],
+        "identity file",
+    )?;
     let schema = string(&v, "schema", "identity file")?;
     if schema != SCHEMA {
         return Err(if schema.starts_with("agent-memory/agent-identity/") {
@@ -166,7 +181,9 @@ pub fn identity_path(root: &Path, handle: &str) -> PathBuf {
 /// Every identity file of the repository: the handle, and the file or why it is unusable.
 pub fn find_all(root: &Path) -> Vec<(String, Result<Identity, String>)> {
     let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir(identity_dir(root)) else { return out };
+    let Ok(entries) = std::fs::read_dir(identity_dir(root)) else {
+        return out;
+    };
     for e in entries.flatten() {
         let handle = e.file_name().to_string_lossy().into_owned();
         let file = e.path().join("agent-memory.json");
@@ -175,7 +192,9 @@ pub fn find_all(root: &Path) -> Vec<(String, Result<Identity, String>)> {
         }
         let parsed = match std::fs::metadata(&file) {
             Ok(m) if m.len() > MAX_FILE => Err("the file is larger than 64 KiB".to_string()),
-            Ok(_) => std::fs::read_to_string(&file).map_err(|e| e.to_string()).and_then(|t| parse(&t, &handle)),
+            Ok(_) => std::fs::read_to_string(&file)
+                .map_err(|e| e.to_string())
+                .and_then(|t| parse(&t, &handle)),
             Err(e) => Err(e.to_string()),
         };
         out.push((handle, parsed.map_err(|e| format!("{}: {e}", file.display()))));
@@ -254,7 +273,10 @@ pub fn note_last_used(env: &Env, root: &Path, handle: &str) {
     let path = last_used_path(env);
     let mut entries: Vec<(String, String)> = Vec::new();
     if let Some(J::Obj(old)) = std::fs::read_to_string(&path).ok().and_then(|t| json::parse(&t).ok()) {
-        entries = old.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string()))).collect();
+        entries = old
+            .into_iter()
+            .filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string())))
+            .collect();
     }
     let key = root_key(root);
     entries.retain(|(k, _)| *k != key);
@@ -277,7 +299,9 @@ pub fn note_last_used(env: &Env, root: &Path, handle: &str) {
 pub fn resolve(env: &Env, flag: Option<&str>) -> Result<Resolved, ResolveError> {
     let root = repo_root(env);
     let all = find_all(&root);
-    let explicit = flag.map(|f| (f, Source::Flag)).or_else(|| env.var("AGENT_MEMORY_AGENT").map(|a| (a, Source::EnvAgent)));
+    let explicit = flag
+        .map(|f| (f, Source::Flag))
+        .or_else(|| env.var("AGENT_MEMORY_AGENT").map(|a| (a, Source::EnvAgent)));
     if let Some((choice, source)) = explicit {
         // A handle resolves only through the repository's identity files.
         if let Some((handle, parsed)) = all.iter().find(|(h, _)| h == choice) {

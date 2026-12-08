@@ -24,7 +24,13 @@ use crate::tables::by_cli;
 const ENROLL_WAIT: Duration = Duration::from_secs(600);
 
 /// An operation call with typed input and output (`render: none`).
-fn typed_call<I: Message, O: Message + Default>(env: &Env, s: &Session, g: &request::Globals, method: &str, input: &I) -> Result<Result<O, v1::Error>, CallError> {
+fn typed_call<I: Message, O: Message + Default>(
+    env: &Env,
+    s: &Session,
+    g: &request::Globals,
+    method: &str,
+    input: &I,
+) -> Result<Result<O, v1::Error>, CallError> {
     let meta = MetaParts {
         agent: &s.agent_id,
         render: Render::None,
@@ -42,11 +48,13 @@ fn typed_call<I: Message, O: Message + Default>(env: &Env, s: &Session, g: &requ
     };
     let req = request::encode_request(&meta, &input.encode_to_vec());
     let reply = client::call(&route(env, s, g), &s.cred.as_who(), method, &req, None)?;
-    let raw = RawResp::decode(reply.result.response.as_slice()).map_err(|e| CallError::Protocol(format!("the response does not decode: {e}")))?;
+    let raw =
+        RawResp::decode(reply.result.response.as_slice()).map_err(|e| CallError::Protocol(format!("the response does not decode: {e}")))?;
     if let Some(e) = raw.error {
         return Ok(Err(e));
     }
-    let data = O::decode(raw.data.unwrap_or_default().as_slice()).map_err(|e| CallError::Protocol(format!("the output does not decode: {e}")))?;
+    let data =
+        O::decode(raw.data.unwrap_or_default().as_slice()).map_err(|e| CallError::Protocol(format!("the output does not decode: {e}")))?;
     Ok(Ok(data))
 }
 
@@ -76,8 +84,16 @@ fn error_failure(e: &v1::Error) -> Failure {
 
 fn call_failure(e: CallError) -> Failure {
     match e {
-        CallError::Offline(m) => Failure::new("unavailable", format!("the memory server is offline ({m})"), "start it: agentmemoryd serve (or the host's or operator's restart)"),
-        CallError::WrongServer(m) => Failure::new("wrong_server", m, "the server's id or key does not match the identity file or the injected pin"),
+        CallError::Offline(m) => Failure::new(
+            "unavailable",
+            format!("the memory server is offline ({m})"),
+            "start it: agentmemoryd serve (or the host's or operator's restart)",
+        ),
+        CallError::WrongServer(m) => Failure::new(
+            "wrong_server",
+            m,
+            "the server's id or key does not match the identity file or the injected pin",
+        ),
         CallError::Protocol(m) => Failure::new("unavailable", m, "retry; if it persists, check the server"),
     }
 }
@@ -106,7 +122,8 @@ fn enroll(
     target: v1::enroll_start_input::Target,
     no_wait: bool,
 ) -> Result<(String, String, v1::AgentIdentity), Failure> {
-    let spki = proof::spki_from_point(&key.public_point()).ok_or_else(|| Failure::new("internal", "the key's public point is malformed", ""))?;
+    let spki =
+        proof::spki_from_point(&key.public_point()).ok_or_else(|| Failure::new("internal", "the key's public point is malformed", ""))?;
     let start_input = v1::EnrollStartInput {
         device_name: device_name(env),
         platform: platform().into(),
@@ -138,7 +155,8 @@ fn enroll(
     if let Some(e) = raw.error {
         return Err(error_failure(&e));
     }
-    let started = v1::EnrollStartOutput::decode(raw.data.unwrap_or_default().as_slice()).map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
+    let started = v1::EnrollStartOutput::decode(raw.data.unwrap_or_default().as_slice())
+        .map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
     let server_id = reply.server_id().to_string();
     let mut printed = false;
     let deadline = Instant::now() + ENROLL_WAIT;
@@ -156,15 +174,32 @@ fn enroll(
         if let Some(e) = raw.error {
             return Err(error_failure(&e));
         }
-        let out = v1::EnrollPollOutput::decode(raw.data.unwrap_or_default().as_slice()).map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
+        let out = v1::EnrollPollOutput::decode(raw.data.unwrap_or_default().as_slice())
+            .map_err(|e| Failure::new("unavailable", e.to_string(), ""))?;
         match out.state.as_str() {
             "approved" => {
-                let device = out.device_id.ok_or_else(|| Failure::new("internal", "approved without a device id", ""))?;
-                let identity = out.identity.ok_or_else(|| Failure::new("internal", "approved without an identity", ""))?;
+                let device = out
+                    .device_id
+                    .ok_or_else(|| Failure::new("internal", "approved without a device id", ""))?;
+                let identity = out
+                    .identity
+                    .ok_or_else(|| Failure::new("internal", "approved without an identity", ""))?;
                 return Ok((server_id, device, identity));
             }
-            "denied" => return Err(Failure::new("forbidden", "the admin denied this enrollment", "ask the admin why, then run the command again")),
-            "expired" => return Err(Failure::new("unauthenticated", "the enrollment code expired before it was approved", "run the command again")),
+            "denied" => {
+                return Err(Failure::new(
+                    "forbidden",
+                    "the admin denied this enrollment",
+                    "ask the admin why, then run the command again",
+                ))
+            }
+            "expired" => {
+                return Err(Failure::new(
+                    "unauthenticated",
+                    "the enrollment code expired before it was approved",
+                    "run the command again",
+                ))
+            }
             _ => {}
         }
         if !printed {
@@ -209,7 +244,11 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         return print_failure(
             io,
             g.json,
-            &Failure::new("conflict", format!("{} already exists", path.display()), "choose another handle, or run: agent-memory login"),
+            &Failure::new(
+                "conflict",
+                format!("{} already exists", path.display()),
+                "choose another handle, or run: agent-memory login",
+            ),
         );
     }
     // The server: --server, else another identity file's server, else the local one.
@@ -257,7 +296,11 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         handle: handle.clone(),
         agent_id: issued.agent_id.clone(),
         display_name,
-        server_id: if server_ref.id.is_empty() { server_id.clone() } else { server_ref.id.clone() },
+        server_id: if server_ref.id.is_empty() {
+            server_id.clone()
+        } else {
+            server_ref.id.clone()
+        },
         urls: server_ref.urls.clone(),
         pins: server_ref.tls_pins.clone(),
         created_at: identity::timestamp(issued.created_at.as_ref().map_or_else(|| env.now_ms(), timestamp_ms)),
@@ -272,7 +315,15 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         f.write_all(identity::to_text(&identity).as_bytes())
     });
     if let Err(e) = write {
-        return print_failure(io, g.json, &Failure::new("internal", format!("{}: {e}", path.display()), "the agent exists on the server; write the file by hand or run init with another handle"));
+        return print_failure(
+            io,
+            g.json,
+            &Failure::new(
+                "internal",
+                format!("{}: {e}", path.display()),
+                "the agent exists on the server; write the file by hand or run init with another handle",
+            ),
+        );
     }
     if g.json {
         io.say(&format!(
@@ -306,7 +357,15 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         Err(e) => return print_failure(io, g.json, &resolve_failure(e)),
     };
     let Some(identity) = resolved.identity.clone() else {
-        return print_failure(io, g.json, &Failure::new("invalid_input", "login needs the agent's identity file in this repository", "run: agent-memory init <handle>"));
+        return print_failure(
+            io,
+            g.json,
+            &Failure::new(
+                "invalid_input",
+                "login needs the agent's identity file in this repository",
+                "run: agent-memory init <handle>",
+            ),
+        );
     };
     if let Ok(Some(d)) = keys::load_device(env, &identity.server_id, &identity.agent_id) {
         io.say(&format!("ok already logged in as {} (device {})\n", identity.handle, d.device_id));
@@ -319,12 +378,23 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     // The identity file's server, unless the command line names another.
     if g.server.is_none() && env.var("AGENT_MEMORY_SERVER").is_none() {
         let pins: Vec<[u8; 32]> = identity.pins.iter().filter_map(|p| proof::parse_pin(p)).collect();
-        match identity.urls.iter().map(|u| session::target_of(env, u, &pins)).collect::<Result<Vec<_>, _>>() {
+        match identity
+            .urls
+            .iter()
+            .map(|u| session::target_of(env, u, &pins))
+            .collect::<Result<Vec<_>, _>>()
+        {
             Ok(t) => {
                 anonymous.targets = t;
                 anonymous.server_id = identity.server_id.clone();
             }
-            Err(e) => return print_failure(io, g.json, &Failure::new("invalid_input", e, "fix server.urls in the identity file")),
+            Err(e) => {
+                return print_failure(
+                    io,
+                    g.json,
+                    &Failure::new("invalid_input", e, "fix server.urls in the identity file"),
+                )
+            }
         }
     }
     let key_path = keys::key_path(env, &identity.server_id, &identity.agent_id);
@@ -336,16 +406,38 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     }
     let key = match agent_memory_platform::keystore::load(&key_path) {
         Ok(k) => k,
-        Err(e) => return print_failure(io, g.json, &Failure::new("internal", format!("{}: {e}", key_path.display()), "run: agent-memory logout; agent-memory login")),
+        Err(e) => {
+            return print_failure(
+                io,
+                g.json,
+                &Failure::new(
+                    "internal",
+                    format!("{}: {e}", key_path.display()),
+                    "run: agent-memory logout; agent-memory login",
+                ),
+            )
+        }
     };
     let target = v1::enroll_start_input::Target::AgentId(identity.agent_id.clone());
     match enroll(env, io, &anonymous, &g, &key, target, g.no_wait) {
         Ok((server_id, device_id, issued)) => {
             if !issued.agent_id.is_empty() && issued.agent_id != identity.agent_id {
-                return print_failure(io, g.json, &Failure::new("wrong_server", "the server enrolled another agent than the identity file names", ""));
+                return print_failure(
+                    io,
+                    g.json,
+                    &Failure::new("wrong_server", "the server enrolled another agent than the identity file names", ""),
+                );
             }
             if !server_id.is_empty() && server_id != identity.server_id {
-                return print_failure(io, g.json, &Failure::new("wrong_server", format!("the server is {server_id}, the identity file says {}", identity.server_id), ""));
+                return print_failure(
+                    io,
+                    g.json,
+                    &Failure::new(
+                        "wrong_server",
+                        format!("the server is {server_id}, the identity file says {}", identity.server_id),
+                        "",
+                    ),
+                );
             }
             let dp = keys::device_path(env, &identity.server_id, &identity.agent_id);
             if let Err(e) = agent_memory_platform::fs::write_private_atomic(&dp, format!("{device_id}\n").as_bytes(), true) {
@@ -369,8 +461,16 @@ fn resolve_failure(e: identity::ResolveError) -> Failure {
             candidates,
             exit: 2,
         },
-        identity::ResolveError::NoIdentity => Failure::new("invalid_input", "no agent identity file in this repository", "run: agent-memory init <handle>"),
-        identity::ResolveError::Unknown(c) => Failure::new("invalid_input", format!("no agent {c:?} in this repository"), "run: agent-memory init <handle>"),
+        identity::ResolveError::NoIdentity => Failure::new(
+            "invalid_input",
+            "no agent identity file in this repository",
+            "run: agent-memory init <handle>",
+        ),
+        identity::ResolveError::Unknown(c) => Failure::new(
+            "invalid_input",
+            format!("no agent {c:?} in this repository"),
+            "run: agent-memory init <handle>",
+        ),
         identity::ResolveError::Broken(w) => Failure::new("invalid_input", w, "fix or remove the identity file"),
     }
 }
@@ -390,7 +490,12 @@ pub fn logout(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     } else {
         match identity::resolve(env, g.agent.as_deref()) {
             Ok(r) => {
-                let server = r.identity.as_ref().map(|i| i.server_id.clone()).or_else(|| keys::server_of_agent(env, &r.agent_id)).unwrap_or_default();
+                let server = r
+                    .identity
+                    .as_ref()
+                    .map(|i| i.server_id.clone())
+                    .or_else(|| keys::server_of_agent(env, &r.agent_id))
+                    .unwrap_or_default();
                 targets.push((server, r.agent_id));
             }
             Err(e) => return print_failure(io, g.json, &resolve_failure(e)),
@@ -404,7 +509,9 @@ pub fn logout(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     let mut unreachable = false;
     for (server_id, agent_id) in &targets {
         // Revoke on the server when it can be reached; delete locally either way.
-        let identity = all_files.iter().find_map(|(_, p)| p.as_ref().ok().filter(|i| i.agent_id == *agent_id));
+        let identity = all_files
+            .iter()
+            .find_map(|(_, p)| p.as_ref().ok().filter(|i| i.agent_id == *agent_id));
         if let (Ok(Some(d)), Some(i)) = (keys::load_device(env, server_id, agent_id), identity) {
             let pins: Vec<[u8; 32]> = i.pins.iter().filter_map(|p| proof::parse_pin(p)).collect();
             let targets_list: Vec<_> = i.urls.iter().filter_map(|u| session::target_of(env, u, &pins).ok()).collect();
@@ -432,8 +539,15 @@ pub fn logout(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         }
         keys::cache_remove(env, server_id, agent_id);
     }
-    let note = if unreachable { " (the server was not reached: the admin can revoke the device later)" } else { "" };
-    io.say(&format!("ok logged out of {} agent(s); the local key and cached tokens are deleted{note}\n", targets.len()));
+    let note = if unreachable {
+        " (the server was not reached: the admin can revoke the device later)"
+    } else {
+        ""
+    };
+    io.say(&format!(
+        "ok logged out of {} agent(s); the local key and cached tokens are deleted{note}\n",
+        targets.len()
+    ));
     0
 }
 
@@ -457,9 +571,16 @@ pub fn whoami(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     };
     let identity = s.resolved.as_ref().and_then(|r| r.identity.clone());
     let from = s.resolved.as_ref().map_or("a host-injected token", |r| r.source.describe());
-    let minutes = out.token_expires_at.as_ref().map(|t| (timestamp_ms(t) - env.now_ms()).max(0) / 60_000);
+    let minutes = out
+        .token_expires_at
+        .as_ref()
+        .map(|t| (timestamp_ms(t) - env.now_ms()).max(0) / 60_000);
     let url = s.targets.first().map_or(String::new(), |t| t.describe());
-    let pin = if matches!(s.targets.first(), Some(crate::transport::Target::Tls { .. })) { " (pin ok)" } else { "" };
+    let pin = if matches!(s.targets.first(), Some(crate::transport::Target::Tls { .. })) {
+        " (pin ok)"
+    } else {
+        ""
+    };
     let protection = match KeyProtection::try_from(out.protection) {
         Ok(KeyProtection::File) => "the 0600 key file",
         Ok(KeyProtection::Tpm) => "the TPM",
@@ -487,7 +608,10 @@ pub fn whoami(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     io.say(&format!("server  {} {url}{pin}\n", out.server_id));
     let valid = minutes.map_or(String::new(), |m| format!("; token valid {m} min"));
     io.say(&format!("device  {} on this machine, {protection}{valid}\n", out.credential_id));
-    io.say(&format!("role    {}\n", if out.role == v1::Role::Admin as i32 { "admin" } else { "agent" }));
+    io.say(&format!(
+        "role    {}\n",
+        if out.role == v1::Role::Admin as i32 { "admin" } else { "agent" }
+    ));
     0
 }
 
@@ -508,7 +632,11 @@ pub fn spool(env: &Env, io: &mut Io, args: &[String]) -> i32 {
             }
             for r in &records {
                 let op = crate::tables::by_method(&r.call.method).map_or("?", |o| o.cli);
-                let at = r.call.created_at.as_ref().map_or(String::new(), |t| agent_memory_proto::time::format_ms(timestamp_ms(t)));
+                let at = r
+                    .call
+                    .created_at
+                    .as_ref()
+                    .map_or(String::new(), |t| agent_memory_proto::time::format_ms(timestamp_ms(t)));
                 io.say(&format!("sp-{}  {op}  {}  {at}\n", r.id, r.call.agent));
             }
             0
@@ -539,7 +667,8 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
         if applied >= max || started.elapsed() >= budget {
             break;
         }
-        if rec.call.agent != s.agent_id || (!rec.call.server_id.is_empty() && !s.server_id.is_empty() && rec.call.server_id != s.server_id) {
+        if rec.call.agent != s.agent_id || (!rec.call.server_id.is_empty() && !s.server_id.is_empty() && rec.call.server_id != s.server_id)
+        {
             continue;
         }
         match client::call(&route(env, s, g), &s.cred.as_who(), &rec.call.method, &rec.call.request, None) {
@@ -553,7 +682,7 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
                 let why = RawResp::decode(reply.result.response.as_slice())
                     .ok()
                     .and_then(|r| r.error)
-                    .map_or_else(|| "refused".to_string(), |e| format!("{}", e.message));
+                    .map_or_else(|| "refused".to_string(), |e| e.message.to_string());
                 sp.reject(&rec, &why);
                 left -= 1;
             }

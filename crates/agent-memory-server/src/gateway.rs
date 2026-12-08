@@ -302,12 +302,9 @@ fn check_role(spec: &MethodSpec, who: &Who, meta: &RequestMeta) -> Result<(), Ap
     }
     match who.caller.role {
         CallerRole::Anonymous => Err(ApiError::new(ErrorCode::Unauthenticated, "no valid credential").hint("run: agent-memory login")),
-        CallerRole::Agent if spec.role == Role::Admin => {
-            Err(ApiError::forbidden(format!("{} is an admin operation", spec.cli)).hint(format!("ask the admin to run: agent-memory {} ...", spec.cli)))
-        }
-        CallerRole::Admin
-            if spec.role == Role::Admin && meta.act_as == Some(agent_memory_proto::v1::ActAs::Agent as i32) =>
-        {
+        CallerRole::Agent if spec.role == Role::Admin => Err(ApiError::forbidden(format!("{} is an admin operation", spec.cli))
+            .hint(format!("ask the admin to run: agent-memory {} ...", spec.cli))),
+        CallerRole::Admin if spec.role == Role::Admin && meta.act_as == Some(agent_memory_proto::v1::ActAs::Agent as i32) => {
             Err(ApiError::forbidden(format!("{} is an admin operation", spec.cli)))
         }
         _ => Ok(()),
@@ -345,4 +342,3 @@ pub(crate) fn peek_meta(request: &[u8]) -> RequestMeta {
     }
     RequestMeta::default()
 }
-

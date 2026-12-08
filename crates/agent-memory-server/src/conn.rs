@@ -144,7 +144,9 @@ enum AuthState {
     Anonymous,
     Token(String),
     /// `HelloOk.challenge` sent; waiting for `Auth`. Calls are held until it arrives.
-    Challenged { challenge: [u8; 32] },
+    Challenged {
+        challenge: [u8; 32],
+    },
     /// No common protocol major.
     VersionRefused,
 }
@@ -206,7 +208,13 @@ impl Conn {
 
     // ---- hello and auth -----------------------------------------------------------------------
 
-    fn hello_ok(&self, principal: Option<&crate::auth::Principal>, challenge: Option<Vec<u8>>, grant: Option<v1::Grant>, error: Option<v1::Error>) {
+    fn hello_ok(
+        &self,
+        principal: Option<&crate::auth::Principal>,
+        challenge: Option<Vec<u8>>,
+        grant: Option<v1::Grant>,
+        error: Option<v1::Error>,
+    ) {
         let output = ops::hello_output(&self.shared.gateway, principal);
         self.send(
             0,
@@ -256,8 +264,11 @@ impl Conn {
             },
             Some(v1::hello::Auth::AdminPresence(_)) => {
                 *lock(&self.auth) = AuthState::Anonymous;
-                let e = ApiError::new(ErrorCode::Unsupported, "admin presence (the polkit password check) arrives with P1a")
-                    .hint("use an admin key: agentmemoryd init --admin-presence none");
+                let e = ApiError::new(
+                    ErrorCode::Unsupported,
+                    "admin presence (the polkit password check) arrives with P1a",
+                )
+                .hint("use an admin key: agentmemoryd init --admin-presence none");
                 self.hello_ok(None, None, None, Some(e.to_wire()));
             }
         }
@@ -336,11 +347,13 @@ impl Conn {
         );
         if let Some(ms) = meta.deadline_ms.filter(|ms| *ms > 0) {
             let weak: Weak<Conn> = Arc::downgrade(self);
-            self.shared.timers.at(Instant::now() + Duration::from_millis(u64::from(ms)), move || {
-                if let Some(c) = weak.upgrade() {
-                    c.answer_early(id, ErrorCode::DeadlineExceeded, "the call's deadline passed before it finished");
-                }
-            });
+            self.shared
+                .timers
+                .at(Instant::now() + Duration::from_millis(u64::from(ms)), move || {
+                    if let Some(c) = weak.upgrade() {
+                        c.answer_early(id, ErrorCode::DeadlineExceeded, "the call's deadline passed before it finished");
+                    }
+                });
         }
         let conn = self.clone();
         let cred = match &*lock(&self.auth) {

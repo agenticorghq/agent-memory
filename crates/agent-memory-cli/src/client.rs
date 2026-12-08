@@ -27,7 +27,11 @@ pub enum Who<'a> {
     /// A host-injected access token (`AGENT_MEMORY_TOKEN`): no device key, no renewal.
     Host(&'a str),
     /// An enrolled device key: a cached token, renewed with a proof.
-    Device { agent_id: &'a str, device_id: &'a str, key: &'a Key },
+    Device {
+        agent_id: &'a str,
+        device_id: &'a str,
+        key: &'a Key,
+    },
     /// An admin key: a proof every time, the token never cached.
     Admin { credential_id: &'a str, key: &'a Key },
 }
@@ -61,7 +65,11 @@ impl Reply {
 
     pub fn unauthenticated(&self) -> bool {
         self.result.code == ErrorCode::Unauthenticated as i32
-            || self.hello_ok.error.as_ref().is_some_and(|e| e.code == ErrorCode::Unauthenticated as i32)
+            || self
+                .hello_ok
+                .error
+                .as_ref()
+                .is_some_and(|e| e.code == ErrorCode::Unauthenticated as i32)
     }
 }
 
@@ -165,7 +173,15 @@ fn connect_error(e: ConnectError) -> CallError {
 }
 
 /// One attempt on one target.
-fn attempt(route: &Route, target: &Target, who: &Who, token: Option<&str>, method: &str, request: &[u8], json: Option<&str>) -> Result<Reply, CallError> {
+fn attempt(
+    route: &Route,
+    target: &Target,
+    who: &Who,
+    token: Option<&str>,
+    method: &str,
+    request: &[u8],
+    json: Option<&str>,
+) -> Result<Reply, CallError> {
     let mut first = PREFACE.to_vec();
     let keyed = matches!(who, Who::Device { .. } | Who::Admin { .. }) && token.is_none();
     let call = call_frame(method, request, json);
@@ -205,7 +221,10 @@ fn attempt(route: &Route, target: &Target, who: &Who, token: Option<&str>, metho
         }
     }
     wire.set_read_timeout(Some(Duration::from_millis(HELLO_WAIT_MS)));
-    let mut rd = Frames { wire: &mut wire, buf: Vec::new() };
+    let mut rd = Frames {
+        wire: &mut wire,
+        buf: Vec::new(),
+    };
     let mut hello_ok: Option<v1::HelloOk> = None;
     let started = Instant::now();
     let mut answered_challenge = false;
@@ -234,7 +253,9 @@ fn attempt(route: &Route, target: &Target, who: &Who, token: Option<&str>, metho
                 }
                 hello_ok = Some(h);
                 // Past HelloOk the call has the caller's time to finish.
-                rd.wire.set_read_timeout(Some(route.timeout.saturating_sub(started.elapsed()).max(Duration::from_millis(100))));
+                rd.wire.set_read_timeout(Some(
+                    route.timeout.saturating_sub(started.elapsed()).max(Duration::from_millis(100)),
+                ));
             }
             Some(Body::Result(r)) if f.id == 1 => {
                 let hello_ok = hello_ok.unwrap_or_default();

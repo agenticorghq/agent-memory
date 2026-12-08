@@ -26,7 +26,10 @@ pub struct Env {
 
 impl std::fmt::Debug for Env {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Env").field("cwd", &self.cwd).field("config_dir", &self.config_dir).finish_non_exhaustive()
+        f.debug_struct("Env")
+            .field("cwd", &self.cwd)
+            .field("config_dir", &self.config_dir)
+            .finish_non_exhaustive()
     }
 }
 

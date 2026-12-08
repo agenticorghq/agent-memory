@@ -83,23 +83,35 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
                 let v = v.to_string_lossy().into_owned();
                 parse_addr(&v).map(|_| settings.tls_listen = v)
             }),
-            Long("socket") => p.value().map(|v| settings.socket = Some(v.to_string_lossy().into_owned())).map_err(|e| e.to_string()),
+            Long("socket") => p
+                .value()
+                .map(|v| settings.socket = Some(v.to_string_lossy().into_owned()))
+                .map_err(|e| e.to_string()),
             Long("single-user") => p
                 .value()
                 .map_err(|e| e.to_string())
                 .and_then(|v| match v.to_string_lossy().as_ref() {
-                    "true" => Ok(settings.single_user = true),
-                    "false" => Ok(settings.single_user = false),
+                    "true" => {
+                        settings.single_user = true;
+                        Ok(())
+                    }
+                    "false" => {
+                        settings.single_user = false;
+                        Ok(())
+                    }
                     other => Err(format!("--single-user takes true or false, not {other:?}")),
                 }),
-            Long("admin-presence") => p.value().map_err(|e| e.to_string()).and_then(|v| match v.to_string_lossy().as_ref() {
-                "none" => {
-                    admin = true;
-                    settings.admin_presence = "none".into();
-                    Ok(())
-                }
-                other => Err(format!("--admin-presence takes none (the explicit opt-in), not {other:?}")),
-            }),
+            Long("admin-presence") => p
+                .value()
+                .map_err(|e| e.to_string())
+                .and_then(|v| match v.to_string_lossy().as_ref() {
+                    "none" => {
+                        admin = true;
+                        settings.admin_presence = "none".into();
+                        Ok(())
+                    }
+                    other => Err(format!("--admin-presence takes none (the explicit opt-in), not {other:?}")),
+                }),
             Long("help") | Short('h') => {
                 print!("{HELP}");
                 return 0;
@@ -154,11 +166,20 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
         };
         let r: Result<(), String> = match arg {
             Long("data-root") => p.value().map(|v| root = v.into()).map_err(|e| e.to_string()),
-            Long("backend") => p.value().map_err(|e| e.to_string()).and_then(|v| match v.to_string_lossy().as_ref() {
-                "sqlite" => Ok(cfg_backend = BackendChoice::Sqlite),
-                "memory" => Ok(cfg_backend = BackendChoice::Memory),
-                other => Err(format!("--backend takes sqlite or memory, not {other:?}")),
-            }),
+            Long("backend") => p
+                .value()
+                .map_err(|e| e.to_string())
+                .and_then(|v| match v.to_string_lossy().as_ref() {
+                    "sqlite" => {
+                        cfg_backend = BackendChoice::Sqlite;
+                        Ok(())
+                    }
+                    "memory" => {
+                        cfg_backend = BackendChoice::Memory;
+                        Ok(())
+                    }
+                    other => Err(format!("--backend takes sqlite or memory, not {other:?}")),
+                }),
             Long("socket") => p.value().map_err(|e| e.to_string()).map(|v| {
                 let v = v.to_string_lossy().into_owned();
                 unix = Some((v != "off").then(|| PathBuf::from(v)));

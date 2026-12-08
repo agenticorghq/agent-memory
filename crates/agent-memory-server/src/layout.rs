@@ -104,12 +104,16 @@ impl Settings {
             single_user: v.get("single_user").and_then(Value::as_bool).unwrap_or(d.single_user),
             tls_listen: v.get("tls_listen").and_then(Value::as_str).map_or(d.tls_listen, str::to_string),
             socket: v.get("socket").and_then(Value::as_str).map(str::to_string),
-            admin_presence: v.get("admin_presence").and_then(Value::as_str).map_or(d.admin_presence, str::to_string),
+            admin_presence: v
+                .get("admin_presence")
+                .and_then(Value::as_str)
+                .map_or(d.admin_presence, str::to_string),
         })
     }
 
     pub fn load(layout: &Layout) -> Result<Settings, String> {
-        let text = agent_memory_platform::fs::read_private(&layout.settings_path(), 64 * 1024).map_err(|e| format!("settings.json: {e}"))?;
+        let text =
+            agent_memory_platform::fs::read_private(&layout.settings_path(), 64 * 1024).map_err(|e| format!("settings.json: {e}"))?;
         Settings::from_json(&String::from_utf8_lossy(&text))
     }
 

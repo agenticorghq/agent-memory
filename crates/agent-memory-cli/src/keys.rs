@@ -94,7 +94,9 @@ pub fn delete_device(env: &Env, server_id: &str, agent_id: &str) -> Result<(), S
 /// Every (server id, agent id) with a device key on this machine.
 pub fn all_devices(env: &Env) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    let Ok(servers) = std::fs::read_dir(env.config_dir.join("keys")) else { return out };
+    let Ok(servers) = std::fs::read_dir(env.config_dir.join("keys")) else {
+        return out;
+    };
     for server in servers.flatten() {
         let sid = server.file_name().to_string_lossy().into_owned();
         if !sid.starts_with("srv_") {
@@ -122,7 +124,9 @@ pub fn server_of_agent(env: &Env, agent_id: &str) -> Option<String> {
 
 /// The admin key of this server on this machine (`<adm id>.key`), with its credential id.
 pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Key)>, String> {
-    let Ok(files) = std::fs::read_dir(dir(env, server_id)) else { return Ok(None) };
+    let Ok(files) = std::fs::read_dir(dir(env, server_id)) else {
+        return Ok(None);
+    };
     let mut names: Vec<String> = files
         .flatten()
         .map(|f| f.file_name().to_string_lossy().into_owned())

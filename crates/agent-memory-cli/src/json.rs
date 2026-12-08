@@ -165,7 +165,8 @@ impl P<'_> {
                         b'f' => out.push('\u{c}'),
                         b'u' => {
                             let hex = self.b.get(self.i..self.i + 4).ok_or("short \\u escape")?;
-                            let n = u32::from_str_radix(std::str::from_utf8(hex).map_err(|_| "bad \\u escape")?, 16).map_err(|_| "bad \\u escape")?;
+                            let n = u32::from_str_radix(std::str::from_utf8(hex).map_err(|_| "bad \\u escape")?, 16)
+                                .map_err(|_| "bad \\u escape")?;
                             self.i += 4;
                             out.push(char::from_u32(n).ok_or("a surrogate half in a \\u escape")?);
                         }
@@ -217,7 +218,17 @@ mod tests {
         assert_eq!(v.get("a").unwrap().as_str(), Some("x\nyé"));
         assert_eq!(v.get("b").unwrap().as_arr().unwrap().len(), 2);
         assert_eq!(v.get("c").unwrap().get("d").unwrap().as_str(), Some("e"));
-        for bad in ["1", "true", "null", r#"{"a":1}"#, r#"{"a":"x","a":"y"}"#, r#"{"a":"x"} x"#, r#"["a""#, r#"{"a""#, "\"\u{1}\""] {
+        for bad in [
+            "1",
+            "true",
+            "null",
+            r#"{"a":1}"#,
+            r#"{"a":"x","a":"y"}"#,
+            r#"{"a":"x"} x"#,
+            r#"["a""#,
+            r#"{"a""#,
+            "\"\u{1}\"",
+        ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
         assert!(parse(&"[".repeat(40)).is_err());

@@ -47,14 +47,20 @@ fn find_command(args: &[String]) -> Result<Command, Usage> {
         } else if !a.starts_with('-') || a == "-" {
             words.push(a);
             let first = words[0];
-            let need = if tables::is_group(first) && !matches!(first, "init" | "login") { 2 } else { 1 };
+            let need = if tables::is_group(first) && !matches!(first, "init" | "login") {
+                2
+            } else {
+                1
+            };
             if words.len() == need {
                 break;
             }
         }
         i += 1;
     }
-    let Some(first) = words.first().copied() else { return Ok(Command::Help) };
+    let Some(first) = words.first().copied() else {
+        return Ok(Command::Help);
+    };
     Ok(match first {
         "help" => Command::Help,
         "primer" => Command::Primer,
@@ -244,7 +250,14 @@ pub fn print_result(io: &mut Io, json: bool, reply: &Reply) -> i32 {
     }
     let err = ErrorOnly::decode(r.response.as_slice()).ok().and_then(|e| e.error);
     let mut out = if text.is_empty() {
-        format!("error {}: {}\n", ErrorCode::try_from(r.code).map_or("error".to_string(), |c| c.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase()), err.as_ref().map_or("", |e| e.message.as_str()))
+        format!(
+            "error {}: {}\n",
+            ErrorCode::try_from(r.code).map_or("error".to_string(), |c| c
+                .as_str_name()
+                .trim_start_matches("ERROR_CODE_")
+                .to_ascii_lowercase()),
+            err.as_ref().map_or("", |e| e.message.as_str())
+        )
     } else {
         text
     };
@@ -260,7 +273,14 @@ pub fn print_result(io: &mut Io, json: bool, reply: &Reply) -> i32 {
     code.max(1)
 }
 
-fn meta_parts<'a>(env: &'a Env, g: &'a Globals, s: &'a Session, key: Option<&'a str>, render: Render, workspace: &'a Option<String>) -> MetaParts<'a> {
+fn meta_parts<'a>(
+    env: &'a Env,
+    g: &'a Globals,
+    s: &'a Session,
+    key: Option<&'a str>,
+    render: Render,
+    workspace: &'a Option<String>,
+) -> MetaParts<'a> {
     MetaParts {
         agent: &s.agent_id,
         render,
@@ -288,7 +308,9 @@ pub fn route<'a>(env: &'a Env, s: &'a Session, g: &Globals) -> Route<'a> {
         env,
         server_id: &s.server_id,
         targets: &s.targets,
-        timeout: g.deadline_ms.map_or(CALL_TIMEOUT, |ms| Duration::from_millis(u64::from(ms)) + Duration::from_secs(2)),
+        timeout: g
+            .deadline_ms
+            .map_or(CALL_TIMEOUT, |ms| Duration::from_millis(u64::from(ms)) + Duration::from_secs(2)),
     }
 }
 
@@ -313,7 +335,11 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
     let root = identity::repo_root(env);
     let workspace = root.join(".git").exists().then(|| root.to_string_lossy().into_owned());
     // Every write carries an idempotency key: a retry, a renewal or a spool replay repeats it.
-    let key = if op.writes { Some(g.idempotency_key.clone().unwrap_or_else(|| crate::util::ulid(env.now_ms()))) } else { g.idempotency_key.clone() };
+    let key = if op.writes {
+        Some(g.idempotency_key.clone().unwrap_or_else(|| crate::util::ulid(env.now_ms())))
+    } else {
+        g.idempotency_key.clone()
+    };
     let render = if json { Render::Json } else { Render::Text };
     let meta = meta_parts(env, &g, &session, key.as_deref(), render, &workspace);
     let (request_bytes, json_text) = match &g.input_json {
@@ -340,25 +366,57 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
             }
             code
         }
-        Err(CallError::Offline(why)) if spoolable(op) && json_text.is_none() && !session.agent_id.is_empty() => {
-            spool_write(env, io, json, op, &session, &g, &request_bytes, key.as_deref().unwrap_or_default(), &workspace, &why)
-        }
+        Err(CallError::Offline(why)) if spoolable(op) && json_text.is_none() && !session.agent_id.is_empty() => spool_write(
+            env,
+            io,
+            json,
+            op,
+            &session,
+            &g,
+            &request_bytes,
+            key.as_deref().unwrap_or_default(),
+            &workspace,
+            &why,
+        ),
         Err(CallError::Offline(why)) => {
-            let mut f = Failure::new("unavailable", format!("the memory server is offline ({why})"), "start it: agentmemory serve (agentmemoryd serve), or the host's or operator's restart");
+            let mut f = Failure::new(
+                "unavailable",
+                format!("the memory server is offline ({why})"),
+                "start it: agentmemory serve (agentmemoryd serve), or the host's or operator's restart",
+            );
             f.hint = "start it: agentmemoryd serve (or the host's or operator's restart)".into();
             print_failure(io, json, &f)
         }
         Err(CallError::WrongServer(why)) => print_failure(
             io,
             json,
-            &Failure::new("wrong_server", why, "the server's id or key does not match the identity file or the injected pin; nothing was spooled"),
+            &Failure::new(
+                "wrong_server",
+                why,
+                "the server's id or key does not match the identity file or the injected pin; nothing was spooled",
+            ),
         ),
-        Err(CallError::Protocol(why)) => print_failure(io, json, &Failure::new("unavailable", why, "retry; if it persists, check the server")),
+        Err(CallError::Protocol(why)) => print_failure(
+            io,
+            json,
+            &Failure::new("unavailable", why, "retry; if it persists, check the server"),
+        ),
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn spool_write(env: &Env, io: &mut Io, json: bool, op: &Op, s: &Session, g: &Globals, request_bytes: &[u8], key: &str, workspace: &Option<String>, why: &str) -> i32 {
+fn spool_write(
+    env: &Env,
+    io: &mut Io,
+    json: bool,
+    op: &Op,
+    s: &Session,
+    g: &Globals,
+    request_bytes: &[u8],
+    key: &str,
+    workspace: &Option<String>,
+    why: &str,
+) -> i32 {
     let call = v1::SpooledCall {
         version: 1,
         created_at: None,
@@ -385,8 +443,24 @@ fn spool_write(env: &Env, io: &mut Io, json: bool, op: &Op, s: &Session, g: &Glo
             }
             0
         }
-        Err(SpoolError::Full) => print_failure(io, json, &Failure::new("unavailable", "memory server offline and spool full", "start the server, then: agent-memory spool flush")),
-        Err(SpoolError::Io(e)) => print_failure(io, json, &Failure::new("unavailable", format!("the memory server is offline ({why}) and the spool failed: {e}"), "start the server")),
+        Err(SpoolError::Full) => print_failure(
+            io,
+            json,
+            &Failure::new(
+                "unavailable",
+                "memory server offline and spool full",
+                "start the server, then: agent-memory spool flush",
+            ),
+        ),
+        Err(SpoolError::Io(e)) => print_failure(
+            io,
+            json,
+            &Failure::new(
+                "unavailable",
+                format!("the memory server is offline ({why}) and the spool failed: {e}"),
+                "start the server",
+            ),
+        ),
     }
 }
 

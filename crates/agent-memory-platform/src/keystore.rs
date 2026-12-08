@@ -263,7 +263,10 @@ mod tests {
         let last = tampered.len() - 1;
         tampered[last] ^= 0x01;
         write(&encode(&tampered));
-        assert!(matches!(load(&p), Err(KeyError::Rejected)), "a public point that does not match the scalar");
+        assert!(
+            matches!(load(&p), Err(KeyError::Rejected)),
+            "a public point that does not match the scalar"
+        );
         write(&good);
         load(&p).unwrap();
         let _ = std::fs::remove_dir_all(&d);

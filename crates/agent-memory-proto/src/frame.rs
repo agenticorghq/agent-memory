@@ -229,7 +229,11 @@ impl<R: Read> Reader<R> {
                     return Ok(Some(frame));
                 }
                 None if self.eof => {
-                    return if self.buf.len() == self.start { Ok(None) } else { Err(ReadError::Truncated) };
+                    return if self.buf.len() == self.start {
+                        Ok(None)
+                    } else {
+                        Err(ReadError::Truncated)
+                    };
                 }
                 None => {
                     self.fill().map_err(ReadError::Io)?;
@@ -422,7 +426,11 @@ mod tests {
             assert_eq!(take(&bytes[..cut]).unwrap(), None, "cut at {cut}");
         }
         assert_eq!(take(&[0, 0, 0, 0]).unwrap_err(), FrameError::Length(0));
-        assert_eq!(take(&[0, 0x40, 0, 1]).unwrap_err(), FrameError::Length(0x40_0001), "one byte over 4 MiB");
+        assert_eq!(
+            take(&[0, 0x40, 0, 1]).unwrap_err(),
+            FrameError::Length(0x40_0001),
+            "one byte over 4 MiB"
+        );
         assert!(take(&[0, 0x40, 0, 0]).unwrap().is_none(), "exactly 4 MiB is allowed, body pending");
         assert_eq!(take(&[0xff, 0xff, 0xff, 0xff]).unwrap_err(), FrameError::Length(u32::MAX));
         // A valid length whose body is not a frame (a truncated field).
@@ -498,7 +506,11 @@ mod tests {
     fn the_sequence_enforces_g2_to_g5() {
         let f = |id: u64, body: Body| Frame { id, body: Some(body) };
         let mut s = ClientSequence::new();
-        assert!(s.accept(f(1, call("a"))).unwrap_err().reason().contains("first frame must be hello"));
+        assert!(s
+            .accept(f(1, call("a")))
+            .unwrap_err()
+            .reason()
+            .contains("first frame must be hello"));
         let mut s = ClientSequence::new();
         assert!(matches!(s.accept(f(0, hello())).unwrap(), Incoming::Hello(_)));
         assert!(s.accept(f(0, hello())).unwrap_err().reason().contains("second hello"));
@@ -507,10 +519,16 @@ mod tests {
         assert!(s.accept(f(0, call("a"))).is_err(), "call id 0");
         assert!(matches!(s.accept(f(1, call("a"))).unwrap(), Incoming::Call { id: 1, .. }));
         assert!(s.accept(f(1, call("a"))).is_err(), "a reused id");
-        assert!(matches!(s.accept(f(5, call("a"))).unwrap(), Incoming::Call { id: 5, .. }), "gaps are fine");
+        assert!(
+            matches!(s.accept(f(5, call("a"))).unwrap(), Incoming::Call { id: 5, .. }),
+            "gaps are fine"
+        );
         assert!(s.accept(f(3, call("a"))).is_err(), "a lower id");
         assert_eq!(s.last_call_id(), 5);
-        assert!(matches!(s.accept(f(5, Body::Cancel(Cancel {}))).unwrap(), Incoming::Cancel { id: 5 }));
+        assert!(matches!(
+            s.accept(f(5, Body::Cancel(Cancel {}))).unwrap(),
+            Incoming::Cancel { id: 5 }
+        ));
         for server_only in [
             Body::HelloOk(HelloOk::default()),
             Body::Result(CallResult::default()),
@@ -520,7 +538,10 @@ mod tests {
             assert!(s.accept(f(9, server_only)).is_err());
         }
         assert!(s.accept(Frame { id: 9, body: None }).is_err(), "an empty frame");
-        assert!(s.accept(f(7, Body::Auth(crate::v1::Auth { key: None }))).is_err(), "auth with a call id");
+        assert!(
+            s.accept(f(7, Body::Auth(crate::v1::Auth { key: None }))).is_err(),
+            "auth with a call id"
+        );
     }
 
     /// Deterministic noise: no input panics, and no input allocates beyond the 4 MiB cap.

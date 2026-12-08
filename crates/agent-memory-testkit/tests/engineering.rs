@@ -318,10 +318,20 @@ fn http_and_tls_stay_in_agent_memory_extract() {
             "{krate} depends on {bad:?}: HTTP and TLS belong to agent-memory-extract"
         );
     }
-    // Any other workspace crate reaches them only through the extract crate.
+    // Any other workspace crate reaches them only through the extract crate, except the transport
+    // crates of P0: the platform crate (`ring` for the key files), the light CLI and the server
+    // (`rustls` with `ring`: the CLI's TLS client and the server's TLS listener; their own closure
+    // tests are `light_cli_closure_budget` and `server_closure`).
+    let transport_crates = [
+        "agent-memory-platform",
+        "agent-memory-cli",
+        "agent-memory-server",
+        "agent-memory",
+        "agent-memoryd",
+    ];
     for krate in graph
         .keys()
-        .filter(|k| k.starts_with("agent-memory") && *k != "agent-memory-extract")
+        .filter(|k| k.starts_with("agent-memory") && *k != "agent-memory-extract" && !transport_crates.contains(&k.as_str()))
     {
         let c = closure(&graph, krate);
         if http.iter().any(|h| c.contains(*h)) {
@@ -340,5 +350,131 @@ fn http_and_tls_stay_in_agent_memory_extract() {
     // The workers' dependencies are not tokio and not a regex engine either.
     for banned in ["tokio", "regex", "regex-automata", "hyper", "reqwest", "native-tls", "openssl"] {
         assert!(!extract.contains(banned), "agent-memory-extract depends on {banned}");
+    }
+}
+
+/// The packages one binary links (normal dependencies, proc-macro crates and what only they pull
+/// in left out), by name, from `cargo tree`.
+fn linked_crates(package: &str) -> BTreeSet<String> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let out = std::process::Command::new(cargo)
+        .args([
+            "tree",
+            "--offline",
+            "--locked",
+            "-p",
+            package,
+            "-e",
+            "normal,no-proc-macro",
+            "--prefix",
+            "none",
+            "--format",
+            "{p}",
+        ])
+        .current_dir(root())
+        .output()
+        .expect("cargo tree");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
+}
+
+/// SC-3, A0-4: the light CLI links at most 25 crates and none of a database, `candle`, `tokio`,
+/// `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL, a D-Bus client, a TPM or FIDO2 library; its TLS is
+/// `rustls` with `ring`; it parses with `lexopt`, not `clap`.
+#[test]
+fn light_cli_closure_budget() {
+    let linked = linked_crates("agent-memory");
+    assert!(
+        linked.len() <= 25,
+        "the light CLI links {} crates (budget 25): {linked:?}",
+        linked.len()
+    );
+    for banned in [
+        "rusqlite",
+        "libsqlite3-sys",
+        "turso",
+        "libsql",
+        "postgres",
+        "candle-core",
+        "candle-nn",
+        "tokenizers",
+        "tokio",
+        "hyper",
+        "axum",
+        "tonic",
+        "h2",
+        "serde_json",
+        "serde",
+        "aws-lc-rs",
+        "aws-lc-sys",
+        "openssl",
+        "openssl-sys",
+        "native-tls",
+        "zbus",
+        "dbus",
+        "libdbus-sys",
+        "tss-esapi",
+        "libfido2-sys",
+        "hidapi",
+        "clap",
+        "regex",
+        "blake3",
+        "agent-memory-core",
+        "agent-memory-server",
+        "agent-memory-store-sqlite",
+        "agent-memory-store-memory",
+        "agent-memory-embed",
+        "agent-memory-extract",
+        "ureq",
+    ] {
+        assert!(!linked.contains(banned), "the light CLI links {banned}");
+    }
+    for needed in ["rustls", "ring", "lexopt", "prost"] {
+        assert!(linked.contains(needed), "the light CLI links {needed}: {linked:?}");
+    }
+    // The entry points are short files (plan §2).
+    for app in ["apps/agent-memory/src/main.rs", "apps/agent-memoryd/src/main.rs"] {
+        let main = std::fs::read_to_string(root().join(app)).unwrap();
+        assert!(main.lines().count() <= 50, "{app} is {} lines", main.lines().count());
+    }
+}
+
+/// The server: threads and blocking I/O, no async runtime and no second TLS stack.
+#[test]
+fn server_closure() {
+    let linked = linked_crates("agent-memoryd");
+    for banned in [
+        "tokio",
+        "hyper",
+        "axum",
+        "tonic",
+        "h2",
+        "aws-lc-rs",
+        "aws-lc-sys",
+        "openssl",
+        "openssl-sys",
+        "native-tls",
+        "clap",
+        "candle-core",
+    ] {
+        assert!(!linked.contains(banned), "agent-memoryd links {banned}");
+    }
+    for needed in ["rustls", "ring", "rcgen", "rusqlite", "lexopt"] {
+        assert!(linked.contains(needed), "agent-memoryd links {needed}");
+    }
+}
+
+/// The platform crate is the only `libc` user among ours: nothing else calls into libc directly.
+#[test]
+fn libc_belongs_to_the_platform_crate() {
+    let graph = lock_graph();
+    for (pkg, deps) in &graph {
+        if pkg.starts_with("agent-memory") && deps.iter().any(|d| d == "libc") {
+            assert_eq!(pkg, "agent-memory-platform", "{pkg} depends on libc directly");
+        }
     }
 }

@@ -126,7 +126,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     };
     let tls_wanted: Option<SocketAddr> = match cfg.tls_listen {
         Some(over) => over,
-        None => Some(settings.tls_listen.parse().map_err(|_| format!("tls_listen {:?} is not host:port", settings.tls_listen))?),
+        None => Some(
+            settings
+                .tls_listen
+                .parse()
+                .map_err(|_| format!("tls_listen {:?} is not host:port", settings.tls_listen))?,
+        ),
     };
     let tls_bound = tls_wanted
         .map(|a| listener::bind_tls(a).map_err(|e| format!("cannot listen on {a}: {e}")))
@@ -154,7 +159,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
 
     let mut urls = Vec::new();
     if let Some(p) = &unix_path {
-        urls.push(if *p == crate::layout::default_socket_path() { "unix:default".to_string() } else { format!("unix:{}", p.display()) });
+        urls.push(if *p == crate::layout::default_socket_path() {
+            "unix:default".to_string()
+        } else {
+            format!("unix:{}", p.display())
+        });
     }
     if let Some(a) = tls_addr {
         urls.push(format!("tls://{a}"));

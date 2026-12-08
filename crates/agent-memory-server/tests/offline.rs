@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use agent_memory_cli::spool::{Spool, SpoolError};
 use agent_memory_proto::frame;
-use agent_memory_proto::v1::frame::Body;
 use agent_memory_proto::v1;
+use agent_memory_proto::v1::frame::Body;
 use agent_memory_server::BackendChoice;
 use support::*;
 
@@ -39,16 +39,28 @@ fn a_write_made_while_the_server_is_down_is_spooled_and_replayed_exactly_once() 
     w.stop();
     let t = Instant::now();
     let spooled = w.cli(&["remember", "The staging database is rebuilt every night at 02:00"]);
-    assert!(t.elapsed() < Duration::from_millis(500), "a missing socket is offline at once: {:?}", t.elapsed());
+    assert!(
+        t.elapsed() < Duration::from_millis(500),
+        "a missing socket is offline at once: {:?}",
+        t.elapsed()
+    );
     assert_eq!(spooled.code, 0, "{}", spooled.all());
     assert!(spooled.out.starts_with("ok spooled sp-"), "{}", spooled.out);
     let json = w.cli(&["remember", "The nightly rebuild takes about twelve minutes", "--format", "json"]);
     assert_eq!(json.code, 0);
-    assert!(json.out.contains("\"status\":\"spooled\"") && json.out.contains("server_offline"), "{}", json.out);
+    assert!(
+        json.out.contains("\"status\":\"spooled\"") && json.out.contains("server_offline"),
+        "{}",
+        json.out
+    );
     // Reads and everything else fail fast with the fix.
     let read = w.cli(&["recall", "staging database"]);
     assert_eq!(read.code, 1, "{}", read.all());
-    assert!(read.err.contains("unavailable") && read.err.contains("agentmemoryd serve"), "{}", read.err);
+    assert!(
+        read.err.contains("unavailable") && read.err.contains("agentmemoryd serve"),
+        "{}",
+        read.err
+    );
     let listed = w.cli(&["spool", "list"]);
     assert_eq!(listed.out.lines().count(), 2, "{}", listed.out);
     // Records are durable files `0600` in a `0700` maildir that holds no credential.
@@ -77,7 +89,10 @@ fn a_record_whose_call_had_already_reached_the_server_is_applied_once() {
     let mut w = durable();
     w.init_agent("backend");
     w.stop();
-    assert!(w.cli(&["remember", "Only one of these may ever exist in the store"]).out.starts_with("ok spooled"));
+    assert!(w
+        .cli(&["remember", "Only one of these may ever exist in the store"])
+        .out
+        .starts_with("ok spooled"));
     let sp = Spool::open(&w.env);
     let records = sp.list();
     assert_eq!(records.len(), 1);
@@ -85,7 +100,9 @@ fn a_record_whose_call_had_already_reached_the_server_is_applied_once() {
     // The original call frame "had been sent": apply the very same request, under the same
     // idempotency key, through the agent's own credential.
     let id = agent_memory_cli::identity::find_all(&w.repo).remove(0).1.unwrap();
-    let dev = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id).unwrap().unwrap();
+    let dev = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
+        .unwrap()
+        .unwrap();
     let targets = [agent_memory_cli::transport::Target::Unix(w.sock.clone())];
     let route = agent_memory_cli::client::Route {
         env: &w.env,
@@ -112,7 +129,10 @@ fn a_symlinked_or_foreign_owned_spool_file_is_rejected_unread() {
     let mut w = durable();
     w.init_agent("backend");
     w.stop();
-    assert!(w.cli(&["remember", "A legitimate spooled write that stays in the spool"]).out.starts_with("ok spooled"));
+    assert!(w
+        .cli(&["remember", "A legitimate spooled write that stays in the spool"])
+        .out
+        .starts_with("ok spooled"));
     let new = w.env.state_dir.join("spool/new");
     std::os::unix::fs::symlink("/etc/passwd", new.join("00000000000000000000000000.amp")).unwrap();
     let foreign = new.join("00000000000000000000000001.amp");
@@ -209,7 +229,11 @@ fn no_hello_ok_within_two_seconds_counts_as_offline() {
     let out = run_cli(&env, &["hello"]);
     assert_eq!(out.code, 1, "{}", out.all());
     assert!(out.err.contains("unavailable"), "{}", out.err);
-    assert!(t.elapsed() >= Duration::from_millis(1900) && t.elapsed() < Duration::from_millis(3000), "{:?}", t.elapsed());
+    assert!(
+        t.elapsed() >= Duration::from_millis(1900) && t.elapsed() < Duration::from_millis(3000),
+        "{:?}",
+        t.elapsed()
+    );
     server.join().unwrap();
     let _ = std::fs::remove_dir_all(&root);
 }

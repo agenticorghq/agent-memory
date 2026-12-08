@@ -62,13 +62,19 @@ const CURATED: &[Curated] = &[
         cli: "recall",
         purpose: "find the memories relevant to a question",
         use_when: "before starting a task, or when stuck",
-        examples: ["agent-memory recall \"deploy steps for the billing service\"", "agent-memory recall \"rounding\" --max-tokens 400 --kinds lesson"],
+        examples: [
+            "agent-memory recall \"deploy steps for the billing service\"",
+            "agent-memory recall \"rounding\" --max-tokens 400 --kinds lesson",
+        ],
     },
     Curated {
         cli: "about",
         purpose: "everything known about one person, agent, project, repository or thing",
         use_when: "you need the whole picture of one entity",
-        examples: ["agent-memory about Billing_Service", "agent-memory about Ana --sections facts --sections relations"],
+        examples: [
+            "agent-memory about Billing_Service",
+            "agent-memory about Ana --sections facts --sections relations",
+        ],
     },
     Curated {
         cli: "reflect",
@@ -83,7 +89,10 @@ const CURATED: &[Curated] = &[
         cli: "forget",
         purpose: "retract memories that are wrong",
         use_when: "a memory is wrong or out of date",
-        examples: ["agent-memory forget m-3f9a1c2b7d", "agent-memory forget m-3f9a1c2b7d m-2d3e4f5a6b --reason \"superseded\""],
+        examples: [
+            "agent-memory forget m-3f9a1c2b7d",
+            "agent-memory forget m-3f9a1c2b7d m-2d3e4f5a6b --reason \"superseded\"",
+        ],
     },
     Curated {
         cli: "check",
@@ -121,7 +130,7 @@ fn type_word(f: &Field) -> String {
 
 fn list_fields(out: &mut String, fields: &[Field], prefix: &str, depth: u32) {
     for f in fields {
-        let flag = format!("{prefix}{}", f.flag().replace('-', "-"));
+        let flag = format!("{prefix}{}", f.flag());
         match f.kind {
             Kind::Msg(sub) if !f.map && depth < 2 && !f.repeated => list_fields(out, sub, &format!("{flag}."), depth + 1),
             Kind::Msg(_) if !f.map => {
@@ -192,7 +201,13 @@ pub fn verb_page(op: &Op) -> String {
     let mut s = String::new();
     let curated = CURATED.iter().find(|c| c.cli == op.cli);
     let purpose = curated.map_or_else(
-        || format!("{} operation, phase {}", if op.role == ROLE_ADMIN { "admin" } else { "agent" }, op.phase),
+        || {
+            format!(
+                "{} operation, phase {}",
+                if op.role == ROLE_ADMIN { "admin" } else { "agent" },
+                op.phase
+            )
+        },
         |c| c.purpose.to_string(),
     );
     let _ = writeln!(s, "agent-memory {}: {purpose}", op.cli);
@@ -205,7 +220,11 @@ pub fn verb_page(op: &Op) -> String {
         ROLE_ADMIN => "an admin operation: refused to an agent credential",
         _ => "",
     };
-    let primary = if op.primary.is_empty() { String::new() } else { format!(" <{}>", op.primary.split('.').next_back().unwrap_or("value")) };
+    let primary = if op.primary.is_empty() {
+        String::new()
+    } else {
+        format!(" <{}>", op.primary.split('.').next_back().unwrap_or("value"))
+    };
     let _ = writeln!(s, "Usage: agent-memory {}{primary} [flags]   ({role})", op.cli);
     let _ = writeln!(s, "Fields:");
     list_fields(&mut s, op.input, "", 0);
@@ -243,7 +262,11 @@ pub fn page(words: &[String]) -> Result<String, String> {
     if let Some(p) = command_page(&words[0]) {
         return Ok(p.to_string());
     }
-    let groups: Vec<&str> = OPS.iter().map(|o| o.cli).filter(|c| c.starts_with(&format!("{} ", words[0]))).collect();
+    let groups: Vec<&str> = OPS
+        .iter()
+        .map(|o| o.cli)
+        .filter(|c| c.starts_with(&format!("{} ", words[0])))
+        .collect();
     if !groups.is_empty() {
         return Ok(format!("agent-memory {}: {}\n", words[0], groups.join(", ")));
     }
@@ -287,7 +310,10 @@ mod tests {
         // Every verb --help names is a command.
         let more = HELP.lines().find(|l| l.starts_with("More:")).unwrap();
         for verb in more.trim_start_matches("More:").split_whitespace() {
-            assert!(by_cli(verb).is_some() || crate::tables::is_group(verb) || command_page(verb).is_some(), "{verb}");
+            assert!(
+                by_cli(verb).is_some() || crate::tables::is_group(verb) || command_page(verb).is_some(),
+                "{verb}"
+            );
         }
         for line in HELP.lines().filter(|l| l.starts_with("  ")) {
             let verb = line.split_whitespace().next().unwrap();

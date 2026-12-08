@@ -59,7 +59,11 @@ fn message(full_name: &str, defs: &mut Map<String, Value>) {
     let mut props = Map::new();
     for f in &msg.fields {
         let schema = if let Some(entry) = &f.map_entry {
-            let value = index().message(entry).and_then(|e| e.fields.get(1)).map(|v| scalar(&v.kind, defs)).unwrap_or(json!({}));
+            let value = index()
+                .message(entry)
+                .and_then(|e| e.fields.get(1))
+                .map(|v| scalar(&v.kind, defs))
+                .unwrap_or(json!({}));
             json!({"type": "object", "additionalProperties": value})
         } else if f.repeated {
             json!({"type": "array", "items": scalar(&f.kind, defs)})
@@ -94,7 +98,11 @@ pub fn operation(spec: &MethodSpec) -> Value {
         }
     }
     let input = reference(spec.input, &mut defs);
-    let output = if spec.output.is_empty() { Value::Null } else { reference(spec.output, &mut defs) };
+    let output = if spec.output.is_empty() {
+        Value::Null
+    } else {
+        reference(spec.output, &mut defs)
+    };
     json!({
         "$schema": DRAFT,
         "operation": spec.cli,
@@ -136,7 +144,11 @@ mod tests {
         assert!(input["properties"]["text"].is_object());
         let kinds = &input["properties"]["kind"]["anyOf"][0]["anyOf"][0]["enum"];
         assert!(kinds.as_array().unwrap().iter().any(|w| w == "fact"));
-        assert!(!kinds.as_array().unwrap().iter().any(|w| w.as_str().is_some_and(|w| w.contains("unspecified"))));
+        assert!(!kinds
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w.as_str().is_some_and(|w| w.contains("unspecified"))));
         assert!(s["$defs"]["RememberResponse"]["properties"]["ok"].is_object());
     }
 

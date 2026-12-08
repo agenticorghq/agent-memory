@@ -12,7 +12,9 @@ pub fn ulid(now_ms: i64) -> String {
     SystemRandom::new().fill(&mut rand).expect("the system random source");
     let low = rand.iter().fold(0u128, |acc, b| (acc << 8) | u128::from(*b));
     let v = (u128::from(now_ms.max(0) as u64 & 0xffff_ffff_ffff) << 80) | low;
-    (0..26).map(|i| char::from(CROCKFORD[((v >> (125 - 5 * i)) & 31) as usize])).collect()
+    (0..26)
+        .map(|i| char::from(CROCKFORD[((v >> (125 - 5 * i)) & 31) as usize]))
+        .collect()
 }
 
 /// `n` random bytes.

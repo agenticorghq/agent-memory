@@ -56,7 +56,14 @@ fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
 }
 
 /// Runs one server-layer operation. `Ok(None)` hands the request to the engine.
-pub fn run(gw: &Gateway, conn: &ConnInfo, who: &Who, spec: &'static MethodSpec, meta: &RequestMeta, input: &[u8]) -> Result<Option<Done>, ApiError> {
+pub fn run(
+    gw: &Gateway,
+    conn: &ConnInfo,
+    who: &Who,
+    spec: &'static MethodSpec,
+    meta: &RequestMeta,
+    input: &[u8],
+) -> Result<Option<Done>, ApiError> {
     match spec.name {
         "Hello" => hello(gw, who, input),
         "Schema" => schema(input),
@@ -238,7 +245,11 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
         agent_id: None,
         create: None,
         admin_key: false,
-        device_name: if inp.device_name.is_empty() { "device".into() } else { inp.device_name.clone() },
+        device_name: if inp.device_name.is_empty() {
+            "device".into()
+        } else {
+            inp.device_name.clone()
+        },
         platform: inp.platform.clone(),
         protection: inp.protection,
         public_key,
@@ -261,7 +272,12 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
             spec.create = Some((c.handle, c.display_name));
         }
         Some(enroll_start_input::Target::AdminKey(true)) => spec.admin_key = true,
-        _ => return Err(ApiError::invalid("target", "name an agent_id, create {handle, display_name} or admin_key")),
+        _ => {
+            return Err(ApiError::invalid(
+                "target",
+                "name an agent_id, create {handle, display_name} or admin_key",
+            ))
+        }
     }
     // Automatic enrollment (access §6.3): only over the Unix socket, from the server's own OS
     // user, with `single_user`; never for an admin key, never over TLS (even on loopback).
@@ -300,12 +316,20 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
         return done(&out, format!("ok enrollment {} approved\n", started.id));
     }
     out.approve_hint = format!("ask the admin to run: agent-memory enrollment approve {}", started.user_code);
-    done(&out, format!("enrollment {} code {}\n{}\n", started.id, started.user_code, out.approve_hint))
+    done(
+        &out,
+        format!("enrollment {} code {}\n{}\n", started.id, started.user_code, out.approve_hint),
+    )
 }
 
 fn enroll_poll(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: EnrollPollInput = decode(input)?;
-    let refused = || ApiError::new(ErrorCode::Unauthenticated, "enroll poll needs a valid signature of the enrollment's device key");
+    let refused = || {
+        ApiError::new(
+            ErrorCode::Unauthenticated,
+            "enroll poll needs a valid signature of the enrollment's device key",
+        )
+    };
     let e = gw.auth.enrollment(&inp.enrollment_id).ok_or_else(refused)?;
     let message = proof::enroll_bytes(&e.id, &e.nonce);
     if inp.signature.len() != proof::SIGNATURE_LEN
@@ -362,7 +386,11 @@ fn enrollment_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
         .map(|e| EnrollmentInfo {
             enrollment_id: e.id.clone(),
             agent_id: e.spec.agent_id.clone(),
-            create: e.spec.create.clone().map(|(handle, display_name)| EnrollCreate { handle, display_name }),
+            create: e
+                .spec
+                .create
+                .clone()
+                .map(|(handle, display_name)| EnrollCreate { handle, display_name }),
             device_name: e.spec.device_name.clone(),
             platform: e.spec.platform.clone(),
             protection: e.spec.protection,
@@ -401,7 +429,11 @@ fn enrollment_approve(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Do
         .auth
         .approve_enrollment(&e.id, &agent_id, &by, "admin")
         .map_err(|err| ApiError::new(ErrorCode::Conflict, err.message()))?;
-    let device = rec.device_id.as_deref().and_then(|id| gw.auth.device(id)).ok_or_else(|| ApiError::internal("no device"))?;
+    let device = rec
+        .device_id
+        .as_deref()
+        .and_then(|id| gw.auth.device(id))
+        .ok_or_else(|| ApiError::internal("no device"))?;
     done(
         &EnrollmentApproveOutput {
             device: Some(device_info(&device)),
@@ -420,7 +452,12 @@ fn enrollment_deny(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>
     gw.auth
         .deny_enrollment(&e.id, &who.caller.credential)
         .map_err(|err| ApiError::new(ErrorCode::Conflict, err.message()))?;
-    done(&EnrollmentDenyOutput { enrollment_id: e.id.clone() }, format!("ok denied {}\n", e.id))
+    done(
+        &EnrollmentDenyOutput {
+            enrollment_id: e.id.clone(),
+        },
+        format!("ok denied {}\n", e.id),
+    )
 }
 
 // ---- whoami, logout, devices ----------------------------------------------------------------------
@@ -464,7 +501,10 @@ fn whoami(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, A
 }
 
 fn logout(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, ApiError> {
-    let p = who.principal.clone().ok_or_else(|| ApiError::new(ErrorCode::Unauthenticated, "no valid credential"))?;
+    let p = who
+        .principal
+        .clone()
+        .ok_or_else(|| ApiError::new(ErrorCode::Unauthenticated, "no valid credential"))?;
     if let Some(own) = &p.agent {
         if !meta.agent.is_empty() && &meta.agent != own {
             return Err(ApiError::not_found("no such agent"));
@@ -497,7 +537,10 @@ fn logout(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, A
 fn device_list(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: DeviceListInput = decode(input)?;
     let devices: Vec<DeviceInfo> = gw.auth.devices(inp.agent_id.as_deref()).iter().map(device_info).collect();
-    let text: String = devices.iter().map(|d| format!("{} {} {} {}\n", d.device_id, d.agent_id, d.name, d.state)).collect();
+    let text: String = devices
+        .iter()
+        .map(|d| format!("{} {} {} {}\n", d.device_id, d.agent_id, d.name, d.state))
+        .collect();
     done(&DeviceListOutput { devices }, text)
 }
 
@@ -555,7 +598,10 @@ fn token_issue(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, Ap
 fn token_list(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: TokenListInput = decode(input)?;
     let tokens: Vec<TokenInfo> = gw.auth.tokens(inp.agent_id.as_deref()).iter().map(token_info).collect();
-    let text: String = tokens.iter().map(|t| format!("{} {} {}\n", t.token_id, t.agent_id, t.label)).collect();
+    let text: String = tokens
+        .iter()
+        .map(|t| format!("{} {} {}\n", t.token_id, t.agent_id, t.label))
+        .collect();
     done(&TokenListOutput { tokens }, text)
 }
 
@@ -565,7 +611,12 @@ fn token_revoke(gw: &Gateway, _who: &Who, input: &[u8]) -> Result<Option<Done>, 
         .auth
         .revoke_token(&inp.token_id)
         .ok_or_else(|| ApiError::not_found("no such token").field("token_id"))?;
-    done(&TokenRevokeOutput { token: Some(token_info(&rec)) }, format!("ok revoked {}\n", rec.token_id))
+    done(
+        &TokenRevokeOutput {
+            token: Some(token_info(&rec)),
+        },
+        format!("ok revoked {}\n", rec.token_id),
+    )
 }
 
 // ---- admin keys -----------------------------------------------------------------------------------
@@ -582,7 +633,10 @@ fn admin_key_info(k: &crate::auth::AdminKey) -> AdminKeyInfo {
 
 fn admin_key_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
     let keys: Vec<AdminKeyInfo> = gw.auth.admin_keys().iter().map(admin_key_info).collect();
-    let text: String = keys.iter().map(|k| format!("{} {} {}\n", k.credential_id, k.name, k.state)).collect();
+    let text: String = keys
+        .iter()
+        .map(|k| format!("{} {} {}\n", k.credential_id, k.name, k.state))
+        .collect();
     done(&AdminKeyListOutput { keys }, text)
 }
 
@@ -592,5 +646,10 @@ fn admin_key_revoke(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError
         .auth
         .revoke_admin_key(&inp.credential_id)
         .ok_or_else(|| ApiError::not_found("no such admin key").field("credential_id"))?;
-    done(&AdminKeyRevokeOutput { key: Some(admin_key_info(&key)) }, format!("ok revoked {}\n", key.id))
+    done(
+        &AdminKeyRevokeOutput {
+            key: Some(admin_key_info(&key)),
+        },
+        format!("ok revoked {}\n", key.id),
+    )
 }

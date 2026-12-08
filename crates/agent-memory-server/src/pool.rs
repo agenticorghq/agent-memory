@@ -246,7 +246,11 @@ impl Timers {
         let mut g = lock(&self.heap);
         g.1 += 1;
         let seq = g.1;
-        g.0.push(Reverse(Timer { at, seq, job: Box::new(job) }));
+        g.0.push(Reverse(Timer {
+            at,
+            seq,
+            job: Box::new(job),
+        }));
         self.cv.notify_all();
     }
 

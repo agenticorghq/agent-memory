@@ -36,7 +36,9 @@ pub fn ulid(now_ms: i64) -> String {
         low = (low << 8) | u128::from(b);
     }
     let v = (u128::from(now_ms.max(0) as u64 & 0xffff_ffff_ffff) << 80) | low;
-    (0..26).map(|i| char::from(CROCKFORD[((v >> (125 - 5 * i)) & 31) as usize])).collect()
+    (0..26)
+        .map(|i| char::from(CROCKFORD[((v >> (125 - 5 * i)) & 31) as usize]))
+        .collect()
 }
 
 /// `<prefix>_<ulid>`.
@@ -74,7 +76,10 @@ pub fn user_code() -> String {
 
 /// Normalises a typed user code: upper case, no dash or spaces.
 pub fn normalize_code(code: &str) -> String {
-    code.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect()
+    code.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
 }
 
 #[cfg(test)]
@@ -84,7 +89,10 @@ mod tests {
     #[test]
     fn base64url_matches_the_documented_token_length() {
         assert_eq!(base64url(&[0u8; 32]).len(), 43);
-        assert_eq!(base64url(&(0u8..32).collect::<Vec<_>>()), "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
+        assert_eq!(
+            base64url(&(0u8..32).collect::<Vec<_>>()),
+            "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+        );
         assert_eq!(base64url(b"f"), "Zg");
         assert_eq!(base64url(b"fo"), "Zm8");
         assert_eq!(base64url(b"foo"), "Zm9v");

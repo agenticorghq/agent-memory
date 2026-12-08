@@ -82,7 +82,11 @@ static N: AtomicU64 = AtomicU64::new(0);
 
 pub fn temp_root(tag: &str) -> PathBuf {
     // A short path: a Unix socket path is limited to about 100 bytes.
-    let p = PathBuf::from(format!("/tmp/amt-{}-{}-{tag}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    let p = PathBuf::from(format!(
+        "/tmp/amt-{}-{}-{tag}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::SeqCst)
+    ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     p

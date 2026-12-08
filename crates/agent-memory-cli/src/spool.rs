@@ -58,7 +58,9 @@ impl Spool {
 
     /// The number of records waiting and their bytes.
     pub fn usage(&self) -> (usize, u64) {
-        let Ok(entries) = fs::read_dir(self.dir("new")) else { return (0, 0) };
+        let Ok(entries) = fs::read_dir(self.dir("new")) else {
+            return (0, 0);
+        };
         entries
             .flatten()
             .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
@@ -68,7 +70,11 @@ impl Spool {
     /// Stores a record durably; returns its id (also its idempotency key).
     pub fn add(&self, mut call: v1::SpooledCall, env: &Env) -> Result<String, SpoolError> {
         self.ensure()?;
-        let id = if call.idempotency_key.is_empty() { crate::util::ulid(env.now_ms()) } else { call.idempotency_key.clone() };
+        let id = if call.idempotency_key.is_empty() {
+            crate::util::ulid(env.now_ms())
+        } else {
+            call.idempotency_key.clone()
+        };
         call.idempotency_key = id.clone();
         call.version = 1;
         call.created_at = Some(ms_timestamp(env.now_ms()));
@@ -93,7 +99,9 @@ impl Spool {
     /// The records, oldest first. A file that is not a regular `0600` file of ours (a symlink, a
     /// foreign owner, a wide mode) or that does not decode is moved to `rejected/`, never read.
     pub fn list(&self) -> Vec<Record> {
-        let Ok(entries) = fs::read_dir(self.dir("new")) else { return vec![] };
+        let Ok(entries) = fs::read_dir(self.dir("new")) else {
+            return vec![];
+        };
         let mut names: Vec<String> = entries
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())

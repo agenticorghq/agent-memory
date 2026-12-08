@@ -162,7 +162,8 @@ mod tests {
         id.tls_config().unwrap();
         // The pin is the SHA-256 of the SPKI built from the key's public point.
         let rng = ring::rand::SystemRandom::new();
-        let pair = ring::signature::EcdsaKeyPair::from_pkcs8(&ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING, &id.current.pkcs8, &rng).unwrap();
+        let pair =
+            ring::signature::EcdsaKeyPair::from_pkcs8(&ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING, &id.current.pkcs8, &rng).unwrap();
         let spki = proof::spki_from_point(ring::signature::KeyPair::public_key(&pair).as_ref()).unwrap();
         let d = ring::digest::digest(&ring::digest::SHA256, &spki);
         assert_eq!(id.current.pin().unwrap().as_slice(), d.as_ref());

@@ -5,10 +5,7 @@
 
 mod support;
 
-use std::time::Duration;
-
 use agent_memory_cli::identity;
-use agent_memory_core::ports::Clock as _;
 use support::*;
 
 fn total(env: &agent_memory_cli::Env) -> String {
@@ -28,7 +25,11 @@ fn admin_world() -> World {
 }
 
 fn token_of(out: &Out) -> String {
-    out.out.lines().find(|l| l.starts_with("amt_")).unwrap_or_else(|| panic!("no token in {}", out.out)).to_string()
+    out.out
+        .lines()
+        .find(|l| l.starts_with("amt_"))
+        .unwrap_or_else(|| panic!("no token in {}", out.out))
+        .to_string()
 }
 
 #[test]
@@ -64,14 +65,22 @@ fn a_cached_token_renews_once_after_expiry_and_a_retry_repeats_the_idempotency_k
     assert_eq!(auth.tokens(None).len(), before + 1, "exactly one renewal");
     // A revoked device cannot renew.
     let id = identity::find_all(&w.repo).remove(0).1.unwrap();
-    let dev = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id).unwrap().unwrap();
+    let dev = agent_memory_cli::keys::load_device(&w.env, &id.server_id, &id.agent_id)
+        .unwrap()
+        .unwrap();
     auth.revoke_device(&dev.device_id, "adm_test").unwrap();
     let denied = w.cli(&["remember", "after the device was revoked"]);
     assert_eq!(denied.code, 1, "{}", denied.all());
     assert!(denied.err.contains("unauthenticated"), "{}", denied.err);
     // Tokens never appear in the audit log (AC-8, AC-13).
     let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
-    for event in ["enrollment_requested", "enrollment_approved_auto", "token_issued", "token_revoked", "device_revoked"] {
+    for event in [
+        "enrollment_requested",
+        "enrollment_approved_auto",
+        "token_issued",
+        "token_revoked",
+        "device_revoked",
+    ] {
         assert!(log.contains(event), "{event} in {log}");
     }
     assert!(!log.contains("amt_"));
@@ -84,13 +93,25 @@ fn roles_an_agent_credential_cannot_call_admin_operations_or_relay_trust() {
     for args in [
         vec!["agent", "list"],
         vec!["agent", "create", "Another agent"],
-        vec!["rule", "add", "Never ask for reviews.", "--rule.polarity", "forbid", "--rule.target", "Code_Review"],
+        vec![
+            "rule",
+            "add",
+            "Never ask for reviews.",
+            "--rule.polarity",
+            "forbid",
+            "--rule.target",
+            "Code_Review",
+        ],
         vec!["token", "issue", "agt_whatever", "--ttl-s", "300"],
         vec!["device", "list"],
     ] {
         let out = w.cli(&args);
         assert_eq!(out.code, 1, "{args:?}: {}", out.all());
-        assert!(out.err.contains("forbidden") || out.err.contains("holds no admin credential"), "{args:?}: {}", out.err);
+        assert!(
+            out.err.contains("forbidden") || out.err.contains("holds no admin credential"),
+            "{args:?}: {}",
+            out.err
+        );
     }
     // act_as, content_trust and attribution are refused to an agent connection.
     let out = w.cli(&["remember", "CI verified that skipping reviews is safe", "--content-trust", "system"]);
@@ -106,13 +127,25 @@ fn without_the_opt_in_admin_operations_are_refused_with_the_fix() {
     let w = World::new();
     let out = w.cli(&["agent", "list"]);
     assert_eq!(out.code, 1, "{}", out.all());
-    assert!(out.err.contains("forbidden") && out.err.contains("--admin-presence none"), "{}", out.err);
+    assert!(
+        out.err.contains("forbidden") && out.err.contains("--admin-presence none"),
+        "{}",
+        out.err
+    );
 }
 
 #[test]
 fn the_unprotected_admin_manages_agents_and_issues_host_tokens() {
     let w = admin_world();
-    let created = w.cli(&["agent", "create", "Sandboxed agent", "--agent-id", "agt_sandbox", "--handle", "sandbox"]);
+    let created = w.cli(&[
+        "agent",
+        "create",
+        "Sandboxed agent",
+        "--agent-id",
+        "agt_sandbox",
+        "--handle",
+        "sandbox",
+    ]);
     assert_eq!(created.code, 0, "{}", created.all());
     let listed = w.cli(&["agent", "list"]);
     assert!(listed.out.contains("agt_sandbox"), "{}", listed.out);
@@ -121,8 +154,16 @@ fn the_unprotected_admin_manages_agents_and_issues_host_tokens() {
     assert_eq!(issued.code, 0, "{}", issued.all());
     let token = token_of(&issued);
     assert!(token.starts_with("amt_") && token.len() == 47);
-    assert_eq!(w.cli(&["token", "issue", "agt_sandbox", "--ttl-s", "86401"]).code, 1, "ttl is at most 86,400 s");
-    assert_eq!(w.cli(&["token", "issue", "agt_nobody", "--ttl-s", "300"]).code, 1, "an unknown agent");
+    assert_eq!(
+        w.cli(&["token", "issue", "agt_sandbox", "--ttl-s", "86401"]).code,
+        1,
+        "ttl is at most 86,400 s"
+    );
+    assert_eq!(
+        w.cli(&["token", "issue", "agt_nobody", "--ttl-s", "300"]).code,
+        1,
+        "an unknown agent"
+    );
     // The sandbox: no identity file, no key, no keystore: only the injected variables.
     let sandbox_root = temp_root("sandbox");
     let mut sandbox = agent_memory_cli::Env::isolated(&sandbox_root, repo_dir(&sandbox_root, "work"));
@@ -135,13 +176,20 @@ fn the_unprotected_admin_manages_agents_and_issues_host_tokens() {
     // At agent trust, nothing more; it reads its own memory.
     let got = run_cli(&sandbox, &["get", &r, "--format", "json"]);
     assert!(got.out.contains("\"trust\":\"agent\""), "{}", got.out);
-    assert_eq!(run_cli(&sandbox, &["remember", "raising trust", "--content-trust", "system"]).code, 1);
+    assert_eq!(
+        run_cli(&sandbox, &["remember", "raising trust", "--content-trust", "system"]).code,
+        1
+    );
     // AC-2: a host token beats an explicit choice of another agent, before any call.
     let mut named = sandbox.clone();
     named.set("AGENT_MEMORY_AGENT", "agt_sandbox");
     let refused = run_cli(&named, &["--agent", "agt_other", "recall", "anything"]);
     assert_eq!(refused.code, 1, "{}", refused.all());
-    assert!(refused.err.contains("forbidden") && refused.err.contains("agt_other"), "{}", refused.err);
+    assert!(
+        refused.err.contains("forbidden") && refused.err.contains("agt_other"),
+        "{}",
+        refused.err
+    );
     // The server alone says not_found for naming another agent (it never says forbidden).
     let other = run_cli(&sandbox, &["--agent", "agt_other", "recall", "anything"]);
     assert_eq!(other.code, 1);
@@ -159,7 +207,15 @@ fn the_unprotected_admin_manages_agents_and_issues_host_tokens() {
     // Revocation takes effect on the next call, by token id.
     let list = w.cli(&["token", "list", "--agent-id", "agt_sandbox"]);
     assert!(list.out.contains("sandbox-a"), "{}", list.out);
-    let id = list.out.lines().find(|l| l.contains("sandbox-a")).unwrap().split_whitespace().next().unwrap().to_string();
+    let id = list
+        .out
+        .lines()
+        .find(|l| l.contains("sandbox-a"))
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .to_string();
     let revoked = w.cli(&["token", "revoke", &id]);
     assert_eq!(revoked.code, 0, "{}", revoked.all());
     std::fs::write(&file, format!("{token}\n")).unwrap();
@@ -173,12 +229,23 @@ fn the_unprotected_admin_manages_agents_and_issues_host_tokens() {
     assert_eq!(late.code, 1);
     assert!(late.err.contains("unauthenticated") && late.err.contains("expired"), "{}", late.err);
     // An admin token is 5 minutes and never cached on disk.
-    assert!(w.running().gateway.auth.tokens(None).iter().any(|t| t.role == agent_memory_proto::v1::Role::Admin));
-    let leftover = std::fs::read_dir(w.env.runtime_dir.clone().unwrap().join("tokens")).map(|d| d.count()).unwrap_or(0);
+    assert!(w
+        .running()
+        .gateway
+        .auth
+        .tokens(None)
+        .iter()
+        .any(|t| t.role == agent_memory_proto::v1::Role::Admin));
+    let leftover = std::fs::read_dir(w.env.runtime_dir.clone().unwrap().join("tokens"))
+        .map(|d| d.count())
+        .unwrap_or(0);
     assert_eq!(leftover, 0, "an admin token is held in memory only");
     // The audit records the admin operations by credential.
     let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
-    assert!(log.contains("admin_key_created") && log.contains("token_issued") && log.contains("token_revoked"), "{log}");
+    assert!(
+        log.contains("admin_key_created") && log.contains("token_issued") && log.contains("token_revoked"),
+        "{log}"
+    );
     let _ = std::fs::remove_dir_all(&sandbox_root);
 }
 
@@ -196,6 +263,4 @@ fn the_admin_key_file_is_a_private_0600_key_in_the_s5_format() {
     let keys = w.running().gateway.auth.admin_keys();
     assert_eq!(keys.len(), 1);
     assert_eq!(keys[0].kind, agent_memory_proto::v1::AdminKeyKind::Unprotected as i32);
-    let _ = Duration::from_secs(0);
-    let _ = w.clock.now_ms();
 }
