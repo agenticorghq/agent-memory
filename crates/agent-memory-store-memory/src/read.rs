@@ -204,6 +204,35 @@ macro_rules! read_impl {
                 out.sort();
                 Ok(out)
             }
+            // P1a-A11: export (storage §14)
+            fn export_rids(&self, table: ExportTable, after: u64, limit: u32) -> Result<Vec<u64>, StoreError> {
+                Ok(crate::export::export_rids(self.st(), table, after, limit))
+            }
+            fn session_rows(&self, rids: &[SessionRid]) -> Result<Vec<(SessionRid, SessionRec)>, StoreError> {
+                Ok(crate::export::session_rows(self.st(), rids))
+            }
+            fn node_by_id(&self, id: &agent_memory_core::ports::Uuid) -> Result<Option<NodeRid>, StoreError> {
+                Ok(crate::export::node_by_id(self.st(), id))
+            }
+            fn signals_in(&self, memories: &[MemRid]) -> Result<Vec<SignalWrite>, StoreError> {
+                Ok(crate::export::signals_in(self.st(), memories))
+            }
+            fn spans_in(&self, target: SpanTarget, rids: &[u64]) -> Result<Vec<MentionSpan>, StoreError> {
+                Ok(crate::export::spans_in(self.st(), target, rids))
+            }
+            fn vector_rows(&self, space: SpaceId, after: VecRid, limit: u32) -> Result<Vec<VectorRow>, StoreError> {
+                Ok(crate::export::vector_rows(self.st(), space, after, limit))
+            }
+            fn tombstones(&self, offset: u64, limit: u32) -> Result<Vec<TombstoneRec>, StoreError> {
+                Ok(crate::export::tombstones(self.st(), offset, limit))
+            }
+            fn tombstone(&self, id: &str) -> Result<Option<TombstoneRec>, StoreError> {
+                Ok(crate::export::tombstone(self.st(), id))
+            }
+            fn export(&self, opts: &ExportOpts, sink: &mut dyn RecordSink) -> Result<ExportStats, StoreError> {
+                agent_memory_core::write::export::export_page(self, opts, sink)
+            }
+            // P1a-A11 end
         }
     };
 }

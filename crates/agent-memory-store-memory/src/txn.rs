@@ -95,9 +95,10 @@ impl WriteTxn for Txn<'_> {
     }
 
     fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError> {
-        if let Some((rid, _)) = self.st().sessions.get(&s.id).cloned() {
+        if let Some((rid, old)) = self.st().sessions.get(&s.id).cloned() {
             let id = s.id.clone();
-            let w = s.clone();
+            // The session keeps the instant it started (SQLite's `started_at`).
+            let w = SessionWrite { now: old.now, ..s.clone() };
             self.log(|st| st.set_session(id, Some((rid, w))));
             return Ok(rid);
         }
@@ -643,6 +644,28 @@ impl WriteTxn for Txn<'_> {
     fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
         self.release_leases_impl(worker)
     }
+
+    // P1a-A11: import
+    fn put_tombstone(&mut self, t: &TombstoneRec) -> Result<(), StoreError> {
+        let kind =
+            TombstoneRec::static_kind(&t.kind).ok_or_else(|| StoreError::new(StoreErrorKind::Integrity, "unknown tombstone kind"))?;
+        let len = self.st().tombstones.len();
+        self.push_undo(Undo::Tombstones(len));
+        self.st_mut().tombstones.push((
+            t.id.clone(),
+            Tombstone {
+                kind,
+                deleted_at: t.deleted_at,
+                reason: t.reason.clone(),
+            },
+        ));
+        Ok(())
+    }
+
+    fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError> {
+        agent_memory_core::write::import::apply(self, r, policy)
+    }
+    // P1a-A11 end
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         self.committed = true;

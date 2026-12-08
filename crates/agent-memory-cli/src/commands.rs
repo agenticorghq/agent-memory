@@ -27,6 +27,8 @@ enum Command {
     Logout,
     Whoami,
     AdminKeyAdd,
+    /// `agent move`: client-side, no operation of its own (P1a A11).
+    AgentMove,
     Spool,
     Primer,
     Help,
@@ -72,6 +74,7 @@ fn find_command(args: &[String]) -> Result<Command, Usage> {
         "logout" => Command::Logout,
         "whoami" => Command::Whoami,
         "spool" => Command::Spool,
+        "agent" if words.get(1) == Some(&"move") => Command::AgentMove,
         _ => {
             let joined = words.join(" ");
             match by_cli(&joined) {
@@ -135,6 +138,13 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
         Command::Whoami => account::whoami(env, io, &args),
         Command::Spool => account::spool(env, io, &args),
         Command::AdminKeyAdd => crate::enroll::admin_key_add(env, io, &args),
+        Command::AgentMove if wants_help => {
+            io.say(help::AGENT_MOVE);
+            0
+        }
+        Command::AgentMove => crate::agent_move::agent_move(env, io, &args),
+        Command::Op(op, _) if op.name == "AgentExport" => crate::agent_admin::export(env, io, op, &args),
+        Command::Op(op, _) if op.name == "AgentUpload" => crate::agent_admin::upload(env, io, op, &args),
         Command::Op(op, words) => run_op(env, io, op, words, &args),
     }
 }
@@ -354,7 +364,11 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
         },
         None => (request::encode_request(&meta, &parsed.input), None),
     };
-    let r = route(env, &session, &g);
+    let mut r = route(env, &session, &g);
+    if matches!(op.name, "AgentImport" | "AgentAttach" | "AgentDetach") {
+        // A big import takes minutes (checked, then applied in batches).
+        r.timeout = Duration::from_secs(3600);
+    }
     let method = op.path();
     match client::call(&r, &session.cred.as_who(), &method, &request_bytes, json_text.as_deref()) {
         Ok(reply) => {

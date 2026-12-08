@@ -58,6 +58,19 @@ pub const CASES: &[(&str, Case)] = &[
         "a3_migrate_and_tune_leave_a_current_store_alone",
         a3_cases::migrate_and_tune_leave_a_current_store_alone,
     ),
+    // P1a-A11
+    (
+        "export_pages_round_trip_through_import",
+        a11_cases::export_pages_round_trip_through_import,
+    ),
+    (
+        "import_policies_tombstones_and_remaps",
+        a11_cases::import_policies_tombstones_and_remaps,
+    ),
+    (
+        "detach_and_attach_move_store_directories",
+        a11_cases::detach_and_attach_move_store_directories,
+    ),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -81,6 +94,7 @@ macro_rules! ensure {
 }
 
 mod a10_cases;
+mod a11_cases;
 mod a2_cases;
 mod a3_cases;
 mod a9_cases;
@@ -90,6 +104,7 @@ mod lexical_cases;
 mod store_cases;
 
 use a10_cases::*;
+pub use a11_cases::{dump, fill_rich, load};
 use a2_cases::*;
 use a9_cases::*;
 use credential_cases::*;
