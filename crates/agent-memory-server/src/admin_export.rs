@@ -99,7 +99,7 @@ pub fn export(gw: &Gateway, who: &Who, input: &[u8], emit: &mut dyn FnMut(Vec<u8
         includes: Includes {
             episodes: inp.episodes,
             vectors: inp.vectors,
-            events: false,
+            events: inp.events,
         },
     };
     let mut lines = Lines {
@@ -118,8 +118,7 @@ pub fn export(gw: &Gateway, who: &Who, input: &[u8], emit: &mut dyn FnMut(Vec<u8
         let opts = ExportOpts {
             episodes: inp.episodes,
             vectors: inp.vectors,
-            // The request has no events flag yet (an IDL addition): streams carry none.
-            events: false,
+            events: inp.events,
             cursor,
             max_records: PAGE,
         };

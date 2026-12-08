@@ -740,3 +740,54 @@ fn agent_move_keeps_the_self_model_between_a_memory_and_a_sqlite_server() {
     move_identity_between(BackendChoice::Memory, BackendChoice::Sqlite);
     move_identity_between(BackendChoice::Sqlite, BackendChoice::Memory);
 }
+
+fn event_lines(lines: &[String]) -> Vec<String> {
+    lines.iter().filter(|l| type_of(l) == "event").cloned().collect()
+}
+
+/// F10: `agent export --events` carries the event outbox and says so in the header; without it the
+/// stream has none; `agent move` carries the events to the target server.
+#[test]
+fn an_events_flag_exports_the_outbox_and_agent_move_carries_it() {
+    let a = world(BackendChoice::Sqlite);
+    let b = world(BackendChoice::Sqlite);
+    let id = seed(&a, "coder");
+    let (_, plain) = export_to(&a, &id, "plain.export");
+    let h: serde_json::Value = serde_json::from_str(&plain[0]).unwrap();
+    assert_eq!(h["includes"]["events"], false);
+    assert!(event_lines(&plain).is_empty(), "no events without the flag");
+    let path = a.root.join("events.export");
+    let out = a.cli(&["agent", "export", &id, "--out", path.to_str().unwrap(), "--events"]);
+    assert_eq!(out.code, 0, "{}", out.all());
+    let with: Vec<String> = std::fs::read_to_string(&path).unwrap().lines().map(str::to_string).collect();
+    let h: serde_json::Value = serde_json::from_str(&with[0]).unwrap();
+    assert_eq!(h["includes"]["events"], true, "the header says so");
+    let source_events = event_lines(&with);
+    assert!(!source_events.is_empty(), "the outbox of a seeded agent is not empty");
+    // The move exports with events and the target holds the same outbox.
+    let src_keys = b.env.config_dir.join("keys").join(&b.server_id);
+    let dst_keys = a.env.config_dir.join("keys").join(&b.server_id);
+    std::fs::create_dir_all(&dst_keys).unwrap();
+    std::fs::set_permissions(&dst_keys, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    for f in std::fs::read_dir(&src_keys).unwrap().flatten() {
+        if f.file_name().to_string_lossy().starts_with("adm_") {
+            std::fs::copy(f.path(), dst_keys.join(f.file_name())).unwrap();
+        }
+    }
+    let to_url = format!("tls://{}", b.tls_addr());
+    let moved = a.cli(&["agent", "move", &id, "--to", &to_url, "--to-pin", &b.pins().join(",")]);
+    assert_eq!(moved.code, 0, "{}", moved.all());
+    let mut admin_b = a.env.clone();
+    admin_b.set("AGENT_MEMORY_SERVER", &to_url);
+    admin_b.set("AGENT_MEMORY_SERVER_PIN", &b.pins().join(","));
+    admin_b.set("AGENT_MEMORY_SERVER_ID", &b.server_id);
+    let target = a.root.join("target.export");
+    let out = run_cli(&admin_b, &["agent", "export", &id, "--out", target.to_str().unwrap(), "--events"]);
+    assert_eq!(out.code, 0, "{}", out.all());
+    let target: Vec<String> = std::fs::read_to_string(&target).unwrap().lines().map(str::to_string).collect();
+    assert_eq!(
+        event_lines(&target),
+        source_events,
+        "the target holds the source's outbox, record for record"
+    );
+}

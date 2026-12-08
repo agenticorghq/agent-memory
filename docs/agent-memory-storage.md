@@ -2204,9 +2204,9 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   columns, episode message spans (`mention_spans` of target 3: no port method names a message row),
   `exposures` (read side effects: a 30-day log, rebuilt by use), the detail archive state
   (`archive_at`, `archived`) and `pipeline_jobs`, `ops_log` and registry rows (their stores' own).
-  `events` are written by the core (`ExportOpts::events`, tested on both backends) but a request
-  cannot ask for them yet: `AgentExportInput` has no flag, so `includes.events` is false on the
-  wire until an IDL addition. A store that holds only the exported records is copied identically;
+  `events` are written when the request asks (`AgentExportInput.events`, round 23; `agent move`
+  always does) and `includes.events` is then true; without the flag the stream has none. A store
+  that holds only the exported records is copied identically;
   A1a-5's "identical" holds for them.
 - **Upload.** `agent upload` sends a stream in chunks of at most 1 MiB at an offset (a repeated
   chunk is harmless; a gap answers `conflict` with how much arrived); the first chunk gets an upload

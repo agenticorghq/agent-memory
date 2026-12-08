@@ -572,6 +572,8 @@ pub struct AgentExportInput {
     pub vectors: bool,
     #[prost(uint64, optional, tag = "4")]
     pub since: ::core::option::Option<u64>,
+    #[prost(bool, tag = "5")]
+    pub events: bool,
 }
 impl ::prost::Name for AgentExportInput {
     const NAME: &'static str = "AgentExportInput";
@@ -893,9 +895,4 @@ impl ::prost::Name for RuleRetractInput {
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.RuleRetractInput".into()
     }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct RuleRetractOutput {
-    #[prost(message, repeated, tag = "1")]
-    pub results: ::prost::alloc::vec::Vec<AgentResult>,
 }

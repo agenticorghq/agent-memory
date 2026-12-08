@@ -897,7 +897,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `agent create` | `display_name`, `agent_id?` (opaque; 1 to 128 bytes of `[A-Za-z0-9_-]`, AM-ADR-79; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; an existing `agent_id` answers `conflict` and changes nothing (not replayed by idempotency key: there is no store yet; a client that lost the answer checks with `agent show`); with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
 | `agent list`, `agent show` | `cursor?`; `agent_id` | State, layout, size, devices and last use |
 | `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials first, so its own tokens and devices answer `unauthenticated`; an admin call naming an archived agent answers `not_found`; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
-| `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19); the core can write the event outbox but the input has no flag for it, so `includes.events` is false on the wire (round 22; an additive IDL field is a follow-up) |
+| `agent export` | `agent_id`, `episodes?`, `vectors?`, `events?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19); `events` (round 23, field 5) adds the event outbox, and the header's `includes.events` says so; `agent move` exports with it, so the target keeps the outbox (and its sequence numbers) |
 | `agent upload`, `agent import` | `upload?`, `offset`, `data`; `path` or `upload`, `as_agent?`, `policy` | Uploads an export in chunks of at most 1 MiB (resumable by offset; the first chunk gets an upload id `up_<32 hex>`), then imports it, or imports a server-local file; the stream is checked whole before anything is committed |
 | `agent detach`, `agent attach` | `agent_id`; `path` (absolute), `agent_id?` | File-level move between data roots of the embedded backend; `detach` answers the directory to copy; `attach` takes a detached store, an archive in `trash/` or a copy, and never re-embeds |
 | `enrollment list\|approve\|deny` | `user_code` | Device-code approvals ([access §6.3](agent-memory-access.md#63-enrollment)) |
@@ -1680,7 +1680,7 @@ message AgentShowInput { string agent_id = 1; }
 message AgentShowOutput { AgentInfo agent = 1; repeated DeviceInfo devices = 2; }
 message AgentDeleteInput { string agent_id = 1; bool purge = 2; }
 message AgentDeleteOutput { AgentInfo agent = 1; uint32 credentials_revoked = 2; }
-message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; }
+message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; bool events = 5; }
 message ExportChunk { bytes data = 1; bool last = 2; }                              // JSON lines (storage §14)
 message AgentUploadInput { optional string upload = 1; uint64 offset = 2; bytes data = 3; bool last = 4; }   // <= 1 MiB per chunk
 message AgentUploadOutput { string upload = 1; uint64 received = 2; }
