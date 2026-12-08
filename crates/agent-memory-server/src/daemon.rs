@@ -17,6 +17,7 @@ agent-memoryd - the agent-memory server
   init     create the data root, the server id, the TLS keys and the settings
   serve    run the server in the foreground (SIGTERM or Ctrl-C stops it)
   schema   print the JSON Schemas of the operations: schema [<op>|all]
+  setup    install the capture hooks of a harness: setup --harness claude-code|codex (setup --help)
   admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
 Options (init, serve):
   --data-root <dir>          default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
@@ -32,6 +33,7 @@ serve:
   --model-dir <dir>          the embedding model (build feature embed)
   --max-connections <n>      live connections over both listeners (default 1024; 0: no cap)
   --max-connections-per-ip <n>  live TLS connections per peer IP (default 64; 0: no cap)
+  --config <file>            the configuration file (default $AGENT_MEMORY_CONFIG or <config dir>/config.toml)
   --download <auto|manual>   fetch a missing embedding model at start (auto, default) or never
                              touch the network (manual; install with `model install --from`)
 ";
@@ -62,6 +64,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         "serve" => serve_cmd(parser),
         "schema" => schema_cmd(parser),
         "admin" => admin_cmd(parser),
+        "setup" => crate::setup::cli(parser),
         "help" => {
             print!("{HELP}");
             0
@@ -144,6 +147,9 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     let mut max_conns: Option<usize> = None;
     let mut max_per_ip: Option<usize> = None;
     let mut download: Option<crate::model::DownloadMode> = None;
+    let mut config_path: Option<PathBuf> = None;
+    let mut root_flag = false;
+    let mut backend_flag = false;
     loop {
         let arg = match p.next() {
             Ok(Some(a)) => a,
@@ -151,17 +157,26 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
             Err(e) => return usage(&e.to_string()),
         };
         let r: Result<(), String> = match arg {
-            Long("data-root") => p.value().map(|v| root = v.into()).map_err(|e| e.to_string()),
+            Long("data-root") => p
+                .value()
+                .map(|v| {
+                    root = v.into();
+                    root_flag = true;
+                })
+                .map_err(|e| e.to_string()),
+            Long("config") => p.value().map(|v| config_path = Some(v.into())).map_err(|e| e.to_string()),
             Long("backend") => p
                 .value()
                 .map_err(|e| e.to_string())
                 .and_then(|v| match v.to_string_lossy().as_ref() {
                     "sqlite" => {
                         cfg_backend = BackendChoice::Sqlite;
+                        backend_flag = true;
                         Ok(())
                     }
                     "memory" => {
                         cfg_backend = BackendChoice::Memory;
+                        backend_flag = true;
                         Ok(())
                     }
                     other => Err(format!("--backend takes sqlite or memory, not {other:?}")),
@@ -198,7 +213,24 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
             return usage(&e);
         }
     }
+    // Flag > environment variable > configuration file > default (architecture §12).
+    let file = match crate::config_file::FileConfig::load_default(config_path.as_deref()) {
+        Ok(f) => f,
+        Err(e) => return usage(&e),
+    };
+    for w in &file.warnings {
+        eprintln!("agentmemoryd: config: {w}");
+    }
+    if !root_flag && std::env::var_os("AGENT_MEMORY_DATA_ROOT").is_none_or(|v| v.is_empty()) {
+        if let Some(r) = file.data_root() {
+            root = r;
+        }
+    }
+    if !backend_flag && file.str("server.backend") == Some("postgres") {
+        return usage("server.backend = \"postgres\": this build has no postgres backend");
+    }
     let mut cfg = ServeConfig::new(Layout::new(root));
+    file.apply_limits(&mut cfg.limits);
     if let Some(n) = max_conns {
         cfg.limits.max_connections = n;
     }
@@ -210,10 +242,13 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     cfg.tls_listen = tls;
     cfg.model_dir = model;
     #[cfg(feature = "embed")]
+    let models_file = file.clone();
+    cfg.file = file;
+    #[cfg(feature = "embed")]
     if cfg.model_dir.is_none() {
         // A build with the embedder manages the model: download on demand unless `--download
         // manual` (server and CLI §9.3).
-        match crate::model::ModelsConfig::from_env() {
+        match crate::model::ModelsConfig::from_env_and_file(&models_file) {
             Ok(mut mc) => {
                 if let Some(d) = download {
                     mc.download = d;

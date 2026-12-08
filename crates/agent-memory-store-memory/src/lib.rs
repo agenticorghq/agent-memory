@@ -11,6 +11,7 @@ mod episode_search;
 mod export;
 mod lease;
 mod lexical;
+mod links;
 mod maintain;
 mod notes;
 mod query;
@@ -31,6 +32,33 @@ pub use state::State;
 pub struct MemoryRegistry {
     stores: RwLock<BTreeMap<AgentId, StoreRecord>>,
     creds: RwLock<credentials::Creds>,
+    // P1b-B5
+    rule_keys: RwLock<BTreeMap<String, std::collections::BTreeSet<AgentId>>>,
+    identities: RwLock<BTreeMap<String, std::collections::BTreeSet<AgentId>>>,
+}
+
+type Index = RwLock<BTreeMap<String, std::collections::BTreeSet<AgentId>>>;
+
+fn set_member(index: &Index, key: String, agent: AgentId, present: bool) -> Result<(), StoreError> {
+    let mut m = index.write().map_err(poisoned)?;
+    if present {
+        m.entry(key).or_default().insert(agent);
+    } else if let Some(set) = m.get_mut(&key) {
+        set.remove(&agent);
+        if set.is_empty() {
+            m.remove(&key);
+        }
+    }
+    Ok(())
+}
+
+fn members(index: &Index, key: &str) -> Result<Vec<AgentId>, StoreError> {
+    Ok(index
+        .read()
+        .map_err(poisoned)?
+        .get(key)
+        .map(|s| s.iter().cloned().collect())
+        .unwrap_or_default())
 }
 
 impl Registry for MemoryRegistry {
@@ -56,8 +84,26 @@ impl Registry for MemoryRegistry {
                 }
             }
             RegistryChange::Credentials(_) => {}
+            RegistryChange::RuleKey { agent, key, held } => {
+                drop(stores);
+                set_member(&self.rule_keys, key, agent, held)?;
+            }
+            RegistryChange::Identities { agent, identities, known } => {
+                drop(stores);
+                for i in identities {
+                    set_member(&self.identities, i, agent.clone(), known)?;
+                }
+            }
         }
         Ok(())
+    }
+
+    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError> {
+        members(&self.rule_keys, key)
+    }
+
+    fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError> {
+        members(&self.identities, identity)
     }
 
     fn token(&self, hash: &TokenHash) -> Result<Option<AccessToken>, StoreError> {
@@ -174,6 +220,13 @@ impl Backend for MemoryBackend {
             ArchiveMode::Purge => {
                 registry.remove(&agent);
                 self.stores.write().map_err(poisoned)?.remove(id);
+                for index in [&self.registry.rule_keys, &self.registry.identities] {
+                    let mut m = index.write().map_err(poisoned)?;
+                    m.values_mut().for_each(|set| {
+                        set.remove(&agent);
+                    });
+                    m.retain(|_, set| !set.is_empty());
+                }
             }
         }
         Ok(())

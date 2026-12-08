@@ -22,6 +22,7 @@ mod fleet;
 mod json;
 mod lease;
 mod lexical;
+mod links;
 mod maintain;
 mod migrate;
 mod notes;

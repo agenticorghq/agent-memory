@@ -10,6 +10,7 @@ pub use agent_memory_embed as embed;
 
 pub mod ablation;
 pub mod backends;
+pub mod blocklevel;
 pub mod conformance;
 pub mod expect;
 pub mod label_checks;

@@ -646,6 +646,20 @@ impl WriteTxn for SqliteWriteTxn {
         crate::notes::put_note_delta(self.c(), d)
     }
 
+    // P1b-B5
+    fn put_aliases(&mut self, a: &[AliasWrite]) -> Result<(), StoreError> {
+        crate::links::put_aliases(self.c(), a)
+    }
+
+    fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError> {
+        crate::links::put_identities(self.c(), i)
+    }
+
+    fn set_node_name(&mut self, node: NodeRid, name: &str, name_key: &str, at: Millis) -> Result<(), StoreError> {
+        crate::links::set_node_name(self.c(), node, name, name_key, at)
+    }
+    // P1b-B5 end
+
     fn commit_notes(
         &mut self,
         scope: NoteScope,

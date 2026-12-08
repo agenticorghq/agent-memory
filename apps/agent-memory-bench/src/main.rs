@@ -25,11 +25,14 @@
 //! SQLite stores) go under `--out`. `--grid` adds the fusion calibration of evaluation §4.2.
 #![forbid(unsafe_code)]
 
+mod blocklevel;
+mod capacity;
 mod corpus;
 mod dates;
 mod durability;
 mod e2e;
 mod extract;
+mod fleet;
 mod lexical;
 mod powerloss;
 
@@ -40,6 +43,9 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--limit <n>] [--out <report.md>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
+       agent-memory-bench fleet [--root <dir on the real disk>] [--agents <n>] [--memories <n>] [--max-open <n>] [--requests <n>] [--clients <n>] [--zipf <s,s,s>] [--cold <n>] [--reuse] [--keep]
+       agent-memory-bench capacity [--dir <dir>] [--secs <n>] [--clients <n>] [--agents <n>] [--pool <n>] [--designs a,b-files,b-syncfs] [--cases one,many]
+       agent-memory-bench blocklevel check|record|verify [--dir <dir>] [--secs <n>] [--disk-mib <n>] [--states <n>] [--no-reorder] [--seed <n>]
        agent-memory-bench recall-e2e, remember-e2e, recall-fusion: see e2e/cli.rs
        agent-memory-bench event-dates --cache <dir> --out <file>
        agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>]";
@@ -147,6 +153,21 @@ fn main() {
         }
         Some("durability") => return durability::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("powerloss") => return powerloss::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
+        Some("fleet") => return fleet::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
+        Some("capacity") => return capacity::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
+        // Exit 3: the machine lacks what the test needs (named on standard error), not a failure of the code.
+        Some("blocklevel") => {
+            return blocklevel::run(it, USAGE).unwrap_or_else(|e| {
+                fail(
+                    &e,
+                    if e.starts_with("the block-level power-loss test cannot run") {
+                        3
+                    } else {
+                        1
+                    },
+                )
+            })
+        }
         Some("powerloss-child") => {
             let rest: Vec<String> = it.cloned().collect();
             return powerloss::child(&rest).unwrap_or_else(|e| fail(&e, 1));

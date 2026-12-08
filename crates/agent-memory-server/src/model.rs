@@ -60,7 +60,24 @@ impl ModelsConfig {
     /// `AGENT_MEMORY_MODEL_DOWNLOAD=auto|manual` (SPEC: the settings file carries
     /// `embedding.download` once the access packages rewrite it) and the mirror variable.
     pub fn from_env() -> Result<ModelsConfig, String> {
+        ModelsConfig::from_env_and_file(&crate::config_file::FileConfig::default())
+    }
+
+    /// The environment over the file (`[embedding]`) over the defaults: `download`, `mirrors`
+    /// (`AGENT_MEMORY_MODEL_MIRROR` set means the file's list is not used) and `unload_after_minutes`.
+    pub fn from_env_and_file(file: &crate::config_file::FileConfig) -> Result<ModelsConfig, String> {
         let mut c = ModelsConfig::default();
+        if let Some(d) = file.str("embedding.download") {
+            c.download = DownloadMode::parse(d).ok_or_else(|| format!("embedding.download {d:?}: expected auto or manual"))?;
+        }
+        if let Some(m) = file.strs("embedding.mirrors") {
+            if std::env::var_os("AGENT_MEMORY_MODEL_MIRROR").is_none_or(|v| v.is_empty()) {
+                c.mirrors = m;
+            }
+        }
+        if let Some(n) = file.int("embedding.unload_after_minutes") {
+            c.unload_after = std::time::Duration::from_secs(n as u64 * 60);
+        }
         if let Ok(v) = std::env::var("AGENT_MEMORY_MODEL_DOWNLOAD") {
             c.download = DownloadMode::parse(&v).ok_or_else(|| format!("AGENT_MEMORY_MODEL_DOWNLOAD {v:?}: expected auto or manual"))?;
         }

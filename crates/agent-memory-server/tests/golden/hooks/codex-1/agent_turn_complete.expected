@@ -1,0 +1,5 @@
+session thr-7
+episode
+  user: Rename the helper to round_half_even.
+  user: Then run the tests.
+  assistant: Renamed it and the tests pass.

@@ -521,7 +521,9 @@ fn clean_dir(dir: &Path, contents_only: bool) {
     }
 }
 
-fn verify(
+/// Reopens the data root and checks the acknowledged ids, atomicity and integrity (the LazyFS
+/// suite's verifier, which the block-level test runs on every replayed disk).
+pub fn verify(
     root: &Path,
     r: &Run,
     acked: &[u64],

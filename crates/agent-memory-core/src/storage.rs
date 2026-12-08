@@ -140,10 +140,31 @@ pub enum ArchiveMode {
 /// A registry change (stores, indexes, credentials, auth log).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegistryChange {
-    SetState { agent: AgentId, state: AgentState },
-    Touch { agent: AgentId, at: Millis },
+    SetState {
+        agent: AgentId,
+        state: AgentState,
+    },
+    Touch {
+        agent: AgentId,
+        at: Millis,
+    },
     // P1a-A1: credentials and the audit log; the changes of one call are one transaction.
     Credentials(Vec<crate::credentials::CredentialChange>),
+    // P1b-B5: the registry's indexes of what each store holds (storage §7.5, §12.3). Rebuildable
+    // from the stores, so a stale row costs a wasted lookup, never a wrong answer.
+    /// `rule_index`: the store holds (`held`) or no longer holds a current rule with `key`.
+    RuleKey {
+        agent: AgentId,
+        key: String,
+        held: bool,
+    },
+    /// `identity_index`: the store knows (`known`) or no longer knows these identities (`ns:id`).
+    Identities {
+        agent: AgentId,
+        identities: Vec<String>,
+        known: bool,
+    },
+    // P1b-B5 end
 }
 
 /// A storage driver: an embedded data root, a Postgres database, or memory.
@@ -200,6 +221,32 @@ pub trait Registry: Send + Sync {
     fn credential_snapshot(&self) -> Result<crate::credentials::CredentialSnapshot, StoreError>;
     /// `auth_log` rows with `seq` above `after`, oldest first.
     fn auth_log(&self, after: i64, limit: u32) -> Result<Vec<crate::credentials::AuthLogRow>, StoreError>;
+    // P1b-B5: the indexes (changes go through `apply(RegistryChange::RuleKey | Identities)`).
+    // SPEC: storage §5 returns `Vec<StoreId>`; the callers need the agent, so these return agent ids.
+    /// The agents whose store holds a current rule with the key, by agent id.
+    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError>;
+    /// The agents whose store knows the external identity `ns:id`, by agent id.
+    fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError>;
+    // P1b-B5 end
+}
+
+// P1b-B5
+/// An alias to add to a node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AliasWrite {
+    pub node: NodeRid,
+    pub alias: String,
+}
+
+// P1b-B5
+/// An external identity (`namespace:id`) to link to a node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityLink {
+    pub node: NodeRid,
+    pub identity: String,
+    pub asserted_by: String,
+    pub trust: crate::model::enums::Trust,
+    pub at: Millis,
 }
 
 // P1a-A10: maintenance, purge and the outbox
@@ -745,6 +792,15 @@ pub trait WriteTxn: ReadTxn {
     /// texts, ids resolve to this store's rows, and nothing is re-appraised or re-linked.
     fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
     // P1a-A11 end
+    // P1b-B5: entity links (storage §5, ingestion §11)
+    /// Adds aliases to nodes (idempotent by alias key and node); the node's trigram names follow.
+    fn put_aliases(&mut self, a: &[AliasWrite]) -> Result<(), StoreError>;
+    /// Links external identities to nodes. An identity another node holds answers `conflict`;
+    /// the same node again is a no-op.
+    fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError>;
+    /// Sets a node's display name and name key (the caller keeps the old name as an alias).
+    fn set_node_name(&mut self, node: NodeRid, name: &str, name_key: &str, at: Millis) -> Result<(), StoreError>;
+    // P1b-B5 end
     // P1b-B2: appraisal (model §4)
     /// Upserts the calibration statistics of `(model, dimension)`.
     fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError>;

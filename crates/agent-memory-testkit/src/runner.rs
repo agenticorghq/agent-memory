@@ -49,6 +49,26 @@ pub type ServerFactory = Arc<dyn Fn(Arc<Engine>, Arc<VirtualClock>) -> ServerCal
 /// The phase this harness gates: steps of later phases are skipped.
 pub const HARNESS_PHASE: &str = "P1a";
 
+/// The phase a run gates: `HARNESS_PHASE`, or `AGENT_MEMORY_TRACE_PHASE` (`P1b`, ...) so that a
+/// package can run its own later-phase steps before the phase's exit moves the constant.
+pub fn harness_phase() -> String {
+    if let Some(p) = PHASE_OVERRIDE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        return p;
+    }
+    std::env::var("AGENT_MEMORY_TRACE_PHASE")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| HARNESS_PHASE.to_string())
+}
+
+static PHASE_OVERRIDE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Gates `phase` (or the default again) for the rest of this process: a test binary that runs a
+/// package's later-phase steps sets it once, before running, and leaves it.
+pub fn set_harness_phase(phase: Option<&str>) {
+    *PHASE_OVERRIDE.lock().unwrap_or_else(|e| e.into_inner()) = phase.map(str::to_string);
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Pass,
@@ -254,7 +274,7 @@ impl<'a> Runner<'a> {
         if let Some(p) = step.get("phase").and_then(Value::as_str) {
             // A file of a later phase (`meta.phase`) runs its own steps; only the steps it marks
             // with a phase beyond its own are skipped (round 17: the P1b files).
-            if phase_rank(p) > phase_rank(HARNESS_PHASE).max(phase_rank(self.trace.phase())) {
+            if phase_rank(p) > phase_rank(&harness_phase()).max(phase_rank(self.trace.phase())) {
                 self.kill_labels(step, Status::Skipped);
                 let op = method_of(t, step).map(|m| m.cli).unwrap_or(t);
                 self.record(line, step, op, Status::Skipped, Some(format!("phase {p}")));
@@ -512,7 +532,8 @@ impl<'a> Runner<'a> {
         let want_error = exp.get("error").and_then(Value::as_str);
         let (status, reason, metrics) = self.judge(step, t, &env, code.as_deref(), want_error, before != after);
         self.collect(step, t, &caller.engine_caller(), spec, &request, &env, status, metrics);
-        if status == Status::Pass && code.is_none() {
+        // A step that expected its error binds from it too (`error.candidates.0.ref`, S11).
+        if status == Status::Pass && (code.is_none() || want_error.is_some()) {
             self.bind(step, t, &env, &agent);
         } else {
             self.kill_labels(step, status);

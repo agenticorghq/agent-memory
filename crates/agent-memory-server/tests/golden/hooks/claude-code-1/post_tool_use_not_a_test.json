@@ -1,0 +1,1 @@
+{"session_id":"sess-41","cwd":"/home/dev/billing","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git status"},"tool_response":{"stdout":"clean","stderr":"","interrupted":false,"isImage":false}}

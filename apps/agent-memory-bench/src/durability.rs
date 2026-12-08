@@ -234,7 +234,7 @@ fn run_one(dir: &Path, fs_root: bool, cand: Cand, load: Load, secs: u64, syncfs:
 
 /// A fresh process' fsync cost on this disk, for the report: the p50/p95 of 200 `fdatasync`s of a
 /// 4 KiB append (the bare floor the designs are bounded by).
-fn fsync_probe(dir: &Path) -> (f64, f64) {
+pub(crate) fn fsync_probe(dir: &Path) -> (f64, f64) {
     use std::io::Write;
     let p = dir.join("fsync-probe");
     let mut f = std::fs::File::create(&p).unwrap();

@@ -611,6 +611,20 @@ impl WriteTxn for Txn<'_> {
         Ok(rev)
     }
 
+    // P1b-B5
+    fn put_aliases(&mut self, a: &[AliasWrite]) -> Result<(), StoreError> {
+        self.put_aliases_impl(a)
+    }
+
+    fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError> {
+        self.put_identities_impl(i)
+    }
+
+    fn set_node_name(&mut self, node: NodeRid, name: &str, name_key: &str, at: Millis) -> Result<(), StoreError> {
+        self.set_node_name_impl(node, name, name_key, at)
+    }
+    // P1b-B5 end
+
     fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
         self.put_note_delta_impl(d)
     }
