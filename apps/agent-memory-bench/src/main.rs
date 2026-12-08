@@ -6,6 +6,9 @@
 //! without it recall runs lexical + graph and the report says so. `AGENT_MEMORY_REQUIRE_MODEL=1`
 //! makes a missing model an error.
 //!
+//! `--server` runs every trace through the server layer (agent calls with access tokens issued by
+//! the credential service; P1a A13), not only the traces whose `meta.layer` is `server`.
+//!
 //! `--fusion wL,wV,wG,k` runs with other fusion weights (the calibration's S3 check, evaluation
 //! §4.2); `--tune key=value,...` turns on the I1 recall levers (`cap`, `decay`, `tw`, `to`, `av`, `al`,
 //! `nb=N@X`; see `longmemeval::agent::parse_tuning`) for the S3 gates of a chosen setting.
@@ -29,7 +32,7 @@ mod lexical;
 mod powerloss;
 
 const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--all] [--budget-usd <x>] [--chunk <n>]
-       agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
+       agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--server] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
@@ -118,6 +121,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut fusion = None;
     let mut tuning = None;
+    let mut server = false;
     let (mut suite, mut backend, mut out, mut md, mut fixtures) = (
         "all".to_string(),
         "memory".to_string(),
@@ -162,6 +166,7 @@ fn main() {
             "--out" => out = Some(std::path::PathBuf::from(val())),
             "--md" => md = Some(std::path::PathBuf::from(val())),
             "--fixtures" => fixtures = std::path::PathBuf::from(val()),
+            "--server" => server = true,
             "--fusion" => fusion = Some(parse_fusion(&val()).unwrap_or_else(|| fail(USAGE, 2))),
             "--tune" => {
                 tuning = Some(
@@ -196,6 +201,7 @@ fn main() {
         embedder,
         fusion,
         tuning,
+        server,
     };
     let report = agent_memory_testkit::run_suite_with(&fixtures, &suite, &opts).unwrap_or_else(|e| fail(&e, 1));
     let summary = report.to_markdown();

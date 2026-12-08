@@ -666,6 +666,9 @@ class TraceChecker:
             else:
                 for i, v in enumerate(arg):
                     self.check_value(v, ftype, "%s.$in[%d]" % (path, i), rep, line, ctx, None, True)
+        elif op in ("$has", "$lacks"):
+            if ftype != "string" or repeated or not isinstance(arg, str) or not arg:
+                rep.err(line, "%s: %s needs a non-empty string and a string field" % (path, op))
         elif op == "$contains":
             if not repeated:
                 rep.err(line, "%s: $contains on a non-list field" % path)

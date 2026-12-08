@@ -9,6 +9,7 @@ pub mod ablation;
 pub mod backends;
 pub mod conformance;
 pub mod expect;
+pub mod latency_store;
 pub mod longmemeval;
 pub mod matchers;
 pub mod metrics;
@@ -34,6 +35,10 @@ pub struct RunOptions {
     pub fusion: Option<agent_memory_core::read::recall::rank::FusionConfig>,
     /// The I1 recall levers (`None`: all off, the engine's defaults).
     pub tuning: Option<agent_memory_core::read::recall::tuning::RecallTuning>,
+    /// Every trace goes through the server layer (P1a A13, "every P1a subset again through the
+    /// server"): agent calls carry real access tokens issued by the server's credential service,
+    /// whatever the trace's own `meta.layer`.
+    pub server: bool,
 }
 
 impl RunOptions {
@@ -43,6 +48,7 @@ impl RunOptions {
             embedder: None,
             fusion: None,
             tuning: None,
+            server: false,
         }
     }
 }

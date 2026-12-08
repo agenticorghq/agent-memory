@@ -155,7 +155,7 @@ Shorthand keys work on labels; `data` and `meta` match the response itself.
 
 Subset matching: objects match key by key, arrays element by element, scalars by equality, `null`
 matches null. Matchers: `{"$ref": label}` (the bound string), `{"$len": n}`, `{"$le": n}`,
-`{"$ge": n}`, `{"$ne": v}`, `{"$in": [..]}`, `{"$contains": v}` (some element matches `v`).
+`{"$ge": n}`, `{"$ne": v}`, `{"$in": [..]}`, `{"$contains": v}` (some element matches `v`); on a string field `{"$has": "text"}` (contains the text) and `{"$lacks": "text"}` (absent, or without it).
 Times in expectations use the AMP-JSON output form (UTC, milliseconds).
 
 ### Metrics the bench computes from these

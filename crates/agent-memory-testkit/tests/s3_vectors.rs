@@ -29,6 +29,7 @@ fn s3_hybrid_beats_lexical_on_paraphrases_with_the_real_embedder() {
             embedder: Some(embedder.clone()),
             fusion: None,
             tuning: None,
+            server: false,
         };
         let report = run_suite_with(&trace::fixtures_dir(), "S3", &opts).expect("run");
         assert!(report.vectors);
