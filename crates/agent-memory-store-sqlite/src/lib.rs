@@ -15,6 +15,7 @@ mod json;
 mod lease;
 mod lexical;
 mod migrate;
+mod notes;
 mod query;
 mod read;
 mod registry;

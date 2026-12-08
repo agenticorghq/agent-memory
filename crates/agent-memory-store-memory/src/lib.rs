@@ -6,6 +6,7 @@
 
 mod lease;
 mod lexical;
+mod notes;
 mod query;
 mod read;
 mod state;

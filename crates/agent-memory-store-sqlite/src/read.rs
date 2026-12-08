@@ -21,6 +21,18 @@ macro_rules! read_impl {
             fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
                 self.reads().memories(rids)
             }
+            fn session_rid(&self, id: &str) -> Result<Option<SessionRid>, StoreError> {
+                crate::notes::session_rid(self.reads().0, id)
+            }
+            fn notes(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<Note>, StoreError> {
+                crate::notes::notes(self.reads().0, scope, session)
+            }
+            fn note_deltas(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<NoteDelta>, StoreError> {
+                crate::notes::deltas(self.reads().0, scope, session)
+            }
+            fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
+                crate::notes::watchpoints(self.reads().0, active_only)
+            }
             fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError> {
                 self.reads().by_ref(short)
             }

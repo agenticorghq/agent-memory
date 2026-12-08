@@ -36,11 +36,15 @@ impl<'a> Txn<'a> {
     }
 
     /// Mutable state; clones it only when a reader still holds the previous snapshot.
-    fn st_mut(&mut self) -> &mut State {
+    pub(crate) fn st_mut(&mut self) -> &mut State {
         let st = Arc::make_mut(&mut self.guard);
         // Any change invalidates the lexical index of this state version.
         st.lex = std::sync::OnceLock::new();
         st
+    }
+
+    pub(crate) fn push_undo(&mut self, u: Undo) {
+        self.undo.push(u);
     }
 
     pub(crate) fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {
@@ -48,7 +52,7 @@ impl<'a> Txn<'a> {
         self.undo.push(u);
     }
 
-    fn counters_undo(&mut self) {
+    pub(crate) fn counters_undo(&mut self) {
         let c = self.st().counters;
         self.undo.push(Undo::Counters(c));
     }
@@ -552,6 +556,29 @@ impl WriteTxn for Txn<'_> {
         entry.response = None;
         self.st_mut().ops.push((rev, entry));
         Ok(rev)
+    }
+
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
+        self.put_note_delta_impl(d)
+    }
+
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError> {
+        self.commit_notes_impl(scope, session, now, by, max_tokens)
+    }
+
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
+        self.put_watchpoint_impl(w)
+    }
+
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
+        self.finish_watchpoint_impl(w, now)
     }
 
     fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {

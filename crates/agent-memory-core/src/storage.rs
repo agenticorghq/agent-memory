@@ -14,6 +14,7 @@ pub use crate::model::episode::*;
 pub use crate::model::graph::*;
 pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
+pub use crate::model::notes::*;
 pub use crate::model::query::*;
 pub use crate::model::vectors::*;
 
@@ -196,6 +197,17 @@ pub trait ReadTxn {
     fn revision(&self) -> Result<Revision, StoreError>;
     // memories
     fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
+    // P1a-A9: working memory
+    /// The session's rid, if the store has seen it.
+    fn session_rid(&self, id: &str) -> Result<Option<SessionRid>, StoreError>;
+    /// The scope's sections, committed, with `session`'s staged view (`Session`: the notes whose
+    /// owner is `session`; `Agent`: the shared ones), by section.
+    fn notes(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<Note>, StoreError>;
+    /// `session`'s staged deltas in a scope, in the order staged.
+    fn note_deltas(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<NoteDelta>, StoreError>;
+    /// Watchpoints, oldest first; with `active_only`, those not done.
+    fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
+    // P1a-A9 end
     /// Several on a short-ref collision.
     fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
     /// Inputs take a ref or an id (interfaces §3.3).
@@ -432,6 +444,23 @@ pub trait WriteTxn: ReadTxn {
     fn put_evidence(&mut self, memory: MemRid, episode: EpisodeRid, seqs: &[u32]) -> Result<(), StoreError>;
     fn append_events(&mut self, e: &[NewEvent]) -> Result<EventSeq, StoreError>;
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError>;
+    // P1a-A9: working memory
+    /// Stages a delta for its session; deltas of other sessions are never touched.
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError>;
+    /// Applies only `session`'s deltas of the scope, in order, to the committed text (merge rules
+    /// of `model::notes`), deletes them, and reports what changed. `max_tokens` bounds a section.
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError>;
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError>;
+    /// Marks a watchpoint done; false when it is unknown or already done.
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError>;
+    // P1a-A9 end
     // P1a-A2: background runtime
     /// Returns every job leased by `worker` to the ready state (a restart reclaims what the
     /// previous process held; graceful shutdown releases its own). A job whose `(kind, target)`

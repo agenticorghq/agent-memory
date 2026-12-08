@@ -10,9 +10,13 @@ use agent_memory_proto::v1::{ContextInput, ContextOutput, PinnedBlock, RuleVia};
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::RuleScope;
+use crate::read::entities::{resolve, Resolved};
 use crate::read::recall::pack;
+use crate::read::reminders;
 use crate::read::walk::{self, Delivery};
 use crate::render::Text;
+use crate::sanitize::for_render;
+use crate::storage::{NodeRid, NoteScope, SessionRid};
 
 /// "How your memory works" (interfaces §11): engine text, outside the fence and the etag.
 pub const PRIMER: &str = "YOUR MEMORY
@@ -59,8 +63,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for d in &always {
         text.rule(pack::delivered_line(d));
     }
-    // SPEC (gap): SELF (core memories, P1b) and NOTES (note storage) are not built in E1b; the
-    // pinned text is the RULES block, which is what determines the etag here.
+    // NOTES: the committed agent-scope notes, by section key, inside the fence. Session notes and
+    // staged deltas are never part of the pinned text, so a session's own uncommitted delta never
+    // changes the etag. SELF (core memories) arrives with P1b.
+    if input.include_notes.unwrap_or(true) {
+        for n in txn.notes(NoteScope::Agent, SessionRid(0))? {
+            if !n.committed.is_empty() {
+                text.line("NOTES", format!("{}: {}", for_render(&n.section), for_render(&n.committed)));
+            }
+        }
+    }
     let pinned = text.render();
     let tag = etag(&pinned);
     let unchanged = input.if_etag.as_deref() == Some(tag.as_str());
@@ -74,6 +86,41 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .lock()
         .map(|mut s| s.insert((agent, session)))
         .unwrap_or(false);
+    // Deltas: this session's staged note text, outside the pinned text and the etag.
+    let sess_id = ctx.session_id().unwrap_or_else(|| format!("cred:{}", ctx.caller.credential));
+    let mut staged = String::new();
+    if let Some(sr) = txn.session_rid(&sess_id)? {
+        for sc in [NoteScope::Agent, NoteScope::Session] {
+            for n in txn.notes(sc, sr)? {
+                if let Some(t) = &n.staged {
+                    staged.push_str(&format!(
+                        "{} {} (staged): {}\n",
+                        if sc == NoteScope::Agent { "agent" } else { "session" },
+                        for_render(&n.section),
+                        for_render(t)
+                    ));
+                }
+            }
+        }
+    }
+    // Reminders: the watchpoints that the touched entities, files and tools fire.
+    let touched = input.touched.clone().unwrap_or_default();
+    let mut entities: Vec<NodeRid> = Vec::new();
+    for name in &touched.entities {
+        match resolve(txn, name)? {
+            Resolved::One(n, _) => entities.push(n.rid),
+            Resolved::Ambiguous(ns) => entities.extend(ns.iter().map(|n| n.rid)),
+            Resolved::NotFound => {}
+        }
+    }
+    let reminder_lines = reminders::lines(txn, &entities, &touched.files, &touched.tools)?;
+    let reminder_text = (!reminder_lines.is_empty()).then(|| {
+        let mut t = Text::new();
+        for l in &reminder_lines {
+            t.line("REMINDERS", l.clone());
+        }
+        t.render()
+    });
     let primer = (first || input.include_primer == Some(true)).then(|| PRIMER.to_string());
     let out = ContextOutput {
         pinned: Some(PinnedBlock {
@@ -86,8 +133,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 always.iter().map(|d| d.to_wire()).collect()
             },
         }),
-        deltas: None,
-        reminders: None,
+        deltas: (!staged.is_empty()).then(|| staged.clone()),
+        reminders: reminder_text.clone(),
         primer: primer.clone(),
     };
     let mut o = Output::new(&out);
@@ -95,6 +142,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if !unchanged {
         rendered.push_str(&pinned);
     }
+    rendered.push_str(&staged);
+    rendered.push_str(reminder_text.as_deref().unwrap_or(""));
     o.text = Some(rendered);
     Ok(o)
 }

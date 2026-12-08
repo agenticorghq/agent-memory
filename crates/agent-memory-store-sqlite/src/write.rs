@@ -714,6 +714,29 @@ impl WriteTxn for SqliteWriteTxn {
         r.map(|_| rev)
     }
 
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
+        crate::notes::put_note_delta(self.c(), d)
+    }
+
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError> {
+        crate::notes::commit_notes(self.c(), scope, session, now, by, max_tokens)
+    }
+
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
+        crate::notes::put_watchpoint(self.c(), w)
+    }
+
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
+        crate::notes::finish_watchpoint(self.c(), w, now)
+    }
+
     fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
         crate::lease::release_leases(self.c(), worker)
     }

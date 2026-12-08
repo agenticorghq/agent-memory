@@ -53,6 +53,8 @@ pub struct EngineConfig {
     /// Token-bucket limits on agent writes (ingestion §3.5); `None`: unlimited (the engine
     /// default, so traces and benches run unthrottled; the server sets the defaults).
     pub rate_limits: Option<crate::runtime::ratelimit::RateConfig>,
+    /// A note section's limit in estimated tokens (`limits.notes_max_tokens`, architecture §12).
+    pub notes_max_tokens: u32,
     /// The pipeline back-pressure thresholds (ingestion §3.5).
     pub backpressure: crate::runtime::backpressure::Thresholds,
     /// Pipeline threads that may embed at once (`embedding.background_threads`, ingestion §3.3).
@@ -75,6 +77,7 @@ impl Default for EngineConfig {
             date_events: true,
             supersede_extracted: true,
             rate_limits: None,
+            notes_max_tokens: 1200,
             backpressure: Default::default(),
             embed_background_threads: 1,
             extract_jobs: false,

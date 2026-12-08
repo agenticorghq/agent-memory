@@ -353,7 +353,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     }
     let ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
-    let packed = pack::pack(&delivered, &conflicts, ranked, &lex.unmatched, k as usize, max_tokens);
+    // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
+    // tools (recall §14).
+    let (files, tools) = input
+        .touched
+        .as_ref()
+        .map(|t| (t.files.clone(), t.tools.clone()))
+        .unwrap_or_default();
+    let reminders = crate::read::reminders::lines(txn, &rule_seeds, &files, &tools)?;
+    let packed = pack::pack(&delivered, &conflicts, &reminders, ranked, &lex.unmatched, k as usize, max_tokens);
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }

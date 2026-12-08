@@ -42,6 +42,7 @@ pub struct Counters {
     pub space: i64,
     pub vector: u64,
     pub episode: u64,
+    pub watch: u64,
 }
 
 /// Everything one agent store holds.
@@ -72,6 +73,10 @@ pub struct State {
     pub episodes: BTreeMap<EpisodeRid, (Episode, Vec<EpisodeMessage>)>,
     pub episode_ids: HashMap<Uuid, EpisodeRid>,
     pub evidence: Vec<Evidence>,
+    /// P1a A9: committed note rows by `(scope rid, section)`, 0 = agent-wide.
+    pub notes: BTreeMap<(u64, String), NoteRow>,
+    pub note_deltas: Vec<NoteDelta>,
+    pub watchpoints: BTreeMap<WatchRid, Watchpoint>,
     /// The lexical index of this state version, built on the first search; any change drops it.
     pub lex: std::sync::OnceLock<std::sync::Arc<crate::lexical::LexCache>>,
 }
@@ -110,6 +115,9 @@ pub enum Undo {
     Vector(VecRid, Option<Box<VectorEntry>>),
     Episode(EpisodeRid, Option<Box<(Episode, Vec<EpisodeMessage>)>>),
     Evidence(usize),
+    NoteRow((u64, String), Option<NoteRow>),
+    NoteDeltas(Vec<NoteDelta>),
+    Watch(WatchRid, Option<Box<Watchpoint>>),
 }
 
 fn remove_from<R: PartialEq + Copy>(index: &mut HashMap<String, Vec<R>>, key: &str, rid: R) {
@@ -293,6 +301,19 @@ impl State {
                 self.set_episode(rid, v.map(|b| *b));
             }
             Undo::Evidence(n) => self.evidence.truncate(n),
+            Undo::NoteRow(k, v) => {
+                match v {
+                    Some(r) => self.notes.insert(k, r),
+                    None => self.notes.remove(&k),
+                };
+            }
+            Undo::NoteDeltas(v) => self.note_deltas = v,
+            Undo::Watch(rid, v) => {
+                match v {
+                    Some(w) => self.watchpoints.insert(rid, *w),
+                    None => self.watchpoints.remove(&rid),
+                };
+            }
         }
     }
 }
