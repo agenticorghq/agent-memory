@@ -1,6 +1,6 @@
 # agent-memory: architecture (master specification)
 
-Status: design (revision of 2026-12-08, rounds 2 to 18; round 18: credential-only access and the recall deadline). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
+Status: design (revision of 2026-12-08, rounds 2 to 19; round 18: credential-only access and the recall deadline; round 19: §12 brought in line with P1a as built). Current decisions: [REVIEW.md](REVIEW.md#current-decisions).
 Requirements: [REQ-01](requirements/req-01-agent-memory.md).
 Companion specs: [memory model](agent-memory-model.md), [server and CLI](agent-memory-server-and-cli.md),
 [access](agent-memory-access.md), [interfaces](agent-memory-interfaces.md), [storage](agent-memory-storage.md),
@@ -60,7 +60,7 @@ nothing about Agentic Org and depends on no Agentic Org crate
 
 | Term | Definition |
 | --- | --- |
-| **Agent** | A named, long-lived AI worker with a stable, opaque `agent_id` (generated `agt_<ulid>`, or chosen by the admin, such as a host's member id). The unit of memory |
+| **Agent** | A named, long-lived AI worker with a stable, opaque `agent_id` of 1 to 128 bytes of `[A-Za-z0-9_-]` (generated `agt_<ulid>`, or chosen by the admin, such as one derived from a host's member id; AM-ADR-79). The unit of memory |
 | **Agent identity file** | `.agents/agent-memory/<handle>/agent-memory.json`, committed in a repository: handle, agent id, display name, server; no secrets. The same file anywhere means the same agent ([access §3](agent-memory-access.md#3-agent-identity-files)) |
 | **Role** | Who may call what: `agent` (its own store only) or `admin` (everything). Nothing else ([access §2](agent-memory-access.md#2-roles)) |
 | **Admin client** | A host (Agentic Org or any other) that manages agents with the admin credential and hands agent ids and credentials to its agents |
@@ -499,6 +499,10 @@ durability_mode = "commit_pool"             # commit_pool (FULL commits on an I/
 durability_sync = "files"                   # stage only: files (fdatasync per dirty WAL, up to 64 in flight) | syncfs (refused unless
                                             #   the data root is its own file system: st_dev differs from its parent's); macOS: F_FULLFSYNC per round
 listen = ["unix:default", "tls://127.0.0.1:7720"]   # unix:<path>|default, tls://<addr>:<port>
+max_connections = 1024                      # live connections over both listeners; 0 = no cap (round 19)
+max_connections_per_ip = 64                 # live TLS connections per peer IP; 0 = no cap
+hello_deadline_s = 10                       # accept + TLS handshake + first Hello; then a silent close or GoAway hello_timeout
+max_call_deadline_s = 3600                  # a larger RequestMeta.deadline_ms is clamped to this
 
 [http]                                      # HTTP/JSON API on the TLS listeners (feature http, P3b; server and CLI §4.5)
 enabled = false                             # offer ALPN http/1.1 and h2 next to amp/1
@@ -518,7 +522,7 @@ enrollment_minutes = 10
 keystore = "auto"                           # auto | secure-enclave | keychain | tpm | file (round 18: no secret-service)
 
 [stores]
-max_open = 256                              # lowered to (RLIMIT_NOFILE - reserve - 2 x readers) / 5
+max_open = 256                              # lowered to the largest with 5 x max_open + 2 x (max_open / 2) <= RLIMIT_NOFILE - 256
 readers = 128                               # global reader connections; default max_open / 2
 idle_close_minutes = 10
 page_cache_mib = 256                        # readers 1.5 MiB each, writers 256 KiB each (storage §7.2)
@@ -532,8 +536,7 @@ query_threads = 2                           # query embeddings (S-2: 4 add nothi
 background_threads = 1                      # background batches; nominal ingestion load scales with it
 batch = 32                                  # background batch size, 8-32
 max_tokens = 512                            # truncation
-unload_after_minutes = 15
-vector_wait_ms = 1000
+unload_after_minutes = 15                   # (round 19, AM-ADR-81: no vector_wait_ms; recall degrades at once until the model is ready)
 
 [search]                                    # storage §10.3
 code_candidates = 32                        # centred binary-code candidates per requested result (k' = 32k); 64 if the 1M recall gate fails
@@ -545,9 +548,13 @@ frequent_term_floor = 500                   # no term is "frequent" in fewer tha
 deadline_ms = 80                            # from the call's receipt; RequestMeta.deadline_ms replaces it; 20 .. 10000
 fusion_reserve_ms = 15                      # cut-off = deadline - reserve: a vector branch not done then is left out (vector_late)
 query_embed_max_tokens = 32                 # the query is embedded from its first 32 tokens (64 with ort); lexical uses all of it
+graph_waits_for_vector = false              # true: the graph's second wave waits for V until the cut-off (deterministic harnesses)
+embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk
+lexical_max_terms = 24                      # experiment: fewer keeps only the highest-IDF terms; the lexical candidate limit stays 50 (AM-ADR-82)
 
 [worker]
 extractor = "none"                          # none | command | http
+prompt_profile = "agent"                    # agent | conversation (ingestion §7.3, AM-ADR-80)
 command = ["my-extractor", "--json"]        # stdin: job input JSON; stdout: payload JSON
 timeout_s = 120
 
@@ -575,6 +582,14 @@ staging_ttl_hours = 24
 
 Environment for the light CLI: [server and CLI §10](agent-memory-server-and-cli.md#10-environment-light-cli).
 Data root `0700`, files `0600`.
+
+**As built in P1a** (round 19): the server does not read this file yet. It reads
+`<data root>/server/settings.json` (the listeners, written by `agent-memoryd init`), the `serve` flags
+and a few environment variables, listed in [server and CLI §10](agent-memory-server-and-cli.md#10-environment-light-cli)
+(`AGENT_MEMORY_DATA_ROOT`, `AGENT_MEMORY_MODEL_DOWNLOAD`, `AGENT_MEMORY_MODEL_MIRROR`,
+`AGENT_MEMORY_DURABILITY_MODE`); every other key above takes its default, and the engine's levers
+(recall §3.6) are set by the bench. Reading the file, with those variables kept as overrides, is a
+follow-up for the code.
 
 ## 13. Deferred and out of scope
 

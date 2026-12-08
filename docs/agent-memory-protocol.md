@@ -1,6 +1,6 @@
 # agent-memory: wire protocol (AMP)
 
-Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs; round 18, 2026-12-08: access by credential only, §7.6). This document describes the **Agent Memory Protocol (AMP)** byte by
+Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs; round 18, 2026-12-08: access by credential only, §7.6; round 19: connection limits and the `Hello` deadline, the Unix proof label, no grant for admin keys). This document describes the **Agent Memory Protocol (AMP)** byte by
 byte and flow by flow, with diagrams. It adds no new operations. The normative sources are:
 
 - [interfaces §14.9](agent-memory-interfaces.md#149-frameproto) for the `Frame` messages;
@@ -234,13 +234,13 @@ classDiagram
 | Body | Field | Direction | `id` | Meaning |
 | --- | ---: | --- | --- | --- |
 | `Hello` | 2 | client → server | 0 | First frame after the preface, exactly once. Client name, supported protocol majors, and one credential: an access token or a `KeyProof` (field 4, the round-8 admin presence request, is reserved since round 18) |
-| `HelloOk` | 3 | server → client | 0 | Server name, the negotiated protocol version, role, capabilities, server id, agent id. Optionally a `challenge` (Unix socket key proof), a `grant` (a new access token) or an `error` (any connection-level refusal: `unauthenticated`, `version_unsupported`) |
+| `HelloOk` | 3 | server → client | 0 | Server name, the negotiated protocol version, role, capabilities, server id, agent id. Optionally a `challenge` (Unix socket key proof), a `grant` (a new device access token; never for an admin key's proof, whose token stays bound to this connection, round 19) or an `error` (any connection-level refusal: `unauthenticated`, `version_unsupported`) |
 | `Auth` | 9 | client → server | 0 | Answers `HelloOk.challenge` with a `KeyProof` (Unix socket only) |
 | `Call` | 4 | client → server | ≥ 1, strictly increasing per connection ([G3](#12-gaps-settled-here-folded-into-the-idl-in-round-6)): a reused or lower id is a protocol error | One operation: `method` (`agentmemory.v1.AgentMemory/Recall`) and the encoded `XRequest`, or `json_request` (AMP-JSON text, for `--input-json` and the host adapter) |
 | `Result` | 5 | server → client | the call's id | **Exactly one per call**: the encoded `XResponse` and/or the `rendered` output, the exit class and the error code |
 | `Event` | 6 | server → client | the call's id | Streaming calls only (`Subscribe`, `AgentExport`): one encoded `MemoryEvent` or `ExportChunk`. The stream ends with the call's `Result` |
 | `Cancel` | 7 | client → server | the call's id | Best effort. Stops reads and streams; the call still ends with its `Result` (`cancelled`, or the finished result if it won the race). A committed write is never undone |
-| `GoAway` | 8 | server → client | 0 | The server is closing the connection: `shutdown`, `idle`, `protocol_error: …` or `format_unsupported: …` (`reason`, one line). `last_call_id` is the highest call id the server accepted: calls above it were not processed and are safe to retry |
+| `GoAway` | 8 | server → client | 0 | The server is closing the connection: `shutdown`, `idle`, `hello_timeout` (no `Hello` within 10 s of accept, round 19), `protocol_error: …` or `format_unsupported: …` (`reason`, one line). `last_call_id` is the highest call id the server accepted: calls above it were not processed and are safe to retry |
 
 ## 5. A worked example, every byte
 
@@ -339,10 +339,12 @@ The CLI prints `ok m-5d1e0f2a3b` and exits 0. With `render = TEXT` and no `--jso
 ```mermaid
 stateDiagram-v2
   [*] --> Accepted : TCP accept + TLS handshake (TLS) or accept + peer uid check (Unix socket)
+  [*] --> Closed : over the connection caps, or TLS handshake not done in 10 s (silent)
   Accepted --> Closed : wrong magic or no preface within 2 s (silent)
   Accepted --> Closed : unknown format byte (GoAway format_unsupported)
   Accepted --> AwaitHello : preface "AMP" 0x01
   AwaitHello --> Closed : first frame is not Hello (GoAway protocol_error)
+  AwaitHello --> Closed : no Hello within 10 s of accept (GoAway hello_timeout)
   AwaitHello --> Unauthenticated : Hello without a valid credential (HelloOk.error if one was sent)
   AwaitHello --> Challenged : Hello asks for a key proof (Unix socket)
   AwaitHello --> Ready : Hello with a valid token or key proof (HelloOk, maybe a Grant)
@@ -442,7 +444,7 @@ ids of §5 and a device credential:
 
 | Field | Bytes | Encoding |
 | --- | ---: | --- |
-| Label `agent-memory-auth/1` | 2 + 19 | u16 big-endian length, then ASCII |
+| Label `agent-memory-auth/1` (TLS exporter); `agent-memory-auth-unix/1` over a Unix-socket challenge (2 + 24, so 164 in all) | 2 + 19 | u16 big-endian length, then ASCII |
 | `server_id` (`srv_…`) | 2 + 30 | u16 length, then UTF-8 |
 | Binding: the TLS exporter value, or `HelloOk.challenge` on the Unix socket | 2 + 32 | u16 length, then the bytes |
 | `agent_id` (`agt_…`; empty for an admin key) | 2 + 30 | u16 length, then UTF-8 |
@@ -451,12 +453,20 @@ ids of §5 and a device credential:
 | **Total** | **159** | Signed with ECDSA P-256 / SHA-256; the signature is a fixed 64-byte `r ‖ s`, never DER |
 
 `enroll poll` signs (`agent-memory-enroll/1`, `enrollment_id`, `nonce`) the same way: a different
-label, so neither kind of proof can stand in for the other.
+label, so neither kind of proof can stand in for the other. A proof over a Unix-socket challenge
+(7.4) carries its own label too, `agent-memory-auth-unix/1` (round 19, audit finding 1), and the
+server picks the label from the transport the proof arrived on: a fake socket that hands the CLI a
+challenge cannot replay the signature on the real server's TLS listener.
 
 ### 7.4 Getting a token with a device key (Unix socket)
 
 The Unix socket has no TLS exporter, so the server sends a random challenge. That costs one extra
-round trip, only when a token is renewed.
+round trip, only when a token is renewed. The proof is signed with the label
+`agent-memory-auth-unix/1` (7.3). Before writing anything, the light CLI checks the socket's end:
+the peer uid must be its own and the socket's directory its own and `0700`
+([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)). While the server waits for
+`Auth` it holds the calls already sent, counting them against the 64 in flight; a call beyond that
+answers `busy`.
 
 ```mermaid
 sequenceDiagram
@@ -514,18 +524,20 @@ sequenceDiagram
   C->>S: Unix socket: preface + Hello{key requested} + Call{id 1, admin op}
   S->>C: HelloOk{challenge: 32 random bytes}
   Note over S: holds Call id 1 until Auth
-  C->>K: sign(canonical bytes: label, server_id, challenge, empty agent_id, adm_ id, time)
+  C->>K: sign(canonical bytes: unix label, server_id, challenge, empty agent_id, adm_ id, time)
   K-->>C: ECDSA P-256 signature, 64 bytes r ‖ s
   C->>S: Auth{KeyProof by the admin key}
   Note over S: admin key current? signature valid?<br/>time within ±120 s? challenge matches?
-  S->>C: HelloOk{grant: admin token, 5 min, this connection only}
+  S->>C: HelloOk{role admin, no grant}
+  Note over S: the admin token (5 min) stays with<br/>this connection, never sent
   Note over S: auth_log: admin op, credential adm_…,<br/>kind owner or service
   S->>C: Result{id 1}
-  Note over C: never caches an admin token
+  Note over C: holds no admin token: nothing to cache
 ```
 
 Over TLS the proof signs the connection's exporter value and rides in the first `Hello` (7.3), with
-no extra round trip. FIDO2 admin keys are an optional later hardening (P2 or later). Round 18
+no extra round trip. Either way the admin token is never returned in `HelloOk.grant`: it
+authenticates only the connection that proved the key (round 19, audit finding 9). FIDO2 admin keys are an optional later hardening (P2 or later). Round 18
 removed the polkit password check this section used to describe; its spike findings stay in
 [REVIEW round 8](REVIEW.md#round-8-2026-12-02-spike-s-5-linux-half).
 
@@ -632,11 +644,13 @@ reliably and in order. Acknowledgement happens per call:
 | Protocol version | `Hello.input.protocol` lists the client's majors. `HelloOk` returns `protocol_major` and `protocol_minor`. The server supports the previous major for 6 months after a new one ships | [interfaces §6](agent-memory-interfaces.md#6-versioning) |
 | Unknown fields | Ignored inside `Frame` (forward compatibility). Refused in `XInput` (`invalid_input`, catches hallucinated flags) | [interfaces §3.3](agent-memory-interfaces.md#33-amp-json-rules) |
 | Max frame | 4 MiB (`length` ≤ 4,194,304) | §3.2 |
-| Max calls in flight | 64 per connection | §7.7 |
+| Max calls in flight | 64 per connection (calls held for a Unix-socket `Auth` count; a call beyond answers `busy`) | §7.7 |
+| Connections | 1,024 live in all and 64 per peer IP on TLS by default (`agent-memoryd serve --max-connections`, `--max-connections-per-ip`; 0: no cap); a connection over a cap is closed at accept, before a thread is spawned (round 19, audit finding 5) | [server and CLI §4.2](agent-memory-server-and-cli.md#42-amp-frame) |
+| Hello deadline | 10 s from accept to the first `Hello`, the TLS handshake included: a handshake not done by then is dropped silently, a connection without `Hello` gets `GoAway{"hello_timeout"}` | server and CLI §4.2 |
 | Call ids | ≥ 1, strictly increasing per connection; `GoAway.last_call_id` reports the highest accepted | §4 |
 | Preface timeout | 2 s after accept, then a silent close | §3.1 |
 | Idle and keepalive | TCP keepalive on TLS connections (idle 60 s); the server closes a connection with no call in flight after 5 min (`GoAway{"idle"}`); an open stream counts as a call | [server and CLI §4.2](agent-memory-server-and-cli.md#42-amp-frame) |
-| Deadline | `RequestMeta.deadline_ms` only (`Call` field 4 is reserved) | [interfaces §3.1](agent-memory-interfaces.md#31-request-metadata) |
+| Deadline | `RequestMeta.deadline_ms` only (`Call` field 4 is reserved); a value over 1 h is clamped to 1 h | [interfaces §3.1](agent-memory-interfaces.md#31-request-metadata) |
 | Wait for `HelloOk` | 2 s, then the CLI treats the server as offline | [server and CLI §7](agent-memory-server-and-cli.md#7-offline-behaviour) |
 | Token | `amt_` + base64url of 32 random bytes (47 characters). Agents 60 min (5 min to 24 h), admins 5 min | [access §6.4](agent-memory-access.md#64-handshake-and-access-tokens) |
 | Key proof time window | ±120 s | access §6.4 |
@@ -651,6 +665,8 @@ reliably and in order. Acknowledgement happens per call:
 | Right magic, unsupported format byte | `GoAway{"format_unsupported: 1"}` in format 1 | Closed |
 | `length` = 0 or > 4 MiB, or a frame that does not decode | `GoAway{"protocol_error: …", last_call_id}` | Closed |
 | First frame is not `Hello`; a second `Hello`; a server-only kind from the client; a call id of 0, or not greater than the previous call's | `GoAway{"protocol_error: …", last_call_id}` | Closed |
+| Over the connection caps, or no TLS handshake within 10 s of accept | Nothing | Closed |
+| No `Hello` within 10 s of accept | `GoAway{"hello_timeout", last_call_id}` | Closed |
 | `Call.request` does not decode as the method's `XRequest`, or unknown `method` | `Result{invalid_input}` or `Result{unsupported}` | Open |
 | No or bad credential | `HelloOk.error` (`unauthenticated`); calls other than hello, schema and enroll answer `unauthenticated` | Open |
 | No common protocol major | `HelloOk.error` = `version_unsupported`; calls answer the same | Open, then closed by the client |
@@ -680,7 +696,9 @@ Business error codes, retry rules and the `{ok, data, meta, error}` JSON shape a
 - **Unambiguous proofs.** Signed bytes are length-prefixed fields behind a label per proof kind
   (§7.3), and signatures have one fixed 64-byte form.
 - **Size limits before allocation.** The 4 MiB frame cap, the per-field limits of each operation,
-  and 64 calls in flight per connection.
+  64 calls in flight per connection, the connection caps and the 10 s `Hello` deadline (round 19).
+- **No proof relayed between transports.** TLS-exporter and Unix-challenge proofs carry different
+  labels, and the light CLI writes nothing to a Unix socket whose peer is another user (round 19).
 
 ## 12. Gaps settled here, folded into the IDL in round 6
 

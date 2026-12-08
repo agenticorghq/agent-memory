@@ -179,12 +179,13 @@ Times in expectations use the AMP-JSON output form (UTC, milliseconds).
   client; `deadline_exceeded` and `cancelled` outcomes.
 - **S10**: replayed device proofs on another TLS connection, stale proof timestamps, proofs with a
   shifted field boundary, DER or other non-64-byte signatures, an enroll-poll signature offered as an
-  auth proof (AC-7); device-code enrollment approval, denial, expiry and lockout (AC-6); the polkit
-  password check, which cannot be answered without the user's password (a wrong password through
-  any agent, a pty-driven one included, yields no admin token; empty-password and pre-authorized
-  setups flagged by `status`), and the `admin_presence = "none"` opt-in (AC-10); FIDO2 presence from
-  P2 (AC-17); token renewal with the same idempotency key (AC-8). These need TLS, keystores or OS
-  presence.
+  auth proof, and a proof over a Unix-socket challenge offered on TLS (AC-7); device-code enrollment
+  approval, denial, expiry and lockout (AC-6); the owner-key self-approval, and a request that waits
+  for an admin without a readable admin key (AC-5); admin by credential only: an admin token only
+  from a current owner or service admin key's proof, never sent in `HelloOk.grant`, and no OS signal
+  granting anything (AC-10); admin key files and revocation (AC-17); token renewal with the same
+  idempotency key (AC-8). These need TLS, keystores or key files. (Round 18 removed the polkit check
+  and the `admin_presence` opt-in these cases once covered; FIDO2 admin keys are a later option.)
 - **S4 and S10, P1b and later**: hook capture trust, injection in transcripts, extraction, fan-out.
 
 ## Adding a fixture

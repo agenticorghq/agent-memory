@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P1a's A12 results and corpus preparation, the deterministic recall setting, the durable-commit bench's provisional outcome).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -38,6 +38,11 @@ vendors (embedding retrieval scores) are inputs to choose candidates, never gate
   memories of a query, graded by authority, never rules.
 - Several agents per trace: each step names its agent; suites assert that no step affects another
   agent's store.
+- **Deterministic recall** (round 19): the trace runner and the retrieval suites run recall with
+  `recall.graph_waits_for_vector = true` and `recall.deadline_ms = 10000`, so the graph's second wave always
+  sees the vector list and no ranking depends on the machine's load
+  ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)); the server's default stays
+  `false`, and A1a-9 measures the default.
 - **Model-dependent tests never pass silently.** Tests and suite steps that need the embedding model
   (the reference vectors, token parity, vector generators, the binary-code gates) skip with a
   printed reason when the model is not cached, except with `AGENT_MEMORY_REQUIRE_MODEL=1`, where a
@@ -194,6 +199,16 @@ questions (§6.1).
   dropped from the OS page cache with `posix_fadvise(DONTNEED)`) and **warm** separately; reader
   opens on hits; file descriptors (deferred ones included) and RSS (parsed schemas included). The
   fleet needs about 30 GB of disk without vectors and about 60 GB with them.
+- **Pinned bench corpora** (P1a A12, round 19): `tools/corpus/corpora.sh` rebuilds the BEIR NQ
+  subset and the Simple English Wikipedia sets from pinned revisions, with the sha256 of every source
+  and prepared file reproduced byte for byte; `corpus-embed` embeds them with the pinned model
+  through our embedder (cosine ≥ 0.9999996 against S-6's ONNX vectors); `s3-real` runs the gates.
+  Preparation: the 17 NQ passages with an empty text are stored as their title, and passages over
+  2,000 characters are clipped to 2,000 (a gist is 1 to 2,000 characters). Results at 100k:
+  binary-code recall@50 **0.989** (sentences) and **0.985** (questions) against exact cosine (A1a-8
+  met); the frequent-term shape against the unwindowed one on NQ **-0.38** points of NDCG@10 with the
+  engine's 50 lexical candidates (A1a-3's NQ gate met), and -1.60 when only 10 are asked for, hence
+  AM-ADR-82.
 - **Concurrency**: 16 instances and sub-agents writing to one agent (group-commit throughput and
   ack latency; engine capacity is measured with the per-agent rate limits raised); **100 agents
   writing at once with one writer per agent**, in a closed loop and in an open loop at 2,000, 5,000
@@ -204,7 +219,11 @@ questions (§6.1).
   macOS: `F_FULLFSYNC` rounds against `fullfsync` per commit). B becomes the default only with a clear
   gain over A: at least 25 % more acknowledgements per second within the ack p95 budget, or a 25 %
   lower ack p95 at the same offered load, in the 100-agent case, with no loss in the one-agent case
-  ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)).
+  ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)). **First run**
+  (P1a A4, `bench durability`, round 19): on the shared VM design B did not meet the rule, so design
+  A stays the default; the numbers are provisional until the reference runner (D2). The LazyFS
+  power-loss suite with its negative controls is built for both designs (`bench powerloss`, and a
+  short run as a test that skips loudly where LazyFS is not mounted).
 - **Operations**: 200 warm-up queries, then 1,000 per operation (`recall` lexical, entity,
   paraphrase, mixed; `about` cold and cached; `relations` depth 1 and 2; `check`; `context`; `list`),
   single client and 4 concurrent clients; p50, p95, p99, max.
@@ -223,6 +242,11 @@ questions (§6.1).
   rule. Also measured: the query embedding at 32 tokens (the cap) and the fusion reserve, which
   re-set `recall.fusion_reserve_ms`. **P0 smoke**: 100 fresh-process `recall` calls over loopback
   `tls://` on a small store, reported only ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
+  **Per-branch timing** (P1a A14): the bench's `recall_branch_timing` harness reads the engine's
+  recall trace (the embedding's queue wait and forward pass, the cut, lexical, the code scan and
+  rerank, graph, fusion and packing; collected only when the trace is on, never on the wire) and
+  compares variants round-robin in one run. Its first, provisional finding on a loaded shared VM is
+  in [recall §15](agent-memory-recall.md#15-cost-per-recall-embedded-backend-typical).
 - **HTTP/JSON API** (P3b): 1,000 calls per operation over `h2` and over HTTP/1.1 keep-alive with a
   bearer token, next to the AMP frame for the same calls; target: ≤ 1 ms p95 added over the frame on
   loopback for responses up to 16 KiB (JSON encoding and decoding, routing). Server-Sent Events: 10
