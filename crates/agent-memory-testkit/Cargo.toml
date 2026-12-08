@@ -19,6 +19,8 @@ agent-memory-embed.workspace = true
 # (feature `http`, ureq and rustls) are not enabled here, only by the bench.
 agent-memory-extract = { workspace = true }
 serde_json.workspace = true
+# The server layer of the harness (layer: server): tokens, revocation and expiry, in process.
+agent-memory-server = { workspace = true }
 # The LongMemEval adapter (E2): binary requests through `Engine::handle` (prost) and blake3 keys
 # for the embedding cache and its opaque tags. Both are already in the core's closure; no new crate.
 prost.workspace = true

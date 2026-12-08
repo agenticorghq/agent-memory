@@ -1,0 +1,344 @@
+//! The gateway: what a connection hands each call to. It resolves the credential (an access token
+//! on every call: revocation and expiry are checked on every use), answers the operations that
+//! belong to the server's own layer (`hello`, `schema`, enrollment, `whoami`, `logout`, tokens,
+//! devices; see `ops`), and sends every other operation to `Engine::handle`.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use agent_memory_core::dispatch::reply::{self, RawRequest};
+use agent_memory_core::{ApiError, Caller, CallerRole, Engine, Reply};
+use agent_memory_proto::catalogue::{self, MethodSpec};
+use agent_memory_proto::v1::{ErrorCode, Render, RequestMeta, ResponseMeta, ResponseStatus, Role};
+use prost::Message;
+
+use crate::auth::{Auth, AuthError, Principal};
+use crate::ops;
+
+/// What the server tells clients about itself (identity files, `hello`).
+#[derive(Debug, Clone)]
+pub struct ServerInfo {
+    pub server_id: String,
+    /// The URLs an identity file lists: `unix:default`, `tls://127.0.0.1:7720`.
+    pub urls: Vec<String>,
+    /// `sha256:<hex>` of the current and the next TLS key.
+    pub pins: Vec<String>,
+    /// `auth.single_user`: automatic enrollment over the Unix socket.
+    pub single_user: bool,
+    /// `agent-memoryd/<version>`.
+    pub name: String,
+}
+
+/// The transport of a connection, as far as authorization cares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Transport {
+    /// A Unix-domain socket whose peer was checked against the server's uid.
+    Unix { peer_uid: u32 },
+    /// TLS over TCP: the peer's OS user is unknown.
+    Tls,
+    /// Calls made in process (the bench, tests): no transport.
+    InProcess,
+}
+
+/// Facts about the connection a call arrived on.
+#[derive(Debug, Clone)]
+pub struct ConnInfo {
+    pub transport: Transport,
+    /// The peer's address or `unix`, for the pending-enrollment limits and the audit.
+    pub source: String,
+    /// The server's own OS user.
+    pub server_uid: u32,
+}
+
+impl ConnInfo {
+    /// A request from the server's own OS user over the Unix socket (automatic enrollment).
+    pub fn is_server_user_on_unix(&self) -> bool {
+        matches!(self.transport, Transport::Unix { peer_uid } if peer_uid == self.server_uid)
+    }
+
+    pub fn in_process() -> ConnInfo {
+        ConnInfo {
+            transport: Transport::InProcess,
+            source: "in-process".into(),
+            server_uid: agent_memory_platform::effective_uid(),
+        }
+    }
+}
+
+/// The credential a connection holds.
+#[derive(Debug, Clone)]
+pub enum Credential {
+    Anonymous,
+    /// An access token (`amt_…`), re-checked on every call.
+    Token(String),
+    /// A caller the embedding program vouches for (the bench, in-process tests).
+    Trusted(Caller),
+}
+
+/// A request's bytes: the encoded `XRequest`, or AMP-JSON text.
+#[derive(Debug, Clone, Copy)]
+pub enum Payload<'a> {
+    Binary(&'a [u8]),
+    Json(&'a str),
+}
+
+/// Who a call is for, once its credential was resolved.
+#[derive(Debug, Clone)]
+pub struct Who {
+    pub caller: Caller,
+    pub principal: Option<Principal>,
+}
+
+impl Who {
+    pub fn anonymous() -> Who {
+        Who {
+            caller: Caller::anonymous(),
+            principal: None,
+        }
+    }
+}
+
+pub struct Gateway {
+    pub engine: Arc<Engine>,
+    pub auth: Arc<Auth>,
+    pub info: ServerInfo,
+    seq: AtomicU64,
+    background: Option<Arc<crate::pipeline::Background>>,
+    /// Test support: every call except `hello` waits this long first, so a test can hold calls in
+    /// flight to exercise cancel, deadlines, back-pressure and shutdown.
+    delay: std::time::Duration,
+}
+
+impl Gateway {
+    pub fn new(engine: Arc<Engine>, auth: Arc<Auth>, info: ServerInfo) -> Gateway {
+        Gateway {
+            engine,
+            auth,
+            info,
+            seq: AtomicU64::new(1_000_000_000),
+            background: None,
+            delay: std::time::Duration::ZERO,
+        }
+    }
+
+    /// Test support: see the `delay` field.
+    pub fn with_test_delay(mut self, delay: std::time::Duration) -> Gateway {
+        self.delay = delay;
+        self
+    }
+
+    /// Runs the live pipeline on a background thread after writes (the server does; the bench
+    /// drives the pipeline itself).
+    pub fn with_background(mut self, background: Arc<crate::pipeline::Background>) -> Gateway {
+        self.background = Some(background);
+        self
+    }
+
+    /// Hands a call to the engine, then queues the agent's pipeline after a write.
+    fn engine_call(&self, who: &Who, spec: &MethodSpec, method: &str, payload: Payload<'_>) -> Reply {
+        let reply = match payload {
+            Payload::Binary(b) => self.engine.handle(&who.caller, method, b),
+            Payload::Json(j) => self.engine.handle_json(&who.caller, method, j),
+        };
+        if let Some(bg) = &self.background {
+            let agent = who.caller.agent.clone().or_else(|| match payload {
+                Payload::Binary(b) => Some(peek_meta(b).agent).filter(|a| !a.is_empty()),
+                Payload::Json(_) => None,
+            });
+            if let Some(agent) = agent {
+                bg.first_touch(&agent);
+                if spec.writes && reply.ok() {
+                    bg.notify(&agent);
+                }
+            }
+        }
+        reply
+    }
+
+    /// The next operation id of a server-layer operation (the engine numbers its own).
+    pub(crate) fn next_op_id(&self) -> String {
+        format!("s{}", self.seq.fetch_add(1, Ordering::SeqCst))
+    }
+
+    /// Resolves a credential. A token that fails is an error the caller turns into
+    /// `unauthenticated` (or ignores for operations that need no credential).
+    pub fn resolve(&self, cred: &Credential) -> Result<Who, AuthError> {
+        match cred {
+            Credential::Anonymous => Ok(Who::anonymous()),
+            Credential::Token(t) => {
+                let p = self.auth.check_token(t)?;
+                Ok(Who {
+                    caller: p.caller(),
+                    principal: Some(p),
+                })
+            }
+            Credential::Trusted(c) => Ok(Who {
+                caller: c.clone(),
+                principal: None,
+            }),
+        }
+    }
+
+    /// Handles one call. `method` is the rpc name or its full path. Every call gets exactly one
+    /// reply.
+    pub fn call(&self, conn: &ConnInfo, cred: &Credential, method: &str, payload: Payload<'_>) -> Reply {
+        let Some(spec) = catalogue::by_method(method) else {
+            return self.engine.handle(&Caller::anonymous(), method, &[]);
+        };
+        if !self.delay.is_zero() && spec.name != "Hello" {
+            std::thread::sleep(self.delay);
+        }
+        let who = match self.resolve(cred) {
+            Ok(w) => w,
+            Err(e) if spec.role == Role::None => {
+                let _ = e;
+                Who::anonymous()
+            }
+            Err(e) => return self.refuse(spec, payload, unauthenticated(&e)),
+        };
+        if !ops::handled(spec) {
+            return self.engine_call(&who, spec, method, payload);
+        }
+        // The server's own operations take the request as bytes.
+        let bytes = match payload {
+            Payload::Binary(b) => b.to_vec(),
+            Payload::Json(j) => match decode_json(spec, j) {
+                Ok(b) => b,
+                Err(e) => return self.refuse(spec, payload, e),
+            },
+        };
+        let raw = match RawRequest::decode(bytes.as_slice()) {
+            Ok(r) => r,
+            Err(_) => return self.refuse(spec, payload, ApiError::invalid("input", "the request does not decode")),
+        };
+        let meta = raw.meta.unwrap_or_default();
+        let render = meta.render;
+        if let Err(e) = check_role(spec, &who, &meta) {
+            return self.finish(spec, render, Err(e));
+        }
+        let input = raw.input.unwrap_or_default();
+        match ops::run(self, conn, &who, spec, &meta, &input) {
+            Ok(Some(done)) => self.finish(spec, render, Ok(done)),
+            Ok(None) => self.engine_call(&who, spec, method, payload),
+            Err(e) => self.finish(spec, render, Err(e)),
+        }
+    }
+
+    fn refuse(&self, spec: &'static MethodSpec, payload: Payload<'_>, e: ApiError) -> Reply {
+        let render = match payload {
+            Payload::Binary(b) => RawRequest::decode(b).ok().and_then(|r| r.meta).and_then(|m| m.render),
+            Payload::Json(_) => None,
+        };
+        self.finish(spec, render, Err(e))
+    }
+
+    /// Builds the reply of a server-layer operation: the envelope, the text and AMP-JSON renders.
+    pub(crate) fn finish(&self, spec: &'static MethodSpec, render: Option<i32>, result: Result<ops::Done, ApiError>) -> Reply {
+        let meta = ResponseMeta {
+            status: ResponseStatus::Completed as i32,
+            operation_id: self.next_op_id(),
+            ..Default::default()
+        };
+        let mut reply = match result {
+            Ok(done) => {
+                let text = (render == Some(Render::Text as i32)).then(|| if done.text.is_empty() { "ok\n".to_string() } else { done.text });
+                reply::build(Some(spec), meta, None, Some(done.data), text)
+            }
+            Err(e) => return self.error_reply(Some(spec), render, e),
+        };
+        if render == Some(Render::Json as i32) {
+            reply.rendered = Some(reply.to_amp_json().to_compact());
+        }
+        reply
+    }
+
+    /// The reply of a refused or interrupted call (`cancelled`, `deadline_exceeded`, a refused
+    /// credential): the error envelope and its renders.
+    pub fn error_reply(&self, spec: Option<&'static MethodSpec>, render: Option<i32>, e: ApiError) -> Reply {
+        let meta = ResponseMeta {
+            status: ResponseStatus::Completed as i32,
+            operation_id: self.next_op_id(),
+            ..Default::default()
+        };
+        let text = (render == Some(Render::Text as i32)).then(|| {
+            let mut t = format!("error {}: {}\n", code_word(e.code), e.message);
+            if !e.hint.is_empty() {
+                t.push_str(&format!("hint: {}\n", e.hint));
+            }
+            t
+        });
+        let mut reply = reply::build(spec, meta, Some(e.to_wire()), None, text);
+        if render == Some(Render::Json as i32) {
+            reply.rendered = Some(reply.to_amp_json().to_compact());
+        }
+        reply
+    }
+}
+
+fn code_word(code: ErrorCode) -> String {
+    code.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase()
+}
+
+/// `unauthenticated` with the fix.
+pub fn unauthenticated(e: &AuthError) -> ApiError {
+    ApiError::new(ErrorCode::Unauthenticated, e.message()).hint("renew with the device key: agent-memory login")
+}
+
+fn decode_json(spec: &MethodSpec, json: &str) -> Result<Vec<u8>, ApiError> {
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|_| ApiError::invalid("input", "the request is not JSON"))?;
+    agent_memory_proto::json::decode(spec.request, &value).map_err(|e| {
+        let field = e.field.map(|f| f.strip_prefix("input.").map(str::to_string).unwrap_or(f));
+        let mut err = ApiError::invalid(field.clone().unwrap_or_else(|| "input".into()), e.message);
+        err.field = field;
+        err
+    })
+}
+
+/// Roles for the server-layer operations (interfaces §4): `none` for anyone; `agent` for an agent
+/// credential or an admin; `admin` for an admin only, never when acting as an agent.
+fn check_role(spec: &MethodSpec, who: &Who, meta: &RequestMeta) -> Result<(), ApiError> {
+    if spec.role == Role::None {
+        return Ok(());
+    }
+    match who.caller.role {
+        CallerRole::Anonymous => Err(ApiError::new(ErrorCode::Unauthenticated, "no valid credential").hint("run: agent-memory login")),
+        CallerRole::Agent if spec.role == Role::Admin => Err(ApiError::forbidden(format!("{} is an admin operation", spec.cli))
+            .hint(format!("ask the admin to run: agent-memory {} ...", spec.cli))),
+        CallerRole::Admin if spec.role == Role::Admin && meta.act_as == Some(agent_memory_proto::v1::ActAs::Agent as i32) => {
+            Err(ApiError::forbidden(format!("{} is an admin operation", spec.cli)))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The top-level `meta` field of an encoded `XRequest`, decoded alone (no copy of the input).
+pub(crate) fn peek_meta(request: &[u8]) -> RequestMeta {
+    use prost::encoding::decode_varint;
+    let mut buf = request;
+    while !buf.is_empty() {
+        let Ok(key) = decode_varint(&mut buf) else { break };
+        let (tag, wire) = (key >> 3, key & 7);
+        match wire {
+            2 => {
+                let Ok(len) = decode_varint(&mut buf) else { break };
+                let len = len as usize;
+                if len > buf.len() {
+                    break;
+                }
+                if tag == 1 {
+                    return RequestMeta::decode(&buf[..len]).unwrap_or_default();
+                }
+                buf = &buf[len..];
+            }
+            0 => {
+                if decode_varint(&mut buf).is_err() {
+                    break;
+                }
+            }
+            1 if buf.len() >= 8 => buf = &buf[8..],
+            5 if buf.len() >= 4 => buf = &buf[4..],
+            _ => break,
+        }
+    }
+    RequestMeta::default()
+}

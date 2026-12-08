@@ -16,6 +16,7 @@ pub mod patterns;
 pub mod report;
 pub mod runner;
 pub mod schema;
+pub mod server_layer;
 pub mod trace;
 
 use report::{FileResult, Report};

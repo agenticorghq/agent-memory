@@ -1,0 +1,28 @@
+//! agent-memory-server: `agent-memoryd` as a library (server and CLI §3 to §6). Threads and
+//! blocking I/O, no async runtime: a reader and a writer thread per connection, a worker pool for
+//! calls, a background pipeline thread. The Unix socket and the TLS listener (TLS 1.3, `rustls`
+//! with `ring`, ALPN `amp/1`) carry the same AMP frames through the same connection state machine;
+//! every operation but the server layer's own (`hello`, `schema`, enrollment, `whoami`, tokens)
+//! goes through `Engine::handle`.
+#![forbid(unsafe_code)]
+
+pub mod auth;
+pub mod conn;
+pub mod daemon;
+pub mod gateway;
+pub mod identity;
+pub mod init;
+pub mod inproc;
+pub mod layout;
+pub mod listener;
+pub mod ops;
+pub mod pipeline;
+pub mod pool;
+pub mod runtime;
+pub mod tls_io;
+pub mod util;
+
+pub use conn::Limits;
+pub use gateway::{ConnInfo, Credential, Gateway, Payload, ServerInfo, Transport};
+pub use layout::{Layout, Settings};
+pub use runtime::{start, BackendChoice, Running, ServeConfig};

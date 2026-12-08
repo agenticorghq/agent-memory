@@ -20,6 +20,32 @@ use crate::metrics::StepMetrics;
 
 use crate::trace::{phase_rank, Trace};
 
+/// A credential of a step: an engine caller, or an access token issued earlier in the trace
+/// (only a server layer understands a token, `meta.layer: "server"`).
+#[derive(Debug, Clone)]
+pub enum Cred {
+    Caller(Caller),
+    Token(String),
+}
+
+impl Cred {
+    /// The caller the engine-side metrics use (a token has none: anonymous).
+    pub fn engine_caller(&self) -> Caller {
+        match self {
+            Cred::Caller(c) => c.clone(),
+            Cred::Token(_) => Caller::anonymous(),
+        }
+    }
+}
+
+/// The server layer of the harness: one call with a credential, an operation and AMP-JSON text,
+/// through the server's authentication (tokens, revocation, expiry on the virtual clock) into
+/// `Engine::handle`. `agent-memory-server` provides it; the testkit knows only this shape.
+pub type ServerCall = Arc<dyn Fn(&Cred, &str, &str) -> agent_memory_core::Reply + Send + Sync>;
+
+/// Builds a [`ServerCall`] over the run's engine and virtual clock.
+pub type ServerFactory = Arc<dyn Fn(Arc<Engine>, Arc<VirtualClock>) -> ServerCall + Send + Sync>;
+
 /// The phase this harness gates: steps of later phases are skipped.
 pub const HARNESS_PHASE: &str = "P1a";
 
@@ -82,7 +108,8 @@ pub struct Runner<'a> {
     /// Keeps a SQLite data root alive for the run (dropped last).
     _backend: Option<crate::backends::TempDir>,
     settle: bool,
-    engine: Engine,
+    engine: Arc<Engine>,
+    server: Option<ServerCall>,
     clock: Arc<VirtualClock>,
     labels: Labels,
     /// Labels left unbound, with the status of the step that should have bound them.
@@ -103,8 +130,13 @@ impl<'a> Runner<'a> {
         Self::with(trace, mode, &crate::RunOptions::new(kind))
     }
 
-    /// On a fresh backend, with the options' embedder when there is one.
+    /// On a fresh backend, with the options' embedder when there is one. A trace whose layer is
+    /// `server` runs through the server layer (tokens, revocation and expiry on the virtual clock).
     pub fn with(trace: &'a Trace, mode: &str, opts: &crate::RunOptions) -> Self {
+        Self::build(trace, mode, opts, Some(&crate::server_layer::factory()))
+    }
+
+    fn build(trace: &'a Trace, mode: &str, opts: &crate::RunOptions, factory: Option<&ServerFactory>) -> Self {
         let kind = opts.backend;
         let instance = kind
             .make()
@@ -129,6 +161,10 @@ impl<'a> Runner<'a> {
         if !settle {
             engine.pause(None);
         }
+        let engine = Arc::new(engine);
+        let server = factory
+            .filter(|_| trace.layer() == "server")
+            .map(|f| f(engine.clone(), clock.clone()));
         let result = ModeResult {
             mode: mode.to_string(),
             steps: vec![],
@@ -139,6 +175,7 @@ impl<'a> Runner<'a> {
             _backend: instance.dir,
             settle,
             engine,
+            server,
             clock,
             labels: Labels::new(),
             dead: HashMap::new(),
@@ -246,28 +283,37 @@ impl<'a> Runner<'a> {
         }
     }
 
-    fn caller(&self, step: &Value, spec: &MethodSpec, agent: &str) -> Result<Caller, (Status, String)> {
-        let agent_cred = |a: &str| Caller::agent(a, format!("dev_{a}"));
+    fn caller(&self, step: &Value, spec: &MethodSpec, agent: &str) -> Result<Cred, (Status, String)> {
+        let agent_cred = |a: &str| Cred::Caller(Caller::agent(a, format!("dev_{a}")));
         match step.get("cred") {
             None => Ok(match spec.role {
                 Role::Agent => agent_cred(agent),
-                Role::Admin => Caller::admin("adm_bench"),
-                _ => Caller::anonymous(),
+                Role::Admin => Cred::Caller(Caller::admin("adm_bench")),
+                _ => Cred::Caller(Caller::anonymous()),
             }),
             Some(Value::String(s)) => match s.as_str() {
                 "agent" => Ok(agent_cred(agent)),
-                "admin" => Ok(Caller::admin("adm_bench")),
-                "none" => Ok(Caller::anonymous()),
+                "admin" => Ok(Cred::Caller(Caller::admin("adm_bench"))),
+                "none" => Ok(Cred::Caller(Caller::anonymous())),
                 other => Err((Status::Fail, format!("unknown cred {other}"))),
             },
             Some(Value::Object(o)) => {
                 if let Some(a) = o.get("agent").and_then(Value::as_str) {
                     Ok(agent_cred(a))
-                } else if o.contains_key("token") {
-                    Err((
-                        Status::Unsupported,
-                        "token credentials go through agent-memory-server (layer server), not built in E0".into(),
-                    ))
+                } else if let Some(label) = o.get("token").and_then(Value::as_str) {
+                    if self.server.is_none() {
+                        return Err((
+                            Status::Unsupported,
+                            "token credentials go through agent-memory-server (layer server), not built in E0".into(),
+                        ));
+                    }
+                    match self.labels.get(label) {
+                        Some(token) => Ok(Cred::Token(token.clone())),
+                        None => Err((
+                            self.dead.get(label).copied().unwrap_or(Status::Fail),
+                            format!("the token label {label} is not bound"),
+                        )),
+                    }
                 } else {
                     Err((Status::Fail, "unknown cred".into()))
                 }
@@ -380,7 +426,11 @@ impl<'a> Runner<'a> {
         }
         let before = self.engine.store_revision(&agent);
         let request = json!({"meta": meta, "input": input}).to_string();
-        let reply = self.engine.handle_json(&caller, spec.name, &request);
+        let reply = match (&self.server, &caller) {
+            (Some(server), c) => server(c, spec.name, &request),
+            (None, Cred::Caller(c)) => self.engine.handle_json(c, spec.name, &request),
+            (None, Cred::Token(_)) => unreachable!("a token credential needs the server layer"),
+        };
         let env = reply.to_amp_json().to_value();
         let after = self.engine.store_revision(&agent);
         let code = env
@@ -390,7 +440,7 @@ impl<'a> Runner<'a> {
             .map(str::to_string);
         let want_error = exp.get("error").and_then(Value::as_str);
         let (status, reason, metrics) = self.judge(step, t, &env, code.as_deref(), want_error, before != after);
-        self.collect(step, t, &caller, spec, &request, &env, status, metrics);
+        self.collect(step, t, &caller.engine_caller(), spec, &request, &env, status, metrics);
         if status == Status::Pass && code.is_none() {
             self.bind(step, t, &env, &agent);
         } else {

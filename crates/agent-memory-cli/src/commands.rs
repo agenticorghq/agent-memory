@@ -1,0 +1,470 @@
+//! The command line: which command, and the generic path every operation takes (parse from the
+//! tables, resolve the agent, call, print the server's rendering, spool a write when the server is
+//! offline, replay the spool after a success). Exit codes: 0 ok, 1 refused or failed, 2 unusable.
+
+use std::time::{Duration, Instant};
+
+use agent_memory_proto::v1::{self, ErrorCode, ExitClass, Render};
+use prost::Message;
+
+use crate::client::{self, CallError, Reply, Route};
+use crate::env::{Env, Io};
+use crate::identity;
+use crate::json::quote;
+use crate::request::{self, Globals, MetaParts, Usage, GLOBAL_WITH_VALUE};
+use crate::session::{self, Failure, Session};
+use crate::spool::{Spool, SpoolError};
+use crate::tables::{self, by_cli, Op, ROLE_ADMIN, ROLE_NONE};
+use crate::{account, help};
+
+/// The default time a call may take before the CLI gives up on the `Result`.
+pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+
+enum Command {
+    Op(&'static Op, usize),
+    Init,
+    Login,
+    Logout,
+    Whoami,
+    Spool,
+    Primer,
+    Help,
+    Version,
+}
+
+fn find_command(args: &[String]) -> Result<Command, Usage> {
+    let mut words: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if let Some(name) = a.strip_prefix("--") {
+            if name == "version" && words.is_empty() {
+                return Ok(Command::Version);
+            }
+            if !a.contains('=') && GLOBAL_WITH_VALUE.contains(&name) {
+                i += 1;
+            }
+        } else if !a.starts_with('-') || a == "-" {
+            words.push(a);
+            let first = words[0];
+            let need = if tables::is_group(first) && !matches!(first, "init" | "login") {
+                2
+            } else {
+                1
+            };
+            if words.len() == need {
+                break;
+            }
+        }
+        i += 1;
+    }
+    let Some(first) = words.first().copied() else {
+        return Ok(Command::Help);
+    };
+    Ok(match first {
+        "help" => Command::Help,
+        "primer" => Command::Primer,
+        "init" => Command::Init,
+        "login" => Command::Login,
+        "logout" => Command::Logout,
+        "whoami" => Command::Whoami,
+        "spool" => Command::Spool,
+        _ => {
+            let joined = words.join(" ");
+            match by_cli(&joined) {
+                Some(op) => Command::Op(op, words.len()),
+                None => {
+                    let hint = if tables::is_group(first) {
+                        format!("{first} needs a subcommand: try: agent-memory help {first}")
+                    } else {
+                        format!("unknown command {joined:?}; try: agent-memory help")
+                    };
+                    return Err(Usage(hint));
+                }
+            }
+        }
+    })
+}
+
+/// Runs the command line `args` (without the program name); returns the exit code.
+pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
+    let cmd = match find_command(&args) {
+        Ok(c) => c,
+        Err(Usage(m)) => return usage_error(io, &m),
+    };
+    let wants_help = args.iter().any(|a| a == "--help" || a == "-h");
+    match cmd {
+        Command::Version => {
+            io.say(&format!("agent-memory {}\n", env!("CARGO_PKG_VERSION")));
+            0
+        }
+        Command::Help => {
+            let words: Vec<String> = match args.first().map(String::as_str) {
+                Some("help") => args[1..].iter().filter(|a| !a.starts_with('-')).cloned().collect(),
+                _ => vec![],
+            };
+            match help::page(&words) {
+                Ok(p) => {
+                    io.say(&p);
+                    0
+                }
+                Err(m) => usage_error(io, &m),
+            }
+        }
+        Command::Primer => {
+            io.say(help::PRIMER);
+            0
+        }
+        Command::Op(op, words) if wants_help => {
+            let _ = words;
+            io.say(&help::verb_page(op));
+            0
+        }
+        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool if wants_help => {
+            let name = args.iter().find(|a| !a.starts_with('-')).map_or("", String::as_str);
+            io.say(help::command_page(name).unwrap_or(help::HELP));
+            0
+        }
+        Command::Init => account::init(env, io, &args),
+        Command::Login => account::login(env, io, &args),
+        Command::Logout => account::logout(env, io, &args),
+        Command::Whoami => account::whoami(env, io, &args),
+        Command::Spool => account::spool(env, io, &args),
+        Command::Op(op, words) => run_op(env, io, op, words, &args),
+    }
+}
+
+pub fn usage_error(io: &mut Io, message: &str) -> i32 {
+    io.warn(&format!("error usage: {message}\n"));
+    2
+}
+
+/// Prints a failure the CLI raised itself, in the text or JSON form of the call it replaces.
+pub fn print_failure(io: &mut Io, json: bool, f: &Failure) -> i32 {
+    if json {
+        let cands: Vec<String> = f
+            .candidates
+            .iter()
+            .map(|c| {
+                format!(
+                    "{{\"ref\":{},\"name\":{},\"kind\":\"agent\",\"summary\":{}}}",
+                    quote(&c.handle),
+                    quote(&c.display_name),
+                    quote(if c.last_used { "last used here" } else { "" })
+                )
+            })
+            .collect();
+        let field = f.field.map_or("null".to_string(), quote);
+        io.say(&format!(
+            "{{\"ok\":false,\"data\":null,\"meta\":{{\"operation_id\":null}},\"error\":{{\"code\":{},\"message\":{},\"hint\":{},\"field\":{},\"retry_after_ms\":null,\"candidates\":[{}]}}}}\n",
+            quote(f.code),
+            quote(&f.message),
+            quote(&f.hint),
+            field,
+            cands.join(",")
+        ));
+        return f.exit;
+    }
+    let mut t = format!("error {}: {}\n", f.code, f.message);
+    for c in &f.candidates {
+        let last = if c.last_used { "   (last used here)" } else { "" };
+        t.push_str(&format!("  {:<10} {}{last}\n", c.handle, c.display_name));
+    }
+    if !f.hint.is_empty() {
+        t.push_str(&format!("hint: {}\n", f.hint));
+    }
+    io.warn(&t);
+    f.exit
+}
+
+/// The globals with their environment defaults (server and CLI §10).
+pub fn with_env_defaults(env: &Env, g: &mut Globals) {
+    if !g.json && env.var("AGENT_MEMORY_FORMAT") == Some("json") {
+        g.json = true;
+    }
+    if g.session.is_none() {
+        g.session = env.var("AGENT_MEMORY_SESSION").map(str::to_string);
+    }
+    if g.parent_session.is_none() {
+        g.parent_session = env.var("AGENT_MEMORY_PARENT_SESSION").map(str::to_string);
+    }
+    if g.subagent.is_none() {
+        g.subagent = env.var("AGENT_MEMORY_SUBAGENT").map(str::to_string);
+    }
+    if g.trajectory.is_none() {
+        g.trajectory = env.var("AGENT_MEMORY_TRAJECTORY").map(str::to_string);
+    }
+}
+
+/// `--input-json`: the text, `@file`, or `-` for standard input.
+fn input_json_text(io: &mut Io, spec: &str) -> Result<String, String> {
+    if spec == "-" {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut io.input, &mut s).map_err(|e| format!("reading standard input: {e}"))?;
+        Ok(s)
+    } else if let Some(path) = spec.strip_prefix('@') {
+        std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+    } else {
+        Ok(spec.to_string())
+    }
+}
+
+/// The response's error, decoded: any `XResponse` is `{meta = 1, error = 2, data = 3}`.
+#[derive(Clone, PartialEq, Message)]
+pub struct ErrorOnly {
+    #[prost(message, optional, tag = "2")]
+    pub error: Option<v1::Error>,
+}
+
+fn exit_code(exit: i32) -> i32 {
+    match ExitClass::try_from(exit) {
+        Ok(ExitClass::Ok) => 0,
+        Ok(ExitClass::Usage) => 2,
+        _ => 1,
+    }
+}
+
+/// Prints a server `Result` the way the CLI does: the rendering, unchanged, plus the error's hint
+/// and candidates (which the one-line text does not carry); returns the exit code.
+pub fn print_result(io: &mut Io, json: bool, reply: &Reply) -> i32 {
+    let r = &reply.result;
+    let text = String::from_utf8_lossy(&r.rendered).into_owned();
+    let code = exit_code(r.exit);
+    if r.code == 0 {
+        if text.is_empty() {
+            io.say("ok\n");
+        } else {
+            io.say(&text);
+            if !text.ends_with('\n') {
+                io.say("\n");
+            }
+        }
+        return code;
+    }
+    if json {
+        io.say(&text);
+        if !text.ends_with('\n') {
+            io.say("\n");
+        }
+        return code.max(1);
+    }
+    let err = ErrorOnly::decode(r.response.as_slice()).ok().and_then(|e| e.error);
+    let mut out = if text.is_empty() {
+        format!(
+            "error {}: {}\n",
+            ErrorCode::try_from(r.code).map_or("error".to_string(), |c| c
+                .as_str_name()
+                .trim_start_matches("ERROR_CODE_")
+                .to_ascii_lowercase()),
+            err.as_ref().map_or("", |e| e.message.as_str())
+        )
+    } else {
+        text
+    };
+    if let Some(e) = &err {
+        for c in &e.candidates {
+            out.push_str(&format!("  {} {} {} {}\n", c.r#ref, c.name, c.kind, c.summary));
+        }
+        if !e.hint.is_empty() && !out.contains("hint:") {
+            out.push_str(&format!("hint: {}\n", e.hint));
+        }
+    }
+    io.warn(&out);
+    code.max(1)
+}
+
+fn meta_parts<'a>(
+    env: &'a Env,
+    g: &'a Globals,
+    s: &'a Session,
+    key: Option<&'a str>,
+    render: Render,
+    workspace: &'a Option<String>,
+) -> MetaParts<'a> {
+    MetaParts {
+        agent: &s.agent_id,
+        render,
+        idempotency_key: key,
+        session: g.session.as_deref(),
+        parent_session: g.parent_session.as_deref(),
+        subagent: g.subagent.as_deref(),
+        model: env.var("AGENT_MEMORY_MODEL"),
+        trajectory: g.trajectory.as_deref(),
+        workspace: g.workspace.as_deref().or(workspace.as_deref()),
+        dry_run: g.dry_run,
+        deadline_ms: g.deadline_ms,
+        act_as: g.act_as,
+        content_trust: g.content_trust,
+    }
+}
+
+/// Operations whose writes are kept in the spool while the server is offline (server and CLI §7).
+fn spoolable(op: &Op) -> bool {
+    matches!(op.name, "Remember" | "Reflect" | "Forget")
+}
+
+pub fn route<'a>(env: &'a Env, s: &'a Session, g: &Globals) -> Route<'a> {
+    Route {
+        env,
+        server_id: &s.server_id,
+        targets: &s.targets,
+        timeout: g
+            .deadline_ms
+            .map_or(CALL_TIMEOUT, |ms| Duration::from_millis(u64::from(ms)) + Duration::from_secs(2)),
+    }
+}
+
+/// An operation by the generic path.
+fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]) -> i32 {
+    let mut parsed = match request::parse(Some(op), words, args) {
+        Ok(p) => p,
+        Err(Usage(m)) => return usage_error(io, &m),
+    };
+    with_env_defaults(env, &mut parsed.globals);
+    let g = parsed.globals.clone();
+    let json = g.json;
+    let session = match op.role {
+        ROLE_NONE => session::anonymous_session(env, &g),
+        ROLE_ADMIN => session::admin_session(env, &g),
+        _ => session::agent_session(env, &g),
+    };
+    let session = match session {
+        Ok(s) => s,
+        Err(f) => return print_failure(io, json, &f),
+    };
+    let root = identity::repo_root(env);
+    let workspace = root.join(".git").exists().then(|| root.to_string_lossy().into_owned());
+    // Every write carries an idempotency key: a retry, a renewal or a spool replay repeats it.
+    let key = if op.writes {
+        Some(g.idempotency_key.clone().unwrap_or_else(|| crate::util::ulid(env.now_ms())))
+    } else {
+        g.idempotency_key.clone()
+    };
+    let render = if json { Render::Json } else { Render::Text };
+    let meta = meta_parts(env, &g, &session, key.as_deref(), render, &workspace);
+    let (request_bytes, json_text) = match &g.input_json {
+        Some(spec) => match input_json_text(io, spec) {
+            Ok(text) => (Vec::new(), Some(request::json_request(&meta, &text))),
+            Err(e) => return usage_error(io, &format!("--input-json: {e}")),
+        },
+        None => (request::encode_request(&meta, &parsed.input), None),
+    };
+    let r = route(env, &session, &g);
+    let method = op.path();
+    match client::call(&r, &session.cred.as_who(), &method, &request_bytes, json_text.as_deref()) {
+        Ok(reply) => {
+            let code = print_result(io, json, &reply);
+            if reply.ok() {
+                if let Some(rs) = &session.resolved {
+                    if let (Some(h), Some(root)) = (&rs.explicit_handle, Some(&root)) {
+                        identity::note_last_used(env, root, h);
+                    }
+                }
+                if matches!(op.name, "Remember" | "Reflect" | "Forget" | "Recall" | "Get") || op.writes {
+                    account::replay(env, &session, &g, 20, Duration::from_millis(50));
+                }
+            }
+            code
+        }
+        Err(CallError::Offline(why)) if spoolable(op) && json_text.is_none() && !session.agent_id.is_empty() => spool_write(
+            env,
+            io,
+            json,
+            op,
+            &session,
+            &g,
+            &request_bytes,
+            key.as_deref().unwrap_or_default(),
+            &workspace,
+            &why,
+        ),
+        Err(CallError::Offline(why)) => {
+            let mut f = Failure::new(
+                "unavailable",
+                format!("the memory server is offline ({why})"),
+                "start it: agentmemory serve (agentmemoryd serve), or the host's or operator's restart",
+            );
+            f.hint = "start it: agentmemoryd serve (or the host's or operator's restart)".into();
+            print_failure(io, json, &f)
+        }
+        Err(CallError::WrongServer(why)) => print_failure(
+            io,
+            json,
+            &Failure::new(
+                "wrong_server",
+                why,
+                "the server's id or key does not match the identity file or the injected pin; nothing was spooled",
+            ),
+        ),
+        Err(CallError::Protocol(why)) => print_failure(
+            io,
+            json,
+            &Failure::new("unavailable", why, "retry; if it persists, check the server"),
+        ),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spool_write(
+    env: &Env,
+    io: &mut Io,
+    json: bool,
+    op: &Op,
+    s: &Session,
+    g: &Globals,
+    request_bytes: &[u8],
+    key: &str,
+    workspace: &Option<String>,
+    why: &str,
+) -> i32 {
+    let call = v1::SpooledCall {
+        version: 1,
+        created_at: None,
+        client: client::CLIENT.to_string(),
+        agent: s.agent_id.clone(),
+        session: g.session.as_ref().map(|id| v1::Session {
+            id: id.clone(),
+            parent: g.parent_session.clone(),
+            label: g.subagent.clone(),
+            model: env.var("AGENT_MEMORY_MODEL").map(str::to_string),
+        }),
+        workspace: workspace.clone(),
+        method: op.path(),
+        request: request_bytes.to_vec(),
+        idempotency_key: key.to_string(),
+        server_id: s.server_id.clone(),
+    };
+    match Spool::open(env).add(call, env) {
+        Ok(id) => {
+            if json {
+                io.say("{\"ok\":true,\"data\":null,\"meta\":{\"status\":\"spooled\",\"warnings\":[\"server_offline\"]},\"error\":null}\n");
+            } else {
+                io.say(&format!("ok spooled sp-{id}\n"));
+            }
+            0
+        }
+        Err(SpoolError::Full) => print_failure(
+            io,
+            json,
+            &Failure::new(
+                "unavailable",
+                "memory server offline and spool full",
+                "start the server, then: agent-memory spool flush",
+            ),
+        ),
+        Err(SpoolError::Io(e)) => print_failure(
+            io,
+            json,
+            &Failure::new(
+                "unavailable",
+                format!("the memory server is offline ({why}) and the spool failed: {e}"),
+                "start the server",
+            ),
+        ),
+    }
+}
+
+/// The elapsed-time budget helper of the replay loops.
+pub fn within(started: Instant, budget: Duration) -> bool {
+    started.elapsed() < budget
+}
