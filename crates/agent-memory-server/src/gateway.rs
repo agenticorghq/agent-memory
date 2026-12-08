@@ -102,6 +102,9 @@ pub struct Gateway {
     pub engine: Arc<Engine>,
     pub auth: Arc<Auth>,
     pub info: ServerInfo,
+    /// The model manager (P1a-A5), when the server manages the embedding model.
+    #[cfg(feature = "embed")]
+    pub models: Option<Arc<crate::model::ModelService>>,
     seq: AtomicU64,
     background: Option<Arc<crate::pipeline::Background>>,
     /// Test support: every call except `hello` waits this long first, so a test can hold calls in
@@ -115,10 +118,19 @@ impl Gateway {
             engine,
             auth,
             info,
+            #[cfg(feature = "embed")]
+            models: None,
             seq: AtomicU64::new(1_000_000_000),
             background: None,
             delay: std::time::Duration::ZERO,
         }
+    }
+
+    /// The model manager behind `model list|install|use|gc`.
+    #[cfg(feature = "embed")]
+    pub fn with_models(mut self, models: Arc<crate::model::ModelService>) -> Gateway {
+        self.models = Some(models);
+        self
     }
 
     /// Test support: see the `delay` field.

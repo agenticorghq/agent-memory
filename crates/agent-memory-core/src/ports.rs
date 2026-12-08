@@ -197,6 +197,13 @@ pub enum Purpose {
 /// The embedder's state (`status`, `meta.degraded`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EmbedderState {
+    /// P1a-A5: the model is not installed and nothing is fetching it (`download = "manual"`).
+    Missing,
+    /// P1a-A5: the model is downloading (`meta.degraded: ["vector_downloading"]`).
+    Downloading {
+        done: u64,
+        total: u64,
+    },
     Loading,
     Ready,
     Unloaded,

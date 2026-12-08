@@ -116,6 +116,7 @@ fn vector(
     match e.state() {
         EmbedderState::Ready => {}
         EmbedderState::Loading => return Ok(Err("vector_loading")),
+        EmbedderState::Downloading { .. } => return Ok(Err("vector_downloading")),
         _ => return Ok(Err("vector_unavailable")),
     }
     let agent = ctx.agent()?.clone();

@@ -1,0 +1,15 @@
+agent-memory downloads and runs the embedding model
+
+  granite-embedding-97m-multilingual-r2
+  Copyright IBM Corp. and the Granite Embedding authors
+  https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
+
+The model is licensed under the Apache License, Version 2.0 (the text is in LICENSE, shipped
+with agent-memoryd). The upstream repository declares the licence in its model card and ships
+no LICENSE or NOTICE file of its own, so these two files come with agent-memoryd and are never
+fetched from a mirror. The model's weights, tokenizer and configuration are downloaded
+unmodified, verified against the sizes and blake3 hashes pinned in the binary, and are not
+redistributed by agent-memory.
+
+The model is run through an independent implementation of its architecture (ModernBERT, in the
+agent-memory-embed crate), which is part of agent-memory and licensed under Apache-2.0.

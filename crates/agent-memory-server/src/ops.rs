@@ -30,25 +30,26 @@ fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiE
 /// Whether the server's layer answers this method (some, like `schema`, may still pass a request
 /// on to the engine).
 pub fn handled(spec: &MethodSpec) -> bool {
-    matches!(
-        spec.name,
-        "Hello"
-            | "Schema"
-            | "EnrollStart"
-            | "EnrollPoll"
-            | "Whoami"
-            | "Logout"
-            | "TokenIssue"
-            | "TokenList"
-            | "TokenRevoke"
-            | "DeviceList"
-            | "DeviceRevoke"
-            | "EnrollmentList"
-            | "EnrollmentApprove"
-            | "EnrollmentDeny"
-            | "AdminKeyList"
-            | "AdminKeyRevoke"
-    )
+    crate::model::handled(spec)
+        || matches!(
+            spec.name,
+            "Hello"
+                | "Schema"
+                | "EnrollStart"
+                | "EnrollPoll"
+                | "Whoami"
+                | "Logout"
+                | "TokenIssue"
+                | "TokenList"
+                | "TokenRevoke"
+                | "DeviceList"
+                | "DeviceRevoke"
+                | "EnrollmentList"
+                | "EnrollmentApprove"
+                | "EnrollmentDeny"
+                | "AdminKeyList"
+                | "AdminKeyRevoke"
+        )
 }
 
 fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
@@ -81,6 +82,7 @@ pub fn run(
         "EnrollmentDeny" => enrollment_deny(gw, who, input),
         "AdminKeyList" => admin_key_list(gw),
         "AdminKeyRevoke" => admin_key_revoke(gw, input),
+        "ModelList" | "ModelInstall" | "ModelUse" | "ModelGc" => crate::model::run(gw, spec, input),
         _ => Ok(None),
     }
 }
@@ -93,6 +95,10 @@ pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput 
         Some(agent_memory_core::ports::EmbedderState::Ready) => "ready".to_string(),
         Some(agent_memory_core::ports::EmbedderState::Loading) => "loading".to_string(),
         Some(agent_memory_core::ports::EmbedderState::Unloaded) => "ready".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Missing) => "missing".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Downloading { done, total }) => {
+            format!("downloading {}/{} MB", done >> 20, total >> 20)
+        }
         Some(agent_memory_core::ports::EmbedderState::Failed(why)) => format!("failed: {why}"),
         None => "unavailable".to_string(),
     };
