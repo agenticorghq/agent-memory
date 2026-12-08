@@ -1,0 +1,216 @@
+//! `serve`: the single-instance lock, the backend and engine, the credential service, the
+//! listeners, and the graceful shutdown (server and CLI §6.2, §6.3).
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use agent_memory_core::ports::{Clock, RandomIds, SystemClock};
+use agent_memory_core::storage::Backend;
+use agent_memory_core::{Engine, EngineConfig};
+use agent_memory_platform::lock::{InstanceLock, LockError};
+
+use crate::auth::Auth;
+use crate::conn::{Limits, Shared};
+use crate::gateway::{Gateway, ServerInfo};
+use crate::identity::ServerIdentity;
+use crate::layout::{Layout, Settings};
+use crate::listener::{self, Listener};
+use crate::pipeline::Background;
+
+/// Which storage backend `serve` opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackendChoice {
+    /// In memory, nothing survives the process (tests, CI).
+    Memory,
+    /// One SQLite file per agent under the data root.
+    Sqlite,
+}
+
+/// How a server is started.
+pub struct ServeConfig {
+    pub layout: Layout,
+    /// Listener and auth settings; `None`: read `server/settings.json`.
+    pub settings: Option<Settings>,
+    pub backend: BackendChoice,
+    /// The embedding model directory (feature `embed`); without it vector search is unavailable.
+    pub model_dir: Option<PathBuf>,
+    pub clock: Arc<dyn Clock>,
+    pub limits: Limits,
+    /// Overrides of the settings: `Some(None)` turns the listener off.
+    pub unix_socket: Option<Option<PathBuf>>,
+    pub tls_listen: Option<Option<SocketAddr>>,
+}
+
+impl ServeConfig {
+    pub fn new(layout: Layout) -> ServeConfig {
+        ServeConfig {
+            layout,
+            settings: None,
+            backend: BackendChoice::Sqlite,
+            model_dir: None,
+            clock: Arc::new(SystemClock),
+            limits: Limits::default(),
+            unix_socket: None,
+            tls_listen: None,
+        }
+    }
+}
+
+/// A running server.
+pub struct Running {
+    pub gateway: Arc<Gateway>,
+    pub shared: Arc<Shared>,
+    pub unix_path: Option<PathBuf>,
+    pub tls_addr: Option<SocketAddr>,
+    pub identity: ServerIdentity,
+    listeners: Vec<Listener>,
+    background: Arc<Background>,
+    _lock: InstanceLock,
+}
+
+fn open_backend(choice: BackendChoice, layout: &Layout) -> Result<Arc<dyn Backend>, String> {
+    match choice {
+        BackendChoice::Memory => Ok(Arc::new(agent_memory_store_memory::MemoryBackend::new())),
+        #[cfg(feature = "sqlite")]
+        BackendChoice::Sqlite => {
+            let cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
+            let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| format!("opening the stores: {e}"))?;
+            Ok(Arc::new(backend))
+        }
+        #[cfg(not(feature = "sqlite"))]
+        BackendChoice::Sqlite => {
+            let _ = layout;
+            Err("this build has no SQLite backend".into())
+        }
+    }
+}
+
+#[cfg(feature = "embed")]
+fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
+    let cfg = agent_memory_embed::EmbedConfig {
+        model_dir: Some(dir.to_path_buf()),
+        ..Default::default()
+    };
+    let e = agent_memory_embed::GraniteEmbedder::load(&cfg).map_err(|e| format!("loading the model: {e}"))?;
+    Ok(Arc::new(e))
+}
+
+/// Starts a server: lock, backend, engine, listeners. Errors are one line for the operator.
+pub fn start(cfg: ServeConfig) -> Result<Running, String> {
+    let layout = cfg.layout.clone();
+    if !ServerIdentity::exists(&layout) {
+        return Err(format!(
+            "{} is not initialized; run: agentmemoryd init --data-root {}",
+            layout.root.display(),
+            layout.root.display()
+        ));
+    }
+    agent_memory_platform::fs::ensure_private_dir(&layout.run_dir()).map_err(|e| format!("run directory: {e}"))?;
+    let mut lock = InstanceLock::acquire(&layout.lock_path()).map_err(|e| match e {
+        LockError::Held(info) if !info.is_empty() => format!("already serving at {info}"),
+        LockError::Held(_) => "already serving".to_string(),
+        LockError::Io(e) => format!("serve.lock: {e}"),
+    })?;
+    let settings = match cfg.settings.clone() {
+        Some(s) => s,
+        None => Settings::load(&layout)?,
+    };
+    let identity = ServerIdentity::load(&layout)?;
+    let unix_path = match &cfg.unix_socket {
+        Some(over) => over.clone(),
+        None => Some(settings.socket_path()),
+    };
+    let tls_wanted: Option<SocketAddr> = match cfg.tls_listen {
+        Some(over) => over,
+        None => Some(settings.tls_listen.parse().map_err(|_| format!("tls_listen {:?} is not host:port", settings.tls_listen))?),
+    };
+    let tls_bound = tls_wanted
+        .map(|a| listener::bind_tls(a).map_err(|e| format!("cannot listen on {a}: {e}")))
+        .transpose()?;
+    let tls_addr = tls_bound.as_ref().map(|(_, a)| *a);
+
+    let backend = open_backend(cfg.backend, &layout)?;
+    let engine_cfg = EngineConfig {
+        server_id: identity.server_id.clone(),
+        ..EngineConfig::default()
+    };
+    #[allow(unused_mut)]
+    let mut engine = Engine::open(engine_cfg, backend, cfg.clock.clone(), Arc::new(RandomIds::default()));
+    #[cfg(feature = "embed")]
+    if let Some(dir) = &cfg.model_dir {
+        engine = engine.with_embedder(load_embedder(dir)?);
+    }
+    #[cfg(not(feature = "embed"))]
+    if cfg.model_dir.is_some() {
+        return Err("this build has no embedding model support (feature embed)".into());
+    }
+    let engine = Arc::new(engine);
+    agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
+    let auth = Arc::new(Auth::open(&layout.server_dir(), cfg.clock.clone(), identity.server_id.clone())?);
+
+    let mut urls = Vec::new();
+    if let Some(p) = &unix_path {
+        urls.push(if *p == crate::layout::default_socket_path() { "unix:default".to_string() } else { format!("unix:{}", p.display()) });
+    }
+    if let Some(a) = tls_addr {
+        urls.push(format!("tls://{a}"));
+    }
+    let info = ServerInfo {
+        server_id: identity.server_id.clone(),
+        urls,
+        pins: identity.pins(),
+        single_user: settings.single_user,
+        name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
+    };
+    let background = Background::start(engine.clone());
+    let gateway = Arc::new(Gateway::new(engine, auth, info).with_background(background.clone()));
+    let shared = Shared::new(gateway.clone(), cfg.limits.clone());
+
+    let mut listeners = Vec::new();
+    if let Some(p) = &unix_path {
+        listeners.push(listener::unix(shared.clone(), p).map_err(|e| format!("cannot listen on {}: {e}", p.display()))?);
+    }
+    if let Some((bound, _)) = tls_bound {
+        listeners.push(listener::tls(shared.clone(), bound, identity.tls_config()?).map_err(|e| format!("tls listener: {e}"))?);
+    }
+    let listening: Vec<String> = unix_path
+        .iter()
+        .map(|p| format!("unix:{}", p.display()))
+        .chain(tls_addr.map(|a| format!("tls://{a}")))
+        .collect();
+    let _ = lock.set_info(&listening.join(" "));
+    Ok(Running {
+        gateway,
+        shared,
+        unix_path,
+        tls_addr,
+        identity,
+        listeners,
+        background,
+        _lock: lock,
+    })
+}
+
+impl Running {
+    /// What this server listens on, one per line.
+    pub fn listening(&self) -> Vec<String> {
+        self.unix_path
+            .iter()
+            .map(|p| format!("unix:{}", p.display()))
+            .chain(self.tls_addr.map(|a| format!("tls://{a}")))
+            .collect()
+    }
+
+    /// Graceful shutdown: stop accepting, `GoAway{shutdown}` to every connection, let the
+    /// in-flight calls finish (5 s at most), stop the background workers, release the lock.
+    pub fn shutdown(mut self) {
+        for l in &mut self.listeners {
+            l.stop();
+        }
+        self.shared.shutdown();
+        self.shared.timers.stop();
+        self.shared.pool.shutdown();
+        self.background.stop();
+    }
+}

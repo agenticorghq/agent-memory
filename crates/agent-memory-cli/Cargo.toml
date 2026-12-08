@@ -1,4 +1,20 @@
 [package]
 name = "agent-memory-cli"
+description = "The light CLI as a library: agent identity files and resolution, device keys, the AMP frame client over the Unix socket and TLS (rustls + ring, server key pinned), the offline spool, generated command tables (lexopt), help and primer"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The closure is budgeted (plan §3, server and CLI §11): at most 25 linked crates; no SQLite or
+# other database, candle, tokio, hyper, serde_json, aws-lc-rs, OpenSSL. A closure test enforces it.
+[dependencies]
+agent-memory-proto.workspace = true
+agent-memory-platform.workspace = true
+prost.workspace = true
+ring.workspace = true
+rustls.workspace = true
+lexopt.workspace = true

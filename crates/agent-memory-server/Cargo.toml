@@ -1,4 +1,35 @@
 [package]
 name = "agent-memory-server"
+description = "agent-memoryd as a library: the Unix-socket and TLS listeners, the AMP connection state machine, access tokens, device-key proofs, enrollment, init and serve. Threads, no async runtime"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["sqlite"]
+# The embedded SQLite backend (`serve --backend sqlite`, the default).
+sqlite = ["dep:agent-memory-store-sqlite"]
+# The local embedding model (`--model-dir`); the model manager (download, verification) is P1a.
+embed = ["dep:agent-memory-embed"]
+
+[dependencies]
+agent-memory-proto = { workspace = true, features = ["json"] }
+agent-memory-core = { workspace = true, features = ["json", "extraction"] }
+agent-memory-store-memory.workspace = true
+agent-memory-store-sqlite = { workspace = true, optional = true }
+agent-memory-embed = { workspace = true, optional = true }
+agent-memory-platform.workspace = true
+prost.workspace = true
+blake3.workspace = true
+serde_json.workspace = true
+ring.workspace = true
+rustls.workspace = true
+rcgen.workspace = true
+lexopt.workspace = true
+
+[dev-dependencies]
+agent-memory-cli.workspace = true

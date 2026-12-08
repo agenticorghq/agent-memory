@@ -6,6 +6,7 @@
 //! `.github/unsafe.allow`, each with a `SAFETY:` comment.
 #![deny(unsafe_code)]
 
+pub mod dirs;
 pub mod fs;
 pub mod keystore;
 pub mod lock;

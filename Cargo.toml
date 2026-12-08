@@ -37,7 +37,7 @@ agent-memory-embed = { path = "crates/agent-memory-embed" }
 agent-memory-extract = { path = "crates/agent-memory-extract", default-features = false }
 agent-memory-testkit = { path = "crates/agent-memory-testkit" }
 agent-memory-platform = { path = "crates/agent-memory-platform" }
-agent-memory-server = { path = "crates/agent-memory-server" }
+agent-memory-server = { path = "crates/agent-memory-server", default-features = false }
 agent-memory-cli = { path = "crates/agent-memory-cli" }
 prost = { version = "=0.14.6", default-features = false, features = ["std", "derive"] }
 prost-types = { version = "=0.14.6", default-features = false, features = ["std"] }

@@ -1,0 +1,182 @@
+//! Device keys, admin keys and cached access tokens on this machine (access §6.2, §6.4).
+//!
+//! Keys are the `0600` file keystore (S-5 format, `agent_memory_platform::keystore`) at
+//! `<config>/keys/<server id>/<agent id>.key`, with the device id the server gave next to it in
+//! `<agent id>.device`. An admin key is `<adm id>.key` in the same directory. Access tokens are
+//! cached in a `0600` file under the runtime directory (a tmpfs); without one there is no cache and
+//! the CLI renews per call. Nothing here ever writes a token to persistent storage.
+
+use std::path::{Path, PathBuf};
+
+use agent_memory_platform::fs as pfs;
+use agent_memory_platform::keystore::{self, Key, KeyError};
+
+use crate::env::Env;
+
+fn dir(env: &Env, server_id: &str) -> PathBuf {
+    env.config_dir.join("keys").join(server_id)
+}
+
+pub fn key_path(env: &Env, server_id: &str, agent_id: &str) -> PathBuf {
+    dir(env, server_id).join(format!("{agent_id}.key"))
+}
+
+pub fn device_path(env: &Env, server_id: &str, agent_id: &str) -> PathBuf {
+    dir(env, server_id).join(format!("{agent_id}.device"))
+}
+
+/// A device key and the id the server gave it.
+pub struct DeviceKey {
+    pub key: Key,
+    pub device_id: String,
+}
+
+/// The enrolled device key for (server, agent) on this machine, if there is one. A key file that
+/// is unsafe or corrupt is an error, never silently ignored.
+pub fn load_device(env: &Env, server_id: &str, agent_id: &str) -> Result<Option<DeviceKey>, String> {
+    let (kp, dp) = (key_path(env, server_id, agent_id), device_path(env, server_id, agent_id));
+    if !kp.exists() || !dp.exists() {
+        return Ok(None);
+    }
+    let key = keystore::load(&kp).map_err(|e| format!("{}: {e}", kp.display()))?;
+    let device_id = pfs::read_private(&dp, 256).map_err(|e| format!("{}: {e}", dp.display()))?;
+    let device_id = String::from_utf8_lossy(&device_id).trim().to_string();
+    if !device_id.starts_with("dev_") {
+        return Err(format!("{}: not a device id", dp.display()));
+    }
+    Ok(Some(DeviceKey { key, device_id }))
+}
+
+/// Whether a key file exists for (server, agent) even when no device id is recorded yet.
+pub fn has_key(env: &Env, server_id: &str, agent_id: &str) -> bool {
+    key_path(env, server_id, agent_id).exists()
+}
+
+/// Creates a key at a temporary path under the keys directory; returns the path and the public
+/// point. The caller moves it into place once the server has named the agent and the device.
+pub fn create_pending(env: &Env, tag: &str) -> Result<(PathBuf, Vec<u8>), String> {
+    let path = env.config_dir.join("keys").join("pending").join(format!("{tag}.key"));
+    let point = keystore::create(&path).map_err(|e| format!("creating the device key: {e}"))?;
+    Ok((path, point))
+}
+
+/// Moves a pending key to its final place and records the device id. Never replaces a key.
+pub fn install(env: &Env, pending: &Path, server_id: &str, agent_id: &str, device_id: &str) -> Result<(), String> {
+    let dest_dir = dir(env, server_id);
+    pfs::ensure_private_dir(&dest_dir).map_err(|e| format!("{}: {e}", dest_dir.display()))?;
+    let dest = key_path(env, server_id, agent_id);
+    let bytes = pfs::read_private(pending, 4096).map_err(|e| format!("{}: {e}", pending.display()))?;
+    match pfs::write_private_atomic(&dest, &bytes, false) {
+        Ok(()) => {}
+        // A key is already there (a repeated login): the existing one stays; it is the one the
+        // server enrolled, and the pending one is discarded.
+        Err(pfs::FsError::Exists) => {
+            let _ = std::fs::remove_file(pending);
+            return Err(format!("a device key already exists at {}", dest.display()));
+        }
+        Err(e) => return Err(format!("{}: {e}", dest.display())),
+    }
+    let _ = std::fs::remove_file(pending);
+    pfs::write_private_atomic(&device_path(env, server_id, agent_id), format!("{device_id}\n").as_bytes(), true)
+        .map_err(|e| format!("recording the device id: {e}"))
+}
+
+/// Deletes the device key and its device id (logout).
+pub fn delete_device(env: &Env, server_id: &str, agent_id: &str) -> Result<(), String> {
+    keystore::delete(&key_path(env, server_id, agent_id)).map_err(|e| e.to_string())?;
+    match std::fs::remove_file(device_path(env, server_id, agent_id)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Every (server id, agent id) with a device key on this machine.
+pub fn all_devices(env: &Env) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let Ok(servers) = std::fs::read_dir(env.config_dir.join("keys")) else { return out };
+    for server in servers.flatten() {
+        let sid = server.file_name().to_string_lossy().into_owned();
+        if !sid.starts_with("srv_") {
+            continue;
+        }
+        let Ok(files) = std::fs::read_dir(server.path()) else { continue };
+        for f in files.flatten() {
+            let name = f.file_name().to_string_lossy().into_owned();
+            if let Some(agent) = name.strip_suffix(".key") {
+                if !agent.starts_with("adm_") {
+                    out.push((sid.clone(), agent.to_string()));
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The server a key for this agent id is held for (an `agent_id` works anywhere the machine holds
+/// a credential for it, access §4).
+pub fn server_of_agent(env: &Env, agent_id: &str) -> Option<String> {
+    all_devices(env).into_iter().find(|(_, a)| a == agent_id).map(|(s, _)| s)
+}
+
+/// The admin key of this server on this machine (`<adm id>.key`), with its credential id.
+pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Key)>, String> {
+    let Ok(files) = std::fs::read_dir(dir(env, server_id)) else { return Ok(None) };
+    let mut names: Vec<String> = files
+        .flatten()
+        .map(|f| f.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("adm_") && n.ends_with(".key"))
+        .collect();
+    names.sort();
+    let Some(name) = names.pop() else { return Ok(None) };
+    let path = dir(env, server_id).join(&name);
+    let key = keystore::load(&path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?;
+    Ok(Some((name.trim_end_matches(".key").to_string(), key)))
+}
+
+/// A cached access token.
+pub struct Cached {
+    pub token: String,
+    pub expires_at_ms: i64,
+}
+
+fn cache_file(env: &Env, server_id: &str, who: &str) -> Option<PathBuf> {
+    let base = env.runtime_dir.as_ref()?;
+    let digest = ring::digest::digest(&ring::digest::SHA256, format!("{server_id}/{who}").as_bytes());
+    let name: String = digest.as_ref()[..12].iter().map(|b| format!("{b:02x}")).collect();
+    Some(base.join("tokens").join(name))
+}
+
+/// The cached token for (server, agent or credential), when it is still valid for at least five
+/// seconds. A missing, unreadable, too-open or expired file is no token.
+pub fn cache_get(env: &Env, server_id: &str, who: &str) -> Option<Cached> {
+    let path = cache_file(env, server_id, who)?;
+    let bytes = pfs::read_private(&path, 512).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    let (exp, token) = text.split_once('\n')?;
+    let expires_at_ms: i64 = exp.parse().ok()?;
+    let token = token.trim().to_string();
+    (expires_at_ms - 5_000 > env.now_ms() && token.starts_with("amt_")).then_some(Cached { token, expires_at_ms })
+}
+
+/// Caches a token (a no-op without a runtime directory).
+pub fn cache_put(env: &Env, server_id: &str, who: &str, token: &str, expires_at_ms: i64) {
+    let Some(path) = cache_file(env, server_id, who) else { return };
+    let Some(dir) = path.parent() else { return };
+    if let Some(base) = dir.parent() {
+        if pfs::ensure_private_dir(base).is_err() {
+            return;
+        }
+    }
+    if pfs::ensure_private_dir(dir).is_err() {
+        return;
+    }
+    let _ = pfs::write_private_atomic(&path, format!("{expires_at_ms}\n{token}\n").as_bytes(), true);
+}
+
+pub fn cache_remove(env: &Env, server_id: &str, who: &str) {
+    if let Some(path) = cache_file(env, server_id, who) {
+        let _ = std::fs::remove_file(path);
+    }
+}

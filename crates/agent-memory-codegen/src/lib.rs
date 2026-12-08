@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod catalogue;
+pub mod cli_tables;
 pub mod compile;
 pub mod docs;
 pub mod envelopes;
@@ -22,6 +23,8 @@ use std::path::{Path, PathBuf};
 pub const PROTO_DIR: &str = "proto/agentmemory/v1";
 pub const GEN_DIR: &str = "crates/agent-memory-proto/src/gen";
 pub const INTERFACES_DOC: &str = "docs/agent-memory-interfaces.md";
+/// The light CLI's generated command tables.
+pub const CLI_TABLES: &str = "crates/agent-memory-cli/src/gen/tables.rs";
 
 /// Every generated file, keyed by its path relative to the workspace root.
 pub type Outputs = BTreeMap<PathBuf, Vec<u8>>;
@@ -49,6 +52,9 @@ pub fn generate(root: &Path) -> Result<Outputs, String> {
     let mut out = Outputs::new();
     out.insert(Path::new(PROTO_DIR).join("envelopes.proto"), envelopes.clone().into_bytes());
     let compiled = compile::compile(&proto_dir, &envelopes)?;
+    let descriptors = compiled.get("descriptor.bin").ok_or("no descriptor set")?;
+    let pool = prost_reflect::DescriptorPool::decode(descriptors.as_slice()).map_err(|e| format!("descriptor set: {e}"))?;
+    out.insert(Path::new(CLI_TABLES).to_path_buf(), cli_tables::render(&pool)?.into_bytes());
     for (name, bytes) in compiled {
         out.insert(Path::new(GEN_DIR).join(name), bytes);
     }

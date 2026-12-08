@@ -1,4 +1,22 @@
 [package]
 name = "agent-memoryd"
+description = "The agent-memory server: init, serve, schema"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["sqlite"]
+sqlite = ["agent-memory-server/sqlite"]
+embed = ["agent-memory-server/embed"]
+
+[dependencies]
+agent-memory-server = { workspace = true, default-features = false }
+
+[[bin]]
+name = "agent-memoryd"
+path = "src/main.rs"

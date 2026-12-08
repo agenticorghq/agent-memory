@@ -1,0 +1,596 @@
+//! The operations that belong to the server's own layer (P0 scope: `hello`, `schema`,
+//! `enroll start|poll`, `whoami`; with them `logout`, tokens, devices and enrollment approval,
+//! which share the credential state). Everything else goes to `Engine::handle`.
+
+use agent_memory_core::{ApiError, Caller, CallerRole};
+use agent_memory_proto::catalogue::{self, MethodSpec};
+use agent_memory_proto::proof;
+use agent_memory_proto::time::ms_timestamp;
+use agent_memory_proto::v1::*;
+use prost::Message;
+// The generated `Result` frame body would shadow the standard one under the glob import.
+use std::result::Result;
+
+use crate::auth::{AuthError, EnrollState, NewEnrollment, Principal, ENROLL_INTERVAL_S, ENROLL_TTL_MS, MAX_TOKEN_TTL_S};
+use crate::gateway::{ConnInfo, Gateway, Who};
+
+/// A finished server-layer operation: the encoded `XOutput` and its text rendering.
+pub struct Done {
+    pub data: Vec<u8>,
+    pub text: String,
+}
+
+fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiError> {
+    Ok(Some(Done {
+        data: m.encode_to_vec(),
+        text: text.into(),
+    }))
+}
+
+/// Whether the server's layer answers this method (some, like `schema`, may still pass a request
+/// on to the engine).
+pub fn handled(spec: &MethodSpec) -> bool {
+    matches!(
+        spec.name,
+        "Hello"
+            | "Schema"
+            | "EnrollStart"
+            | "EnrollPoll"
+            | "Whoami"
+            | "Logout"
+            | "TokenIssue"
+            | "TokenList"
+            | "TokenRevoke"
+            | "DeviceList"
+            | "DeviceRevoke"
+            | "EnrollmentList"
+            | "EnrollmentApprove"
+            | "EnrollmentDeny"
+            | "AdminKeyList"
+            | "AdminKeyRevoke"
+    )
+}
+
+fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
+    M::decode(input).map_err(|_| ApiError::invalid("input", "the input does not decode"))
+}
+
+/// Runs one server-layer operation. `Ok(None)` hands the request to the engine.
+pub fn run(gw: &Gateway, conn: &ConnInfo, who: &Who, spec: &'static MethodSpec, meta: &RequestMeta, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    match spec.name {
+        "Hello" => hello(gw, who, input),
+        "Schema" => schema(input),
+        "EnrollStart" => enroll_start(gw, conn, input),
+        "EnrollPoll" => enroll_poll(gw, input),
+        "Whoami" => whoami(gw, who, meta),
+        "Logout" => logout(gw, who, meta),
+        "TokenIssue" => token_issue(gw, who, input),
+        "TokenList" => token_list(gw, input),
+        "TokenRevoke" => token_revoke(gw, who, input),
+        "DeviceList" => device_list(gw, input),
+        "DeviceRevoke" => device_revoke(gw, who, input),
+        "EnrollmentList" => enrollment_list(gw),
+        "EnrollmentApprove" => enrollment_approve(gw, who, input),
+        "EnrollmentDeny" => enrollment_deny(gw, who, input),
+        "AdminKeyList" => admin_key_list(gw),
+        "AdminKeyRevoke" => admin_key_revoke(gw, input),
+        _ => Ok(None),
+    }
+}
+
+// ---- hello ----------------------------------------------------------------------------------------
+
+/// The `HelloOk.output` of a connection with this principal (`None`: no valid credential).
+pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput {
+    let vector = match gw.engine.embedder().map(|e| e.state()) {
+        Some(agent_memory_core::ports::EmbedderState::Ready) => "ready".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Loading) => "loading".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Unloaded) => "ready".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Failed(why)) => format!("failed: {why}"),
+        None => "unavailable".to_string(),
+    };
+    HelloOutput {
+        server: gw.info.name.clone(),
+        protocol_major: 1,
+        protocol_minor: 0,
+        role: principal.map_or(Role::None, |p| p.role) as i32,
+        capabilities: Some(Capabilities {
+            lexical: "ready".into(),
+            vector,
+            extraction: "none".into(),
+            history: false,
+            http: false,
+        }),
+        server_id: gw.info.server_id.clone(),
+        agent_id: principal.and_then(|p| p.agent.clone()),
+        single_user: gw.info.single_user,
+    }
+}
+
+/// Whether the client's protocol majors include one the server speaks.
+pub fn protocol_ok(protocol: &[u32]) -> bool {
+    protocol.is_empty() || protocol.contains(&1)
+}
+
+fn hello(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: HelloInput = decode(input)?;
+    if !protocol_ok(&inp.protocol) {
+        return Err(ApiError::new(ErrorCode::VersionUnsupported, "this server speaks protocol major 1").field("protocol"));
+    }
+    let out = hello_output(gw, who.principal.as_ref());
+    let text = format!(
+        "{} protocol {}.{} role {}\n",
+        out.server,
+        out.protocol_major,
+        out.protocol_minor,
+        Role::try_from(out.role).map_or("none", |r| r.as_str_name().trim_start_matches("ROLE_"))
+    );
+    done(&out, text.to_ascii_lowercase())
+}
+
+// ---- schema ---------------------------------------------------------------------------------------
+
+fn schema(input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: SchemaInput = decode(input)?;
+    let name = inp.op.trim();
+    let value = if name.is_empty() || name == "all" {
+        agent_memory_proto::json::schema::all()
+    } else if let Some(spec) = catalogue::by_cli(name).or_else(|| catalogue::by_method(name)) {
+        agent_memory_proto::json::schema::operation(spec)
+    } else {
+        // Not an operation: an extraction schema id, which the engine knows.
+        return Ok(None);
+    };
+    let text = serde_json::to_string(&value).unwrap_or_default();
+    done(&SchemaOutput { json_schema: text.clone() }, text + "\n")
+}
+
+// ---- engine helpers -------------------------------------------------------------------------------
+
+fn from_wire(e: Error) -> ApiError {
+    let code = ErrorCode::try_from(e.code).unwrap_or(ErrorCode::Internal);
+    let mut err = ApiError::new(code, e.message);
+    if !e.hint.is_empty() {
+        err = err.hint(e.hint);
+    }
+    err.field = e.field;
+    err
+}
+
+/// Calls the engine as the server itself (an admin) for an operation the server composes.
+fn engine_admin<M: Message>(gw: &Gateway, method: &str, meta: RequestMeta, input: &M) -> Result<Vec<u8>, ApiError> {
+    let request = agent_memory_core::dispatch::reply::RawRequest {
+        meta: Some(meta),
+        input: Some(input.encode_to_vec()),
+    }
+    .encode_to_vec();
+    let reply = gw.engine.handle(&Caller::admin("adm_server"), method, &request);
+    let raw = reply.raw();
+    match raw.error {
+        Some(e) => Err(from_wire(e)),
+        None => Ok(raw.data.unwrap_or_default()),
+    }
+}
+
+fn agent_exists(gw: &Gateway, agent_id: &str) -> Result<AgentInfo, ApiError> {
+    let data = engine_admin(
+        gw,
+        "AgentShow",
+        RequestMeta::default(),
+        &AgentShowInput {
+            agent_id: agent_id.to_string(),
+        },
+    )?;
+    let out: AgentShowOutput = decode(&data)?;
+    out.agent.ok_or_else(|| ApiError::not_found("no such agent"))
+}
+
+fn create_agent(gw: &Gateway, handle: &str, display_name: &str) -> Result<AgentInfo, ApiError> {
+    let data = engine_admin(
+        gw,
+        "AgentCreate",
+        RequestMeta::default(),
+        &AgentCreateInput {
+            agent_id: None,
+            display_name: display_name.to_string(),
+            handle: Some(handle.to_string()),
+            settings: Default::default(),
+        },
+    )?;
+    let out: AgentCreateOutput = decode(&data)?;
+    out.agent.ok_or_else(|| ApiError::internal("the agent was not created"))
+}
+
+fn identity(gw: &Gateway, handle: &str, agent_id: &str, display_name: &str) -> AgentIdentity {
+    AgentIdentity {
+        schema: "agent-memory/agent-identity/1".into(),
+        handle: handle.to_string(),
+        agent_id: agent_id.to_string(),
+        display_name: display_name.to_string(),
+        server: Some(ServerRef {
+            id: gw.info.server_id.clone(),
+            urls: gw.info.urls.clone(),
+            tls_pins: gw.info.pins.clone(),
+        }),
+        created_at: Some(ms_timestamp(gw.auth.now())),
+    }
+}
+
+// ---- enrollment -----------------------------------------------------------------------------------
+
+fn valid_handle(h: &str) -> bool {
+    let b = h.as_bytes();
+    !b.is_empty()
+        && b.len() <= 32
+        && (b[0].is_ascii_lowercase() || b[0].is_ascii_digit())
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+
+fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: EnrollStartInput = decode(input)?;
+    let public_key = proof::point_from_spki(&inp.public_key)
+        .ok_or_else(|| ApiError::invalid("public_key", "public_key must be a P-256 SubjectPublicKeyInfo"))?
+        .to_vec();
+    if inp.device_name.len() > 64 || inp.platform.len() > 64 {
+        return Err(ApiError::invalid("device_name", "device_name and platform are at most 64 bytes"));
+    }
+    let mut spec = NewEnrollment {
+        agent_id: None,
+        create: None,
+        admin_key: false,
+        device_name: if inp.device_name.is_empty() { "device".into() } else { inp.device_name.clone() },
+        platform: inp.platform.clone(),
+        protection: inp.protection,
+        public_key,
+        source: conn.source.clone(),
+    };
+    match inp.target {
+        Some(enroll_start_input::Target::AgentId(a)) => {
+            if a.is_empty() || a.len() > 128 {
+                return Err(ApiError::invalid("agent_id", "agent_id must be 1 to 128 bytes"));
+            }
+            spec.agent_id = Some(a);
+        }
+        Some(enroll_start_input::Target::Create(c)) => {
+            if !valid_handle(&c.handle) {
+                return Err(ApiError::invalid("create.handle", "a handle is [a-z0-9][a-z0-9-]{0,31}"));
+            }
+            if c.display_name.is_empty() || c.display_name.len() > 64 {
+                return Err(ApiError::invalid("create.display_name", "display_name is 1 to 64 bytes"));
+            }
+            spec.create = Some((c.handle, c.display_name));
+        }
+        Some(enroll_start_input::Target::AdminKey(true)) => spec.admin_key = true,
+        _ => return Err(ApiError::invalid("target", "name an agent_id, create {handle, display_name} or admin_key")),
+    }
+    // Automatic enrollment (access §6.3): only over the Unix socket, from the server's own OS
+    // user, with `single_user`; never for an admin key, never over TLS (even on loopback).
+    let automatic = gw.info.single_user && conn.is_server_user_on_unix() && !spec.admin_key;
+    if let (true, Some(a)) = (automatic, &spec.agent_id) {
+        agent_exists(gw, a)?;
+    }
+    let started = gw.auth.start_enrollment(spec.clone()).map_err(|e| match e {
+        AuthError::Limit(why) => ApiError::new(ErrorCode::Busy, why),
+        other => ApiError::new(ErrorCode::Unauthenticated, other.message()),
+    })?;
+    let mut out = EnrollStartOutput {
+        enrollment_id: started.id.clone(),
+        user_code: started.user_code.clone(),
+        expires_in_s: (ENROLL_TTL_MS / 1000) as u32,
+        interval_s: ENROLL_INTERVAL_S,
+        nonce: started.nonce.clone(),
+        approved: false,
+        approve_hint: String::new(),
+    };
+    if automatic {
+        let (agent_id, display) = match (&spec.agent_id, &spec.create) {
+            (Some(a), _) => (a.clone(), String::new()),
+            (None, Some((handle, name))) => {
+                let info = create_agent(gw, handle, name)?;
+                (info.agent_id, name.clone())
+            }
+            _ => return Err(ApiError::internal("no target")),
+        };
+        let _ = display;
+        gw.auth
+            .approve_enrollment(&started.id, &agent_id, "auto", "auto")
+            .map_err(|e| ApiError::internal(e.message()))?;
+        out.approved = true;
+        out.user_code = String::new();
+        return done(&out, format!("ok enrollment {} approved\n", started.id));
+    }
+    out.approve_hint = format!("ask the admin to run: agent-memory enrollment approve {}", started.user_code);
+    done(&out, format!("enrollment {} code {}\n{}\n", started.id, started.user_code, out.approve_hint))
+}
+
+fn enroll_poll(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: EnrollPollInput = decode(input)?;
+    let refused = || ApiError::new(ErrorCode::Unauthenticated, "enroll poll needs a valid signature of the enrollment's device key");
+    let e = gw.auth.enrollment(&inp.enrollment_id).ok_or_else(refused)?;
+    let message = proof::enroll_bytes(&e.id, &e.nonce);
+    if inp.signature.len() != proof::SIGNATURE_LEN
+        || ring::signature::UnparsedPublicKey::new(&ring::signature::ECDSA_P256_SHA256_FIXED, &e.spec.public_key)
+            .verify(&message, &inp.signature)
+            .is_err()
+    {
+        return Err(refused());
+    }
+    let now = gw.auth.now();
+    let state = match e.state {
+        EnrollState::Approved => "approved",
+        EnrollState::Denied => "denied",
+        EnrollState::Pending if e.expires_at <= now => "expired",
+        EnrollState::Pending => "pending",
+    };
+    let mut out = EnrollPollOutput {
+        state: state.into(),
+        device_id: None,
+        identity: None,
+        admin_credential_id: None,
+    };
+    if e.state == EnrollState::Approved {
+        if e.spec.admin_key {
+            out.admin_credential_id = e.device_id.clone();
+        } else {
+            out.device_id = e.device_id.clone();
+            let agent = e.agent_result.clone().unwrap_or_default();
+            let (handle, name) = e.spec.create.clone().unwrap_or_default();
+            out.identity = Some(identity(gw, &handle, &agent, &name));
+        }
+    }
+    done(&out, format!("{state}\n"))
+}
+
+fn device_info(d: &crate::auth::Device) -> DeviceInfo {
+    DeviceInfo {
+        device_id: d.id.clone(),
+        agent_id: d.agent_id.clone(),
+        name: d.name.clone(),
+        platform: d.platform.clone(),
+        protection: d.protection,
+        enrolled_at: Some(ms_timestamp(d.enrolled_at)),
+        last_used_at: d.last_used_at.map(ms_timestamp),
+        state: if d.revoked { "revoked" } else { "active" }.into(),
+    }
+}
+
+fn enrollment_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
+    let enrollments: Vec<EnrollmentInfo> = gw
+        .auth
+        .pending_enrollments()
+        .into_iter()
+        .map(|e| EnrollmentInfo {
+            enrollment_id: e.id.clone(),
+            agent_id: e.spec.agent_id.clone(),
+            create: e.spec.create.clone().map(|(handle, display_name)| EnrollCreate { handle, display_name }),
+            device_name: e.spec.device_name.clone(),
+            platform: e.spec.platform.clone(),
+            protection: e.spec.protection,
+            source: e.spec.source.clone(),
+            expires_at: Some(ms_timestamp(e.expires_at)),
+        })
+        .collect();
+    let text: String = enrollments
+        .iter()
+        .map(|e| format!("{} {} {}\n", e.enrollment_id, e.device_name, e.source))
+        .collect();
+    done(&EnrollmentListOutput { enrollments }, text)
+}
+
+fn enrollment_approve(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: EnrollmentApproveInput = decode(input)?;
+    let e = gw
+        .auth
+        .enrollment_by_code(&inp.user_code)
+        .filter(|e| e.state == EnrollState::Pending)
+        .ok_or_else(|| ApiError::not_found("no pending enrollment has this code").field("user_code"))?;
+    if e.spec.admin_key {
+        return Err(ApiError::unsupported("admin key enrollment arrives with FIDO2 keys (P2)"));
+    }
+    let (handle, name) = e.spec.create.clone().unwrap_or_default();
+    let agent_id = match (&e.spec.agent_id, &e.spec.create) {
+        (Some(a), _) => {
+            agent_exists(gw, a)?;
+            a.clone()
+        }
+        (None, Some((h, n))) => create_agent(gw, h, n)?.agent_id,
+        _ => return Err(ApiError::internal("no target")),
+    };
+    let by = who.caller.credential.clone();
+    let rec = gw
+        .auth
+        .approve_enrollment(&e.id, &agent_id, &by, "admin")
+        .map_err(|err| ApiError::new(ErrorCode::Conflict, err.message()))?;
+    let device = rec.device_id.as_deref().and_then(|id| gw.auth.device(id)).ok_or_else(|| ApiError::internal("no device"))?;
+    done(
+        &EnrollmentApproveOutput {
+            device: Some(device_info(&device)),
+            identity: Some(identity(gw, &handle, &agent_id, &name)),
+        },
+        format!("ok device {} agent {}\n", device.id, agent_id),
+    )
+}
+
+fn enrollment_deny(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: EnrollmentDenyInput = decode(input)?;
+    let e = gw
+        .auth
+        .enrollment_by_code(&inp.user_code)
+        .ok_or_else(|| ApiError::not_found("no enrollment has this code").field("user_code"))?;
+    gw.auth
+        .deny_enrollment(&e.id, &who.caller.credential)
+        .map_err(|err| ApiError::new(ErrorCode::Conflict, err.message()))?;
+    done(&EnrollmentDenyOutput { enrollment_id: e.id.clone() }, format!("ok denied {}\n", e.id))
+}
+
+// ---- whoami, logout, devices ----------------------------------------------------------------------
+
+fn whoami(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, ApiError> {
+    let p = who.principal.clone().or_else(|| {
+        // A trusted in-process caller has no token.
+        Some(Principal {
+            role: match who.caller.role {
+                CallerRole::Admin => Role::Admin,
+                _ => Role::Agent,
+            },
+            agent: who.caller.agent.clone(),
+            credential_id: who.caller.credential.clone(),
+            token_id: String::new(),
+            expires_at_ms: 0,
+            protection: 0,
+        })
+    });
+    let p = p.ok_or_else(|| ApiError::new(ErrorCode::Unauthenticated, "no valid credential"))?;
+    if let (Role::Agent, Some(own)) = (p.role, &p.agent) {
+        if !meta.agent.is_empty() && &meta.agent != own {
+            return Err(ApiError::not_found("no such agent"));
+        }
+    }
+    let out = WhoamiOutput {
+        role: p.role as i32,
+        agent_id: p.agent.clone(),
+        credential_id: p.credential_id.clone(),
+        protection: p.protection,
+        token_expires_at: (p.expires_at_ms > 0).then(|| ms_timestamp(p.expires_at_ms)),
+        server_id: gw.info.server_id.clone(),
+    };
+    let text = format!(
+        "role {} agent {} credential {}\n",
+        p.role.as_str_name().trim_start_matches("ROLE_").to_ascii_lowercase(),
+        p.agent.as_deref().unwrap_or("-"),
+        p.credential_id
+    );
+    done(&out, text)
+}
+
+fn logout(gw: &Gateway, who: &Who, meta: &RequestMeta) -> Result<Option<Done>, ApiError> {
+    let p = who.principal.clone().ok_or_else(|| ApiError::new(ErrorCode::Unauthenticated, "no valid credential"))?;
+    if let Some(own) = &p.agent {
+        if !meta.agent.is_empty() && &meta.agent != own {
+            return Err(ApiError::not_found("no such agent"));
+        }
+    }
+    if p.credential_id.starts_with("dev_") {
+        let (device, n) = gw
+            .auth
+            .revoke_device(&p.credential_id, &p.credential_id)
+            .ok_or_else(|| ApiError::not_found("no such device"))?;
+        return done(
+            &LogoutOutput {
+                device: Some(device_info(&device)),
+                tokens_revoked: n as u32,
+            },
+            format!("ok logged out {}\n", device.id),
+        );
+    }
+    // A host-issued token: revoke just that token.
+    gw.auth.revoke_token(&p.token_id);
+    done(
+        &LogoutOutput {
+            device: None,
+            tokens_revoked: 1,
+        },
+        "ok token revoked\n",
+    )
+}
+
+fn device_list(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: DeviceListInput = decode(input)?;
+    let devices: Vec<DeviceInfo> = gw.auth.devices(inp.agent_id.as_deref()).iter().map(device_info).collect();
+    let text: String = devices.iter().map(|d| format!("{} {} {} {}\n", d.device_id, d.agent_id, d.name, d.state)).collect();
+    done(&DeviceListOutput { devices }, text)
+}
+
+fn device_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: DeviceRevokeInput = decode(input)?;
+    let (device, n) = gw
+        .auth
+        .revoke_device(&inp.device_id, &who.caller.credential)
+        .ok_or_else(|| ApiError::not_found("no such device").field("device_id"))?;
+    done(
+        &DeviceRevokeOutput {
+            device: Some(device_info(&device)),
+            tokens_revoked: n as u32,
+        },
+        format!("ok revoked {}\n", device.id),
+    )
+}
+
+// ---- tokens ---------------------------------------------------------------------------------------
+
+fn token_info(t: &crate::auth::TokenRec) -> TokenInfo {
+    TokenInfo {
+        token_id: t.token_id.clone(),
+        agent_id: t.agent.clone().unwrap_or_default(),
+        credential_id: t.credential_id.clone(),
+        label: t.label.clone(),
+        expires_at: Some(ms_timestamp(t.expires_at)),
+        revoked: t.revoked,
+    }
+}
+
+fn token_issue(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: TokenIssueInput = decode(input)?;
+    if inp.agent_id.is_empty() {
+        return Err(ApiError::invalid("agent_id", "name the agent the token is for"));
+    }
+    if inp.ttl_s == 0 || inp.ttl_s > MAX_TOKEN_TTL_S {
+        return Err(ApiError::invalid("ttl_s", "ttl_s is 1 to 86,400"));
+    }
+    if inp.label.len() > 64 {
+        return Err(ApiError::invalid("label", "label is at most 64 bytes"));
+    }
+    agent_exists(gw, &inp.agent_id).map_err(|e| if e.code == ErrorCode::NotFound { e.field("agent_id") } else { e })?;
+    let issued = gw.auth.issue_to_agent(&inp.agent_id, inp.ttl_s, &inp.label, &who.caller.credential);
+    done(
+        &TokenIssueOutput {
+            token_id: issued.token_id.clone(),
+            token: issued.token.clone(),
+            expires_at: Some(ms_timestamp(issued.expires_at_ms)),
+        },
+        format!("ok {}\n{}\n", issued.token_id, issued.token),
+    )
+}
+
+fn token_list(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: TokenListInput = decode(input)?;
+    let tokens: Vec<TokenInfo> = gw.auth.tokens(inp.agent_id.as_deref()).iter().map(token_info).collect();
+    let text: String = tokens.iter().map(|t| format!("{} {} {}\n", t.token_id, t.agent_id, t.label)).collect();
+    done(&TokenListOutput { tokens }, text)
+}
+
+fn token_revoke(gw: &Gateway, _who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: TokenRevokeInput = decode(input)?;
+    let rec = gw
+        .auth
+        .revoke_token(&inp.token_id)
+        .ok_or_else(|| ApiError::not_found("no such token").field("token_id"))?;
+    done(&TokenRevokeOutput { token: Some(token_info(&rec)) }, format!("ok revoked {}\n", rec.token_id))
+}
+
+// ---- admin keys -----------------------------------------------------------------------------------
+
+fn admin_key_info(k: &crate::auth::AdminKey) -> AdminKeyInfo {
+    AdminKeyInfo {
+        credential_id: k.id.clone(),
+        kind: k.kind,
+        name: k.name.clone(),
+        created_at: Some(ms_timestamp(k.created_at)),
+        state: if k.revoked { "revoked" } else { "active" }.into(),
+    }
+}
+
+fn admin_key_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
+    let keys: Vec<AdminKeyInfo> = gw.auth.admin_keys().iter().map(admin_key_info).collect();
+    let text: String = keys.iter().map(|k| format!("{} {} {}\n", k.credential_id, k.name, k.state)).collect();
+    done(&AdminKeyListOutput { keys }, text)
+}
+
+fn admin_key_revoke(gw: &Gateway, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: AdminKeyRevokeInput = decode(input)?;
+    let key = gw
+        .auth
+        .revoke_admin_key(&inp.credential_id)
+        .ok_or_else(|| ApiError::not_found("no such admin key").field("credential_id"))?;
+    done(&AdminKeyRevokeOutput { key: Some(admin_key_info(&key)) }, format!("ok revoked {}\n", key.id))
+}

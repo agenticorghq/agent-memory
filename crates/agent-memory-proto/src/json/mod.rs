@@ -16,6 +16,7 @@
 
 mod decode;
 mod encode;
+pub mod schema;
 mod value;
 pub mod wire;
 

@@ -77,6 +77,53 @@ pub fn point_from_spki(der: &[u8]) -> Option<[u8; 65]> {
     (point[0] == 0x04).then_some(point)
 }
 
+/// One DER element: `(tag, content, rest)`.
+fn der_element(buf: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, rest) = buf.split_first()?;
+    let (&first, rest) = rest.split_first()?;
+    let (len, rest) = if first < 0x80 {
+        (usize::from(first), rest)
+    } else {
+        let n = usize::from(first & 0x7f);
+        if n == 0 || n > 3 || rest.len() < n {
+            return None;
+        }
+        let len = rest[..n].iter().fold(0usize, |acc, b| (acc << 8) | usize::from(*b));
+        (len, &rest[n..])
+    };
+    (rest.len() >= len).then(|| (tag, &rest[..len], &rest[len..]))
+}
+
+/// The `SubjectPublicKeyInfo` element (header included) of an X.509 certificate, for the TLS pin:
+/// the SHA-256 of these bytes is `server.tls_pins` (access §3.1). A small walker over the
+/// `TBSCertificate`, so the light CLI needs no certificate parser.
+pub fn spki_of_certificate(cert: &[u8]) -> Option<&[u8]> {
+    let (tag, cert_body, _) = der_element(cert)?;
+    if tag != 0x30 {
+        return None;
+    }
+    let (tag, tbs, _) = der_element(cert_body)?;
+    if tag != 0x30 {
+        return None;
+    }
+    let mut rest = tbs;
+    // version [0] EXPLICIT is optional (v1 certificates omit it); then serial, signature
+    // algorithm, issuer, validity and subject, and then the SubjectPublicKeyInfo.
+    let (tag, _, after) = der_element(rest)?;
+    if tag == 0xa0 {
+        rest = after;
+    }
+    for _ in 0..5 {
+        let (_, _, after) = der_element(rest)?;
+        rest = after;
+    }
+    let (tag, _, after) = der_element(rest)?;
+    if tag != 0x30 {
+        return None;
+    }
+    Some(&rest[..rest.len() - after.len()])
+}
+
 /// Lower-case hex.
 pub fn hex(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);

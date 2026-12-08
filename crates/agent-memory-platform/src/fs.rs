@@ -164,6 +164,19 @@ fn next_tmp() -> u64 {
     N.fetch_add(1, Ordering::Relaxed)
 }
 
+/// Creates a new file `0600` (`O_CREAT|O_EXCL|O_NOFOLLOW`, then `fchmod`): the temporary file of a
+/// maildir delivery. It fails if the name exists.
+pub fn create_new_private(path: &Path) -> io::Result<File> {
+    let f = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .custom_flags(libc_nofollow())
+        .open(path)?;
+    f.set_permissions(fs::Permissions::from_mode(0o600))?;
+    Ok(f)
+}
+
 /// `fsync` of a directory, so a created or renamed entry is durable.
 pub fn fsync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
