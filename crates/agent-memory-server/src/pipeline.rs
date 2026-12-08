@@ -40,6 +40,7 @@ impl Background {
             pool,
             scheduler: Mutex::new(None),
         });
+        agent_memory_core::write::maintain::start_maintenance(&engine);
         let weak = Arc::downgrade(&bg);
         engine.scheduler().every(
             "pipeline-sweep",

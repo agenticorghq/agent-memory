@@ -40,6 +40,9 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "WatchAdd" => write::watch::add(ctx, input),
         "WatchList" => write::watch::list(ctx, input),
         "WatchDone" => write::watch::done(ctx, input),
+        // P1a-A10
+        "Maintain" => write::maintain::handle(ctx, input),
+        "Status" => read::status::handle(ctx, input),
         "AgentCreate" => write::agents::create(ctx, input),
         "AgentList" => write::agents::list(ctx, input),
         "AgentShow" => write::agents::show(ctx, input),

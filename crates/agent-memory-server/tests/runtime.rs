@@ -110,3 +110,50 @@ fn unauthenticated_calls_with_huge_agent_names_are_not_retained() {
     let grown = rss_kb().saturating_sub(before) / 1024;
     assert!(grown < 60, "100 MiB of agent names left {grown} MB resident");
 }
+
+/// SC-8: a graceful shutdown under load loses no acknowledged write, leaves no job leased and
+/// checkpoints every open store (the WAL is empty).
+#[test]
+fn graceful_shutdown_under_load_loses_nothing_and_checkpoints() {
+    use agent_memory_core::storage::{Backend, MemoryFilter, MemoryQuery};
+    use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig};
+    let mut w = World::start(Opts {
+        backend: agent_memory_server::runtime::BackendChoice::Sqlite,
+        ..Opts::default()
+    });
+    w.init_agent("shutdown");
+    let mut refs = Vec::new();
+    for i in 0..80 {
+        let r = w.cli(&["remember", &format!("Shutdown load memory number {i} about the release train")]);
+        assert_eq!(r.code, 0, "{}", r.all());
+        refs.push(r.written_ref());
+    }
+    // Stop with the pipeline mid-flight: the workers finish their rounds, leases are released.
+    w.stop();
+    let wal_bytes: u64 = std::fs::read_dir(w.layout.root.join("agents"))
+        .unwrap()
+        .flatten()
+        .flat_map(|d| std::fs::read_dir(d.path()).unwrap().flatten())
+        .filter(|f| f.file_name().to_string_lossy().ends_with("-wal"))
+        .map(|f| f.metadata().unwrap().len())
+        .sum();
+    assert_eq!(wal_bytes, 0, "every open store was checkpointed (TRUNCATE)");
+    let backend = SqliteBackend::open(SqliteConfig::new(w.layout.root.clone())).unwrap();
+    let rec = backend
+        .registry()
+        .stores(None, 10)
+        .unwrap()
+        .into_iter()
+        .find(|r| r.display_name.contains("shutdown"))
+        .unwrap();
+    let store = backend.open(&rec.id).unwrap();
+    let r = store.read().unwrap();
+    for x in &refs {
+        assert_eq!(r.by_ref(x).unwrap().len(), 1, "{x} survived");
+    }
+    let depth = r.pipeline_depth().unwrap();
+    assert_eq!(depth.leased_jobs, 0, "no lease is left: {depth:?}");
+    let mut q = MemoryQuery::new(MemoryFilter::current(i64::MAX / 2));
+    q.limit = 1000;
+    assert_eq!(r.query(&q).unwrap().total, 80);
+}

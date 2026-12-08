@@ -29,6 +29,16 @@ macro_rules! read_impl {
             fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
                 Ok(crate::notes::watchpoints(self.st(), active_only))
             }
+            fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<(EventSeq, NewEvent)>, StoreError> {
+                Ok(self
+                    .st()
+                    .events
+                    .iter()
+                    .filter(|(s, _)| s.0 > seq.0)
+                    .take(limit as usize)
+                    .cloned()
+                    .collect())
+            }
             fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError> {
                 Ok(self.st().refs.get(short).cloned().unwrap_or_default())
             }

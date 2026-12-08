@@ -14,6 +14,7 @@ mod episodes;
 mod json;
 mod lease;
 mod lexical;
+mod maintain;
 mod migrate;
 mod notes;
 mod query;

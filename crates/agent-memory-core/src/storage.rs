@@ -153,6 +153,62 @@ pub trait Registry: Send + Sync {
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
 }
 
+// P1a-A10: maintenance, purge and the outbox
+/// `maintain check`: what the integrity check found (empty `problems`: sound).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CheckReport {
+    pub ok: bool,
+    pub problems: Vec<String>,
+}
+
+/// What `rebuild_derived` rebuilt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RebuildReport {
+    pub memories: u64,
+    pub details: u64,
+    pub episode_messages: u64,
+}
+
+/// The cut-off times of the hourly purge (ingestion §12): rows older than these go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PurgePolicy {
+    pub now: Millis,
+    /// Idempotency keys and stored responses (24 h).
+    pub idempotency_before: Millis,
+    /// Events (30 days).
+    pub events_before: Millis,
+    /// Dead jobs (30 days).
+    pub dead_jobs_before: Millis,
+    /// Exposures (30 days).
+    pub exposures_before: Millis,
+}
+
+impl PurgePolicy {
+    /// The defaults at `now`.
+    pub fn at(now: Millis) -> Self {
+        const DAY: i64 = 86_400_000;
+        Self {
+            now,
+            idempotency_before: now - DAY,
+            events_before: now - 30 * DAY,
+            dead_jobs_before: now - 30 * DAY,
+            exposures_before: now - 30 * DAY,
+        }
+    }
+}
+
+/// What the hourly purge removed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PurgeReport {
+    pub idempotency_keys: u64,
+    pub events: u64,
+    pub dead_jobs: u64,
+    pub exposures: u64,
+    /// `mentions.current` cleared for memories whose validity ended.
+    pub mentions_expired: u64,
+}
+// P1a-A10 end
+
 /// The store schema version (storage §13).
 pub type SchemaVersion = u32;
 
@@ -172,6 +228,16 @@ pub trait Store: Send + Sync {
     /// Called only by the store's writer lane.
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
     fn close(&self) -> Result<(), StoreError>;
+    // P1a-A10: maintenance
+    /// Integrity check (`PRAGMA integrity_check` and `foreign_key_check` on SQLite).
+    fn check(&self) -> Result<CheckReport, StoreError>;
+    /// A consistent copy of the store into `dest` (`VACUUM INTO`); `unsupported` where there is no file.
+    fn backup_into(&self, dest: &std::path::Path) -> Result<(), StoreError>;
+    /// Compacts the store file.
+    fn vacuum(&self) -> Result<(), StoreError>;
+    /// Moves the write-ahead log into the file (`wal_checkpoint(TRUNCATE)`).
+    fn checkpoint(&self) -> Result<(), StoreError>;
+    // P1a-A10 end
 }
 
 /// Pipeline depth of a store: memories not yet consolidated and jobs by state.
@@ -208,6 +274,10 @@ pub trait ReadTxn {
     /// Watchpoints, oldest first; with `active_only`, those not done.
     fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
     // P1a-A9 end
+    // P1a-A10: the outbox
+    /// Events after `seq`, in order, at most `limit` (interfaces §10).
+    fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<(EventSeq, NewEvent)>, StoreError>;
+    // P1a-A10 end
     /// Several on a short-ref collision.
     fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError>;
     /// Inputs take a ref or an id (interfaces §3.3).
@@ -461,6 +531,20 @@ pub trait WriteTxn: ReadTxn {
     /// Marks a watchpoint done; false when it is unknown or already done.
     fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError>;
     // P1a-A9 end
+    // P1a-A10: maintenance and purge
+    /// Rebuilds the derived indexes (the full-text tables) from the rows; the result equals a fresh build.
+    fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError>;
+    /// The hourly purge (ingestion §12).
+    fn purge_expired(&mut self, p: &PurgePolicy) -> Result<PurgeReport, StoreError>;
+    /// Frees an idempotency key whose replay window ended, so the key can be used again.
+    fn clear_idempotency(&mut self, caller: &CredentialId, key: &str) -> Result<(), StoreError>;
+    /// Dead jobs back to ready with their attempts reset; returns how many.
+    fn requeue_dead(&mut self, now: Millis) -> Result<u64, StoreError>;
+    /// Deletes all of the agent's content (memories, episodes, entities but the self node, notes,
+    /// watchpoints, jobs, vectors) with tombstones for memories and episodes; the store, its
+    /// sessions, `ops_log` and events remain. Returns how many memories were purged.
+    fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError>;
+    // P1a-A10 end
     // P1a-A2: background runtime
     /// Returns every job leased by `worker` to the ready state (a restart reclaims what the
     /// previous process held; graceful shutdown releases its own). A job whose `(kind, target)`

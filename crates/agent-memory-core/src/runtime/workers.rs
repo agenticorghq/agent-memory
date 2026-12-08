@@ -184,6 +184,15 @@ impl PipelinePool {
         }
     }
 
+    /// The agents this pool has met since it started.
+    pub fn seen(&self) -> Vec<AgentId> {
+        self.shared
+            .state
+            .lock()
+            .map(|s| s.seen.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
     /// Agents waiting or running.
     pub fn backlog(&self) -> usize {
         self.shared.state.lock().map(|s| s.queued.len() + s.running.len()).unwrap_or(0)

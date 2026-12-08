@@ -73,6 +73,7 @@ pub struct Running {
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
     background: Arc<Background>,
+    engine: Arc<Engine>,
     _lock: InstanceLock,
 }
 
@@ -146,6 +147,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
         rate_limits: cfg.rate_limits.unwrap_or_else(|| Some(Default::default())),
+        backup_dir: Some(layout.root.join("backups")),
         ..EngineConfig::default()
     };
     #[allow(unused_mut)]
@@ -180,6 +182,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         single_user: settings.single_user,
         name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
     };
+    let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
     let mut gateway = Gateway::new(engine, auth, info).with_background(background.clone());
     if let Some(d) = cfg.test_delay {
@@ -209,6 +212,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         identity,
         listeners,
         background,
+        engine: gateway_engine,
         _lock: lock,
     })
 }
@@ -233,5 +237,11 @@ impl Running {
         self.shared.timers.stop();
         self.shared.pool.shutdown();
         self.background.stop();
+        // The workers are stopped: release what they held and checkpoint every open store.
+        let agents = self.background.pool().seen();
+        let r = self.engine.shutdown(&agents);
+        if r.leases_released > 0 {
+            eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
+        }
     }
 }

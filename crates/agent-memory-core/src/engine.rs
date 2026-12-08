@@ -53,6 +53,8 @@ pub struct EngineConfig {
     /// Token-bucket limits on agent writes (ingestion §3.5); `None`: unlimited (the engine
     /// default, so traces and benches run unthrottled; the server sets the defaults).
     pub rate_limits: Option<crate::runtime::ratelimit::RateConfig>,
+    /// Where `maintain backup` writes its copies (`<data root>/backups`); `None`: no backups.
+    pub backup_dir: Option<std::path::PathBuf>,
     /// A note section's limit in estimated tokens (`limits.notes_max_tokens`, architecture §12).
     pub notes_max_tokens: u32,
     /// The pipeline back-pressure thresholds (ingestion §3.5).
@@ -77,6 +79,7 @@ impl Default for EngineConfig {
             date_events: true,
             supersede_extracted: true,
             rate_limits: None,
+            backup_dir: None,
             notes_max_tokens: 1200,
             backpressure: Default::default(),
             embed_background_threads: 1,
@@ -294,6 +297,11 @@ impl Engine {
     /// The agent's open store; `None` when the agent does not exist or is not active.
     pub fn store(&self, agent: &str) -> Result<Option<Arc<dyn crate::storage::Store>>, crate::error::ApiError> {
         Ok(self.stores.active(&agent.to_string())?.map(|(_, s)| s))
+    }
+
+    /// Graceful shutdown of the stores, after the workers stopped (server and CLI §6.3).
+    pub fn shutdown(&self, agents: &[crate::storage::AgentId]) -> crate::write::maintain::ShutdownReport {
+        crate::write::maintain::shutdown(self, agents)
     }
 
     pub fn lane_stats(&self) -> LaneStats {

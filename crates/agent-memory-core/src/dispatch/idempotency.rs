@@ -99,6 +99,8 @@ where
                     }
                     return Err(ApiError::conflict("the idempotency key was used with another input").field("meta.idempotency_key"));
                 }
+                // The replay window ended: free the key so it can be used again (ops_idem is unique).
+                txn.clear_idempotency(&caller, key)?;
             }
         }
         let sp = txn.savepoint()?;

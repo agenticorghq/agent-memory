@@ -737,6 +737,26 @@ impl WriteTxn for SqliteWriteTxn {
         crate::notes::finish_watchpoint(self.c(), w, now)
     }
 
+    fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
+        crate::maintain::rebuild_derived(self.c())
+    }
+
+    fn purge_expired(&mut self, p: &PurgePolicy) -> Result<PurgeReport, StoreError> {
+        crate::maintain::purge_expired(self.c(), p)
+    }
+
+    fn clear_idempotency(&mut self, caller: &CredentialId, key: &str) -> Result<(), StoreError> {
+        crate::maintain::clear_idempotency(self.c(), caller, key)
+    }
+
+    fn requeue_dead(&mut self, now: Millis) -> Result<u64, StoreError> {
+        crate::maintain::requeue_dead(self.c(), now)
+    }
+
+    fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
+        crate::maintain::purge_all_content(self.c(), now, reason)
+    }
+
     fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
         crate::lease::release_leases(self.c(), worker)
     }

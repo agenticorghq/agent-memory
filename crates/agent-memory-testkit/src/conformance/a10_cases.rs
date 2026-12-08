@@ -1,0 +1,226 @@
+//! Conformance cases of P1a A10: the outbox read, the hourly purge, requeue, the purge of all
+//! content, rebuilding derived indexes, and the store-level maintenance calls.
+
+use agent_memory_core::storage::*;
+
+use super::*;
+
+fn event(at: i64, subject: &str) -> NewEvent {
+    NewEvent {
+        at,
+        kind: 1,
+        subject: subject.into(),
+        session: None,
+        data: vec![("k".into(), "v".into())],
+    }
+}
+
+fn ops(at: i64, key: Option<&str>) -> OpsEntry {
+    OpsEntry {
+        at,
+        op: "remember".into(),
+        caller: "dev".into(),
+        session: None,
+        affected: vec![],
+        idempotency_key: key.map(str::to_string),
+        input_hash: key.map(|_| "h".to_string()),
+        result: "ok".into(),
+        response: key.map(|_| vec![1, 2, 3]),
+    }
+}
+
+pub(super) fn events_since_pages_in_order(kind: BackendKind) -> Result<(), String> {
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    for i in 1..=5 {
+        s(w.append_events(&[event(i, &format!("m:{i}"))]))?;
+    }
+    s(w.commit())?;
+    let r = s(f.store.read())?;
+    let first = s(r.events_since(EventSeq(0), 3))?;
+    ensure!(
+        first.len() == 3 && first[0].1.subject == "m:1" && first[2].1.subject == "m:3",
+        "first page"
+    );
+    ensure!(first[0].1.data == vec![("k".to_string(), "v".to_string())], "data round-trips");
+    let rest = s(r.events_since(first[2].0, 10))?;
+    ensure!(rest.len() == 2 && rest[1].1.subject == "m:5", "resume after the last seq");
+    ensure!(s(r.events_since(rest[1].0, 10))?.is_empty(), "nothing after the end");
+    ensure!(first[0].0 < first[1].0, "increasing seq");
+    Ok(())
+}
+
+pub(super) fn purge_expired_drops_old_rows_and_frees_keys(kind: BackendKind) -> Result<(), String> {
+    let f = fixture(kind, "agt")?;
+    let day = 86_400_000i64;
+    let now = 100 * day;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    s(w.append_ops(&ops(now - 2 * day, Some("old"))))?;
+    s(w.append_ops(&ops(now - 1000, Some("new"))))?;
+    s(w.append_events(&[event(now - 40 * day, "m:old"), event(now - day, "m:new")]))?;
+    // A dead job older than 30 days and one that is recent.
+    let job = |t: &str, at: i64| NewJob {
+        kind: JobKind::Link,
+        target: t.into(),
+        priority: 1,
+        next_attempt_at: at,
+    };
+    s(w.enqueue(&[job("m:1", now - 40 * day), job("m:2", now - day)]))?;
+    let leases = s(w.claim("w", &[JobKind::Link], now, 1000, 5))?;
+    let dead = JobOutcome::Failed {
+        error: "x".into(),
+        retry_at: None,
+    };
+    for l in &leases {
+        ensure!(s(w.finish(l.job, &l.token, &dead))?, "dead");
+    }
+    ensure!(s(w.pipeline_depth())?.dead_jobs == 2, "two dead jobs");
+    let r = s(w.purge_expired(&PurgePolicy::at(now)))?;
+    ensure!(r.idempotency_keys == 1, "one key past 24 h: {r:?}");
+    ensure!(r.events == 1 && r.dead_jobs == 1, "old event and old dead job: {r:?}");
+    ensure!(
+        s(w.idempotent_response(&"dev".to_string(), "old"))?.is_none(),
+        "the old response is gone"
+    );
+    ensure!(
+        s(w.idempotent_response(&"dev".to_string(), "new"))?.is_some(),
+        "the recent one stays"
+    );
+    // The freed key can be used again.
+    s(w.append_ops(&ops(now, Some("old"))))?;
+    ensure!(s(w.idempotent_response(&"dev".to_string(), "old"))?.is_some(), "reused");
+    // An expired key is also freed on demand.
+    s(w.clear_idempotency(&"dev".to_string(), "new"))?;
+    ensure!(s(w.idempotent_response(&"dev".to_string(), "new"))?.is_none(), "cleared");
+    s(w.commit())?;
+    ensure!(
+        s(f.store.read())?.events_since(EventSeq(0), 10).map_err(|e| e.to_string())?.len() == 1,
+        "durable"
+    );
+    Ok(())
+}
+
+pub(super) fn requeue_dead_runs_jobs_again(kind: BackendKind) -> Result<(), String> {
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let job = |t: &str| NewJob {
+        kind: JobKind::Link,
+        target: t.into(),
+        priority: 1,
+        next_attempt_at: 0,
+    };
+    s(w.enqueue(&[job("m:1"), job("m:2")]))?;
+    let leases = s(w.claim("w", &[JobKind::Link], 5, 1000, 5))?;
+    let dead = JobOutcome::Failed {
+        error: "x".into(),
+        retry_at: None,
+    };
+    for l in &leases {
+        s(w.finish(l.job, &l.token, &dead))?;
+    }
+    // A newer ready job for m:2 covers it: the dead twin is dropped, not duplicated.
+    s(w.enqueue(&[job("m:2")]))?;
+    ensure!(s(w.requeue_dead(10))? == 2, "both dead jobs handled");
+    let d = s(w.pipeline_depth())?;
+    ensure!(d.dead_jobs == 0 && d.ready_jobs == 2, "depth {d:?}");
+    let again = s(w.claim("w", &[JobKind::Link], 10, 1000, 5))?;
+    ensure!(
+        again.len() == 2 && again.iter().all(|l| l.attempts == 0 || l.target == "m:2"),
+        "claimable again"
+    );
+    s(w.commit())?;
+    Ok(())
+}
+
+pub(super) fn purge_all_content_leaves_the_store_empty(kind: BackendKind) -> Result<(), String> {
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let a = s(w.put_session(&SessionWrite {
+        id: "s".into(),
+        parent: None,
+        label: None,
+        model: None,
+        now: 1,
+    }))?;
+    let rids = s(w.insert_memories(&[
+        mem(&f.ids, "first memory of the store", Kind::Fact, 0),
+        mem(&f.ids, "second memory of it", Kind::Fact, 0),
+    ]))?;
+    s(w.enqueue(&[NewJob {
+        kind: JobKind::Encode,
+        target: format!("m:{}", rids[0].0),
+        priority: 1,
+        next_attempt_at: 0,
+    }]))?;
+    s(w.put_note_delta(&NoteDelta {
+        scope: NoteScope::Agent,
+        section: "plan".into(),
+        session: a,
+        op: NoteOp::Set,
+        text: "x".into(),
+        if_etag: None,
+        created_at: 1,
+    }))?;
+    s(w.commit_notes(NoteScope::Agent, a, 2, "d", 1000))?;
+    let id = f.ids.uuid_v7(3);
+    s(w.put_watchpoint(&NewWatchpoint {
+        id,
+        r#ref: format!("w-{}", id.tail10()),
+        on_entity: None,
+        on_file_glob: None,
+        on_tool: Some("t".into()),
+        text: "w".into(),
+        one_shot: true,
+        trust: agent_memory_core::model::enums::Trust::Agent,
+        created_at: 3,
+        created_by: "d".into(),
+    }))?;
+    s(w.append_events(&[event(1, "m:1")]))?;
+    ensure!(s(w.purge_all_content(50, "wipe"))? == 2, "two memories purged");
+    ensure!(s(w.query(&current(100)))?.total == 0, "no memories");
+    ensure!(
+        s(w.pipeline_depth())?.pending_memories == 0 && s(w.pipeline_depth())?.ready_jobs == 0,
+        "no jobs"
+    );
+    ensure!(
+        s(w.notes(NoteScope::Agent, a))?.is_empty() && s(w.watchpoints(false))?.is_empty(),
+        "no working memory"
+    );
+    s(w.commit())?;
+    let r = s(f.store.read())?;
+    ensure!(s(r.events_since(EventSeq(0), 10))?.len() == 1, "the outbox stays");
+    ensure!(s(r.by_ref(&format!("m-{}", "0")))?.is_empty(), "no refs");
+    // Ids are tombstoned: an import cannot resurrect them (checked through a second purge being a no-op).
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    ensure!(s(w.purge_all_content(60, "again"))? == 0, "nothing left");
+    Ok(())
+}
+
+pub(super) fn maintenance_calls_on_the_store(kind: BackendKind) -> Result<(), String> {
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    s(w.insert_memories(&[mem(&f.ids, "a memory about quokkas", Kind::Fact, 0)]))?;
+    let rebuilt = s(w.rebuild_derived())?;
+    ensure!(rebuilt.memories == 1, "rebuilt one memory: {rebuilt:?}");
+    s(w.commit())?;
+    let c = s(f.store.check())?;
+    ensure!(c.ok && c.problems.is_empty(), "sound: {c:?}");
+    s(f.store.checkpoint())?;
+    s(f.store.vacuum())?;
+    match (kind, &f.inst.dir) {
+        (BackendKind::Memory, _) => {
+            ensure!(
+                f.store.backup_into(std::path::Path::new("/nonexistent/x")).is_err(),
+                "memory has no file to back up"
+            );
+        }
+        (_, Some(dir)) => {
+            let dest = dir.path.join("backup-test.db");
+            s(f.store.backup_into(&dest))?;
+            ensure!(dest.metadata().map(|m| m.len() > 0).unwrap_or(false), "the backup file exists");
+            ensure!(f.store.backup_into(&dest).is_err(), "an existing file is not overwritten");
+        }
+        _ => {}
+    }
+    Ok(())
+}

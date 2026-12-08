@@ -33,6 +33,9 @@ macro_rules! read_impl {
             fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
                 crate::notes::watchpoints(self.reads().0, active_only)
             }
+            fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<(EventSeq, NewEvent)>, StoreError> {
+                crate::maintain::events_since(self.reads().0, seq, limit)
+            }
             fn by_ref(&self, short: &ShortRef) -> Result<Vec<MemRid>, StoreError> {
                 self.reads().by_ref(short)
             }

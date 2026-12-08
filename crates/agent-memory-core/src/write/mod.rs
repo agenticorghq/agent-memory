@@ -5,6 +5,7 @@ pub mod agents;
 pub mod capture;
 pub mod forget;
 pub mod intake;
+pub mod maintain;
 pub mod notes;
 pub mod remember;
 pub mod revise;

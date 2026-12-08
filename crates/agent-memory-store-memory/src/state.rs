@@ -115,9 +115,12 @@ pub enum Undo {
     Vector(VecRid, Option<Box<VectorEntry>>),
     Episode(EpisodeRid, Option<Box<(Episode, Vec<EpisodeMessage>)>>),
     Evidence(usize),
+    EvidenceAll(Vec<Evidence>),
     NoteRow((u64, String), Option<NoteRow>),
     NoteDeltas(Vec<NoteDelta>),
     Watch(WatchRid, Option<Box<Watchpoint>>),
+    /// The whole state before a rare bulk change (purge, expiry).
+    State(Box<State>),
 }
 
 fn remove_from<R: PartialEq + Copy>(index: &mut HashMap<String, Vec<R>>, key: &str, rid: R) {
@@ -301,6 +304,7 @@ impl State {
                 self.set_episode(rid, v.map(|b| *b));
             }
             Undo::Evidence(n) => self.evidence.truncate(n),
+            Undo::EvidenceAll(v) => self.evidence = v,
             Undo::NoteRow(k, v) => {
                 match v {
                     Some(r) => self.notes.insert(k, r),
@@ -308,6 +312,7 @@ impl State {
                 };
             }
             Undo::NoteDeltas(v) => self.note_deltas = v,
+            Undo::State(s) => *self = *s,
             Undo::Watch(rid, v) => {
                 match v {
                     Some(w) => self.watchpoints.insert(rid, *w),

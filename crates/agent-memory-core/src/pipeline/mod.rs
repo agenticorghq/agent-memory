@@ -163,7 +163,23 @@ fn finish(
         Ok(()) => JobOutcome::Done,
         Err(e) => {
             txn.rollback_to(sp)?;
-            jobs::failure(lease, now, &e.message)
+            let failed = jobs::failure(lease, now, &e.message);
+            if matches!(failed, JobOutcome::Failed { retry_at: None, .. }) {
+                if let Some(m) = jobs::target_memory(txn, lease)? {
+                    txn.append_events(&[crate::storage::NewEvent {
+                        at: now,
+                        kind: agent_memory_proto::v1::EventKind::StageFailed as i32,
+                        subject: format!("m:{}", m.id.hyphenated()),
+                        session: m.session.clone(),
+                        data: vec![
+                            ("ref".into(), m.r#ref.clone()),
+                            ("stage".into(), format!("{:?}", lease.kind).to_ascii_lowercase()),
+                            ("error".into(), format!("{:?}", e.code).to_ascii_lowercase()),
+                        ],
+                    }])?;
+                }
+            }
+            failed
         }
     };
     txn.finish(lease.job, &lease.token, &outcome)?;

@@ -12,4 +12,5 @@ pub mod recall;
 pub mod relations;
 pub mod reminders;
 pub mod rules;
+pub mod status;
 pub mod walk;

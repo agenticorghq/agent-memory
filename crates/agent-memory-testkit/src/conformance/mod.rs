@@ -44,6 +44,15 @@ pub const CASES: &[(&str, Case)] = &[
     ("notes_deltas_commit_per_session", notes_deltas_commit_per_session),
     ("notes_roll_back_with_the_savepoint", notes_roll_back_with_the_savepoint),
     ("watchpoints_add_list_finish", watchpoints_add_list_finish),
+    // P1a-A10
+    ("events_since_pages_in_order", events_since_pages_in_order),
+    (
+        "purge_expired_drops_old_rows_and_frees_keys",
+        purge_expired_drops_old_rows_and_frees_keys,
+    ),
+    ("requeue_dead_runs_jobs_again", requeue_dead_runs_jobs_again),
+    ("purge_all_content_leaves_the_store_empty", purge_all_content_leaves_the_store_empty),
+    ("maintenance_calls_on_the_store", maintenance_calls_on_the_store),
 ];
 
 /// Runs every case on `kind`; returns the failures.
@@ -62,12 +71,14 @@ macro_rules! ensure {
     };
 }
 
+mod a10_cases;
 mod a2_cases;
 mod a9_cases;
 mod graph_cases;
 mod lexical_cases;
 mod store_cases;
 
+use a10_cases::*;
 use a2_cases::*;
 use a9_cases::*;
 use graph_cases::*;
