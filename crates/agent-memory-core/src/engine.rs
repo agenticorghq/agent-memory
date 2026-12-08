@@ -97,9 +97,6 @@ pub struct Engine {
     /// Bench only: other recall levers (the I1 ablations).
     tuning_override: Mutex<Option<crate::read::recall::tuning::RecallTuning>>,
     op_seq: AtomicU64,
-    /// The local ids handed out with each claimed extraction job, read back at submit.
-    #[cfg(feature = "extraction")]
-    pub(crate) extract_claims: Mutex<HashMap<(String, u64), crate::ingest::input::Built>>,
 }
 
 impl Engine {
@@ -124,8 +121,6 @@ impl Engine {
             fusion_override: Mutex::new(None),
             tuning_override: Mutex::new(None),
             op_seq: AtomicU64::new(0),
-            #[cfg(feature = "extraction")]
-            extract_claims: Mutex::new(HashMap::new()),
         }
     }
 
