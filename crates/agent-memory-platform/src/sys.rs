@@ -150,6 +150,126 @@ pub fn raw_fd(f: &impl AsRawFd) -> RawFd {
     f.as_raw_fd()
 }
 
+// ---- the kernel user keyring (access 6.4, AC-16) --------------------------------------------------
+//
+// Raw `add_key` and `keyctl` calls (no crate): a cache of access tokens in the user keyring `@u`,
+// each key with a timeout equal to the token's remaining lifetime. Docker's default seccomp profile
+// answers `EPERM`; a full quota answers `EDQUOT`; the callers fall back to a file.
+
+/// `KEY_SPEC_USER_KEYRING`.
+#[cfg(target_os = "linux")]
+const KEY_SPEC_USER_KEYRING: libc::c_long = -4;
+#[cfg(target_os = "linux")]
+const KEYCTL_REVOKE: libc::c_long = 3;
+#[cfg(target_os = "linux")]
+const KEYCTL_SEARCH: libc::c_long = 10;
+#[cfg(target_os = "linux")]
+const KEYCTL_READ: libc::c_long = 11;
+#[cfg(target_os = "linux")]
+const KEYCTL_SET_TIMEOUT: libc::c_long = 15;
+
+/// Adds (or replaces) a `user` key `desc` with `payload` in `@u`, expiring in `timeout_s` seconds.
+#[cfg(target_os = "linux")]
+pub fn keyring_add(desc: &str, payload: &[u8], timeout_s: u32) -> io::Result<()> {
+    let desc = CString::new(desc).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    // SAFETY: add_key reads the NUL-terminated type and description and `payload.len()` bytes of
+    // `payload`, all valid for the call; the keyring is a special id, not a pointer.
+    let id = unsafe {
+        libc::syscall(
+            libc::SYS_add_key,
+            c"user".as_ptr(),
+            desc.as_ptr(),
+            payload.as_ptr(),
+            payload.len(),
+            KEY_SPEC_USER_KEYRING,
+        )
+    };
+    if id == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: keyctl(SET_TIMEOUT) takes a key id and a number of seconds; no pointers.
+    let rc = unsafe { libc::syscall(libc::SYS_keyctl, KEYCTL_SET_TIMEOUT, id, libc::c_ulong::from(timeout_s)) };
+    if rc == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// The payload of the `user` key `desc` in `@u`; `Ok(None)` when there is none, or it expired or was
+/// revoked (`ENOKEY`, `EKEYEXPIRED`, `EKEYREVOKED`).
+#[cfg(target_os = "linux")]
+pub fn keyring_read(desc: &str) -> io::Result<Option<Vec<u8>>> {
+    let desc = CString::new(desc).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    let gone = |e: &io::Error| matches!(e.raw_os_error(), Some(libc::ENOKEY | libc::EKEYEXPIRED | libc::EKEYREVOKED));
+    // SAFETY: keyctl(SEARCH) reads two NUL-terminated strings valid for the call.
+    let id = unsafe {
+        libc::syscall(
+            libc::SYS_keyctl,
+            KEYCTL_SEARCH,
+            KEY_SPEC_USER_KEYRING,
+            c"user".as_ptr(),
+            desc.as_ptr(),
+            0 as libc::c_long,
+        )
+    };
+    if id == -1 {
+        let e = io::Error::last_os_error();
+        return if gone(&e) { Ok(None) } else { Err(e) };
+    }
+    let mut buf = vec![0u8; 1024];
+    // SAFETY: keyctl(READ) writes at most `buf.len()` bytes into `buf`.
+    let n = unsafe { libc::syscall(libc::SYS_keyctl, KEYCTL_READ, id, buf.as_mut_ptr(), buf.len()) };
+    if n == -1 {
+        let e = io::Error::last_os_error();
+        return if gone(&e) { Ok(None) } else { Err(e) };
+    }
+    buf.truncate((n as usize).min(1024));
+    Ok(Some(buf))
+}
+
+/// Revokes the key `desc` (a missing key is not an error).
+#[cfg(target_os = "linux")]
+pub fn keyring_remove(desc: &str) -> io::Result<()> {
+    let desc = CString::new(desc).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    // SAFETY: as in keyring_read.
+    let id = unsafe {
+        libc::syscall(
+            libc::SYS_keyctl,
+            KEYCTL_SEARCH,
+            KEY_SPEC_USER_KEYRING,
+            c"user".as_ptr(),
+            desc.as_ptr(),
+            0 as libc::c_long,
+        )
+    };
+    if id == -1 {
+        let e = io::Error::last_os_error();
+        return if matches!(e.raw_os_error(), Some(libc::ENOKEY | libc::EKEYEXPIRED | libc::EKEYREVOKED)) {
+            Ok(())
+        } else {
+            Err(e)
+        };
+    }
+    // SAFETY: keyctl(REVOKE) takes a key id.
+    let rc = unsafe { libc::syscall(libc::SYS_keyctl, KEYCTL_REVOKE, id) };
+    cvt(if rc == -1 { -1 } else { 0 })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn keyring_add(_desc: &str, _payload: &[u8], _timeout_s: u32) -> io::Result<()> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn keyring_read(_desc: &str) -> io::Result<Option<Vec<u8>>> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn keyring_remove(_desc: &str) -> io::Result<()> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
 /// `RLIMIT_NOFILE` as `(soft, hard)`; `u64::MAX` stands for unlimited.
 #[allow(clippy::unnecessary_cast)] // rlim_t is u64 on 64-bit Linux and a narrower type elsewhere
 pub fn nofile_limits() -> io::Result<(u64, u64)> {

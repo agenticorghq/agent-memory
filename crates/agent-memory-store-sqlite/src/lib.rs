@@ -280,17 +280,28 @@ impl Backend for SqliteBackend {
             .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
         let dir = self.cfg.root.join("agents").join(&location);
         match mode {
-            // SPEC (gap): archiving moves the directory to `trash/` (§2.2, kept 30 days) in P1a;
-            // E1a flips the registry state only, and the store manager refuses archived agents.
+            // P1a A11: the registry says archived and the directory moves to `trash/` (storage
+            // §12, restorable for 30 days); the store manager refuses an archived agent.
             ArchiveMode::Archive => {
                 self.registry.apply(RegistryChange::SetState {
                     agent: rec.agent,
                     state: AgentState::Archived,
                 })?;
+                if dir.exists() {
+                    let trash = self.cfg.root.join("trash");
+                    std::fs::create_dir_all(&trash).map_err(|e| io("trash", e))?;
+                    let mut dest = trash.join(&location);
+                    if dest.exists() {
+                        dest = trash.join(format!("{location}.{}", rec.created_at.max(0)));
+                    }
+                    std::fs::rename(&dir, &dest).map_err(|e| io("archive", e))?;
+                }
             }
             ArchiveMode::Purge => {
-                if dir.exists() {
-                    std::fs::remove_dir_all(&dir).map_err(|e| io("purge", e))?;
+                for d in [dir.clone(), self.cfg.root.join("trash").join(&location)] {
+                    if d.exists() {
+                        std::fs::remove_dir_all(&d).map_err(|e| io("purge", e))?;
+                    }
                 }
                 self.registry.remove(id)?;
             }

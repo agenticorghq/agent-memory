@@ -8,13 +8,8 @@ use agent_memory_testkit::runner::Status;
 use agent_memory_testkit::{run_suite, run_suite_on, trace, BackendKind};
 
 /// `(file, line, mode)` of the steps expected to fail, with the reason.
-const KNOWN_FAILURES: &[(&str, usize, &str, &str)] = &[(
-    "s10_boundaries_p1a",
-    32,
-    "settle",
-    "t17: `agent delete` is not built (P1a), so the agent's credentials are not revoked; the token steps through t15 now pass \
-     through the server layer, and with them the end-state count (line 33, no longer a known failure)",
-)];
+// P1a A11: `agent delete` is built, so S10 t17 passes and nothing is expected to fail.
+const KNOWN_FAILURES: &[(&str, usize, &str, &str)] = &[];
 
 #[test]
 fn every_trace_validates_and_runs() {

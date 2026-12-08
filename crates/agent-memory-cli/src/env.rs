@@ -48,10 +48,11 @@ impl Env {
         }
     }
 
-    /// An environment of its own: every directory under `root`, no variables.
+    /// An environment of its own: every directory under `root`, no variables except
+    /// `AGENT_MEMORY_KEYRING=off` (tests share one real user keyring; the keyring tests turn it on).
     pub fn isolated(root: &std::path::Path, cwd: PathBuf) -> Env {
         Env {
-            vars: BTreeMap::new(),
+            vars: BTreeMap::from([("AGENT_MEMORY_KEYRING".to_string(), "off".to_string())]),
             cwd,
             config_dir: root.join("config"),
             state_dir: root.join("state"),

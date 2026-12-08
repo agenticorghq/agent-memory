@@ -9,7 +9,6 @@
 //! the data root is admin, server and CLI §2), so they run with the server stopped.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use agent_memory_core::ports::{Clock, SystemClock};
 use agent_memory_platform::{fs, keystore};
@@ -62,8 +61,13 @@ pub struct InitReport {
 pub fn open_auth(layout: &Layout, server_id: &str) -> Result<Auth, String> {
     let cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
     let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| format!("registry.db: {e}"))?;
-    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    Auth::open(Arc::new(backend), Some(&layout.server_dir()), clock, server_id.to_string())
+    let clock: std::sync::Arc<dyn Clock> = std::sync::Arc::new(SystemClock);
+    Auth::open(
+        std::sync::Arc::new(backend),
+        Some(&layout.server_dir()),
+        clock,
+        server_id.to_string(),
+    )
 }
 
 #[cfg(not(feature = "sqlite"))]
