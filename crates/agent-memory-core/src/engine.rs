@@ -106,6 +106,11 @@ pub struct Engine {
     pub(crate) embed_gate: crate::runtime::workers::Gate,
     /// Query embeddings run here (2 threads), never behind the pipeline's batches.
     pub(crate) query_pool: Arc<crate::runtime::query_pool::QueryPool>,
+    /// Bench only: other recall settings than the configuration's.
+    recall_override: Mutex<Option<crate::config::RecallConfig>>,
+    /// The latency harness's per-branch timing of the last recall (`set_recall_trace`).
+    recall_trace_on: std::sync::atomic::AtomicBool,
+    last_recall_trace: Mutex<Option<crate::read::recall::trace::RecallTrace>>,
     /// Test only: hold the lexical generator this long (recall deadline tests).
     #[cfg(feature = "testkit")]
     recall_delay: Mutex<Option<std::time::Duration>>,
@@ -147,6 +152,9 @@ impl Engine {
             rates,
             embed_gate,
             query_pool: Arc::new(crate::runtime::query_pool::QueryPool::new(2)),
+            recall_override: Mutex::new(None),
+            recall_trace_on: std::sync::atomic::AtomicBool::new(false),
+            last_recall_trace: Mutex::new(None),
             #[cfg(feature = "testkit")]
             recall_delay: Mutex::new(None),
             scheduler,
@@ -239,6 +247,45 @@ impl Engine {
         if let Ok(mut x) = self.recall_delay.lock() {
             *x = d;
         }
+    }
+
+    /// The recall settings in force (the configuration, or the bench's override), clamped.
+    pub fn recall_config(&self) -> crate::config::RecallConfig {
+        self.recall_override
+            .lock()
+            .ok()
+            .and_then(|o| *o)
+            .unwrap_or(self.cfg.recall)
+            .clamped()
+    }
+
+    /// Bench only: runs `recall` with other settings (`None`: the configured ones), so one run
+    /// compares variants under the same load.
+    #[cfg(feature = "testkit")]
+    pub fn set_recall_config(&self, c: Option<crate::config::RecallConfig>) {
+        if let Ok(mut o) = self.recall_override.lock() {
+            *o = c;
+        }
+    }
+
+    /// Turns the per-branch timing of `recall` on or off (the latency harness; no answer changes).
+    pub fn set_recall_trace(&self, on: bool) {
+        self.recall_trace_on.store(on, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub(crate) fn recall_trace_on(&self) -> bool {
+        self.recall_trace_on.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn put_recall_trace(&self, t: crate::read::recall::trace::RecallTrace) {
+        if let Ok(mut x) = self.last_recall_trace.lock() {
+            *x = Some(t);
+        }
+    }
+
+    /// The timing of the last recall since the previous call (with the trace on).
+    pub fn take_recall_trace(&self) -> Option<crate::read::recall::trace::RecallTrace> {
+        self.last_recall_trace.lock().ok().and_then(|mut x| x.take())
     }
 
     /// The test delay of the lexical generator, if any.
