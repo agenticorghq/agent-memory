@@ -70,6 +70,19 @@ pub fn lexical_episodes(c: &Connection, q: &LexQuery, authors: &[NodeRid], limit
     Ok(hits)
 }
 
+pub fn message_authors(c: &Connection, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
+    let mut st = c
+        .prepare_cached("SELECT seq, author_rid FROM episode_messages WHERE episode_rid = ? AND author_rid IS NOT NULL ORDER BY seq")
+        .map_err(|e| err("message_authors", e))?;
+    let rows = st
+        .query_map([episode.0 as i64], |r| {
+            Ok((r.get::<_, i64>(0)? as u32, NodeRid(r.get::<_, i64>(1)? as u64)))
+        })
+        .and_then(|it| it.collect::<Result<Vec<_>, _>>())
+        .map_err(|e| err("message_authors", e))?;
+    Ok(rows)
+}
+
 pub fn set_message_authors(c: &Connection, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError> {
     let mut st = c
         .prepare_cached("UPDATE episode_messages SET author_rid = ?1 WHERE episode_rid = ?2 AND seq = ?3")

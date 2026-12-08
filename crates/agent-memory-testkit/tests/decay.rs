@@ -316,5 +316,23 @@ fn side_effects_do_not_touch_ops_log_or_the_revision_and_are_dropped_under_back_
             .collect();
         f.engine.side_effects().push(&agent, flood);
         assert!(f.engine.side_effects().dropped() >= DROP_AT as u64 + 10, "{kind:?}");
+        // `status` shows the agent's own count, to the agent and to an admin naming it.
+        let shown = |v: &Value| -> u64 {
+            let d = &v["data"]["side_effects_dropped"];
+            d.as_u64()
+                .or_else(|| d.as_str().and_then(|s| s.parse().ok()))
+                .unwrap_or_else(|| panic!("no count in {v}"))
+        };
+        let own = shown(&f.agent("Status", json!({})));
+        assert_eq!(own, f.engine.side_effects().dropped_of(&agent), "{kind:?}");
+        assert!(own >= DROP_AT as u64 + 10, "{kind:?}: {own}");
+        let admin = f.call(&Caller::admin("adm"), "Status", json!({"meta": {"agent": "agt"}, "input": {}}));
+        assert_eq!(shown(&admin), own, "{kind:?}");
+        assert_eq!(
+            own,
+            f.engine.side_effects().dropped(),
+            "{kind:?}: one agent, so its count is the total"
+        );
+        assert_eq!(f.engine.side_effects().dropped_of(&"other".to_string()), 0, "{kind:?}");
     });
 }

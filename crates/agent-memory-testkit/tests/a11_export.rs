@@ -33,6 +33,8 @@ fn round_trip(from: BackendKind, to: BackendKind) {
     let (_b, dst) = store(to, "agt-src");
     load(&*dst, &stream, ConflictPolicy::Skip).expect("load");
     let back = dump(&*dst, true, 1_000).expect("dump again");
+    let names = |v: &[agent_memory_core::storage::ExportRecord]| v.iter().map(|r| r.type_name()).collect::<Vec<_>>();
+    assert_eq!(names(&back), names(&stream));
     assert_eq!(back.len(), stream.len());
     for (i, (x, y)) in stream.iter().zip(&back).enumerate() {
         assert_eq!(x, y, "record {i} differs between {from:?} and {to:?}");

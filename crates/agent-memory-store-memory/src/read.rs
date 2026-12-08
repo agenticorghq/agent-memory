@@ -199,6 +199,9 @@ macro_rules! read_impl {
                 out.sort();
                 Ok(out)
             }
+            fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
+                Ok(crate::episode_search::message_authors(self.st(), episode))
+            }
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 let mut out: Vec<Evidence> = self.st().evidence.iter().filter(|e| e.episode == episode).copied().collect();
                 out.sort();

@@ -158,6 +158,13 @@ version and is documented here first):
 | `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
 | `status_unavailable` | A write committed, but the read after it for `pending` and `revision` failed (`busy`): the write is answered ok with this warning, never as an error (round 19, audit finding 12) |
 | `dead_jobs` | `status`: the agent has pipeline jobs that failed for good (`maintain requeue` retries them) (round 19) |
+| `core_suppressed` | The self-model left out a core memory whose claim conflicts with an active rule (P1b B6: rules outrank; it returns when the rule or the evidence changes; [model §8.5](agent-memory-model.md#85-admin-view-edits-reverts-and-the-change-feed)) |
+
+`status` also reports `side_effects_dropped` (round 22): how many read side effects (exposures, use
+events, `recalled` events) were dropped and counted under back-pressure since the engine started
+([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads): at 1,024 buffered or queued).
+`status` names an agent, so the count is that agent's own (an admin naming it sees the same). Dropped effects cost a
+little utility only; a count that keeps growing means reads outrun the write lane.
 
 `meta.tokens` is the estimated size of the packed result rendered as text, also when `render` is
 `none` (budgets apply to typed results, §9).
@@ -1536,7 +1543,8 @@ message CountGroup { string key = 1; uint64 count = 2; }
 message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
 message StatusInput {}
 message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;
-                       string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9; }
+                       string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9;
+                       uint64 side_effects_dropped = 10; }   // round 22: read side effects dropped under back-pressure since the engine started (the named agent's own)
 ```
 
 ### 14.5 host.proto

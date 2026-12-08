@@ -166,6 +166,18 @@ impl Txn<'_> {
         Ok(seq)
     }
 
+    pub(crate) fn put_lineage_impl(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
+        self.identity_undo();
+        let rows = self.st_mut().identity.lineage.entry(change).or_default();
+        for l in lineage {
+            match rows.iter_mut().find(|x| x.memory_id == l.memory_id) {
+                Some(x) => *x = l.clone(),
+                None => rows.push(l.clone()),
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn put_entity_stats_impl(&mut self, deltas: &[EntityStatsDelta]) -> Result<(), StoreError> {
         self.identity_undo();
         let st = self.st_mut();

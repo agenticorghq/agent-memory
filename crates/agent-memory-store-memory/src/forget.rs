@@ -354,8 +354,10 @@ impl Txn<'_> {
             log.push(row.clone());
             return Ok(row.seq);
         }
+        let next = e.seq as usize == log.len() + 1;
         match log.get_mut(e.seq as usize - 1) {
             Some(r) => *r = e.clone(),
+            None if next => log.push(e.clone()),
             None => return Err(not_found("forget_log row")),
         }
         Ok(e.seq)

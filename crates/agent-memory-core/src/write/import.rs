@@ -14,7 +14,7 @@ use crate::redact::redact;
 use crate::storage::*;
 use crate::text::{name_key, text_hash};
 
-type R<T> = Result<T, StoreError>;
+pub(super) type R<T> = Result<T, StoreError>;
 
 fn err(kind: StoreErrorKind, msg: impl Into<String>) -> StoreError {
     StoreError::new(kind, msg)
@@ -29,7 +29,7 @@ fn rd_opt(s: &Option<String>) -> Option<String> {
 }
 
 /// The policy's answer for a record the store already holds.
-fn existing(policy: ConflictPolicy, what: &str, id: &str) -> R<ImportEffect> {
+pub(super) fn existing(policy: ConflictPolicy, what: &str, id: &str) -> R<ImportEffect> {
     match policy {
         ConflictPolicy::Fail => Err(err(StoreErrorKind::Conflict, format!("the store already holds {what} {id}"))),
         ConflictPolicy::Skip => Ok(ImportEffect::Skipped),
@@ -80,10 +80,12 @@ pub fn apply(txn: &mut dyn WriteTxn, r: &ExportRecord, policy: ConflictPolicy) -
         }
         ExportRecord::Vector(v) => vector(txn, v),
         ExportRecord::Tombstone(t) => tombstone(txn, t),
+        // The records P1b added (round 22).
+        other => super::import_p1b::apply(txn, other, policy),
     }
 }
 
-fn ensure_session(txn: &mut dyn WriteTxn, id: &str, at: Millis) -> R<SessionRid> {
+pub(super) fn ensure_session(txn: &mut dyn WriteTxn, id: &str, at: Millis) -> R<SessionRid> {
     if let Some(r) = txn.session_rid(id)? {
         return Ok(r);
     }
@@ -96,7 +98,7 @@ fn ensure_session(txn: &mut dyn WriteTxn, id: &str, at: Millis) -> R<SessionRid>
     })
 }
 
-fn node_rid(txn: &dyn ReadTxn, id: &Uuid, what: &str) -> R<NodeRid> {
+pub(super) fn node_rid(txn: &dyn ReadTxn, id: &Uuid, what: &str) -> R<NodeRid> {
     txn.node_by_id(id)?.ok_or_else(|| {
         err(
             StoreErrorKind::Integrity,
@@ -341,6 +343,7 @@ fn episode(txn: &mut dyn WriteTxn, e: &EpisodeRec, policy: ConflictPolicy) -> R<
         ensure_session(txn, s, e.recorded_at)?;
     }
     let mut messages = Vec::new();
+    let mut authors: Vec<(u32, NodeRid)> = Vec::new();
     let mut bytes = e.bytes;
     let mut changed = false;
     for m in &e.messages {
@@ -349,6 +352,9 @@ fn episode(txn: &mut dyn WriteTxn, e: &EpisodeRec, policy: ConflictPolicy) -> R<
         let mut memories = Vec::new();
         for id in &m.memories {
             memories.extend(mem_rid(txn, id)?);
+        }
+        if let Some(a) = &m.author {
+            authors.push((m.seq, node_rid(txn, a, "an episode message")?));
         }
         messages.push(EpisodeMessage {
             seq: m.seq,
@@ -379,6 +385,11 @@ fn episode(txn: &mut dyn WriteTxn, e: &EpisodeRec, policy: ConflictPolicy) -> R<
         },
         messages,
     })?;
+    if !authors.is_empty() {
+        if let Some(rid) = txn.episode_by_id(&e.id)? {
+            txn.set_message_authors(rid, &authors)?;
+        }
+    }
     Ok(ImportEffect::Applied)
 }
 
@@ -554,6 +565,22 @@ impl NodeMap {
             }
             ExportRecord::Watchpoint(w) => {
                 if let Some(n) = &mut w.on_entity {
+                    map(n);
+                }
+            }
+            ExportRecord::Episode(e) => {
+                for a in e.messages.iter_mut().filter_map(|m| m.author.as_mut()) {
+                    map(a);
+                }
+            }
+            ExportRecord::Core(c) => {
+                if let Some(n) = &mut c.counterpart {
+                    map(n);
+                }
+            }
+            ExportRecord::EntityStats(s) => map(&mut s.node),
+            ExportRecord::ForgetLog(f) => {
+                if let Some(n) = &mut f.placeholder {
                     map(n);
                 }
             }

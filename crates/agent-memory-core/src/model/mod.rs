@@ -5,6 +5,7 @@ pub mod activation;
 pub mod enums;
 pub mod episode;
 pub mod export;
+pub mod export_p1b;
 pub mod forget;
 pub mod graph;
 pub mod identity;
@@ -14,6 +15,7 @@ pub mod memory;
 pub mod notes;
 pub mod predicates;
 pub mod query;
+pub mod registry;
 pub mod vectors;
 
 use agent_memory_proto::time::ms_timestamp;

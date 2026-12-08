@@ -109,7 +109,7 @@ impl Resolver<'_> {
 }
 
 /// Event time of a mention: `valid_from` for episodic memories, else `recorded_at`.
-pub(super) fn mention_at(m: &Memory) -> Millis {
+pub(crate) fn mention_at(m: &Memory) -> Millis {
     match m.stored_kind {
         StoredKind::Experience | StoredKind::Observation if !m.is_rule() => m.valid_from,
         _ => m.recorded_at,

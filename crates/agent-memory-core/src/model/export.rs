@@ -11,6 +11,8 @@ use crate::model::memory::{Appraisal, LinkHints, Millis, RawTriple};
 use crate::model::vectors::SpaceState;
 use crate::ports::Uuid;
 
+pub use crate::model::export_p1b::*;
+
 /// `header.format`.
 pub const FORMAT: &str = "agent-memory-export";
 /// `header.version`.
@@ -163,6 +165,8 @@ pub struct MessageRec {
     pub text: String,
     /// The memories the same text was also written as.
     pub memories: Vec<Uuid>,
+    /// Who said it: a person or agent node (round 22).
+    pub author: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -265,13 +269,22 @@ pub enum ExportRecord {
     Memory(Box<MemoryRec>),
     Supersede(SupersedeRec),
     Signal(SignalRec),
+    Activation(ActivationRec),
     Link(LinkRec),
     Episode(Box<EpisodeRec>),
     Evidence(EvidenceRec),
     Note(NoteRec),
+    NoteDelta(NoteDeltaRec),
     Watchpoint(WatchRec),
+    Core(CoreRec),
+    IdentityLog(IdentityLogRec),
+    IdentityLineage(LineageRec),
+    EntityStats(EntityStatsRec),
+    ForgetLog(ForgetRec),
+    Meta(MetaRec),
     Space(SpaceRec),
     Vector(VectorRec),
+    Event(EventRec),
     Tombstone(TombstoneRec),
     Footer(Footer),
 }
@@ -286,13 +299,22 @@ impl ExportRecord {
             ExportRecord::Memory(_) => "memory",
             ExportRecord::Supersede(_) => "supersede",
             ExportRecord::Signal(_) => "signal",
+            ExportRecord::Activation(_) => "activation",
             ExportRecord::Link(_) => "link",
             ExportRecord::Episode(_) => "episode",
             ExportRecord::Evidence(_) => "evidence",
             ExportRecord::Note(_) => "note",
+            ExportRecord::NoteDelta(_) => "note_delta",
             ExportRecord::Watchpoint(_) => "watchpoint",
+            ExportRecord::Core(_) => "core",
+            ExportRecord::IdentityLog(_) => "identity_log",
+            ExportRecord::IdentityLineage(_) => "identity_lineage",
+            ExportRecord::EntityStats(_) => "entity_stats",
+            ExportRecord::ForgetLog(_) => "forget_log",
+            ExportRecord::Meta(_) => "meta",
             ExportRecord::Space(_) => "space",
             ExportRecord::Vector(_) => "vector",
+            ExportRecord::Event(_) => "event",
             ExportRecord::Tombstone(_) => "tombstone",
             ExportRecord::Footer(_) => "footer",
         }
@@ -319,11 +341,24 @@ pub enum ExportSection {
     /// Supersession pointers and links, a pass over the memories.
     Links,
     Signals,
+    /// The activation columns of the memories (round 22).
+    Activations,
     Episodes,
     Notes,
+    /// Staged note deltas (round 22).
+    NoteDeltas,
     Watchpoints,
+    /// Core memories, the identity log with its lineage, `entity_stats`, the forget log and the
+    /// `store_meta` keys (round 22): after the nodes and memories they name.
+    Cores,
+    IdentityLog,
+    EntityStats,
+    ForgetLog,
+    Meta,
     Spaces,
     Vectors,
+    /// Outbox events (only with `events`).
+    Events,
     Tombstones,
     Done,
 }
@@ -353,6 +388,7 @@ impl Default for ExportCursor {
 pub struct ExportOpts {
     pub episodes: bool,
     pub vectors: bool,
+    pub events: bool,
     pub cursor: ExportCursor,
     pub max_records: u32,
 }
@@ -362,6 +398,7 @@ impl Default for ExportOpts {
         ExportOpts {
             episodes: true,
             vectors: false,
+            events: false,
             cursor: ExportCursor::default(),
             max_records: 2_000,
         }

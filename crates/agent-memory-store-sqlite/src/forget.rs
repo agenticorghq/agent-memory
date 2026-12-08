@@ -296,24 +296,52 @@ pub fn log_forget(c: &Connection, e: &ForgetLogEntry) -> Result<u64, StoreError>
         .map_err(|x| err("log_forget", x))?;
         return Ok(c.last_insert_rowid() as u64);
     }
-    c.execute(
-        "UPDATE forget_log SET at = ?, placeholder_rid = ?, label = ?, requested_by = ?, attribution = ?, reason = ?, counts = ?,
+    let n = c
+        .execute(
+            "UPDATE forget_log SET at = ?, placeholder_rid = ?, label = ?, requested_by = ?, attribution = ?, reason = ?, counts = ?,
            state = ?, start_revision = ?, checkpoint = ? WHERE seq = ?",
-        params![
-            e.at,
-            e.placeholder.map(|x| x as i64),
-            e.label,
-            e.requested_by,
-            e.attribution,
-            e.reason,
-            e.counts,
-            e.state.word(),
-            e.start_revision as i64,
-            e.checkpoint,
-            e.seq as i64
-        ],
-    )
-    .map_err(|x| err("log_forget", x))?;
+            params![
+                e.at,
+                e.placeholder.map(|x| x as i64),
+                e.label,
+                e.requested_by,
+                e.attribution,
+                e.reason,
+                e.counts,
+                e.state.word(),
+                e.start_revision as i64,
+                e.checkpoint,
+                e.seq as i64
+            ],
+        )
+        .map_err(|x| err("log_forget", x))?;
+    if n == 0 {
+        // The next row of an import: inserted with its own seq.
+        let last: i64 = c
+            .query_row("SELECT COALESCE(MAX(seq), 0) FROM forget_log", [], |r| r.get(0))
+            .map_err(|x| err("log_forget", x))?;
+        if e.seq as i64 != last + 1 {
+            return Err(StoreError::new(StoreErrorKind::NotFound, "forget_log row"));
+        }
+        c.execute(
+            "INSERT INTO forget_log(seq, at, kind, placeholder_rid, label, requested_by, attribution, reason, counts, state, start_revision, checkpoint)
+             VALUES (?, ?, 'person', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            params![
+                e.seq as i64,
+                e.at,
+                e.placeholder.map(|x| x as i64),
+                e.label,
+                e.requested_by,
+                e.attribution,
+                e.reason,
+                e.counts,
+                e.state.word(),
+                e.start_revision as i64,
+                e.checkpoint
+            ],
+        )
+        .map_err(|x| err("log_forget", x))?;
+    }
     Ok(e.seq)
 }
 

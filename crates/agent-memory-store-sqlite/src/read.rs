@@ -157,6 +157,9 @@ macro_rules! read_impl {
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 crate::episodes::evidence_in(self.reads().0, episode)
             }
+            fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
+                crate::episode_search::message_authors(self.reads().0, episode)
+            }
             // P1a-A11: export (storage §14)
             fn export_rids(&self, table: ExportTable, after: u64, limit: u32) -> Result<Vec<u64>, StoreError> {
                 self.reads().export_rids(table, after, limit)

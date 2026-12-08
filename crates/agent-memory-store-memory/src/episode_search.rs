@@ -17,6 +17,22 @@ pub fn author_key(episode: EpisodeRid, seq: u32) -> String {
     format!("ema:{:020}:{seq:010}", episode.0)
 }
 
+/// The authors of an episode's messages, by seq.
+pub fn message_authors(st: &State, episode: EpisodeRid) -> Vec<(u32, NodeRid)> {
+    let Some((_, msgs)) = st.episodes.get(&episode) else {
+        return Vec::new();
+    };
+    let mut out: Vec<(u32, NodeRid)> = msgs
+        .iter()
+        .filter_map(|m| {
+            let v = st.kv.get(&author_key(episode, m.seq))?;
+            Some((m.seq, NodeRid(v.parse().ok()?)))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
 pub fn lexical_episodes(st: &State, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Vec<EpisodeHit> {
     if q.terms.is_empty() || limit == 0 {
         return vec![];

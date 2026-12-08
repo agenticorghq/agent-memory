@@ -255,6 +255,7 @@ fn run(
 /// host capture); reads, admin and credential operations never do.
 const RATE_LIMITED: &[&str] = &[
     "Remember",
+    "Reflect",
     "Forget",
     "Capture",
     "Revise",

@@ -100,9 +100,17 @@ fn export_streams_the_records_in_order_with_a_footer_hash() {
         "supersede",
         "link",
         "signal",
+        "activation",
         "episode",
         "note",
+        "note_delta",
         "watchpoint",
+        "core",
+        "identity_log",
+        "identity_lineage",
+        "entity_stats",
+        "forget_log",
+        "meta",
         "space",
         "vector",
         "tombstone",
@@ -541,4 +549,179 @@ fn agent_move_between_two_sqlite_servers_keeps_the_agent_id() {
 fn a_memory_server_to_a_sqlite_server_and_back_gives_identical_records() {
     move_between(BackendChoice::Memory, BackendChoice::Sqlite);
     move_between(BackendChoice::Sqlite, BackendChoice::Memory);
+}
+
+// ---- round 22: P1b's tables travel with the agent -------------------------------------------------
+
+fn engine_call<I: Message>(w: &World, agent: &str, method: &str, input: I) -> agent_memory_core::Reply {
+    let meta = RequestMeta {
+        agent: agent.into(),
+        ..Default::default()
+    };
+    let mut req = Vec::new();
+    prost::encoding::message::encode(1, &meta, &mut req);
+    prost::encoding::message::encode(2, &input, &mut req);
+    let r = w
+        .running()
+        .gateway
+        .engine
+        .handle(&agent_memory_core::Caller::admin("adm_test"), method, &req);
+    assert!(r.ok(), "{method}: {:?}", r.raw().error);
+    r
+}
+
+fn out<O: Message + Default>(r: &agent_memory_core::Reply) -> O {
+    O::decode(r.raw().data.unwrap_or_default().as_slice()).unwrap()
+}
+
+/// The identity admin's edits and a revert (B6), a person forgotten (B7), on top of `seed`.
+fn seed_identity(w: &World, id: &str) {
+    use agent_memory_proto::v1::*;
+    engine_call(
+        w,
+        id,
+        "EntityLink",
+        EntityLinkInput {
+            identity: Some("github:anaruiz".into()),
+            name: Some("Ana Ruiz".into()),
+            kind: Some("person".into()),
+            ..Default::default()
+        },
+    );
+    let edit = |input: IdentityEditInput| out::<IdentityEditOutput>(&engine_call(w, id, "IdentityEdit", input));
+    let value = edit(IdentityEditInput {
+        facet: Facet::Value as i32,
+        text: Some("Correctness over speed where production data is involved.".into()),
+        ..Default::default()
+    });
+    edit(IdentityEditInput {
+        facet: Facet::Lesson as i32,
+        text: Some("Back up before migrations.".into()),
+        ..Default::default()
+    });
+    edit(IdentityEditInput {
+        facet: Facet::Relationship as i32,
+        counterpart: Some("github:anaruiz".into()),
+        text: Some("Ana Ruiz prefers small PRs.".into()),
+        ..Default::default()
+    });
+    edit(IdentityEditInput {
+        r#ref: Some(value.core.unwrap().r#ref),
+        text: Some("Correctness over speed, always.".into()),
+        reason: "sharper".into(),
+        ..Default::default()
+    });
+    engine_call(
+        w,
+        id,
+        "IdentityRevert",
+        IdentityRevertInput {
+            change: 4,
+            reason: "no".into(),
+        },
+    );
+    engine_call(
+        w,
+        id,
+        "Forget",
+        ForgetInput {
+            target: Some(forget_input::Target::Person(ForgetPerson {
+                person: "github:anaruiz".into(),
+                ..Default::default()
+            })),
+            reason: "asked by Ana Ruiz".into(),
+            ..Default::default()
+        },
+    );
+    settle(w, id);
+}
+
+type IdentityView = (String, String, Vec<(u64, String, String)>);
+
+fn identity_view(w: &World, id: &str) -> IdentityView {
+    let r = engine_call(w, id, "IdentityShow", agent_memory_proto::v1::IdentityShowInput::default());
+    let show: agent_memory_proto::v1::IdentityShowOutput = out(&r);
+    let r = engine_call(w, id, "IdentityChanges", agent_memory_proto::v1::IdentityChangesInput::default());
+    let feed: agent_memory_proto::v1::IdentityChangesOutput = out(&r);
+    let lineage = feed
+        .changes
+        .iter()
+        .map(|c| (c.change, c.etag_after.clone(), format!("{:?}", c.lineage)))
+        .collect();
+    (show.self_model, show.etag, lineage)
+}
+
+fn forget_rows(w: &World, id: &str) -> Vec<String> {
+    let (_, store) = w.running().gateway.engine.store_manager().active(&id.to_string()).unwrap().unwrap();
+    let r = store.read().unwrap();
+    let mut rows: Vec<String> = r
+        .forget_logs()
+        .unwrap()
+        .into_iter()
+        .map(|f| format!("{} {:?} {:?} {} {} {}", f.seq, f.label, f.state, f.counts, f.reason, f.requested_by))
+        .collect();
+    rows.push(format!(
+        "{:?} {:?}",
+        r.meta_value("forgotten_seq").unwrap(),
+        r.meta_value("privacy_epoch").unwrap()
+    ));
+    rows
+}
+
+fn move_identity_between(from: BackendChoice, to: BackendChoice) {
+    let a = world(from);
+    let b = world(to);
+    let id = seed(&a, "coder");
+    seed_identity(&a, &id);
+    let before = identity_view(&a, &id);
+    assert!(!before.0.is_empty() && before.2.len() >= 5, "{before:?}");
+    let forgotten = forget_rows(&a, &id);
+    assert!(forgotten[0].contains("Person A (forgotten)"), "{forgotten:?}");
+    let (_, source_lines) = export_to(&a, &id, "source.export");
+    let types: std::collections::BTreeSet<String> = source_lines.iter().map(|l| type_of(l)).collect();
+    for t in ["core", "identity_log", "identity_lineage", "entity_stats", "forget_log", "meta"] {
+        assert!(types.contains(t), "the stream has {t} records: {types:?}");
+    }
+    // This machine holds the target server's admin key as well (the owner of both).
+    let src_keys = b.env.config_dir.join("keys").join(&b.server_id);
+    let dst_keys = a.env.config_dir.join("keys").join(&b.server_id);
+    std::fs::create_dir_all(&dst_keys).unwrap();
+    std::fs::set_permissions(&dst_keys, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    for f in std::fs::read_dir(&src_keys).unwrap().flatten() {
+        if f.file_name().to_string_lossy().starts_with("adm_") {
+            std::fs::copy(f.path(), dst_keys.join(f.file_name())).unwrap();
+        }
+    }
+    let to_url = format!("tls://{}", b.tls_addr());
+    let moved = a.cli(&["agent", "move", &id, "--to", &to_url, "--to-pin", &b.pins().join(",")]);
+    assert_eq!(moved.code, 0, "{}", moved.all());
+    // The self-model (text and etag), the change feed with its lineage, and the forget log are the
+    // same on the target server.
+    settle(&b, &id);
+    assert_eq!(identity_view(&b, &id), before, "identity show, changes and lineage after the move");
+    assert_eq!(forget_rows(&b, &id), forgotten, "the forget log and its meta keys");
+    // The revert ability survives: change 3 (the relationship edit) can still be reverted, from
+    // the self-model the source ended with.
+    let r = engine_call(
+        &b,
+        &id,
+        "IdentityRevert",
+        agent_memory_proto::v1::IdentityRevertInput {
+            change: 3,
+            reason: "after the move".into(),
+        },
+    );
+    let reverted: agent_memory_proto::v1::IdentityRevertOutput = out(&r);
+    assert_eq!(reverted.change.unwrap().etag_before, before.1);
+}
+
+#[test]
+fn agent_move_keeps_the_self_model_lineage_revert_and_forget_log() {
+    move_identity_between(BackendChoice::Sqlite, BackendChoice::Sqlite);
+}
+
+#[test]
+fn agent_move_keeps_the_self_model_between_a_memory_and_a_sqlite_server() {
+    move_identity_between(BackendChoice::Memory, BackendChoice::Sqlite);
+    move_identity_between(BackendChoice::Sqlite, BackendChoice::Memory);
 }

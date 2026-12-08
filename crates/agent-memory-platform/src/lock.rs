@@ -57,6 +57,24 @@ impl InstanceLock {
         }
     }
 
+    /// Takes the lock, polling until `wait` has passed (a test lock that serializes whole runs,
+    /// not the server's: it never waits). On success the holder's pid is recorded as the text a
+    /// later waiter reports; after `wait`, [`LockError::Held`] carries what the holder recorded.
+    pub fn acquire_waiting(path: &Path, wait: std::time::Duration) -> Result<InstanceLock, LockError> {
+        let deadline = std::time::Instant::now() + wait;
+        loop {
+            match InstanceLock::acquire(path) {
+                Ok(mut lock) => {
+                    let _ = lock.set_info(&format!("pid {}", std::process::id()));
+                    return Ok(lock);
+                }
+                Err(LockError::Held(info)) if std::time::Instant::now() >= deadline => return Err(LockError::Held(info)),
+                Err(LockError::Held(_)) => std::thread::sleep(std::time::Duration::from_millis(250)),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
     /// Records what this instance serves (the listeners), replacing what the file held.
     pub fn set_info(&mut self, text: &str) -> io::Result<()> {
         self.file.set_len(0)?;
@@ -82,6 +100,24 @@ mod tests {
         }
         drop(first);
         InstanceLock::acquire(&p).unwrap();
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_waiter_gets_the_lock_when_the_holder_lets_go_and_otherwise_learns_its_pid() {
+        let p = std::env::temp_dir().join(format!("am-lock-wait-{}", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let held = InstanceLock::acquire_waiting(&p, std::time::Duration::ZERO).unwrap();
+        // Another open of the file is another holder: it times out and names the first one's pid.
+        match InstanceLock::acquire_waiting(&p, std::time::Duration::from_millis(300)) {
+            Err(LockError::Held(info)) => assert_eq!(info, format!("pid {}", std::process::id())),
+            other => panic!("{other:?}"),
+        }
+        let q = p.clone();
+        let waiter = std::thread::spawn(move || InstanceLock::acquire_waiting(&q, std::time::Duration::from_secs(10)).is_ok());
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        drop(held);
+        assert!(waiter.join().unwrap(), "the waiter took the lock once it was free");
         let _ = std::fs::remove_file(&p);
     }
 }

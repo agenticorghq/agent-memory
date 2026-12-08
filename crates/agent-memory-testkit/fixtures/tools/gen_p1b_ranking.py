@@ -7,6 +7,8 @@
 * traces/s05_structured_p1b.jsonl (S5): `list` by `min_salience`, `emotion` and `order: salience`,
   and `group_by emotion`.
 * traces/s08_decay_p1b.jsonl (S8): twelve months on the virtual clock (written with B3).
+* traces/s03_retrieval_p1b.jsonl (S3, round 22): the activation and salience factors (R, I) and the
+  `said` subset through an authored episode (B11's generator E with its x1.5 author boost).
 
 Deterministic, standard library only. `python3 tools/gen_p1b_ranking.py` rewrites the files;
 tools/validate.py checks the committed files equal build().
@@ -360,8 +362,176 @@ def s08():
     return out
 
 
+def s03():
+    a = "agt_s3_p1b"
+    meta = {
+        "t": "meta",
+        "suite": "S3",
+        "name": "s03_retrieval_p1b",
+        "phase": "P1b",
+        "modes": ["settle"],
+        "spec": [
+            "agent-memory-evaluation.md#4-deterministic-quality-suites",
+            "agent-memory-evaluation.md#41-suite-subsets-by-phase",
+            "agent-memory-recall.md#31-candidate-generators",
+            "agent-memory-recall.md#32-fusion-and-multipliers",
+            "agent-memory-recall.md#10-rendering-and-budget",
+            "agent-memory-model.md#6-forgetting-as-accessibility",
+        ],
+        "description": (
+            "Retrieval, P1b subset: the activation and salience factors on equal text (a salient failure outranks "
+            "a plain note of the same words, a memory a person found helpful outranks an unused twin), and the "
+            "`said` subset through an authored episode: what a person said is found through their episode, the "
+            "message they authored boosted by 1.5 ahead of an equally relevant one nobody owns. Graded relevance "
+            "over the large P1a corpus with R and I on is gated by the bench (S3 with R and I >= without - 1 point)."
+        ),
+        "gates": {"s3_ndcg10_with_R_and_I_vs_without": ">= -0.01", "said_found_through_episode": 1.0},
+        "later": "P2: fuzzy-resolved queries and utility (U).",
+        "generated_by": GEN,
+    }
+    out = [meta, {"t": "clock", "at": "2026-05-04T09:00:00.000Z"}]
+    out.append({"t": "agent", "create": a, "display_name": "S3 P1b agent"})
+    # I: the same words, a salient outcome against a plain note.
+    out.append(remember(a, "plain_quartz", "Quartz migration scheduled for staging cluster"))
+    out.append(
+        {
+            "t": "capture",
+            "id": "ci_failed_quartz",
+            "agent": a,
+            "cred": "admin",
+            "meta": {"content_trust": "system"},
+            "labels": ["failed_quartz"],
+            "input": {
+                "events": [
+                    {
+                        "outcome": {
+                            "source_kind": "ci",
+                            "outcome": "failure",
+                            "summary": "Quartz migration crashed in staging cluster",
+                            "stakes": 0.9,
+                        }
+                    }
+                ]
+            },
+            "expect": {"data": {"accepted": [{"event": 0, "stage": "received"}]}},
+            "note": "A host's CI failure with high stakes: a salient memory with the same words as the plain note.",
+        }
+    )
+    out.append({"t": "advance", "by": "5m"})
+    out.append(
+        {
+            "t": "recall",
+            "id": "i_salient_first",
+            "agent": a,
+            "subset": "lexical",
+            "input": {"query": "quartz migration staging cluster", "k": 5},
+            "expect": {
+                "active": {"failed_quartz": 3, "plain_quartz": 3},
+                "min_recall": 1.0,
+                "data": {"memories": [{"ref": {"$ref": "failed_quartz"}}, {"ref": {"$ref": "plain_quartz"}}]},
+            },
+            "note": "Salience raises a memory's rank (factor I): the failure leads the plain note of the same words.",
+        }
+    )
+    # R: use. Two twins in an agent of their own (a vector-only run returns every memory of the
+    # agent, so the list is the same two in every mode); the one found helpful is hot and stronger.
+    u = "agt_s3_p1b_use"
+    out.append({"t": "agent", "create": u, "display_name": "S3 P1b use agent"})
+    out.append(remember(u, "twin_a", "Redis replica lag alert silenced during the nightly backup window"))
+    out.append(remember(u, "twin_b", "Redis replica lag alert silenced during the weekly backup window"))
+    out.append({"t": "advance", "by": "2d"})
+    out.append(
+        {
+            "t": "op",
+            "op": "feedback",
+            "id": "twin_b_helped",
+            "agent": u,
+            "input": {"refs": [{"$ref": "twin_b"}], "verdict": "helpful"},
+            "expect": {"data": {"applied": 1}},
+        }
+    )
+    out.append(
+        {
+            "t": "recall",
+            "id": "r_used_first",
+            "agent": u,
+            "subset": "lexical",
+            "input": {"query": "redis replica lag alert silenced backup window", "k": 5},
+            "expect": {
+                "active": {"twin_a": 3, "twin_b": 3},
+                "min_recall": 1.0,
+                "data": {"memories": [{"ref": {"$ref": "twin_b"}}, {"ref": {"$ref": "twin_a"}}]},
+            },
+            "note": "A memory used since is ahead of its unused twin (factor R); shown-only never counts.",
+        }
+    )
+    # said: a person's words are found through their episode.
+    out.append(
+        {
+            "t": "op",
+            "op": "entity link",
+            "id": "link_ana",
+            "agent": a,
+            "bind": {"n_ana": "data.node.ref"},
+            "input": {"identity": "acme:member/ana", "name": "Ana_Ruiz", "kind": "person", "aliases": ["Ana"]},
+        }
+    )
+    out.append(
+        {
+            "t": "capture",
+            "id": "episode_canary",
+            "agent": a,
+            "cred": "admin",
+            "meta": {"content_trust": "person", "session": {"id": "sess-s3"}},
+            "input": {
+                "events": [
+                    {
+                        "at": "2026-05-06T10:00:00.000Z",
+                        "episode": {
+                            "messages": [
+                                {"role": "user", "text": "The canary gate blocked the deploy again today."},
+                                {
+                                    "role": "user",
+                                    "text": "The canary gate blocked the deploy again this week and nobody noticed.",
+                                    "author": {"identity": "acme:member/ana", "name": "Ana_Ruiz", "kind": "person"},
+                                },
+                            ]
+                        },
+                    }
+                ]
+            },
+            "expect": {"data": {"accepted": [{"event": 0, "stage": "received"}]}},
+        }
+    )
+    out.append({"t": "advance", "by": "1m"})
+    out.append(
+        {
+            "t": "recall",
+            "id": "said_unseeded",
+            "agent": a,
+            "subset": "lexical",
+            "input": {"query": "canary gate blocked the deploy", "k": 5},
+            "expect": {"data": {"evidence": [{"seq": 0}, {"seq": 1}]}},
+            "note": "Without a person named, the shorter message leads by BM25.",
+        }
+    )
+    out.append(
+        {
+            "t": "recall",
+            "id": "said_ana",
+            "agent": a,
+            "subset": "said",
+            "input": {"query": "What did Ana_Ruiz say about the canary gate that blocked the deploy?", "k": 5},
+            "expect": {"data": {"evidence": [{"seq": 1, "author": {"$ref": "n_ana"}}, {"seq": 0}]}},
+            "note": "A seed's own message is boosted by 1.5 ahead of the equally relevant one: her words are found through her episode.",
+        }
+    )
+    return out
+
+
 def build():
     return {
+        "s03_retrieval_p1b.jsonl": [line(o) for o in s03()],
         "s06_appraisal_p1b.jsonl": [line(o) for o in s06()],
         "s05_structured_p1b.jsonl": [line(o) for o in s05()],
         "s08_decay_p1b.jsonl": [line(o) for o in s08()],

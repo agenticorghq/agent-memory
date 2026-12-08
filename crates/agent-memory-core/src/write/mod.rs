@@ -2,17 +2,21 @@
 //! path is `intake`.
 
 pub mod agents;
+pub mod authors;
 pub mod capture;
 pub mod capture_events;
 pub mod entities;
 pub mod export;
+pub(crate) mod export_p1b;
 pub mod feedback;
 pub mod forget;
 pub mod import;
+pub(crate) mod import_p1b;
 pub mod intake;
 pub mod maintain;
 pub mod notes;
 pub mod outcomes;
+pub mod reflect;
 pub mod remember;
 pub mod revise;
 pub mod rule_keys;
