@@ -17,6 +17,8 @@ pub enum JobKind {
     Decay = 9,
     /// Adds the vector of a memory encoded without one (ingestion §3.2).
     Reembed = 11,
+    /// Forgetting a person in this store, one resumable step per job (ingestion §14.1); target `f:<forget_log seq>`.
+    ForgetPerson = 14,
     /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
     Consolidate = 15,
 }
@@ -31,6 +33,7 @@ impl JobKind {
             5 => JobKind::Reappraise,
             9 => JobKind::Decay,
             11 => JobKind::Reembed,
+            14 => JobKind::ForgetPerson,
             15 => JobKind::Consolidate,
             _ => return None,
         })

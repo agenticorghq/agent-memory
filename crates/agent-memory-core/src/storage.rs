@@ -15,6 +15,7 @@ pub use crate::model::export::{
     ConflictPolicy, ExportCursor, ExportOpts, ExportRecord, ExportSection, ExportStats, ExportTable, ImportEffect, RecordSink, SessionRec,
     TombstoneRec,
 };
+pub use crate::model::forget::*;
 pub use crate::model::graph::*;
 pub use crate::model::identity::*;
 pub use crate::model::jobs::*;
@@ -167,6 +168,9 @@ pub enum RegistryChange {
         known: bool,
     },
     // P1b-B5 end
+    // P1b-B7: after a person was forgotten, compact the registry file and truncate its WAL so the
+    // deleted index rows leave no bytes behind (FP-1).
+    Compact,
 }
 
 /// A storage driver: an embedded data root, a Postgres database, or memory.
@@ -230,25 +234,6 @@ pub trait Registry: Send + Sync {
     /// The agents whose store knows the external identity `ns:id`, by agent id.
     fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError>;
     // P1b-B5 end
-}
-
-// P1b-B5
-/// An alias to add to a node.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AliasWrite {
-    pub node: NodeRid,
-    pub alias: String,
-}
-
-// P1b-B5
-/// An external identity (`namespace:id`) to link to a node.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct IdentityLink {
-    pub node: NodeRid,
-    pub identity: String,
-    pub asserted_by: String,
-    pub trust: crate::model::enums::Trust,
-    pub at: Millis,
 }
 
 // P1a-A10: maintenance, purge and the outbox
@@ -326,6 +311,11 @@ pub trait Store: Send + Sync {
     /// Called only by the store's writer lane.
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
     fn close(&self) -> Result<(), StoreError>;
+    /// P1b B7: physical erasure after a person was forgotten: merge the lexical indexes, compact
+    /// the file, truncate the WAL (storage rule 8). A backend without files has nothing to do.
+    fn secure_cleanup(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
     // P1a-A3: the background migrator and the store manager's tuning (storage §7.2, §13).
     /// Applies pending schema steps, each in its own short transaction on the writer connection
     /// (so it waits for the store's current batch and runs between batches). A store opened on an
@@ -553,6 +543,15 @@ pub trait ReadTxn {
     /// Derived aggregates of an entity (H28).
     fn entity_stats(&self, node: NodeRid) -> Result<Option<EntityStats>, StoreError>;
     // P1b-B6 end
+    // P1b-B7: forgetting a person (ingestion §14.1)
+    /// Texts of `kind` with a row id after `after` that contain any of `forms` (case-insensitive
+    /// substring: the core verifies word boundaries), in row order, at most `limit`. Notes are
+    /// keyed by scope and section: all matches come back at once.
+    fn texts_containing(&self, forms: &[String], kind: TextKind, after: u64, limit: u32) -> Result<Vec<TextRow>, StoreError>;
+    fn forget_log(&self, seq: u64) -> Result<Option<ForgetLogEntry>, StoreError>;
+    /// Every `forget_log` row, oldest first.
+    fn forget_logs(&self) -> Result<Vec<ForgetLogEntry>, StoreError>;
+    // P1b-B7 end
     // P1b-B2: appraisal (model §4)
     /// The calibration statistics of one `(model, dimension)` (model §4.3); `None` before the
     /// first report.
@@ -761,6 +760,18 @@ pub trait WriteTxn: ReadTxn {
     /// Folds deltas into the entities' stats (additive counters, extremes for instants and salience).
     fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError>;
     // P1b-B6 end
+    // P1b-B7: forgetting a person
+    /// Replaces texts (pseudonymisation only): hashes and lexical rows follow, the memory's vectors
+    /// are deleted, `row_version` is bumped. Returns the rows rewritten.
+    fn rewrite_texts(&mut self, t: &[TextRewrite]) -> Result<u64, StoreError>;
+    /// Moves up to `limit` rows that refer to `from` (mentions, claim ends, message authors,
+    /// counterparts, watchpoints) to `into`, and folds `from`'s stats into `into`'s when done.
+    fn repoint_node(&mut self, from: NodeRid, into: NodeRid, limit: u32) -> Result<RepointReport, StoreError>;
+    /// Deletes a node with its names, aliases, identities, trigram rows and spans; writes the tombstone.
+    fn erase_node(&mut self, node: NodeRid, t: &Tombstone) -> Result<(), StoreError>;
+    /// Inserts a `forget_log` row (`seq` 0) or replaces the row with its `seq`; returns the `seq`.
+    fn log_forget(&mut self, e: &ForgetLogEntry) -> Result<u64, StoreError>;
+    // P1b-B7 end
     // P1b-B2: appraisal (model §4)
     /// Upserts the calibration statistics of `(model, dimension)`.
     fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError>;

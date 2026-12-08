@@ -55,7 +55,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             subject = Some(s);
             None
         }
-        Some(Target::Person(_)) => return Err(ApiError::unsupported("forget --person (pseudonymisation) arrives in P1b").field("person")),
+        Some(Target::Person(p)) => return crate::forget_person::request(ctx, p, &reason),
         Some(Target::Source(_)) => return Err(ApiError::unsupported("forget --source needs document projections (P2)").field("source")),
     };
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {

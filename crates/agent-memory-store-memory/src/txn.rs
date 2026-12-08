@@ -643,6 +643,24 @@ impl WriteTxn for Txn<'_> {
     }
     // P1b-B6 end
 
+    // P1b-B7
+    fn rewrite_texts(&mut self, t: &[TextRewrite]) -> Result<u64, StoreError> {
+        self.rewrite_texts_impl(t)
+    }
+
+    fn repoint_node(&mut self, from: NodeRid, into: NodeRid, limit: u32) -> Result<RepointReport, StoreError> {
+        self.repoint_node_impl(from, into, limit)
+    }
+
+    fn erase_node(&mut self, node: NodeRid, t: &Tombstone) -> Result<(), StoreError> {
+        self.erase_node_impl(node, t)
+    }
+
+    fn log_forget(&mut self, e: &ForgetLogEntry) -> Result<u64, StoreError> {
+        self.log_forget_impl(e)
+    }
+    // P1b-B7 end
+
     fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
         self.put_note_delta_impl(d)
     }

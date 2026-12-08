@@ -20,3 +20,17 @@
 {"t":"op","op":"identity edit","id":"self_know","agent":"agt_s11b_a","input":{"facet":"self_knowledge","text":"I tend to over-scope refactors; agree scope first."}}
 {"t":"settle","agent":"agt_s11b_a"}
 {"t":"about","id":"p07_about_self","agent":"agt_s11b_a","input":{"entity":"self"},"expect":{"data":{"text":{"$has":"self_knowledge: I tend to over-scope refactors"}}},"note":"about self adds the self-knowledge core memories (recall §5.2)."}
+{"t":"op","op":"entity link","id":"link_dana","agent":"agt_s11b_a","input":{"identity":"github:dana","name":"Dana_Cole","kind":"person","aliases":["Dana"]}}
+{"t":"remember","agent":"agt_s11b_a","label":"dana1","input":{"text":"Dana_Cole prefers terse commit messages.","kind":"preference","about":["github:dana"]}}
+{"t":"remember","agent":"agt_s11b_a","label":"dana2","input":{"text":"Reviewed the migration with Dana_Cole on Tuesday.","kind":"event","about":["github:dana"]}}
+{"t":"settle","agent":"agt_s11b_a"}
+{"t":"forget","id":"f01_dry_run","agent":"agt_s11b_a","meta":{"dry_run":true},"input":{"person":{"person":"github:dana"}},"expect":{"data":{"people":[{"state":"queued","label":"Person A (forgotten)","identities":1,"aliases":1}]}},"note":"A dry run counts and changes nothing (FP-9)."}
+{"t":"about","id":"f02_still_known","agent":"agt_s11b_a","input":{"entity":"Dana_Cole"},"expect":{"entity":{"name":"Dana_Cole"}}}
+{"t":"forget","id":"f03_forget","agent":"agt_s11b_a","input":{"person":{"person":"github:dana"},"reason":"asked by Dana"},"expect":{"data":{"people":[{"state":"queued","label":"Person A (forgotten)"}]}},"note":"The request answers queued with the placeholder; the job runs in the pipeline (I-17)."}
+{"t":"settle","agent":"agt_s11b_a"}
+{"t":"about","id":"f04_gone_by_name","agent":"agt_s11b_a","input":{"entity":"Dana_Cole"},"expect":{"error":"not_found","field":"entity"}}
+{"t":"about","id":"f05_gone_by_identity","agent":"agt_s11b_a","input":{"entity":"github:dana"},"expect":{"error":"not_found","field":"entity"}}
+{"t":"about","id":"f06_placeholder","agent":"agt_s11b_a","input":{"entity":"Person A (forgotten)"},"expect":{"entity":{"kind":"person"},"data":{"text":{"$has":"Person A (forgotten) prefers terse commit messages."}}},"note":"Everything learned stays, attached to the placeholder (FP-2)."}
+{"t":"about","id":"f07_episode_text","agent":"agt_s11b_a","input":{"entity":"Person A (forgotten)"},"expect":{"data":{"text":{"$has":"Reviewed the migration with Person A (forgotten) on Tuesday."}}}}
+{"t":"forget","id":"f08_unknown","agent":"agt_s11b_a","input":{"person":{"person":"github:dana"}},"expect":{"error":"not_found","field":"person"},"note":"The person is gone: forgetting again resolves nothing."}
+{"t":"forget","id":"f09_name_fan_out","agent":"agt_s11b_a","cred":"admin","input":{"person":{"person":"Person A (forgotten)","all_agents":true}},"expect":{"error":"invalid_input","field":"person"},"note":"A fan-out needs an identity, never a name (FP-7)."}
