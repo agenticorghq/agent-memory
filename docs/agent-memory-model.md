@@ -13,6 +13,13 @@ the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-writ
   running instances and sub-agents of that agent share it and act as one individual; sessions and
   trajectories only separate their working memory and the provenance of what they saw
   ([architecture §10](agent-memory-architecture.md#10-tenancy-one-store-per-agent)).
+- **One agent, many threads, one memory** (T1, round 27). A persistent agent is talked to for years
+  in a main conversation and in threads forked from it. Threads are sessions of the same agent:
+  there is no per-thread memory. What a thread learns is the agent's at once, and every memory
+  records the thread it was learned in, its title and the host's link to reopen it, so the agent
+  can go back for the conversation behind it (`get --trace`). A fork's copied context is not
+  captured twice, and text the host injected (a carry-over document, a compaction summary) is never
+  extracted ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
 - The agent decides what to keep (`remember`), when to look (`recall`, `about`), what it learned
   (`reflect`) and what was wrong (`forget`). The host records what happens around the agent
   automatically (`capture`: turns, tests, CI, reviews, merges, reverts, costs, people's feedback).

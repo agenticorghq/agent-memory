@@ -10,3 +10,4 @@ include!("types_08.rs");
 include!("types_09.rs");
 include!("types_10.rs");
 include!("types_11.rs");
+include!("types_12.rs");

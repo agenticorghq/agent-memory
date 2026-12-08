@@ -67,6 +67,8 @@ fn cut(text: &str) -> String {
 /// Builds the input of an episode; `None` when the episode is gone.
 pub fn build(txn: &dyn ReadTxn, rid: EpisodeRid, cfg: &EngineConfig, now: Millis) -> Result<Option<Built>, StoreError> {
     let Some((ep, messages)) = txn.episode(rid)? else { return Ok(None) };
+    // T1: host-injected text (a carry-over document, a compaction summary) is never extracted.
+    let messages: Vec<EpisodeMessage> = messages.into_iter().filter(|m| !m.injected).collect();
     let mut nodes = txn.nodes_by_key(&candidates(&messages))?;
     nodes.sort_by_key(|n| n.rid);
     nodes.dedup_by_key(|n| n.rid);

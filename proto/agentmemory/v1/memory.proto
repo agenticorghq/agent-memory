@@ -23,7 +23,14 @@ message Memory {
   optional string rule_key = 33; optional Polarity polarity = 34; optional RuleScope rule_scope = 35;
   optional float score = 36;                                                           // recall only
   optional FeedbackMark feedback = 37;                                                // recall only: the open mark that demoted it (F1)
+  repeated EvidenceRef evidence = 38;                                                  // get --trace only (T1)
 }
+message EvidenceRef { string episode = 1; uint32 seq = 2; }                               // a message of an episode (T1)
+// T1: a session as provenance: where a memory was learned and how to reopen it
+message SessionInfo { string id = 1; optional string kind = 2; optional string title = 3; optional string link = 4;
+                      optional ForkPoint fork_of = 5; optional string parent = 6; optional string label = 7;
+                      google.protobuf.Timestamp started_at = 8; google.protobuf.Timestamp last_seen_at = 9;
+                      uint64 memories = 10; uint64 episodes = 11; }
 message Node { string id = 1; string ref = 2; string name = 3; string kind = 4; repeated string aliases = 5;
                repeated string identities = 6; bool is_self = 7; optional string summary = 8; }
 message GraphNode { Node node = 1; uint32 depth = 2; }
@@ -36,9 +43,11 @@ message Source { string id = 1; string ref = 2; string node = 3; string uri = 4;
 // memory: the ref of the memory that carries the text; counterpart: a node ref
 message CoreMemory { string id = 1; string ref = 2; string memory = 3; Facet facet = 4; optional string counterpart = 5;
                      CoreStatus status = 6; float strength = 7; string text = 8; reserved 9; optional uint64 last_change = 10; }
-message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; optional string author = 4; optional string name = 5; string text = 6; }
+message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; optional string author = 4; optional string name = 5; string text = 6;
+                         bool injected = 7; }                                         // injected: host-injected text (carry-over, summary), never extracted (T1)
 message Episode { string id = 1; string ref = 2; optional string session = 3; optional string trajectory = 4;
-                  google.protobuf.Timestamp occurred_at = 5; string state = 6; repeated EpisodeMessage messages = 7; bool purged = 8; }
+                  google.protobuf.Timestamp occurred_at = 5; string state = 6; repeated EpisodeMessage messages = 7; bool purged = 8;
+                  uint32 total_messages = 9; }                                         // messages may be a window of total_messages (T1)
 message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional google.protobuf.Timestamp first_at = 3;
                       optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
                       map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }

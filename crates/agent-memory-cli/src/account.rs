@@ -30,6 +30,7 @@ pub(crate) fn call_reply<I: Message>(
     input: &I,
 ) -> Result<client::Reply, CallError> {
     let meta = MetaParts {
+        thread: Default::default(),
         agent: &s.agent_id,
         render: Render::None,
         idempotency_key: None,

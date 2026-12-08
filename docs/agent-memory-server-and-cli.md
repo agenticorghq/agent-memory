@@ -718,6 +718,7 @@ while streaming, an atomic install into a content-addressed cache.
 | `AGENT_MEMORY_TOKEN`, `AGENT_MEMORY_TOKEN_FILE` | A host-injected access token, or a file the host rewrites before expiry ([access §6.6](agent-memory-access.md#66-tokens-for-sandboxed-agents)) |
 | `AGENT_MEMORY_ROOT` | Repository root for identity files, when the working directory is outside it |
 | `AGENT_MEMORY_SESSION`, `AGENT_MEMORY_PARENT_SESSION`, `AGENT_MEMORY_SUBAGENT` | Session id, the parent session of a sub-agent, and the sub-agent's label |
+| `AGENT_MEMORY_THREAD_KIND`, `AGENT_MEMORY_THREAD_TITLE`, `AGENT_MEMORY_THREAD_LINK`, `AGENT_MEMORY_FORK_OF` | T1 (round 27): the session's thread fields: `main`, `thread`, `subagent` or `task`; a title; the host's link to reopen the thread; the session it was forked from ([interfaces §3.1](agent-memory-interfaces.md#31-request-metadata)) |
 | `AGENT_MEMORY_TRAJECTORY` | The current task or attempt (outcomes; staging from P2) |
 | `AGENT_MEMORY_MODEL` | Label of the model running the agent; informational. Only a label asserted by an admin client is used for self-report calibration ([model §4.3](agent-memory-model.md#43-calibrating-self-report)) |
 | `AGENT_MEMORY_FORMAT` | `text` (default for agents) or `json` |

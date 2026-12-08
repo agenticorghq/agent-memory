@@ -54,10 +54,13 @@ pub fn episode(c: &Connection, rid: EpisodeRid) -> Result<Option<(Episode, Vec<E
         extracted_at,
     };
     let mut st = c
-        .prepare_cached("SELECT seq, role, source, name, text FROM episode_messages WHERE episode_rid = ? ORDER BY seq")
+        .prepare_cached("SELECT seq, role, source, name, text, injected FROM episode_messages WHERE episode_rid = ? ORDER BY seq")
         .map_err(|e| err("episode", e))?;
-    let rows: Vec<(i64, String, i64, Option<String>, String)> = st
-        .query_map([rid.0 as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+    type Row = (i64, String, i64, Option<String>, String, i64);
+    let rows: Vec<Row> = st
+        .query_map([rid.0 as i64], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+        })
         .and_then(|it| it.collect())
         .map_err(|e| err("episode", e))?;
     let mut links = c
@@ -68,7 +71,7 @@ pub fn episode(c: &Connection, rid: EpisodeRid) -> Result<Option<(Episode, Vec<E
         .and_then(|it| it.collect())
         .map_err(|e| err("episode", e))?;
     let mut messages = Vec::with_capacity(rows.len());
-    for (seq, role, source, name, text) in rows {
+    for (seq, role, source, name, text, injected) in rows {
         messages.push(EpisodeMessage {
             seq: seq as u32,
             role,
@@ -76,6 +79,7 @@ pub fn episode(c: &Connection, rid: EpisodeRid) -> Result<Option<(Episode, Vec<E
             name,
             text,
             memories: links.iter().filter(|l| l.0 == seq).map(|l| MemRid(l.1 as u64)).collect(),
+            injected: injected != 0,
         });
     }
     Ok(Some((ep, messages)))
@@ -152,9 +156,23 @@ pub fn put_episode(c: &Connection, e: &NewEpisode) -> Result<EpisodeRid, StoreEr
         })
         .map_err(|e| err("put_episode", e))?;
     for m in &e.messages {
-        c.prepare_cached("INSERT INTO episode_messages(episode_rid, seq, role, source, name, text) VALUES (?, ?, ?, ?, ?, ?)")
-            .and_then(|mut st| st.execute(params![rid, i64::from(m.seq), m.role, m.source.as_int(), m.name, m.text]))
-            .map_err(|e| err("put_episode", e))?;
+        let hash = agent_memory_core::model::thread::message_hash(&m.role, &m.text);
+        c.prepare_cached(
+            "INSERT INTO episode_messages(episode_rid, seq, role, source, name, text, injected, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .and_then(|mut st| {
+            st.execute(params![
+                rid,
+                i64::from(m.seq),
+                m.role,
+                m.source.as_int(),
+                m.name,
+                m.text,
+                i64::from(m.injected),
+                hash
+            ])
+        })
+        .map_err(|e| err("put_episode", e))?;
         for mem in &m.memories {
             c.prepare_cached("INSERT OR IGNORE INTO episode_message_memories(episode_rid, seq, memory_rid) VALUES (?, ?, ?)")
                 .and_then(|mut st| st.execute(params![rid, i64::from(m.seq), mem.0 as i64]))

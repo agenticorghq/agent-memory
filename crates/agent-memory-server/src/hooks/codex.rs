@@ -32,6 +32,7 @@ fn message(role: &str, text: &str) -> CapturedMessage {
         author: None,
         name: None,
         text: cut(text),
+        injected: None,
     }
 }
 

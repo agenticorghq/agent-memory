@@ -3,6 +3,8 @@
 //! floats in their shortest form. The typed records are the core's (`model::export`); a stream
 //! written here and read back is the same records.
 
+mod threads;
+
 use std::collections::BTreeMap;
 
 use agent_memory_core::model::enums::*;
@@ -210,6 +212,7 @@ pub fn encode(r: &ExportRecord) -> String {
             put(&mut o, "label", os(&s.label));
             put(&mut o, "model", os(&s.model));
             put(&mut o, "started_at", t(s.started_at));
+            threads::put_thread(&mut o, &s.thread);
         }
         ExportRecord::Node(n) => {
             put(&mut o, "id", id(&n.id));
@@ -269,9 +272,14 @@ pub fn encode(r: &ExportRecord) -> String {
                 .messages
                 .iter()
                 .map(|m| {
-                    serde_json::json!({"seq": m.seq, "role": m.role, "source": m.source.word(), "name": os(&m.name),
+                    let mut v = serde_json::json!({"seq": m.seq, "role": m.role, "source": m.source.word(), "name": os(&m.name),
                         "text": m.text, "memories": m.memories.iter().map(id).collect::<Vec<_>>(),
-                        "author": m.author.as_ref().map_or(Value::Null, id)})
+                        "author": m.author.as_ref().map_or(Value::Null, id)});
+                    // T1: written only when set, so exports without threads are unchanged.
+                    if m.injected {
+                        v["injected"] = Value::Bool(true);
+                    }
+                    v
                 })
                 .collect();
             put(&mut o, "messages", Value::Array(msgs));
@@ -631,6 +639,7 @@ pub fn decode(line: &str) -> R<ExportRecord> {
             parent: o.opt_str("parent")?,
             label: o.opt_str("label")?,
             model: o.opt_str("model")?,
+            thread: threads::session_thread(&o)?,
             started_at: o.time("started_at")?,
         }),
         "node" => {
@@ -700,6 +709,7 @@ pub fn decode(line: &str) -> R<ExportRecord> {
                         .map(|s| Uuid::parse(s).ok_or("a message memory is not an id".to_string()))
                         .collect::<R<Vec<_>>>()?,
                     author: m.opt_uuid("author")?,
+                    injected: m.0.get("injected").and_then(Value::as_bool).unwrap_or(false),
                 });
             }
             ExportRecord::Episode(Box::new(EpisodeRec {

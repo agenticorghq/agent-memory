@@ -52,6 +52,8 @@ pub enum GroupBy {
     Day,
     Month,
     Source,
+    /// T1: the id of the session that wrote the memory.
+    Session,
 }
 
 /// `order` of `list` items.
@@ -91,6 +93,8 @@ pub struct MemoryQuery {
     /// P1b-B2: the wire `Emotion` number the memory carries as its first or second label
     /// (`neutral` also matches a memory with no label).
     pub emotion: Option<i32>,
+    /// T1: only memories written in this session (its id).
+    pub session: Option<String>,
     pub order: Order,
     pub limit: u32,
     pub offset: u32,
@@ -129,6 +133,7 @@ impl MemoryQuery {
             stale: None,
             min_salience: None,
             emotion: None,
+            session: None,
             order: Order::Newest,
             limit: 50,
             offset: 0,
@@ -183,6 +188,7 @@ pub fn group_key(m: &Memory, by: GroupBy) -> String {
         GroupBy::Emotion => crate::model::emotion_word(m.appraisal.emotion.max(1)).to_string(),
         GroupBy::Day => format_day(m.valid_from),
         GroupBy::Month => format_month(m.valid_from),
+        GroupBy::Session => m.session.clone().unwrap_or_default(),
     }
 }
 

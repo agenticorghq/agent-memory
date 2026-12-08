@@ -17,6 +17,7 @@ pub mod notes;
 pub mod predicates;
 pub mod query;
 pub mod registry;
+pub mod thread;
 pub mod vectors;
 
 use agent_memory_proto::time::ms_timestamp;
@@ -158,6 +159,7 @@ pub fn memory_to_wire(m: &Memory, txn: &dyn ReadTxn, detail: Option<String>) -> 
         stale: m.stale,
         supersedes,
         session: m.session.clone(),
+        evidence: vec![],
         trajectory: m.trajectory.clone(),
         mentions,
         tags: m.tags.clone(),

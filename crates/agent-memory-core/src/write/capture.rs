@@ -17,6 +17,7 @@ use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{Stage, Trust};
+use crate::model::thread::message_hash;
 use crate::model::{short_ref, RefKind};
 use crate::redact::redact;
 use crate::runtime::lanes::Priority;
@@ -101,13 +102,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let now = ctx.now;
     let connection = ctx.grant.trust;
     let session = ctx.session_id();
-    let sess_write = ctx.meta.session.as_ref().map(|s| SessionWrite {
-        id: s.id.clone(),
-        parent: s.parent.clone(),
-        label: s.label.clone(),
-        model: s.model.clone(),
-        now,
-    });
+    let sess_write = ctx.session_write()?;
     let extract = ctx.engine.cfg.extract_jobs;
     // Prepare every episode outside the lane: redaction and trust are pure.
     let mut prepared = Vec::new();
@@ -147,6 +142,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 name: m.name.clone(),
                 text,
                 memories: vec![],
+                injected: m.injected.unwrap_or(false),
             });
         }
         let id = ctx.engine.ids.uuid_v7(now);
@@ -187,8 +183,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let trust = ctx.grant.trust;
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
         if let Some(s) = &sess_write {
-            txn.put_session(s)?;
+            crate::write::threads::upsert(txn, s)?;
         }
+        // T1: a forked session's capture leaves out the prefix its lineage already holds.
+        let lineage = match &sess_write {
+            Some(s) => fork_lineage(txn, &s.id)?,
+            None => vec![],
+        };
         let mut accepted = Vec::new();
         let mut affected = Vec::new();
         for (i, item) in prepared.into_iter().enumerate() {
@@ -202,11 +203,23 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                         r#ref: Some(r#ref),
                         episode: None,
                         stage: Stage::Received.to_wire(),
+                        inherited: 0,
                     });
                     continue;
                 }
                 Item::Episode(e) => *e,
             };
+            let inherited = drop_inherited(txn, &lineage, &mut ep)?;
+            if ep.0.messages.is_empty() {
+                accepted.push(CaptureAccepted {
+                    event: i as u32,
+                    r#ref: None,
+                    episode: None,
+                    stage: Stage::Received.to_wire(),
+                    inherited,
+                });
+                continue;
+            }
             tie_to_memories(txn, &mut ep.0);
             let r#ref = ep.0.episode.r#ref.clone();
             let rid = txn.put_episode(&ep.0)?;
@@ -237,7 +250,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 txn.put_entity_stats(&deltas)?;
             }
             let ep = ep.0;
-            if extract {
+            if extract && ep.messages.iter().any(|m| !m.injected) {
                 txn.enqueue(&[NewJob {
                     kind: JobKind::Extract,
                     target: format!("e:{}", rid.0),
@@ -251,6 +264,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 r#ref: None,
                 episode: Some(r#ref),
                 stage: Stage::Received.to_wire(),
+                inherited,
             });
         }
         let out = CaptureOutput { accepted, need_file: None };
@@ -270,6 +284,66 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             .join(" ")
     ));
     Ok(out)
+}
+
+/// The most fork levels a lineage follows.
+const MAX_LINEAGE: usize = 32;
+
+/// A forked session and the sessions it was forked from, nearest first; empty when the session
+/// is not a fork (only forks copy a parent's conversation).
+fn fork_lineage(txn: &dyn WriteTxn, id: &str) -> Result<Vec<SessionRid>, StoreError> {
+    let mut out = Vec::new();
+    let mut next = Some(id.to_string());
+    while let Some(cur) = next.take() {
+        if out.len() >= MAX_LINEAGE {
+            break;
+        }
+        let Some(rid) = txn.session_rid(&cur)? else { break };
+        if out.contains(&rid) {
+            break;
+        }
+        out.push(rid);
+        next = txn
+            .session_infos(std::slice::from_ref(&cur))?
+            .into_iter()
+            .next()
+            .and_then(|s| s.thread.fork_of)
+            .map(|f| f.session);
+    }
+    if out.len() < 2 {
+        out.clear();
+    }
+    Ok(out)
+}
+
+/// Drops the leading messages of the episode that the lineage already holds (a fork's copied
+/// context, or a transcript sent again from its start), renumbers the rest and their authors, and
+/// returns how many were dropped. Only a prefix is dropped, so a later message that happens to
+/// repeat an earlier one is kept.
+fn drop_inherited(txn: &dyn WriteTxn, lineage: &[SessionRid], ep: &mut (NewEpisode, Vec<(u32, AuthorRef)>)) -> Result<u32, StoreError> {
+    if lineage.is_empty() {
+        return Ok(0);
+    }
+    let hashes: Vec<i64> = ep.0.messages.iter().map(|m| message_hash(&m.role, &m.text)).collect();
+    let seen: std::collections::HashSet<i64> = txn.seen_messages(lineage, &hashes)?.into_iter().collect();
+    let k = hashes.iter().take_while(|h| seen.contains(h)).count();
+    if k == 0 {
+        return Ok(0);
+    }
+    let (episode, authors) = ep;
+    episode.messages.drain(..k);
+    for m in &mut episode.messages {
+        m.seq -= k as u32;
+    }
+    authors.retain(|(seq, _)| *seq >= k as u32);
+    for a in authors.iter_mut() {
+        a.0 -= k as u32;
+    }
+    episode.episode.bytes = episode.messages.iter().map(|m| m.text.len() as u64).sum();
+    if let Some(t) = episode.messages.iter().map(|m| m.source).min_by_key(|t| t.rank()) {
+        episode.episode.min_trust = t;
+    }
+    Ok(k as u32)
 }
 
 /// Ties each message to the memories of the same session whose text is the message's.

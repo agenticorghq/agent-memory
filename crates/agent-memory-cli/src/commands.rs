@@ -236,6 +236,18 @@ pub fn with_env_defaults(env: &Env, g: &mut Globals) {
     if g.subagent.is_none() {
         g.subagent = env.var("AGENT_MEMORY_SUBAGENT").map(str::to_string);
     }
+    // T1: a host that runs threads of one agent names the thread and its fork point.
+    let t = &mut g.thread;
+    for (slot, var) in [
+        (&mut t.kind, "AGENT_MEMORY_THREAD_KIND"),
+        (&mut t.title, "AGENT_MEMORY_THREAD_TITLE"),
+        (&mut t.link, "AGENT_MEMORY_THREAD_LINK"),
+        (&mut t.fork_of, "AGENT_MEMORY_FORK_OF"),
+    ] {
+        if slot.is_none() {
+            *slot = env.var(var).filter(|v| !v.is_empty()).map(str::to_string);
+        }
+    }
     if g.trajectory.is_none() {
         g.trajectory = env.var("AGENT_MEMORY_TRAJECTORY").map(str::to_string);
     }
@@ -327,6 +339,7 @@ pub(crate) fn meta_parts<'a>(
     workspace: &'a Option<String>,
 ) -> MetaParts<'a> {
     MetaParts {
+        thread: g.thread.clone(),
         agent: &s.agent_id,
         render,
         idempotency_key: key,
@@ -472,11 +485,13 @@ fn spool_write(
         created_at: None,
         client: client::CLIENT.to_string(),
         agent: s.agent_id.clone(),
-        session: g.session.as_ref().map(|id| v1::Session {
-            id: id.clone(),
-            parent: g.parent_session.clone(),
-            label: g.subagent.clone(),
-            model: env.var("AGENT_MEMORY_MODEL").map(str::to_string),
+        session: g.session.as_ref().map(|id| {
+            g.thread.session(
+                id,
+                g.parent_session.clone(),
+                g.subagent.clone(),
+                env.var("AGENT_MEMORY_MODEL").map(str::to_string),
+            )
         }),
         workspace: workspace.clone(),
         method: op.path(),

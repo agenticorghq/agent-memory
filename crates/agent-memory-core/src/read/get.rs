@@ -8,6 +8,7 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::Kind;
 use crate::model::{memory_to_wire, node_to_wire, parse_ref, rule_ends, RefInput, RefKind};
+use crate::read::trace;
 use crate::render::{memory_line, rule_line, Text};
 use crate::storage::{Memory, Node, ReadTxn};
 
@@ -17,6 +18,7 @@ pub const MAX_REFS: usize = 100;
 enum Found {
     Memory(Box<Memory>),
     Node(Box<Node>),
+    Episode(crate::storage::EpisodeRid),
 }
 
 fn lookup(txn: &dyn ReadTxn, r: &str, field: &str) -> Result<Found, ApiError> {
@@ -24,7 +26,10 @@ fn lookup(txn: &dyn ReadTxn, r: &str, field: &str) -> Result<Found, ApiError> {
     match parse_ref(r) {
         None => Err(ApiError::invalid(field, "not a ref or id")),
         Some(RefInput::Id(id)) => {
-            let rid = txn.by_id(&id)?.ok_or_else(not_found)?;
+            let rid = match txn.by_id(&id)? {
+                Some(r) => r,
+                None => return txn.episode_by_id(&id)?.map(Found::Episode).ok_or_else(not_found),
+            };
             txn.memories(&[rid])?
                 .into_iter()
                 .next()
@@ -55,6 +60,22 @@ fn lookup(txn: &dyn ReadTxn, r: &str, field: &str) -> Result<Found, ApiError> {
                 )),
             }
         }
+        Some(RefInput::Short(RefKind::Episode, s)) => {
+            let found = txn.episodes_by_ref(&s)?;
+            match found.len() {
+                0 => Err(not_found()),
+                1 => Ok(Found::Episode(found[0])),
+                n => {
+                    let mut ids = Vec::new();
+                    for r in found {
+                        if let Some((e, _)) = txn.episode(r)? {
+                            ids.push((e.id.hyphenated(), "episode".to_string()));
+                        }
+                    }
+                    Err(ambiguous(n, field, ids))
+                }
+            }
+        }
         Some(RefInput::Short(..)) => Err(not_found()),
     }
 }
@@ -77,9 +98,24 @@ fn ambiguous(n: usize, field: &str, ids: Vec<(String, String)>) -> ApiError {
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: GetInput = decode_input(input)?;
-    if input.refs.is_empty() || input.refs.len() > MAX_REFS {
-        return Err(ApiError::invalid("refs", "1 to 100 refs"));
+    let asked = input.refs.len() + input.sessions.len();
+    if asked == 0 || asked > MAX_REFS {
+        return Err(ApiError::invalid("refs", "1 to 100 refs and sessions"));
     }
+    let (around, window) = trace::window_of(input.around, input.window)?;
+    if input.around.is_some()
+        && !input
+            .refs
+            .iter()
+            .all(|r| r.starts_with("e-") || crate::ports::Uuid::parse(r).is_some())
+    {
+        return Err(ApiError::invalid("around", "around reads an episode ref (e-…)"));
+    }
+    // T1: the sessions to describe, in order: those asked for, then (with trace) the sessions the
+    // memories and episodes came from.
+    let mut sessions: Vec<String> = input.sessions.iter().filter(|s| !s.is_empty()).cloned().collect();
+    let mut traced = trace::Cited::default();
+    let mut shown_episodes = std::collections::HashSet::new();
     let txn = ctx.store()?.read()?;
     let mut out = GetOutput::default();
     let mut text = Text::new();
@@ -100,6 +136,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                     text.line("LIST", memory_line(&m.r#ref, Some(&date), &m.text, m.trust));
                 }
                 let mut wm = memory_to_wire(&m, &*txn, detail)?;
+                if input.trace {
+                    let (refs, by_episode) = trace::evidence(&*txn, &m)?;
+                    wm.evidence = refs;
+                    for (rid, seqs) in by_episode {
+                        traced.entry(rid).or_default().extend(seqs);
+                    }
+                    if let Some(s) = &m.session {
+                        sessions.push(s.clone());
+                    }
+                }
                 if let Some((_, a)) = txn.activations(&[m.rid])?.into_iter().next() {
                     if !a.events.is_empty() {
                         wm.activation = a.base_level(ctx.now, crate::model::activation::decay_for(m.appraisal.salience)) as f32;
@@ -121,7 +167,35 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 );
                 out.nodes.push(node_to_wire(&n));
             }
+            Found::Episode(rid) => {
+                if !shown_episodes.insert(rid) {
+                    continue;
+                }
+                if let Some((w, ep)) = trace::episode_out(&*txn, rid, &around, window, &mut text)? {
+                    if input.trace {
+                        sessions.extend(ep.session.clone());
+                    }
+                    out.episodes.push(w);
+                }
+            }
         }
+    }
+    // The evidence episodes of traced memories, each message with its neighbours.
+    let trace_window = input.window.unwrap_or(trace::TRACE_WINDOW);
+    for (rid, seqs) in traced {
+        if !shown_episodes.insert(rid) {
+            continue;
+        }
+        if let Some((w, ep)) = trace::episode_out(&*txn, rid, &seqs, trace_window, &mut text)? {
+            sessions.extend(ep.session.clone());
+            out.episodes.push(w);
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    sessions.retain(|s| seen.insert(s.clone()));
+    for s in txn.session_infos(&sessions)? {
+        text.line("SOURCES", trace::session_line(&s));
+        out.sessions.push(s.to_wire());
     }
     // A deliberate access: a use event of weight 0.5, written in the lane later (ingestion §3.8).
     ctx.engine.side_effects.push(ctx.agent()?, opened);

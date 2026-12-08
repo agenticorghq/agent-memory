@@ -97,6 +97,7 @@ impl Fx {
                 refs: vec![r.into()],
                 detail,
                 signals: false,
+                ..Default::default()
             },
         ));
         out.memories.into_iter().next().unwrap()

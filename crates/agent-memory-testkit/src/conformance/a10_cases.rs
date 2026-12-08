@@ -141,6 +141,7 @@ pub(super) fn purge_all_content_leaves_the_store_empty(kind: BackendKind) -> Res
         label: None,
         model: None,
         now: 1,
+        thread: Default::default(),
     }))?;
     let rids = s(w.insert_memories(&[
         mem(&f.ids, "first memory of the store", Kind::Fact, 0),
@@ -255,6 +256,7 @@ pub(super) fn purging_a_memory_drops_its_episode_ties(kind: BackendKind) -> Resu
             name: None,
             text: "the raw turn of a host that stores both".into(),
             memories: vec![rid],
+            injected: false,
         }],
     }))?;
     s(w.put_evidence(rid, ep, &[0]))?;
