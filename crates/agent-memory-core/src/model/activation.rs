@@ -37,6 +37,18 @@ pub enum Use {
 }
 
 impl Use {
+    /// The word of the `used` event's `use` key.
+    pub fn word(self) -> &'static str {
+        match self {
+            Use::Creation => "creation",
+            Use::Reencounter => "reencounter",
+            Use::Used => "used",
+            Use::Opened => "opened",
+            Use::Shown => "shown",
+            Use::Replay => "replay",
+        }
+    }
+
     pub fn weight(self) -> f32 {
         match self {
             Use::Creation | Use::Reencounter | Use::Used => 1.0,

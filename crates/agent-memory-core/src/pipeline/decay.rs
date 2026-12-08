@@ -71,6 +71,20 @@ pub fn settle(txn: &mut dyn WriteTxn, m: &Memory, mut act: Activation, pinned: b
 /// hot again at once.
 pub fn record_use(txn: &mut dyn WriteTxn, m: &Memory, mut act: Activation, kind: Use, at: Millis, pinned: bool) -> Result<bool, ApiError> {
     act.record(at, kind);
+    // The outbox half of I-12: every use event that adds activation is a `used` event.
+    if kind.weight() > 0.0 && kind != Use::Creation {
+        txn.append_events(&[NewEvent {
+            at,
+            kind: EventKind::Used as i32,
+            subject: format!("m:{}", m.id.hyphenated()),
+            session: None,
+            data: vec![
+                ("ref".into(), m.r#ref.clone()),
+                ("weight".into(), kind.weight().to_string()),
+                ("use".into(), kind.word().into()),
+            ],
+        }])?;
+    }
     settle(txn, m, act, pinned, at)
 }
 

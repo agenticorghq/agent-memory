@@ -906,7 +906,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: the owner's keys and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)); `fido2_credential` is kept for FIDO2 keys, a later option |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
-| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), an update of an existing node writes no event (`EventKind` has no kind for it yet: an IDL follow-up) |
+| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
 | `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
 
@@ -1012,9 +1012,10 @@ and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 | `status_changed` | Any status transition (staged → active or aborted, active → probation, probation → active, → suspect, → evicted, → merged, → retracted, restore) | ref, from, to, reason |
 | `superseded`, `forgotten` | Validity ended by a newer version; purge | ref, by |
 | `recalled` | Once per `recall` or `about` (side effect) | refs shown (≤ 20), query hash |
-| `used` | Use event | ref, weight |
+| `used` | Use event | ref, weight, use (`used`, `opened`, `reencounter`) |
 | `tier_changed` | Decay sweep or use | ref, from, to |
 | `entity_created`, `entity_merged`, `relation_added` | Graph change | node refs, predicate |
+| `entity_updated` | An existing entity was renamed or got an identity, alias or kind (`entity link`, a captured author whose identity an existing node adopted; round 23, `EVENT_KIND_ENTITY_UPDATED = 30`) | node ref, via, changed (`name`, `kind`, `identity`, `aliases`) |
 | `source_read`, `source_stale` | Projection registered or invalidated | source ref, anchors |
 | `reflected` | Lesson recorded or synthesized | lesson ref, evidence refs |
 | `core_formed`, `core_activated`, `core_evolved`, `core_demoted`, `core_reverted`, `core_edited` | Identity change (the change feed's entries) | core ref, facet, change id, self-model etag, trigger memory ids |
@@ -1025,10 +1026,11 @@ and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 
 Events never carry memory text; a subscriber fetches what it is allowed to read with `get`.
 
-As built in P1b (round 21): `recalled` comes from `recall` only (`about` leaves no side effects
-yet); no `used` event is written for a use event yet; `entity link` and a captured author write
-`entity_created` only when they create the node. These gaps of I-12's outbox half are follow-ups
-([REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)).
+As built in P1b (rounds 21 and 23): `recalled` comes from `recall` only until round 23's `about`
+(F16); a `used` event is written in the transaction of each use event that adds activation (a
+helpful `feedback`, `reflect --helped`, `get`'s `opened`, a merged duplicate's `reencounter`; never
+for creation, exposures or replay); `entity link` and a captured author write `entity_created` when
+they create the node and `entity_updated` when they change one.
 
 ## 11. Discoverability for agents
 
@@ -1790,7 +1792,7 @@ enum EventKind {
   EVENT_KIND_SOURCE_STALE = 17; EVENT_KIND_REFLECTED = 18; EVENT_KIND_CORE_FORMED = 19; EVENT_KIND_CORE_ACTIVATED = 20;
   EVENT_KIND_CORE_DEMOTED = 21; EVENT_KIND_CORE_REVERTED = 22; EVENT_KIND_RULE_PROPOSED = 23; EVENT_KIND_RULE_CHANGED = 24;
   EVENT_KIND_EPOCH_BUMPED = 25; EVENT_KIND_NOTE_COMMITTED = 26; EVENT_KIND_CORE_EVOLVED = 27; EVENT_KIND_CORE_EDITED = 28;
-  EVENT_KIND_PERSON_FORGOTTEN = 29;
+  EVENT_KIND_PERSON_FORGOTTEN = 29; EVENT_KIND_ENTITY_UPDATED = 30;
 }
 message MemoryEvent { string agent_id = 1; uint64 seq = 2; google.protobuf.Timestamp at = 3; EventKind kind = 4; string subject = 5;
                       optional string session = 6; map<string, string> data = 7; }

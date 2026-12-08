@@ -244,3 +244,95 @@ fn f12_a_merged_duplicate_supports_re_encounters_and_reappraises_the_survivor() 
         );
     });
 }
+
+use agent_memory_core::proto::v1::EventKind;
+
+fn used(f: &Fx, r: &str) -> Vec<NewEvent> {
+    f.events(EventKind::Used as i32)
+        .into_iter()
+        .filter(|e| data(e, "ref").as_deref() == Some(r))
+        .collect()
+}
+
+#[test]
+fn f11_helpful_feedback_a_get_and_reflect_helped_write_used_events() {
+    both(|kind| {
+        let f = fx(kind);
+        let a = f.remember("The nightly job runs at two in the morning", json!({}));
+        let b = f.remember("Staging deploys need the vpn to be on", json!({}));
+        let c = f.remember("The linter config lives in the repo root", json!({}));
+        f.drain();
+        let r = f.agent("Feedback", json!({"refs": [a], "verdict": "helpful"}));
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        let r = f.agent("Feedback", json!({"refs": [b], "verdict": "harmful"}));
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        let r = f.agent("Reflect", json!({"helped": [c]}));
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        let ev = used(&f, &a);
+        assert_eq!(ev.len(), 1, "{kind:?}: one used event for the helpful verdict");
+        assert_eq!(
+            (data(&ev[0], "weight").as_deref(), data(&ev[0], "use").as_deref()),
+            (Some("1"), Some("used"))
+        );
+        assert!(used(&f, &b).is_empty(), "{kind:?}: a harmful verdict adds no use");
+        assert_eq!(used(&f, &c).len(), 1, "{kind:?}: reflect --helped");
+        // `get` opens a memory: a use event of weight 0.5, written by the side-effect lane.
+        let _ = f.agent("Get", json!({"refs": [b]}));
+        f.drain();
+        let ev = used(&f, &b);
+        assert_eq!(ev.len(), 1, "{kind:?}: get's opened event");
+        assert_eq!(
+            (data(&ev[0], "weight").as_deref(), data(&ev[0], "use").as_deref()),
+            (Some("0.5"), Some("opened"))
+        );
+    });
+}
+
+#[test]
+fn f11_a_merged_duplicate_writes_a_reencounter_used_event() {
+    both(|kind| {
+        let f = fx(kind);
+        let first = f.remember(
+            "The billing service retries failed invoices every night",
+            json!({"session": {"id": "s1"}}),
+        );
+        f.drain();
+        f.remember(
+            "The billing service retries failed invoices every night",
+            json!({"session": {"id": "s2"}}),
+        );
+        f.drain();
+        let ev = used(&f, &first);
+        assert_eq!(ev.len(), 1, "{kind:?}");
+        assert_eq!(data(&ev[0], "use").as_deref(), Some("reencounter"));
+    });
+}
+
+#[test]
+fn f11_linking_or_renaming_an_existing_entity_writes_entity_updated() {
+    both(|kind| {
+        let f = fx(kind);
+        let link = |input: Value| {
+            let r = f.host("EntityLink", json!({}), input);
+            assert!(r["error"].is_null(), "{kind:?}: {r}");
+        };
+        let updated = || f.events(EventKind::EntityUpdated as i32);
+        link(json!({"name": "Alice Martin", "kind": "person", "identity": "acme:member/1"}));
+        assert!(updated().is_empty(), "{kind:?}: a new node is entity_created, not updated");
+        link(json!({"entity": "acme:member/1", "name": "Alice M. Martin"}));
+        let ev = updated();
+        assert_eq!(ev.len(), 1, "{kind:?}: a rename");
+        assert_eq!(
+            data(&ev[0], "changed").as_deref(),
+            Some("name aliases"),
+            "{kind:?}: the old name stays as an alias"
+        );
+        assert_eq!(data(&ev[0], "via").as_deref(), Some("entity_link"));
+        link(json!({"entity": "acme:member/1", "identity": "acme:member/1"}));
+        assert_eq!(updated().len(), 1, "{kind:?}: a link that changes nothing writes nothing");
+        link(json!({"entity": "acme:member/1", "identity": "slack:U42"}));
+        let ev = updated();
+        assert_eq!(ev.len(), 2, "{kind:?}: a second identity");
+        assert_eq!(data(&ev[1], "changed").as_deref(), Some("identity"));
+    });
+}

@@ -465,7 +465,7 @@ The last 8 events are kept exactly; older ones are folded into a count and first
 Petrov's (2006) approximation, so storage per memory is constant.
 
 **As built in P1b** (round 21): creation is recorded, at the memory's `recorded_at`, when it is
-consolidated (by the D6 backfill for older memories); `used` by `feedback --verdict helpful` and
+consolidated (by the D6 backfill for older memories); each use event that adds activation also writes a `used` event; `used` by `feedback --verdict helpful` and
 `reflect --helped` (`trajectory resolve` is P2); `opened` by `get` (never for a rule). Recall logs
 exposures (shown, weight 0) in the trajectory's or the session's scope. A merged duplicate's survivor records a
 re-encounter use event (round 23). A memory with no
