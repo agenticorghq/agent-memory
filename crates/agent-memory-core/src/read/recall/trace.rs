@@ -1,0 +1,86 @@
+//! Per-branch timing of one `recall` (P1a A14 instrumentation): where a call's time goes, for the
+//! latency harness. Collected only when the engine's trace is on (`Engine::set_recall_trace`);
+//! it changes no answer and is not part of the wire.
+
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+/// The embedding job's own clock: when it was queued, when a pool thread began it, when it ended.
+#[derive(Debug)]
+pub struct EmbedTiming {
+    pub submitted: Instant,
+    pub begun: Mutex<Option<Instant>>,
+    pub ended: Mutex<Option<Instant>>,
+}
+
+impl EmbedTiming {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            submitted: Instant::now(),
+            begun: Mutex::new(None),
+            ended: Mutex::new(None),
+        })
+    }
+}
+
+/// Microseconds per branch of one call; `*_at_us` are counted from the call's receipt.
+#[derive(Debug, Default, Clone)]
+pub struct RecallTrace {
+    /// Receipt to the embedding being queued: spotting, rules and the walk run first, unless
+    /// `recall.embed_first`.
+    pub pre_embed_us: u64,
+    /// Cutting the query to its first tokens (tokenizer), on the handler thread.
+    pub cut_us: u64,
+    /// Queued to a pool thread starting it.
+    pub embed_queue_us: u64,
+    /// The forward pass on the pool thread.
+    pub embed_run_us: u64,
+    /// When the embedding finished, from receipt (`None`: not finished when the call answered).
+    pub embed_done_at_us: Option<u64>,
+    /// Lexical: planning, FTS5 and the frequent-term scoring.
+    pub lexical_us: u64,
+    /// The binary-code scan and rerank, once the vector is there.
+    pub v_search_us: u64,
+    /// The graph's spreading activation.
+    pub graph_us: u64,
+    /// Waiting for the embedding after the graph, until the cut-off.
+    pub wait_us: u64,
+    /// Fusion, multipliers, collapse and packing.
+    pub fuse_pack_us: u64,
+    pub total_us: u64,
+    pub late: bool,
+    /// The embedding was done when L finished (the graph's second wave had V).
+    pub embed_ready_after_l: bool,
+    /// The embedding job's clock, to read after the call (a late embedding ends later).
+    pub embed_timing: Option<Arc<EmbedTiming>>,
+    /// The call's receipt, to turn the job's instants into offsets.
+    pub received: Option<Instant>,
+}
+
+impl RecallTrace {
+    /// Fills the embedding's numbers from its clock, waiting up to `wait` for a late one to end.
+    pub fn finish_embedding(&mut self, wait: std::time::Duration) {
+        let (Some(t), Some(rx)) = (self.embed_timing.clone(), self.received) else {
+            return;
+        };
+        let end = Instant::now() + wait;
+        loop {
+            let ended = t.ended.lock().ok().and_then(|e| *e);
+            let begun = t.begun.lock().ok().and_then(|b| *b);
+            if let (Some(b), Some(e)) = (begun, ended) {
+                self.embed_queue_us = us(b.saturating_duration_since(t.submitted));
+                self.embed_run_us = us(e.saturating_duration_since(b));
+                self.embed_done_at_us = Some(us(e.saturating_duration_since(rx)));
+                return;
+            }
+            if Instant::now() >= end {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+}
+
+pub fn us(d: std::time::Duration) -> u64 {
+    d.as_micros().min(u128::from(u64::MAX)) as u64
+}

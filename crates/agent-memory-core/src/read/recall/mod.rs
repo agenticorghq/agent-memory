@@ -14,6 +14,7 @@ pub mod graph;
 pub mod pack;
 pub mod rank;
 pub mod temporal;
+pub mod trace;
 pub mod tuning;
 
 use std::collections::{HashMap, HashSet};
@@ -110,6 +111,9 @@ fn resolve_all(txn: &dyn ReadTxn, names: &[String], weight: f64, set: &mut SeedS
 struct VectorBranch {
     handle: Option<Arc<QueryHandle>>,
     space: String,
+    /// The embedding job's own clock (instrumentation).
+    timing: Option<Arc<trace::EmbedTiming>>,
+    cut_us: u64,
 }
 
 impl VectorBranch {
@@ -117,6 +121,8 @@ impl VectorBranch {
         Self {
             handle: None,
             space: String::new(),
+            timing: None,
+            cut_us: 0,
         }
     }
 
@@ -158,17 +164,27 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
     }
     let agent = ctx.agent()?.clone();
     let space = e.space().space_name();
-    let cut = e.query_cut(query, ctx.engine.cfg.recall.clamped().query_embed_max_tokens);
+    let cut_started = Instant::now();
+    let cut = e.query_cut(query, ctx.engine.recall_config().query_embed_max_tokens);
+    let cut_us = trace::us(cut_started.elapsed());
     let key = format!("{space}\u{0}{}", cut.key);
     let cached = ctx.engine.query_vectors.lock().ok().and_then(|mut c| c.get(&agent, &key));
     if let Some(v) = cached {
         return Ok(VectorBranch {
             handle: Some(QueryHandle::ready(v)),
             space,
+            timing: None,
+            cut_us,
         });
     }
     let (e, cache) = (e.clone(), ctx.engine.query_vectors.clone());
+    let timing = trace::EmbedTiming::new();
+    let job_timing = timing.clone();
     let handle = ctx.engine.query_pool.submit(move || {
+        if let Ok(mut b) = job_timing.begun.lock() {
+            *b = Some(Instant::now());
+        }
+        let _end = EndOnDrop(job_timing);
         let mut vs = e.embed(Purpose::Query, &[cut.text.as_str()])?;
         let v = vs.pop().ok_or_else(|| EmbedError("the embedder returned no vector".into()))?;
         if let Ok(mut c) = cache.lock() {
@@ -180,7 +196,32 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
     Ok(VectorBranch {
         handle: Some(handle),
         space,
+        timing: Some(timing),
+        cut_us,
     })
+}
+
+/// Stamps the end of the embedding job whichever way it leaves.
+struct EndOnDrop(Arc<trace::EmbedTiming>);
+
+impl Drop for EndOnDrop {
+    fn drop(&mut self) {
+        if let Ok(mut e) = self.0.ended.lock() {
+            *e = Some(Instant::now());
+        }
+    }
+}
+
+/// Starts the vector branch for this call, or records why there is none.
+fn begin_vector(ctx: &Ctx, wanted: bool, as_of: bool, query: &str, degraded: &mut Vec<String>) -> Result<VectorBranch, ApiError> {
+    if wanted && !query.trim().is_empty() {
+        if as_of {
+            degraded.push("vector_as_of".to_string());
+        } else {
+            return start_vector(ctx, query, degraded);
+        }
+    }
+    Ok(VectorBranch::off())
 }
 
 /// Waits for the embedding until `until` (`now` polls).
@@ -272,6 +313,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let store = ctx.store()?.clone();
     let txn = store.read()?;
     let txn = txn.as_ref();
+    let rc = ctx.engine.recall_config();
+    let tracing = ctx.engine.recall_trace_on();
+    let mut tr = trace::RecallTrace::default();
+    let mut degraded: Vec<String> = Vec::new();
+    // Experiment (`recall.embed_first`): the embedding is queued before spotting and the rules.
+    let mut vb = VectorBranch::off();
+    let mut vb_started = false;
+    if rc.embed_first {
+        vb = begin_vector(ctx, gens.vector, as_of.is_some(), &query, &mut degraded)?;
+        vb_started = true;
+        tr.pre_embed_us = trace::us(ctx.started.elapsed());
+    }
 
     // Seeds: explicit, spotted, touched (the only ones that deliver rules).
     // SPEC: recall §2.3's weak seeds (the session's workspace repository at 0.2, session focus up to
@@ -316,27 +369,28 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         GENERATOR_SIZE
     };
-    let mut degraded = Vec::new();
     // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
     // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
-    let rc = ctx.engine.cfg.recall.clamped();
     let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
     let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
     let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
     // Everything starts at once: the query embedding is queued before L runs.
-    let mut vb = VectorBranch::off();
-    if gens.vector && !query.trim().is_empty() {
-        if as_of.is_some() {
-            degraded.push("vector_as_of".to_string());
-        } else {
-            vb = start_vector(ctx, &query, &mut degraded)?;
-        }
+    if !vb_started {
+        vb = begin_vector(ctx, gens.vector, as_of.is_some(), &query, &mut degraded)?;
+        tr.pre_embed_us = trace::us(ctx.started.elapsed());
     }
+    tr.cut_us = vb.cut_us;
+    let lex_started = Instant::now();
     let lex = if gens.lexical && !query.trim().is_empty() {
-        lexical::search(txn, &filter, &query, gsize as u32, &ctx.engine.lexical_config())?
+        let mut lc = ctx.engine.lexical_config();
+        if let Some(n) = rc.lexical_max_terms {
+            lc.max_terms = n.clamp(1, lexical::MAX_TERMS);
+        }
+        lexical::search(txn, &filter, &query, gsize as u32, &lc)?
     } else {
         lexical::LexResult::default()
     };
+    tr.lexical_us = trace::us(lex_started.elapsed());
     if lex.windowed {
         warnings.push("lexical_window".to_string());
     }
@@ -356,10 +410,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let until = if rc.graph_waits_for_vector { cutoff } else { Instant::now() };
         match embedded(&vb, until) {
             Embedded::Ready(v) => {
+                tr.embed_ready_after_l = true;
+                let t = Instant::now();
                 match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
                     Ok(list) => v_list = list,
                     Err(why) => degraded.push(why.to_string()),
                 }
+                tr.v_search_us += trace::us(t.elapsed());
                 vb.handle = None;
             }
             Embedded::Failed => {
@@ -370,6 +427,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     }
     let mut g_list = Vec::new();
+    let graph_started = Instant::now();
     if gens.graph {
         let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
         // Vector-seeded entities: those mentioned by the top 5 of L ∪ V, at 0.3 (they rank only).
@@ -387,24 +445,34 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         g_list = graph::spread(txn, &filter, &seeds, gsize)?.into_iter().map(|x| x.0).collect();
     }
+    tr.graph_us = trace::us(graph_started.elapsed());
     check_deadline(hard)?;
     // The vector branch still running: wait for it until the cut-off, then leave it out. The
     // embedding itself goes on and fills the cache.
+    let wait_started = Instant::now();
+    let v_before_wait = tr.v_search_us;
     if vb.active() {
         match embedded(&vb, cutoff) {
-            Embedded::Ready(v) => match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
-                Ok(list) => v_list = list,
-                Err(why) => degraded.push(why.to_string()),
-            },
+            Embedded::Ready(v) => {
+                let t = Instant::now();
+                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
+                    Ok(list) => v_list = list,
+                    Err(why) => degraded.push(why.to_string()),
+                }
+                tr.v_search_us += trace::us(t.elapsed());
+            }
             Embedded::Failed => degraded.push("vector_unavailable".to_string()),
             Embedded::NotYet => {
                 if let Some(h) = &vb.handle {
                     h.abandon();
                 }
                 degraded.push("vector_late".to_string());
+                tr.late = true;
             }
         }
     }
+    tr.wait_us = trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us - v_before_wait);
+    let fuse_started = Instant::now();
     let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
     for m in txn.memories(&missing)? {
         rows.insert(m.rid, m);
@@ -507,5 +575,24 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     o.dropped = packed.dropped;
     o.degraded = degraded;
     o.warnings = warnings;
+    if tracing {
+        tr.fuse_pack_us = trace::us(fuse_started.elapsed());
+        tr.total_us = trace::us(ctx.started.elapsed());
+        tr.embed_timing = vb.timing.clone();
+        tr.received = Some(ctx.started);
+        if let Some(t) = &vb.timing {
+            let at = |x: Instant| trace::us(x.saturating_duration_since(ctx.started));
+            let begun = t.begun.lock().ok().and_then(|b| *b);
+            let ended = t.ended.lock().ok().and_then(|e| *e);
+            if let Some(b) = begun {
+                tr.embed_queue_us = trace::us(b.saturating_duration_since(t.submitted));
+                if let Some(e) = ended {
+                    tr.embed_run_us = trace::us(e.saturating_duration_since(b));
+                    tr.embed_done_at_us = Some(at(e));
+                }
+            }
+        }
+        ctx.engine.put_recall_trace(tr);
+    }
     Ok(o)
 }
