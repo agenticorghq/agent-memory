@@ -1,6 +1,6 @@
 # agent-memory: access, agent identity and credentials
 
-Status: design (rounds 4 to 8, 2026-12-02; round 18, 2026-12-08: access by credential only, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
+Status: design (rounds 4 to 8, 2026-12-02; round 18, 2026-12-08: access by credential only; round 19: the Unix-socket client rules, the Unix proof label, admin tokens kept on their connection, the id grammar, see [REVIEW.md](REVIEW.md#current-decisions)). This spec owns
 who may call what (the two roles), how an agent is named and found (agent identity files and
 resolution), how the light CLI holds and uses credentials, enrollment, admin credentials, the admin
 management API at the access level, and the threat model. Listeners and framing are in
@@ -91,10 +91,10 @@ backend agent).
 | --- | --- |
 | `schema` | `agent-memory/agent-identity/<n>`; an unknown major is refused with an upgrade hint |
 | `handle` | `[a-z0-9][a-z0-9-]{0,31}`; equals the directory name; unique within the repository; what people and agents type (`--agent backend`) |
-| `agent_id` | The server's stable id for the agent: opaque, at most 128 bytes, generated as `agt_<ulid>` unless the admin chose one when creating the agent. Memory is keyed by it, never by the handle |
+| `agent_id` | The server's stable id for the agent: opaque, **1 to 128 bytes of `[A-Za-z0-9_-]`** (round 19, AM-ADR-79: it becomes part of key and device file names, so a committed file must not reach outside the keys directory; the server accepts no other id either), generated as `agt_<ulid>` unless the admin chose one when creating the agent. Memory is keyed by it, never by the handle |
 | `display_name` | At most 64 characters; informational |
-| `server.id` | The server's stable id (`srv_<ulid>`), compared with `HelloOk.server_id` on every connection: a mismatch refuses the connection (`wrong_server`), so a reused address never mixes memories |
-| `server.urls` | Tried in order. `unix:default` or `unix:<path>` is used only when that socket exists on this machine and its server id matches; `tls://<host>:<port>` otherwise |
+| `server.id` | The server's stable id (`srv_<ulid>`; the same grammar as `agent_id`), compared with `HelloOk.server_id` on every connection: a mismatch refuses the connection (`wrong_server`), so a reused address never mixes memories |
+| `server.urls` | Tried in order. Only `unix:default`, `unix:/absolute/path` or `tls://<host>:<port>` (round 19, audit finding 1: a relative or odd socket path in a shared file could point at a socket someone else serves). A `unix:` URL is used only when that socket exists on this machine, passes the peer checks of §6.4 and its server id matches; `tls://` otherwise |
 | `server.tls_pins` | SHA-256 of the server's TLS public key (its SubjectPublicKeyInfo), one or two entries (current and next, for rotation). SHA-256, not blake3, because the light CLI's TLS provider (`ring`) has it and other-language clients and browsers use the same pin form. The CLI accepts a TLS connection only when the presented key matches a pin; the handshake signature is still verified with that key; no certificate authority is involved |
 | `created_at` | RFC 3339 |
 
@@ -138,8 +138,10 @@ wins:
   directory or a file, so worktrees work), or `AGENT_MEMORY_ROOT`.
 - A handle resolves only through the repository's identity files; an `agent_id` works anywhere the
   machine holds a credential for it.
-- **Last-used hint**: after a call with an explicit choice, the CLI records `{blake3(repository
-  root) → handle}` in `<state dir>/agent-memory/last-used.json` (per machine, never committed). It is
+- **Last-used hint**: after a call with an explicit choice, the CLI records `{key → handle}` in
+  `<state dir>/agent-memory/last-used.json` (per machine, never committed; at most 200 entries, the
+  oldest dropped), where the key is the first 16 bytes of SHA-256 of the repository root's path, in
+  hex (SHA-256 because the light CLI links `ring`, not `blake3`; P0 as built, round 19). It is
   shown, never applied.
 
 ```
@@ -218,7 +220,7 @@ decision, OQ-5).
 | --- | --- | --- | --- |
 | macOS (unsigned, current scope) | A generic-password item in the login Keychain holding the software key, with an access list naming the `agent-memory` binary; the `0600` file below when the Keychain is unavailable (SSH sessions without an unlocked login Keychain, CI) | Yes, by the CLI itself; any other binary that asks triggers a Keychain prompt the person sees. After an upgrade the new binary must be re-allowed once (the macOS half of spike S-5, paused by the owner, will measure how often) | The listed binary, so any same-user process that runs the CLI |
 | Linux with TPM 2.0 (**P2**, unchanged in round 18; `/dev/tpmrm0` usable by the user: on Ubuntu it is `0660 tss:tss`, so the user must be in group `tss`, which the CLI never asks for) | A TPM-resident P-256 key (attributes fixedTPM, fixedParent, sensitiveDataOrigin, userWithAuth, sign; no `authPolicy`) under the persistent SRK `0x81000001`, or under a primary re-derived with `CreatePrimary` from a fixed template recorded in the key's metadata; its wrapped blob in `$XDG_CONFIG_HOME/agent-memory/keys/`. Through the `agent-memory-keys` helper (§6.5), spawned only to sign a renewal; always `/dev/tpmrm0` (the kernel resource manager), never `/dev/tpm0` | No (hardware): `Duplicate` is refused and the blob fails to load on another TPM (S-5, on swtpm) | Any same-user process that can open the TPM device |
-| Linux (**P0**; the device keystore), and the fallback everywhere | File `0600` in `$XDG_CONFIG_HOME/agent-memory/keys/<server id>/<agent id>.key` (directories `0700`), in the format below. The Secret Service keystore planned for P1b was dropped in round 18: a desktop keyring item is as readable to a same-user process as the file, and the spike's client made gnome-keyring abort | Yes, to any same-user process | The OS user |
+| Linux (**P0**; the device keystore), and the fallback everywhere | File `0600` in `$XDG_CONFIG_HOME/agent-memory/keys/<server id>/<agent id>.key` (directories `0700`), in the format below, with the device id the server gave it in `<agent id>.device` next to it (`0600`; P0 as built, round 19). A new key is created under `keys/pending/` and moved into place once the server has named the agent and the device. The Secret Service keystore planned for P1b was dropped in round 18: a desktop keyring item is as readable to a same-user process as the file, and the spike's client made gnome-keyring abort | Yes, to any same-user process | The OS user |
 
 - **The key file**: 180 bytes: the magic and format version `AMKEY\x01\x00\x00`, the PKCS#8 length,
   the P-256 PKCS#8 document, and SHA-256 of all of it. Created atomically: an
@@ -265,15 +267,20 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
 - `enroll poll` proves possession of the private key, so a leaked user code alone enrolls nothing.
   Its signature covers the canonical bytes of §6.4 with the label `agent-memory-enroll/1`.
 - Limits: at most 10 pending enrollments per source address and 100 per server; five approvals with
-  a wrong code lock approvals for 5 minutes. Denied and expired requests leave only their audit
-  entry.
+  a wrong code within 5 minutes lock approvals for 5 minutes, server-wide: `enrollment approve`
+  answers `busy` with `retry_after_ms` (the time left) until then. Each wrong code is audited
+  `enroll_wrong_code`, the fifth `enroll_locked` (P1a A6, round 19; the count is kept in memory, so
+  a restart clears it). Denied and expired requests leave only their audit entry.
 - An additional admin key (for example the owner's key on another machine) enrolls the same way
   with target `admin_key`; only an existing admin credential can approve it, and never automatically.
 - **Automatic enrollment on the owner's machine** (round 18): when the CLI can read the server's
   owner admin key (§6.5), `init` and `login` approve their own request with it, on one connection:
   `enroll start`, then `enrollment approve` with an admin token from that key, then `enroll poll`.
-  It is audited as `enroll_auto` with the owner key's id. It adds no risk beyond §6.1 and §8: a
-  process that can read the owner key is an admin anyway. Nothing is approved because of the peer
+  It is audited as `enroll_auto` with the owner key's id. The server tells a self-approval from an
+  admin approving by hand by the connection: an approval is `enroll_auto` when an **owner** key
+  approves an enrollment that was started **on the same connection**; any other approval, a service
+  key's on the same connection included, is `enroll_approved` (round 19, as built). It adds no risk
+  beyond §6.1 and §8: a process that can read the owner key is an admin anyway. Nothing is approved because of the peer
   uid, the listener or the address: the round-4 single-user rule (approval by the Unix socket's
   peer uid) is withdrawn.
 
@@ -284,6 +291,14 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
   `getpeereid`), so other OS accounts cannot connect; a connection from the server's own user still
   gets nothing but `hello`, `schema`, `enroll start` and `enroll poll` without a token or a key
   proof.
+- **The light CLI checks the server's end of a Unix socket before writing anything** (round 19,
+  audit finding 1): the peer's uid (`SO_PEERCRED`) must equal the CLI's effective uid, and the
+  socket's directory must be owned by that user with mode `0700`; otherwise the CLI sends neither a
+  cached token nor a signature and fails with `wrong_server` (never offline, nothing spooled).
+  Without that check a socket someone else serves could take the cached token or relay a challenge.
+  Where Linux has no `XDG_RUNTIME_DIR`, the default socket is the per-user
+  `$TMPDIR/agent-memory-<uid>/agent-memoryd.sock`, never a shared `/tmp/agent-memory/` another user
+  could create first.
 - Every call carries an **access token** in `Hello.auth` (on the HTTP API, in the `Authorization`
   header, §6.9): `amt_<base64url of 32 random bytes>`,
   stored only as a blake3 hash on the server, bound to (server, agent, device, role). Lifetime: 60
@@ -294,7 +309,8 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
     with the device key and sends the proof as `Hello.auth.key` (a `KeyProof`).
     The server checks the device, the signature, the time (±120 s) and its own exporter value, and
     returns a token in `HelloOk.grant` while the pipelined call runs: no extra round trip, and a
-    captured proof is useless on any other connection.
+    captured proof is useless on any other connection. **An admin key's proof is never answered with
+    a grant**: the admin token stays with the connection that proved the key (§6.5).
   - On the Unix socket the server answers `HelloOk.challenge` (32 random bytes) and the client signs
     it in an `Auth` frame: one extra round trip, needed only when a token is renewed.
 - **Canonical bytes of a proof** (round 6, protocol gap G7). Concatenated strings are ambiguous at
@@ -302,7 +318,7 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
 
   | # | Field | Encoding |
   | --- | --- | --- |
-  | 1 | Label `agent-memory-auth/1` | u16 big-endian length, then ASCII |
+  | 1 | Label: `agent-memory-auth/1` for a proof over the TLS exporter, `agent-memory-auth-unix/1` for a proof over a Unix-socket challenge (round 19, audit finding 1); the server takes the label from the transport the proof arrived on | u16 big-endian length, then ASCII |
   | 2 | `server_id` | u16 length, then UTF-8 |
   | 3 | Binding: the TLS exporter value (TLS) or `HelloOk.challenge` (Unix socket), 32 bytes | u16 length, then the bytes |
   | 4 | `agent_id`, empty for an admin key | u16 length, then UTF-8 |
@@ -311,8 +327,10 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
 
   The signature is ECDSA P-256 with SHA-256 over these bytes, sent as a fixed 64-byte `r ‖ s`
   (two 32-byte big-endian integers), never DER; any other length is refused. `enroll poll` signs
-  (`agent-memory-enroll/1`, `enrollment_id`, `nonce`) the same way with the new device key. The two
-  labels keep a proof of one kind from ever being accepted as the other. An admin key (§6.5) signs
+  (`agent-memory-enroll/1`, `enrollment_id`, `nonce`) the same way with the new device key. The three
+  labels keep a proof of one kind from ever being accepted as another: in particular a fake socket
+  that hands the CLI a challenge cannot relay the signature to the real server's TLS listener, whose
+  proofs carry the other label. An admin key (§6.5) signs
   the same bytes with an empty `agent_id`. (`KeyProof.authenticator_data` is kept for FIDO2 admin
   keys, a later option.)
 - Tokens are cached so that ordinary calls need no signature: on macOS in a login-Keychain
@@ -324,8 +342,12 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
   its own) nor the persistent keyring (nothing gained). Where `add_key` or `keyctl` fail (Docker's
   default seccomp profile returns `EPERM`; other sandboxes may too) or the quota is exhausted
   (`EDQUOT`: 200 keys and 20,000 bytes per user, shared with other applications), the cache is a
-  `0600` file under `$XDG_RUNTIME_DIR/agent-memory/` (a tmpfs); without `XDG_RUNTIME_DIR`, there is
-  no cache and the CLI renews per call. A user namespace (bubblewrap, rootless containers) has its
+  `0600` file under `$XDG_RUNTIME_DIR/agent-memory/tokens/` (a tmpfs); without `XDG_RUNTIME_DIR`, there is
+  no cache and the CLI renews per call. As built (P1a A6, round 19): a keyring entry is named
+  `agent-memory:token:<hash>` (the first 12 bytes of SHA-256 of the server id and the credential, in
+  hex; the fallback file is named by the same hash), any refusal of the keyring falls back to the file,
+  `AGENT_MEMORY_KEYRING=off` skips the keyring (a sandbox known to refuse it, and the fallback's
+  tests), and a cached token is used only while it has more than 5 s left. A user namespace (bubblewrap, rootless containers) has its
   own `@u`, so a sandboxed agent never shares the host's cache.
   There is no TLS session resumption: every connection does a full TLS 1.3 handshake (spike S-1).
 - An expired or revoked token answers `unauthenticated`; the CLI renews once with the device key and
@@ -342,12 +364,19 @@ knows no OS users, sessions or passwords: it checks the credential, records it, 
 | Kind | Held where | For |
 | --- | --- | --- |
 | Owner admin key | A P-256 key file `0600` in the format of §6.2 at `$XDG_CONFIG_HOME/agent-memory/keys/<server id>/<adm id>.key` (directories `0700`), created by `agent-memoryd init` (the default for personal and standalone use) or added with `admin key add --kind owner` | The person who runs the server, on that machine; on another machine through an owner key enrolled with target `admin_key` (§6.3), over TLS |
-| Service admin key | The same format in the host's private directory, created by `agent-memoryd init --service-admin <path>` or `admin key add --kind service` | Agentic Org and other hosts. The host's sandbox hides the file from its agents (§8) |
+| Service admin key | The same format in the host's private directory, created by `agent-memoryd init --service-admin <path>` (which also writes the key's id to `<path>.id`, not a secret) or `admin key add --kind service` | Agentic Org and other hosts. The host's sandbox hides the file from its agents (§8) |
 
-- **An admin token comes from a proof by an admin key** (§6.4, with an empty `agent_id`), exactly as
-  a device token does. It lasts 5 minutes and is bound to the connection that asked. The admin CLI
-  signs a fresh proof for each admin command (about 2 ms) and never caches an admin token;
-  `agent-memory shell --admin` keeps one for an interactive session.
+- **An admin token comes from a proof by an admin key** (§6.4, with an empty `agent_id`), as a
+  device token does, but it **never leaves the server**: `HelloOk` carries no `grant` for it, and
+  the token authenticates only the connection that proved the key, for 5 minutes (round 19, audit
+  finding 9: P0 returned it, and it worked on any connection). The admin CLI signs a fresh proof for
+  each admin command (about 2 ms), so there is nothing to cache; `agent-memory shell --admin` keeps
+  its one connection for an interactive session.
+- **Which key the CLI uses.** By default the admin key file under
+  `$XDG_CONFIG_HOME/agent-memory/keys/<server id>/`, whose name is its id (`<adm id>.key`). A host's
+  service key lives elsewhere: `AGENT_MEMORY_ADMIN_KEY` names the file, and its credential id is
+  read from `<file>.id` next to it (written by `agent-memoryd init --service-admin <path>`), else
+  from the file's name when that is `adm_<…>.key` (round 19, as built).
 - **Whoever can read an admin key file is an admin.** Where agents run as the person without a
   sandbox, they can read the owner key as they can read the store files, and the server does not
   pretend otherwise (§8). Keeping agents away from admin is the host's job (a sandbox that hides the
@@ -382,9 +411,12 @@ knows no OS users, sessions or passwords: it checks the credential, records it, 
   every token use, and revoking a device revokes all its tokens. `agent delete` revokes every
   credential of the agent.
 - `auth_log` in the registry records: enrollment requested, approved (by which admin credential),
-  approved automatically (by the owner key), denied, expired; tokens issued, renewed, revoked; failed
-  proofs (aggregated per source address per minute); every admin operation with its credential id
-  and kind (`owner`, `service`).
+  approved automatically (by the owner key), denied, expired, a wrong user code and the lockout;
+  tokens issued, renewed, revoked; failed proofs (aggregated per source address per minute); every
+  admin operation with its credential id and kind (`owner`, `service`), with its own event for admin
+  keys added and revoked, `tls rotate`, and an agent archived, purged, exported, uploaded, imported,
+  detached or attached ([storage §7.5](agent-memory-storage.md#75-registry-ddl-registrydb) lists the
+  events).
   It never contains a token, key or signature, and is kept one year.
 
 ### 6.8 Later milestone: signed builds
@@ -469,7 +501,7 @@ credentials ([interfaces §8.16](agent-memory-interfaces.md#816-admin-management
 | `agent list`, `agent show` | Agents with state, size, devices and last use |
 | `agent delete [--purge]` | Archives (restorable for 30 days) or purges; revokes the agent's credentials |
 | `agent export`, `agent import` | One logical stream per agent ([storage §14](agent-memory-storage.md#14-export-and-import)) |
-| `agent move --to <server>` | Export, import on the target server with the same agent id, archive here; returns the new `server` block for the identity file |
+| `agent move <agent_id> --to <url[,url]>` | Client-side: export here, upload and import on the target server with the same agent id, archive here; prints the new `server` block for the identity file. `--to-pin sha256:<hex>[,…]` pins the target's TLS key; the target's server id is learned from an anonymous `whoami` there, or given with `--to-server-id` when that cannot be reached first; the CLI needs an admin key for the target too (its key directory, or `AGENT_MEMORY_ADMIN_KEY`); `--policy` as for import (round 19, as built) |
 | `agent detach`, `agent attach` | File-level move between data roots of the embedded backend |
 | `enrollment list\|approve\|deny` | Device-code approvals (§6.3) |
 | `device list\|revoke` | Device credentials per agent |
@@ -504,7 +536,7 @@ access right (§6.4).
 
 | Record | Where | Holds |
 | --- | --- | --- |
-| Server identity | `<data root>/server/`: `server_id`, TLS keys (current and next), `0600` | Created by `agent-memoryd init`; `tls rotate` (admin) promotes the next key and creates a new next |
+| Server identity | `<data root>/server/`: `server_id`, TLS keys (current and next), `0600` | Created by `agent-memoryd init`; `tls rotate` (admin) promotes the next key and creates a new next, swaps the running listener's certificate without a restart, returns both pins and is audited `tls_rotated` |
 | `devices` | Registry ([storage §7.5](agent-memory-storage.md#75-registry-ddl-registrydb)) | Device id, agent id, public key, protection, name, platform, enrolled by, state |
 | `enrollments` | Registry | Pending device-code requests (hashed user code, public key, requested agent or creation, expiry) |
 | `access_tokens` | Registry | Token hash, credential, agent, role, expiry, revocation |
@@ -516,16 +548,16 @@ access right (§6.4).
 
 | Id | Test |
 | --- | --- |
-| AC-1 | Identity file: the schema refuses unknown fields; a file with a token or key pattern fails the shipped `gitleaks` rule; `handle` must equal the directory name |
+| AC-1 | Identity file: the schema refuses unknown fields; a file with a token or key pattern fails the shipped `gitleaks` rule; `handle` must equal the directory name; an `agent_id` or `server.id` outside `[A-Za-z0-9_-]{1,128}` and a `unix:` URL other than `unix:default` or an absolute path are refused (round 19) |
 | AC-2 | Resolution: each rule of §4 in order; a host token beats `--agent` naming another agent (`forbidden`, raised by the light CLI before any call; the server answers `not_found` for another agent); two files without a choice → `ambiguous_agent` with both candidates and the last-used hint, and nothing is called on the server |
 | AC-3 | Transfer: the same identity file on a second machine (or container) logs in and reads the memory written from the first; a file whose `server.id` differs from the server's → `wrong_server` |
 | AC-4 | TLS pinning: a server key that matches no pin is refused before `Hello` is sent; rotation with a `next` pin works without editing the file |
 | AC-5 | Automatic enrollment only through the owner admin key: `init` and `login` on a machine that holds it approve their own request (`enroll_auto` in `auth_log` with the key's id); without it the request waits for an admin, on the Unix socket from the server's own OS user too; the Unix socket refuses a peer of another OS user, and a connection from the server's own user without a token or key proof can call only `hello`, `schema`, `enroll start` and `enroll poll` |
 | AC-6 | Device code: approve, deny, expiry, single use, lockout after five wrong codes; `enroll poll` without a valid signature never returns a device |
-| AC-7 | Challenge-response: a device proof replayed on another TLS connection fails; a stale timestamp fails; a revoked device cannot renew; a proof whose bytes shift a field boundary (same concatenation, different fields) fails; a DER or other non-64-byte signature is refused; an enroll-poll signature is never accepted as an auth proof |
+| AC-7 | Challenge-response: a device proof replayed on another TLS connection fails; a stale timestamp fails; a revoked device cannot renew; a proof whose bytes shift a field boundary (same concatenation, different fields) fails; a DER or other non-64-byte signature is refused; an enroll-poll signature is never accepted as an auth proof, nor a proof over a Unix-socket challenge on TLS; the light CLI writes nothing to a Unix socket served by another uid or in a directory that is not the user's and `0700` (round 19) |
 | AC-8 | Tokens: expiry, renewal once and retry with the same idempotency key (no duplicate write); revocation effective on the next call; tokens never appear in logs, `ops_log` or exports |
 | AC-9 | Roles: an agent credential cannot call any admin operation, cannot name another agent (`not_found`) and cannot assert trust above `agent`; an admin connection with `act_as = AGENT` writes at `agent` trust into that agent only |
-| AC-10 | Admin by credential only (round 18): an admin token comes only from a proof by a current admin key (owner or service); no OS signal (peer uid, OS user, session, password) grants admin or any agent's access; an agent credential calling an admin operation gets `forbidden`, a connection without a credential `unauthenticated`; every admin operation has its `auth_log` entry with the credential id and kind; `status` has no presence warnings |
+| AC-10 | Admin by credential only (round 18): an admin token comes only from a proof by a current admin key (owner or service); no OS signal (peer uid, OS user, session, password) grants admin or any agent's access; an agent credential calling an admin operation gets `forbidden`, a connection without a credential `unauthenticated`; an admin key's proof yields no `HelloOk.grant`, and its token works on no other connection (round 19); every admin operation has its `auth_log` entry with the credential id and kind; `status` has no presence warnings |
 | AC-11 | Keystores: the `0600` key file (P0; the Linux device keystore, and the format of admin key files) refuses group- or world-readable files, other owners, symlinks and directories that are not `0700`, never replaces an existing key, and detects bit flips, truncation and a public point that does not match; on macOS (unsigned) the key is a login-Keychain item that another binary cannot read without a Keychain prompt, with the `0600` file fallback when the Keychain is unavailable; with a TPM (P2, through the helper) `Duplicate` is refused and the blob fails to load on another TPM; `whoami` reports the protection. No test needs a signed binary |
 | AC-12 | Host tokens: an injected token is bound to one agent; `AGENT_MEMORY_TOKEN_FILE` rotation is picked up by the next call; an expired injected token answers `unauthenticated` with a hint for the host |
 | AC-13 | Audit: every enrollment, approval (automatic ones with the owner key's id), token issue, renewal, revocation and admin operation has its `auth_log` entry with the credential id, and for admin operations its kind (`owner`, `service`) |

@@ -1,6 +1,6 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions)); round 18: credential-only access and the sandbox recall budget (§11).
+Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions)); round 18: credential-only access and the sandbox recall budget (§11); round 19: connection limits, spool replay, download and settings as P1a built them.
 This spec owns the two binaries, the listeners and transports and their framing, deployments, the
 server lifecycle, offline behaviour, the embedding model's download and runtime, and the
 process-level budgets. Roles, agent identity files and credentials are in
@@ -53,6 +53,13 @@ needs an admin credential like any admin call ([access §6.5](agent-memory-acces
  └─ extraction worker (optional, `--worker`): a client of the extraction ops
 ```
 
+As built in P1a (round 19): the pipeline workers are a pool of half the cores (1 to 8) serving
+agents round-robin, with a scheduler thread that wakes agents whose retries or expired leases are
+due; a housekeeping thread runs the background migrator one step at a time and checks idle close
+every 30 s (storage §7.2, §13). Pipeline work is queued only for the agent the engine authorized and
+found for a call, never for a name a caller merely sent (audit findings 2 and 13), so
+unauthenticated calls allocate nothing per agent.
+
 The core (`agent-memory-core`) is synchronous: threads, bounded queues, no async runtime
 (AM-ADR-09, amended by AM-ADR-16). TLS on the AMP listener uses `rustls` with `ring` over blocking
 sockets, a thread per connection like the Unix-socket readers. With feature `http`, the TLS port's
@@ -70,13 +77,15 @@ the AMP frame alone.
 | Listener | Default | For |
 | --- | --- | --- |
 | **TLS over TCP** (`tls://`) | `tls://127.0.0.1:7720`; any address by configuration (`listen`) | The AMP frame (ALPN `amp/1`) for agents in sandboxes, other machines and hosts that prefer TCP; the HTTP/JSON API (ALPN `http/1.1` or `h2`, feature `http`, enabled by `http.enabled`) for the browser UI, scripts and `curl`, clients in languages other than Rust, and hosts that prefer HTTP. **A token is required on every connection or request, loopback included**, because TCP carries no peer uid. Required from P1a |
-| **Unix socket** | `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux), `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS); directory `0700`, socket `0600`; a host may place it in its private directory | Local use: the CLI on the same machine as the same OS user, admin commands with the owner key, a host's own connection. Credentials as on TLS; the peer-uid check below is hygiene |
+| **Unix socket** | `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux), `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS), and on Linux without `XDG_RUNTIME_DIR` the per-user `$TMPDIR/agent-memory-<uid>/agent-memoryd.sock`, never a shared `/tmp/agent-memory/` (round 19); `AGENT_MEMORY_SOCKET` overrides it; directory `0700`, socket `0600`; a host may place it in its private directory | Local use: the CLI on the same machine as the same OS user, admin commands with the owner key, a host's own connection. Credentials as on TLS; the peer-uid check below is hygiene |
 
 Both listeners carry the same frames and require the same credentials (an access token or a device
 proof, [access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)); the Unix socket
 additionally checks the peer uid (`SO_PEERCRED` / `getpeereid`) and refuses other users: hygiene
-that keeps other OS accounts out, never an access right (round 18). There is no
-plaintext TCP listener, loopback included.
+that keeps other OS accounts out, never an access right (round 18). The light CLI checks the other
+end too before it writes anything: the peer uid must be its own and the socket's directory its own
+and `0700`, otherwise `wrong_server` ([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)).
+There is no plaintext TCP listener, loopback included.
 
 ### 4.2 AMP frame
 
@@ -102,7 +111,17 @@ The `Frame` message and its parts (`Hello`, `HelloOk`, `Auth`, `Call`, `Result`,
   calls above it were not processed and are safe to retry; calls at or below it get their
   `Result` before the close, or their outcome is unknown and their idempotency key settles it.
 - **One deadline.** A call's deadline is `RequestMeta.deadline_ms` only, the field every door carries
-  (HTTP included); `Call` field 4 is reserved. An expired deadline answers `deadline_exceeded`.
+  (HTTP included); `Call` field 4 is reserved. An expired deadline answers `deadline_exceeded`. A
+  deadline over 1 hour is clamped to 1 hour (`max_call_deadline`), and a call's timer is cancelled
+  when it answers (round 19, audit finding 5).
+- **Connection limits** (round 19, audit finding 5). At most 1,024 live connections over both
+  listeners and 64 per peer IP on TLS (`agent-memoryd serve --max-connections <n>`,
+  `--max-connections-per-ip <n>`; 0 means no cap); a connection over a cap is closed at accept,
+  before a thread is spawned. Accept, the TLS handshake and the first `Hello` share one 10 s
+  deadline (`hello_deadline`): a handshake not done by then is dropped silently, and a connection
+  that sent its preface but no `Hello` gets `GoAway{reason: "hello_timeout"}`. Calls that arrive
+  while the server waits for a Unix-socket `Auth` are held and count against the 64 in flight; a
+  call beyond that answers `busy`.
 - **Every call gets exactly one `Result`**: success, a business error, `cancelled` after a
   `Cancel`, or `deadline_exceeded`. A write that committed before the cancel or the deadline answers
   its normal success.
@@ -154,8 +173,9 @@ every flow as a diagram.
   with the pinned key, so a man in the middle needs the server's private key. A key that matches no
   pin is refused before any frame is sent. An operator who wants a CA-issued certificate for browsers
   configures it in addition; the light CLI still pins.
-- `tls rotate` (admin) promotes the next key and creates a new successor; identity files carry both
-  pins, so rotation needs no file edits until the following rotation.
+- `tls rotate` (admin) promotes the next key and creates a new successor, swaps the running
+  listener's certificate without a restart, returns both pins and is audited `tls_rotated` (P1a A8);
+  identity files carry both pins, so rotation needs no file edits until the following rotation.
 - **A token on every connection**: the access token (or a device proof) travels in `Hello`, inside
   TLS, and on the HTTP API in every request's `Authorization` header; there is no unauthenticated
   call except `hello`, `schema` and enrollment.
@@ -379,9 +399,11 @@ detached processes escape supervision, race each other and inherit the wrong env
 3. Open and migrate `registry.db`; bind listeners; answer `hello` at once (target ≤ 150 ms from
    exec). Agent stores open lazily on first use and migrate then (storage §13).
 4. Model: if the configured model is in the cache, verify and load it in a background thread;
-   otherwise start the download (§9.3). Until it is loaded, recall degrades to lexical + graph after
-   waiting at most `vector_wait_ms` (default 1,000) and reports `meta.degraded: ["vector_loading"]`
-   or `["vector_downloading"]`; `status` shows progress.
+   otherwise start the download (§9.3). Until it is loaded, recall degrades to lexical + graph at
+   once (round 19, AM-ADR-81: recall's deadline governs, so there is no `vector_wait_ms`) and
+   reports `meta.degraded: ["vector_loading"]` or `["vector_downloading"]`, or
+   `["vector_unavailable"]` while the model is missing with `download = "manual"`; `status` shows
+   the state (`missing`, `downloading`, `loading`, `ready`, `failed`) and progress.
 5. Resume leased pipeline jobs whose leases expired.
 
 ### 6.3 Idle behaviour and shutdown
@@ -438,9 +460,12 @@ Spool:
 - **Replay by the client**: the spool holds no credential. After each successful call, the light CLI
   replays up to 20 records (or 50 ms of work) for the same server and agent, with its own credential
   and each record's idempotency key, oldest first; `agent-memory spool flush` replays the rest and
-  `agent-memory spool list` shows them. Records the server refuses move to `rejected/` with the
-  reason and are deleted after 7 days. A record is applied at most once. The server never reads
-  client spool files.
+  `agent-memory spool list` shows them. Only an answer no retry can change moves a record to
+  `rejected/` with the reason (deleted after 7 days): `invalid_input`, `forbidden` or `conflict`.
+  Every other answer keeps it for the next replay; `busy`, `unavailable`, `unauthenticated` and a
+  transport failure also end the replay pass (round 19, audit finding 7: a transient answer used to
+  reject the record, losing a write reported as saved). A record is applied at most once. The server
+  never reads client spool files.
 
 ## 8. Zero-setup story (standalone)
 
@@ -602,21 +627,25 @@ while streaming, an atomic install into a content-addressed cache.
   model install`. `embedding.download = "auto"` (default) or `"manual"` (never contacts the network;
   `status` shows the install command).
 - **From where.** `embedding.mirrors` (default: the upstream revision's file URLs on Hugging Face),
-  overridable by `AGENT_MEMORY_MODEL_MIRROR`; HTTPS only, through the standard proxy variables. A
+  overridable by `AGENT_MEMORY_MODEL_MIRROR`; HTTPS only (plain `http://` only to a loopback
+  address, for the test fixture server), through the standard proxy variables. A
   mirror needs no trust: every byte is checked against the pinned hashes. Hugging Face redirects
   `resolve/<rev>/<file>` to a CDN host (`us.aws.cdn.hf.co`), so an egress allow-list needs both
   `huggingface.co` and that host; files are served uncompressed.
 - **How.** Each file streams into `<data root>/models/.partial/<blake3>/` with resumable range
   requests; size and blake3 are checked while streaming (an overrun is refused at once); verified
-  files are renamed atomically into `<data root>/models/<blake3>/` (files `0400`, directory `0500`).
+  files are renamed atomically into `<data root>/models/<blake3>/` (files `0400`, directory `0500`),
+  the directory named by the weights file's blake3.
   Retries back off from 5 s to 10 minutes; failures are reported in `status` and the server stays
   degraded.
-- **Progress.** `status` and `hello` report the state (`downloading 84/220 MB`, `verifying`,
-  `loading`, `ready`, `failed: <reason>`); responses carry `meta.degraded: ["vector_downloading"]`
-  until the model is ready; recall works throughout (lexical + graph).
-- **Offline installs.** `agent-memoryd model install --from <file>` takes an archive (or a directory)
-  holding the manifest's files, verifies them against the embedded manifest and installs them the
-  same way. Air-gapped machines and hosts that pre-seed their own cache use it.
+- **Progress.** `status` and `hello` report the state (`missing`, `downloading 84/220 MB`,
+  `verifying`, `loading`, `ready`, `failed: <reason>`); responses carry
+  `meta.degraded: ["vector_downloading"]` until the model is ready (`["vector_unavailable"]` while it
+  is missing); recall works throughout (lexical + graph). The embedder port's states are `Missing`,
+  `Downloading { done, total }`, `Loading`, `Ready`, `Unloaded` and `Failed` (P1a A5).
+- **Offline installs.** `agent-memoryd model install --from <file>` takes a directory or an
+  uncompressed tar archive (gzip is refused with the hint to unpack it) holding the manifest's files,
+  verifies them against the embedded manifest and installs them the same way. Air-gapped machines and hosts that pre-seed their own cache use it.
 - The download is the only network access the server makes on its own; with
   `download = "manual"` it makes none. Our `LICENSE` and `NOTICE` for the model are listed by
   `agent-memoryd model list`.
@@ -631,7 +660,10 @@ while streaming, an atomic install into a content-addressed cache.
    loaded.
 3. At 100 % coverage one transaction makes the new space `active` and the old one `retiring`; old
    vectors are dropped by `purge`. Vectors of different spaces are never compared.
-4. `model gc` removes cached weights that no store references.
+4. `model gc` removes cached weights that no store references. **As built in P1a** (A5, round 19):
+   spaces and re-embedding are P1b's `reembed`, so `model use` switches the active model and queues
+   no re-embedding (`agents_queued: 0`), and `model gc` keeps only the active model, because the
+   stores' spaces are not consulted yet.
 5. **Code centres.** A new space takes its code centre from the model's manifest (§9.3) and keeps it:
    a centre never changes within a space, so codes and queries are always centred alike. A release
    that ships a new centre for the same model revision does not run the model: the `reembed` job
@@ -651,8 +683,25 @@ while streaming, an atomic install into a content-addressed cache.
 | `AGENT_MEMORY_TRAJECTORY` | The current task or attempt (outcomes; staging from P2) |
 | `AGENT_MEMORY_MODEL` | Label of the model running the agent; informational. Only a label asserted by an admin client is used for self-report calibration ([model §4.3](agent-memory-model.md#43-calibrating-self-report)) |
 | `AGENT_MEMORY_FORMAT` | `text` (default for agents) or `json` |
+| `AGENT_MEMORY_SOCKET` | The Unix socket that `unix:default` means (§4.1) |
+| `AGENT_MEMORY_ADMIN_KEY` | A service admin key file for admin commands; its id is read from `<file>.id` ([access §6.5](agent-memory-access.md#65-admin-credentials)) |
+| `AGENT_MEMORY_KEYRING` | `off` skips the kernel keyring token cache and uses the runtime-directory file ([access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)) |
 
 Server configuration (TOML) is in [architecture §12](agent-memory-architecture.md#12-configuration).
+**As built in P1a** (round 19) the server does not read that file yet: it reads
+`<data root>/server/settings.json` (written by `agent-memoryd init`: `tls_listen` and `socket`; the
+round-18 keys `single_user` and `admin_presence` are ignored with a line in the log), the `serve`
+flags below and these variables; every other setting takes its default.
+
+| Server setting | Built as |
+| --- | --- |
+| Data root | `--data-root <dir>`, else `AGENT_MEMORY_DATA_ROOT`, else `$XDG_DATA_HOME/agent-memory` |
+| Listeners | `settings.json`; `serve --listen <host:port\|off>`, `--socket <path\|off>` override it |
+| Connection caps | `serve --max-connections <n>` (1,024), `--max-connections-per-ip <n>` (64); 0 means no cap |
+| `embedding.download` | `serve --download auto\|manual`, else `AGENT_MEMORY_MODEL_DOWNLOAD` (default `auto`) |
+| `embedding.mirrors` | `AGENT_MEMORY_MODEL_MIRROR` |
+| A fixed model directory (tests, the bench) | `serve --model-dir <dir>`, or `AGENT_MEMORY_MODEL_DIR` for the embedder |
+| `server.durability_mode` and `durability_sync` | `AGENT_MEMORY_DURABILITY_MODE` = `commit` (design A, default), `stage` (design B, `files`) or `stage-syncfs` (design B, `syncfs`) ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
 
 ## 11. Budgets
 
@@ -663,7 +712,7 @@ a 1.25 ms process start-up; see §4.4 and §9.2).
 
 | Item | Budget | S-1 / S-2 measured |
 | --- | --- | --- |
-| `agent-memory` stripped size (`opt-level = "z"`) | ≤ 3 MB (target 2 MB) | 1.18 MB with TLS, 0.36 MB without |
+| `agent-memory` stripped size (`opt-level = "z"`; the workspace's `[profile.cli]`) | ≤ 3 MB (target 2 MB) | 1.18 MB with TLS, 0.36 MB without |
 | `agent-memory` dependency closure | ≤ 25 **linked** crates (build-time proc-macro crates excluded); none of SQLite or another database, `candle`, `tokio`, `hyper`, `serde_json`, `aws-lc-rs`, OpenSSL (a closure test enforces it); `lexopt`, not `clap`. Keystore backends must fit in the same budget | 16 linked (24 in all) with TLS |
 | `agent-memory` overhead per call (fresh process, exec to exit, local, excluding server time) | p50 ≤ 3 ms, p95 ≤ 6 ms over the Unix socket and over `tls://` | `tls://` 2.17 / 2.83 ms, Unix socket 1.64 / 2.13 ms |
 | `agent-memory` peak memory | ≤ 10 MB | 2.8 MB |
@@ -680,6 +729,12 @@ a 1.25 ms process start-up; see §4.4 and §9.2).
 | `remember` end to end (CLI → durable ack) | p95 ≤ 10 ms on Linux NVMe, over the Unix socket or `tls://`; ≤ 20 ms on macOS (`F_FULLFSYNC`). Never waits for the embedding | transport 1.6 ms (Unix socket), 2.3 ms (`tls://`) |
 | **`recall` end to end from a sandbox** (round 18, RC-72): the light CLI in its own network namespace or container, fresh process, `tls://` to a server on the same host | **p95 ≤ 99 ms** at 10k and 100k memories, any query up to 512 tokens: CLI ≤ 6 ms + network hop ≤ 3 ms + the server's recall deadline 80 ms ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) + 10 ms margin; `vector_late` in ≤ 5 % of calls; 1M under the deadline rule (about 110 ms, not gated). A remote link adds 3 round trips | A1a-9; P0 smoke on loopback (reported) |
 | Other operations end to end | Server budget ([architecture §8](agent-memory-architecture.md#8-performance-budgets)) + the per-call overhead above | |
+
+The light CLI is built with the workspace's own profile, `cargo build --profile cli -p agent-memory`
+(`[profile.cli]` in the root `Cargo.toml`: release with `opt-level = "z"`, fat LTO, one codegen
+unit, `panic = "abort"`, stripped); the budgets test measures that binary. **As built in P0**
+(round 19): 1.49 MB with 19 linked crates; `recall` per fresh process 1.33 / 1.72 ms p50 / p95 over
+the Unix socket and 2.20 / 2.67 ms over `tls://`, all within the budgets above.
 
 ## 12. Acceptance tests
 

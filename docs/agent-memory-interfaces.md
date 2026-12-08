@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions); round 18: the presence fields and kinds reserved, `ADMIN_KEY_KIND_OWNER`, `vector_late`).
+Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 18: the presence fields and kinds reserved, `ADMIN_KEY_KIND_OWNER`, `vector_late`; round 19: P1a's readings outside the IDL, which is unchanged).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -113,7 +113,7 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 | `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; combined with `content_trust` it answers `forbidden` (`field: meta.content_trust`), since the agent itself could not raise its content's trust; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
-| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed. `recall` also plans to it: it replaces the server's recall deadline (default 80 ms) and the late vector branch is left out with `degraded: ["vector_late"]` rather than the call failing ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) |
+| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed. A value over 1 hour is clamped to 1 hour (round 19). `recall` also plans to it: it replaces the server's recall deadline (default 80 ms) and the late vector branch is left out with `degraded: ["vector_late"]` rather than the call failing ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) |
 
 ### 3.2 Response
 
@@ -142,7 +142,7 @@ version and is documented here first):
 | `degraded` | Meaning |
 | --- | --- |
 | `vector_downloading`, `vector_loading` | The embedding model is downloading, or verifying and loading; recall runs lexical + graph |
-| `vector_unavailable` | No vector capability: a build without it, a failed model, or no active embedding space |
+| `vector_unavailable` | No vector capability: a build without it, a failed model, a model that is missing with `download = "manual"`, or no active embedding space |
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
 | `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
@@ -155,7 +155,9 @@ version and is documented here first):
 | `rule_contradiction` | Two delivered rules contradict each other |
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
-| `pipeline_backlog` | More than 10,000 pipeline jobs are pending for this agent |
+| `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
+| `status_unavailable` | A write committed, but the read after it for `pending` and `revision` failed (`busy`): the write is answered ok with this warning, never as an error (round 19, audit finding 12) |
+| `dead_jobs` | `status`: the agent has pipeline jobs that failed for good (`maintain requeue` retries them) (round 19) |
 
 `meta.tokens` is the estimated size of the packed result rendered as text, also when `render` is
 `none` (budgets apply to typed results, §9).
@@ -232,7 +234,7 @@ whatever the connection.
 | `unauthenticated` | after renewal | 401 | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
 | `ambiguous_agent` | no | (client only) | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
 | `wrong_server` | no | (client only) | The server's id or TLS key does not match the agent identity file or the injected pin |
-| `conflict` | no | 200 | Precondition failed: lost lease, `if_etag` mismatch, trajectory already resolved |
+| `conflict` | no | 200 | Precondition failed: lost lease, `if_etag` mismatch, trajectory already resolved; `extract submit` answers `stale_refs: …` (field `job`, hint "claim the job again") when the claim's local ids no longer resolve (§8.17) |
 | `too_large` | no | 200; 413 for a body over 4 MiB | Budget or quota exceeded (notes, always-rules, detail size, spool) |
 | `unsupported` | no | 200; 404 for an unknown operation path; 405 for a wrong HTTP method | Capability absent in this build or server version; operations that can degrade do so and set `meta.degraded` instead |
 | `busy` | yes | 429 with `Retry-After` | Lane queue or pipeline back-pressure; `retry_after_ms` given |
@@ -601,7 +603,7 @@ admin can fan out.
 | `subject` | The agent (its own store), an admin | Retract or purge every memory whose subject is the entity |
 | `source` | The agent (its own store), an admin | Retract every projection of a source (`purge` to delete) |
 | `person` | The agent (its own store), an admin (any store; fan-out by identity) | **Pseudonymise** the person: replace them with a stable placeholder ("Person A (forgotten)", unique per agent), remove names, aliases, identity links and identifying attributes, redact name and alias mentions in memory and episode text through mention spans, then re-embed and re-index the affected rows. Every memory, lesson and relationship that resulted from the interactions is kept ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)) |
-| `agent_wide` | Admin | Purge the whole agent store's content (the agent remains); deleting the agent is `agent delete` |
+| `agent_wide` | Admin | Purge the whole agent store's content (the agent remains): memories, episodes and their messages, entities but the self node (with their aliases and identities), sources, notes and staged deltas, watchpoints, pipeline jobs and their payloads, and the resident vector index's entries; tombstones for memories, episodes and watchpoints (round 19, audit findings 4 and 8). Sessions, `ops_log` and events remain. Deleting the agent is `agent delete` |
 
 - `refs` holds at most 100 refs (as `get`), otherwise `invalid_input`.
 - `person` takes an `n-` ref, a name or an identity `<namespace>:<id>`. An admin fans out with
@@ -689,8 +691,11 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
   only**; deltas of different sessions never overwrite each other.
 - `note commit {scope?}` applies **only the calling session's** deltas, in order, to the committed
   text: appends always merge; a `set` or `clear` whose `if_etag` no longer matches the committed
-  text answers `conflict` for that section (the other sections commit). Hosts call it at session
-  boundaries.
+  text is skipped and reported for that section (the other sections commit). As built (round 19):
+  `if_etag` is checked against the etag committed when the commit starts, so an earlier delta of the
+  same commit never changes what it is compared with, and the skipped sections come back as
+  `<scope>:<section>` in the output's `conflicts`. Hosts call it at session boundaries.
+- A call without `meta.session` is the session `cred:<credential>`: one working set per credential.
 - `note get {scope?, section?}` returns the committed text, this session's staged delta and the
   section's `etag`. `too_large` beyond `notes_max_tokens`.
 - `watch add {text, on_entity? | on_file_glob? | on_tool?, one_shot?}`; `watch list`; `watch done
@@ -830,12 +835,12 @@ agent-memory has one management API for any host and knows nothing about any par
 
 | Op | Input | Semantics |
 | --- | --- | --- |
-| `agent create` | `display_name`, `agent_id?` (opaque, ≤ 128 bytes; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; an existing `agent_id` answers `conflict` and changes nothing (not replayed by idempotency key: there is no store yet; a client that lost the answer checks with `agent show`); with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
+| `agent create` | `display_name`, `agent_id?` (opaque; 1 to 128 bytes of `[A-Za-z0-9_-]`, AM-ADR-79; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; an existing `agent_id` answers `conflict` and changes nothing (not replayed by idempotency key: there is no store yet; a client that lost the answer checks with `agent show`); with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
 | `agent list`, `agent show` | `cursor?`; `agent_id` | State, layout, size, devices and last use |
-| `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials. An archived agent answers `not_found` to every agent-scoped call, from any credential; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
-| `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks ([storage §14](agent-memory-storage.md#14-export-and-import)) |
-| `agent upload`, `agent import` | `upload?`, `offset`, `data`; `path` or `upload`, `as_agent?`, `policy` | Uploads an export in chunks (resumable by offset), then imports it, or imports a server-local file |
-| `agent detach`, `agent attach` | `agent_id`; `path` | File-level move between data roots of the embedded backend |
+| `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials first, so its own tokens and devices answer `unauthenticated`; an admin call naming an archived agent answers `not_found`; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
+| `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19) |
+| `agent upload`, `agent import` | `upload?`, `offset`, `data`; `path` or `upload`, `as_agent?`, `policy` | Uploads an export in chunks of at most 1 MiB (resumable by offset; the first chunk gets an upload id `up_<32 hex>`), then imports it, or imports a server-local file; the stream is checked whole before anything is committed |
+| `agent detach`, `agent attach` | `agent_id`; `path` (absolute), `agent_id?` | File-level move between data roots of the embedded backend; `detach` answers the directory to copy; `attach` takes a detached store, an archive in `trash/` or a copy, and never re-embeds |
 | `enrollment list\|approve\|deny` | `user_code` | Device-code approvals ([access §6.3](agent-memory-access.md#63-enrollment)) |
 | `device list\|revoke` | `agent_id?`; `device_id` | Device credentials; revoking one revokes its tokens |
 | `token issue\|list\|revoke` | `agent_id`, `ttl_s` (≤ 86,400), `session?`, `label` | Short-lived agent tokens for a host to inject ([access §6.6](agent-memory-access.md#66-tokens-for-sandboxed-agents)) |
@@ -856,7 +861,7 @@ server). Jobs are per agent store.
 | --- | --- | --- |
 | `extract claim` | `worker`, `kinds?` (`episode`, `project`, `reflect`), `agents?`, `max?` 1-8, `lease_ms?` (default 300,000) | `jobs: [{job, agent_id, kind, lease, lease_expires_at, schema, input_json}]` |
 | `extract renew` | `job`, `lease`, `lease_ms?` | `lease_expires_at` |
-| `extract submit` | `job`, `lease`, `payload_json` (by schema), `extractor` (`{model, version}`), `chunks?` (`{anchor, text}` for projection jobs: the text the quote check verifies against the registered hashes; never stored) | `memories, entities, superseded, proposals, signals`, `rejected: [{path, reason}]` |
+| `extract submit` | `job`, `lease`, `payload_json` (by schema), `extractor` (`{model, version}`), `chunks?` (`{anchor, text}` for projection jobs: the text the quote check verifies against the registered hashes; never stored) | `memories, entities, superseded, proposals, signals`, `rejected: [{path, reason}]`. The payload's local ids (`cN`, `nN`) resolve through the mapping stored with the claim ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)); when it is missing, belongs to another lease or episode, or names a memory that is gone or no longer current or a node that is gone, nothing is applied, the job is released for a new claim in the same transaction (counting as a failed attempt) and the call answers `conflict` `stale_refs: …` (round 19, audit finding 3) |
 | `extract fail` | `job`, `lease`, `error` (≤ 1 KiB, redacted), `retryable` | `state`, `next_attempt_at` |
 
 Schemas: `episode-extraction/1` (episodes), `projection/1` (document chunks), `reflection/1`
@@ -1087,7 +1092,7 @@ instead of pretending.
 
 | Agentic Org | agent-memory |
 | --- | --- |
-| Hired agent (member) | An agent created at hire with `agent create {agent_id: "agentic-org:member/<uuid>", display_name}` (the id is Agentic Org's choice and opaque to agent-memory); archived at offboarding (`agent delete`) |
+| Hired agent (member) | An agent created at hire with `agent create {agent_id: "agentic-org-member-<uuid>", display_name}` (the id is Agentic Org's choice and opaque to agent-memory, within the id grammar `[A-Za-z0-9_-]{1,128}` of AM-ADR-79, round 19: the member's identity `agentic-org:member/<uuid>` stays an entity identity, below, not an agent id); archived at offboarding (`agent delete`) |
 | Managed session, sub-agents | `session` (+ parent and label); same agent store |
 | External (BYOA) agent session | Same agent id, same store; the office injects a token or brokers |
 | People, other agents, teams, projects, repos | Entities in each agent's graph, linked with `entity link` to Agentic Org's ids (`agentic-org:member/<uuid>`, `agentic-org:team/<uuid>`) |
