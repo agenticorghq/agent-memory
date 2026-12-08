@@ -329,10 +329,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
 
     // Seeds: explicit, spotted, touched (the only ones that deliver rules).
-    // SPEC: recall §2.3's weak seeds (the session's workspace repository at 0.2, session focus up to
-    // 0.3) need the workspace root and a session-focus cache, which arrive with the server (P1a);
-    // E1b ranks without them. An explicit name that resolves to nothing seeds nothing (it is not
-    // reported); an ambiguous one seeds every match with its weight split, as spotting does.
+    // An explicit name that resolves to nothing seeds nothing (it is not reported); an ambiguous one
+    // seeds every match with its weight split, as spotting does. The weak seeds (the session's
+    // workspace repository, session focus) are added below.
     let mut set = SeedSet { seeds: vec![] };
     // `.` is the session's workspace repository (recall §2.2); without a workspace it seeds nothing.
     let about_names: Vec<String> = input.about.iter().filter(|n| n.as_str() != ".").cloned().collect();
