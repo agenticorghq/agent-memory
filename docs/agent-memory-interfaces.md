@@ -956,10 +956,10 @@ REMINDERS
 RELATIONSHIP
 - c-9a8b7c6d5e Alice_Martin: trusts test evidence over explanations
 FACTS
-- m-8c7b6a5d4e Auth_Service signs JWTs with EdDSA (since 2026-11-24)
+- m-8c7b6a5d4e Auth_Service signs JWTs with EdDSA (since 2026-11-24, 14 days ago)
 - m-1f2e3d4c5a Production schema migrations frozen until 2026-11-27 18:00Z (temporary)
 EVENTS
-- m-5e6f7a8b9c 2026-11-03 [fear] Alice stopped my migration: I had not taken a backup
+- m-5e6f7a8b9c 2026-11-03, 35 days ago [fear] Alice stopped my migration: I had not taken a backup
 LESSONS
 - m-4a5b6c7d8e [svelte@5] Use $state runes for form state
 PREFERENCES
@@ -977,6 +977,11 @@ MEMORY>>>
 
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
   Observations render under FACTS (there is no section of their own).
+  Dates (round 25): an event carries its day and its distance to the recall's time (`today`,
+  `yesterday`, `N days ago`, `in N days`; the `as_of` time when one is given); a claim (a memory with a
+  triple) carries `(since <day>, <distance>)`. When two packable candidates state the same claim
+  (subject and predicate; single-valued claims are already collapsed), the one that became true last
+  says `newest of N` and the others `older`, so a reader takes the current value.
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
   Rules carry no trust label (every rule is the admin's); other trust labels appear only when not

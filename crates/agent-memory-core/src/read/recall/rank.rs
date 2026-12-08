@@ -71,14 +71,37 @@ pub fn status_factor(s: Status) -> f64 {
     }
 }
 
-/// `I`: `0.9 + 0.3 · S` (recall §3.2, model §4.6). A memory with no appraisal evidence yet (not
-/// appraised, or written before P1b and not yet reached by the backfill, decision D6) ranks with 1.
+/// The salience that engine-computed channels alone can reach: `novelty`, `repetition`, `goal` and
+/// `self_report` are capped at this by appraisal (model §4.3), and `social` with `novelty` stays under
+/// it. Salience above it needs evidence: a person's feedback, an outcome, stakes, surprise or a tag.
+pub const IMPORTANCE_FLOOR: f64 = crate::appraisal::combine::WEAK_CAP;
+/// How much evidence-backed importance lifts a score (at `S = 1`, valence 0: ×1.2).
+pub const IMPORTANCE_GAIN: f64 = 0.2;
+/// How much the emotional intensity `|v|` of an evidence-backed memory adds to that (at `S = 1`,
+/// `|v| = 1`: ×1.3). Good and bad outcomes count alike: valence's sign never lowers a score.
+pub const AROUSAL_GAIN: f64 = 0.1;
+
+/// `I`, importance (recall §3.2, model §4.6), boost-only: `1 + e · (0.2 + 0.1 · |v|)` with
+/// `e = max(0, S − 0.55) / 0.45` the salience above what engine-computed channels can give on
+/// their own. A memory without evidence (novelty, social, goal, repetition or self-report only), or
+/// with no appraisal yet, ranks with exactly 1: importance raises what matters and never lowers the
+/// rest (round 25; the affine `0.9 + 0.3 · S` it replaces cost S3 1.7 NDCG points, AM-ADR-90).
 pub fn salience_factor(m: &Memory) -> f64 {
-    if crate::pipeline::appraise::is_appraised(m) {
-        0.9 + 0.3 * f64::from(m.appraisal.salience.clamp(0.0, 1.0))
-    } else {
-        1.0
+    if !crate::pipeline::appraise::is_appraised(m) {
+        return 1.0;
     }
+    importance(f64::from(m.appraisal.salience), f64::from(m.appraisal.valence))
+}
+
+/// The importance multiplier of a salience `s` and valence `v` (see [`salience_factor`]).
+pub fn importance(s: f64, v: f64) -> f64 {
+    // Salience is stored as f32: a memory capped at the floor reads 0.55000001, which is no evidence.
+    let above = s.clamp(0.0, 1.0) - IMPORTANCE_FLOOR;
+    if above <= 1e-6 {
+        return 1.0;
+    }
+    let e = above / (1.0 - IMPORTANCE_FLOOR);
+    1.0 + e * (IMPORTANCE_GAIN + AROUSAL_GAIN * v.abs().min(1.0))
 }
 
 /// `R`: `0.75 + 0.5 · σ(B + 1.0)` of the memory's base-level activation at `t` (recall §3.2); 1.0
@@ -92,20 +115,73 @@ pub fn activation_factor(m: &Memory, act: Option<&crate::model::activation::Acti
     }
 }
 
-/// `T · C · S · B · I · R`, the factors the bench may switch off (`I`, `R`).
+/// `T · C · S · B · I · R` with `I` fully applied, the factors the bench may switch off (`I`, `R`).
 pub fn factors_act(m: &Memory, t: Millis, act: Option<&crate::model::activation::Activation>, sw: &super::tuning::FactorTuning) -> f64 {
-    let i = if sw.no_salience { 1.0 / salience_factor(m) } else { 1.0 };
+    factors_gated(m, t, act, sw, 1.0)
+}
+
+/// `T · C · S · B · I · R` where `I` lifts by `gate` (0 to 1) of its boost: `1 + gate · (I − 1)`.
+pub fn factors_gated(
+    m: &Memory,
+    t: Millis,
+    act: Option<&crate::model::activation::Activation>,
+    sw: &super::tuning::FactorTuning,
+    gate: f64,
+) -> f64 {
+    let i = if sw.no_salience {
+        1.0
+    } else {
+        1.0 + gate.clamp(0.0, 1.0) * (salience_factor(m) - 1.0)
+    };
     factors(m, t) * i * if sw.no_activation { 1.0 } else { activation_factor(m, act, t) }
 }
 
-/// The multiplier `T · C · S · B · I` of a memory at time `t`.
+/// The multiplier `T · C · S · B` of a memory at time `t` (`I` and `R` are applied by
+/// [`factors_gated`]).
 pub fn factors(m: &Memory, t: Millis) -> f64 {
     let c = 0.5 + 0.5 * f64::from(m.confidence.clamp(0.0, 1.0));
     // B: a current time-bounded memory (a plan or a freeze): `valid_to` set and still ahead.
     // SPEC: the model's `Memory` carries no `time_bounded` flag (storage §7.4 has the column); E1b
     // reads "time-bounded" as "current with a `valid_to`" (a superseded row is never current).
     let b = if m.valid_to.is_some() && m.valid_at(t) { 1.15 } else { 1.0 };
-    trust_factor(m.trust) * c * status_factor(m.status) * b * salience_factor(m)
+    trust_factor(m.trust) * c * status_factor(m.status) * b
+}
+
+/// Closeness at or below which importance does not lift a memory, and at or above which it lifts
+/// fully (linear between).
+pub const GATE_LOW: f64 = 0.6;
+pub const GATE_HIGH: f64 = 0.9;
+
+/// How close each candidate's relevance is to the best of its list, 0 to 1, the larger of its
+/// lexical and vector closeness: lexical is the BM25 score over the list's best; vector is the
+/// cosine's place between the list's lowest and highest (cosines of one store sit in a narrow band,
+/// so a ratio would call everything close). A memory found only by the graph has closeness 0.
+pub fn closeness(lexical: &[(MemRid, f64)], vector: &[(MemRid, f64)]) -> HashMap<MemRid, f64> {
+    let mut out: HashMap<MemRid, f64> = HashMap::new();
+    let top = lexical.iter().map(|x| x.1).fold(f64::MIN, f64::max);
+    if top > 0.0 {
+        for (rid, s) in lexical {
+            let e = out.entry(*rid).or_default();
+            *e = e.max((s / top).clamp(0.0, 1.0));
+        }
+    }
+    let (lo, hi) = vector.iter().fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x.1), a.1.max(x.1)));
+    if vector.len() == 1 {
+        out.insert(vector[0].0, 1.0);
+    } else if hi > lo {
+        for (rid, c) in vector {
+            let e = out.entry(*rid).or_default();
+            *e = e.max(((c - lo) / (hi - lo)).clamp(0.0, 1.0));
+        }
+    }
+    out
+}
+
+/// How much of `I`'s boost a memory of closeness `q` gets: none below [`GATE_LOW`], all from
+/// [`GATE_HIGH`]. Importance breaks near-ties; it never lifts a memory past a clearly more
+/// relevant one (recall §3.2: relevance decides).
+pub fn importance_gate(q: f64) -> f64 {
+    ((q - GATE_LOW) / (GATE_HIGH - GATE_LOW)).clamp(0.0, 1.0)
 }
 
 /// Weighted reciprocal rank fusion of ranked lists of memory rids (best first).
@@ -177,4 +253,70 @@ pub fn collapse(mut scored: Vec<(Memory, f64)>) -> Vec<(Memory, f64)> {
             .then(a.0.rid.cmp(&b.0.rid))
     });
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::appraisal::combine::{combine, signal};
+    use crate::model::enums::Trust::*;
+
+    fn near(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+    }
+
+    #[test]
+    fn importance_never_lowers_a_score() {
+        for s in 0..=20 {
+            for v in -10..=10 {
+                assert!(importance(f64::from(s) / 20.0, f64::from(v) / 10.0) >= 1.0);
+            }
+        }
+        near(importance(0.0, 0.0), 1.0);
+        near(importance(IMPORTANCE_FLOOR, -1.0), 1.0);
+        near(importance(1.0, 0.0), 1.2);
+        near(importance(1.0, 1.0), 1.3);
+        // Good and bad outcomes count alike.
+        near(importance(0.9, -0.8), importance(0.9, 0.8));
+    }
+
+    #[test]
+    fn engine_channels_alone_rank_flat() {
+        // Novelty at its most, a person involved, a goal and repeated encounters: no evidence.
+        let weak = combine(&[
+            signal("novelty", 1.0, None, &[], "engine", Person),
+            signal("social", 1.0, None, &[], "engine", Person),
+        ]);
+        near(
+            importance(f64::from(weak.appraisal.salience), f64::from(weak.appraisal.valence)),
+            1.0,
+        );
+        let capped = combine(&[
+            signal("novelty", 1.0, None, &[], "engine", Person),
+            signal("goal", 1.0, None, &[], "engine", Person),
+            signal("repetition", 1.0, None, &[], "engine", Person),
+            signal("self_report", 1.0, Some(1.0), &[], "self_report", Agent),
+        ]);
+        near(
+            importance(f64::from(capped.appraisal.salience), f64::from(capped.appraisal.valence)),
+            1.0,
+        );
+    }
+
+    #[test]
+    fn evidence_raises_and_emotion_raises_more() {
+        // A revert on main with stakes (model §4.4's worked example): S 0.88, sad.
+        let revert = combine(&[
+            signal("outcome", 0.8, Some(-0.8), &["loss"], "revert", System),
+            signal("stakes", 0.7, None, &[], "engine", System),
+            signal("surprise", 0.7, None, &[], "engine", System),
+        ]);
+        let i_revert = importance(f64::from(revert.appraisal.salience), f64::from(revert.appraisal.valence));
+        assert!(i_revert > 1.15 && i_revert <= 1.3, "{i_revert}");
+        // Praise from a person.
+        let praise = combine(&[signal("feedback", 0.8, Some(0.8), &["praised"], "person", Person)]);
+        let i_praise = importance(f64::from(praise.appraisal.salience), f64::from(praise.appraisal.valence));
+        assert!(i_praise > 1.0, "{i_praise}");
+        assert!(i_revert > i_praise);
+    }
 }

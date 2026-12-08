@@ -393,11 +393,12 @@ a label; `list --emotion neutral` matches both ([storage §7.4](agent-memory-sto
 | Decay rate | `d = 0.5 · (1 − 0.6 · S)` in base-level activation (§6) | Emotional memories persist |
 | Consolidation priority | job priority `100 + 800 · S` (+100 for `admin` and `person` sources) | Prioritized replay (Mattar and Daw 2018) |
 | Replay | each sleep cycle replays the top 20 unreplayed memories by `S × recency` (§5) | Sleep replay of salient events |
-| Retrieval weight | factor `0.9 + 0.3 · S` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)), bounded so relevance dominates; 1 for a memory with no appraisal evidence yet (not appraised, or not yet reached by the D6 backfill) | Importance in Generative Agents |
+| Retrieval weight | factor `1 + g · e · (0.2 + 0.1 · |v|)` with `e` the salience above 0.55, never below 1, applied in full only to near-ties ([recall §3.2.1](agent-memory-recall.md#321-importance-i-as-of-round-25), round 25); 1 for a memory with no evidence-backed salience or no appraisal yet (not appraised, or not yet reached by the D6 backfill) | Importance in Generative Agents |
 | Identity formation | facet evidence needs mean `S ≥ 0.5` (`≥ 0.6` for values and purpose, §8) | Formative experiences |
 
-Valence has no effect on decay or ranking (no negativity bias): an equally intense success and
-failure are kept equally well. Retrieval never conditions on a current "mood" (no mood-congruent
+The sign of valence has no effect on decay or ranking (no negativity bias): an equally intense
+success and failure are kept, and ranked, equally well; intensity `|v|` adds to the retrieval lift of
+an evidence-backed memory (round 25). Retrieval never conditions on a current "mood" (no mood-congruent
 recall); there is no mood state.
 
 ## 5. Consolidation ("sleep")

@@ -237,6 +237,9 @@ fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
 }
 
 /// The vector generator over the query vector: up to `size` memory rids by exact cosine.
+/// A vector hit: the memory and its cosine.
+type VectorHit = (MemRid, f64);
+
 fn vector_search(
     ctx: &Ctx,
     txn: &dyn ReadTxn,
@@ -245,7 +248,7 @@ fn vector_search(
     v: &[f32],
     deep: bool,
     size: usize,
-) -> Result<Result<Vec<MemRid>, &'static str>, ApiError> {
+) -> Result<Result<Vec<VectorHit>, &'static str>, ApiError> {
     let agent = ctx.agent()?.clone();
     let q = VectorQuery {
         space,
@@ -255,7 +258,7 @@ fn vector_search(
         deep,
     };
     Ok(match ctx.engine.codes.search(&agent, txn, &q)? {
-        Some(hits) => Ok(hits.into_iter().map(|h| h.0).collect()),
+        Some(hits) => Ok(hits.into_iter().map(|h| (h.0, f64::from(h.1))).collect()),
         None => Err("vector_unavailable"),
     })
 }
@@ -438,6 +441,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // The graph's second wave starts now with whatever V has by then (`graph_waits_for_vector`
     // waits for it, until the cut-off, so that the answer does not depend on timing).
     let mut v_list: Vec<MemRid> = vec![];
+    // The vector hits with their cosines: the importance gate reads how close each is to the top.
+    let mut v_hits: Vec<(MemRid, f64)> = vec![];
     if vb.active() {
         let until = if rc.graph_waits_for_vector { cutoff } else { Instant::now() };
         match embedded(&vb, until) {
@@ -445,7 +450,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 tr.embed_ready_after_l = true;
                 let t = Instant::now();
                 match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
-                    Ok(list) => v_list = list,
+                    Ok(list) => {
+                        v_list = list.iter().map(|x| x.0).collect();
+                        v_hits = list;
+                    }
                     Err(why) => degraded.push(why.to_string()),
                 }
                 tr.v_search_us += trace::us(t.elapsed());
@@ -494,7 +502,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             Embedded::Ready(v) => {
                 let t = Instant::now();
                 match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
-                    Ok(list) => v_list = list,
+                    Ok(list) => {
+                        v_list = list.iter().map(|x| x.0).collect();
+                        v_hits = list;
+                    }
                     Err(why) => degraded.push(why.to_string()),
                 }
                 tr.v_search_us += trace::us(t.elapsed());
@@ -536,6 +547,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         no_salience: tuning.factors.no_salience || !rc.salience_factor,
         ..tuning.factors
     };
+    // Importance breaks near-ties only (recall §3.2): RRF keeps ranks, not margins, so `I` is
+    // scaled by how close the memory's own lexical or vector score is to the best of its list.
+    let lex_scores: Vec<(MemRid, f64)> = lex.hits.iter().map(|(m, s)| (m.rid, *s)).collect();
+    let closeness = rank::closeness(&lex_scores, &v_hits);
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
     let mut seen = HashSet::new();
     for (rid, r) in fused {
@@ -543,7 +558,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
             continue;
         }
-        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid), &factor_switches)));
+        let gate = rank::importance_gate(closeness.get(&rid).copied().unwrap_or(0.0));
+        scored.push((m.clone(), r * rank::factors_gated(m, t, acts.get(&rid), &factor_switches, gate)));
     }
     if tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
@@ -569,7 +585,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 && filter.admits(&m)
                 && (kinds.is_empty() || kinds.contains(&m.kind()))
             {
-                let f = rank::factors_act(&m, t, acts.get(&m.rid), &factor_switches);
+                let f = rank::factors_gated(&m, t, acts.get(&m.rid), &factor_switches, 0.0);
                 seen.insert(m.rid);
                 scored.push((m, s * f));
             }
@@ -625,6 +641,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         max_tokens,
         &relationship,
         &snippets,
+        as_of.unwrap_or(t),
     );
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
