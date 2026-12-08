@@ -633,6 +633,21 @@ fn seed_identity(w: &World, id: &str) {
             ..Default::default()
         },
     );
+    // `pipeline_depth` counts memory stages, not the forget job: wait for the job's own final commit
+    // (its log row `Completed`), or a read here can see the row `Running` (flaky before round 23).
+    let t = std::time::Instant::now();
+    loop {
+        let (_, store) = w.running().gateway.engine.store_manager().active(&id.to_string()).unwrap().unwrap();
+        let logs = store.read().unwrap().forget_logs().unwrap();
+        if !logs.is_empty() && logs.iter().all(|l| l.state == agent_memory_core::storage::ForgetState::Completed) {
+            break;
+        }
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(20),
+            "the forget job did not complete: {logs:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     settle(w, id);
 }
 
