@@ -1,5 +1,5 @@
-//! The ranking track's fixtures run (P1b B2, B3): S6's appraisal, S8's decay and S5's structured
-//! P1b queries, with the P1b steps gated, on both backends, through the engine. This binary gates
+//! The ranking track's fixtures run (P1b B2, B3, B11): S6's appraisal, S8's decay, S5's structured
+//! P1b queries and S3's P1b subset (the factors `R` and `I`, the `said` subset), with the P1b steps gated, on both backends, through the engine. This binary gates
 //! P1b for itself; the P1a harness (`fixtures.rs`) skips these steps.
 #![forbid(unsafe_code)]
 
@@ -7,7 +7,7 @@ use agent_memory_testkit::runner::{set_harness_phase, Status};
 use agent_memory_testkit::{run_suite_on, trace, BackendKind};
 
 /// The files this track owns.
-const FILES: &[&str] = &["s05_structured_p1b", "s06_appraisal_p1b", "s08_decay_p1b"];
+const FILES: &[&str] = &["s03_retrieval_p1b", "s05_structured_p1b", "s06_appraisal_p1b", "s08_decay_p1b"];
 
 fn run(suite: &str, kind: BackendKind) -> (Vec<(String, usize, String, String)>, usize) {
     set_harness_phase(Some("P1b"));
@@ -33,7 +33,7 @@ fn run(suite: &str, kind: BackendKind) -> (Vec<(String, usize, String, String)>,
 #[test]
 fn the_ranking_traces_pass_when_gated_on_both_backends() {
     for kind in [BackendKind::Memory, BackendKind::Sqlite] {
-        for suite in ["S5", "S6", "S8"] {
+        for suite in ["S3", "S5", "S6", "S8"] {
             let (failures, ran) = run(suite, kind);
             assert!(failures.is_empty(), "{suite} on {}: {failures:#?}", kind.name());
             assert!(ran > 0, "{suite} on {}: no P1b step ran", kind.name());
