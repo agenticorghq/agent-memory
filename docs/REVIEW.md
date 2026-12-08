@@ -236,16 +236,20 @@ store module per package; migration numbers assigned at merge, never in a worktr
 
 ### Owner decisions (each with a recommendation in its plan)
 
-| # | Decision | Recommendation |
-| --- | --- | --- |
-| D1 | macOS in P1a (S-5's macOS half is paused) | Linux-first; macOS on the `0600` file keystore until S-5 resumes |
-| D2 | The reference runner (8 cores, NVMe, `/dev/fuse`) for fsync-bound budgets, design B, LazyFS, the fleet bench | Provide one before the P1a exit; shared-VM numbers are provisional until then |
-| D3 | Extraction while dogfooding (it spends tokens per conversation) | `extractor = "none"` until paid usage is back on |
-| D4 | Dogfood from the P0 exit on single-user Linux machines | Yes |
-| D5 | The polkit action file needs one root step | Packages install it; `init` prints the one `sudo` command otherwise |
-| D6 | Appraisal of memories written before P1b | A low-priority automatic `reappraise` pass after the upgrade |
-| D7 | A keyring that fails the Secret Service soak test | Enable the Secret Service per keyring that passes; the file elsewhere |
-| D8 | A paid QA confirmation of P1b's ranking changes (about $25) | Not now; calibrate on retrieval, keep the QA batches ready |
+Owner answers (2026-12-08): D1, D3, D4, D6 and D8 **accepted as recommended**; D2 **deferred until
+after P1** (budgets measured on the shared VM stay provisional, and the P1a/P1b exit rows that need
+the reference runner are deferred with it); D5 and D7 **open, clarification requested**.
+
+| # | Decision | Recommendation | Status |
+| --- | --- | --- | --- |
+| D1 | macOS in P1a (S-5's macOS half is paused) | Linux-first; macOS on the `0600` file keystore until S-5 resumes | Accepted |
+| D2 | The reference runner (8 cores, NVMe, `/dev/fuse`) for fsync-bound budgets, design B, LazyFS, the fleet bench | Provide one before the P1a exit; shared-VM numbers are provisional until then | Deferred until after P1 |
+| D3 | Extraction while dogfooding (it spends tokens per conversation) | `extractor = "none"` until paid usage is back on | Accepted |
+| D4 | Dogfood from the P0 exit on single-user Linux machines | Yes | Accepted |
+| D5 | The polkit action file needs one root step | Packages install it; `init` prints the one `sudo` command otherwise | Open |
+| D6 | Appraisal of memories written before P1b | A low-priority automatic `reappraise` pass after the upgrade | Accepted |
+| D7 | A keyring that fails the Secret Service soak test | Enable the Secret Service per keyring that passes; the file elsewhere | Open |
+| D8 | A paid QA confirmation of P1b's ranking changes (about $25) | Not now; calibrate on retrieval, keep the QA batches ready | Accepted |
 
 ### Document changes (round 17)
 
