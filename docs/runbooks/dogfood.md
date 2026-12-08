@@ -84,8 +84,8 @@ agent-memoryd admin key add --kind service --name ci-host --out /srv/keys/ci-hos
 
 then on that host `export AGENT_MEMORY_ADMIN_KEY=/srv/keys/ci-host.key` (the directory must be `0700`; the
 key's id is the sidecar `ci-host.key.id`). When the CLI is pointed at the server by
-`AGENT_MEMORY_SERVER` also set `AGENT_MEMORY_SERVER_ID=srv_…`, or the proof is for no server and is
-refused. `agent-memory admin key list` shows keys and their kind; `admin key revoke <id>` ends a key and its tokens.
+`AGENT_MEMORY_SERVER`, the CLI learns the server's id from an anonymous `whoami` on the pinned
+connection (round 20); `AGENT_MEMORY_SERVER_ID=srv_…` stays an override, and a wrong one is refused. `agent-memory admin key list` shows keys and their kind; `admin key revoke <id>` ends a key and its tokens.
 `agentmemoryd init --service-admin <file>` makes one at the start.
 
 ## 4. Issue and revoke

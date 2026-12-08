@@ -279,14 +279,20 @@ pub fn admin_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
         identity_server = r.identity;
     }
     let (server_id, targets) = match (over, &identity_server) {
-        (Some((url, pins, id)), i) => (
-            if id.is_empty() {
-                i.as_ref().map(|i| i.server_id.clone()).unwrap_or_default()
-            } else {
+        (Some((url, pins, id)), i) => {
+            let targets = vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?];
+            let id = if !id.is_empty() {
                 id
-            },
-            vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?],
-        ),
+            } else if let Some(i) = i {
+                i.server_id.clone()
+            } else {
+                // `AGENT_MEMORY_SERVER` without `AGENT_MEMORY_SERVER_ID`: the server says who it is
+                // on the pinned connection (a proof is bound to the server's id); the variable
+                // stays an override.
+                learn_server_id(env, &targets)?
+            };
+            (id, targets)
+        }
         (None, Some(i)) => (i.server_id.clone(), targets_of_identity(env, i)?),
         (None, None) => {
             // The only server this machine holds an admin key for.
@@ -324,6 +330,22 @@ pub fn admin_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
         targets,
         cred: Cred::Admin { credential_id, key },
     })
+}
+
+/// The id of the server at `targets`, from an anonymous `whoami` on the (pinned) connection: the
+/// first contact needs no credential, and the id comes back in the server's `HelloOk`.
+pub fn learn_server_id(env: &Env, targets: &[Target]) -> Result<String, Failure> {
+    use agent_memory_proto::v1::Render;
+    let anon = crate::client::Route {
+        env,
+        server_id: "",
+        targets,
+        timeout: crate::commands::CALL_TIMEOUT,
+    };
+    let method = crate::tables::by_cli("whoami").map(crate::tables::Op::path).unwrap_or_default();
+    let req = crate::request::encode_request(&crate::agent_admin::meta("", Render::None), &[]);
+    let reply = crate::client::call(&anon, &crate::client::Who::Anonymous, &method, &req, None).map_err(crate::account::call_failure)?;
+    Ok(reply.server_id().to_string())
 }
 
 /// Session for an operation that needs no credential (`hello`, `schema`, enrollment).

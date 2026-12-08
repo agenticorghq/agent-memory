@@ -16,7 +16,7 @@ use crate::json::quote;
 use crate::keys;
 use crate::request;
 use crate::session::{self, Cred, Failure, Session};
-use crate::tables::{by_cli, Op};
+use crate::tables::by_cli;
 
 /// The agent ids the CLI takes (`[A-Za-z0-9_-]`, 1 to 128 bytes).
 pub fn valid_agent_id(id: &str) -> bool {
@@ -39,16 +39,7 @@ fn target_session(env: &Env, g: &request::Globals, to: &str) -> Result<(Session,
     let mut server_id = g.to_server_id.clone().unwrap_or_default();
     if server_id.is_empty() {
         // The first contact is anonymous: the server's id comes back in its `HelloOk`.
-        let anon = Route {
-            env,
-            server_id: "",
-            targets: &targets,
-            timeout: crate::commands::CALL_TIMEOUT,
-        };
-        let method = by_cli("whoami").map(Op::path).unwrap_or_default();
-        let req = request::encode_request(&meta("", Render::None), &[]);
-        let reply = client::call(&anon, &client::Who::Anonymous, &method, &req, None).map_err(call_failure)?;
-        server_id = reply.server_id().to_string();
+        server_id = session::learn_server_id(env, &targets)?;
     }
     let (credential_id, key) = keys::admin_key(env, &server_id)
         .map_err(|e| Failure::new("unauthenticated", e, "fix the admin key file"))?
