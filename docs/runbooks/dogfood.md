@@ -98,9 +98,11 @@ agent-memory device revoke dev_01m99zy72m…    # its tokens go with it
 agent-memory agent delete <agent id>          # archives the store and revokes every credential of the agent (--purge deletes it)
 ```
 
-A revoked device is not noticed by `agent-memory login` (it says `already logged in`): delete the
-device's two files under `~/.config/agent-memory/keys/<server id>/` (`agt_….device`, `agt_….key`) and
-run `agent-memory login` again.
+On a machine whose device was revoked, `agent-memory login` (round 20) asks the server with the
+device's own key; when the server says the device is revoked it deletes the stale key, device id
+and cached tokens for that agent and server and enrolls again (with the owner's admin key that is
+automatic, otherwise an admin approves the code it prints). An unreachable server leaves the files
+alone, and `already logged in` still means the server accepted the device.
 
 ## 5. Rotate the TLS key
 
@@ -113,7 +115,17 @@ sha256:3a44…bd        # the new next pin
 Identity files and sandboxes list two pins (current and next). Rotating once needs no edit: the
 pin that was next is now current, so every client still matches. **Before the next rotation**, replace
 the pins in the committed identity files and in `AGENT_MEMORY_SERVER_PIN` by the two printed ones;
-rotating twice with no edit leaves clients with a pin that matches neither.
+rotating twice with no edit leaves clients with a pin that matches neither. So `tls rotate` refuses a
+second rotation inside 24 hours (round 20):
+
+```
+error conflict: the TLS key was rotated 2h05m ago: clients pinned to the previous key will fail; update identity-file pins first
+hint: put the two pins of the last rotation in the identity files and AGENT_MEMORY_SERVER_PIN, then run: agent-memory tls rotate --force
+```
+
+Update the pins, then `agent-memory tls rotate --force`. The window is `AGENT_MEMORY_TLS_ROTATE_WINDOW_S`
+(seconds, set in the server's environment; 0 allows any; the settings file will carry it with the rest of
+the configuration). The time of the last rotation is kept in `<data root>/server/tls-rotated-at`.
 
 ## 6. What to watch while dogfooding
 

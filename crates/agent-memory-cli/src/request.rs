@@ -54,6 +54,8 @@ pub struct Globals {
     pub workspace: Option<String>,
     pub idempotency_key: Option<String>,
     pub dry_run: bool,
+    /// `tls rotate --force`.
+    pub force: bool,
     pub deadline_ms: Option<u32>,
     pub act_as: Option<i32>,
     pub content_trust: Option<i32>,
@@ -296,6 +298,7 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
             Long("json") => g.json = true,
             Long("dry-run") => g.dry_run = true,
             Long("no-wait") => g.no_wait = true,
+            Long("force") => g.force = true,
             Long("all") => g.all = true,
             Long(name) if GLOBAL_WITH_VALUE.contains(&name) && !op.is_some_and(|o| find_field(o.input, name).is_some()) => {
                 let name = name.to_string();
