@@ -1,0 +1,47 @@
+{
+  "comment": "Pinned bench corpora (evaluation §4, §5; plan A12). Sources, revisions and sha256 are from spike S-6 (spikes/search-scale/out/sources_sha256.txt); the prepared files are rebuilt by prep_nq.py and prep_wiki.py (S-6's scripts, seed 20261202) and checked here; the embeddings are made by `agent-memory-bench corpus-embed` with the pinned model. Nothing listed here is committed: files live under $CORPORA_DIR.",
+  "model": {
+    "name": "granite-embedding-97m-multilingual-r2",
+    "revision": "835ad14087e140460703cf0fae09f97d469d65c2",
+    "weights_blake3": "c359dc278c8629c64f62073c112a7ac6eb2d2af01f45bddc683b5ff1470743ee"
+  },
+  "sources": {
+    "nq_corpus": {
+      "repo": "BeIR/nq", "revision": "b7253e6c379163d024ddb1d6948152a91a2e3b46",
+      "file": "corpus/corpus-00000-of-00001.parquet", "path": "raw/nq/corpus.parquet",
+      "sha256": "b7e8d5a99cfe94a1a0f175e274ae6d8f33fe0630f1ab529cd8537e82bd0aaa9e", "licence": "CC BY-SA 4.0"
+    },
+    "nq_queries": {
+      "repo": "BeIR/nq", "revision": "b7253e6c379163d024ddb1d6948152a91a2e3b46",
+      "file": "queries/queries-00000-of-00001.parquet", "path": "raw/nq/queries.parquet",
+      "sha256": "c8f54a071a7e9efa95f65251e0a9e9f74ca232120b67d05dff6952900ebf51ce", "licence": "CC BY-SA 4.0"
+    },
+    "nq_qrels": {
+      "repo": "BeIR/nq-qrels", "revision": "519acd4e48bb3e5da22b2b888ce36c614f4f2bc9",
+      "file": "test.tsv", "path": "raw/nq-qrels/test.tsv",
+      "sha256": "6df0cd2cbbe88504b64c68f21e946a759b62c4d864225720cec256f0196e2210", "licence": "CC BY-SA 4.0"
+    },
+    "simplewiki": {
+      "repo": "wikimedia/wikipedia", "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+      "file": "20231101.simple/train-00000-of-00001.parquet", "path": "raw/simplewiki/train.parquet",
+      "sha256": "31bded16768a47c286becd292079122f5d7d4397a17b87d4250a00ccd581e6f0", "licence": "CC BY-SA 3.0 and GFDL"
+    }
+  },
+  "prepared": {
+    "nq_corpus": {"path": "nq/corpus.jsonl", "sha256": "b8a0643018d7888f3f368e0707a6bb2b60463d0c9b057a6496c5fec0dabe263f", "rows": 100000},
+    "nq_queries": {"path": "nq/queries.jsonl", "sha256": "c6c2ca961238a370ca2819dfb53cb433e749c97b5ce4ef0a420483dd4b42a524", "rows": 3452},
+    "nq_qrels": {"path": "nq/qrels.tsv", "sha256": "3189de6fee758f7c002acd5d584e0ef3fde0a32da6df9e0e109067da23d2d4c9"},
+    "wiki_corpus_1m": {"path": "wiki/corpus.jsonl", "sha256": "6ef7aa4a2a3c38eeb26d859c12db8e44d578dae0e4347650ea0d993392409874", "rows": 1000000},
+    "wiki_corpus_100k": {"path": "wiki/corpus_100k.jsonl", "sha256": "0eeea191e080fce2513b9d844ac01770ba1a1442ccd3a003e951ea852e44455c", "rows": 100000},
+    "wiki_queries": {"path": "wiki/queries.jsonl", "sha256": "58269a9c8f0c7d72696dc2170aa17eb9338f1ab5055ac8a6f07f11120955049d", "rows": 1000}
+  },
+  "embeddings": {
+    "wiki_100k": {"path": "wiki/c100k.f32", "sha256": "TODO: set after the first embed run", "rows": 100000, "dims": 384},
+    "wiki_queries": {"path": "wiki/queries.f32", "sha256": "TODO: set after the first embed run", "rows": 1000, "dims": 384},
+    "nq_queries": {"path": "nq/queries.f32", "sha256": "TODO: set after the first embed run", "rows": 3452, "dims": 384}
+  },
+  "gates": {
+    "binary_code_recall_at_50": {"min": 0.95, "set": "wiki_100k", "queries": ["wiki_queries", "nq_queries"], "k_prime": "32k"},
+    "frequent_term_shape_ndcg10": {"within_points": 1.0, "set": "nq_100k", "queries": "nq_queries", "against": "unwindowed"}
+  }
+}
