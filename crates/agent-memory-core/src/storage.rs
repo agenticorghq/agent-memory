@@ -543,6 +543,35 @@ pub enum CommitStep {
     Committed(Revision),
     /// Run on the commit pool; returns the batch's revision once durable.
     Durable(Box<dyn FnOnce() -> Result<Revision, StoreError> + Send>),
+    // P1a-A4 (design B, storage §7.3): committed with `synchronous = NORMAL`; the batch is
+    // answered once the store's WAL-sync stage has made `wal` durable. The writer connection is
+    // free again, so the store's next batch commits while this one syncs.
+    Synced {
+        revision: Revision,
+        wal: WalTicket,
+    },
+}
+
+// P1a-A4
+/// A backend's WAL-sync stage: makes a store's commits up to a sequence number durable
+/// (`fdatasync` of its `-wal`, or a file-system round), applying the stage's three rules.
+pub trait WalSync: Send + Sync {
+    /// Blocks until every commit up to `seq` is durable; an error means they are not.
+    fn wait_durable(&self, seq: u64) -> Result<(), StoreError>;
+}
+
+// P1a-A4
+/// The claim on a batch's durability: resolved by the core's sync stage before it answers.
+#[derive(Clone)]
+pub struct WalTicket {
+    pub stage: Arc<dyn WalSync>,
+    pub seq: u64,
+}
+
+impl std::fmt::Debug for WalTicket {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "WalTicket({})", self.seq)
+    }
 }
 
 pub trait WriteTxn: ReadTxn {

@@ -16,6 +16,11 @@ pub struct RecallConfig {
     /// whatever V has by then (`false`, the server's default); the deterministic evaluation
     /// harnesses set `true`.
     pub graph_waits_for_vector: bool,
+    /// Experiment (default off): start the query embedding before spotting, rules and the walk.
+    pub embed_first: bool,
+    /// Experiment (default `None`: 24): lexical search keeps this many query terms, the ones in
+    /// the fewest memories (the highest IDF).
+    pub lexical_max_terms: Option<usize>,
 }
 
 impl Default for RecallConfig {
@@ -25,6 +30,8 @@ impl Default for RecallConfig {
             fusion_reserve_ms: 15,
             query_embed_max_tokens: 32,
             graph_waits_for_vector: false,
+            embed_first: false,
+            lexical_max_terms: None,
         }
     }
 }

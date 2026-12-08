@@ -35,6 +35,9 @@ pub struct ServeConfig {
     pub backend: BackendChoice,
     /// The embedding model directory (feature `embed`); without it vector search is unavailable.
     pub model_dir: Option<PathBuf>,
+    /// The server manages the embedding model: download on demand, the content-addressed cache,
+    /// unload when idle (P1a-A5). `None`: no managed model (`model_dir` may still name one).
+    pub models: Option<crate::model::ModelsConfig>,
     pub clock: Arc<dyn Clock>,
     pub limits: Limits,
     /// Overrides of the settings: `Some(None)` turns the listener off.
@@ -54,6 +57,7 @@ impl ServeConfig {
             settings: None,
             backend: BackendChoice::Sqlite,
             model_dir: None,
+            models: None,
             clock: Arc::new(SystemClock),
             limits: Limits::default(),
             unix_socket: None,
@@ -75,6 +79,8 @@ pub struct Running {
     background: Arc<Background>,
     engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
+    #[cfg(feature = "embed")]
+    models: Option<Arc<crate::model::ModelService>>,
     _lock: InstanceLock,
 }
 
@@ -89,6 +95,7 @@ fn open_backend(
         BackendChoice::Sqlite => {
             let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
             cfg.reader_pool = fleet.readers.max(1);
+            crate::fleet::apply_durability_mode(&mut cfg)?;
             // The first 1 MiB of a store file holds its schema: ask the OS for it on open.
             cfg.prefetch = Some(agent_memory_store_sqlite::PrefetchHook(Arc::new(|p| {
                 agent_memory_platform::fadvise_willneed(p, 1 << 20)
@@ -202,6 +209,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     if let Some(dir) = &cfg.model_dir {
         engine = engine.with_embedder(load_embedder(dir)?);
     }
+    #[cfg(feature = "embed")]
+    let models = match (&cfg.models, &cfg.model_dir) {
+        (Some(mc), None) => {
+            let managed = agent_memory_embed::managed::ManagedEmbedder::new(agent_memory_embed::EmbedConfig::default());
+            engine = engine.with_embedder(managed.clone());
+            Some(crate::model::ModelService::new(layout.root.join("models"), managed, mc.clone()))
+        }
+        _ => None,
+    };
     #[cfg(not(feature = "embed"))]
     if cfg.model_dir.is_some() {
         return Err("this build has no embedding model support (feature embed)".into());
@@ -239,7 +255,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     };
     let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
-    let mut gateway = Gateway::new(engine, auth, info).with_background(background.clone());
+    let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
+    let mut gateway = Gateway::new(engine, auth, info)
+        .with_background(background.clone())
+        .with_tls(rotation);
+    #[cfg(feature = "embed")]
+    if let Some(svc) = &models {
+        gateway = gateway.with_models(svc.clone());
+        svc.start();
+    }
     if let Some(d) = cfg.test_delay {
         gateway = gateway.with_test_delay(d);
     }
@@ -251,7 +275,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         listeners.push(listener::unix(shared.clone(), p).map_err(|e| format!("cannot listen on {}: {e}", p.display()))?);
     }
     if let Some((bound, _)) = tls_bound {
-        listeners.push(listener::tls(shared.clone(), bound, identity.tls_config()?).map_err(|e| format!("tls listener: {e}"))?);
+        listeners.push(listener::tls(shared.clone(), bound, tls_config).map_err(|e| format!("tls listener: {e}"))?);
     }
     let listening: Vec<String> = unix_path
         .iter()
@@ -269,6 +293,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         background,
         engine: gateway_engine,
         housekeeper,
+        #[cfg(feature = "embed")]
+        models,
         _lock: lock,
     })
 }
@@ -293,6 +319,10 @@ impl Running {
         self.shared.timers.stop();
         self.shared.pool.shutdown();
         self.housekeeper.stop();
+        #[cfg(feature = "embed")]
+        if let Some(m) = &self.models {
+            m.stop();
+        }
         self.background.stop();
         // The workers are stopped: release what they held and checkpoint every open store.
         let agents = self.background.pool().seen();

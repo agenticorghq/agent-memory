@@ -1,7 +1,8 @@
-//! Lease release (P1a A2, ingestion §5): jobs a stopped worker held go back to ready.
+//! The job queue's leases (ingestion §5): claim and finish (moved from `write.rs` to keep it under
+//! the 800-line target) and lease release (P1a A2): jobs a stopped worker held go back to ready.
 
 use agent_memory_core::storage::*;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::rows::err;
 
@@ -30,4 +31,111 @@ pub fn release_leases(c: &Connection, worker: &str) -> Result<u64, StoreError> {
         )
         .map_err(|e| err("release_leases", e))?;
     Ok((n + dropped) as u64)
+}
+
+fn exec(c: &Connection, op: &str, sql: &str, p: impl rusqlite::Params) -> Result<usize, StoreError> {
+    let mut st = c.prepare_cached(sql).map_err(|e| err(op, e))?;
+    st.execute(p).map_err(|e| err(op, e))
+}
+
+pub fn claim(c: &Connection, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError> {
+    if kinds.is_empty() || max == 0 {
+        return Ok(vec![]);
+    }
+    let kinds_sql = kinds.iter().map(|k| (*k as i64).to_string()).collect::<Vec<_>>().join(",");
+    let sql = format!(
+        "SELECT rid, kind, target, attempts FROM pipeline_jobs
+         WHERE state IN (0,1) AND kind IN ({kinds_sql}) AND next_attempt_at <= ?1
+           AND (state = 0 OR lease_expires_at <= ?1)
+         ORDER BY priority DESC, rid ASC LIMIT ?2"
+    );
+    let found: Vec<(i64, i64, String, i64)> = c
+        .prepare_cached(&sql)
+        .and_then(|mut st| {
+            st.query_map(params![now, i64::from(max)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                .collect()
+        })
+        .map_err(|e| err("claim", e))?;
+    let mut out = Vec::with_capacity(found.len());
+    for (rid, kind, target, attempts) in found {
+        let token: String = c
+            .prepare_cached(
+                "UPDATE pipeline_jobs SET state = 1, lease_token = lower(hex(randomblob(16))), lease_owner = ?, lease_expires_at = ?
+                 WHERE rid = ? RETURNING lease_token",
+            )
+            .and_then(|mut st| st.query_row(params![w, now + lease, rid], |r| r.get(0)))
+            .map_err(|e| err("claim", e))?;
+        crate::episodes::clear_job_payload(c, JobRid(rid as u64))?;
+        let Some(kind) = kinds.iter().copied().find(|k| *k as i64 == kind) else {
+            continue;
+        };
+        out.push(Lease {
+            job: JobRid(rid as u64),
+            kind,
+            target,
+            token,
+            attempts: attempts as u32,
+        });
+    }
+    Ok(out)
+}
+
+pub fn finish(c: &Connection, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError> {
+    let row: Option<(i64, Option<String>, i64, String)> = c
+        .query_row(
+            "SELECT state, lease_token, kind, target FROM pipeline_jobs WHERE rid = ?",
+            [job.0 as i64],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()
+        .map_err(|e| err("finish", e))?;
+    let Some((state, held, kind, target)) = row else { return Ok(false) };
+    if state != 1 || held.as_deref() != Some(token.as_str()) {
+        return Ok(false);
+    }
+    let rid = job.0 as i64;
+    crate::episodes::clear_job_payload(c, job)?;
+    match outcome {
+        JobOutcome::Done => {
+            exec(c, "finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
+        }
+        JobOutcome::Failed { error, retry_at } => {
+            let error: String = error.chars().take(1024).collect();
+            match retry_at {
+                Some(t) => {
+                    // SPEC: `jobs_once` allows one ready job per (kind, target); a failed job whose
+                    // target got a ready twin while it was leased is dropped (the twin runs).
+                    let twin: Option<i64> = c
+                        .query_row(
+                            "SELECT rid FROM pipeline_jobs WHERE kind = ? AND target = ? AND state = 0",
+                            params![kind, target],
+                            |r| r.get(0),
+                        )
+                        .optional()
+                        .map_err(|e| err("finish", e))?;
+                    if twin.is_some() {
+                        exec(c, "finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
+                    } else {
+                        exec(
+                            c,
+                            "finish",
+                            "UPDATE pipeline_jobs SET state = 0, attempts = attempts + 1, next_attempt_at = ?, last_error = ?,
+                               lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
+                            params![t, error, rid],
+                        )?;
+                    }
+                }
+                None => {
+                    exec(
+                        c,
+                        "finish",
+                        "UPDATE pipeline_jobs SET state = 3, attempts = attempts + 1, last_error = ?,
+                           lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
+                        params![error, rid],
+                    )?;
+                }
+            }
+        }
+    }
+    Ok(true)
 }

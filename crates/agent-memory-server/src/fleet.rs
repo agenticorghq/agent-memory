@@ -26,6 +26,31 @@ pub fn plan(requested_max_open: usize) -> Result<(FleetPlan, Option<String>), St
     Ok((plan, note))
 }
 
+/// Durable-commit design (storage §7.3) from `AGENT_MEMORY_DURABILITY_MODE`: unset or `commit` is
+/// design A (`FULL` commits on the commit pool, the default); `stage` is design B with one
+/// `fdatasync` per dirty WAL; `stage-syncfs` is design B with `syncfs` rounds (refused at start
+/// unless the data root is the root of its own file system). SPEC: storage §7.3 names the key
+/// `durability_mode = "stage"`; the settings file is rewritten by the access packages, so the
+/// environment carries it until then.
+#[cfg(feature = "sqlite")]
+pub fn apply_durability_mode(cfg: &mut agent_memory_store_sqlite::SqliteConfig) -> Result<(), String> {
+    use agent_memory_store_sqlite::{Design, SyncMode, SyncfsHook};
+    match std::env::var("AGENT_MEMORY_DURABILITY_MODE").unwrap_or_default().as_str() {
+        "" | "commit" => {}
+        "stage" => cfg.design = Design::B(SyncMode::Files),
+        "stage-syncfs" => {
+            cfg.design = Design::B(SyncMode::Syncfs);
+            cfg.syncfs = Some(SyncfsHook(Arc::new(agent_memory_platform::syncfs)));
+        }
+        other => {
+            return Err(format!(
+                "AGENT_MEMORY_DURABILITY_MODE {other:?}: expected commit, stage or stage-syncfs"
+            ))
+        }
+    }
+    Ok(())
+}
+
 /// Pauses between migrator passes: a rate cap of about ten stores a second at most.
 const MIGRATE_EVERY: Duration = Duration::from_millis(100);
 /// Idle close is checked this often.

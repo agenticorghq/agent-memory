@@ -43,6 +43,9 @@ pub const ENROLL_INTERVAL_S: u32 = 2;
 /// Pending enrollments per source address and per server (access §6.3).
 const MAX_PENDING_PER_SOURCE: usize = 10;
 const MAX_PENDING: usize = 100;
+/// Wrong approval codes before approvals lock, and for how long.
+const MAX_WRONG_CODES: usize = 5;
+const LOCKOUT_MS: i64 = 5 * 60 * 1000;
 /// A device's `last_used_at` reaches the registry at most this often (the memory copy is exact).
 const TOUCH_EVERY_MS: i64 = 10 * 60 * 1000;
 /// Enrollment rows stay this long after they expire, then go.
@@ -97,6 +100,9 @@ struct State {
     touched: HashMap<String, i64>,
     /// The connection each pending enrollment was started on (memory only).
     started_on: HashMap<String, u64>,
+    /// Wrong approval codes in the last five minutes, and the lockout they caused.
+    wrong_codes: Vec<i64>,
+    locked_until: i64,
 }
 
 /// The credential service.
@@ -183,6 +189,35 @@ impl Auth {
             ]))
             .map_err(|e| format!("importing auth.json: {e}"))?;
         std::fs::rename(&path, dir.join("auth.json.imported")).map_err(|e| format!("auth.json: {e}"))
+    }
+
+    /// Milliseconds left of an approval lockout (five wrong codes lock approvals for five minutes).
+    pub fn approvals_locked(&self) -> Option<u64> {
+        let left = self.lock().locked_until - self.now();
+        (left > 0).then_some(left as u64)
+    }
+
+    /// Records an approval with a wrong code; the fifth within five minutes starts the lockout.
+    pub fn note_wrong_code(&self, by: &str) {
+        let now = self.now();
+        let mut s = self.lock();
+        s.wrong_codes.retain(|t| now - t < LOCKOUT_MS);
+        s.wrong_codes.push(now);
+        let lock = s.wrong_codes.len() >= MAX_WRONG_CODES;
+        if lock {
+            s.locked_until = now + LOCKOUT_MS;
+            s.wrong_codes.clear();
+        }
+        let change = self.log_row(
+            &s,
+            if lock { "enroll_locked" } else { "enroll_wrong_code" },
+            &AuditRow {
+                credential: by,
+                ..Default::default()
+            },
+        );
+        drop(s);
+        let _ = self.commit(vec![change]);
     }
 
     pub fn server_id(&self) -> &str {

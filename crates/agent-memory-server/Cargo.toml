@@ -14,7 +14,7 @@ default = ["sqlite"]
 # The embedded SQLite backend (`serve --backend sqlite`, the default).
 sqlite = ["dep:agent-memory-store-sqlite"]
 # The local embedding model (`--model-dir`); the model manager (download, verification) is P1a.
-embed = ["dep:agent-memory-embed"]
+embed = ["dep:agent-memory-embed", "agent-memory-embed/download"]
 
 [dependencies]
 agent-memory-proto = { workspace = true, features = ["json"] }

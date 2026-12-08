@@ -24,3 +24,9 @@ fn memory_backend_conforms() {
 fn sqlite_backend_conforms() {
     check(BackendKind::Sqlite);
 }
+
+/// Durable-commit design B (the WAL-sync stage): the same suite (P1a-A4).
+#[test]
+fn sqlite_design_b_conforms() {
+    check(BackendKind::SqliteStage);
+}

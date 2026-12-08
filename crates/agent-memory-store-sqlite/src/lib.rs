@@ -25,6 +25,7 @@ mod readers;
 mod registry;
 mod rows;
 mod store;
+mod walsync;
 mod write;
 
 use std::path::{Path, PathBuf};
@@ -35,7 +36,8 @@ use agent_memory_core::storage::*;
 pub use migrate::{latest as latest_version, Step, REGISTRY as REGISTRY_STEPS, STORE as STORE_STEPS};
 pub use readers::ReaderBudget;
 pub use registry::SqliteRegistry;
-pub use store::{SqliteStore, APPLICATION_ID};
+pub use store::{FleetCtx, SqliteStore, APPLICATION_ID};
+pub use walsync::{Design, Rounds, StageStats, SyncMode, SyncfsHook, WalStage};
 
 /// A hook the platform layer fills in: `posix_fadvise(WILLNEED)` on a store file when it opens
 /// (storage §7.2). The crate itself forbids `unsafe`, so the server passes the platform call in.
@@ -74,6 +76,16 @@ pub struct SqliteConfig {
     /// The schema steps of agent stores (the build's `STORE_STEPS`; a test passes its own).
     pub steps: &'static [Step],
     pub prefetch: Option<PrefetchHook>,
+    /// The durable-commit design (storage §7.3): A, `FULL` commits on the commit pool (default),
+    /// or B, `NORMAL` commits and a WAL-sync stage.
+    pub design: Design,
+    /// `journal_size_limit` in bytes (§7.1: 64 MiB): a WAL larger after a checkpoint is truncated.
+    pub journal_size_limit: i64,
+    /// **Negative control only** (the power-loss suite): design B's stage acknowledges without
+    /// syncing, which must lose acknowledged writes.
+    pub skip_wal_sync: bool,
+    /// `syncfs(2)`, for design B's `syncfs` mode (the platform crate's call).
+    pub syncfs: Option<SyncfsHook>,
 }
 
 impl SqliteConfig {
@@ -87,6 +99,10 @@ impl SqliteConfig {
             reader_pool: 128,
             steps: STORE_STEPS,
             prefetch: None,
+            design: Design::A,
+            journal_size_limit: 64 << 20,
+            skip_wal_sync: false,
+            syncfs: None,
         }
     }
 }
@@ -115,6 +131,7 @@ pub struct SqliteBackend {
     cfg: Arc<SqliteConfig>,
     registry: Arc<SqliteRegistry>,
     budget: Arc<ReaderBudget>,
+    rounds: Option<Arc<Rounds>>,
     /// Serializes create, archive and purge (directory moves).
     admin: Mutex<()>,
 }
@@ -131,10 +148,38 @@ impl SqliteBackend {
         }
         let registry = Arc::new(SqliteRegistry::open(&cfg.root.join("registry.db"))?);
         let budget = ReaderBudget::new(cfg.reader_pool);
+        let rounds = match (cfg.design, &cfg.syncfs) {
+            (Design::B(SyncMode::Syncfs), hook) => {
+                // storage §7.3 rule 3: `syncfs` flushes every dirty page of the file system, other
+                // tenants' included, so only a data root that is a file system of its own may use it.
+                use std::os::unix::fs::MetadataExt;
+                let hook = hook
+                    .clone()
+                    .ok_or_else(|| StoreError::new(StoreErrorKind::Unsupported, "syncfs mode needs the platform syncfs call"))?;
+                let root_dev = std::fs::metadata(&cfg.root).map_err(|e| io("data root", e))?.dev();
+                let parent_dev = cfg
+                    .root
+                    .canonicalize()
+                    .ok()
+                    .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+                    .and_then(|p| std::fs::metadata(p).ok())
+                    .map(|m| m.dev());
+                if parent_dev == Some(root_dev) {
+                    return Err(StoreError::new(
+                        StoreErrorKind::Unsupported,
+                        "syncfs mode needs the data root to be the root of its own file system",
+                    ));
+                }
+                let anchor = std::fs::File::open(&cfg.root).map_err(|e| io("data root", e))?;
+                Some(Arc::new(Rounds::new(hook, anchor)))
+            }
+            _ => None,
+        };
         Ok(Self {
             cfg: Arc::new(cfg),
             registry,
             budget,
+            rounds,
             admin: Mutex::new(()),
         })
     }
@@ -179,10 +224,14 @@ impl Backend for SqliteBackend {
         let on_version: Arc<dyn Fn(u32) + Send + Sync> = Arc::new(move |v| {
             let _ = registry.set_schema_version(&sid, v);
         });
+        let ctx = FleetCtx {
+            budget: self.budget.clone(),
+            on_version: Some(on_version),
+            rounds: self.rounds.clone(),
+        };
         let store = SqliteStore::open_with(
             self.cfg.clone(),
-            &self.budget,
-            Some(on_version),
+            &ctx,
             self.store_path(&location),
             rec.id,
             rec.agent,
@@ -231,17 +280,28 @@ impl Backend for SqliteBackend {
             .ok_or_else(|| StoreError::new(StoreErrorKind::NotFound, "unknown store"))?;
         let dir = self.cfg.root.join("agents").join(&location);
         match mode {
-            // SPEC (gap): archiving moves the directory to `trash/` (§2.2, kept 30 days) in P1a;
-            // E1a flips the registry state only, and the store manager refuses archived agents.
+            // P1a A11: the registry says archived and the directory moves to `trash/` (storage
+            // §12, restorable for 30 days); the store manager refuses an archived agent.
             ArchiveMode::Archive => {
                 self.registry.apply(RegistryChange::SetState {
                     agent: rec.agent,
                     state: AgentState::Archived,
                 })?;
+                if dir.exists() {
+                    let trash = self.cfg.root.join("trash");
+                    std::fs::create_dir_all(&trash).map_err(|e| io("trash", e))?;
+                    let mut dest = trash.join(&location);
+                    if dest.exists() {
+                        dest = trash.join(format!("{location}.{}", rec.created_at.max(0)));
+                    }
+                    std::fs::rename(&dir, &dest).map_err(|e| io("archive", e))?;
+                }
             }
             ArchiveMode::Purge => {
-                if dir.exists() {
-                    std::fs::remove_dir_all(&dir).map_err(|e| io("purge", e))?;
+                for d in [dir.clone(), self.cfg.root.join("trash").join(&location)] {
+                    if d.exists() {
+                        std::fs::remove_dir_all(&d).map_err(|e| io("purge", e))?;
+                    }
                 }
                 self.registry.remove(id)?;
             }

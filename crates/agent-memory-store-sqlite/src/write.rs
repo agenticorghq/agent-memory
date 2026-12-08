@@ -12,17 +12,26 @@ use crate::json;
 use crate::read::{read_impl, Reads};
 use crate::rows::{self, err};
 use crate::store::WriterSlot;
+use crate::walsync::WalStage;
 
 pub struct SqliteWriteTxn {
     conn: Option<Connection>,
     slot: Arc<WriterSlot>,
     background: bool,
     next_sp: u64,
+    /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
+    stage: Option<Arc<WalStage>>,
 }
 
 impl SqliteWriteTxn {
     /// Opens the transaction on the writer connection taken from its slot.
-    pub(crate) fn begin(conn: Connection, slot: Arc<WriterSlot>, background: bool, full: bool) -> Result<Self, StoreError> {
+    pub(crate) fn begin(
+        conn: Connection,
+        slot: Arc<WriterSlot>,
+        background: bool,
+        full: bool,
+        stage: Option<Arc<WalStage>>,
+    ) -> Result<Self, StoreError> {
         let sync = if full && !background { "FULL" } else { "NORMAL" };
         let r = conn.execute_batch(&format!("PRAGMA synchronous = {sync}; BEGIN IMMEDIATE"));
         if let Err(e) = r {
@@ -34,6 +43,7 @@ impl SqliteWriteTxn {
             slot,
             background,
             next_sp: 0,
+            stage,
         })
     }
 
@@ -530,107 +540,11 @@ impl WriteTxn for SqliteWriteTxn {
     }
 
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError> {
-        if kinds.is_empty() || max == 0 {
-            return Ok(vec![]);
-        }
-        let kinds_sql = kinds.iter().map(|k| (*k as i64).to_string()).collect::<Vec<_>>().join(",");
-        let sql = format!(
-            "SELECT rid, kind, target, attempts FROM pipeline_jobs
-             WHERE state IN (0,1) AND kind IN ({kinds_sql}) AND next_attempt_at <= ?1
-               AND (state = 0 OR lease_expires_at <= ?1)
-             ORDER BY priority DESC, rid ASC LIMIT ?2"
-        );
-        let found: Vec<(i64, i64, String, i64)> = self
-            .c()
-            .prepare_cached(&sql)
-            .and_then(|mut st| {
-                st.query_map(params![now, i64::from(max)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-                    .collect()
-            })
-            .map_err(|e| err("claim", e))?;
-        let mut out = Vec::with_capacity(found.len());
-        for (rid, kind, target, attempts) in found {
-            let token: String = self
-                .c()
-                .prepare_cached(
-                    "UPDATE pipeline_jobs SET state = 1, lease_token = lower(hex(randomblob(16))), lease_owner = ?, lease_expires_at = ?
-                     WHERE rid = ? RETURNING lease_token",
-                )
-                .and_then(|mut st| st.query_row(params![w, now + lease, rid], |r| r.get(0)))
-                .map_err(|e| err("claim", e))?;
-            crate::episodes::clear_job_payload(self.c(), JobRid(rid as u64))?;
-            let Some(kind) = kinds.iter().copied().find(|k| *k as i64 == kind) else {
-                continue;
-            };
-            out.push(Lease {
-                job: JobRid(rid as u64),
-                kind,
-                target,
-                token,
-                attempts: attempts as u32,
-            });
-        }
-        Ok(out)
+        crate::lease::claim(self.c(), w, kinds, now, lease, max)
     }
 
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError> {
-        let row: Option<(i64, Option<String>, i64, String)> = self
-            .c()
-            .query_row(
-                "SELECT state, lease_token, kind, target FROM pipeline_jobs WHERE rid = ?",
-                [job.0 as i64],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
-            .optional()
-            .map_err(|e| err("finish", e))?;
-        let Some((state, held, kind, target)) = row else { return Ok(false) };
-        if state != 1 || held.as_deref() != Some(token.as_str()) {
-            return Ok(false);
-        }
-        let rid = job.0 as i64;
-        crate::episodes::clear_job_payload(self.c(), job)?;
-        match outcome {
-            JobOutcome::Done => {
-                self.exec("finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
-            }
-            JobOutcome::Failed { error, retry_at } => {
-                let error: String = error.chars().take(1024).collect();
-                match retry_at {
-                    Some(t) => {
-                        // SPEC: `jobs_once` allows one ready job per (kind, target); a failed job whose
-                        // target got a ready twin while it was leased is dropped (the twin runs).
-                        let twin: Option<i64> = self
-                            .c()
-                            .query_row(
-                                "SELECT rid FROM pipeline_jobs WHERE kind = ? AND target = ? AND state = 0",
-                                params![kind, target],
-                                |r| r.get(0),
-                            )
-                            .optional()
-                            .map_err(|e| err("finish", e))?;
-                        if twin.is_some() {
-                            self.exec("finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
-                        } else {
-                            self.exec(
-                                "finish",
-                                "UPDATE pipeline_jobs SET state = 0, attempts = attempts + 1, next_attempt_at = ?, last_error = ?,
-                                   lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
-                                params![t, error, rid],
-                            )?;
-                        }
-                    }
-                    None => {
-                        self.exec(
-                            "finish",
-                            "UPDATE pipeline_jobs SET state = 3, attempts = attempts + 1, last_error = ?,
-                               lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
-                            params![error, rid],
-                        )?;
-                    }
-                }
-            }
-        }
-        Ok(true)
+        crate::lease::finish(self.c(), job, token, outcome)
     }
 
     fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
@@ -772,6 +686,23 @@ impl WriteTxn for SqliteWriteTxn {
             return self.commit().map(CommitStep::Committed);
         }
         let rev = self.reads().revision()?;
+        if let Some(stage) = self.stage.clone() {
+            // Design B: commit here with NORMAL, free the writer, and hand the core a ticket.
+            let Some(c) = self.conn.take() else {
+                return Err(rows::integrity("transaction"));
+            };
+            let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
+            if r.is_err() {
+                let _ = c.execute_batch("ROLLBACK");
+            }
+            self.slot.put(c);
+            r?;
+            let seq = stage.commit_seq();
+            return Ok(CommitStep::Synced {
+                revision: rev,
+                wal: WalTicket { stage, seq },
+            });
+        }
         let Some(c) = self.conn.take() else {
             return Err(rows::integrity("transaction"));
         };

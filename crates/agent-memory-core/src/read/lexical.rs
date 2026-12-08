@@ -27,6 +27,9 @@ pub struct LexConfig {
     /// Bench only: plain BM25 over every term, whatever the store's size (the "unwindowed" shape
     /// the frequent-term shape is gated against, evaluation §4 S3).
     pub unwindowed: bool,
+    /// Experiment: keep only this many query terms, those in the fewest memories (the highest
+    /// IDF); `MAX_TERMS` is the rule.
+    pub max_terms: usize,
 }
 
 impl Default for LexConfig {
@@ -36,6 +39,7 @@ impl Default for LexConfig {
             floor: 500,
             window: 2_000,
             unwindowed: false,
+            max_terms: MAX_TERMS,
         }
     }
 }
@@ -150,12 +154,35 @@ pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg:
     let stems: Vec<String> = terms.iter().map(|t| t.stem.clone()).collect();
     let mem_docs = txn.term_docs(LexIndex::Memories, &stems)?;
     let det_docs = txn.term_docs(LexIndex::Details, &stems)?;
-    let unmatched: Vec<String> = terms
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| mem_docs[*i] == 0 && det_docs[*i] == 0)
-        .map(|(_, t)| t.written.clone())
-        .collect();
+    let (terms, mem_docs, det_docs, unmatched_all) = if terms.len() > cfg.max_terms {
+        // Keep the `max_terms` terms in the fewest memories; the terms no memory has stay reported.
+        let unmatched_all: Vec<String> = terms
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mem_docs[*i] == 0 && det_docs[*i] == 0)
+            .map(|(_, t)| t.written.clone())
+            .collect();
+        let mut idx: Vec<usize> = (0..terms.len()).filter(|i| mem_docs[*i] + det_docs[*i] > 0).collect();
+        idx.sort_by_key(|i| (mem_docs[*i] + det_docs[*i], *i));
+        idx.truncate(cfg.max_terms);
+        idx.sort();
+        (
+            idx.iter().map(|i| terms[*i].clone()).collect::<Vec<_>>(),
+            idx.iter().map(|i| mem_docs[*i]).collect::<Vec<_>>(),
+            idx.iter().map(|i| det_docs[*i]).collect::<Vec<_>>(),
+            Some(unmatched_all),
+        )
+    } else {
+        (terms, mem_docs, det_docs, None)
+    };
+    let unmatched: Vec<String> = unmatched_all.unwrap_or_else(|| {
+        terms
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mem_docs[*i] == 0 && det_docs[*i] == 0)
+            .map(|(_, t)| t.written.clone())
+            .collect()
+    });
     let refs: Vec<&Term> = terms.iter().collect();
     let (gist, w1) = search_index(txn, f, LexIndex::Memories, &refs, &mem_docs, limit, cfg)?;
     let (detail, w2) = search_index(txn, f, LexIndex::Details, &refs, &det_docs, limit, cfg)?;

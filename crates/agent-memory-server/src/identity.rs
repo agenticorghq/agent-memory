@@ -4,7 +4,7 @@
 //! `ring` provider, ALPN `amp/1`, no session tickets, no resumption, no early data.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, RwLock};
 
 use agent_memory_platform::fs::{self, FsError};
 use agent_memory_proto::proof;
@@ -121,22 +121,89 @@ impl ServerIdentity {
 
     /// The TLS 1.3 server configuration of the AMP listener.
     pub fn tls_config(&self) -> Result<Arc<rustls::ServerConfig>, String> {
+        Ok(self.tls_rotation(Layout::new(""))?.0)
+    }
+
+    /// The configuration and the handle `tls rotate` uses to swap the certificate of a running
+    /// listener (new connections use the new key; open ones keep theirs).
+    pub fn tls_rotation(&self, layout: Layout) -> Result<(Arc<rustls::ServerConfig>, Arc<TlsRotation>), String> {
+        let rotation = Arc::new(TlsRotation {
+            layout,
+            cell: Arc::new(CertCell(RwLock::new(Some(self.current.certified()?)))),
+            identity: Mutex::new(self.clone()),
+        });
+        Ok((rotation.config()?, rotation))
+    }
+}
+
+impl TlsKey {
+    fn certified(&self) -> Result<Arc<rustls::sign::CertifiedKey>, String> {
+        let key = rustls::crypto::ring::sign::any_supported_type(&PrivateKeyDer::from(PrivatePkcs8KeyDer::from(self.pkcs8.clone())))
+            .map_err(|e| format!("TLS key: {e}"))?;
+        Ok(Arc::new(rustls::sign::CertifiedKey::new(
+            vec![CertificateDer::from(self.cert_der.clone())],
+            key,
+        )))
+    }
+}
+
+/// The certificate a listener presents, swappable while it runs.
+#[derive(Debug)]
+struct CertCell(RwLock<Option<Arc<rustls::sign::CertifiedKey>>>);
+
+impl rustls::server::ResolvesServerCert for CertCell {
+    fn resolve(&self, _hello: rustls::server::ClientHello<'_>) -> Option<Arc<rustls::sign::CertifiedKey>> {
+        self.0.read().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+}
+
+/// `tls rotate` (server and CLI §4.3): promotes the next key to current, makes a new next one, and
+/// swaps the running listener's certificate. The pins identity files carry are the current key's
+/// and the next key's, so a file written before the rotation still matches through its second pin.
+pub struct TlsRotation {
+    layout: Layout,
+    cell: Arc<CertCell>,
+    identity: Mutex<ServerIdentity>,
+}
+
+impl TlsRotation {
+    fn config(&self) -> Result<Arc<rustls::ServerConfig>, String> {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let mut config = rustls::ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .map_err(|e| format!("TLS 1.3: {e}"))?
             .with_no_client_auth()
-            .with_single_cert(
-                vec![CertificateDer::from(self.current.cert_der.clone())],
-                PrivateKeyDer::from(PrivatePkcs8KeyDer::from(self.current.pkcs8.clone())),
-            )
-            .map_err(|e| format!("TLS key: {e}"))?;
+            .with_cert_resolver(self.cell.clone());
         config.alpn_protocols = vec![ALPN_AMP.to_vec()];
         // SC-12: full handshakes only: no tickets, no resumption, no 0-RTT.
         config.send_tls13_tickets = 0;
         config.session_storage = Arc::new(rustls::server::NoServerSessionStorage {});
         config.max_early_data_size = 0;
         Ok(Arc::new(config))
+    }
+
+    /// The current pins: the current key's, then the next key's.
+    pub fn pins(&self) -> Vec<String> {
+        self.identity.lock().unwrap_or_else(|p| p.into_inner()).pins()
+    }
+
+    /// Rotates the keys on disk and in the running listener; returns the new pins.
+    pub fn rotate(&self) -> Result<Vec<String>, String> {
+        let mut id = self.identity.lock().unwrap_or_else(|p| p.into_inner());
+        let fresh = TlsKey::generate()?;
+        let promoted = id.next.clone();
+        let write = |which: &str, key: &TlsKey| -> Result<(), String> {
+            let (k, c) = key_paths(&self.layout, which);
+            fs::write_private_atomic(&k, &key.pkcs8, true).map_err(|e| format!("{}: {e}", k.display()))?;
+            fs::write_private_atomic(&c, &key.cert_der, true).map_err(|e| format!("{}: {e}", c.display()))
+        };
+        // Current first: a crash between the two leaves current == next, and a second rotate repairs it.
+        write("current", &promoted)?;
+        write("next", &fresh)?;
+        *self.cell.0.write().unwrap_or_else(|p| p.into_inner()) = Some(promoted.certified()?);
+        id.current = promoted;
+        id.next = fresh;
+        Ok(id.pins())
     }
 }
 

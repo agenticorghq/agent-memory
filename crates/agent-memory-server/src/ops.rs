@@ -20,7 +20,7 @@ pub struct Done {
     pub text: String,
 }
 
-fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiError> {
+pub(crate) fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiError> {
     Ok(Some(Done {
         data: m.encode_to_vec(),
         text: text.into(),
@@ -30,34 +30,37 @@ fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiE
 /// Whether the server's layer answers this method (some, like `schema`, may still pass a request
 /// on to the engine).
 pub fn handled(spec: &MethodSpec) -> bool {
-    matches!(
-        spec.name,
-        "Hello"
-            | "Schema"
-            | "EnrollStart"
-            | "EnrollPoll"
-            | "Whoami"
-            | "Logout"
-            | "TokenIssue"
-            | "TokenList"
-            | "TokenRevoke"
-            | "DeviceList"
-            | "DeviceRevoke"
-            | "EnrollmentList"
-            | "EnrollmentApprove"
-            | "EnrollmentDeny"
-            | "AdminKeyList"
-            | "AdminKeyAdd"
-            | "AdminKeyRevoke"
-    )
+    crate::model::handled(spec)
+        || matches!(
+            spec.name,
+            "Hello"
+                | "Schema"
+                | "EnrollStart"
+                | "EnrollPoll"
+                | "Whoami"
+                | "Logout"
+                | "TokenIssue"
+                | "TokenList"
+                | "TokenRevoke"
+                | "DeviceList"
+                | "DeviceRevoke"
+                | "EnrollmentList"
+                | "EnrollmentApprove"
+                | "EnrollmentDeny"
+                | "AdminKeyList"
+                | "AdminKeyAdd"
+                | "AdminKeyRevoke"
+                | "TlsRotate"
+                | "AgentDelete"
+        )
 }
 
 /// A registry failure: the caller did nothing wrong.
-fn store_err(e: AuthError) -> ApiError {
+pub(crate) fn store_err(e: AuthError) -> ApiError {
     ApiError::internal(e.message())
 }
 
-fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
+pub(crate) fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
     M::decode(input).map_err(|_| ApiError::invalid("input", "the input does not decode"))
 }
 
@@ -88,6 +91,9 @@ pub fn run(
         "AdminKeyList" => admin_key_list(gw),
         "AdminKeyAdd" => admin_key_add(gw, who, input),
         "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
+        "ModelList" | "ModelInstall" | "ModelUse" | "ModelGc" => crate::model::run(gw, spec, input),
+        "TlsRotate" => tls_rotate(gw, who),
+        "AgentDelete" => crate::admin_api::agent_delete(gw, who, input),
         _ => Ok(None),
     }
 }
@@ -100,6 +106,10 @@ pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput 
         Some(agent_memory_core::ports::EmbedderState::Ready) => "ready".to_string(),
         Some(agent_memory_core::ports::EmbedderState::Loading) => "loading".to_string(),
         Some(agent_memory_core::ports::EmbedderState::Unloaded) => "ready".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Missing) => "missing".to_string(),
+        Some(agent_memory_core::ports::EmbedderState::Downloading { done, total }) => {
+            format!("downloading {}/{} MB", done >> 20, total >> 20)
+        }
         Some(agent_memory_core::ports::EmbedderState::Failed(why)) => format!("failed: {why}"),
         None => "unavailable".to_string(),
     };
@@ -171,7 +181,7 @@ fn from_wire(e: Error) -> ApiError {
 }
 
 /// Calls the engine as the server itself (an admin) for an operation the server composes.
-fn engine_admin<M: Message>(gw: &Gateway, method: &str, meta: RequestMeta, input: &M) -> Result<Vec<u8>, ApiError> {
+pub(crate) fn engine_admin<M: Message>(gw: &Gateway, method: &str, meta: RequestMeta, input: &M) -> Result<Vec<u8>, ApiError> {
     let request = agent_memory_core::dispatch::reply::RawRequest {
         meta: Some(meta),
         input: Some(input.encode_to_vec()),
@@ -223,7 +233,7 @@ fn identity(gw: &Gateway, handle: &str, agent_id: &str, display_name: &str) -> A
         server: Some(ServerRef {
             id: gw.info.server_id.clone(),
             urls: gw.info.urls.clone(),
-            tls_pins: gw.info.pins.clone(),
+            tls_pins: gw.pins(),
         }),
         created_at: Some(ms_timestamp(gw.auth.now())),
     }
@@ -393,11 +403,19 @@ fn enrollment_list(gw: &Gateway) -> Result<Option<Done>, ApiError> {
 
 fn enrollment_approve(gw: &Gateway, conn: &ConnInfo, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
     let inp: EnrollmentApproveInput = decode(input)?;
-    let e = gw
+    // Five approvals with a wrong code lock approvals for five minutes (access 6.3).
+    if let Some(ms) = gw.auth.approvals_locked() {
+        return Err(ApiError::busy(ms.min(u64::from(u32::MAX)) as u32)
+            .hint("five wrong user codes locked approvals for five minutes; check the code on the requesting machine"));
+    }
+    let Some(e) = gw
         .auth
         .enrollment_by_code(&inp.user_code)
         .filter(|e| e.state == EnrollState::Pending)
-        .ok_or_else(|| ApiError::not_found("no pending enrollment has this code").field("user_code"))?;
+    else {
+        gw.auth.note_wrong_code(&who.caller.credential);
+        return Err(ApiError::not_found("no pending enrollment has this code").field("user_code"));
+    };
     if e.spec.admin_key {
         return Err(ApiError::unsupported("admin key enrollment arrives with FIDO2 keys (P2)"));
     }
@@ -689,4 +707,17 @@ fn admin_key_revoke(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done
         },
         format!("ok revoked {}\n", key.id),
     )
+}
+
+/// `tls rotate` (server and CLI §4.3): the next key becomes current, a new next key is made, the
+/// listener presents the new current key to new connections, and the pins come back for identity
+/// files (which already carry the old next key's pin as their second one, so they keep working).
+fn tls_rotate(gw: &Gateway, who: &Who) -> Result<Option<Done>, ApiError> {
+    let tls = gw
+        .tls()
+        .ok_or_else(|| ApiError::unsupported("this server has no TLS identity to rotate"))?;
+    let pins = tls.rotate().map_err(ApiError::internal)?;
+    gw.auth.audit("tls_rotated", &who.caller.credential, &pins.join(" "));
+    let text: String = pins.iter().map(|p| format!("{p}\n")).collect();
+    done(&TlsRotateOutput { tls_pins: pins }, text)
 }

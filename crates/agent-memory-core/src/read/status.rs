@@ -51,6 +51,14 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 out.degraded.push("vector_loading".into());
             }
             EmbedderState::Unloaded => out.embedder = "unloaded".into(),
+            EmbedderState::Missing => {
+                out.embedder = "missing".into();
+                out.degraded.push("vector_unavailable".into());
+            }
+            EmbedderState::Downloading { .. } => {
+                out.embedder = "downloading".into();
+                out.degraded.push("vector_downloading".into());
+            }
             EmbedderState::Failed(_) => {
                 out.embedder = "failed".into();
                 out.degraded.push("vector_unavailable".into());

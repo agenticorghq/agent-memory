@@ -7,12 +7,18 @@
 //! queues behind the pipeline's batches. candle's matrix products split their work by
 //! `RAYON_NUM_THREADS` (or the core count) but run the parts on the pool they are called in.
 //!
-//! No download in E1a: the model directory comes from [`EmbedConfig::model_dir`] or the
-//! `AGENT_MEMORY_MODEL_DIR` environment variable. `malloc_trim` after the load needs libc and
-//! belongs to `agent-memory-platform` (P0).
+//! The model directory comes from [`EmbedConfig::model_dir`] or the `AGENT_MEMORY_MODEL_DIR`
+//! environment variable, or from the content-addressed [`cache`] that [`download`] (feature
+//! `download`) fills; [`managed`] runs the model's life in a server (downloading, loading,
+//! unloaded after 15 idle minutes). `malloc_trim` after the load needs libc and belongs to
+//! `agent-memory-platform` (P0).
 #![forbid(unsafe_code)]
 
+pub mod cache;
+#[cfg(feature = "download")]
+pub mod download;
 pub mod granite;
+pub mod managed;
 pub mod manifest;
 pub mod stfile;
 
@@ -158,8 +164,14 @@ impl GraniteEmbedder {
     }
 
     pub fn load_from(dir: &Path, cfg: &EmbedConfig) -> Result<GraniteEmbedder, EmbedError> {
+        manifest::verify(&cfg.manifest, dir).map_err(|x| e("model verification", x))?;
+        Self::load_verified(dir, cfg)
+    }
+
+    /// Loads a directory whose files the caller verified against the manifest already (and checked
+    /// since that none changed: the managed embedder compares size, mtime and inode on a reload).
+    pub fn load_verified(dir: &Path, cfg: &EmbedConfig) -> Result<GraniteEmbedder, EmbedError> {
         let m = &cfg.manifest;
-        manifest::verify(m, dir).map_err(|x| e("model verification", x))?;
         let config = granite::Config::parse(&std::fs::read(dir.join("config.json")).map_err(|x| e("config.json", x))?)
             .map_err(|x| e("config.json", x))?;
         if config.hidden_size != m.dims as usize || config.pad_token_id != m.pad_id {

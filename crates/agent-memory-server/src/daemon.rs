@@ -32,6 +32,8 @@ serve:
   --model-dir <dir>          the embedding model (build feature embed)
   --max-connections <n>      live connections over both listeners (default 1024; 0: no cap)
   --max-connections-per-ip <n>  live TLS connections per peer IP (default 64; 0: no cap)
+  --download <auto|manual>   fetch a missing embedding model at start (auto, default) or never
+                             touch the network (manual; install with `model install --from`)
 ";
 
 fn usage(msg: &str) -> i32 {
@@ -141,6 +143,7 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     let mut model: Option<PathBuf> = None;
     let mut max_conns: Option<usize> = None;
     let mut max_per_ip: Option<usize> = None;
+    let mut download: Option<crate::model::DownloadMode> = None;
     loop {
         let arg = match p.next() {
             Ok(Some(a)) => a,
@@ -176,6 +179,12 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
                     parse_addr(&v).map(|a| tls = Some(Some(a)))
                 }
             }),
+            Long("download") => p.value().map_err(|e| e.to_string()).and_then(|v| {
+                let v = v.to_string_lossy().into_owned();
+                crate::model::DownloadMode::parse(&v)
+                    .map(|m| download = Some(m))
+                    .ok_or_else(|| "--download takes auto or manual".to_string())
+            }),
             Long("model-dir") => p.value().map(|v| model = Some(v.into())).map_err(|e| e.to_string()),
             Long("max-connections") => count_flag(&mut p).map(|n| max_conns = Some(n)),
             Long("max-connections-per-ip") => count_flag(&mut p).map(|n| max_per_ip = Some(n)),
@@ -200,6 +209,22 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     cfg.unix_socket = unix;
     cfg.tls_listen = tls;
     cfg.model_dir = model;
+    #[cfg(feature = "embed")]
+    if cfg.model_dir.is_none() {
+        // A build with the embedder manages the model: download on demand unless `--download
+        // manual` (server and CLI §9.3).
+        match crate::model::ModelsConfig::from_env() {
+            Ok(mut mc) => {
+                if let Some(d) = download {
+                    mc.download = d;
+                }
+                cfg.models = Some(mc);
+            }
+            Err(e) => return usage(&e),
+        }
+    }
+    #[cfg(not(feature = "embed"))]
+    let _ = download;
     if let Err(e) = agent_memory_platform::install_termination_handlers() {
         eprintln!("agentmemoryd: cannot install signal handlers: {e}");
         return 1;
