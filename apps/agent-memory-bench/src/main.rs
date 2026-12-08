@@ -22,6 +22,7 @@
 //! SQLite stores) go under `--out`. `--grid` adds the fusion calibration of evaluation §4.2.
 #![forbid(unsafe_code)]
 
+mod corpus;
 mod dates;
 mod durability;
 mod extract;
@@ -31,6 +32,8 @@ mod powerloss;
 const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--all] [--budget-usd <x>] [--chunk <n>]
        agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
+       agent-memory-bench corpus-embed --model <dir> --in <jsonl> --out <f32> [--field text] [--title-field title] [--query] [--threads <n>]
+       agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--limit <n>] [--out <report.md>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
        agent-memory-bench event-dates --cache <dir> --out <file>
@@ -131,6 +134,8 @@ fn main() {
         Some("longmemeval") => return longmemeval(it),
         Some("extract-sessions") => return extract::run(it),
         Some("event-dates") => return dates::run(it),
+        Some("corpus-embed") => return corpus::embed(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
+        Some("s3-real") => return corpus::s3_real(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("durability") => return durability::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("powerloss") => return powerloss::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("powerloss-child") => {
