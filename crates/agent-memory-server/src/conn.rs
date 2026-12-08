@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ApiError;
@@ -147,6 +147,58 @@ impl Shared {
     }
 }
 
+/// Bytes queued for the writer thread and not yet written: a streaming call waits while a client
+/// that reads slowly has this much in flight, so an export never fills the server's memory.
+struct Backlog {
+    bytes: Mutex<usize>,
+    cv: Condvar,
+    closed: AtomicBool,
+}
+
+/// What a streaming call may have queued ahead of the writer.
+const BACKLOG_LIMIT: usize = 4 << 20;
+
+impl Backlog {
+    fn new() -> Arc<Backlog> {
+        Arc::new(Backlog {
+            bytes: Mutex::new(0),
+            cv: Condvar::new(),
+            closed: AtomicBool::new(false),
+        })
+    }
+
+    fn add(&self, n: usize) {
+        *lock(&self.bytes) += n;
+    }
+
+    fn sub(&self, n: usize) {
+        let mut g = lock(&self.bytes);
+        *g = g.saturating_sub(n);
+        self.cv.notify_all();
+    }
+
+    fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.cv.notify_all();
+    }
+
+    /// Waits until less than the limit is queued; false when the connection closed, or the
+    /// writer made no progress for a minute.
+    fn wait_below(&self, limit: usize) -> bool {
+        let mut g = lock(&self.bytes);
+        let mut waited = Duration::ZERO;
+        while *g >= limit {
+            if self.closed.load(Ordering::SeqCst) || waited >= Duration::from_secs(60) {
+                return false;
+            }
+            let step = Duration::from_millis(200);
+            g = self.cv.wait_timeout(g, step).unwrap_or_else(|e| e.into_inner()).0;
+            waited += step;
+        }
+        !self.closed.load(Ordering::SeqCst)
+    }
+}
+
 enum Out {
     Bytes(Vec<u8>),
     /// Flush, then close the socket.
@@ -180,6 +232,7 @@ pub struct Conn {
     binding: Binding,
     ctl: Box<dyn SocketControl>,
     tx: Sender<Out>,
+    backlog: Arc<Backlog>,
     auth: Mutex<AuthState>,
     gate: Mutex<Gate>,
     calls: Mutex<HashMap<u64, Arc<Pending>>>,
@@ -200,7 +253,18 @@ struct Pending {
 
 impl Conn {
     fn send(&self, id: u64, body: Body) {
-        let _ = self.tx.send(Out::Bytes(frame::encode(id, body)));
+        let bytes = frame::encode(id, body);
+        self.backlog.add(bytes.len());
+        let _ = self.tx.send(Out::Bytes(bytes));
+    }
+
+    /// One `Event` of a streaming call; false when the connection cannot take it any more.
+    fn send_event(&self, id: u64, item: Vec<u8>) -> bool {
+        if !self.backlog.wait_below(BACKLOG_LIMIT) {
+            return false;
+        }
+        self.send(id, Body::Event(v1::Event { item }));
+        true
     }
 
     fn touch(&self) {
@@ -399,7 +463,16 @@ impl Conn {
             } else {
                 Payload::Binary(&call.request)
             };
-            let reply = conn.shared.gateway.call(&conn.info, &cred, &call.method, payload);
+            let reply = if spec.is_some_and(|s| s.streaming) {
+                let (sender, st) = (conn.clone(), state.clone());
+                conn.shared
+                    .gateway
+                    .call_stream(&conn.info, &cred, &call.method, payload, &mut |item| {
+                        !st.is_answered() && sender.send_event(id, item)
+                    })
+            } else {
+                conn.shared.gateway.call(&conn.info, &cred, &call.method, payload)
+            };
             conn.finish_call(id, &state, reply);
         };
         if write {
@@ -554,6 +627,7 @@ pub fn serve_by<R, W>(
     W: Write + Send + 'static,
 {
     let (tx, rx) = channel::<Out>();
+    let backlog = Backlog::new();
     let id = shared.next_conn.fetch_add(1, Ordering::SeqCst);
     info.conn_id = id;
     let conn = Arc::new(Conn {
@@ -563,6 +637,7 @@ pub fn serve_by<R, W>(
         binding,
         ctl,
         tx,
+        backlog: backlog.clone(),
         auth: Mutex::new(AuthState::Anonymous),
         gate: Mutex::new(Gate::default()),
         calls: Mutex::new(HashMap::new()),
@@ -573,7 +648,7 @@ pub fn serve_by<R, W>(
     let writer_conn = Arc::downgrade(&conn);
     let writer_thread = std::thread::Builder::new()
         .name(format!("conn-{id}-w"))
-        .spawn(move || write_loop(rx, writer, writer_conn))
+        .spawn(move || write_loop(rx, writer, writer_conn, backlog))
         .expect("spawn a writer thread");
     lock(&shared.conns).insert(id, conn.clone());
     if shared.draining.load(Ordering::SeqCst) {
@@ -599,7 +674,7 @@ pub fn serve_by<R, W>(
     lock(&shared.conns).remove(&id);
 }
 
-fn write_loop<W: Write>(rx: Receiver<Out>, mut writer: W, conn: Weak<Conn>) {
+fn write_loop<W: Write>(rx: Receiver<Out>, mut writer: W, conn: Weak<Conn>, backlog: Arc<Backlog>) {
     let mut buf: Vec<u8> = Vec::new();
     'outer: while let Ok(first) = rx.recv() {
         let mut closing = false;
@@ -617,17 +692,20 @@ fn write_loop<W: Write>(rx: Receiver<Out>, mut writer: W, conn: Weak<Conn>) {
         }
         if !buf.is_empty() {
             if writer.write_all(&buf).and_then(|()| writer.flush()).is_err() {
+                backlog.close();
                 if let Some(c) = conn.upgrade() {
                     c.ctl.shutdown_both();
                 }
                 break 'outer;
             }
+            backlog.sub(buf.len());
             buf.clear();
         }
         if closing {
             break;
         }
     }
+    backlog.close();
     if let Some(c) = conn.upgrade() {
         c.ctl.shutdown_both();
     }

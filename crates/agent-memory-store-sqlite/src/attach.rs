@@ -100,15 +100,15 @@ impl SqliteBackend {
             return Err(bad(format!("the agent is {}, not active", rec.state.word())));
         }
         let dir = self.cfg.root.join("agents").join(&location);
-        // Everything in the file, nothing left in the log: the directory alone is the store.
-        let c = Connection::open(dir.join("memory.db")).map_err(|e| err("detach", e))?;
-        c.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA wal_checkpoint(TRUNCATE);")
-            .map_err(|e| err("detach", e))?;
-        drop(c);
+        // The registry first, so no new handle is handed out; then everything into the file, nothing
+        // left in the log: the directory alone is the store.
         self.registry.apply(RegistryChange::SetState {
             agent: rec.agent,
             state: AgentState::Detached,
         })?;
+        let c = Connection::open(dir.join("memory.db")).map_err(|e| err("detach", e))?;
+        c.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA wal_checkpoint(TRUNCATE);")
+            .map_err(|e| err("detach", e))?;
         Ok(dir)
     }
 

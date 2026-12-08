@@ -354,7 +354,9 @@ pub(super) fn export_pages_round_trip_through_import(kind: BackendKind) -> Resul
     let r = s(dst.read())?;
     let depth = s(r.pipeline_depth())?;
     ensure!(depth.pending_memories == 2, "two memories before consolidation: {depth:?}");
-    ensure!(depth.ready_jobs >= 2, "their stage jobs are queued: {depth:?}");
+    // The received memory its encode job, the linked one its consolidate job and (no vector in
+    // the stream for it) a reembed job.
+    ensure!(depth.ready_jobs == 3, "the stage jobs are queued: {depth:?}");
     Ok(())
 }
 

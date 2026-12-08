@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod agent_admin;
 pub mod client;
 pub mod commands;
 mod enroll;

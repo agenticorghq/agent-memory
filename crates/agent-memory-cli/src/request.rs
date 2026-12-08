@@ -35,6 +35,7 @@ pub const GLOBAL_WITH_VALUE: &[&str] = &[
     "server-id",
     "pin",
     "name",
+    "out",
 ];
 
 /// The flags every operation takes.
@@ -57,6 +58,8 @@ pub struct Globals {
     pub server_id: Option<String>,
     pub pin: Option<String>,
     pub name: Option<String>,
+    /// `agent export --out FILE`.
+    pub out: Option<String>,
     pub help: bool,
     pub no_wait: bool,
     pub all: bool,
@@ -325,6 +328,7 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
                     "server-id" => g.server_id = Some(v),
                     "pin" => g.pin = Some(v),
                     "name" => g.name = Some(v),
+                    "out" => g.out = Some(v),
                     _ => {}
                 }
             }
