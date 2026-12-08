@@ -51,8 +51,11 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     let mut vectors: HashMap<MemRid, Vec<f32>> = HashMap::new();
     if let (Some(e), Some(_)) = (engine.embedder.as_ref(), space_spec(engine)) {
         let texts: Vec<(MemRid, &str)> = rows.iter().map(|m| (m.rid, m.text.as_str())).collect();
-        for chunk in texts.chunks(e.max_batch().max(1)) {
+        // Batches of at most 32 gists, and at most `embedding.background_threads` of them being
+        // embedded at once across the pipeline workers (ingestion §3.3).
+        for chunk in texts.chunks(e.max_batch().clamp(1, 32)) {
             let batch: Vec<&str> = chunk.iter().map(|x| x.1).collect();
+            let _gate = engine.embed_gate.enter();
             if let Ok(vs) = e.embed(Purpose::Document, &batch) {
                 for ((rid, _), v) in chunk.iter().zip(vs) {
                     vectors.insert(*rid, v);
@@ -119,7 +122,7 @@ pub fn apply(
     }
     if plan.is_some_and(|p| p.row_version != m.row_version) {
         // Computed on an older version: discard, and run again behind this job.
-        txn.enqueue(&[jobs::new_job(lease.kind, m.rid, ctx.now)])?;
+        txn.enqueue(&[jobs::new_job_for(lease.kind, &m, ctx.now)])?;
         return Ok(vec![]);
     }
     let mut added = Vec::new();
@@ -150,7 +153,7 @@ pub fn apply(
         _ if reembed => return Err(ApiError::internal("the embedder produced no vector")),
         // SPEC: ingestion §3.2 "flags the memory" without naming the flag; E1a's flag is the
         // pending `reembed` job (kind 11) itself, claimed only while the embedder is ready.
-        _ => txn.enqueue(&[jobs::new_job(JobKind::Reembed, m.rid, ctx.now)])?,
+        _ => txn.enqueue(&[jobs::new_job_for(JobKind::Reembed, &m, ctx.now)])?,
     }
     if !reembed {
         jobs::advance(txn, &m, Stage::Encoded, ctx.now)?;

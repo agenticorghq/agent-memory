@@ -38,6 +38,9 @@ pub struct Reply {
     pub exit: ExitClass,
     /// `data.text` (render `text`) or AMP-JSON (render `json`), as the frame's `rendered`.
     pub rendered: Option<String>,
+    /// The agent store the call was authorized for and found (never a name the caller merely
+    /// sent): the server queues pipeline work for it and for no other.
+    pub agent: Option<String>,
 }
 
 impl Reply {
@@ -96,5 +99,6 @@ pub fn build(
         code,
         exit,
         rendered,
+        agent: None,
     }
 }

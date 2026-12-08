@@ -85,50 +85,70 @@ fn claimable(engine: &Engine) -> Vec<JobKind> {
 /// Runs an agent's ready stage jobs until none is left; returns how many ran. A paused agent runs
 /// nothing unless `drain` (the explicit barrier) asks.
 pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
+    let mut total = 0;
+    loop {
+        let n = run_round(engine, agent, drain)?;
+        if n == 0 {
+            return Ok(total);
+        }
+        total += n;
+    }
+}
+
+/// One round for an agent: claims up to [`CLAIM_BATCH`] ready jobs and applies them. Returns how
+/// many were claimed (0: nothing was ready). The worker pool calls this once per turn of an
+/// agent, so a busy agent yields to the others between rounds (ingestion §3.5).
+///
+/// The applying lane operation is sliced (storage §7.3): while foreground writes wait, it commits
+/// in 5 ms slices.
+pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
     if !drain && engine.pipeline.is_paused(agent) {
         return Ok(0);
     }
     let Some((_, store)) = engine.stores.active(agent)? else {
         return Ok(0);
     };
-    let mut total = 0;
-    loop {
-        let now = engine.now();
-        let kinds = claimable(engine);
-        let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-            Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
-        })?;
-        if leases.is_empty() {
-            return Ok(total);
-        }
-        total += leases.len() as u64;
-        let plans = encode::plan(engine, store.as_ref(), &leases)?;
-        let ctx = StageCtx {
-            now,
-            ids: engine.ids.clone(),
-            supersede_extracted: engine.cfg.supersede_extracted,
-        };
-        let space = encode::space_spec(engine);
-        let (added, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-            let mut added = Vec::new();
-            for lease in leases {
-                let sp = txn.savepoint()?;
-                let result = match lease.kind {
-                    JobKind::Encode | JobKind::Reembed => {
-                        encode::apply(txn, &lease, plans.get(&lease.job), space.as_ref(), &ctx).map(|v| added.extend(v))
-                    }
-                    JobKind::Appraise => appraise::run(txn, &lease, now),
-                    JobKind::Link => link::run(txn, &lease, &ctx),
-                    JobKind::Consolidate => consolidate::run(txn, &lease, now),
-                    // Never claimed here: extraction belongs to workers (ingestion §7).
-                    JobKind::Extract => Ok(()),
-                };
-                finish(txn, &lease, sp, result, now)?;
-            }
-            Ok(added)
-        })?;
-        engine.codes.added(agent, &added);
+    let now = engine.now();
+    let kinds = claimable(engine);
+    let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+        Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
+    })?;
+    if leases.is_empty() {
+        return Ok(0);
     }
+    let claimed = leases.len() as u64;
+    let plans = encode::plan(engine, store.as_ref(), &leases)?;
+    let ctx = StageCtx {
+        now,
+        ids: engine.ids.clone(),
+        supersede_extracted: engine.cfg.supersede_extracted,
+    };
+    let space = encode::space_spec(engine);
+    let added = Arc::new(Mutex::new(Vec::new()));
+    let sink = added.clone();
+    let applied = engine
+        .lanes
+        .submit_sliced(agent, store.clone(), Priority::Pipeline, leases, move |txn, lease| {
+            let sp = txn.savepoint()?;
+            let result = match lease.kind {
+                JobKind::Encode | JobKind::Reembed => encode::apply(txn, &lease, plans.get(&lease.job), space.as_ref(), &ctx).map(|v| {
+                    if let Ok(mut a) = sink.lock() {
+                        a.extend(v);
+                    }
+                }),
+                JobKind::Appraise => appraise::run(txn, &lease, now),
+                JobKind::Link => link::run(txn, &lease, &ctx),
+                JobKind::Consolidate => consolidate::run(txn, &lease, now),
+                // Never claimed here: extraction belongs to workers (ingestion §7).
+                JobKind::Extract => Ok(()),
+            };
+            finish(txn, &lease, sp, result, now)
+        });
+    // Slices committed before a failure stay: their vectors reach the resident index either way.
+    let added = std::mem::take(&mut *added.lock().unwrap_or_else(|e| e.into_inner()));
+    engine.codes.added(agent, &added);
+    applied?;
+    Ok(claimed)
 }
 
 /// Records a job's outcome: a failure rolls the job's writes back first.
@@ -143,7 +163,23 @@ fn finish(
         Ok(()) => JobOutcome::Done,
         Err(e) => {
             txn.rollback_to(sp)?;
-            jobs::failure(lease, now, &e.message)
+            let failed = jobs::failure(lease, now, &e.message);
+            if matches!(failed, JobOutcome::Failed { retry_at: None, .. }) {
+                if let Some(m) = jobs::target_memory(txn, lease)? {
+                    txn.append_events(&[crate::storage::NewEvent {
+                        at: now,
+                        kind: agent_memory_proto::v1::EventKind::StageFailed as i32,
+                        subject: format!("m:{}", m.id.hyphenated()),
+                        session: m.session.clone(),
+                        data: vec![
+                            ("ref".into(), m.r#ref.clone()),
+                            ("stage".into(), format!("{:?}", lease.kind).to_ascii_lowercase()),
+                            ("error".into(), format!("{:?}", e.code).to_ascii_lowercase()),
+                        ],
+                    }])?;
+                }
+            }
+            failed
         }
     };
     txn.finish(lease.job, &lease.token, &outcome)?;

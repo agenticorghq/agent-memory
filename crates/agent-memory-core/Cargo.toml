@@ -41,3 +41,7 @@ required-features = ["testkit"]
 [[test]]
 name = "reads"
 required-features = ["testkit"]
+
+[[test]]
+name = "recall_deadline"
+required-features = ["testkit"]

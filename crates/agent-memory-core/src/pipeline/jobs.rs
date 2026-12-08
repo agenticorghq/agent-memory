@@ -30,13 +30,38 @@ pub fn job_for(stage: Stage) -> Option<JobKind> {
     }
 }
 
-/// Pipeline priority (ingestion §3.5: `100 + 800 · S`; salience is 0 before appraisal).
+/// Pipeline priority (ingestion §3.5): `100 + 800 · S` for salience `S`, plus 100 for `admin` and
+/// `person` sources. Salience is 0 before appraisal.
+pub fn priority(salience: f32, trust: crate::model::enums::Trust) -> i64 {
+    use crate::model::enums::Trust;
+    let s = if salience.is_finite() { salience.clamp(0.0, 1.0) } else { 0.0 };
+    let bonus = if matches!(trust, Trust::Admin | Trust::Person) { 100 } else { 0 };
+    100 + (800.0 * f64::from(s)).round() as i64 + bonus
+}
+
+/// A job of base priority (no memory at hand).
 pub fn new_job(kind: JobKind, rid: MemRid, now: Millis) -> NewJob {
     NewJob {
         kind,
         target: target(rid),
         priority: 100,
         next_attempt_at: now,
+    }
+}
+
+/// A job for memory `m`, at the priority its salience and source earn.
+pub fn new_job_for(kind: JobKind, m: &Memory, now: Millis) -> NewJob {
+    NewJob {
+        priority: priority(m.appraisal.salience, m.trust),
+        ..new_job(kind, m.rid, now)
+    }
+}
+
+/// An intake job: salience is 0, the source's trust decides.
+pub fn intake_job(kind: JobKind, rid: MemRid, trust: crate::model::enums::Trust, now: Millis) -> NewJob {
+    NewJob {
+        priority: priority(0.0, trust),
+        ..new_job(kind, rid, now)
     }
 }
 
@@ -67,7 +92,7 @@ pub fn advance(txn: &mut dyn WriteTxn, m: &Memory, stage: Stage, now: Millis) ->
         ..Default::default()
     }])?;
     if let Some(next) = job_for(stage) {
-        txn.enqueue(&[new_job(next, m.rid, now)])?;
+        txn.enqueue(&[new_job_for(next, m, now)])?;
     }
     let kind = match stage {
         Stage::Encoded => EventKind::Encoded,

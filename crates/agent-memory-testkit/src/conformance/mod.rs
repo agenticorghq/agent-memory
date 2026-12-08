@@ -38,6 +38,22 @@ pub const CASES: &[(&str, Case)] = &[
     ("lexical_oversampling_retries", lexical_oversampling_retries),
     ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
     ("recent_and_salient", recent_and_salient),
+    // P1a-A2
+    ("release_leases_returns_jobs_to_ready", release_leases_returns_jobs_to_ready),
+    // P1a-A9
+    ("notes_deltas_commit_per_session", notes_deltas_commit_per_session),
+    ("notes_roll_back_with_the_savepoint", notes_roll_back_with_the_savepoint),
+    ("watchpoints_add_list_finish", watchpoints_add_list_finish),
+    // P1a-A10
+    ("events_since_pages_in_order", events_since_pages_in_order),
+    (
+        "purge_expired_drops_old_rows_and_frees_keys",
+        purge_expired_drops_old_rows_and_frees_keys,
+    ),
+    ("requeue_dead_runs_jobs_again", requeue_dead_runs_jobs_again),
+    ("purge_all_content_leaves_the_store_empty", purge_all_content_leaves_the_store_empty),
+    ("maintenance_calls_on_the_store", maintenance_calls_on_the_store),
+    ("purging_a_memory_drops_its_episode_ties", purging_a_memory_drops_its_episode_ties),
     (
         "a3_migrate_and_tune_leave_a_current_store_alone",
         a3_cases::migrate_and_tune_leave_a_current_store_alone,
@@ -64,12 +80,18 @@ macro_rules! ensure {
     };
 }
 
+mod a10_cases;
+mod a2_cases;
 mod a3_cases;
+mod a9_cases;
 mod credential_cases;
 mod graph_cases;
 mod lexical_cases;
 mod store_cases;
 
+use a10_cases::*;
+use a2_cases::*;
+use a9_cases::*;
 use credential_cases::*;
 use graph_cases::*;
 use lexical_cases::*;

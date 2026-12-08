@@ -6,6 +6,7 @@ pub mod episode;
 pub mod graph;
 pub mod lexical;
 pub mod memory;
+pub mod notes;
 pub mod predicates;
 pub mod query;
 pub mod vectors;

@@ -139,11 +139,9 @@ impl Gateway {
             Payload::Json(j) => self.engine.handle_json(&who.caller, method, j),
         };
         if let Some(bg) = &self.background {
-            let agent = who.caller.agent.clone().or_else(|| match payload {
-                Payload::Binary(b) => Some(peek_meta(b).agent).filter(|a| !a.is_empty()),
-                Payload::Json(_) => None,
-            });
-            if let Some(agent) = agent {
+            // Only the agent the engine authorized and found: a name a caller merely sends
+            // (anonymous, refused or unknown) queues nothing and is never remembered.
+            if let Some(agent) = reply.agent.clone() {
                 bg.first_touch(&agent);
                 if spec.writes && reply.ok() {
                     bg.notify(&agent);

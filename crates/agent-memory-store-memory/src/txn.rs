@@ -36,19 +36,23 @@ impl<'a> Txn<'a> {
     }
 
     /// Mutable state; clones it only when a reader still holds the previous snapshot.
-    fn st_mut(&mut self) -> &mut State {
+    pub(crate) fn st_mut(&mut self) -> &mut State {
         let st = Arc::make_mut(&mut self.guard);
         // Any change invalidates the lexical index of this state version.
         st.lex = std::sync::OnceLock::new();
         st
     }
 
-    fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {
+    pub(crate) fn push_undo(&mut self, u: Undo) {
+        self.undo.push(u);
+    }
+
+    pub(crate) fn log(&mut self, f: impl FnOnce(&mut State) -> Undo) {
         let u = f(self.st_mut());
         self.undo.push(u);
     }
 
-    fn counters_undo(&mut self) {
+    pub(crate) fn counters_undo(&mut self) {
         let c = self.st().counters;
         self.undo.push(Undo::Counters(c));
     }
@@ -225,6 +229,28 @@ impl WriteTxn for Txn<'_> {
             let vecs: Vec<VecRid> = self.st().vectors.iter().filter(|(_, v)| v.memory == rid).map(|(r, _)| *r).collect();
             for v in vecs {
                 self.log(|st| st.set_vector(v, None));
+            }
+            // As the foreign keys do in SQLite: the memory leaves its episodes' message ties and
+            // the evidence tables with it.
+            let tied: Vec<EpisodeRid> = self
+                .st()
+                .episodes
+                .iter()
+                .filter(|(_, (_, msgs))| msgs.iter().any(|m| m.memories.contains(&rid)))
+                .map(|(r, _)| *r)
+                .collect();
+            for er in tied {
+                if let Some(mut v) = self.st().episodes.get(&er).cloned() {
+                    for msg in &mut v.1 {
+                        msg.memories.retain(|x| *x != rid);
+                    }
+                    self.log(|st| st.set_episode(er, Some(v)));
+                }
+            }
+            if self.st().evidence.iter().any(|e| e.memory == rid) {
+                let before = self.st().evidence.clone();
+                self.undo.push(Undo::EvidenceAll(before));
+                self.st_mut().evidence.retain(|e| e.memory != rid);
             }
             let len = self.st().tombstones.len();
             self.undo.push(Undo::Tombstones(len));
@@ -567,6 +593,55 @@ impl WriteTxn for Txn<'_> {
         entry.response = None;
         self.st_mut().ops.push((rev, entry));
         Ok(rev)
+    }
+
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
+        self.put_note_delta_impl(d)
+    }
+
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError> {
+        self.commit_notes_impl(scope, session, now, by, max_tokens)
+    }
+
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
+        self.put_watchpoint_impl(w)
+    }
+
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
+        self.finish_watchpoint_impl(w, now)
+    }
+
+    fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
+        self.rebuild_derived_impl()
+    }
+
+    fn purge_expired(&mut self, p: &PurgePolicy) -> Result<PurgeReport, StoreError> {
+        self.purge_expired_impl(p)
+    }
+
+    fn clear_idempotency(&mut self, caller: &CredentialId, key: &str) -> Result<(), StoreError> {
+        let k = (caller.clone(), key.to_string());
+        self.log(|st| st.set_idem(k, None));
+        Ok(())
+    }
+
+    fn requeue_dead(&mut self, now: Millis) -> Result<u64, StoreError> {
+        self.requeue_dead_impl(now)
+    }
+
+    fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
+        self.purge_all_content_impl(now, reason)
+    }
+
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
+        self.release_leases_impl(worker)
     }
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {

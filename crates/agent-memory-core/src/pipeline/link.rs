@@ -91,7 +91,16 @@ impl Resolver<'_> {
                     created_at: self.ctx.now,
                     updated_at: self.ctx.now,
                 };
-                txn.put_nodes(&[node])?[0]
+                let (nid, nref) = (node.id, node.r#ref.clone());
+                let rid = txn.put_nodes(&[node])?[0];
+                txn.append_events(&[NewEvent {
+                    at: self.ctx.now,
+                    kind: EventKind::EntityCreated as i32,
+                    subject: format!("n:{}", nid.hyphenated()),
+                    session: None,
+                    data: vec![("ref".into(), nref)],
+                }])?;
+                rid
             }
         };
         self.cache.insert(key, rid);
@@ -149,6 +158,13 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
             rid: m.rid,
             claim: Some(Some(c.clone())),
             ..Default::default()
+        }])?;
+        txn.append_events(&[NewEvent {
+            at: now,
+            kind: EventKind::RelationAdded as i32,
+            subject: format!("m:{}", m.id.hyphenated()),
+            session: m.session.clone(),
+            data: vec![("predicate".into(), c.predicate.clone()), ("ref".into(), m.r#ref.clone())],
         }])?;
     }
     let merged = live(m.status) && dedupe(txn, &m, claim.as_ref(), now)?;

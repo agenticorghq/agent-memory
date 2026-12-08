@@ -40,6 +40,9 @@ pub struct ServeConfig {
     /// Overrides of the settings: `Some(None)` turns the listener off.
     pub unix_socket: Option<Option<PathBuf>>,
     pub tls_listen: Option<Option<SocketAddr>>,
+    /// The rate limits on agent writes (ingestion §3.5): `None` keeps the defaults, `Some(None)`
+    /// turns them off (the engine-capacity bench and tests that write in bulk).
+    pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
     /// Test support: hold every call for this long (see `Gateway::with_test_delay`).
     pub test_delay: Option<std::time::Duration>,
 }
@@ -55,6 +58,7 @@ impl ServeConfig {
             limits: Limits::default(),
             unix_socket: None,
             tls_listen: None,
+            rate_limits: None,
             test_delay: None,
         }
     }
@@ -69,6 +73,7 @@ pub struct Running {
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
     background: Arc<Background>,
+    engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
     _lock: InstanceLock,
 }
@@ -186,6 +191,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     }
     let engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
+        rate_limits: cfg.rate_limits.unwrap_or_else(|| Some(Default::default())),
+        backup_dir: Some(layout.root.join("backups")),
         max_open_stores: fleet_plan.max_open,
         ..EngineConfig::default()
     };
@@ -230,6 +237,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         pins: identity.pins(),
         name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
     };
+    let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
     let mut gateway = Gateway::new(engine, auth, info).with_background(background.clone());
     if let Some(d) = cfg.test_delay {
@@ -259,6 +267,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         identity,
         listeners,
         background,
+        engine: gateway_engine,
         housekeeper,
         _lock: lock,
     })
@@ -285,5 +294,11 @@ impl Running {
         self.shared.pool.shutdown();
         self.housekeeper.stop();
         self.background.stop();
+        // The workers are stopped: release what they held and checkpoint every open store.
+        let agents = self.background.pool().seen();
+        let r = self.engine.shutdown(&agents);
+        if r.leases_released > 0 {
+            eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
+        }
     }
 }

@@ -5,7 +5,10 @@
 #![forbid(unsafe_code)]
 
 mod credentials;
+mod lease;
 mod lexical;
+mod maintain;
+mod notes;
 mod query;
 mod read;
 mod state;
@@ -205,6 +208,25 @@ impl Store for MemoryStore {
     }
 
     fn close(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    fn check(&self) -> Result<CheckReport, StoreError> {
+        Ok(maintain::check(&**self.state.read().map_err(poisoned)?))
+    }
+
+    fn backup_into(&self, _dest: &std::path::Path) -> Result<(), StoreError> {
+        Err(StoreError::new(
+            StoreErrorKind::Unsupported,
+            "the memory backend has no file to back up",
+        ))
+    }
+
+    fn vacuum(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    fn checkpoint(&self) -> Result<(), StoreError> {
         Ok(())
     }
 }
