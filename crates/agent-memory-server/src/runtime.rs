@@ -48,6 +48,8 @@ pub struct ServeConfig {
     pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
     /// Test support: hold every call for this long (see `Gateway::with_test_delay`).
     pub test_delay: Option<std::time::Duration>,
+    /// The configuration file (architecture §12): below flags and environment variables, above the defaults.
+    pub file: crate::config_file::FileConfig,
 }
 
 impl ServeConfig {
@@ -64,6 +66,7 @@ impl ServeConfig {
             tls_listen: None,
             rate_limits: None,
             test_delay: None,
+            file: Default::default(),
         }
     }
 }
@@ -88,6 +91,7 @@ fn open_backend(
     choice: BackendChoice,
     layout: &Layout,
     fleet: &agent_memory_core::runtime::store_manager::FleetPlan,
+    file: &crate::config_file::FileConfig,
 ) -> Result<Arc<dyn Backend>, String> {
     match choice {
         BackendChoice::Memory => Ok(Arc::new(agent_memory_store_memory::MemoryBackend::new())),
@@ -95,7 +99,7 @@ fn open_backend(
         BackendChoice::Sqlite => {
             let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(layout.root.clone());
             cfg.reader_pool = fleet.readers.max(1);
-            crate::fleet::apply_durability_mode(&mut cfg)?;
+            crate::fleet::apply_durability_mode(&mut cfg, file)?;
             // The first 1 MiB of a store file holds its schema: ask the OS for it on open.
             cfg.prefetch = Some(agent_memory_store_sqlite::PrefetchHook(Arc::new(|p| {
                 agent_memory_platform::fadvise_willneed(p, 1 << 20)
@@ -105,7 +109,7 @@ fn open_backend(
         }
         #[cfg(not(feature = "sqlite"))]
         BackendChoice::Sqlite => {
-            let _ = (layout, fleet);
+            let _ = (layout, fleet, file);
             Err("this build has no SQLite backend".into())
         }
     }
@@ -169,13 +173,17 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
     };
     let identity = ServerIdentity::load(&layout)?;
-    let unix_path = match &cfg.unix_socket {
-        Some(over) => over.clone(),
-        None => Some(settings.socket_path()),
+    // Flag, then the file's `server.listen`, then the settings `init` wrote.
+    let from_file = cfg.file.listeners()?;
+    let unix_path = match (&cfg.unix_socket, &from_file) {
+        (Some(over), _) => over.clone(),
+        (None, Some((unix, _))) => unix.clone(),
+        (None, None) => Some(settings.socket_path()),
     };
-    let tls_wanted: Option<SocketAddr> = match cfg.tls_listen {
-        Some(over) => over,
-        None => Some(
+    let tls_wanted: Option<SocketAddr> = match (cfg.tls_listen, &from_file) {
+        (Some(over), _) => over,
+        (None, Some((_, tls))) => *tls,
+        (None, None) => Some(
             settings
                 .tls_listen
                 .parse()
@@ -188,21 +196,26 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let tls_addr = tls_bound.as_ref().map(|(_, a)| *a);
 
     // Storage §7.2: raise RLIMIT_NOFILE to its hard limit, lower `max_open` to the descriptors.
-    let (fleet_plan, fleet_note) = crate::fleet::plan(EngineConfig::default().max_open_stores)?;
+    let (fleet_plan, fleet_note) = crate::fleet::plan(
+        cfg.file
+            .int("stores.max_open")
+            .map_or(EngineConfig::default().max_open_stores, |n| n as usize),
+    )?;
     if let Some(note) = fleet_note {
         eprintln!("agent-memoryd: {note}");
     }
-    let backend = open_backend(cfg.backend, &layout, &fleet_plan)?;
+    let backend = open_backend(cfg.backend, &layout, &fleet_plan, &cfg.file)?;
     if cfg.backend == BackendChoice::Memory {
         seed_memory_credentials(backend.as_ref(), &layout)?;
     }
-    let engine_cfg = EngineConfig {
+    let mut engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
         rate_limits: cfg.rate_limits.unwrap_or_else(|| Some(Default::default())),
         backup_dir: Some(layout.root.join("backups")),
         max_open_stores: fleet_plan.max_open,
         ..EngineConfig::default()
     };
+    cfg.file.apply_engine(&mut engine_cfg);
     #[allow(unused_mut)]
     let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
     #[cfg(feature = "embed")]
@@ -235,6 +248,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         cfg.clock.clone(),
         identity.server_id.clone(),
     )?);
+    auth.set_ttls_minutes(
+        cfg.file.int("auth.agent_token_minutes"),
+        cfg.file.int("auth.admin_token_minutes"),
+        cfg.file.int("auth.enrollment_minutes"),
+    );
 
     let mut urls = Vec::new();
     if let Some(p) = &unix_path {
@@ -256,6 +274,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
     let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
+    // The environment's window (read by `tls_rotation`) wins over the file's.
+    if std::env::var_os("AGENT_MEMORY_TLS_ROTATE_WINDOW_S").is_none() {
+        if let Some(s) = cfg.file.int("server.tls_rotate_window_s") {
+            rotation.set_window(std::time::Duration::from_secs(s as u64));
+        }
+    }
     let mut gateway = Gateway::new(engine, auth, info)
         .with_background(background.clone())
         .with_admin_dir(layout.root.clone())
