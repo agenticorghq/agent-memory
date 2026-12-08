@@ -71,6 +71,21 @@ pub const CASES: &[(&str, Case)] = &[
         "detach_and_attach_move_store_directories",
         a11_cases::detach_and_attach_move_store_directories,
     ),
+    // P1b-B5
+    (
+        "registry_indexes_rules_and_identities",
+        b5_cases::registry_indexes_rules_and_identities,
+    ),
+    (
+        "entity_links_aliases_identities_names",
+        b5_cases::entity_links_aliases_identities_names,
+    ),
+    // P1b-B2
+    ("p1b_appraisal_port", p1b_cases::appraisal_port),
+    // P1b-B3
+    ("p1b_activation_port", p1b_cases::activation_port),
+    // P1b-B11
+    ("p1b_episode_search", p1b_cases::episode_search),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -98,9 +113,11 @@ mod a11_cases;
 mod a2_cases;
 mod a3_cases;
 mod a9_cases;
+mod b5_cases;
 mod credential_cases;
 mod graph_cases;
 mod lexical_cases;
+mod p1b_cases;
 mod store_cases;
 
 use a10_cases::*;

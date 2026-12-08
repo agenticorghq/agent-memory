@@ -77,6 +77,18 @@ fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
         sql.push_str(" AND m.stale = ?");
         args.push(Value::Integer(i64::from(s)));
     }
+    if let Some(min) = q.min_salience {
+        sql.push_str(" AND m.salience >= ?");
+        args.push(Value::Real(f64::from(min)));
+    }
+    if let Some(e) = q.emotion {
+        if e <= 1 {
+            sql.push_str(" AND m.emotion = 0");
+        } else {
+            sql.push_str(" AND (m.emotion = ? OR m.emotion2 = ?)");
+            args.extend([Value::Integer(i64::from(e - 1)), Value::Integer(i64::from(e - 1))]);
+        }
+    }
     (sql, args)
 }
 

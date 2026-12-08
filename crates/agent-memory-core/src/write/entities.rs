@@ -1,0 +1,281 @@
+//! `entity link` (interfaces §8.16, ingestion §11, P1b B5): creates or updates a person, agent or
+//! other node with an external identity in one agent's store, so captured authors and `about`
+//! identities resolve. Admin only. Identities are unique per store; two people with one name are
+//! two nodes told apart by their identities (`disambig` is a hash of the first identity).
+//!
+//! The registry's `identity_index` is written before the store (it may over-approximate, never
+//! miss a store that knows the identity: the fan-out of forgetting a person relies on it).
+
+use agent_memory_proto::v1::{EntityLinkInput, EntityLinkOutput, EventKind};
+
+use super::intake::valid_kind;
+use crate::dispatch::idempotency::{self, Done};
+use crate::dispatch::{check_len, decode_input, Ctx, Output};
+use crate::error::ApiError;
+use crate::model::enums::Trust;
+use crate::model::{node_to_wire, short_ref, RefKind};
+use crate::read::entities::{ambiguous, resolve, Resolved};
+use crate::runtime::lanes::Priority;
+use crate::sanitize::sanitize;
+use crate::storage::*;
+use crate::text::{is_identity, name_key};
+
+/// The most aliases one call sets.
+pub const MAX_ALIASES: usize = 16;
+
+/// The `disambig` of a node created for an identity: 12 hex of its blake3.
+pub fn disambig_of(identity: &str) -> String {
+    blake3::hash(identity.as_bytes()).to_hex()[..12].to_string()
+}
+
+fn clean(s: &str) -> String {
+    sanitize(s.trim())
+}
+
+pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
+    let input: EntityLinkInput = decode_input(input)?;
+    ctx.set_input(&input);
+    if input.entity.is_none() && input.identity.is_none() {
+        return Err(ApiError::invalid("entity", "give the entity, or the identity to link"));
+    }
+    if let Some(e) = &input.entity {
+        check_len("entity", e.trim(), 1, 128)?;
+    }
+    let identity = input.identity.as_deref().map(str::trim).map(str::to_string);
+    if let Some(i) = &identity {
+        if !is_identity(i) || i.len() > 161 || i.split_once(':').is_some_and(|(_, id)| id.len() > 128) {
+            return Err(ApiError::invalid(
+                "identity",
+                "an identity is <namespace>:<id> (namespace: lower case letters, digits, _ and -, up to 32; id up to 128, no spaces)",
+            ));
+        }
+    }
+    let name = input.name.as_deref().map(clean);
+    if let Some(n) = &name {
+        check_len("name", n, 1, 128)?;
+    }
+    let kind = input.kind.as_deref().map(str::trim).map(str::to_string);
+    if let Some(k) = &kind {
+        if !valid_kind(k) {
+            return Err(ApiError::invalid("kind", "an entity kind (person, agent, team, repo, ...)"));
+        }
+    }
+    if input.aliases.len() > MAX_ALIASES {
+        return Err(ApiError::invalid("aliases", "at most 16 aliases"));
+    }
+    let mut aliases = Vec::new();
+    for (i, a) in input.aliases.iter().enumerate() {
+        let a = clean(a);
+        check_len(&format!("aliases[{i}]"), &a, 1, 128)?;
+        aliases.push(a);
+    }
+    let now = ctx.now;
+    let credential = ctx.caller.credential.clone();
+    let node_id = ctx.engine.ids.uuid_v7(now);
+    let agent = ctx.agent()?.clone();
+    let entity = input.entity.clone();
+    if let Some(i) = &identity {
+        if !ctx.meta.dry_run {
+            ctx.engine.stores.backend().registry().apply(RegistryChange::Identities {
+                agent: agent.clone(),
+                identities: vec![i.clone()],
+                known: true,
+            })?;
+        }
+    }
+    let ident = identity.clone();
+    let result = idempotency::write(ctx, Priority::Ack, move |txn| {
+        let found = match (&entity, &ident) {
+            (Some(e), _) => match resolve(txn, e)? {
+                Resolved::One(n, _) => Some(*n),
+                Resolved::Ambiguous(ns) => return Err(ambiguous(txn, e, &ns, "entity", now)?),
+                Resolved::NotFound => return Err(ApiError::not_found("no entity matches this name, ref or identity").field("entity")),
+            },
+            (None, Some(i)) => txn.node_by_identity(i)?,
+            (None, None) => None,
+        };
+        let created = found.is_none();
+        let node = match found {
+            Some(n) => update(
+                txn,
+                n,
+                name.as_deref(),
+                kind.as_deref(),
+                &aliases,
+                ident.as_deref(),
+                &credential,
+                now,
+            )?,
+            None => create(
+                txn,
+                node_id,
+                name.as_deref(),
+                kind.as_deref(),
+                &aliases,
+                ident.as_deref(),
+                &credential,
+                now,
+            )?,
+        };
+        // SPEC: `EventKind` has `entity_created` but no kind for linking an identity or renaming;
+        // an update of an existing node writes no event.
+        if created {
+            txn.append_events(&[NewEvent {
+                at: now,
+                kind: EventKind::EntityCreated as i32,
+                subject: format!("n:{}", node.id.hyphenated()),
+                session: None,
+                data: vec![("via".into(), "entity_link".into())],
+            }])?;
+        }
+        let out = EntityLinkOutput {
+            node: Some(node_to_wire(&node)),
+        };
+        Ok(Done {
+            data: prost::Message::encode_to_vec(&out),
+            affected: vec![node.id.hyphenated()],
+        })
+    });
+    let (applied, revision) = result?;
+    let mut out = applied.output(revision);
+    let o = <EntityLinkOutput as prost::Message>::decode(out.data.as_slice()).unwrap_or_default();
+    out.text = Some(format!("ok {}\n", o.node.map(|n| n.r#ref).unwrap_or_default()));
+    Ok(out)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn create(
+    txn: &mut dyn WriteTxn,
+    id: crate::ports::Uuid,
+    name: Option<&str>,
+    kind: Option<&str>,
+    aliases: &[String],
+    identity: Option<&str>,
+    by: &str,
+    now: Millis,
+) -> Result<Node, ApiError> {
+    let name = name.ok_or_else(|| ApiError::invalid("name", "a new entity needs a name"))?;
+    let kind = kind.unwrap_or("person");
+    let key = name_key(name);
+    // A node of this name that nothing yet identifies (made by the link stage from a mention) is
+    // adopted when its kind fits; otherwise the identity makes a node of its own.
+    if let Some(i) = identity {
+        let mut free: Vec<Node> = txn
+            .nodes_by_key(std::slice::from_ref(&key))?
+            .into_iter()
+            .filter(|n| n.name_key == key && n.identities.is_empty() && !n.is_self && (n.kind == "concept" || n.kind == kind))
+            .collect();
+        free.sort_by_key(|n| n.rid);
+        if free.len() == 1 {
+            return update(txn, free.remove(0), None, Some(kind), aliases, Some(i), by, now);
+        }
+    }
+    let disambig = match identity {
+        Some(i) if !txn.nodes_by_key(std::slice::from_ref(&key))?.is_empty() => disambig_of(i),
+        _ => String::new(),
+    };
+    let node = Node {
+        rid: NodeRid(0),
+        id,
+        r#ref: short_ref(RefKind::Node, &id),
+        name: name.to_string(),
+        name_key: key,
+        disambig,
+        kind: kind.to_string(),
+        is_self: false,
+        aliases: vec![],
+        identities: vec![],
+        summary: None,
+        trust: Trust::Admin,
+        created_at: now,
+        updated_at: now,
+    };
+    let rid = txn.put_nodes(std::slice::from_ref(&node))?[0];
+    let mut made = txn.nodes(&[rid])?.remove(0);
+    if made.id != id {
+        // The (name, disambig) pair already named a node: it is the one to update.
+        return update(txn, made, None, Some(kind), aliases, identity, by, now);
+    }
+    attach(txn, &mut made, aliases, identity, by, now)?;
+    Ok(txn.nodes(&[rid])?.remove(0))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn update(
+    txn: &mut dyn WriteTxn,
+    node: Node,
+    name: Option<&str>,
+    kind: Option<&str>,
+    aliases: &[String],
+    identity: Option<&str>,
+    by: &str,
+    now: Millis,
+) -> Result<Node, ApiError> {
+    if let Some(k) = kind {
+        if node.kind != k {
+            if node.kind == "concept" {
+                txn.set_node_kind(node.rid, k, now)?;
+            } else {
+                return Err(ApiError::conflict(format!("the entity is a {}, not a {k}", node.kind)).field("kind"));
+            }
+        }
+    }
+    let mut extra: Vec<String> = aliases.to_vec();
+    if let Some(n) = name {
+        let key = name_key(n);
+        if key != node.name_key {
+            // The old display name stays findable as an alias.
+            if txn
+                .nodes_by_key(std::slice::from_ref(&key))?
+                .iter()
+                .any(|o| o.rid != node.rid && o.disambig == node.disambig && o.name_key == key)
+            {
+                return Err(ApiError::conflict("another entity already has this name").field("name"));
+            }
+            extra.push(node.name.clone());
+            txn.set_node_name(node.rid, n, &key, now)?;
+        } else if n != node.name {
+            txn.set_node_name(node.rid, n, &key, now)?;
+        }
+    }
+    let mut n = txn.nodes(&[node.rid])?.remove(0);
+    attach(txn, &mut n, &extra, identity, by, now)?;
+    Ok(txn.nodes(&[node.rid])?.remove(0))
+}
+
+/// Aliases and the identity of a node; an identity another entity holds is a `conflict`.
+fn attach(
+    txn: &mut dyn WriteTxn,
+    node: &mut Node,
+    aliases: &[String],
+    identity: Option<&str>,
+    by: &str,
+    now: Millis,
+) -> Result<(), ApiError> {
+    if let Some(i) = identity {
+        if let Some(h) = txn.node_by_identity(i)? {
+            if h.rid != node.rid {
+                return Err(ApiError::conflict("another entity holds this identity").field("identity"));
+            }
+        } else {
+            txn.put_identities(&[IdentityLink {
+                node: node.rid,
+                identity: i.to_string(),
+                asserted_by: by.to_string(),
+                trust: Trust::Admin,
+                at: now,
+            }])?;
+        }
+    }
+    let new: Vec<AliasWrite> = aliases
+        .iter()
+        .map(|a| AliasWrite {
+            node: node.rid,
+            alias: a.clone(),
+        })
+        .collect();
+    if !new.is_empty() {
+        txn.put_aliases(&new)?;
+    }
+    Ok(())
+}

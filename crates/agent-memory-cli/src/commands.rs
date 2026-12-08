@@ -143,6 +143,7 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
             0
         }
         Command::AgentMove => crate::agent_move::agent_move(env, io, &args),
+        Command::Op(op, _) if op.name == "Capture" && crate::hook::wants(&args) => crate::hook::run(env, io, op, &args),
         Command::Op(op, _) if op.name == "AgentExport" => crate::agent_admin::export(env, io, op, &args),
         Command::Op(op, _) if op.name == "AgentUpload" => crate::agent_admin::upload(env, io, op, &args),
         Command::Op(op, words) => run_op(env, io, op, words, &args),
@@ -288,7 +289,7 @@ pub fn print_result(io: &mut Io, json: bool, reply: &Reply) -> i32 {
     code.max(1)
 }
 
-fn meta_parts<'a>(
+pub(crate) fn meta_parts<'a>(
     env: &'a Env,
     g: &'a Globals,
     s: &'a Session,

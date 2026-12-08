@@ -1,0 +1,17 @@
+{"t":"meta","suite":"S5","name":"s05_structured_p1b","phase":"P1b","modes":["settle"],"spec":["agent-memory-evaluation.md#4-deterministic-quality-suites","agent-memory-evaluation.md#41-suite-subsets-by-phase","agent-memory-interfaces.md#811-get-and-list","agent-memory-model.md#45-emotion-vocabulary"],"description":"Structured queries, P1b subset: list by min_salience, by emotion, ordered by salience, and grouped by emotion. Six events with disjoint vocabulary whose appraisal comes from the agent's reported outcomes (labels: joy, sadness, anger, disgust) and two plain ones.","gates":{"exact":true},"later":"P2: by source and anchor (list --source).","generated_by":"tools/gen_p1b_ranking.py"}
+{"t":"clock","at":"2026-05-04T09:00:00.000Z"}
+{"t":"agent","create":"agt_s5b_ops","display_name":"S5 P1b agent"}
+{"t":"remember","agent":"agt_s5b_ops","label":"joyful","input":{"text":"Cobalt release celebrated by customers","kind":"event","outcome":"success","intensity":0.95}}
+{"t":"remember","agent":"agt_s5b_ops","label":"sad","input":{"text":"Ember pipeline retired after revert","kind":"event","outcome":"reverted","intensity":0.85}}
+{"t":"remember","agent":"agt_s5b_ops","label":"angry","input":{"text":"Fjord deploy refused sandbox policy","kind":"event","outcome":"blocked","intensity":0.75}}
+{"t":"remember","agent":"agt_s5b_ops","label":"disgusted","input":{"text":"Garnet design rejected during review","kind":"event","outcome":"rejected","intensity":0.65}}
+{"t":"remember","agent":"agt_s5b_ops","label":"plain1","input":{"text":"Harbor notes tidied","kind":"event"}}
+{"t":"remember","agent":"agt_s5b_ops","label":"plain2","input":{"text":"Ivory comment reworded","kind":"event"}}
+{"t":"list","id":"l1_min","agent":"agt_s5b_ops","input":{"min_salience":0.3,"order":"salience"},"expect":{"order":["joyful","sad","angry","disgusted"],"total":4}}
+{"t":"list","id":"l2_none","agent":"agt_s5b_ops","input":{"min_salience":0.9},"expect":{"items_absent":["joyful","sad","angry","disgusted","plain1","plain2"],"total":0}}
+{"t":"list","id":"l3_joy","agent":"agt_s5b_ops","input":{"emotion":"joy"},"expect":{"order":["joyful"],"total":1}}
+{"t":"list","id":"l4_sad","agent":"agt_s5b_ops","input":{"emotion":"sadness"},"expect":{"order":["sad"],"total":1}}
+{"t":"list","id":"l5_neutral","agent":"agt_s5b_ops","input":{"emotion":"neutral"},"expect":{"items":["plain1","plain2"],"total":2}}
+{"t":"list","id":"l6_groups","agent":"agt_s5b_ops","input":{"mode":"count","group_by":"emotion"},"expect":{"groups":{"neutral":2,"joy":1,"sadness":1,"anger":1,"disgust":1},"total":6}}
+{"t":"list","id":"l7_min_and_emotion","agent":"agt_s5b_ops","input":{"min_salience":0.3,"emotion":"anger"},"expect":{"order":["angry"],"total":1}}
+{"t":"list","id":"l8_bad_range","agent":"agt_s5b_ops","input":{"min_salience":1.5},"expect":{"error":"invalid_input","field":"min_salience"}}

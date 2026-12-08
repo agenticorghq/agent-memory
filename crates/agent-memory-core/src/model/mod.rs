@@ -1,10 +1,12 @@
 //! The memory model: records, enumerations (storage ints ↔ wire words), refs, and the wire form
 //! of stored objects.
 
+pub mod activation;
 pub mod enums;
 pub mod episode;
 pub mod export;
 pub mod graph;
+pub mod jobs;
 pub mod lexical;
 pub mod memory;
 pub mod notes;

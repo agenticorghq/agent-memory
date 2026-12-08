@@ -89,6 +89,21 @@ pub fn retired_reason(word: &str) -> Option<RetiredReason> {
     .find(|r| r.word() == word)
 }
 
+/// The schema's emotion column is 0 neutral, 1 joy ... 6 surprise; the model carries the wire
+/// numbers (1 neutral, 2 joy ... 7 surprise, 0 = no label). Neutral and no label are one value.
+pub fn emotion_to_db(wire: i32) -> i64 {
+    i64::from(wire.saturating_sub(1).max(0))
+}
+
+/// The inverse of [`emotion_to_db`]: 0 stays "no label".
+pub fn db_emotion(db: i64) -> i32 {
+    if db <= 0 {
+        0
+    } else {
+        db as i32 + 1
+    }
+}
+
 /// `signals.channel` (storage §7.4).
 pub fn channel(word: &str) -> Option<i64> {
     let all = [
@@ -186,8 +201,8 @@ pub fn memory(r: &Row<'_>) -> rusqlite::Result<Memory> {
             salience: r.get::<_, f64>(34)? as f32,
             valence: r.get::<_, f64>(35)? as f32,
             surprise: r.get::<_, f64>(36)? as f32,
-            emotion: r.get::<_, i64>(37)? as i32,
-            emotion2: r.get::<_, i64>(38)? as i32,
+            emotion: db_emotion(r.get::<_, i64>(37)?),
+            emotion2: db_emotion(r.get::<_, i64>(38)?),
         },
         tags: json::parse_array(&tags).unwrap_or_default(),
         created_by: r.get(40)?,

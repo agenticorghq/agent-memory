@@ -803,6 +803,10 @@ class TraceChecker:
                     if tier not in self.idl.enum_values("Tier"):
                         rep.err(n, "labels.%s: %r is not a Tier value" % (lab, tier))
                 continue
+            if t == "expect_appraisal":
+                for lab in step.get("labels", {}):
+                    self.use_label(lab, labels, rep, n, phase, "labels", agent=agent)
+                continue
 
             # the operation
             op = STEP_OPS.get(t) if t != "op" else step.get("op")

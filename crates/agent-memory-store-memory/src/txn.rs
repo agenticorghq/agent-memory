@@ -213,6 +213,21 @@ impl WriteTxn for Txn<'_> {
             self.log(|st| st.set_detail(rid, None));
             self.log(|st| st.set_mentions(rid, None));
             self.log(|st| st.set_hints(rid, None));
+            // P1b: the memory's activation, archive state and exposures go with it.
+            let gone: Vec<String> = self
+                .st()
+                .kv
+                .keys()
+                .filter(|k| {
+                    *k == &crate::activation::act_key(rid)
+                        || *k == &crate::activation::arc_key(rid)
+                        || (k.starts_with("exp:") && k.ends_with(&format!("\u{0}{:020}", rid.0)))
+                })
+                .cloned()
+                .collect();
+            for k in gone {
+                self.log(|st| st.set_kv(k, None));
+            }
             let links: Vec<_> = self.st().links.keys().filter(|k| k.0 == rid || k.2 == rid).copied().collect();
             for k in links {
                 self.log(|st| st.set_link(k, None));
@@ -596,6 +611,20 @@ impl WriteTxn for Txn<'_> {
         Ok(rev)
     }
 
+    // P1b-B5
+    fn put_aliases(&mut self, a: &[AliasWrite]) -> Result<(), StoreError> {
+        self.put_aliases_impl(a)
+    }
+
+    fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError> {
+        self.put_identities_impl(i)
+    }
+
+    fn set_node_name(&mut self, node: NodeRid, name: &str, name_key: &str, at: Millis) -> Result<(), StoreError> {
+        self.set_node_name_impl(node, name, name_key, at)
+    }
+    // P1b-B5 end
+
     fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
         self.put_note_delta_impl(d)
     }
@@ -666,6 +695,57 @@ impl WriteTxn for Txn<'_> {
         agent_memory_core::write::import::apply(self, r, policy)
     }
     // P1a-A11 end
+    // P1b-B2
+    fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError> {
+        let (k, v) = crate::appraisal::stat_entry(model, dimension, s);
+        self.log(|st| st.set_kv(k, Some(v)));
+        Ok(())
+    }
+
+    fn set_meta_value(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+        self.log(|st| st.set_kv(format!("meta:{key}"), Some(value.to_string())));
+        Ok(())
+    }
+    // P1b-B2 end
+    // P1b-B3
+    fn put_activation(&mut self, rid: MemRid, a: &agent_memory_core::model::activation::Activation) -> Result<(), StoreError> {
+        if !self.st().memories.contains_key(&rid) {
+            return Err(not_found("memory"));
+        }
+        self.log(|st| st.set_kv(crate::activation::act_key(rid), Some(crate::activation::encode(a))));
+        Ok(())
+    }
+
+    fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError> {
+        for (rid, rank) in rows {
+            let key = crate::activation::exp_key(scope, *rid);
+            if self.st().memories.contains_key(rid) && !self.st().kv.contains_key(&key) {
+                self.log(|st| st.set_kv(key, Some(format!("{rank} {now}"))));
+            }
+        }
+        Ok(())
+    }
+
+    fn set_archive(&mut self, rid: MemRid, archive_at: Option<Millis>, archived: bool) -> Result<(), StoreError> {
+        if !self.st().details.contains_key(&rid) {
+            return Ok(());
+        }
+        let at = archive_at.map_or("-".to_string(), |t| t.to_string());
+        self.log(|st| st.set_kv(crate::activation::arc_key(rid), Some(format!("{at} {}", u8::from(archived)))));
+        Ok(())
+    }
+    // P1b-B3 end
+    // P1b-B11
+    fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError> {
+        if !self.st().episodes.contains_key(&episode) {
+            return Err(not_found("episode"));
+        }
+        for (seq, node) in authors {
+            self.log(|st| st.set_kv(crate::episode_search::author_key(episode, *seq), Some(node.0.to_string())));
+        }
+        Ok(())
+    }
+    // P1b-B11 end
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         self.committed = true;

@@ -138,6 +138,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         primer: primer.clone(),
     };
     let mut o = Output::new(&out);
+    if walk::contradiction(&always) {
+        o.warnings.push("rule_contradiction".to_string());
+    }
     let mut rendered = primer.unwrap_or_default();
     if !unchanged {
         rendered.push_str(&pinned);

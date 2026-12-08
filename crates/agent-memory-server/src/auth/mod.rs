@@ -111,6 +111,12 @@ pub struct Auth {
     server_id: String,
     backend: Arc<dyn Backend>,
     state: Mutex<State>,
+    /// Lifetimes in ms (`[auth]` of the configuration file): agent token, admin token, device code.
+    ttls: [std::sync::atomic::AtomicI64; 3],
+}
+
+fn default_ttls() -> [std::sync::atomic::AtomicI64; 3] {
+    [AGENT_TOKEN_TTL_MS, ADMIN_TOKEN_TTL_MS, ENROLL_TTL_MS].map(std::sync::atomic::AtomicI64::new)
 }
 
 fn token_hash(token: &str) -> String {
@@ -122,6 +128,21 @@ fn code_hash(code: &str) -> String {
 }
 
 impl Auth {
+    /// Sets the lifetimes (`auth.agent_token_minutes`, `admin_token_minutes`, `enrollment_minutes`).
+    pub fn set_ttls_minutes(&self, agent: Option<i64>, admin: Option<i64>, enrollment: Option<i64>) {
+        use std::sync::atomic::Ordering::Relaxed;
+        for (slot, m) in self.ttls.iter().zip([agent, admin, enrollment]) {
+            if let Some(m) = m {
+                slot.store(m * 60_000, Relaxed);
+            }
+        }
+    }
+
+    /// The device code's lifetime in ms.
+    pub fn enroll_ttl_ms(&self) -> i64 {
+        self.ttls[2].load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// In memory only (tests, the bench): a throwaway registry.
     pub fn ephemeral(clock: Arc<dyn Clock>, server_id: impl Into<String>) -> Auth {
         let backend: Arc<dyn Backend> = Arc::new(agent_memory_store_memory::MemoryBackend::new());
@@ -130,6 +151,7 @@ impl Auth {
             server_id: server_id.into(),
             backend,
             state: Mutex::new(State::default()),
+            ttls: default_ttls(),
         }
     }
 
@@ -146,6 +168,7 @@ impl Auth {
             server_id: server_id.into(),
             backend,
             state: Mutex::new(State::default()),
+            ttls: default_ttls(),
         };
         if let Some(dir) = legacy_dir {
             auth.import_snapshot(dir)?;
@@ -341,11 +364,7 @@ impl Auth {
 
     /// The token for a verified proof: agents 60 minutes, admins 5.
     pub fn issue_for(&self, who: &Identified) -> Result<Issued, AuthError> {
-        let ttl = if who.role == Role::Admin {
-            ADMIN_TOKEN_TTL_MS
-        } else {
-            AGENT_TOKEN_TTL_MS
-        };
+        let ttl = self.ttls[usize::from(who.role == Role::Admin)].load(std::sync::atomic::Ordering::Relaxed);
         let mut s = self.lock();
         let token_id = util::new_id("tok", self.now());
         self.mint(

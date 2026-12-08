@@ -101,6 +101,13 @@ impl SqliteRegistry {
             [id],
         )
         .map_err(|e| err("registry remove", e))?;
+        for table in ["rule_index", "identity_index", "source_index"] {
+            c.execute(
+                &format!("DELETE FROM {table} WHERE store = (SELECT rid FROM stores WHERE store_id = ?)"),
+                [id],
+            )
+            .map_err(|e| err("registry remove", e))?;
+        }
         c.execute("DELETE FROM stores WHERE store_id = ?", [id])
             .map_err(|e| err("registry remove", e))?;
         Ok(())
@@ -108,6 +115,14 @@ impl SqliteRegistry {
 }
 
 impl Registry for SqliteRegistry {
+    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError> {
+        crate::links::stores_with_rule(&self.c(), key)
+    }
+
+    fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError> {
+        crate::links::stores_knowing(&self.c(), identity)
+    }
+
     fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError> {
         Ok(self
             .c()
@@ -136,6 +151,8 @@ impl Registry for SqliteRegistry {
                 drop(c);
                 return crate::credentials::apply(&self.c(), &changes);
             }
+            RegistryChange::RuleKey { agent, key, held } => crate::links::rule_key(&c, &agent, &key, held)?,
+            RegistryChange::Identities { agent, identities, known } => crate::links::identities(&c, &agent, &identities, known)?,
             RegistryChange::Touch { agent, at } => {
                 // `stores.last_used_at` (round 14); the core throttles touches to one per store every
                 // 10 minutes and one on close, so this is a rare one-row update.

@@ -1309,8 +1309,8 @@ message ResponseMeta {
                                         //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | pipeline_backlog (round 18: the four admin_* presence
-                                        //   warnings removed)
+                                        //   fuzzy_match | lexical_window | pipeline_backlog | status_unavailable | dead_jobs
+                                        //   (round 18: the four admin_* presence warnings removed)
   repeated string deprecations = 11;
   uint32 pending = 12; uint32 elapsed_ms = 13;
 }

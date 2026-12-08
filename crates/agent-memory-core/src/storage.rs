@@ -16,6 +16,7 @@ pub use crate::model::export::{
     TombstoneRec,
 };
 pub use crate::model::graph::*;
+pub use crate::model::jobs::*;
 pub use crate::model::lexical::*;
 pub use crate::model::memory::*;
 pub use crate::model::notes::*;
@@ -140,10 +141,31 @@ pub enum ArchiveMode {
 /// A registry change (stores, indexes, credentials, auth log).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegistryChange {
-    SetState { agent: AgentId, state: AgentState },
-    Touch { agent: AgentId, at: Millis },
+    SetState {
+        agent: AgentId,
+        state: AgentState,
+    },
+    Touch {
+        agent: AgentId,
+        at: Millis,
+    },
     // P1a-A1: credentials and the audit log; the changes of one call are one transaction.
     Credentials(Vec<crate::credentials::CredentialChange>),
+    // P1b-B5: the registry's indexes of what each store holds (storage §7.5, §12.3). Rebuildable
+    // from the stores, so a stale row costs a wasted lookup, never a wrong answer.
+    /// `rule_index`: the store holds (`held`) or no longer holds a current rule with `key`.
+    RuleKey {
+        agent: AgentId,
+        key: String,
+        held: bool,
+    },
+    /// `identity_index`: the store knows (`known`) or no longer knows these identities (`ns:id`).
+    Identities {
+        agent: AgentId,
+        identities: Vec<String>,
+        known: bool,
+    },
+    // P1b-B5 end
 }
 
 /// A storage driver: an embedded data root, a Postgres database, or memory.
@@ -200,6 +222,32 @@ pub trait Registry: Send + Sync {
     fn credential_snapshot(&self) -> Result<crate::credentials::CredentialSnapshot, StoreError>;
     /// `auth_log` rows with `seq` above `after`, oldest first.
     fn auth_log(&self, after: i64, limit: u32) -> Result<Vec<crate::credentials::AuthLogRow>, StoreError>;
+    // P1b-B5: the indexes (changes go through `apply(RegistryChange::RuleKey | Identities)`).
+    // SPEC: storage §5 returns `Vec<StoreId>`; the callers need the agent, so these return agent ids.
+    /// The agents whose store holds a current rule with the key, by agent id.
+    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError>;
+    /// The agents whose store knows the external identity `ns:id`, by agent id.
+    fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError>;
+    // P1b-B5 end
+}
+
+// P1b-B5
+/// An alias to add to a node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AliasWrite {
+    pub node: NodeRid,
+    pub alias: String,
+}
+
+// P1b-B5
+/// An external identity (`namespace:id`) to link to a node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityLink {
+    pub node: NodeRid,
+    pub identity: String,
+    pub asserted_by: String,
+    pub trust: crate::model::enums::Trust,
+    pub at: Millis,
 }
 
 // P1a-A10: maintenance, purge and the outbox
@@ -486,73 +534,41 @@ pub trait ReadTxn {
     fn tombstone(&self, id: &str) -> Result<Option<TombstoneRec>, StoreError>;
     fn export(&self, opts: &ExportOpts, sink: &mut dyn RecordSink) -> Result<ExportStats, StoreError>;
     // P1a-A11 end
+    // P1b-B2: appraisal (model §4)
+    /// The calibration statistics of one `(model, dimension)` (model §4.3); `None` before the
+    /// first report.
+    fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError>;
+    /// Memories of one trajectory recorded in `[from, to]`, oldest first, at most `limit`: the
+    /// window of behavioural tagging (model §4.4).
+    fn trajectory_window(&self, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// A `store_meta` value (the backfill's cursor); no migration, the table is key-value.
+    fn meta_value(&self, key: &str) -> Result<Option<String>, StoreError>;
+    // P1b-B2 end
+    // P1b-B3: activation, tiers, exposures and detail archiving (model §6, ingestion §3.8)
+    /// The activation columns of the memories that exist (a memory never used has no events).
+    fn activations(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, crate::model::activation::Activation)>, StoreError>;
+    /// Memories whose `tier_check_at` is at or before `now`, earliest first, at most `limit`.
+    fn tier_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// Of `rids`, the pinned ones (never cold): rules, current time-bounded memories, core
+    /// memories and memories of an entity under an open watchpoint.
+    fn pinned(&self, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid>, StoreError>;
+    /// The exposures of the memories, ordered by memory and scope.
+    fn exposures_of(&self, rids: &[MemRid]) -> Result<Vec<Exposure>, StoreError>;
+    /// Memories whose detail is due for archiving (`archive_at` reached, not yet archived).
+    fn archive_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// Whether each memory's detail is archived (memories without a detail are left out).
+    fn detail_archived(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, bool)>, StoreError>;
+    // P1b-B3 end
+    // P1b-B11: the episode generator E (recall §3.1)
+    /// The messages of episodes (not purged) that match the query's terms, best first, at most
+    /// `limit`; a message authored by one of `authors` scores 1.5 times its BM25.
+    fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
+    // P1b-B11 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Savepoint(pub u64);
-
-/// A pipeline job kind (storage §7.4 `pipeline_jobs.kind`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum JobKind {
-    Encode = 1,
-    Appraise = 2,
-    Link = 3,
-    /// Extraction of an episode by a worker (ingestion §7); target `e:<rid>`.
-    Extract = 4,
-    /// Adds the vector of a memory encoded without one (ingestion §3.2).
-    Reembed = 11,
-    /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
-    Consolidate = 15,
-}
-
-impl JobKind {
-    pub fn from_int(i: i64) -> Option<JobKind> {
-        Some(match i {
-            1 => JobKind::Encode,
-            2 => JobKind::Appraise,
-            3 => JobKind::Link,
-            4 => JobKind::Extract,
-            11 => JobKind::Reembed,
-            15 => JobKind::Consolidate,
-            _ => return None,
-        })
-    }
-}
-
-/// A job to enqueue; enqueue coalesces into a ready job with the same `(kind, target)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewJob {
-    pub kind: JobKind,
-    /// `m:<rid>` for a memory.
-    pub target: String,
-    pub priority: i64,
-    pub next_attempt_at: Millis,
-}
-
-/// A lease token (128 random bits, hex).
-pub type LeaseToken = String;
-
-/// A claimed job.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Lease {
-    pub job: JobRid,
-    pub kind: JobKind,
-    pub target: String,
-    pub token: LeaseToken,
-    pub attempts: u32,
-}
-
-/// How a job ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum JobOutcome {
-    Done,
-    /// Retry at the given time (after the backoff), or dead when `retry_at` is `None`.
-    Failed {
-        error: String,
-        retry_at: Option<Millis>,
-    },
-}
 
 /// An outbox event (interfaces §10), written in the same transaction as the change.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -708,6 +724,33 @@ pub trait WriteTxn: ReadTxn {
     /// texts, ids resolve to this store's rows, and nothing is re-appraised or re-linked.
     fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError>;
     // P1a-A11 end
+    // P1b-B5: entity links (storage §5, ingestion §11)
+    /// Adds aliases to nodes (idempotent by alias key and node); the node's trigram names follow.
+    fn put_aliases(&mut self, a: &[AliasWrite]) -> Result<(), StoreError>;
+    /// Links external identities to nodes. An identity another node holds answers `conflict`;
+    /// the same node again is a no-op.
+    fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError>;
+    /// Sets a node's display name and name key (the caller keeps the old name as an alias).
+    fn set_node_name(&mut self, node: NodeRid, name: &str, name_key: &str, at: Millis) -> Result<(), StoreError>;
+    // P1b-B5 end
+    // P1b-B2: appraisal (model §4)
+    /// Upserts the calibration statistics of `(model, dimension)`.
+    fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError>;
+    /// Sets a `store_meta` value.
+    fn set_meta_value(&mut self, key: &str, value: &str) -> Result<(), StoreError>;
+    // P1b-B2 end
+    // P1b-B3
+    /// Replaces a memory's activation columns (no `row_version` bump: activation is bookkeeping).
+    fn put_activation(&mut self, rid: MemRid, a: &crate::model::activation::Activation) -> Result<(), StoreError>;
+    /// Records that memories were shown in a scope at a rank; a repeat keeps the first rank.
+    fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError>;
+    /// Sets when a memory's detail is archived, and whether it is.
+    fn set_archive(&mut self, rid: MemRid, archive_at: Option<Millis>, archived: bool) -> Result<(), StoreError>;
+    // P1b-B3 end
+    // P1b-B11
+    /// Records who authored messages of an episode (`episode_messages.author_rid`): `(seq, node)`.
+    fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError>;
+    // P1b-B11 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

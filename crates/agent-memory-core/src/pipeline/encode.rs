@@ -8,7 +8,11 @@
 //! vector without changing the stage. A result computed on an older `row_version` is discarded and
 //! the job re-enqueued (ingestion §5).
 //!
-//! Mention spotting with the entity dictionary and the novelty signal arrive with appraisal (P1b).
+//! Appraisal's inputs (P1b, ingestion §6): the plan also spots mentions in the gist and the first
+//! 4 KiB of the detail (existing people, agents, services and repositories by exact name; a name two
+//! nodes share is left to the link stage's explicit `about`), written as mention edges in the
+//! applying transaction, and computes the memory's novelty, `1 − max cosine` to the current
+//! memories (lexical overlap without a vector), written as the `novelty` signal.
 
 use std::collections::HashMap;
 
@@ -24,6 +28,67 @@ use super::{jobs, StageCtx};
 pub struct Plan {
     pub row_version: u64,
     pub vector: Option<Vec<f32>>,
+    /// `1 − max similarity` to the current memories, `None` when there was nothing to compare.
+    pub novelty: Option<f32>,
+    /// Existing nodes the gist or the detail names.
+    pub spotted: Vec<NodeRid>,
+}
+
+/// Bytes of the detail that are spotted (ingestion §6).
+const SPOT_DETAIL_BYTES: usize = 4096;
+
+/// Words of three characters or more, lower-cased: the lexical overlap's unit.
+fn words(t: &str) -> std::collections::HashSet<String> {
+    t.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 3)
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// Novelty without a vector: one minus the best word overlap (Jaccard) with the top lexical hits.
+fn lexical_novelty(snap: &dyn ReadTxn, now: Millis, m: &Memory) -> Option<f32> {
+    let f = MemoryFilter::current(now);
+    let hits = crate::read::lexical::search(snap, &f, &m.text, 4, &crate::read::lexical::LexConfig::default()).ok()?;
+    let mine = words(&m.text);
+    if mine.is_empty() {
+        return None;
+    }
+    let best = hits
+        .hits
+        .iter()
+        .filter(|(h, _)| h.rid != m.rid)
+        .map(|(h, _)| {
+            let theirs = words(&h.text);
+            let inter = mine.intersection(&theirs).count() as f32;
+            inter / (mine.len() + theirs.len()).saturating_sub(inter as usize).max(1) as f32
+        })
+        .fold(0.0f32, f32::max);
+    Some((1.0 - best.min(1.0)).clamp(0.0, 1.0))
+}
+
+/// Existing, unambiguous, non-concept nodes named in the gist or the first 4 KiB of the detail.
+fn spot_nodes(snap: &dyn ReadTxn, m: &Memory) -> Vec<NodeRid> {
+    let mut texts = vec![m.text.clone()];
+    if m.has_detail {
+        if let Ok(d) = snap.details(&[m.rid]) {
+            if let Some((_, d)) = d.into_iter().next() {
+                let mut end = d.len().min(SPOT_DETAIL_BYTES);
+                while !d.is_char_boundary(end) {
+                    end -= 1;
+                }
+                texts.push(d[..end].to_string());
+            }
+        }
+    }
+    let mut out: Vec<NodeRid> = Vec::new();
+    for t in &texts {
+        for s in crate::read::entities::spot(snap, t).unwrap_or_default() {
+            if s.weight >= 0.7 && !s.node.is_self && s.node.kind != "concept" && !out.contains(&s.node.rid) {
+                out.push(s.node.rid);
+            }
+        }
+    }
+    out
 }
 
 /// The embedder's space, when it is ready.
@@ -63,15 +128,44 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             }
         }
     }
+    // Novelty and spotting read a fresh snapshot, still outside any write transaction.
+    let snap = store.read()?;
+    let now = engine.now();
+    let encoding: std::collections::HashSet<JobRid> = leases.iter().filter(|l| l.kind == JobKind::Encode).map(|l| l.job).collect();
+    let spec = space_spec(engine);
     Ok(wanted
         .into_iter()
         .filter_map(|(job, rid)| {
             let m = by_rid.get(&rid)?;
+            let vector = vectors.remove(&rid);
+            let (mut novelty, mut spotted) = (None, vec![]);
+            if encoding.contains(&job) {
+                spotted = spot_nodes(snap.as_ref(), m);
+                if let (Some(v), Some(spec)) = (vector.as_ref(), spec.as_ref()) {
+                    let f = MemoryFilter::current(now);
+                    let q = crate::runtime::codes::VectorQuery {
+                        space: &spec.space_name(),
+                        vector: v,
+                        k: 2,
+                        filter: &f,
+                        deep: false,
+                    };
+                    if let Ok(Some(hits)) = engine.codes.search(store.agent(), snap.as_ref(), &q) {
+                        let best = hits.iter().filter(|h| h.0 != m.rid).map(|h| h.1).fold(0.0f32, f32::max);
+                        novelty = Some((1.0 - best).clamp(0.0, 1.0));
+                    }
+                }
+                if novelty.is_none() {
+                    novelty = lexical_novelty(snap.as_ref(), now, m).or(Some(1.0));
+                }
+            }
             Some((
                 job,
                 Plan {
                     row_version: m.row_version,
-                    vector: vectors.remove(&rid),
+                    vector,
+                    novelty,
+                    spotted,
                 },
             ))
         })
@@ -156,7 +250,42 @@ pub fn apply(
         _ => txn.enqueue(&[jobs::new_job_for(JobKind::Reembed, &m, ctx.now)])?,
     }
     if !reembed {
+        if let Some(p) = plan {
+            if let Some(n) = p.novelty.filter(|n| *n > 0.0) {
+                txn.put_signals(&[SignalWrite {
+                    memory: m.rid,
+                    channel: "novelty".into(),
+                    value: n,
+                    valence: None,
+                    tags: vec![],
+                    source_kind: "engine".into(),
+                    source_trust: m.trust,
+                    at: ctx.now,
+                }])?;
+            }
+            spotted_mentions(txn, &m, &p.spotted)?;
+        }
         jobs::advance(txn, &m, Stage::Encoded, ctx.now)?;
     }
     Ok(added)
+}
+
+/// Writes the spotted mentions (role `mention`) of nodes that still exist.
+fn spotted_mentions(txn: &mut dyn WriteTxn, m: &Memory, spotted: &[NodeRid]) -> Result<(), ApiError> {
+    if spotted.is_empty() {
+        return Ok(());
+    }
+    let at = super::link::mention_at(m);
+    let live: Vec<NodeRid> = txn.nodes(spotted)?.into_iter().map(|n| n.rid).collect();
+    let writes: Vec<Mention> = live
+        .into_iter()
+        .map(|node| Mention {
+            node,
+            memory: m.rid,
+            role: agent_memory_proto::v1::MentionRole::Mention as i32,
+            at,
+        })
+        .collect();
+    txn.put_mentions(&writes)?;
+    Ok(())
 }

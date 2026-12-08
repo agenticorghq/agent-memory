@@ -11,7 +11,7 @@ use prost::Message;
 // The generated `Result` frame body would shadow the standard one under the glob import.
 use std::result::Result;
 
-use crate::auth::{AuthError, EnrollState, NewEnrollment, Principal, ENROLL_INTERVAL_S, ENROLL_TTL_MS, MAX_TOKEN_TTL_S};
+use crate::auth::{AuthError, EnrollState, NewEnrollment, Principal, ENROLL_INTERVAL_S, MAX_TOKEN_TTL_S};
 use crate::gateway::{ConnInfo, Gateway, Who};
 
 /// A finished server-layer operation: the encoded `XOutput` and its text rendering.
@@ -57,6 +57,7 @@ pub fn handled(spec: &MethodSpec) -> bool {
                 | "AgentImport"
                 | "AgentDetach"
                 | "AgentAttach"
+                | "Capture"
         )
 }
 
@@ -103,6 +104,8 @@ pub fn run(
         "AgentImport" => crate::admin_import::import(gw, who, input),
         "AgentDetach" => crate::admin_api::agent_detach(gw, who, input),
         "AgentAttach" => crate::admin_api::agent_attach(gw, who, input),
+        // A capture without a hook payload goes on to the engine (P1b B4).
+        "Capture" => crate::hooks::capture(gw, conn, who, meta, input),
         _ => Ok(None),
     }
 }
@@ -314,7 +317,7 @@ fn enroll_start(gw: &Gateway, conn: &ConnInfo, input: &[u8]) -> Result<Option<Do
     let out = EnrollStartOutput {
         enrollment_id: started.id.clone(),
         user_code: started.user_code.clone(),
-        expires_in_s: (ENROLL_TTL_MS / 1000) as u32,
+        expires_in_s: (gw.auth.enroll_ttl_ms() / 1000) as u32,
         interval_s: ENROLL_INTERVAL_S,
         nonce: started.nonce.clone(),
         approve_hint: approve_hint.clone(),

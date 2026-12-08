@@ -29,7 +29,7 @@ impl Auth {
             spec,
             nonce: nonce.clone(),
             created_at: now,
-            expires_at: now + ENROLL_TTL_MS,
+            expires_at: now + self.enroll_ttl_ms(),
             state: EnrollState::Pending,
             device_id: None,
             agent_result: None,
@@ -59,7 +59,7 @@ impl Auth {
             id,
             user_code,
             nonce,
-            expires_at: now + ENROLL_TTL_MS,
+            expires_at: now + self.enroll_ttl_ms(),
         })
     }
 

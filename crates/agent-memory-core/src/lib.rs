@@ -12,6 +12,7 @@
 // allowed there alone and listed in .github/unsafe.allow; everything else is denied.
 #![deny(unsafe_code)]
 
+pub mod appraisal;
 pub mod config;
 pub mod credentials;
 pub mod dispatch;

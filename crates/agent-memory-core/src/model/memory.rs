@@ -256,3 +256,26 @@ pub struct SignalWrite {
     pub source_trust: Trust,
     pub at: Millis,
 }
+
+/// Welford statistics of one self-report dimension (model §4.3; `self_report_stats`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SelfReportStat {
+    pub n: u64,
+    pub mean: f64,
+    /// The sum of squared deviations from the running mean.
+    pub m2: f64,
+    pub updated_at: Millis,
+}
+
+/// Where a memory was shown: `t:<trajectory>` or `s:<session id>` (`exposures.scope`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ExposureScope(pub String);
+
+/// One exposure row: the memory was shown at `first_rank` in `scope`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exposure {
+    pub scope: ExposureScope,
+    pub memory: MemRid,
+    pub first_rank: u32,
+    pub shown_at: Millis,
+}

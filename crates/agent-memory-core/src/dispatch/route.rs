@@ -10,6 +10,7 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "Remember" => write::remember::handle(ctx, input),
         "Forget" => write::forget::handle(ctx, input),
         "Capture" => write::capture::handle(ctx, input),
+        "Feedback" => write::feedback::handle(ctx, input),
         #[cfg(feature = "extraction")]
         "Schema" => crate::ingest::worker::schema_op(ctx, input),
         #[cfg(feature = "extraction")]
@@ -46,6 +47,9 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "AgentCreate" => write::agents::create(ctx, input),
         "AgentList" => write::agents::list(ctx, input),
         "AgentShow" => write::agents::show(ctx, input),
+        // P1b-B5
+        "RuleApply" => write::rule_keys::apply(ctx, input),
+        "EntityLink" => write::entities::link(ctx, input),
         _ => Err(not_built(ctx.spec)),
     }
 }

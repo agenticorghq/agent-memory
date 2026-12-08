@@ -60,6 +60,9 @@
   },
   {
    "$ref": "#/$defs/step_expect_tier"
+  },
+  {
+   "$ref": "#/$defs/step_expect_appraisal"
   }
  ],
  "$defs": {
@@ -2093,6 +2096,141 @@
        "warm",
        "cold"
       ]
+     }
+    }
+   },
+   "required": [
+    "t",
+    "agent",
+    "labels"
+   ],
+   "additionalProperties": false
+  },
+  "step_expect_appraisal": {
+   "type": "object",
+   "description": "Each label's memory has this appraisal (via `get`): `S`, `v`, `s` as `[value, tolerance]` (a bare number has tolerance 0.05), `S_ge` and `S_le` as bounds, `emotion` and `emotion2` as exact words (`neutral` = no label).",
+   "properties": {
+    "t": {
+     "const": "expect_appraisal"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9_]*$",
+     "description": "Step id, unique per file; required on reads."
+    },
+    "note": {
+     "type": "string"
+    },
+    "assumed": {
+     "type": "boolean",
+     "description": "The expectation rests on behaviour the spec does not decide yet; name the open finding in `finding` (REVIEW.md, round 7)."
+    },
+    "finding": {
+     "type": "string",
+     "pattern": "^FX-[0-9]{2}$",
+     "description": "The spec finding (FX-nn, REVIEW.md round 7) that decided this expectation, or that an assumed one waits for."
+    },
+    "phase": {
+     "$ref": "#/$defs/phase",
+     "description": "Earliest phase whose harness runs this step (default: the file's)."
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "settle",
+      "no_settle"
+     ],
+     "description": "Run only in this read-after-write mode."
+    },
+    "agent": {
+     "$ref": "#/$defs/agent_id"
+    },
+    "labels": {
+     "type": "object",
+     "propertyNames": {
+      "$ref": "#/$defs/label"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "S": {
+        "oneOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+           "type": "number"
+          }
+         }
+        ]
+       },
+       "v": {
+        "oneOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+           "type": "number"
+          }
+         }
+        ]
+       },
+       "s": {
+        "oneOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+           "type": "number"
+          }
+         }
+        ]
+       },
+       "S_ge": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "S_le": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "emotion": {
+        "type": "string",
+        "enum": [
+         "neutral",
+         "joy",
+         "sadness",
+         "fear",
+         "anger",
+         "disgust",
+         "surprise"
+        ]
+       },
+       "emotion2": {
+        "type": "string",
+        "enum": [
+         "neutral",
+         "joy",
+         "sadness",
+         "fear",
+         "anger",
+         "disgust",
+         "surprise"
+        ]
+       }
+      },
+      "additionalProperties": false
      }
     }
    },
