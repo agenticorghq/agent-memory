@@ -33,7 +33,7 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
        agent-memory-bench corpus-embed --model <dir> --in <jsonl> --out <f32> [--field text] [--title-field title] [--query] [--threads <n>]
-       agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--out <report.md>]
+       agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--limit <n>] [--out <report.md>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
        agent-memory-bench event-dates --cache <dir> --out <file>

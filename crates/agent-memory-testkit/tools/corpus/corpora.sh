@@ -9,6 +9,7 @@
 #                        Simple English Wikipedia sentences (the 100k set is every 10th row)
 #   corpora.sh embed     embed the wiki 100k set and the query sets with the pinned model
 #                        (agent-memory-bench corpus-embed); long: about 15-40 minutes on 4 cores
+#   corpora.sh embed-1m  the 1M sentences (about 1.8 h), resumable; not part of `all`
 #   corpora.sh verify    check every file against manifest.json
 #   corpora.sh all       fetch, prep, embed, verify
 #
@@ -63,6 +64,11 @@ embed() {
   "$BENCH" corpus-embed --model "$MODEL" --in "$D/nq/queries.jsonl" --out "$D/nq/queries.f32" --query
 }
 
+embed_1m() {
+  # The 1M real-embedding set (about 1.8 h on a quiet 4-vCPU machine); reported at A1a-8, not gated.
+  "$BENCH" corpus-embed --model "$MODEL" --in "$D/wiki/corpus.jsonl" --out "$D/wiki/c1m.f32"
+}
+
 verify() {
   "$PY" -I - "$HERE/manifest.json" "$D" <<'PYEOF'
 import hashlib, json, os, sys
@@ -92,6 +98,7 @@ case "${1:-}" in
 fetch) fetch ;;
 prep) prep ;;
 embed) embed ;;
+embed-1m) embed_1m ;;
 verify) verify ;;
 all) fetch; prep; embed; verify ;;
 *) echo "usage: $0 fetch|prep|embed|verify|all"; exit 2 ;;

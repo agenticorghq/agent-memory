@@ -292,7 +292,7 @@ fn ndcg10(ranked: &[u64], rel: &HashMap<u64, u32>) -> f64 {
     }
 }
 
-fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, String> {
+fn lexical_part(dir: &Path, work: &Path, limit: u32, out: &mut String) -> Result<bool, String> {
     let corpus = jsonl(&dir.join("nq/corpus.jsonl"))?;
     let queries = jsonl(&dir.join("nq/queries.jsonl"))?;
     let mut qrels: HashMap<String, HashMap<u64, u32>> = HashMap::new();
@@ -352,7 +352,7 @@ fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, Strin
     let ingest = t.elapsed();
     let filter = MemoryFilter::current(corpus.len() as i64 + 1);
     out.push_str(&format!(
-        "## A1a-3 (pending part): frequent-term lexical shape vs unwindowed, BEIR NQ subset\n\n{} passages ingested in {:.0} s, {} queries with judgements\n\n| Shape | NDCG@10 | Recall@10 | seconds |\n| --- | ---: | ---: | ---: |\n",
+        "## A1a-3 (pending part): frequent-term lexical shape vs unwindowed, BEIR NQ subset\n\n{} passages ingested in {:.0} s, {} queries with judgements, the generator asked for {limit} (recall asks for 50), scored at 10\n\n| Shape | NDCG@10 | Recall@10 | seconds |\n| --- | ---: | ---: | ---: |\n",
         corpus.len(),
         ingest.as_secs_f64(),
         queries.len()
@@ -376,7 +376,7 @@ fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, Strin
             };
             let Some(rel) = qrels.get(qid) else { continue };
             let txn = store.read().map_err(|e| e.to_string())?;
-            let r = search(txn.as_ref(), &filter, text, 10, &cfg).map_err(|e| e.to_string())?;
+            let r = search(txn.as_ref(), &filter, text, limit, &cfg).map_err(|e| e.to_string())?;
             let ranked: Vec<u64> = r.hits.iter().map(|(m, _)| m.rid.0).collect();
             nd += ndcg10(&ranked, rel);
             let found = ranked.iter().take(10).filter(|x| rel.contains_key(x)).count();
@@ -399,12 +399,13 @@ fn lexical_part(dir: &Path, work: &Path, out: &mut String) -> Result<bool, Strin
 /// `s3-real --corpora <dir> [--part codes|lexical|all] [--out <file>]`.
 pub fn s3_real(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> {
     let mut dir = PathBuf::from("/home/user/bench-data/corpora");
-    let (mut part, mut out_file) = ("all".to_string(), None::<PathBuf>);
+    let (mut part, mut out_file, mut limit) = ("all".to_string(), None::<PathBuf>, 50u32);
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or_else(|| usage.to_string());
         match a.as_str() {
             "--corpora" => dir = val()?.into(),
             "--part" => part = val()?,
+            "--limit" => limit = val()?.parse().map_err(|_| usage.to_string())?,
             "--out" => out_file = Some(val()?.into()),
             _ => return Err(usage.to_string()),
         }
@@ -417,7 +418,7 @@ pub fn s3_real(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), 
     }
     if part == "lexical" || part == "all" {
         let before = report.len();
-        ok &= lexical_part(&dir, &dir, &mut report)?;
+        ok &= lexical_part(&dir, &dir, limit, &mut report)?;
         print!("{}", &report[before..]);
     }
     if let Some(p) = out_file {
