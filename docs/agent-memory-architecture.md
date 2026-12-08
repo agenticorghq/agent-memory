@@ -556,6 +556,7 @@ graph_waits_for_vector = false              # true: the graph's second wave wait
 embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk
 lexical_max_terms = 24                      # experiment: fewer keeps only the highest-IDF terms; the lexical candidate limit stays 50 (AM-ADR-82)
 salience_factor = true                      # rank with I (importance): boost-only, evidence-backed salience, near-ties only (AM-ADR-91)
+source_tag = true                           # a memory from another thread names it, "(from thread 'Billing retry')" (AM-ADR-100)
 
 [worker]
 extractor = "none"                          # none | command | http

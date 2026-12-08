@@ -15,6 +15,7 @@ pub mod focus;
 pub mod graph;
 pub mod pack;
 pub mod rank;
+pub mod sources;
 pub mod temporal;
 pub mod trace;
 pub mod tuning;
@@ -626,8 +627,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
-    let notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
+    let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
+    // T1-A6: a memory learned in another thread names it.
+    if rc.source_tag {
+        sources::tag(txn, &ranked, k as usize, ctx.session_id().as_deref(), &mut notes)?;
+    }
     // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
     // tools (recall §14).
     let (files, tools) = input

@@ -28,6 +28,10 @@ pub struct RecallConfig {
     /// round 24 (`0.9 + 0.3 · S`) was off (AM-ADR-90): it cost S3 1.7 NDCG points by reordering
     /// memories on novelty-only salience.
     pub salience_factor: bool,
+    /// `recall.source_tag` (T1-A6, round 28): a recalled memory learned in another thread names
+    /// it, `(from thread 'Billing retry')`. Only sessions with a title, a kind other than `main` or
+    /// a fork point are named, so a store without threads renders exactly as before.
+    pub source_tag: bool,
 }
 
 impl Default for RecallConfig {
@@ -40,6 +44,7 @@ impl Default for RecallConfig {
             embed_first: false,
             lexical_max_terms: None,
             salience_factor: true,
+            source_tag: true,
         }
     }
 }

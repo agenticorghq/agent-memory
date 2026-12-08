@@ -196,6 +196,15 @@ for a similar question]` (or `misleading`, or `for any question`), so the agent 
 the old verdict still holds. A helpful verdict deletes the memory's marks. `D` applies in `recall`
 only; `context` and `about` are unchanged.
 
+**Source thread** (T1-A6, round 28, [plan](plans/t1-threads.md)). After ranking, a returned memory
+written in another session than the caller's names that session when it is a thread: it has a
+`title`, a `kind` other than `main`, or a `fork_of`. The line gets `(from thread 'Billing retry')`
+after the gist (the title cut at 48 bytes; `(from a subagent)` without one), before any feedback
+note, and is costed against the budget like the rest of the line. One lookup of the distinct
+sessions of the top `k` (at most 32). Ranking is unchanged, and sessions without thread fields add
+nothing, so a store without threads renders as before. `get --trace m-…` opens the thread and the
+messages. `recall.source_tag = false` turns it off.
+
 `R` and `I` are deliberately bounded (together at most ×1.625, at least ×0.75) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
 relevance dominant. The sign of valence does not enter the score; its intensity lifts an evidence-backed memory (§3.2.1). All weights are configuration, calibrated by
