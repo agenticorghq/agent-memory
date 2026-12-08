@@ -4,6 +4,8 @@
 //! transaction rolls back exactly. Not durable. Intended for tests, the bench and small stores.
 #![forbid(unsafe_code)]
 
+mod activation;
+mod appraisal;
 mod credentials;
 mod export;
 mod lease;

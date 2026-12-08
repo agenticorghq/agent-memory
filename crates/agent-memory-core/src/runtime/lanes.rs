@@ -29,13 +29,15 @@ use crate::runtime::commit_pool::CommitPool;
 use crate::storage::{AgentId, CommitStep, Revision, Store, WalTicket, WriteOpts, WriteTxn};
 
 /// Priorities inside a lane (storage §7.3): acknowledgements first, then other foreground
-/// writes, then pipeline stage commits, then maintenance.
+/// writes, then pipeline stage commits, then maintenance, then the side effects of reads
+/// (ingestion §3.8: the lowest, below maintenance).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Priority {
-    Maintenance = 0,
-    Pipeline = 1,
-    Foreground = 2,
-    Ack = 3,
+    SideEffect = 0,
+    Maintenance = 1,
+    Pipeline = 2,
+    Foreground = 3,
+    Ack = 4,
 }
 
 /// How long a background batch runs while foreground work waits (storage §7.3: ≤ 5 ms).
@@ -125,6 +127,15 @@ impl Lanes {
 
     pub fn stats(&self) -> LaneStats {
         self.stats.lock().map(|s| *s).unwrap_or_default()
+    }
+
+    /// Operations waiting in the agent's lane (side effects are dropped past 1,024, ingestion §3.8).
+    pub fn queued(&self, agent: &AgentId) -> usize {
+        let lane = match self.lanes.lock() {
+            Ok(l) => l.get(agent).cloned(),
+            Err(_) => return 0,
+        };
+        lane.and_then(|l| l.state.lock().ok().map(|s| s.queue.len())).unwrap_or(0)
     }
 
     /// True when the agent's lane has nothing queued and no batch running (the background

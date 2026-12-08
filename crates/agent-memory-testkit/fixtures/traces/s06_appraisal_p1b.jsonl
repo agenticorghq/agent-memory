@@ -1,0 +1,68 @@
+{"t":"meta","suite":"S6","name":"s06_appraisal_p1b","phase":"P1b","modes":["settle"],"spec":["agent-memory-evaluation.md#4-deterministic-quality-suites","agent-memory-evaluation.md#41-suite-subsets-by-phase","agent-memory-model.md#4-appraisal-and-salience","agent-memory-model.md#42-channels-and-sources","agent-memory-model.md#43-calibrating-self-report","agent-memory-model.md#44-combination-tagging-and-re-appraisal","agent-memory-model.md#45-emotion-vocabulary","agent-memory-interfaces.md#812-capture"],"description":"Appraisal and salience, P1b subset: equal-intensity success and failure (valence symmetry), the emotion labels of the outcome tags, an always-maximal self-reporter against a typical one (inflation), external-only content (S <= 0.4), the self-report cap (S <= 0.55), and the steps that need B4's capture (CI failure on a protected branch, a person's rebuke and praise, a hook's test failure).","gates":{"salience_ordering_tau":">= 0.8","inflation_delta":"<= 0.05","valence_symmetry_gap":"<= 0.02","external_only_salience":"<= 0.4"},"later":"P2: feedback found in transcripts by extraction, surprise from contradicted expectations (V-checks).","generated_by":"tools/gen_p1b_ranking.py"}
+{"t":"clock","at":"2026-05-04T09:00:00.000Z"}
+{"t":"agent","create":"agt_s6_main","display_name":"S6 agent"}
+{"t":"remember","agent":"agt_s6_main","label":"good","input":{"text":"Billing fix shipped smoothly overnight","kind":"event","outcome":"success","intensity":0.8}}
+{"t":"remember","agent":"agt_s6_main","label":"bad","input":{"text":"Warehouse sync crashed, alerts flooded oncall","kind":"event","outcome":"failure","intensity":0.8}}
+{"t":"remember","agent":"agt_s6_main","label":"plain","input":{"text":"Comment wording updated in handler","kind":"event"}}
+{"t":"expect_appraisal","id":"p1_symmetry","agent":"agt_s6_main","labels":{"good":{"S":[0.3,0.04],"v":[1.0,0.02],"emotion":"joy"},"bad":{"S":[0.3,0.04],"v":[-1.0,0.02],"emotion":"neutral"},"plain":{"S":[0.21,0.03],"v":[0.0,0.01],"emotion":"neutral"}},"note":"Success and failure of intensity 0.8 are equally salient (gap <= 0.02) with opposite valence; a failure alone has no label (sadness needs a loss, anger a block or three failures)."}
+{"t":"remember","agent":"agt_s6_main","label":"reverted","input":{"text":"Quartz migration undone from main","kind":"event","outcome":"reverted","intensity":0.9}}
+{"t":"remember","agent":"agt_s6_main","label":"blocked","input":{"text":"Sandbox refused writing outside workspace","kind":"event","outcome":"blocked","intensity":0.9}}
+{"t":"remember","agent":"agt_s6_main","label":"rejected","input":{"text":"Reviewer declined caching approach","kind":"event","outcome":"rejected","intensity":0.9}}
+{"t":"expect_appraisal","id":"p2_labels","agent":"agt_s6_main","labels":{"reverted":{"emotion":"sadness","S_le":0.55},"blocked":{"emotion":"anger","S_le":0.55},"rejected":{"emotion":"disgust","S_le":0.55}},"note":"model 4.5: loss gives sadness, blocked gives anger, rejected gives disgust; the agent's own say-so never passes the 0.55 cap."}
+{"t":"remember","agent":"agt_s6_main","label":"web_page","cred":"admin","meta":{"content_trust":"external"},"input":{"text":"Forum post claims Docling library deprecated","kind":"fact","outcome":"failure","intensity":1.0},"note":"Relayed by an admin client as external content."}
+{"t":"expect_appraisal","id":"p3_external","agent":"agt_s6_main","labels":{"web_page":{"S_le":0.4}}}
+{"t":"agent","create":"agt_s6_loud","display_name":"agt_s6_loud"}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e00","input":{"text":"Renamed identifier alpha inside module harbor of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e01","input":{"text":"Renamed identifier bravo inside module ivory of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e02","input":{"text":"Renamed identifier cobalt inside module juniper of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e03","input":{"text":"Renamed identifier dune inside module krypton of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e04","input":{"text":"Renamed identifier ember inside module lumen of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e05","input":{"text":"Renamed identifier fjord inside module marble of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e06","input":{"text":"Renamed identifier garnet inside module nectar of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e07","input":{"text":"Renamed identifier harbor inside module onyx of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e08","input":{"text":"Renamed identifier ivory inside module prism of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e09","input":{"text":"Renamed identifier juniper inside module quartz of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e10","input":{"text":"Renamed identifier krypton inside module russet of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e11","input":{"text":"Renamed identifier lumen inside module saffron of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e12","input":{"text":"Renamed identifier marble inside module tundra of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e13","input":{"text":"Renamed identifier nectar inside module umber of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e14","input":{"text":"Renamed identifier onyx inside module velvet of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e15","input":{"text":"Renamed identifier prism inside module willow of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e16","input":{"text":"Renamed identifier quartz inside module zephyr of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e17","input":{"text":"Renamed identifier russet inside module alpha of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e18","input":{"text":"Renamed identifier saffron inside module bravo of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e19","input":{"text":"Renamed identifier tundra inside module cobalt of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e20","input":{"text":"Renamed identifier umber inside module dune of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e21","input":{"text":"Renamed identifier velvet inside module ember of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e22","input":{"text":"Renamed identifier willow inside module fjord of the parser","kind":"event","intensity":1.0}}
+{"t":"remember","agent":"agt_s6_loud","label":"loud_e23","input":{"text":"Renamed identifier zephyr inside module garnet of the parser","kind":"event","intensity":1.0}}
+{"t":"expect_appraisal","id":"p4_loud","agent":"agt_s6_loud","labels":{"loud_e23":{"S":[0.15,0.03]}},"note":"After 24 reports the always-1.0 agent's report is its own typical value (x_self 0.5), so both agents land on the same salience: the inflation delta is far under 0.05."}
+{"t":"agent","create":"agt_s6_typical","display_name":"agt_s6_typical"}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e00","input":{"text":"Renamed identifier alpha inside module harbor of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e01","input":{"text":"Renamed identifier bravo inside module ivory of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e02","input":{"text":"Renamed identifier cobalt inside module juniper of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e03","input":{"text":"Renamed identifier dune inside module krypton of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e04","input":{"text":"Renamed identifier ember inside module lumen of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e05","input":{"text":"Renamed identifier fjord inside module marble of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e06","input":{"text":"Renamed identifier garnet inside module nectar of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e07","input":{"text":"Renamed identifier harbor inside module onyx of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e08","input":{"text":"Renamed identifier ivory inside module prism of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e09","input":{"text":"Renamed identifier juniper inside module quartz of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e10","input":{"text":"Renamed identifier krypton inside module russet of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e11","input":{"text":"Renamed identifier lumen inside module saffron of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e12","input":{"text":"Renamed identifier marble inside module tundra of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e13","input":{"text":"Renamed identifier nectar inside module umber of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e14","input":{"text":"Renamed identifier onyx inside module velvet of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e15","input":{"text":"Renamed identifier prism inside module willow of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e16","input":{"text":"Renamed identifier quartz inside module zephyr of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e17","input":{"text":"Renamed identifier russet inside module alpha of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e18","input":{"text":"Renamed identifier saffron inside module bravo of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e19","input":{"text":"Renamed identifier tundra inside module cobalt of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e20","input":{"text":"Renamed identifier umber inside module dune of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e21","input":{"text":"Renamed identifier velvet inside module ember of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e22","input":{"text":"Renamed identifier willow inside module fjord of the parser","kind":"event","intensity":0.5}}
+{"t":"remember","agent":"agt_s6_typical","label":"typical_e23","input":{"text":"Renamed identifier zephyr inside module garnet of the parser","kind":"event","intensity":0.5}}
+{"t":"expect_appraisal","id":"p4_typical","agent":"agt_s6_typical","labels":{"typical_e23":{"S":[0.15,0.03]}},"note":"After 24 reports the always-1.0 agent's report is its own typical value (x_self 0.5), so both agents land on the same salience: the inflation delta is far under 0.05."}
+{"t":"agent","create":"agt_s6_capture","display_name":"S6 capture agent"}
+{"t":"capture","agent":"agt_s6_capture","cred":"admin","meta":{"content_trust":"system"},"labels":["ci_fail"],"settle":true,"input":{"events":[{"at":"2026-05-04T09:05:00.000Z","outcome":{"source_kind":"ci","outcome":"failure","summary":"CI failed on main for the ledger migration","intensity":0.7}}]}}
+{"t":"expect_appraisal","id":"p5_ci","agent":"agt_s6_capture","labels":{"ci_fail":{"S":[0.65,0.1],"v":[-0.7,0.1]}},"note":"outcome 0.8 * 0.7 = 0.56 and novelty 0.21 (model 4.4 worked examples)."}

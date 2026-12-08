@@ -39,6 +39,9 @@ pub trait PipelineControl {
     fn pause(&self, agent: Option<&AgentId>);
     fn resume(&self, agent: Option<&AgentId>);
     fn drain(&self, agent: Option<&AgentId>, deadline: Instant) -> Result<DrainReport, DrainError>;
+    /// The sleep cycle on demand (the harness calls it after the virtual clock advances): the
+    /// backfill of appraisal and the decay sweep, then the buffered side effects of reads.
+    fn sleep(&self, agent: Option<&AgentId>) -> Result<(), DrainError>;
 }
 
 #[cfg(feature = "testkit")]
@@ -53,6 +56,18 @@ impl PipelineControl for Engine {
 
     fn drain(&self, agent: Option<&AgentId>, deadline: Instant) -> Result<DrainReport, DrainError> {
         drain(self, agent, deadline)
+    }
+
+    fn sleep(&self, agent: Option<&AgentId>) -> Result<(), DrainError> {
+        let agents: Vec<AgentId> = match agent {
+            Some(a) => vec![a.clone()],
+            None => all_agents(self).map_err(DrainError::Failed)?,
+        };
+        for a in &agents {
+            crate::runtime::side_effects::apply(self, a).map_err(DrainError::Failed)?;
+            super::decay::sleep_cycle(self, a).map_err(DrainError::Failed)?;
+        }
+        Ok(())
     }
 }
 
@@ -72,6 +87,8 @@ pub fn drain(engine: &Engine, agent: Option<&AgentId>, deadline: Instant) -> Res
                 break;
             }
         }
+        // The read side effects waiting for this agent are written with the barrier.
+        crate::runtime::side_effects::apply(engine, a).map_err(DrainError::Failed)?;
         if let Some((_, store)) = engine.stores.active(a).map_err(DrainError::Failed)? {
             let depth = store
                 .read()

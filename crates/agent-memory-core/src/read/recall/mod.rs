@@ -10,6 +10,7 @@
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
 pub mod dates;
+pub mod focus;
 pub mod graph;
 pub mod pack;
 pub mod rank;
@@ -332,13 +333,44 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // E1b ranks without them. An explicit name that resolves to nothing seeds nothing (it is not
     // reported); an ambiguous one seeds every match with its weight split, as spotting does.
     let mut set = SeedSet { seeds: vec![] };
-    resolve_all(txn, &input.about, 1.0, &mut set)?;
+    // `.` is the session's workspace repository (recall §2.2); without a workspace it seeds nothing.
+    let about_names: Vec<String> = input.about.iter().filter(|n| n.as_str() != ".").cloned().collect();
+    if about_names.len() != input.about.len() {
+        if let Some(n) = ctx
+            .meta
+            .workspace
+            .as_deref()
+            .map(|w| focus::workspace_node(txn, w))
+            .transpose()?
+            .flatten()
+        {
+            set.add(n, 1.0);
+        }
+    }
+    resolve_all(txn, &about_names, 1.0, &mut set)?;
     for s in spot(txn, &query)? {
         set.add(s.node, s.weight);
     }
     let touched: Vec<String> = input.touched.as_ref().map(|t| t.entities.clone()).unwrap_or_default();
     resolve_all(txn, &touched, 0.5, &mut set)?;
     let rule_seeds: Vec<NodeRid> = set.seeds.iter().map(|(n, _)| n.rid).collect();
+    // Weak seeds (recall §2.3): the workspace repository at 0.2 and the session's focus, up to 0.3.
+    // They rank through the graph generator and never deliver rules.
+    let mut weak: Vec<(NodeRid, f64)> = Vec::new();
+    if let Some(n) = ctx
+        .meta
+        .workspace
+        .as_deref()
+        .map(|w| focus::workspace_node(txn, w))
+        .transpose()?
+        .flatten()
+    {
+        weak.push((n.rid, focus::WORKSPACE_WEIGHT));
+    }
+    if let Some(sid) = ctx.session_id() {
+        weak.extend(ctx.engine.focus.seeds(ctx.agent()?, &sid));
+    }
+    weak.retain(|w| !rule_seeds.contains(&w.0));
 
     // Rules and conflicts by the walk from the seeds.
     let rules = walk::rules_at(txn, t)?;
@@ -430,6 +462,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let graph_started = Instant::now();
     if gens.graph {
         let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
+        for (node, w) in &weak {
+            match seeds.iter_mut().find(|s| s.node == *node) {
+                Some(s) => s.weight = s.weight.max(*w),
+                None => seeds.push(Seed { node: *node, weight: *w }),
+            }
+        }
         // Vector-seeded entities: those mentioned by the top 5 of L ∪ V, at 0.3 (they rank only).
         let fused = rank::rrf(&[(&l_list, 1.0), (&v_list, 1.0)], &ctx.engine.fusion_config());
         let mut top: Vec<(MemRid, f64)> = fused.into_iter().collect();
@@ -488,6 +526,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         temporal::TimeCues::default()
     };
     let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
+    // `R` reads the activation columns of the candidates only (one query).
+    let mut acts: HashMap<MemRid, crate::model::activation::Activation> = {
+        let rids: Vec<MemRid> = fused.keys().copied().collect();
+        txn.activations(&rids)?.into_iter().collect()
+    };
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
     let mut seen = HashSet::new();
     for (rid, r) in fused {
@@ -495,7 +538,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
             continue;
         }
-        scored.push((m.clone(), r * rank::factors(m, t)));
+        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid))));
     }
     if tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
@@ -512,6 +555,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         want.retain(|r, _| !seen.contains(r));
         let rids: Vec<MemRid> = want.keys().copied().collect();
+        acts.extend(txn.activations(&rids)?);
         for m in txn.memories(&rids)? {
             let Some((session, s)) = want.get(&m.rid) else { continue };
             if m.session.is_some()
@@ -520,7 +564,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 && filter.admits(&m)
                 && (kinds.is_empty() || kinds.contains(&m.kind()))
             {
-                let f = rank::factors(&m, t);
+                let f = rank::factors_act(&m, t, acts.get(&m.rid));
                 seen.insert(m.rid);
                 scored.push((m, s * f));
             }
@@ -552,12 +596,41 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }
+    if let Some(sid) = ctx.session_id() {
+        ctx.engine.focus.touch(ctx.agent()?, &sid, &rule_seeds);
+    }
     let mut out = RecallOutput {
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
         conflicts,
         unmatched_terms: lex.unmatched.clone(),
         ..Default::default()
     };
+    // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the
+    // lane, at the lowest priority. The answer never waits for them.
+    {
+        let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
+            (Some(t), _) => Some(format!("t:{t}")),
+            (None, Some(s)) => Some(format!("s:{s}")),
+            (None, None) => None,
+        };
+        let mut effects: Vec<crate::runtime::side_effects::Effect> = Vec::new();
+        if let Some(scope) = scope {
+            for (i, (m, _)) in packed.memories.iter().enumerate() {
+                effects.push(crate::runtime::side_effects::Effect::Exposure {
+                    scope: scope.clone(),
+                    rid: m.rid,
+                    rank: i as u32 + 1,
+                });
+            }
+        }
+        effects.push(crate::runtime::side_effects::Effect::Recalled {
+            refs: packed.memories.iter().take(20).map(|(m, _)| m.r#ref.clone()).collect(),
+            query_hash: blake3::hash(query.as_bytes()).to_hex()[..16].to_string(),
+            session: ctx.session_id(),
+            at: ctx.now,
+        });
+        ctx.engine.side_effects.push(ctx.agent()?, effects);
+    }
     if inc_memories {
         for (m, score) in &packed.memories {
             let mut wm = memory_to_wire(m, txn, None)?;

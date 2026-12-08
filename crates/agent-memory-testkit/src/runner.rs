@@ -95,7 +95,7 @@ fn method_of(t: &str, step: &Value) -> Option<&'static MethodSpec> {
     let cli = match t {
         "agent" => "agent create",
         "rule" => "rule add",
-        "expect_tier" => "get",
+        "expect_tier" | "expect_appraisal" => "get",
         "op" => step.get("op")?.as_str()?,
         other => other,
     };
@@ -252,7 +252,9 @@ impl<'a> Runner<'a> {
             }
         }
         if let Some(p) = step.get("phase").and_then(Value::as_str) {
-            if phase_rank(p) > phase_rank(HARNESS_PHASE) {
+            // A file of a later phase (`meta.phase`) runs its own steps; only the steps it marks
+            // with a phase beyond its own are skipped (round 17: the P1b files).
+            if phase_rank(p) > phase_rank(HARNESS_PHASE).max(phase_rank(self.trace.phase())) {
                 self.kill_labels(step, Status::Skipped);
                 let op = method_of(t, step).map(|m| m.cli).unwrap_or(t);
                 self.record(line, step, op, Status::Skipped, Some(format!("phase {p}")));
@@ -282,7 +284,15 @@ impl<'a> Runner<'a> {
                 if let Err(e) = r {
                     self.record(line, step, "advance", Status::Fail, Some(e));
                 }
+                // The sleep cycle of a P1b file runs as the clock moves: the decay sweep and the
+                // read side effects waiting in the buffer (model §6, ingestion §3.8, §12).
+                if phase_rank(self.trace.phase()) >= phase_rank("P1b") {
+                    if let Err(e) = self.engine.sleep(None) {
+                        self.record(line, step, "advance", Status::Fail, Some(format!("sleep: {e:?}")));
+                    }
+                }
             }
+            _ if crate::label_checks::is_label_read(t) => self.label_read(line, step, t),
             "settle" => {
                 if let Err(e) = self.drain(step.get("agent").and_then(Value::as_str)) {
                     self.record(line, step, "settle", Status::Fail, Some(e));
@@ -290,6 +300,54 @@ impl<'a> Runner<'a> {
             }
             _ => self.call(line, step, t),
         }
+    }
+
+    /// `expect_tier` and `expect_appraisal`: the labelled memories read from the store, not through
+    /// `get` (which would open them).
+    fn label_read(&mut self, line: usize, step: &Value, t: &str) {
+        let agent = step.get("agent").and_then(Value::as_str).unwrap_or("").to_string();
+        if self.settle {
+            if let Err(e) = self.drain(Some(&agent)) {
+                self.record(line, step, "get", Status::Fail, Some(format!("settle: {e}")));
+                return;
+            }
+        }
+        let unbound: Vec<String> = step
+            .get("labels")
+            .and_then(Value::as_object)
+            .map(|o| o.keys().filter(|l| !self.labels.contains_key(*l)).cloned().collect())
+            .unwrap_or_default();
+        if !unbound.is_empty() {
+            let status = if unbound
+                .iter()
+                .all(|l| matches!(self.dead.get(l), Some(Status::Unsupported | Status::Skipped)))
+            {
+                Status::Unsupported
+            } else {
+                Status::Fail
+            };
+            self.record(line, step, "get", status, Some(format!("depends on unbound labels {unbound:?}")));
+            return;
+        }
+        let store = match self.engine.store(&agent) {
+            Ok(Some(s)) => s,
+            _ => {
+                self.record(line, step, "get", Status::Fail, Some(format!("no store for agent {agent}")));
+                return;
+            }
+        };
+        let read = |r: &str| {
+            let txn = store.read().ok()?;
+            let rid = txn.by_ref(r).ok()?.into_iter().next()?;
+            txn.memories(&[rid]).ok()?.into_iter().next()
+        };
+        let fails = crate::label_checks::check(step, t, &self.labels, &read);
+        let (status, reason) = if fails.is_empty() {
+            (Status::Pass, None)
+        } else {
+            (Status::Fail, Some(fails.join("; ")))
+        };
+        self.record(line, step, "get", status, reason);
     }
 
     fn caller(&self, step: &Value, spec: &MethodSpec, agent: &str) -> Result<Cred, (Status, String)> {
@@ -341,7 +399,7 @@ impl<'a> Runner<'a> {
                 i
             }
             "rule" => json!({"rule": step.get("rule").cloned().unwrap_or(Value::Null)}),
-            "expect_tier" => {
+            "expect_tier" | "expect_appraisal" => {
                 let refs: Vec<Value> = step
                     .get("labels")
                     .and_then(Value::as_object)
@@ -381,7 +439,7 @@ impl<'a> Runner<'a> {
             meta.insert("agent".into(), Value::String(agent.to_string()));
         }
         meta.entry("session").or_insert_with(|| json!({"id": format!("fx-{agent}")}));
-        if READS.contains(&t) || t == "expect_tier" {
+        if READS.contains(&t) || crate::label_checks::is_label_read(t) {
             meta.entry("render").or_insert_with(|| json!("text"));
         }
         Value::Object(meta)
@@ -427,7 +485,11 @@ impl<'a> Runner<'a> {
             self.record(line, step, spec.cli, status, Some(format!("depends on unbound labels {missing:?}")));
             return;
         }
-        if self.settle && (READS.contains(&t) || t == "expect_tier") && !agent.is_empty() && self.engine.store_revision(&agent).is_some() {
+        if self.settle
+            && (READS.contains(&t) || crate::label_checks::is_label_read(t))
+            && !agent.is_empty()
+            && self.engine.store_revision(&agent).is_some()
+        {
             if let Err(e) = self.drain(Some(&agent)) {
                 self.record(line, step, spec.cli, Status::Fail, Some(format!("settle: {e}")));
                 return;

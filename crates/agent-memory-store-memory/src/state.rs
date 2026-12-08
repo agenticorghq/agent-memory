@@ -79,6 +79,9 @@ pub struct State {
     pub notes: BTreeMap<(u64, String), NoteRow>,
     pub note_deltas: Vec<NoteDelta>,
     pub watchpoints: BTreeMap<WatchRid, Watchpoint>,
+    /// P1b: small keyed values (calibration statistics, activation, exposures, `store_meta`), the
+    /// memory backend's stand-in for tables a feature adds without a type of its own.
+    pub kv: BTreeMap<String, String>,
     /// The lexical index of this state version, built on the first search; any change drops it.
     pub lex: std::sync::OnceLock<std::sync::Arc<crate::lexical::LexCache>>,
 }
@@ -121,6 +124,7 @@ pub enum Undo {
     NoteRow((u64, String), Option<NoteRow>),
     NoteDeltas(Vec<NoteDelta>),
     Watch(WatchRid, Option<Box<Watchpoint>>),
+    Kv(String, Option<String>),
     /// The whole state before a rare bulk change (purge, expiry).
     State(Box<State>),
 }
@@ -260,6 +264,15 @@ impl State {
         Undo::Episode(rid, old.map(Box::new))
     }
 
+    /// Sets or removes a keyed value (P1b); returns the undo entry.
+    pub fn set_kv(&mut self, key: String, value: Option<String>) -> Undo {
+        let old = match value {
+            Some(v) => self.kv.insert(key.clone(), v),
+            None => self.kv.remove(&key),
+        };
+        Undo::Kv(key, old)
+    }
+
     /// Applies an undo entry (restores the previous row or log length).
     pub fn undo(&mut self, u: Undo) {
         match u {
@@ -315,6 +328,9 @@ impl State {
             }
             Undo::NoteDeltas(v) => self.note_deltas = v,
             Undo::State(s) => *self = *s,
+            Undo::Kv(k, v) => {
+                self.set_kv(k, v);
+            }
             Undo::Watch(rid, v) => {
                 match v {
                     Some(w) => self.watchpoints.insert(rid, *w),

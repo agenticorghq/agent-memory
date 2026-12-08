@@ -83,6 +83,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let txn = ctx.store()?.read()?;
     let mut out = GetOutput::default();
     let mut text = Text::new();
+    let mut opened = Vec::new();
     for (i, r) in input.refs.iter().enumerate() {
         match lookup(&*txn, r, &format!("refs[{i}]"))? {
             Found::Memory(m) => {
@@ -98,7 +99,20 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                     let date = agent_memory_proto::time::format_day(m.valid_from);
                     text.line("LIST", memory_line(&m.r#ref, Some(&date), &m.text, m.trust));
                 }
-                out.memories.push(memory_to_wire(&m, &*txn, detail)?);
+                let mut wm = memory_to_wire(&m, &*txn, detail)?;
+                if let Some((_, a)) = txn.activations(&[m.rid])?.into_iter().next() {
+                    if !a.events.is_empty() {
+                        wm.activation = a.base_level(ctx.now, crate::model::activation::decay_for(m.appraisal.salience)) as f32;
+                    }
+                }
+                out.memories.push(wm);
+                if m.kind() != Kind::Rule {
+                    opened.push(crate::runtime::side_effects::Effect::Use {
+                        rid: m.rid,
+                        kind: crate::model::activation::Use::Opened,
+                        at: ctx.now,
+                    });
+                }
             }
             Found::Node(n) => {
                 text.line(
@@ -109,6 +123,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
+    // A deliberate access: a use event of weight 0.5, written in the lane later (ingestion §3.8).
+    ctx.engine.side_effects.push(ctx.agent()?, opened);
     let mut o = Output::new(&out);
     o.text = Some(text.render());
     Ok(o)

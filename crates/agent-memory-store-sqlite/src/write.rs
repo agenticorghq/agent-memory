@@ -166,8 +166,8 @@ impl WriteTxn for SqliteWriteTxn {
                             f64::from(x.appraisal.salience),
                             f64::from(x.appraisal.valence),
                             f64::from(x.appraisal.surprise),
-                            i64::from(x.appraisal.emotion),
-                            i64::from(x.appraisal.emotion2),
+                            rows::emotion_to_db(x.appraisal.emotion),
+                            rows::emotion_to_db(x.appraisal.emotion2),
                             x.stale,
                             x.created_by,
                             tags_json(&x.tags),
@@ -242,8 +242,8 @@ impl WriteTxn for SqliteWriteTxn {
                     V::Real(f64::from(a.salience)),
                     V::Real(f64::from(a.valence)),
                     V::Real(f64::from(a.surprise)),
-                    V::Integer(i64::from(a.emotion)),
-                    V::Integer(i64::from(a.emotion2)),
+                    V::Integer(rows::emotion_to_db(a.emotion)),
+                    V::Integer(rows::emotion_to_db(a.emotion2)),
                 ]);
             }
             if let Some(s) = ch.stale {
@@ -270,6 +270,14 @@ impl WriteTxn for SqliteWriteTxn {
             let changed = self.exec("update_memories", &sql, rusqlite::params_from_iter(args))?;
             if changed == 0 {
                 return Err(StoreError::new(StoreErrorKind::NotFound, "unknown memory"));
+            }
+            if let Some(a) = ch.appraisal {
+                // `mentions.salience` is a copy of the memory's (storage §7.4): refreshed on re-appraisal.
+                self.exec(
+                    "update_memories",
+                    "UPDATE mentions SET salience = ?1 WHERE memory_rid = ?2",
+                    params![f64::from(a.salience), ch.rid.0 as i64],
+                )?;
             }
             n += 1;
         }
@@ -690,6 +698,28 @@ impl WriteTxn for SqliteWriteTxn {
         agent_memory_core::write::import::apply(self, r, policy)
     }
     // P1a-A11 end
+    // P1b-B2
+    fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError> {
+        crate::appraisal::put_self_report_stats(self.c(), model, dimension, s)
+    }
+
+    fn set_meta_value(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
+        crate::appraisal::set_meta_value(self.c(), key, value)
+    }
+    // P1b-B2 end
+    // P1b-B3
+    fn put_activation(&mut self, rid: MemRid, a: &agent_memory_core::model::activation::Activation) -> Result<(), StoreError> {
+        crate::activation::put_activation(self.c(), rid, a)
+    }
+
+    fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError> {
+        crate::activation::log_exposures(self.c(), scope, rows, now)
+    }
+
+    fn set_archive(&mut self, rid: MemRid, archive_at: Option<Millis>, archived: bool) -> Result<(), StoreError> {
+        crate::activation::set_archive(self.c(), rid, archive_at, archived)
+    }
+    // P1b-B3 end
 
     fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
         self.prepare()

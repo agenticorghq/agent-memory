@@ -4,6 +4,7 @@
 pub mod agents;
 pub mod capture;
 pub mod export;
+pub mod feedback;
 pub mod forget;
 pub mod import;
 pub mod intake;

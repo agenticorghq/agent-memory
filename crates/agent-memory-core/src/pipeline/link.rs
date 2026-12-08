@@ -109,7 +109,7 @@ impl Resolver<'_> {
 }
 
 /// Event time of a mention: `valid_from` for episodic memories, else `recorded_at`.
-fn mention_at(m: &Memory) -> Millis {
+pub(super) fn mention_at(m: &Memory) -> Millis {
     match m.stored_kind {
         StoredKind::Experience | StoredKind::Observation if !m.is_rule() => m.valid_from,
         _ => m.recorded_at,
@@ -170,7 +170,10 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
     let merged = live(m.status) && dedupe(txn, &m, claim.as_ref(), now)?;
     if !merged {
         txn.put_mentions(&mentions)?;
-        spans(txn, &m, &mentions)?;
+        // Every mention edge of the memory: the spotted ones encode wrote, and these.
+        let all = txn.mentions_in(&[m.rid])?;
+        spans(txn, &m, &all)?;
+        social(txn, &m, &all, now)?;
         if let Some(c) = &claim {
             if live(m.status) && predicates::is_single(&c.predicate) && (ctx.supersede_extracted || m.origin != Origin::Extracted) {
                 supersede(txn, &m, c, now)?;
@@ -180,6 +183,28 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
     txn.clear_link_hints(&[m.rid])?;
     let m = txn.memories(&[m.rid])?.into_iter().next().unwrap_or(m);
     jobs::advance(txn, &m, Stage::Linked, now)
+}
+
+/// The `social` channel (model §4.2): a person is involved. The signal takes the memory's trust and
+/// queues the re-appraisal (ingestion §6: "enqueue `reappraise` if link added signals").
+fn social(txn: &mut dyn WriteTxn, m: &Memory, mentions: &[Mention], now: Millis) -> Result<(), ApiError> {
+    let mut nodes: Vec<NodeRid> = mentions.iter().map(|x| x.node).collect();
+    nodes.sort();
+    nodes.dedup();
+    if !txn.nodes(&nodes)?.iter().any(|n| n.kind == "person" && !n.is_self) {
+        return Ok(());
+    }
+    txn.put_signals(&[SignalWrite {
+        memory: m.rid,
+        channel: "social".into(),
+        value: 1.0,
+        valence: None,
+        tags: vec![],
+        source_kind: "engine".into(),
+        source_trust: m.trust,
+        at: now,
+    }])?;
+    super::appraise::request(txn, &[m.rid], now)
 }
 
 /// Writes the spans of every mentioned node's name and aliases in the gist and the detail.

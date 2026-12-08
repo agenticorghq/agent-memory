@@ -233,6 +233,37 @@ macro_rules! read_impl {
                 agent_memory_core::write::export::export_page(self, opts, sink)
             }
             // P1a-A11 end
+            // P1b-B2
+            fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError> {
+                Ok(crate::appraisal::self_report_stats(self.st(), model, dimension))
+            }
+            fn trajectory_window(&self, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::appraisal::trajectory_window(self.st(), trajectory, from, to, limit))
+            }
+            fn meta_value(&self, key: &str) -> Result<Option<String>, StoreError> {
+                Ok(self.st().kv.get(&format!("meta:{key}")).cloned())
+            }
+            // P1b-B2 end
+            // P1b-B3
+            fn activations(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, agent_memory_core::model::activation::Activation)>, StoreError> {
+                Ok(crate::activation::activations(self.st(), rids))
+            }
+            fn tier_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::activation::tier_due(self.st(), now, limit))
+            }
+            fn pinned(&self, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::activation::pinned(self.st(), rids, now))
+            }
+            fn exposures_of(&self, rids: &[MemRid]) -> Result<Vec<Exposure>, StoreError> {
+                Ok(crate::activation::exposures_of(self.st(), rids))
+            }
+            fn archive_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::activation::archive_due(self.st(), now, limit))
+            }
+            fn detail_archived(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, bool)>, StoreError> {
+                Ok(crate::activation::detail_archived(self.st(), rids))
+            }
+            // P1b-B3 end
         }
     };
 }

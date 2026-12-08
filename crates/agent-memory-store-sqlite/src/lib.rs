@@ -10,6 +10,8 @@
 //! (global reader budget, idle close, `store.lock`, mmap and fadvise) arrive with P1a.
 #![forbid(unsafe_code)]
 
+mod activation;
+mod appraisal;
 mod attach;
 mod commit;
 mod credentials;
