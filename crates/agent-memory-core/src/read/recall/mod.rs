@@ -329,10 +329,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
 
     // Seeds: explicit, spotted, touched (the only ones that deliver rules).
-    // SPEC: recall §2.3's weak seeds (the session's workspace repository at 0.2, session focus up to
-    // 0.3) need the workspace root and a session-focus cache, which arrive with the server (P1a);
-    // E1b ranks without them. An explicit name that resolves to nothing seeds nothing (it is not
-    // reported); an ambiguous one seeds every match with its weight split, as spotting does.
+    // An explicit name that resolves to nothing seeds nothing (it is not reported); an ambiguous one
+    // seeds every match with its weight split, as spotting does. The weak seeds (the session's
+    // workspace repository, session focus) are added below.
     let mut set = SeedSet { seeds: vec![] };
     // `.` is the session's workspace repository (recall §2.2); without a workspace it seeds nothing.
     let about_names: Vec<String> = input.about.iter().filter(|n| n.as_str() != ".").cloned().collect();
@@ -532,6 +531,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let rids: Vec<MemRid> = fused.keys().copied().collect();
         txn.activations(&rids)?.into_iter().collect()
     };
+    // `I` ranks only when `recall.salience_factor` is on (AM-ADR-90); the bench levers still apply.
+    let factor_switches = tuning::FactorTuning {
+        no_salience: tuning.factors.no_salience || !rc.salience_factor,
+        ..tuning.factors
+    };
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
     let mut seen = HashSet::new();
     for (rid, r) in fused {
@@ -539,7 +543,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
             continue;
         }
-        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid), &tuning.factors)));
+        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid), &factor_switches)));
     }
     if tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
@@ -565,7 +569,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 && filter.admits(&m)
                 && (kinds.is_empty() || kinds.contains(&m.kind()))
             {
-                let f = rank::factors_act(&m, t, acts.get(&m.rid), &tuning.factors);
+                let f = rank::factors_act(&m, t, acts.get(&m.rid), &factor_switches);
                 seen.insert(m.rid);
                 scored.push((m, s * f));
             }

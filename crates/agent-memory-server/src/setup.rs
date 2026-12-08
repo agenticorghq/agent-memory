@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use crate::hooks::{plan_claude_code, plan_codex, Planned};
 
-/// The oldest Claude Code with command hooks (`PostToolUse`, `Stop`).
+/// The oldest Claude Code with command hooks (`PostToolUse`, `Stop`, `SessionEnd`).
 pub const CLAUDE_MIN: (u32, u32, u32) = (1, 0, 38);
 /// The first Claude Code with the `PostToolUseFailure` event, where a failing command reports its
 /// exit status. SPEC: written from the documented hook list, to be confirmed on a developer machine.

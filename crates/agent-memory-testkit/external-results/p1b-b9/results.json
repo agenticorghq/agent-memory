@@ -1,0 +1,38 @@
+{
+  "package": "P1b B9",
+  "provisional": true,
+  "machine": {"cores": 4, "kind": "shared VM (owner decision D2: reference runner deferred)", "bare_fdatasync_p50_ms": 0.17, "bare_fdatasync_p95_ms": 0.21},
+  "load_note": "The 1-minute load was not below 1.5 at the start of every run (capacity 1.19 and 2.64, profiling 3-4, experiments 16-28 because the bench's own threads count; fleet 1.07 and 1.95). Another agent's LazyFS mount was also alive.",
+  "capacity_design_a_default_code": [
+    {"run": "run1 (load 1.19 at start)", "case": "1 agent, 16 clients", "design": "a", "acks_per_s": 352, "target": 2000, "p50_ms": 40.97, "p95_ms": 93.11, "p99_ms": 116.82},
+    {"run": "run1 (load 1.19 at start)", "case": "100 agents, 1 writer each", "design": "a", "acks_per_s": 367, "target": 10000, "p50_ms": 324.22, "p95_ms": 457.95, "p99_ms": 523.34},
+    {"run": "run2 (load 2.64 at start)", "case": "1 agent, 16 clients", "design": "a", "acks_per_s": 405, "target": 2000, "p50_ms": 34.95, "p95_ms": 82.41, "p99_ms": 108.28},
+    {"run": "run2 (load 2.64 at start)", "case": "100 agents, 1 writer each", "design": "a", "acks_per_s": 447, "target": 10000, "p50_ms": 272.16, "p95_ms": 360.52, "p99_ms": 419.36},
+    {"run": "run2", "case": "1 agent, 16 clients", "design": "b-files", "acks_per_s": 423, "p50_ms": 35.54, "p95_ms": 74.33, "p99_ms": 92.54},
+    {"run": "run2", "case": "100 agents, 1 writer each", "design": "b-files", "acks_per_s": 530, "p50_ms": 241.32, "p95_ms": 411.40, "p99_ms": 473.67},
+    {"run": "run2", "design": "b-syncfs", "result": "refused: the data root is not the root of its own file system"}
+  ],
+  "capacity_experiments_local_patches_reverted": [
+    {"patch": "none (baseline)", "one_agent": 492, "hundred_agents": 350},
+    {"patch": "skip pipeline_depth in admit", "one_agent": 3426, "hundred_agents": 460},
+    {"patch": "skip pipeline_depth and mmap promotion", "one_agent": 3244, "hundred_agents": 3547},
+    {"patch": "skip mmap promotion only", "one_agent": 502, "hundred_agents": 2104}
+  ],
+  "fleet": [
+    {"stores": 2000, "memories_per_store": 10000, "disk_gb_measured": 8.0, "load_at_start": 1.95, "max_open": 256, "populate_s": 1314,
+     "zipf": [
+       {"s": 0.8, "hit_pct": 44, "lru_model_pct": 45, "opens": 11278, "open_p50_ms": 10.62, "open_p95_ms": 17.40, "req_p50_ms": 40.53, "req_p95_ms": 87.33, "req_per_s": 93, "rss_mib": 574.0, "open_fds": 1130, "failed": 0},
+       {"s": 1.0, "hit_pct": 65, "lru_model_pct": 65, "opens": 7058, "open_p50_ms": 9.24, "open_p95_ms": 14.67, "req_p50_ms": 24.19, "req_p95_ms": 66.27, "req_per_s": 144, "rss_mib": 844.1, "open_fds": 1146, "failed": 0},
+       {"s": 1.2, "hit_pct": 82, "lru_model_pct": 82, "opens": 3695, "open_p50_ms": 8.28, "open_p95_ms": 13.51, "req_p50_ms": 10.85, "req_p95_ms": 52.33, "req_per_s": 215, "rss_mib": 911.8, "open_fds": 1166, "failed": 0}],
+     "warm_open": {"n": 100, "open_p50_ms": 1.15, "open_p95_ms": 1.61, "open_max_ms": 3.28, "first_recall_p50_ms": 3.63, "first_recall_p95_ms": 5.65},
+     "cold_open": {"n": 100, "open_p50_ms": 2.09, "open_p95_ms": 5.17, "open_max_ms": 6.04, "first_recall_p50_ms": 7.86, "first_recall_p95_ms": 10.94, "drops_effective": "278 of 300"}},
+    {"stores": 2000, "memories_per_store": 5000, "disk_gb_measured": 5.5, "load_at_start": 1.07,
+     "zipf": [
+       {"s": 0.8, "hit_pct": 44, "opens": 11272, "open_p50_ms": 8.95, "open_p95_ms": 14.16, "req_p50_ms": 32.82, "req_p95_ms": 67.83, "req_per_s": 117, "rss_mib": 487.1, "open_fds": 1137},
+       {"s": 1.0, "hit_pct": 65, "opens": 7058, "open_p50_ms": 9.07, "open_p95_ms": 14.01, "req_p50_ms": 23.07, "req_p95_ms": 63.94, "req_per_s": 150, "rss_mib": 663.2, "open_fds": 1147},
+       {"s": 1.2, "hit_pct": 81, "opens": 3703, "open_p50_ms": 9.06, "open_p95_ms": 14.25, "req_p50_ms": 11.47, "req_p95_ms": 55.86, "req_per_s": 205, "rss_mib": 736.0, "open_fds": 1159}],
+     "warm_open": {"n": 100, "open_p50_ms": 1.14, "open_p95_ms": 1.62, "first_recall_p50_ms": 3.34},
+     "cold_open": {"n": 100, "open_p50_ms": 2.14, "open_p95_ms": 2.73, "first_recall_p50_ms": 5.65, "drops_effective": "286 of 300"}}
+  ],
+  "blocklevel": {"check_exit": 3, "missing": ["dmsetup not on PATH", "no device-mapper in /proc/devices (CONFIG_BLK_DEV_DM, CONFIG_DM_LOG_WRITES)"], "ran": false}
+}

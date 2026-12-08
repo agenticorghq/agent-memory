@@ -43,6 +43,28 @@ pub fn activations(c: &Connection, rids: &[MemRid]) -> Result<Vec<(MemRid, Activ
     Ok(out)
 }
 
+/// P1b-gaps: the support counts of the memories that exist.
+pub fn support_counts(c: &Connection, rids: &[MemRid]) -> Result<Vec<(MemRid, u32)>, StoreError> {
+    let mut out = Vec::with_capacity(rids.len());
+    for chunk in rids.chunks(500) {
+        let sql = format!(
+            "SELECT rid, support_count FROM memories WHERE rid IN ({}) ORDER BY rid",
+            marks(chunk.len())
+        );
+        let mut st = c.prepare_cached(&sql).map_err(|e| err("support_counts", e))?;
+        let ids: Vec<i64> = chunk.iter().map(|r| r.0 as i64).collect();
+        let rows = st
+            .query_map(params_from_iter(ids.iter()), |r| {
+                Ok((MemRid(r.get::<_, i64>(0)? as u64), r.get::<_, i64>(1)?.max(0) as u32))
+            })
+            .map_err(|e| err("support_counts", e))?;
+        for row in rows {
+            out.push(row.map_err(|e| err("support_counts", e))?);
+        }
+    }
+    Ok(out)
+}
+
 pub fn put_activation(c: &Connection, rid: MemRid, a: &Activation) -> Result<(), StoreError> {
     let n = c
         .prepare_cached(

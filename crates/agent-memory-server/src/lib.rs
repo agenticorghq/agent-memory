@@ -24,6 +24,7 @@ pub mod inproc;
 pub mod layout;
 pub mod listener;
 pub mod model;
+pub mod oneshot;
 pub mod ops;
 pub mod pipeline;
 pub mod pool;

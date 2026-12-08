@@ -358,13 +358,19 @@ impl Gateway {
 
     /// Builds the reply of a server-layer operation: the envelope, the text and AMP-JSON renders.
     pub(crate) fn finish(&self, spec: &'static MethodSpec, render: Option<i32>, result: Result<ops::Done, ApiError>) -> Reply {
-        let meta = ResponseMeta {
+        let mut meta = ResponseMeta {
             status: ResponseStatus::Completed as i32,
             operation_id: self.next_op_id(),
             ..Default::default()
         };
         let mut reply = match result {
             Ok(done) => {
+                if let Some(engine) = done.meta.clone() {
+                    meta = ResponseMeta {
+                        operation_id: meta.operation_id,
+                        ..engine
+                    };
+                }
                 let text = (render == Some(Render::Text as i32)).then(|| if done.text.is_empty() { "ok\n".to_string() } else { done.text });
                 reply::build(Some(spec), meta, None, Some(done.data), text)
             }

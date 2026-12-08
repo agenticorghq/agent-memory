@@ -10,6 +10,7 @@ use agent_memory_core::model::predicates::BUILTIN;
 use agent_memory_core::storage::*;
 use rusqlite::{params, Connection, OpenFlags};
 
+use crate::pending::Pending;
 use crate::read::{read_impl, Reads};
 use crate::readers::{ReaderBudget, ReaderPool};
 use crate::rows::err;
@@ -182,6 +183,8 @@ pub struct SqliteStore {
     on_version: Option<Arc<dyn Fn(u32) + Send + Sync>>,
     /// Design B's WAL-sync stage.
     stage: Option<Arc<WalStage>>,
+    /// Memories still in the pipeline, as a counter (ingestion §3.5).
+    pending: Pending,
 }
 
 /// What a store shares with the rest of the process.
@@ -217,6 +220,7 @@ impl SqliteStore {
         let w = open_writer(&path, &cfg, &agent, &id, now)?;
         prefetch(&w, &cfg, &path);
         let version = migrate::user_version(&w)?;
+        let pending = Pending::counted(&w)?;
         if let Some(f) = &ctx.on_version {
             f(version);
         }
@@ -225,6 +229,7 @@ impl SqliteStore {
             .then(|| Arc::new(WalStage::new(path.clone(), ctx.rounds.clone()).skipping(cfg.skip_wal_sync)));
         Ok(Self {
             stage,
+            pending,
             id,
             agent,
             path,
@@ -381,7 +386,20 @@ impl Store for SqliteStore {
             opts.background,
             full,
             self.stage.clone(),
+            self.pending.clone(),
         )?))
+    }
+
+    fn pending_memories(&self) -> Result<u64, StoreError> {
+        Ok(self.pending.get())
+    }
+
+    fn reconcile_pending(&self) -> Result<(), StoreError> {
+        // On the writer connection: a commit applies its change before the slot is free again.
+        let c = self.writer.take()?;
+        let r = self.pending.reconcile(&c);
+        self.writer.put(c);
+        r
     }
 
     fn migrate(&self, plan: &MigrationPlan) -> Result<MigrationReport, StoreError> {
@@ -411,8 +429,10 @@ impl Store for SqliteStore {
     fn tune(&self, t: &StoreTuning) -> Result<(), StoreError> {
         if self.mmap.swap(t.mmap_bytes, Ordering::AcqRel) != t.mmap_bytes {
             self.mmap_dirty.store(true, Ordering::Release);
-            // Pooled readers reopen with the new setting.
-            self.readers.drain_idle();
+            // Idle readers take the new setting in place (a reopen would parse the schema again);
+            // one that cannot is closed. A reader in use keeps its old setting until it is closed.
+            let pragma = format!("PRAGMA mmap_size = {}", t.mmap_bytes);
+            self.readers.retain_idle(|c| c.execute_batch(&pragma).is_ok());
         }
         Ok(())
     }

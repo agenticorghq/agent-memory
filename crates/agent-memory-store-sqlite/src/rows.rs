@@ -8,6 +8,19 @@ use rusqlite::{Connection, Row};
 
 use crate::json;
 
+/// The `subject_rid`, `predicate` and `object_rid` values of a claim edge (all null for none).
+pub fn claim_values(claim: Option<&Claim>) -> [rusqlite::types::Value; 3] {
+    use rusqlite::types::Value as V;
+    match claim {
+        Some(c) => [
+            V::Integer(c.subject.0 as i64),
+            V::Text(c.predicate.clone()),
+            V::Integer(c.object.0 as i64),
+        ],
+        None => [V::Null, V::Null, V::Null],
+    }
+}
+
 /// A storage error from SQLite; its message names the operation, never row content.
 pub fn err(op: &str, e: rusqlite::Error) -> StoreError {
     use rusqlite::ErrorCode as C;

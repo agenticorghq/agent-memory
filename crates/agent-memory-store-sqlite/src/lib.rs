@@ -28,6 +28,7 @@ mod links;
 mod maintain;
 mod migrate;
 mod notes;
+mod pending;
 mod query;
 mod read;
 mod readers;

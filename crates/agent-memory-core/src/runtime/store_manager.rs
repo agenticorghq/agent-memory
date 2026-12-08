@@ -8,7 +8,14 @@
 //! - **Never evicted**: a store whose handle is held elsewhere (queued writes, a batch or a durable
 //!   commit in flight, an open read: the lanes keep their `Arc` until the batch is answered) or
 //!   whose pipeline holds leased jobs. Idle close also needs no ready jobs.
-//! - **mmap** (64 MiB) for the 32 most recently used stores, set with `Store::tune`.
+//! - **mmap** (64 MiB) for up to 32 hot stores, set with `Store::tune`. Hysteresis: a store keeps
+//!   mmap until another store needs the slot and it has been idle for `mmap_hold`; a fleet of more
+//!   hot stores than slots does not trade the slots on every request (each trade is a `tune`).
+//! - **The registry record is cached in the open entry** and used while no registry change has
+//!   touched a record since it was read ([`RecordEpoch`], advanced by every `create`, `archive`,
+//!   `detach`, `attach` and record-changing `apply` through this manager's backend), and for at most
+//!   [`RECORD_TTL`] as a bound for a change made behind the manager's back. A request on an open
+//!   store thus does not query the registry.
 //! - **Opens run outside the manager's lock**; a request that finds the store being opened by
 //!   another waits at most `open_wait_ms`, then answers `unavailable` (retryable), as for a store
 //!   that is migrating on first open (§13).
@@ -25,10 +32,14 @@ use std::time::{Duration, Instant};
 use agent_memory_proto::v1::ErrorCode;
 
 use crate::error::ApiError;
+use crate::runtime::record_epoch::{EpochBackend, RecordEpoch};
 use crate::storage::{AgentId, AgentState, Backend, MigrationPlan, Millis, RegistryChange, Store, StoreRecord, StoreTuning};
 
 /// `stores.last_used_at` is written at most this often per store, and on close (round 14).
 pub const TOUCH_EVERY_MS: Millis = 10 * 60 * 1000;
+
+/// A cached record is read again after this long, whatever the registry changes seen.
+pub const RECORD_TTL: Duration = Duration::from_secs(5);
 
 /// An agent's registry record with its open store.
 pub type OpenStore = (StoreRecord, Arc<dyn Store>);
@@ -47,9 +58,14 @@ pub struct ManagerConfig {
     pub max_open: usize,
     /// Slots kept free by evicting early, so an open never waits for a close.
     pub free_slots: usize,
-    /// Stores with mmap on (the most recently used).
+    /// Stores with mmap on, at most (the hot ones).
     pub mmap_stores: usize,
     pub mmap_bytes: u64,
+    /// A store with mmap on gives its slot to another only after this long without a request.
+    pub mmap_hold: Duration,
+    /// A cached registry record is read again after this long (a bound for a change made behind
+    /// the manager's back).
+    pub record_ttl: Duration,
     /// Idle close after this long without requests.
     pub idle_close_ms: Millis,
     /// How long a request waits for another's open of the same store before `unavailable`.
@@ -64,6 +80,8 @@ impl ManagerConfig {
             free_slots: (max_open / 32).min(8),
             mmap_stores: 32,
             mmap_bytes: 64 << 20,
+            mmap_hold: Duration::from_secs(30),
+            record_ttl: RECORD_TTL,
             idle_close_ms: 10 * 60 * 1000,
             open_wait_ms: 250,
         }
@@ -134,14 +152,22 @@ impl FleetPlan {
 
 struct Entry {
     store: Arc<dyn Store>,
+    /// The registry record, valid while `epoch` is the manager's and `rec_at` is within the TTL.
+    rec: StoreRecord,
+    epoch: u64,
+    rec_at: Instant,
     /// `Arc::strong_count` of the handle when nobody but the manager (and the backend, for the
     /// memory backend) holds it: more than this means a request, a lane or a read has it.
     base: usize,
     last: u64,
+    /// The latest request, for the mmap hold.
+    used: Instant,
     /// The latest use by the caller's clock (`touch`), for idle close.
     last_ms: Option<Millis>,
     uses: u32,
     mmap: bool,
+    /// When the store's pending-memories counter was last set from the real count (open counts).
+    reconciled: Instant,
 }
 
 #[derive(Default)]
@@ -151,6 +177,8 @@ struct State {
     opening: HashSet<AgentId>,
     closing: HashSet<AgentId>,
     mmap_count: usize,
+    /// Promotions and demotions so far (each one is a `Store::tune` that changes the setting).
+    mmap_changes: u64,
 }
 
 struct Shared {
@@ -167,6 +195,7 @@ struct Closer {
 /// Open stores, least recently used evicted beyond `max_open`.
 pub struct StoreManager {
     backend: Arc<dyn Backend>,
+    epoch: Arc<RecordEpoch>,
     cfg: ManagerConfig,
     shared: Arc<Shared>,
     closer: Closer,
@@ -204,6 +233,9 @@ impl StoreManager {
     }
 
     pub fn with_config(backend: Arc<dyn Backend>, cfg: ManagerConfig) -> Self {
+        // Every record-changing call through `backend()` advances the epoch the cache checks.
+        let epoch = Arc::new(RecordEpoch::default());
+        let backend: Arc<dyn Backend> = Arc::new(EpochBackend::new(backend, epoch.clone()));
         let shared = Arc::new(Shared {
             state: Mutex::new(State::default()),
             cv: Condvar::new(),
@@ -235,6 +267,7 @@ impl StoreManager {
             .ok();
         Self {
             backend,
+            epoch,
             cfg,
             shared,
             closer: Closer {
@@ -309,6 +342,11 @@ impl StoreManager {
     /// An active agent's open store; `None` for an unknown or archived agent (callers answer
     /// `not_found`, storage §12).
     pub fn active(&self, agent: &AgentId) -> Result<Option<OpenStore>, ApiError> {
+        // Read before the registry: a change that lands after this makes what we store stale at once.
+        let epoch = self.epoch.get();
+        if let Some(hit) = self.cached(agent, epoch) {
+            return Ok(Some(hit));
+        }
         let Some(rec) = self.record(agent)? else { return Ok(None) };
         if rec.state != AgentState::Active {
             return Ok(None);
@@ -316,7 +354,8 @@ impl StoreManager {
         let deadline = Instant::now() + Duration::from_millis(self.cfg.open_wait_ms);
         let mut g = lock(&self.shared.state);
         loop {
-            if g.map.contains_key(agent) {
+            if let Some(e) = g.map.get_mut(agent) {
+                (e.rec, e.epoch, e.rec_at) = (rec.clone(), epoch, Instant::now());
                 let (store, tune) = self.hit(&mut g, agent);
                 drop(g);
                 self.apply_tuning(tune);
@@ -358,11 +397,16 @@ impl StoreManager {
             agent.clone(),
             Entry {
                 store: store.clone(),
+                rec: rec.clone(),
+                epoch,
+                rec_at: Instant::now(),
                 base,
                 last: tick,
+                used: Instant::now(),
                 last_ms: None,
                 uses: 1,
                 mmap: false,
+                reconciled: Instant::now(),
             },
         );
         let tune = self.promote(&mut g, agent);
@@ -372,6 +416,20 @@ impl StoreManager {
         Ok(Some((rec, store)))
     }
 
+    /// The open store of `agent` with its cached record, if the record is still good.
+    fn cached(&self, agent: &AgentId, epoch: u64) -> Option<OpenStore> {
+        let mut g = lock(&self.shared.state);
+        let e = g.map.get(agent)?;
+        if e.epoch != epoch || e.rec_at.elapsed() >= self.cfg.record_ttl {
+            return None;
+        }
+        let rec = e.rec.clone();
+        let (store, tune) = self.hit(&mut g, agent);
+        drop(g);
+        self.apply_tuning(tune);
+        Some((rec, store))
+    }
+
     /// A use of an open store: the LRU tick, the use count and the mmap rank.
     fn hit(&self, g: &mut State, agent: &AgentId) -> (Arc<dyn Store>, Tunings) {
         g.tick += 1;
@@ -379,6 +437,7 @@ impl StoreManager {
         let store = {
             let e = g.map.get_mut(agent).expect("checked by the caller");
             e.last = tick;
+            e.used = Instant::now();
             e.uses = e.uses.saturating_add(1);
             e.store.clone()
         };
@@ -386,8 +445,10 @@ impl StoreManager {
         (store, tune)
     }
 
-    /// The 32 most recently used stores have mmap on. A store is promoted on its second use, so
-    /// a flood of single-use stores does not churn the hot ones' readers.
+    /// Up to `mmap_stores` hot stores have mmap on. A store is promoted on its second use, so a
+    /// flood of single-use stores does not churn the hot ones; when the slots are taken, the least
+    /// recently used holder gives its slot up only if it has been idle for `mmap_hold` (otherwise
+    /// the newcomer waits, and is promoted by a later request once a slot has gone idle).
     fn promote(&self, g: &mut State, agent: &AgentId) -> Tunings {
         let mut tune = Vec::new();
         let Some(e) = g.map.get(agent) else { return tune };
@@ -396,17 +457,19 @@ impl StoreManager {
         }
         let last = e.last;
         if g.mmap_count >= self.cfg.mmap_stores {
+            let hold = self.cfg.mmap_hold;
             let victim = g
                 .map
                 .iter()
                 .filter(|(_, v)| v.mmap)
                 .min_by_key(|(_, v)| v.last)
-                .map(|(k, v)| (k.clone(), v.last));
+                .map(|(k, v)| (k.clone(), v.last, v.used.elapsed() >= hold));
             match victim {
-                Some((k, l)) if l < last => {
+                Some((k, l, idle)) if l < last && idle => {
                     if let Some(v) = g.map.get_mut(&k) {
                         v.mmap = false;
                         tune.push((v.store.clone(), 0));
+                        g.mmap_changes += 1;
                     }
                     g.mmap_count -= 1;
                 }
@@ -417,6 +480,7 @@ impl StoreManager {
             e.mmap = true;
             tune.push((e.store.clone(), self.cfg.mmap_bytes));
             g.mmap_count += 1;
+            g.mmap_changes += 1;
         }
         tune
     }
@@ -550,6 +614,28 @@ impl StoreManager {
         n
     }
 
+    /// Sets the pipeline counter of the open stores whose last count is `every` old from the real
+    /// count (the housekeeping thread, every 30 s), at most `max` per call. Returns how many ran.
+    pub fn reconcile_pending(&self, every: Duration, max: usize) -> usize {
+        let due: Vec<Arc<dyn Store>> = {
+            let mut g = lock(&self.shared.state);
+            let now = Instant::now();
+            g.map
+                .values_mut()
+                .filter(|e| now.duration_since(e.reconciled) >= every)
+                .take(max)
+                .map(|e| {
+                    e.reconciled = now;
+                    e.store.clone()
+                })
+                .collect()
+        };
+        for s in &due {
+            let _ = s.reconcile_pending();
+        }
+        due.len()
+    }
+
     /// Waits until the closer thread has closed everything handed to it.
     pub fn flush(&self) {
         let mut g = lock(&self.shared.state);
@@ -619,6 +705,11 @@ impl StoreManager {
     /// Open stores with mmap on (status, tests).
     pub fn mmap_count(&self) -> usize {
         lock(&self.shared.state).mmap_count
+    }
+
+    /// How many times the manager changed a store's mmap setting, on or off (tests, status).
+    pub fn mmap_changes(&self) -> u64 {
+        lock(&self.shared.state).mmap_changes
     }
 
     /// One bounded pass of the background migrator (storage §13): up to `max_stores` stores that

@@ -71,6 +71,7 @@ pub struct Relationship {
     pub lines: Vec<String>,
     core: Option<wire::CoreMemory>,
     stats: wire::EntityStats,
+    last_feedback: Option<AboutItem>,
 }
 
 impl Relationship {
@@ -87,14 +88,19 @@ impl Relationship {
             } else {
                 wire::EntityStats::default()
             }),
-            last_feedback: None,
+            last_feedback: self.last_feedback.clone(),
         })
     }
 }
 
 /// The relationship core memory of the entity and its stats, for people, agents, teams and
 /// projects; `None` for any other entity or an entity the agent has never met.
-pub fn relationship(txn: &dyn ReadTxn, node: &Node, mems: &[Memory]) -> Result<Option<Relationship>, StoreError> {
+pub fn relationship(
+    txn: &dyn ReadTxn,
+    node: &Node,
+    mems: &[Memory],
+    item: &dyn Fn(&Memory) -> AboutItem,
+) -> Result<Option<Relationship>, StoreError> {
     if !has_relationship(&node.kind) {
         return Ok(None);
     }
@@ -124,8 +130,23 @@ pub fn relationship(txn: &dyn ReadTxn, node: &Node, mems: &[Memory]) -> Result<O
         s.feedback_neg,
         emotion_line(&s)
     ));
+    // The latest captured feedback this entity authored (the mention role `author`).
+    let feedback: Vec<&Memory> = mems.iter().filter(|m| m.tags.iter().any(|t| t.starts_with("feedback:"))).collect();
+    let rids: Vec<MemRid> = feedback.iter().map(|m| m.rid).collect();
+    let authored: Vec<MemRid> = txn
+        .mentions_in(&rids)?
+        .into_iter()
+        .filter(|x| x.node == node.rid && x.role == wire::MentionRole::Author as i32)
+        .map(|x| x.memory)
+        .collect();
+    let last_feedback = feedback
+        .into_iter()
+        .filter(|m| authored.contains(&m.rid))
+        .max_by_key(|m| (m.valid_from, m.rid))
+        .map(item);
     Ok(Some(Relationship {
         lines,
+        last_feedback,
         core: core_wire,
         stats: stats_wire(&s),
     }))

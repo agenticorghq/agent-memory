@@ -823,8 +823,8 @@ harness version.
   read the transcript's last 256 KiB. The payload shapes come from Claude Code's documented formats
   and are unverified on a real install; `setup` requires Claude Code 1.0.38 for the hooks and adds
   `PostToolUseFailure` from 2.0.0 (both to be confirmed in dogfooding), and Codex 0.1.0.
-- A hook capture runs through the server's layer, which answers with the data and text only: the
-  engine's `meta.pending` and idempotent-replay markers are lost (a follow-up).
+- A hook capture runs through the server's layer, which answers with the engine's response
+  metadata (`revision`, `pending`, `status`, warnings) as well as its data and text (round 23).
 
 ### 8.13 Sources: document projections
 
@@ -897,7 +897,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `agent create` | `display_name`, `agent_id?` (opaque; 1 to 128 bytes of `[A-Za-z0-9_-]`, AM-ADR-79; default `agt_<ulid>`), `handle?`, `settings?` | Creates the agent and its store; an existing `agent_id` answers `conflict` and changes nothing (not replayed by idempotency key: there is no store yet; a client that lost the answer checks with `agent show`); with `handle`, also returns the agent identity file for a repository. In single-user mode `agent-memory init` creates agents through `enroll start` instead |
 | `agent list`, `agent show` | `cursor?`; `agent_id` | State, layout, size, devices and last use |
 | `agent delete` | `agent_id`, `purge?` | Archive (restorable for 30 days) or purge; revokes all the agent's credentials first, so its own tokens and devices answer `unauthenticated`; an admin call naming an archived agent answers `not_found`; `agent show` and `agent list` report `state: archived` ([storage §12](agent-memory-storage.md#12-agent-lifecycle-operations)) |
-| `agent export` | `agent_id`, `episodes?`, `vectors?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19); the core can write the event outbox but the input has no flag for it, so `includes.events` is false on the wire (round 22; an additive IDL field is a follow-up) |
+| `agent export` | `agent_id`, `episodes?`, `vectors?`, `events?`, `since?` | Server-streamed `agent-memory-export/1` chunks of 256 KiB ([storage §14](agent-memory-storage.md#14-export-and-import)); `since` answers `unsupported` in P1a (round 19); `events` (round 23, field 5) adds the event outbox, and the header's `includes.events` says so; `agent move` exports with it, so the target keeps the outbox (and its sequence numbers) |
 | `agent upload`, `agent import` | `upload?`, `offset`, `data`; `path` or `upload`, `as_agent?`, `policy` | Uploads an export in chunks of at most 1 MiB (resumable by offset; the first chunk gets an upload id `up_<32 hex>`), then imports it, or imports a server-local file; the stream is checked whole before anything is committed |
 | `agent detach`, `agent attach` | `agent_id`; `path` (absolute), `agent_id?` | File-level move between data roots of the embedded backend; `detach` answers the directory to copy; `attach` takes a detached store, an archive in `trash/` or a copy, and never re-embeds |
 | `enrollment list\|approve\|deny` | `user_code` | Device-code approvals ([access §6.3](agent-memory-access.md#63-enrollment)) |
@@ -906,7 +906,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: the owner's keys and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)); `fido2_credential` is kept for FIDO2 keys, a later option |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
-| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), an update of an existing node writes no event (`EventKind` has no kind for it yet: an IDL follow-up) |
+| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
 | `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
 
@@ -1012,9 +1012,10 @@ and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 | `status_changed` | Any status transition (staged → active or aborted, active → probation, probation → active, → suspect, → evicted, → merged, → retracted, restore) | ref, from, to, reason |
 | `superseded`, `forgotten` | Validity ended by a newer version; purge | ref, by |
 | `recalled` | Once per `recall` or `about` (side effect) | refs shown (≤ 20), query hash |
-| `used` | Use event | ref, weight |
+| `used` | Use event | ref, weight, use (`used`, `opened`, `reencounter`) |
 | `tier_changed` | Decay sweep or use | ref, from, to |
 | `entity_created`, `entity_merged`, `relation_added` | Graph change | node refs, predicate |
+| `entity_updated` | An existing entity was renamed or got an identity, alias or kind (`entity link`, a captured author whose identity an existing node adopted; round 23, `EVENT_KIND_ENTITY_UPDATED = 30`) | node ref, via, changed (`name`, `kind`, `identity`, `aliases`) |
 | `source_read`, `source_stale` | Projection registered or invalidated | source ref, anchors |
 | `reflected` | Lesson recorded or synthesized | lesson ref, evidence refs |
 | `core_formed`, `core_activated`, `core_evolved`, `core_demoted`, `core_reverted`, `core_edited` | Identity change (the change feed's entries) | core ref, facet, change id, self-model etag, trigger memory ids |
@@ -1025,10 +1026,10 @@ and `(agent_id, seq)` identifies an event, so a client drops duplicates.
 
 Events never carry memory text; a subscriber fetches what it is allowed to read with `get`.
 
-As built in P1b (round 21): `recalled` comes from `recall` only (`about` leaves no side effects
-yet); no `used` event is written for a use event yet; `entity link` and a captured author write
-`entity_created` only when they create the node. These gaps of I-12's outbox half are follow-ups
-([REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)).
+As built in P1b (rounds 21 and 23): `recalled` comes from `recall`, and from `about` since round 23; a `used` event is written in the transaction of each use event that adds activation (a
+helpful `feedback`, `reflect --helped`, `get`'s `opened`, a merged duplicate's `reencounter`; never
+for creation, exposures or replay); `entity link` and a captured author write `entity_created` when
+they create the node and `entity_updated` when they change one.
 
 ## 11. Discoverability for agents
 
@@ -1679,7 +1680,7 @@ message AgentShowInput { string agent_id = 1; }
 message AgentShowOutput { AgentInfo agent = 1; repeated DeviceInfo devices = 2; }
 message AgentDeleteInput { string agent_id = 1; bool purge = 2; }
 message AgentDeleteOutput { AgentInfo agent = 1; uint32 credentials_revoked = 2; }
-message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; }
+message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; bool events = 5; }
 message ExportChunk { bytes data = 1; bool last = 2; }                              // JSON lines (storage §14)
 message AgentUploadInput { optional string upload = 1; uint64 offset = 2; bytes data = 3; bool last = 4; }   // <= 1 MiB per chunk
 message AgentUploadOutput { string upload = 1; uint64 received = 2; }
@@ -1790,7 +1791,7 @@ enum EventKind {
   EVENT_KIND_SOURCE_STALE = 17; EVENT_KIND_REFLECTED = 18; EVENT_KIND_CORE_FORMED = 19; EVENT_KIND_CORE_ACTIVATED = 20;
   EVENT_KIND_CORE_DEMOTED = 21; EVENT_KIND_CORE_REVERTED = 22; EVENT_KIND_RULE_PROPOSED = 23; EVENT_KIND_RULE_CHANGED = 24;
   EVENT_KIND_EPOCH_BUMPED = 25; EVENT_KIND_NOTE_COMMITTED = 26; EVENT_KIND_CORE_EVOLVED = 27; EVENT_KIND_CORE_EDITED = 28;
-  EVENT_KIND_PERSON_FORGOTTEN = 29;
+  EVENT_KIND_PERSON_FORGOTTEN = 29; EVENT_KIND_ENTITY_UPDATED = 30;
 }
 message MemoryEvent { string agent_id = 1; uint64 seq = 2; google.protobuf.Timestamp at = 3; EventKind kind = 4; string subject = 5;
                       optional string session = 6; map<string, string> data = 7; }

@@ -1,11 +1,6 @@
 # P1b implementation plan: appraisal, decay, capture, forgetting people, identity admin
 
-Status: **features complete** (round 21, 2026-12-08): every package but B9's bench runs is merged
-into `main`, and the closeout is merged (round 22, `14fb077`); **B9's runs are in flight** on a quiet
-VM; A1b-5's **block-level test is blocked** until the reference runner (D2). Planned in round 17;
-round 18: the Secret Service keystore is dropped, so B8 and A1b-6 are withdrawn and D7 is resolved.
-Built by Sonnet builders in separate git worktrees, three tracks (§5); reviewed and merged by the
-coordinator. **No paid LLM runs**.
+Status: **done** (round 24, 2026-12-08): every package merged with the closeout (round 22), the gaps (round 23) and the capacity fixes; the exit table and the open items are in [round 24](../REVIEW.md#round-24-2026-12-08-p1b-exit) (100-agent capacity not met on the shared VM; the block-level test deferred, D2).
 
 | Package | State (round 21) |
 | --- | --- |
@@ -317,4 +312,4 @@ cheap style of [storage §13](../agent-memory-storage.md#13-migrations-and-versi
 | D6 | **Appraisal for memories written before P1b** (dogfood stores from P0 and P1a have no salience) | Backfill automatically: a low-priority `reappraise` pass per store after the upgrade (local, free); until it finishes, those memories rank with `I` = 1. **Accepted, built in B2** (round 21): each sleep cycle, before the decay sweep; cursor `store_meta.appraisal_backfill` |
 | D7 | ~~The Secret Service if one keyring fails its soak test~~ | **Resolved (round 18, owner): no Secret Service keystore.** The `0600` key file is the Linux device keystore; the `@u` keyring cache stays; TPM unchanged (P2). B8 and A1b-6 are withdrawn |
 | D8 | **A QA confirmation of P1b's ranking changes** (GPT-4o reader and judge on the confirm half, about $25 as in [I2](i2-extraction.md)) | Not now (paid runs are off): calibrate on retrieval metrics only, prepare the QA batches so the run costs one command when the owner turns paid runs back on |
-| (P1a D2) | The reference runner | Needed for B9 and the fsync-bound numbers; see [p1a.md §7](p1a.md#7-open-owner-decisions) |
+| (P1a D2) | ~~The reference runner~~ | **Decided (owner, 2026-12-08): no reference runner for now.** P1b exits on the shared VM's numbers, labelled provisional; the block-level `dm-log-writes` test is deferred until a machine with device-mapper exists (the harness is built, `bench blocklevel check` names what is missing). Dogfooding starts once P1b is done |

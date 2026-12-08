@@ -293,6 +293,14 @@ fn dedupe(txn: &mut dyn WriteTxn, m: &Memory, claim: Option<&Claim>, now: Millis
             source_trust: m.trust,
             at: now,
         }])?;
+        // The survivor gains support, a re-encounter use event and a re-appraisal (ingestion §3.7).
+        txn.update_memories(&[MemoryChange {
+            rid: c.rid,
+            support_add: Some(1),
+            ..Default::default()
+        }])?;
+        super::decay::use_memory(txn, &c, crate::model::activation::Use::Reencounter, now, now)?;
+        super::appraise::request(txn, &[c.rid], now)?;
         txn.append_events(&[NewEvent {
             at: now,
             kind: EventKind::StatusChanged as i32,

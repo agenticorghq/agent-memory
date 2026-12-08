@@ -22,6 +22,10 @@ pub struct RecallConfig {
     /// Experiment (default `None`: 24): lexical search keeps this many query terms, the ones in
     /// the fewest memories (the highest IDF).
     pub lexical_max_terms: Option<usize>,
+    /// `recall.salience_factor`: rank with `I` (salience, recall §3.2). Off by default (round 24,
+    /// AM-ADR-90): on S3 the factor cost 1.7 NDCG points against the 1-point gate (A1b-2, F17),
+    /// all of it from novelty-only salience; appraisal still sets decay, `list` order and `about`.
+    pub salience_factor: bool,
 }
 
 impl Default for RecallConfig {
@@ -33,6 +37,7 @@ impl Default for RecallConfig {
             graph_waits_for_vector: false,
             embed_first: false,
             lexical_max_terms: None,
+            salience_factor: false,
         }
     }
 }

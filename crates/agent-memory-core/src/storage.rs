@@ -191,6 +191,15 @@ pub trait Store: Send + Sync {
     fn tune(&self, _tuning: &StoreTuning) -> Result<(), StoreError> {
         Ok(())
     }
+    /// The memories still in the pipeline (`PipelineDepth::pending_memories`), for the back-pressure
+    /// check on every write. A backend that can keeps it as a counter; the default runs the real count.
+    fn pending_memories(&self) -> Result<u64, StoreError> {
+        Ok(self.read()?.pipeline_depth()?.pending_memories)
+    }
+    /// Sets that counter from the real count again (the manager calls it every 30 s).
+    fn reconcile_pending(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
     // P1a-A10: maintenance
     /// Integrity check (`PRAGMA integrity_check` and `foreign_key_check` on SQLite).
     fn check(&self) -> Result<CheckReport, StoreError>;
@@ -440,6 +449,11 @@ pub trait ReadTxn {
     /// `limit`; a message authored by one of `authors` scores 1.5 times its BM25.
     fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
     // P1b-B11 end
+    // P1b-gaps
+    /// The support counts of the memories that exist (a memory starts at 1; every duplicate merged
+    /// into it adds 1, ingestion §3.7).
+    fn support_counts(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, u32)>, StoreError>;
+    // P1b-gaps end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).

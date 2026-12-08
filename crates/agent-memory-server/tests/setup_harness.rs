@@ -103,7 +103,8 @@ fn claude_code_hooks_go_into_the_repositorys_local_settings_and_nothing_else_is_
     assert!(
         out.contains("create ")
             && out.contains("PostToolUse (matcher Bash)")
-            && out.contains("Stop: agent-memory capture --hook claude-code"),
+            && out.contains("Stop: agent-memory capture --hook claude-code")
+            && out.contains("SessionEnd: agent-memory capture --hook claude-code"),
         "{out}"
     );
     let files = w.files();
@@ -117,6 +118,10 @@ fn claude_code_hooks_go_into_the_repositorys_local_settings_and_nothing_else_is_
     );
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(w.repo.join(".claude/settings.local.json")).unwrap()).unwrap();
     assert_eq!(v["hooks"]["PostToolUseFailure"][0]["matcher"], "Bash");
+    assert_eq!(
+        v["hooks"]["SessionEnd"][0]["hooks"][0]["command"],
+        "agent-memory capture --hook claude-code"
+    );
     // Again: nothing to change, nothing written.
     let (code, out) = go(&w.opts(Harness::ClaudeCode, "2.0.5 (Claude Code)"), "", false);
     assert_eq!(code, 0);
@@ -144,6 +149,10 @@ fn an_existing_settings_file_is_kept_with_a_backup_and_its_other_keys() {
     assert_eq!(
         now["hooks"]["Stop"][0]["hooks"][0]["command"],
         "agent-memory capture --hook claude-code --agent billing"
+    );
+    assert_eq!(
+        now["hooks"]["SessionEnd"][0]["hooks"][0]["command"], "agent-memory capture --hook claude-code --agent billing",
+        "SessionEnd has Stop's version threshold: installed on 1.0.113 too"
     );
     let bak = std::fs::read_to_string(w.repo.join(".claude/settings.json.agent-memory.bak")).unwrap();
     assert_eq!(bak, r#"{"permissions":{"allow":["Bash(ls)"]}}"#);

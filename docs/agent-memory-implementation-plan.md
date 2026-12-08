@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-08, rounds 2 to 22, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P0 done, P1a merged but for A13; round 20: P1a done; round 21: P1b's features complete, B9's bench runs in flight, the block-level test blocked on the reference runner (D2)).
+Status: plan (revision of 2026-12-08, rounds 2 to 22, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P0 done, P1a merged but for A13; round 20: P1a done; round 21: P1b's features complete; round 24: P1b done, P1 complete, the 100-agent capacity gate not met on the shared VM and the block-level test deferred (D2)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -268,7 +268,7 @@ Detailed implementation plans with work packages, as-built baselines and paralle
 | 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **Done** (`4cb97c1`; QA ran in E2-2 and the improvement cycles) |
 | 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **Done** (merged `a12743b`; [plan](plans/p0.md)) |
 | 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | **Done**: A1-A14 merged (A13, the exit, at `cc91c11`: every P1a subset through the server, A1a-9 met on the shared VM with `vector_late` at most 0.4 %, provisional until D2), closed out in round 20 ([plan](plans/p1a.md)) |
-| 6 | P1b | 3 weeks | Appraisal, activation and tiers, capture, forgetting a person, identity admin | **Features complete** (round 21): B1-B7, B10, B11 and B9's harness merged into `main` (`a02e646`), the closeout in round 22 (`14fb077`); **B9's bench runs in flight**; the block-level power-loss test (A1b-5) **blocked on the reference runner** (D2) ([plan](plans/p1b.md)) |
+| 6 | P1b | 3 weeks | Appraisal, activation and tiers, capture, forgetting a person, identity admin | **Done** (round 24): every package, the closeout (round 22), the gaps (round 23) and the capacity fixes merged; one-agent capacity 3,508 acks/s passes, the 100-agent cell 3,026 of 10,000 is not met on the shared VM (provisional), the block-level test is deferred (D2), `I` ranks only when switched on (AM-ADR-90) ([plan](plans/p1b.md), [exit](REVIEW.md#round-24-2026-12-08-p1b-exit)) |
 | 7 | P2, P3a, P3b, P4 | as below | As before | |
 
 About 14 weeks to the MVP, against 10 in the previous order: E2 (the LongMemEval adapter) is new

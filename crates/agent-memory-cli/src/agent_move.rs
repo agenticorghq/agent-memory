@@ -130,6 +130,7 @@ pub fn agent_move(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         agent_id: agent.clone(),
         episodes: true,
         vectors: true,
+        events: true,
         since: None,
     }
     .encode_to_vec();

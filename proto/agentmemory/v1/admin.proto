@@ -17,7 +17,7 @@ message AgentShowInput { string agent_id = 1; }
 message AgentShowOutput { AgentInfo agent = 1; repeated DeviceInfo devices = 2; }
 message AgentDeleteInput { string agent_id = 1; bool purge = 2; }
 message AgentDeleteOutput { AgentInfo agent = 1; uint32 credentials_revoked = 2; }
-message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; }
+message AgentExportInput { string agent_id = 1; bool episodes = 2; bool vectors = 3; optional uint64 since = 4; bool events = 5; }
 message ExportChunk { bytes data = 1; bool last = 2; }                              // JSON lines (storage §14)
 message AgentUploadInput { optional string upload = 1; uint64 offset = 2; bytes data = 3; bool last = 4; }   // <= 1 MiB per chunk
 message AgentUploadOutput { string upload = 1; uint64 received = 2; }

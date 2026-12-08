@@ -7,6 +7,7 @@ pub mod commit_pool;
 pub mod lanes;
 pub mod query_pool;
 pub mod ratelimit;
+pub mod record_epoch;
 pub mod scheduler;
 pub mod side_effects;
 pub mod store_manager;
