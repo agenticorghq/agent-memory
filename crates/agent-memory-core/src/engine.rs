@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, IdSource};
+use crate::ports::{Clock, Embedder, IdSource, Reranker};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -125,6 +125,8 @@ pub struct Engine {
     recall_delay: Mutex<Option<std::time::Duration>>,
     scheduler: Arc<crate::runtime::scheduler::Scheduler>,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
+    /// The cross-encoder recall reorders its top candidates with (`recall.rerank_top`).
+    pub(crate) reranker: Option<Arc<dyn Reranker>>,
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
     pub(crate) query_vectors: QueryVectors,
@@ -172,6 +174,7 @@ impl Engine {
             recall_delay: Mutex::new(None),
             scheduler,
             embedder: None,
+            reranker: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             context_sessions: Mutex::new(Default::default()),
@@ -189,6 +192,12 @@ impl Engine {
     /// without vectors and flagged for `reembed`, and vector search is unavailable.
     pub fn with_embedder(mut self, embedder: Arc<dyn Embedder>) -> Engine {
         self.embedder = Some(embedder);
+        self
+    }
+
+    /// Sets the cross-encoder; recall uses it when `recall.rerank_top` is above 0.
+    pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Engine {
+        self.reranker = Some(reranker);
         self
     }
 

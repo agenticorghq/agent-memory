@@ -231,6 +231,16 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         _ => None,
     };
+    // The cross-encoder of recall §3.7 (round 26), loaded from a local directory.
+    #[cfg(feature = "embed")]
+    if let Some(dir) = cfg.file.rerank_model_dir() {
+        let r = agent_memory_embed::rerank::BertReranker::load(&dir, 256, 2).map_err(|e| format!("loading the reranker: {e}"))?;
+        engine = engine.with_reranker(Arc::new(r));
+    }
+    #[cfg(not(feature = "embed"))]
+    if cfg.file.has("recall.rerank_model_dir") {
+        return Err("this build has no reranker support (feature embed)".into());
+    }
     #[cfg(not(feature = "embed"))]
     if cfg.model_dir.is_some() {
         return Err("this build has no embedding model support (feature embed)".into());

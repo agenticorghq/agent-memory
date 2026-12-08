@@ -334,6 +334,30 @@ validator dates an extracted event by the day its text names ([ingestion §10](a
 V10), and the link stage supersedes extracted claims of a single-valued predicate across episodes
 ([storage §3.3](agent-memory-storage.md#33-predicate-registry)); turning them off reproduces I2.
 
+### 3.7 Cross-encoder rerank (round 28)
+
+Fusion keeps ranks, not margins, and every generator scores the query and a memory apart. After
+fusion, the multipliers, collapse and diversity, recall can hand its top `recall.rerank_top`
+candidates (20 once a model is configured, 0 otherwise) to a cross-encoder, which reads the query and
+each memory's gist together and scores the pair. Those candidates are put in its order; the rest keep
+theirs. The scores recall returns stay the fused ones, handed out again in the new order, so they
+still fall from first to last. A memory demoted by feedback ([§3.2](#32-fusion-and-multipliers), F1)
+has its new score scaled by its demotion again, so the cross-encoder cannot undo a "not relevant"
+mark.
+
+**Deadline.** The step runs only when `recall.rerank_budget_ms` (150) is left before the call's
+`deadline_ms`; without one it may extend the server's deadline by that budget. Otherwise recall
+answers in fused order with `meta.degraded: ["rerank_late"]`; with no model loaded it says
+`rerank_unavailable`. The cross-encoder runs on its own pool of 2 threads.
+
+**Model.** A BERT sequence classifier with one logit (`agent-memory-embed::rerank`, candle f32,
+pairs cut at 256 tokens), loaded from `recall.rerank_model_dir`. Measured on LongMemEval-S
+([round 28 results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)):
+ms-marco-MiniLM-L6-v2 on the top 20 takes turn NDCG@10 from 0.736 to 0.825 through the engine, on
+both halves of the fixed split, for about 250 ms of CPU per recall; ms-marco-TinyBERT-L2-v2 gives
+0.786 for about 20 to 30 ms, inside the 99 ms recall budget. The model is not downloaded or pinned by
+the model manager yet (a local directory only), so the step is off unless configured.
+
 ## 4. Worked example: what did Alice say about the deploy
 
 Agent store (excerpt): `Alice_Martin` (person, alias `alice`, identity `acme:member/…`),

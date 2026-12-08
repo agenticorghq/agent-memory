@@ -87,6 +87,9 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.embed_first", Kind::Bool, true),
     ("recall.salience_factor", Kind::Bool, true),
     ("recall.lexical_max_terms", Kind::Int(1, 1024), true),
+    ("recall.rerank_model_dir", Kind::Str, false),
+    ("recall.rerank_top", Kind::Int(0, 100), true),
+    ("recall.rerank_budget_ms", Kind::Int(1, 10_000), true),
     ("worker.extractor", Kind::Word(&["none", "command", "http"]), false),
     ("worker.prompt_profile", Kind::Word(&["agent", "conversation"]), false),
     ("worker.command", Kind::Strs, false),
@@ -487,6 +490,15 @@ impl FileConfig {
         }
     }
 
+    /// `recall.rerank_model_dir` with a leading `~` expanded.
+    pub fn rerank_model_dir(&self) -> Option<PathBuf> {
+        let p = self.str("recall.rerank_model_dir")?;
+        match p.strip_prefix("~/") {
+            Some(rest) => std::env::var_os("HOME").map(|h| PathBuf::from(h).join(rest)),
+            None => Some(PathBuf::from(p)),
+        }
+    }
+
     /// `server.data_root` with a leading `~` expanded.
     pub fn data_root(&self) -> Option<PathBuf> {
         let p = self.str("server.data_root")?;
@@ -519,6 +531,16 @@ impl FileConfig {
         }
         if let Some(n) = self.int("recall.lexical_max_terms") {
             r.lexical_max_terms = Some(n as usize);
+        }
+        // A cross-encoder reorders the top 20 once one is configured (recall §3.7).
+        if self.has("recall.rerank_model_dir") {
+            r.rerank_top = 20;
+        }
+        if let Some(n) = self.int("recall.rerank_top") {
+            r.rerank_top = n as usize;
+        }
+        if let Some(n) = self.int("recall.rerank_budget_ms") {
+            r.rerank_budget_ms = n as u64;
         }
         if let Some(n) = self.int("limits.rules_always_max_tokens") {
             e.rules_always_max_tokens = n as u32;

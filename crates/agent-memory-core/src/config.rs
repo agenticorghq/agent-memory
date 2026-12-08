@@ -28,6 +28,12 @@ pub struct RecallConfig {
     /// round 24 (`0.9 + 0.3 · S`) was off (AM-ADR-90): it cost S3 1.7 NDCG points by reordering
     /// memories on novelty-only salience.
     pub salience_factor: bool,
+    /// `recall.rerank_top`: the top candidates the cross-encoder reorders (recall §3.7); 0 is off,
+    /// and so is an engine without a reranker (`rerank_unavailable`).
+    pub rerank_top: usize,
+    /// `recall.rerank_budget_ms`: the time the cross-encoder may take. It runs only when that much
+    /// is left before the call's `deadline_ms`; without one it extends the server's deadline.
+    pub rerank_budget_ms: u64,
 }
 
 impl Default for RecallConfig {
@@ -40,6 +46,8 @@ impl Default for RecallConfig {
             embed_first: false,
             lexical_max_terms: None,
             salience_factor: true,
+            rerank_top: 0,
+            rerank_budget_ms: 150,
         }
     }
 }
@@ -50,6 +58,8 @@ impl RecallConfig {
         Self {
             deadline_ms: self.deadline_ms.clamp(20, 10_000),
             query_embed_max_tokens: self.query_embed_max_tokens.clamp(1, 512),
+            rerank_top: self.rerank_top.min(100),
+            rerank_budget_ms: self.rerank_budget_ms.clamp(1, 10_000),
             ..self
         }
     }

@@ -20,6 +20,7 @@ pub mod download;
 pub mod granite;
 pub mod managed;
 pub mod manifest;
+pub mod rerank;
 pub mod stfile;
 
 use std::path::{Path, PathBuf};

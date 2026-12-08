@@ -556,6 +556,9 @@ graph_waits_for_vector = false              # true: the graph's second wave wait
 embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk
 lexical_max_terms = 24                      # experiment: fewer keeps only the highest-IDF terms; the lexical candidate limit stays 50 (AM-ADR-82)
 salience_factor = true                      # rank with I (importance): boost-only, evidence-backed salience, near-ties only (AM-ADR-91)
+rerank_model_dir = "~/models/ms-marco-MiniLM-L6-v2"  # cross-encoder for recall §3.7 (round 28); unset: no rerank
+rerank_top = 20                             # candidates it reorders once a model is set (0 .. 100; 0 off)
+rerank_budget_ms = 150                      # it runs only with this much left before the call's deadline (rerank_late otherwise)
 
 [worker]
 extractor = "none"                          # none | command | http

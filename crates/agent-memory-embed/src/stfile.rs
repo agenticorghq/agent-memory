@@ -41,6 +41,7 @@ impl StFile {
                 Some("BF16") => DType::BF16,
                 Some("F16") => DType::F16,
                 Some("F32") => DType::F32,
+                Some("I64") => DType::I64,
                 d => bail!("unsupported dtype {d:?} for {name}"),
             };
             let shape: Vec<usize> = e["shape"]
