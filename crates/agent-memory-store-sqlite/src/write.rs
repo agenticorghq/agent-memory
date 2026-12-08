@@ -775,6 +775,9 @@ impl WriteTxn for SqliteWriteTxn {
         crate::episode_search::set_message_authors(self.c(), episode, authors)
     }
     // P1b-B11 end
+    fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
+        crate::identity::put_lineage(self.c(), change, lineage)
+    }
 
     fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
         self.prepare()

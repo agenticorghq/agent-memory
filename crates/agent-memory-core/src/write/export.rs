@@ -9,10 +9,12 @@ use crate::model::export::*;
 use crate::ports::Uuid;
 use crate::storage::*;
 
-/// Rows read per step (a page may exceed `max_records` by one step).
-const ROWS: u32 = 200;
+use super::export_p1b as p1b;
 
-type R<T> = Result<T, StoreError>;
+/// Rows read per step (a page may exceed `max_records` by one step).
+pub(super) const ROWS: u32 = 200;
+
+pub(super) type R<T> = Result<T, StoreError>;
 
 /// The section after `s` that this export writes.
 fn next_section(s: ExportSection, opts: &ExportOpts) -> ExportSection {
@@ -22,30 +24,39 @@ fn next_section(s: ExportSection, opts: &ExportOpts) -> ExportSection {
         Nodes => Memories,
         Memories => Links,
         Links => Signals,
-        Signals => Episodes,
+        Signals => Activations,
+        Activations => Episodes,
         Episodes => Notes,
-        Notes => Watchpoints,
-        Watchpoints => Spaces,
+        Notes => NoteDeltas,
+        NoteDeltas => Watchpoints,
+        Watchpoints => Cores,
+        Cores => IdentityLog,
+        IdentityLog => EntityStats,
+        EntityStats => ForgetLog,
+        ForgetLog => Meta,
+        Meta => Spaces,
         Spaces => Vectors,
-        Vectors => Tombstones,
+        Vectors => Events,
+        Events => Tombstones,
         Tombstones | Done => Done,
     };
     loop {
         match n {
             Episodes if !opts.episodes => n = Notes,
-            Spaces | Vectors if !opts.vectors => n = Tombstones,
+            Spaces | Vectors if !opts.vectors => n = Events,
+            Events if !opts.events => n = Tombstones,
             _ => return n,
         }
     }
 }
 
-struct Out<'a> {
+pub(super) struct Out<'a> {
     sink: &'a mut dyn RecordSink,
     n: u64,
 }
 
 impl Out<'_> {
-    fn put(&mut self, r: ExportRecord) -> R<()> {
+    pub(super) fn put(&mut self, r: ExportRecord) -> R<()> {
         self.n += 1;
         self.sink.record(r)
     }
@@ -134,6 +145,40 @@ fn step(txn: &dyn ReadTxn, opts: &ExportOpts, cur: &mut ExportCursor, out: &mut 
             signals(txn, &rids, out)?;
             cur.after = last.0;
         }
+        Activations => {
+            let rids = memory_page(txn, cur.after)?;
+            let Some(&last) = rids.last() else { return advance(cur, opts) };
+            p1b::activations(txn, &rids, out)?;
+            cur.after = last.0;
+        }
+        NoteDeltas => {
+            p1b::note_deltas(txn, out)?;
+            advance(cur, opts)?;
+        }
+        Cores => {
+            p1b::cores(txn, out)?;
+            advance(cur, opts)?;
+        }
+        IdentityLog => {
+            p1b::identity_log(txn, out)?;
+            advance(cur, opts)?;
+        }
+        EntityStats => match p1b::entity_stats(txn, cur.after, out)? {
+            Some(last) => cur.after = last,
+            None => advance(cur, opts)?,
+        },
+        ForgetLog => {
+            p1b::forget_log(txn, out)?;
+            advance(cur, opts)?;
+        }
+        Meta => {
+            p1b::meta(txn, out)?;
+            advance(cur, opts)?;
+        }
+        Events => match p1b::events(txn, cur.after, out)? {
+            Some(last) => cur.after = last,
+            None => advance(cur, opts)?,
+        },
         Episodes => {
             let rids = txn.export_rids(ExportTable::Episode, cur.after, ROWS / 4)?;
             let Some(&last) = rids.last() else { return advance(cur, opts) };
@@ -187,21 +232,21 @@ fn memory_page(txn: &dyn ReadTxn, after: u64) -> R<Vec<MemRid>> {
     Ok(txn.export_rids(ExportTable::Memory, after, ROWS)?.into_iter().map(MemRid).collect())
 }
 
-fn memory_ids(txn: &dyn ReadTxn, rids: &[MemRid]) -> R<HashMap<MemRid, Uuid>> {
+pub(super) fn memory_ids(txn: &dyn ReadTxn, rids: &[MemRid]) -> R<HashMap<MemRid, Uuid>> {
     let mut uniq: Vec<MemRid> = rids.to_vec();
     uniq.sort();
     uniq.dedup();
     Ok(txn.memories(&uniq)?.into_iter().map(|m| (m.rid, m.id)).collect())
 }
 
-fn node_ids(txn: &dyn ReadTxn, rids: impl IntoIterator<Item = NodeRid>) -> R<HashMap<NodeRid, Uuid>> {
+pub(super) fn node_ids(txn: &dyn ReadTxn, rids: impl IntoIterator<Item = NodeRid>) -> R<HashMap<NodeRid, Uuid>> {
     let mut uniq: Vec<NodeRid> = rids.into_iter().collect();
     uniq.sort();
     uniq.dedup();
     Ok(txn.nodes(&uniq)?.into_iter().map(|n| (n.rid, n.id)).collect())
 }
 
-fn missing(what: &str) -> StoreError {
+pub(super) fn missing(what: &str) -> StoreError {
     StoreError::new(
         StoreErrorKind::Integrity,
         format!("export: a {what} the stream names is not in the store"),
@@ -356,6 +401,8 @@ fn episodes(txn: &dyn ReadTxn, rids: &[u64], out: &mut Out) -> R<()> {
         wanted.extend(evidence.iter().map(|e| e.memory));
         let ids = memory_ids(txn, &wanted)?;
         let id = |r: &MemRid| ids.get(r).copied().ok_or_else(|| missing("memory"));
+        let authors: HashMap<u32, NodeRid> = txn.message_authors(rid)?.into_iter().collect();
+        let author_ids = node_ids(txn, authors.values().copied())?;
         let mut messages = Vec::new();
         for mut m in msgs {
             m.memories.sort();
@@ -366,6 +413,10 @@ fn episodes(txn: &dyn ReadTxn, rids: &[u64], out: &mut Out) -> R<()> {
                 name: m.name,
                 text: m.text,
                 memories: m.memories.iter().map(id).collect::<R<Vec<_>>>()?,
+                author: match authors.get(&m.seq) {
+                    Some(n) => Some(*author_ids.get(n).ok_or_else(|| missing("node"))?),
+                    None => None,
+                },
             });
         }
         out.put(ExportRecord::Episode(Box::new(EpisodeRec {
