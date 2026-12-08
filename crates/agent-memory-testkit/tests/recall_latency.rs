@@ -16,60 +16,21 @@
 //! model's, on the real query pool.
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_memory_core::config::RecallConfig;
-use agent_memory_core::model::enums::Kind;
-use agent_memory_core::model::vectors::centred_code;
 use agent_memory_core::ports::{Embedder, Purpose, SeqIds, SystemClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::read::recall::trace::RecallTrace;
-use agent_memory_core::storage::{EmbeddingSpace, SpaceState, VectorWrite, WriteOpts};
 use agent_memory_core::{Caller, Engine, EngineConfig};
 use agent_memory_embed::{model_or_skip, EmbedConfig, GraniteEmbedder};
-use agent_memory_testkit::conformance::mem;
+use agent_memory_testkit::latency_store::{populate, vocabulary, Rng};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
 
 const A: &str = "agt_lat";
-
-struct Rng(u64);
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n as u64) as usize
-    }
-    /// Zipf-ish: low indexes are more likely.
-    fn zipf(&mut self, n: usize) -> usize {
-        let a = self.below(n);
-        let b = self.below(n);
-        a.min(b).min(self.below(n))
-    }
-}
-
-fn vocabulary() -> Vec<String> {
-    let docs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
-    let mut set = BTreeSet::new();
-    for f in std::fs::read_dir(docs).unwrap().flatten() {
-        if f.path().extension().is_some_and(|e| e == "md") {
-            let t = std::fs::read_to_string(f.path()).unwrap_or_default();
-            for w in t.split(|c: char| !c.is_alphabetic()) {
-                if (3..=12).contains(&w.len()) {
-                    set.insert(w.to_lowercase());
-                }
-            }
-        }
-    }
-    set.into_iter().collect()
-}
 
 fn request<I: Message>(meta: RequestMeta, input: I) -> Vec<u8> {
     let mut b = Vec::new();
@@ -125,78 +86,7 @@ fn setup(n: usize) -> Option<Setup> {
     let vocab = vocabulary();
     println!("vocabulary: {} words; {n} memories", vocab.len());
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    let mut texts = Vec::with_capacity(n);
-    for _ in 0..n {
-        let s: Vec<&str> = (0..12).map(|_| vocab[rng.zipf(vocab.len())].as_str()).collect();
-        texts.push(s.join(" "));
-    }
-    let t = Instant::now();
-    let base_n = n.min(2_000);
-    let mut base: Vec<Vec<f32>> = Vec::with_capacity(base_n);
-    for chunk in texts[..base_n].chunks(16) {
-        let refs: Vec<&str> = chunk.iter().map(String::as_str).collect();
-        base.extend(embedder.embed(Purpose::Document, &refs).unwrap());
-    }
-    println!("embedded {base_n} documents in {:?}", t.elapsed());
-    let spec = embedder.space().clone();
-    let store = engine.store(A).unwrap().unwrap();
-    let ids = SeqIds::new(5);
-    let t = Instant::now();
-    let mut done = 0;
-    while done < n {
-        let end = (done + 1000).min(n);
-        let mut w = store.write(WriteOpts { background: true }).unwrap();
-        let space = w
-            .put_space(&EmbeddingSpace {
-                id: 0,
-                name: spec.space_name(),
-                model: spec.model.clone(),
-                weights_hash: spec.weights_hash.clone(),
-                dims: spec.dims,
-                pooling: spec.pooling.clone(),
-                query_prefix: spec.query_prefix.clone(),
-                doc_prefix: spec.doc_prefix.clone(),
-                max_tokens: spec.max_tokens,
-                code_center: spec.code_center.clone(),
-                center_hash: agent_memory_core::model::vectors::center_hash(&spec.code_center),
-                state: SpaceState::Active,
-                created_at: 0,
-            })
-            .unwrap();
-        let rows: Vec<_> = (done..end)
-            .map(|i| {
-                let mut m = mem(&ids, &texts[i], Kind::Fact, 1_000 + i as i64);
-                m.memory.stage = agent_memory_core::model::enums::Stage::Consolidated;
-                m
-            })
-            .collect();
-        let rids = w.insert_memories(&rows).unwrap();
-        let vecs: Vec<VectorWrite> = rids
-            .iter()
-            .enumerate()
-            .map(|(k, rid)| {
-                let i = done + k;
-                let mut v = base[i % base_n].clone();
-                if i >= base_n {
-                    for x in v.iter_mut() {
-                        *x += (rng.below(2001) as f32 - 1000.0) / 1000.0 * 0.02;
-                    }
-                    let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-                    v.iter_mut().for_each(|x| *x /= norm);
-                }
-                let code = centred_code(&v, &spec.code_center);
-                VectorWrite {
-                    memory: *rid,
-                    vec: v,
-                    code,
-                }
-            })
-            .collect();
-        let _: Vec<_> = w.put_vectors(space, &vecs).unwrap();
-        w.commit().unwrap();
-        done = end;
-    }
-    println!("populated in {:?}", t.elapsed());
+    populate(&engine, A, n, embedder.as_ref(), &vocab, &mut rng, &mut |l| println!("{l}")).unwrap();
     Some(Setup {
         engine,
         embedder,
@@ -230,10 +120,7 @@ fn call(engine: &Engine, query: &str) -> (Duration, bool) {
 }
 
 fn query_of(s: &mut Setup, words: usize) -> String {
-    let q: Vec<&str> = (0..words).map(|_| s.vocab[s.rng.zipf(s.vocab.len())].as_str()).collect();
-    let mut q = q.join(" ");
-    q.truncate(1990);
-    q
+    agent_memory_testkit::latency_store::query_of(&s.vocab, &mut s.rng, words)
 }
 
 const CLASSES: [(&str, usize); 6] = [("<=8", 5), ("16", 10), ("32", 22), ("64", 45), ("128", 100), ("512", 290)];

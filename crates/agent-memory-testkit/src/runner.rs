@@ -133,7 +133,12 @@ impl<'a> Runner<'a> {
     /// On a fresh backend, with the options' embedder when there is one. A trace whose layer is
     /// `server` runs through the server layer (tokens, revocation and expiry on the virtual clock).
     pub fn with(trace: &'a Trace, mode: &str, opts: &crate::RunOptions) -> Self {
-        Self::build(trace, mode, opts, Some(&crate::server_layer::factory()))
+        let factory = if opts.server {
+            crate::server_layer::forced_factory()
+        } else {
+            crate::server_layer::factory()
+        };
+        Self::build(trace, mode, opts, Some(&factory))
     }
 
     fn build(trace: &'a Trace, mode: &str, opts: &crate::RunOptions, factory: Option<&ServerFactory>) -> Self {
@@ -167,7 +172,7 @@ impl<'a> Runner<'a> {
         }
         let engine = Arc::new(engine);
         let server = factory
-            .filter(|_| trace.layer() == "server")
+            .filter(|_| trace.layer() == "server" || opts.server)
             .map(|f| f(engine.clone(), clock.clone()));
         let result = ModeResult {
             mode: mode.to_string(),

@@ -156,7 +156,7 @@
   },
   "matcher_obj": {
    "type": "object",
-   "description": "Subset match against the response (AMP-JSON). Objects match key by key; arrays element by element; {\"$ref\": label}, {\"$len\": n}, {\"$le\": n}, {\"$ge\": n}, {\"$ne\": v}, {\"$in\": [..]}, {\"$contains\": v} are matchers."
+   "description": "Subset match against the response (AMP-JSON). Objects match key by key; arrays element by element; {\"$ref\": label}, {\"$len\": n}, {\"$le\": n}, {\"$ge\": n}, {\"$ne\": v}, {\"$in\": [..]}, {\"$contains\": v} are matchers; on a string field also {\"$has\": text} (contains it) and {\"$lacks\": text} (absent, or without it)."
   },
   "conflict": {
    "type": "object",

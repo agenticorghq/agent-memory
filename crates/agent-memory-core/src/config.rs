@@ -6,7 +6,8 @@ pub struct RecallConfig {
     /// `recall.deadline_ms`: `D` when the call carries no `deadline_ms` (20 to 10,000).
     pub deadline_ms: u64,
     /// `recall.fusion_reserve_ms` `R`: fusion, multipliers, collapse, packing and rendering
-    /// (A1a-9 re-sets it from the measured fusion time). The cut-off is `D − R`.
+    /// (A1a-9 re-set it from 15 to 4 ms: measured fuse+pack p50 0.6, p99 1.1, p99.9 2.2, max 3.4 ms
+    /// at 10k and 100k memories on the shared dev VM, bench `recall-fusion`). The cut-off is `D − R`.
     pub fusion_reserve_ms: u64,
     /// `recall.query_embed_max_tokens`: the query is embedded from its first tokens only (1 to
     /// 512); spotting, the lexical generator and episodes use the whole query.
@@ -27,7 +28,7 @@ impl Default for RecallConfig {
     fn default() -> Self {
         Self {
             deadline_ms: 80,
-            fusion_reserve_ms: 15,
+            fusion_reserve_ms: 4,
             query_embed_max_tokens: 32,
             graph_waits_for_vector: false,
             embed_first: false,
