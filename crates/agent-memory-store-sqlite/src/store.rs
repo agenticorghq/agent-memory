@@ -3,14 +3,15 @@
 //! consistent snapshot (a deferred transaction started by its first read).
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, Instant};
 
 use agent_memory_core::model::predicates::BUILTIN;
 use agent_memory_core::storage::*;
 use rusqlite::{params, Connection, OpenFlags};
 
 use crate::read::{read_impl, Reads};
+use crate::readers::{ReaderBudget, ReaderPool};
 use crate::rows::err;
 use crate::write::SqliteWriteTxn;
 use crate::{migrate, Durability, SqliteConfig};
@@ -50,10 +51,11 @@ impl WriterSlot {
     }
 }
 
-fn pragmas(c: &Connection, cache_kib: i64, sync: &str) -> Result<(), StoreError> {
+fn pragmas(c: &Connection, cache_kib: i64, sync: &str, mmap: u64) -> Result<(), StoreError> {
     c.execute_batch(&format!(
         "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA trusted_schema = OFF;
-         PRAGMA temp_store = MEMORY; PRAGMA cache_size = -{cache_kib}; PRAGMA synchronous = {sync};"
+         PRAGMA temp_store = MEMORY; PRAGMA cache_size = -{cache_kib}; PRAGMA synchronous = {sync};
+         PRAGMA mmap_size = {mmap};"
     ))
     .map_err(|e| err("pragmas", e))?;
     c.set_prepared_statement_cache_capacity(128);
@@ -69,13 +71,20 @@ pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str,
     };
     c.execute_batch("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 67108864;")
         .map_err(|e| err("pragmas", e))?;
-    pragmas(&c, cfg.writer_cache_kib, sync)?;
-    migrate::run(&c, migrate::STORE, |c, step| {
-        if step.version == 1 {
-            seed(c, agent, store_id, now)?;
-        }
-        Ok(())
-    })?;
+    pragmas(&c, cfg.writer_cache_kib, sync, 0)?;
+    // Storage §13: a store whose pending steps can all be served before they run opens at once on
+    // its old schema; the background migrator applies them later. A new file, or a store with a
+    // step that cannot be served before, migrates here.
+    let pending = migrate::pending(&c, cfg.steps)?;
+    let serve_old = migrate::user_version(&c)? >= 1 && !pending.is_empty() && pending.iter().all(|s| s.servable_before);
+    if !serve_old {
+        migrate::run(&c, cfg.steps, |c, step| {
+            if step.version == 1 {
+                seed(c, agent, store_id, now)?;
+            }
+            Ok(())
+        })?;
+    }
     crate::lexical::create_vocab(&c)?;
     let stored: Option<String> = c
         .query_row("SELECT value FROM store_meta WHERE key = 'agent_id'", [], |r| r.get(0))
@@ -125,6 +134,22 @@ fn seed(c: &Connection, agent: &str, store_id: &str, now: i64) -> Result<(), Sto
         .map_err(|e| err("seed", e))
 }
 
+/// Loads the schema and the FTS5 structure pages into the page cache and the OS cache on open
+/// (storage §7.2), so the first request to a freshly opened store does not pay for them.
+fn prefetch(c: &Connection, cfg: &SqliteConfig, path: &Path) {
+    if let Some(hook) = &cfg.prefetch {
+        // The head of the file holds the schema; the platform hook issues `posix_fadvise(WILLNEED)`.
+        hook.0(path);
+    }
+    let _ = c.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0));
+    // FTS5 keeps its structure record (id 1) and averages record (id 10) in `<fts>_data`.
+    for fts in ["memory_fts", "detail_fts", "node_names", "episode_fts"] {
+        let _ = c.query_row(&format!("SELECT count(*) FROM {fts}_data WHERE id IN (1, 10)"), [], |r| {
+            r.get::<_, i64>(0)
+        });
+    }
+}
+
 /// One open agent store.
 pub struct SqliteStore {
     id: StoreId,
@@ -132,63 +157,83 @@ pub struct SqliteStore {
     path: PathBuf,
     cfg: Arc<SqliteConfig>,
     writer: Arc<WriterSlot>,
-    readers: Mutex<(Vec<Connection>, usize)>,
-    readers_cv: Condvar,
+    readers: ReaderPool,
+    /// `mmap_size` for new connections (`Store::tune`); the writer picks a change up at its next
+    /// transaction.
+    mmap: AtomicU64,
+    mmap_dirty: AtomicBool,
+    /// Told the schema version after open and after a migration (the registry's `schema_version`).
+    on_version: Option<Arc<dyn Fn(u32) + Send + Sync>>,
 }
 
 impl SqliteStore {
+    /// Opens a store with its own reader budget of `cfg.reader_pool` connections.
     pub fn open(cfg: Arc<SqliteConfig>, path: PathBuf, id: StoreId, agent: AgentId, now: i64) -> Result<Self, StoreError> {
+        let budget = ReaderBudget::new(cfg.reader_pool);
+        Self::open_with(cfg, &budget, None, path, id, agent, now)
+    }
+
+    /// Opens a store whose readers count against the process-wide `budget` (storage §7.2).
+    pub fn open_with(
+        cfg: Arc<SqliteConfig>,
+        budget: &Arc<ReaderBudget>,
+        on_version: Option<Arc<dyn Fn(u32) + Send + Sync>>,
+        path: PathBuf,
+        id: StoreId,
+        agent: AgentId,
+        now: i64,
+    ) -> Result<Self, StoreError> {
         let w = open_writer(&path, &cfg, &agent, &id, now)?;
+        prefetch(&w, &cfg, &path);
+        let version = migrate::user_version(&w)?;
+        if let Some(f) = &on_version {
+            f(version);
+        }
         Ok(Self {
             id,
             agent,
             path,
+            readers: ReaderPool::new(budget, cfg.readers_per_store),
             cfg,
             writer: Arc::new(WriterSlot::new(w)),
-            readers: Mutex::new((Vec::new(), 0)),
-            readers_cv: Condvar::new(),
+            mmap: AtomicU64::new(0),
+            mmap_dirty: AtomicBool::new(false),
+            on_version,
         })
     }
 
     fn open_reader(&self) -> Result<Connection, StoreError> {
         let c = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
             .map_err(|e| err("open reader", e))?;
-        pragmas(&c, self.cfg.reader_cache_kib, "NORMAL")?;
+        pragmas(&c, self.cfg.reader_cache_kib, "NORMAL", self.mmap.load(Ordering::Relaxed))?;
         crate::lexical::create_vocab(&c)?;
         c.execute_batch("PRAGMA query_only = 1").map_err(|e| err("open reader", e))?;
         Ok(c)
     }
 
-    /// A reader connection: a pooled one, a new one below the limit, or one freed within 100 ms
-    /// (storage §7.2), else `Busy`.
+    /// A reader connection: a pooled one, a new one below the store's and the process' limits, or
+    /// one freed within 100 ms (storage §7.2), else `Busy`.
     fn reader(&self) -> Result<Connection, StoreError> {
-        let deadline = Instant::now() + Duration::from_millis(100);
-        let mut g = self.readers.lock().unwrap_or_else(|e| e.into_inner());
-        loop {
-            if let Some(c) = g.0.pop() {
-                return Ok(c);
-            }
-            if g.1 < self.cfg.readers_per_store {
-                g.1 += 1;
-                drop(g);
-                let c = self.open_reader();
-                if c.is_err() {
-                    self.readers.lock().unwrap_or_else(|e| e.into_inner()).1 -= 1;
-                }
-                return c;
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(StoreError::new(StoreErrorKind::Busy, "no reader within 100 ms"));
-            }
-            g = self.readers_cv.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner()).0;
-        }
+        self.readers.take(|| self.open_reader())
     }
 
     fn give_back(&self, c: Connection) {
-        let mut g = self.readers.lock().unwrap_or_else(|e| e.into_inner());
-        g.0.push(c);
-        self.readers_cv.notify_one();
+        self.readers.give_back(c);
+    }
+
+    /// The `mmap_size` a reader connection of this store runs with (tests, status).
+    pub fn reader_mmap_size(&self) -> Result<i64, StoreError> {
+        let c = self.reader()?;
+        let v = c
+            .query_row("PRAGMA mmap_size", [], |r| r.get::<_, i64>(0))
+            .map_err(|e| err("mmap_size", e));
+        self.give_back(c);
+        v
+    }
+
+    /// Reader connections of this store alive now.
+    pub fn readers_open(&self) -> usize {
+        self.readers.live()
     }
 
     pub fn path(&self) -> &Path {
@@ -217,7 +262,7 @@ impl Drop for SqliteReadTxn<'_> {
             if c.execute_batch("ROLLBACK").is_ok() {
                 self.store.give_back(c);
             } else {
-                self.store.readers.lock().unwrap_or_else(|e| e.into_inner()).1 -= 1;
+                self.store.readers.discard(c);
             }
         }
     }
@@ -260,8 +305,44 @@ impl Store for SqliteStore {
 
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {
         let c = self.writer.take()?;
+        if self.mmap_dirty.swap(false, Ordering::AcqRel) {
+            let _ = c.execute_batch(&format!("PRAGMA mmap_size = {}", self.mmap.load(Ordering::Relaxed)));
+        }
         let full = self.cfg.durability == Durability::Full;
         Ok(Box::new(SqliteWriteTxn::begin(c, self.writer.clone(), opts.background, full)?))
+    }
+
+    fn migrate(&self, plan: &MigrationPlan) -> Result<MigrationReport, StoreError> {
+        let c = self.writer.take()?;
+        let from = migrate::user_version(&c);
+        let ran = from.and_then(|from| {
+            let applied = migrate::run_limited(&c, self.cfg.steps, plan.max_steps, |_, _| Ok(()))?;
+            let to = migrate::user_version(&c)?;
+            let remaining = self.cfg.steps.iter().filter(|s| s.version > to).count() as u32;
+            Ok(MigrationReport {
+                from,
+                to,
+                applied: applied.into_iter().map(String::from).collect(),
+                remaining,
+            })
+        });
+        self.writer.put(c);
+        let report = ran?;
+        if report.to != report.from {
+            if let Some(f) = &self.on_version {
+                f(report.to);
+            }
+        }
+        Ok(report)
+    }
+
+    fn tune(&self, t: &StoreTuning) -> Result<(), StoreError> {
+        if self.mmap.swap(t.mmap_bytes, Ordering::AcqRel) != t.mmap_bytes {
+            self.mmap_dirty.store(true, Ordering::Release);
+            // Pooled readers reopen with the new setting.
+            self.readers.drain_idle();
+        }
+        Ok(())
     }
 
     fn close(&self) -> Result<(), StoreError> {

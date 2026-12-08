@@ -13,7 +13,7 @@ use crate::rows::err;
 /// The registry connection (small and rarely written: one connection behind a lock; its writes
 /// are durable one-shot commits, storage §7.1).
 pub struct SqliteRegistry {
-    conn: Mutex<Connection>,
+    pub(crate) conn: Mutex<Connection>,
 }
 
 fn state_word(s: AgentState) -> &'static str {

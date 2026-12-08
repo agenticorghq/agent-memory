@@ -149,3 +149,66 @@ pub fn termination_requests() -> u32 {
 pub fn raw_fd(f: &impl AsRawFd) -> RawFd {
     f.as_raw_fd()
 }
+
+/// `RLIMIT_NOFILE` as `(soft, hard)`; `u64::MAX` stands for unlimited.
+#[allow(clippy::unnecessary_cast)] // rlim_t is u64 on 64-bit Linux and a narrower type elsewhere
+pub fn nofile_limits() -> io::Result<(u64, u64)> {
+    let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: getrlimit writes a `rlimit` through the pointer, which is valid for the call.
+    cvt(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) })?;
+    let up = |v: libc::rlim_t| if v == libc::RLIM_INFINITY { u64::MAX } else { v as u64 };
+    Ok((up(lim.rlim_cur), up(lim.rlim_max)))
+}
+
+/// Raises the soft `RLIMIT_NOFILE` to the hard limit (the server does at start, storage §7.2);
+/// returns the soft limit in force afterwards. On macOS the soft limit is capped at `OPEN_MAX`.
+#[allow(clippy::unnecessary_cast)]
+pub fn raise_nofile_to_hard() -> io::Result<u64> {
+    let (soft, hard) = nofile_limits()?;
+    if soft >= hard {
+        return Ok(soft);
+    }
+    #[cfg(target_os = "macos")]
+    let target = hard.min(10_240);
+    #[cfg(not(target_os = "macos"))]
+    let target = hard;
+    let lim = libc::rlimit {
+        rlim_cur: target as libc::rlim_t,
+        rlim_max: hard as libc::rlim_t,
+    };
+    // SAFETY: setrlimit reads a `rlimit` through the pointer, which is valid for the call.
+    if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &lim) } == -1 {
+        return Ok(soft);
+    }
+    Ok(nofile_limits()?.0)
+}
+
+/// Gives freed heap back to the OS after store evictions (`malloc_trim(0)`, glibc); a no-op
+/// elsewhere. Returns whether memory was released.
+pub fn malloc_trim() -> bool {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        // SAFETY: malloc_trim takes a padding size and returns 0 or 1; it is safe to call at any time.
+        unsafe { libc::malloc_trim(0) == 1 }
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    {
+        false
+    }
+}
+
+/// `posix_fadvise(WILLNEED)` on the first `len` bytes of a file (the store manager's prefetch of a
+/// store's schema and FTS pages on open); best effort, a no-op where the call does not exist.
+pub fn fadvise_willneed(path: &Path, len: u64) {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(f) = std::fs::File::open(path) {
+            // SAFETY: posix_fadvise takes a descriptor open for the call, an offset and a length.
+            let _ = unsafe { libc::posix_fadvise(f.as_raw_fd(), 0, len as libc::off_t, libc::POSIX_FADV_WILLNEED) };
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (path, len);
+    }
+}
