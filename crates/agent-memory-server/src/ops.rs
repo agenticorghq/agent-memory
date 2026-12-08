@@ -20,7 +20,7 @@ pub struct Done {
     pub text: String,
 }
 
-fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiError> {
+pub(crate) fn done<M: Message>(m: &M, text: impl Into<String>) -> Result<Option<Done>, ApiError> {
     Ok(Some(Done {
         data: m.encode_to_vec(),
         text: text.into(),
@@ -50,15 +50,16 @@ pub fn handled(spec: &MethodSpec) -> bool {
             | "AdminKeyAdd"
             | "AdminKeyRevoke"
             | "TlsRotate"
+            | "AgentDelete"
     )
 }
 
 /// A registry failure: the caller did nothing wrong.
-fn store_err(e: AuthError) -> ApiError {
+pub(crate) fn store_err(e: AuthError) -> ApiError {
     ApiError::internal(e.message())
 }
 
-fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
+pub(crate) fn decode<M: Message + Default>(input: &[u8]) -> Result<M, ApiError> {
     M::decode(input).map_err(|_| ApiError::invalid("input", "the input does not decode"))
 }
 
@@ -90,6 +91,7 @@ pub fn run(
         "AdminKeyAdd" => admin_key_add(gw, who, input),
         "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
         "TlsRotate" => tls_rotate(gw, who),
+        "AgentDelete" => crate::admin_api::agent_delete(gw, who, input),
         _ => Ok(None),
     }
 }
@@ -173,7 +175,7 @@ fn from_wire(e: Error) -> ApiError {
 }
 
 /// Calls the engine as the server itself (an admin) for an operation the server composes.
-fn engine_admin<M: Message>(gw: &Gateway, method: &str, meta: RequestMeta, input: &M) -> Result<Vec<u8>, ApiError> {
+pub(crate) fn engine_admin<M: Message>(gw: &Gateway, method: &str, meta: RequestMeta, input: &M) -> Result<Vec<u8>, ApiError> {
     let request = agent_memory_core::dispatch::reply::RawRequest {
         meta: Some(meta),
         input: Some(input.encode_to_vec()),

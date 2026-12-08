@@ -6,6 +6,7 @@
 //! goes through `Engine::handle`.
 #![forbid(unsafe_code)]
 
+pub mod admin_api;
 pub mod admit;
 pub mod auth;
 pub mod conn;
