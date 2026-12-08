@@ -27,6 +27,8 @@ serve:
   --backend <sqlite|memory>  default sqlite
   --listen <host:port|off>   --socket <path|off>   override the settings
   --model-dir <dir>          the embedding model (build feature embed)
+  --max-connections <n>      live connections over both listeners (default 1024; 0: no cap)
+  --max-connections-per-ip <n>  live TLS connections per peer IP (default 64; 0: no cap)
 ";
 
 fn usage(msg: &str) -> i32 {
@@ -145,6 +147,8 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     let mut unix: Option<Option<PathBuf>> = None;
     let mut tls: Option<Option<SocketAddr>> = None;
     let mut model: Option<PathBuf> = None;
+    let mut max_conns: Option<usize> = None;
+    let mut max_per_ip: Option<usize> = None;
     loop {
         let arg = match p.next() {
             Ok(Some(a)) => a,
@@ -181,6 +185,8 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
                 }
             }),
             Long("model-dir") => p.value().map(|v| model = Some(v.into())).map_err(|e| e.to_string()),
+            Long("max-connections") => count_flag(&mut p).map(|n| max_conns = Some(n)),
+            Long("max-connections-per-ip") => count_flag(&mut p).map(|n| max_per_ip = Some(n)),
             Long("help") | Short('h') => {
                 print!("{HELP}");
                 return 0;
@@ -192,6 +198,12 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
         }
     }
     let mut cfg = ServeConfig::new(Layout::new(root));
+    if let Some(n) = max_conns {
+        cfg.limits.max_connections = n;
+    }
+    if let Some(n) = max_per_ip {
+        cfg.limits.max_connections_per_ip = n;
+    }
     cfg.backend = cfg_backend;
     cfg.unix_socket = unix;
     cfg.tls_listen = tls;
@@ -245,4 +257,11 @@ fn schema_cmd(mut p: lexopt::Parser) -> i32 {
     };
     println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
     0
+}
+
+fn count_flag(p: &mut lexopt::Parser) -> Result<usize, String> {
+    let v = p.value().map_err(|e| e.to_string())?;
+    v.to_string_lossy()
+        .parse()
+        .map_err(|_| "a connection cap is a whole number".to_string())
 }
