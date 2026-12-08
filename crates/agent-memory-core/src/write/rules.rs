@@ -3,7 +3,7 @@
 //! is delivered and checked at once (FX-24); the always-rules budget is checked at write time.
 
 use agent_memory_proto::v1::{
-    AgentResult, EventKind, MentionRole, RuleAddInput, RuleAddOutput, RuleRetractInput, RuleRetractOutput, Written,
+    AgentResult, EventKind, MentionRole, RuleAddInput, RuleAddOutput, RuleRetractInput, RuleRetractOutput, RuleSpec, Written,
 };
 use prost::Message;
 
@@ -54,10 +54,17 @@ fn always_tokens(lines: &[String]) -> u32 {
     estimate_tokens(&block)
 }
 
-pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
-    let input: RuleAddInput = decode_input(input)?;
-    ctx.set_input(&input);
-    let spec = input.rule.ok_or_else(|| ApiError::invalid("rule", "rule add needs a rule"))?;
+/// A validated rule, ready to be placed in one store.
+pub struct Draft {
+    pub rule: Memory,
+    pub target: NewNode,
+    pub applies: Option<NewNode>,
+    pub polarity: Polarity,
+    pub scope: RuleScope,
+}
+
+/// Validates a `RuleSpec` and builds the rule and its nodes (no store access).
+pub fn draft(ctx: &Ctx, spec: &RuleSpec) -> Result<Draft, ApiError> {
     check_len("rule.text", &spec.text, 1, RULE_TEXT_MAX)?;
     check_len("rule.target", spec.target.trim(), 1, 128)?;
     if let Some(a) = &spec.applies_to {
@@ -79,7 +86,6 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let id = ctx.engine.ids.uuid_v7(now);
     let target = node(ctx.engine.ids.uuid_v7(now), spec.target.trim(), now);
     let applies = spec.applies_to.as_ref().map(|a| node(ctx.engine.ids.uuid_v7(now), a.trim(), now));
-    let budget = ctx.engine.cfg.rules_always_max_tokens;
     let rule = Memory {
         rid: MemRid(0),
         id,
@@ -123,78 +129,136 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         stale: false,
         row_version: 0,
     };
-    let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
-        if let Some(k) = &rule.rule_key {
+    Ok(Draft {
+        rule,
+        target,
+        applies,
+        polarity,
+        scope,
+    })
+}
+
+/// Writes a drafted rule in the store's transaction: the always-rules budget is checked (without
+/// `replacing`, the rule it supersedes), the nodes, the rule, its mention edges, its encode job
+/// and its event are written. Returns the new rule's id and `Written`.
+pub fn place(txn: &mut dyn WriteTxn, d: Draft, budget: u32, now: Millis, replacing: Option<&Memory>) -> Result<(Uuid, Written), ApiError> {
+    let Draft {
+        mut rule,
+        target,
+        applies,
+        polarity,
+        scope,
+    } = d;
+    if scope == RuleScope::Always {
+        let mut lines = Vec::new();
+        for r in txn.rules(Some(RuleScope::Always))? {
+            if r.status == Status::Active && r.valid_at(now) && replacing.is_none_or(|o| o.rid != r.rid) {
+                let (t, a) = rule_ends(txn, &r)?;
+                lines.push(rule_line(&r.r#ref, r.polarity, &t, a.as_deref(), &r.text));
+            }
+        }
+        lines.push(rule_line(
+            &rule.r#ref,
+            Some(polarity),
+            &target.name,
+            applies.as_ref().map(|a| a.name.as_str()),
+            &rule.text,
+        ));
+        let tokens = always_tokens(&lines);
+        if tokens > budget {
+            return Err(ApiError::too_large(format!(
+                "the always-rules would take {tokens} estimated tokens, over the budget of {budget}"
+            ))
+            .field("rule.text"));
+        }
+    }
+    if let Some(old) = replacing {
+        rule.supersedes = Some(old.rid);
+        txn.update_memories(&[MemoryChange {
+            rid: old.rid,
+            valid_to: Some(Some(old.valid_to.map_or(now, |t| t.min(now)))),
+            ..Default::default()
+        }])?;
+    }
+    let mut nodes = vec![target];
+    nodes.extend(applies);
+    let rids = txn.put_nodes(&nodes)?;
+    let (r#ref, rule_id) = (rule.r#ref.clone(), rule.id);
+    let rid = txn.insert_memories(&[NewMemory {
+        memory: rule,
+        link_hints: LinkHints::default(),
+    }])?[0];
+    let mut mentions = vec![Mention {
+        node: rids[0],
+        memory: rid,
+        role: MentionRole::Object as i32,
+        at: now,
+    }];
+    if let Some(a) = rids.get(1) {
+        mentions.push(Mention {
+            node: *a,
+            memory: rid,
+            role: MentionRole::Subject as i32,
+            at: now,
+        });
+    }
+    txn.put_mentions(&mentions)?;
+    txn.enqueue(&[jobs::new_job(JobKind::Encode, rid, now)])?;
+    txn.append_events(&[NewEvent {
+        at: now,
+        kind: EventKind::RuleChanged as i32,
+        subject: format!("m:{}", rule_id.hyphenated()),
+        session: None,
+        data: vec![("change".into(), if replacing.is_some() { "superseded" } else { "added" }.into())],
+    }])?;
+    Ok((
+        rule_id,
+        Written {
+            r#ref,
+            stage: Stage::Received.to_wire(),
+            status: Status::Active.to_wire(),
+        },
+    ))
+}
+
+pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
+    let input: RuleAddInput = decode_input(input)?;
+    ctx.set_input(&input);
+    let spec = input.rule.ok_or_else(|| ApiError::invalid("rule", "rule add needs a rule"))?;
+    let d = draft(ctx, &spec)?;
+    let now = ctx.now;
+    let budget = ctx.engine.cfg.rules_always_max_tokens;
+    let key = spec.key.clone();
+    let agent = ctx.agent()?.clone();
+    if let Some(k) = &key {
+        // Indexed before the write: the index may over-approximate, never miss (storage §12.3).
+        ctx.engine.stores.backend().registry().apply(RegistryChange::RuleKey {
+            agent: agent.clone(),
+            key: k.clone(),
+            held: true,
+        })?;
+    }
+    let applied = idempotency::write(ctx, Priority::Ack, move |txn| {
+        if let Some(k) = &d.rule.rule_key {
             if txn.rule_by_key(k)?.is_some() {
                 return Err(ApiError::conflict("a current rule already has this key (rule apply updates by key)").field("rule.key"));
             }
         }
-        if scope == RuleScope::Always {
-            let mut lines = Vec::new();
-            for r in txn.rules(Some(RuleScope::Always))? {
-                if r.status == Status::Active && r.valid_at(now) {
-                    let (t, a) = rule_ends(txn, &r)?;
-                    lines.push(rule_line(&r.r#ref, r.polarity, &t, a.as_deref(), &r.text));
-                }
-            }
-            lines.push(rule_line(
-                &rule.r#ref,
-                Some(polarity),
-                &target.name,
-                applies.as_ref().map(|a| a.name.as_str()),
-                &rule.text,
-            ));
-            let tokens = always_tokens(&lines);
-            if tokens > budget {
-                return Err(ApiError::too_large(format!(
-                    "the always-rules would take {tokens} estimated tokens, over the budget of {budget}"
-                ))
-                .field("rule.text"));
-            }
-        }
-        let mut nodes = vec![target];
-        nodes.extend(applies);
-        let rids = txn.put_nodes(&nodes)?;
-        let (r#ref, rule_id) = (rule.r#ref.clone(), rule.id);
-        let rid = txn.insert_memories(&[NewMemory {
-            memory: rule,
-            link_hints: LinkHints::default(),
-        }])?[0];
-        let mut mentions = vec![Mention {
-            node: rids[0],
-            memory: rid,
-            role: MentionRole::Object as i32,
-            at: now,
-        }];
-        if let Some(a) = rids.get(1) {
-            mentions.push(Mention {
-                node: *a,
-                memory: rid,
-                role: MentionRole::Subject as i32,
-                at: now,
-            });
-        }
-        txn.put_mentions(&mentions)?;
-        txn.enqueue(&[jobs::new_job(JobKind::Encode, rid, now)])?;
-        txn.append_events(&[NewEvent {
-            at: now,
-            kind: EventKind::RuleChanged as i32,
-            subject: format!("m:{}", rule_id.hyphenated()),
-            session: None,
-            data: vec![("change".into(), "added".into())],
-        }])?;
-        let out = RuleAddOutput {
-            rule: Some(Written {
-                r#ref,
-                stage: Stage::Received.to_wire(),
-                status: Status::Active.to_wire(),
-            }),
-        };
+        let (rule_id, written) = place(txn, d, budget, now, None)?;
         Ok(Done {
-            data: out.encode_to_vec(),
+            data: RuleAddOutput { rule: Some(written) }.encode_to_vec(),
             affected: vec![rule_id.hyphenated()],
         })
-    })?;
+    });
+    let (applied, revision) = match applied {
+        Ok(x) => x,
+        Err(e) => {
+            if let Some(k) = &key {
+                super::rule_keys::unindex_if_gone(ctx, &agent, k);
+            }
+            return Err(e);
+        }
+    };
     let mut out = applied.output(revision);
     let o = RuleAddOutput::decode(out.data.as_slice()).unwrap_or_default();
     out.text = Some(format!("ok {}\n", o.rule.map(|w| w.r#ref).unwrap_or_default()));
@@ -206,7 +270,7 @@ pub fn retract(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     ctx.set_input(&input);
     check_len("reason", &input.reason, 0, 200)?;
     if !input.agents.is_empty() || input.all_holding {
-        return Err(ApiError::unsupported("rule retract --key across agents fans out through rule_index (P1b)").field("agents"));
+        return super::rule_keys::retract_by_key(ctx, input);
     }
     let target = match (&input.r#ref, &input.key) {
         (Some(r), None) => Ok(r.clone()),
@@ -214,7 +278,16 @@ pub fn retract(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         _ => return Err(ApiError::invalid("ref", "give the rule's ref, or its key")),
     };
     let agent = ctx.agent()?.clone();
+    let agent_name = agent.clone();
     let now = ctx.now;
+    // The key the retracted rule held, for the registry's index (a retracted rule still resolves).
+    let key_after = match &target {
+        Err(k) => Some(k.clone()),
+        Ok(r) => {
+            let read = ctx.store()?.read()?;
+            super::intake::resolve(read.as_ref(), r, "ref").ok().and_then(|m| m.rule_key)
+        }
+    };
     let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
         let rule = match &target {
             Ok(r) => {
@@ -258,6 +331,10 @@ pub fn retract(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected: vec![rule.id.hyphenated()],
         })
     })?;
+    // The registry no longer lists the store under the key it held.
+    if let Some(k) = &key_after {
+        super::rule_keys::unindex_if_gone(ctx, &agent_name, k);
+    }
     let mut out = applied.output(revision);
     out.text = Some("ok\n".into());
     Ok(out)

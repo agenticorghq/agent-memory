@@ -88,7 +88,7 @@ pub fn gist_of(text: &str) -> String {
     format!("{}...", t[..cut].trim_end())
 }
 
-fn valid_kind(kind: &str) -> bool {
+pub(crate) fn valid_kind(kind: &str) -> bool {
     NODE_KINDS.contains(&kind)
         || kind.strip_prefix("x-").is_some_and(|n| {
             !n.is_empty()
@@ -392,9 +392,10 @@ pub fn supersede_change(old: &Memory, trust: Trust, at: Millis, field: &str) -> 
 /// Writes a prepared memory. Returns its `Written`, the superseded refs and the new rid.
 pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Written, Vec<String>, MemRid), ApiError> {
     for (i, r) in &p.about_refs {
-        // E0 has no identity links (entity link, P1b): an identity no node holds is not_found (FX-28).
+        // An identity no node holds (`entity link` creates them, P1b) is not_found (FX-28).
         let known = match parse_ref(r) {
             Some(RefInput::Short(RefKind::Node, s)) => !txn.node_by_ref(&s)?.is_empty(),
+            _ if is_identity(r) => txn.node_by_identity(r)?.is_some(),
             _ => false,
         };
         if !known {

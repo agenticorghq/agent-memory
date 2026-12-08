@@ -305,6 +305,19 @@ pub fn rules_at(txn: &dyn ReadTxn, t: Millis) -> Result<Vec<RuleNodes>, StoreErr
         .collect())
 }
 
+/// Whether two delivered rules contradict: one requires and one forbids the same target
+/// (recall §8: both are delivered, with `rule_contradiction`).
+pub fn contradiction(delivered: &[Delivery]) -> bool {
+    delivered.iter().any(|a| {
+        delivered.iter().any(|b| {
+            a.rule.target.is_some()
+                && a.rule.target == b.rule.target
+                && a.rule.rule.polarity == Some(crate::model::enums::Polarity::Forbid)
+                && b.rule.rule.polarity == Some(crate::model::enums::Polarity::Require)
+        })
+    })
+}
+
 /// A delivered rule with its delivery path (for ordering and rendering).
 #[derive(Debug, Clone)]
 pub struct Delivery {

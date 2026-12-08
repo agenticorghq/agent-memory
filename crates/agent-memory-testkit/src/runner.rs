@@ -470,7 +470,8 @@ impl<'a> Runner<'a> {
         let want_error = exp.get("error").and_then(Value::as_str);
         let (status, reason, metrics) = self.judge(step, t, &env, code.as_deref(), want_error, before != after);
         self.collect(step, t, &caller.engine_caller(), spec, &request, &env, status, metrics);
-        if status == Status::Pass && code.is_none() {
+        // A step that expected its error binds from it too (`error.candidates.0.ref`, S11).
+        if status == Status::Pass && (code.is_none() || want_error.is_some()) {
             self.bind(step, t, &env, &agent);
         } else {
             self.kill_labels(step, status);
