@@ -511,6 +511,11 @@ pub trait ReadTxn {
     /// Whether each memory's detail is archived (memories without a detail are left out).
     fn detail_archived(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, bool)>, StoreError>;
     // P1b-B3 end
+    // P1b-B11: the episode generator E (recall §3.1)
+    /// The messages of episodes (not purged) that match the query's terms, best first, at most
+    /// `limit`; a message authored by one of `authors` scores 1.5 times its BM25.
+    fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
+    // P1b-B11 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -754,6 +759,10 @@ pub trait WriteTxn: ReadTxn {
     /// Sets when a memory's detail is archived, and whether it is.
     fn set_archive(&mut self, rid: MemRid, archive_at: Option<Millis>, archived: bool) -> Result<(), StoreError>;
     // P1b-B3 end
+    // P1b-B11
+    /// Records who authored messages of an episode (`episode_messages.author_rid`): `(seq, node)`.
+    fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError>;
+    // P1b-B11 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

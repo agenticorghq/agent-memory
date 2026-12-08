@@ -10,6 +10,7 @@
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
 pub mod dates;
+pub mod episodes;
 pub mod focus;
 pub mod graph;
 pub mod pack;
@@ -592,7 +593,23 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .map(|t| (t.files.clone(), t.tools.clone()))
         .unwrap_or_default();
     let reminders = crate::read::reminders::lines(txn, &rule_seeds, &files, &tools)?;
-    let packed = pack::pack(&delivered, &conflicts, &reminders, ranked, &lex.unmatched, k as usize, max_tokens);
+    // The episode generator E is kept apart from the fusion (recall §3.1): its snippets get their
+    // own share of the budget in the packer.
+    let snippets = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() {
+        episodes::generate(txn, &query, &rule_seeds)?
+    } else {
+        vec![]
+    };
+    let packed = pack::pack(
+        &delivered,
+        &conflicts,
+        &reminders,
+        ranked,
+        &lex.unmatched,
+        k as usize,
+        max_tokens,
+        &snippets,
+    );
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }
@@ -603,6 +620,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
         conflicts,
         unmatched_terms: lex.unmatched.clone(),
+        evidence: packed.evidence.iter().map(episodes::Snippet::to_wire).collect(),
         ..Default::default()
     };
     // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the

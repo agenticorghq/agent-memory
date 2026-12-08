@@ -75,6 +75,8 @@ pub const CASES: &[(&str, Case)] = &[
     ("p1b_appraisal_port", p1b_cases::appraisal_port),
     // P1b-B3
     ("p1b_activation_port", p1b_cases::activation_port),
+    // P1b-B11
+    ("p1b_episode_search", p1b_cases::episode_search),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),

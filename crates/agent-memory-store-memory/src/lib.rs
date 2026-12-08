@@ -7,6 +7,7 @@
 mod activation;
 mod appraisal;
 mod credentials;
+mod episode_search;
 mod export;
 mod lease;
 mod lexical;

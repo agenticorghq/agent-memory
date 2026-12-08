@@ -15,6 +15,7 @@ mod appraisal;
 mod attach;
 mod commit;
 mod credentials;
+mod episode_search;
 mod episodes;
 mod export;
 mod fleet;

@@ -721,6 +721,17 @@ impl WriteTxn for Txn<'_> {
         Ok(())
     }
     // P1b-B3 end
+    // P1b-B11
+    fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError> {
+        if !self.st().episodes.contains_key(&episode) {
+            return Err(not_found("episode"));
+        }
+        for (seq, node) in authors {
+            self.log(|st| st.set_kv(crate::episode_search::author_key(episode, *seq), Some(node.0.to_string())));
+        }
+        Ok(())
+    }
+    // P1b-B11 end
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         self.committed = true;

@@ -264,6 +264,11 @@ macro_rules! read_impl {
                 Ok(crate::activation::detail_archived(self.st(), rids))
             }
             // P1b-B3 end
+            // P1b-B11
+            fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError> {
+                Ok(crate::episode_search::lexical_episodes(self.st(), q, authors, limit))
+            }
+            // P1b-B11 end
         }
     };
 }

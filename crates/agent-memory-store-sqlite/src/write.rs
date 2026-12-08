@@ -720,6 +720,11 @@ impl WriteTxn for SqliteWriteTxn {
         crate::activation::set_archive(self.c(), rid, archive_at, archived)
     }
     // P1b-B3 end
+    // P1b-B11
+    fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError> {
+        crate::episode_search::set_message_authors(self.c(), episode, authors)
+    }
+    // P1b-B11 end
 
     fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
         self.prepare()

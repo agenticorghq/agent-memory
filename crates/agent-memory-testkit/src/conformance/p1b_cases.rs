@@ -160,3 +160,91 @@ pub(super) fn activation_port(kind: BackendKind) -> Result<(), String> {
     ensure!(s(r.detail_archived(&[a]))? == vec![(a, true)], "and reports archived");
     Ok(())
 }
+
+/// B11: the episode generator's search finds messages by the query's terms, best first, boosts a
+/// seed's own messages by 1.5 and respects the limit; authors are recorded per message.
+pub(super) fn episode_search(kind: BackendKind) -> Result<(), String> {
+    use agent_memory_core::model::enums::Trust;
+    let f = fixture(kind, "b11")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let mk = |text: &str, seq: u32| EpisodeMessage {
+        seq,
+        role: "user".into(),
+        source: Trust::Person,
+        name: None,
+        text: text.into(),
+        memories: vec![],
+    };
+    let id = f.ids.uuid_v7(5);
+    let ep = s(w.put_episode(&NewEpisode {
+        episode: Episode {
+            rid: EpisodeRid(0),
+            id,
+            r#ref: format!("e-{}", id.tail10()),
+            session: None,
+            trajectory: None,
+            created_by: "dev".into(),
+            min_trust: Trust::Person,
+            bytes: 100,
+            occurred_at: 5_000,
+            recorded_at: 5_000,
+            state: EpisodeState::Stored,
+            extracted_at: None,
+        },
+        messages: vec![
+            mk("the canary gate blocked the deploy again", 0),
+            mk("the canary gate blocked the deploy again", 1),
+            mk("lunch on friday at noon", 2),
+        ],
+    }))?;
+    let ana = s(w.put_nodes(&[Node {
+        rid: NodeRid(0),
+        id: f.ids.uuid_v7(6),
+        r#ref: "n-0000000001".into(),
+        name: "Ana".into(),
+        name_key: "ana".into(),
+        disambig: String::new(),
+        kind: "person".into(),
+        is_self: false,
+        aliases: vec![],
+        identities: vec![],
+        summary: None,
+        trust: Trust::Person,
+        created_at: 0,
+        updated_at: 0,
+    }]))?[0];
+    s(w.set_message_authors(ep, &[(1, ana)]))?;
+    s(w.commit())?;
+    let r = s(f.store.read())?;
+    let q = LexQuery {
+        index: LexIndex::Memories,
+        terms: vec!["canary".into(), "deploy".into()],
+        shape: LexShape::Ranked,
+        exclude_rules: true,
+    };
+    let plain = s(r.lexical_episodes(&q, &[], 10))?;
+    ensure!(plain.len() == 2, "only the two matching messages: {plain:?}");
+    ensure!(
+        plain[0].seq == 0 && plain[0].author.is_none(),
+        "equal scores keep the older message first: {plain:?}"
+    );
+    ensure!(
+        plain[0].at == 5_000 && plain[0].episode == ep,
+        "the episode's time and id: {plain:?}"
+    );
+    let boosted = s(r.lexical_episodes(&q, &[ana], 10))?;
+    ensure!(
+        boosted[0].seq == 1 && boosted[0].author == Some(ana),
+        "the seed's message leads: {boosted:?}"
+    );
+    let ratio = boosted[0].score / plain.iter().find(|h| h.seq == 1).map_or(1.0, |h| h.score);
+    let boost_ok = (ratio - 1.5).abs() < 1e-9;
+    ensure!(boost_ok, "the boost is 1.5: {ratio}");
+    ensure!(s(r.lexical_episodes(&q, &[ana], 1))?.len() == 1, "the limit holds");
+    let none = LexQuery {
+        terms: vec!["zebra".into()],
+        ..q
+    };
+    ensure!(s(r.lexical_episodes(&none, &[], 10))?.is_empty(), "no match, no hit");
+    Ok(())
+}
