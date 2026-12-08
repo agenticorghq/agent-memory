@@ -36,8 +36,14 @@ impl Layout {
         self.server_dir().join("settings.json")
     }
 
-    pub fn auth_path(&self) -> PathBuf {
+    /// P0's credential snapshot, imported into `registry.db` once and renamed (P1a A1).
+    pub fn legacy_auth_path(&self) -> PathBuf {
         self.server_dir().join("auth.json")
+    }
+
+    /// `<root>/registry.db`: the agent catalogue and the credentials.
+    pub fn registry_path(&self) -> PathBuf {
+        self.root.join("registry.db")
     }
 
     pub fn server_id_path(&self) -> PathBuf {
@@ -65,8 +71,6 @@ pub fn default_socket_path() -> PathBuf {
 /// What `agentmemoryd init` decided and `serve` reads back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
-    /// `auth.single_user` (access §6.3): automatic enrollment over the Unix socket.
-    pub single_user: bool,
     /// The TLS listen address (`host:port`).
     pub tls_listen: String,
     /// The Unix socket path; `None`: the default.
@@ -76,7 +80,6 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            single_user: true,
             tls_listen: DEFAULT_TLS_LISTEN.into(),
             socket: None,
         }
@@ -86,7 +89,6 @@ impl Default for Settings {
 impl Settings {
     pub fn to_json(&self) -> String {
         let v = json!({
-            "single_user": self.single_user,
             "tls_listen": self.tls_listen,
             "socket": self.socket,
         });
@@ -97,16 +99,32 @@ impl Settings {
         let v: Value = serde_json::from_str(text).map_err(|e| format!("settings.json: {e}"))?;
         let d = Settings::default();
         Ok(Settings {
-            single_user: v.get("single_user").and_then(Value::as_bool).unwrap_or(d.single_user),
             tls_listen: v.get("tls_listen").and_then(Value::as_str).map_or(d.tls_listen, str::to_string),
             socket: v.get("socket").and_then(Value::as_str).map(str::to_string),
         })
     }
 
     pub fn load(layout: &Layout) -> Result<Settings, String> {
+        Settings::load_with_notes(layout).map(|r| r.0)
+    }
+
+    /// The settings and a line for each old key that is now ignored (round 18: `single_user` and
+    /// `admin_presence` are gone; an old config is never an error).
+    pub fn load_with_notes(layout: &Layout) -> Result<(Settings, Vec<String>), String> {
         let text =
             agent_memory_platform::fs::read_private(&layout.settings_path(), 64 * 1024).map_err(|e| format!("settings.json: {e}"))?;
-        Settings::from_json(&String::from_utf8_lossy(&text))
+        let text = String::from_utf8_lossy(&text);
+        let mut notes = Vec::new();
+        if let Ok(Value::Object(m)) = serde_json::from_str::<Value>(&text) {
+            for key in ["single_user", "admin_presence"] {
+                if m.contains_key(key) {
+                    notes.push(format!(
+                        "ignoring the old setting {key:?} in settings.json: admin is whoever holds an admin key and nothing is enrolled by the peer uid (access 6.3, 6.5)"
+                    ));
+                }
+            }
+        }
+        Ok((Settings::from_json(&text)?, notes))
     }
 
     pub fn save(&self, layout: &Layout) -> Result<(), String> {
@@ -127,12 +145,16 @@ mod tests {
     #[test]
     fn settings_round_trip() {
         let s = Settings {
-            single_user: false,
             tls_listen: "0.0.0.0:9000".into(),
             socket: Some("/tmp/x.sock".into()),
         };
         assert_eq!(Settings::from_json(&s.to_json()).unwrap(), s);
         assert_eq!(Settings::from_json("{}").unwrap(), Settings::default());
         assert!(Settings::from_json("not json").is_err());
+        // An old config key is ignored, never an error.
+        assert_eq!(
+            Settings::from_json("{\"single_user\": true, \"admin_presence\": \"none\"}").unwrap(),
+            Settings::default()
+        );
     }
 }

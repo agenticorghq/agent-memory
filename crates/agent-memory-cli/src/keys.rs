@@ -124,6 +124,26 @@ pub fn server_of_agent(env: &Env, agent_id: &str) -> Option<String> {
 
 /// The admin key of this server on this machine (`<adm id>.key`), with its credential id.
 pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Key)>, String> {
+    // A host's service key: AGENT_MEMORY_ADMIN_KEY names the file; its id is in `<file>.id` or is the
+    // file's name (`adm_<ulid>.key`).
+    if let Some(path) = env.var("AGENT_MEMORY_ADMIN_KEY") {
+        let path = Path::new(path);
+        let key = keystore::load(path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?;
+        let mut side = path.as_os_str().to_os_string();
+        side.push(".id");
+        let id = match pfs::read_private(Path::new(&side), 256) {
+            Ok(b) => String::from_utf8_lossy(&b).trim().to_string(),
+            Err(_) => path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+        };
+        if !id.starts_with("adm_") {
+            return Err(format!(
+                "{}: no admin credential id (expected {}.id)",
+                path.display(),
+                path.display()
+            ));
+        }
+        return Ok(Some((id, key)));
+    }
     let Ok(files) = std::fs::read_dir(dir(env, server_id)) else {
         return Ok(None);
     };
@@ -137,6 +157,38 @@ pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Key)>, St
     let path = dir(env, server_id).join(&name);
     let key = keystore::load(&path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?;
     Ok(Some((name.trim_end_matches(".key").to_string(), key)))
+}
+
+/// Where an admin key's file goes: `<config>/keys/<server id>/<adm id>.key`.
+pub fn admin_key_path(env: &Env, server_id: &str, id: &str) -> PathBuf {
+    dir(env, server_id).join(format!("{id}.key"))
+}
+
+/// The owner admin key this machine holds for `server_id`, or, when the server is not known yet
+/// (`init` on a fresh clone), for the only server it holds one for: (server id, credential id,
+/// key). A file that is unsafe or corrupt is no key (the self-approval then simply does not
+/// happen; `agent-memory whoami`-style commands report the file).
+pub fn owner_admin_key(env: &Env, server_id: &str) -> Option<(String, String, Key)> {
+    let try_server = |sid: &str| -> Option<(String, String, Key)> {
+        let (id, key) = admin_key(env, sid).ok().flatten()?;
+        Some((sid.to_string(), id, key))
+    };
+    if !server_id.is_empty() {
+        return try_server(server_id);
+    }
+    let servers: Vec<String> = std::fs::read_dir(env.config_dir.join("keys"))
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.starts_with("srv_"))
+                .collect()
+        })
+        .unwrap_or_default();
+    let found: Vec<_> = servers.iter().filter_map(|s| try_server(s)).collect();
+    match found.len() {
+        1 => found.into_iter().next(),
+        _ => None,
+    }
 }
 
 /// A cached access token.

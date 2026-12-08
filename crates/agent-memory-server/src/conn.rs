@@ -275,7 +275,7 @@ impl Conn {
                 }
             },
             Some(v1::hello::Auth::Key(p)) => match &self.binding {
-                Binding::Exporter(exporter) => self.finish_key_proof(&p, exporter),
+                Binding::Exporter(exporter) => self.finish_key_proof(&p, exporter, false),
                 Binding::Challenge => {
                     let challenge = crate::util::random::<32>();
                     *lock(&self.auth) = AuthState::Challenged { challenge };
@@ -287,26 +287,37 @@ impl Conn {
 
     /// A key proof over `binding`: on success the connection holds a fresh token and the client
     /// gets it as `HelloOk.grant`.
-    fn finish_key_proof(&self, p: &v1::KeyProof, binding: &[u8]) {
+    fn finish_key_proof(&self, p: &v1::KeyProof, binding: &[u8], unix: bool) {
         let gw = &self.shared.gateway;
-        match gw.auth.verify_proof(p, binding) {
+        match gw.auth.verify_proof_on(p, binding, unix) {
             Ok(who) => {
-                let issued = gw.auth.issue_for(&who);
+                let issued = match gw.auth.issue_for(&who) {
+                    Ok(i) => i,
+                    Err(e) => {
+                        *lock(&self.auth) = AuthState::Anonymous;
+                        let err = ApiError::new(ErrorCode::Internal, e.message());
+                        self.hello_ok(None, None, None, Some(err.to_wire()));
+                        return;
+                    }
+                };
                 let principal = gw.auth.check_token(&issued.token).ok();
                 *lock(&self.auth) = AuthState::Token(issued.token.clone());
-                let grant = v1::Grant {
+                // An admin token is bound to the connection that proved the key (access 6.5): it
+                // is never sent out, so it cannot be used anywhere else.
+                let is_admin = issued.role == v1::Role::Admin;
+                let grant = (!is_admin).then(|| v1::Grant {
                     access_token: issued.token,
                     expires_at: Some(ms_timestamp(issued.expires_at_ms)),
                     role: issued.role as i32,
                     agent_id: issued.agent.clone(),
                     credential_id: issued.credential_id.clone(),
-                };
-                self.hello_ok(principal.as_ref(), None, Some(grant), None);
+                });
+                self.hello_ok(principal.as_ref(), None, grant, None);
             }
             Err(e) => {
                 *lock(&self.auth) = AuthState::Anonymous;
                 if !matches!(e, AuthError::UnknownCredential) {
-                    gw.auth.audit("proof_refused", &p.credential_id, &e.message());
+                    gw.auth.audit("proof_failed", &p.credential_id, &e.message());
                 }
                 self.hello_ok(None, None, None, Some(gateway::unauthenticated(&e).to_wire()));
             }
@@ -322,7 +333,7 @@ impl Conn {
         match auth.key {
             Some(p) => {
                 debug_assert_eq!(challenge.len(), proof::BINDING_LEN);
-                self.finish_key_proof(&p, &challenge);
+                self.finish_key_proof(&p, &challenge, true);
             }
             None => {
                 *lock(&self.auth) = AuthState::Anonymous;
@@ -532,7 +543,7 @@ where
 /// handshake in it).
 pub fn serve_by<R, W>(
     shared: Arc<Shared>,
-    info: ConnInfo,
+    mut info: ConnInfo,
     binding: Binding,
     reader: R,
     writer: W,
@@ -544,6 +555,7 @@ pub fn serve_by<R, W>(
 {
     let (tx, rx) = channel::<Out>();
     let id = shared.next_conn.fetch_add(1, Ordering::SeqCst);
+    info.conn_id = id;
     let conn = Arc::new(Conn {
         slots: Slots::new(shared.limits.max_in_flight),
         shared: shared.clone(),

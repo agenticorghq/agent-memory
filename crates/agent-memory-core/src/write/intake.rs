@@ -405,6 +405,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
         }
     }
     let NewMemory { mut memory, link_hints } = p.memory;
+    let trust = memory.trust;
     let mut superseded = Vec::new();
     let mut change = None;
     if let Some((r, field)) = &p.replaces {
@@ -449,7 +450,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
             data: vec![("by".into(), r#ref.clone())],
         });
     }
-    txn.enqueue(&[jobs::new_job(JobKind::Encode, rid, now)])?;
+    txn.enqueue(&[jobs::intake_job(JobKind::Encode, rid, trust, now)])?;
     txn.append_events(&events)?;
     let written = Written {
         r#ref,

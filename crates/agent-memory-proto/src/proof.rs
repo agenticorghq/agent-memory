@@ -8,6 +8,10 @@
 
 /// The label of an authentication proof.
 pub const AUTH_LABEL: &str = "agent-memory-auth/1";
+/// The label of a proof over a Unix-socket challenge: a different label from the TLS exporter's, so
+/// a fake socket cannot relay the challenge it hands out to the real server's TLS listener and
+/// have the CLI's signature accepted there (audit finding 1).
+pub const AUTH_UNIX_LABEL: &str = "agent-memory-auth-unix/1";
 /// The label of an enrollment proof (`enroll poll`): a different label, so neither kind of proof
 /// can stand in for the other.
 pub const ENROLL_LABEL: &str = "agent-memory-enroll/1";
@@ -31,8 +35,14 @@ fn field(out: &mut Vec<u8>, bytes: &[u8]) {
 /// The canonical bytes of an authentication proof: label, `server_id`, binding, `agent_id` (empty
 /// for an admin key), `credential_id`, then `at_ms` as u64 big-endian.
 pub fn auth_bytes(server_id: &str, binding: &[u8], agent_id: &str, credential_id: &str, at_ms: u64) -> Vec<u8> {
+    auth_bytes_for(false, server_id, binding, agent_id, credential_id, at_ms)
+}
+
+/// The same bytes for a proof over the Unix socket's challenge (`unix`) or the TLS exporter: the
+/// label differs, nothing else.
+pub fn auth_bytes_for(unix: bool, server_id: &str, binding: &[u8], agent_id: &str, credential_id: &str, at_ms: u64) -> Vec<u8> {
     let mut out = Vec::with_capacity(160);
-    field(&mut out, AUTH_LABEL.as_bytes());
+    field(&mut out, if unix { AUTH_UNIX_LABEL } else { AUTH_LABEL }.as_bytes());
     field(&mut out, server_id.as_bytes());
     field(&mut out, binding);
     field(&mut out, agent_id.as_bytes());

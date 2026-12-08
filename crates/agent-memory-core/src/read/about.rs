@@ -339,6 +339,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for d in &delivered {
         text.rule(pack::delivered_line(d));
     }
+    for l in crate::read::reminders::lines(txn, &[node.rid], &[], &[])? {
+        text.line("REMINDERS", l);
+    }
     let rules_tokens = estimate_tokens(&text.render());
     let mut warnings = Vec::new();
     if rules_tokens > max_tokens {

@@ -720,6 +720,53 @@ impl WriteTxn for SqliteWriteTxn {
         r.map(|_| rev)
     }
 
+    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
+        crate::notes::put_note_delta(self.c(), d)
+    }
+
+    fn commit_notes(
+        &mut self,
+        scope: NoteScope,
+        session: SessionRid,
+        now: Millis,
+        by: &str,
+        max_tokens: u32,
+    ) -> Result<NoteCommitReport, StoreError> {
+        crate::notes::commit_notes(self.c(), scope, session, now, by, max_tokens)
+    }
+
+    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
+        crate::notes::put_watchpoint(self.c(), w)
+    }
+
+    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
+        crate::notes::finish_watchpoint(self.c(), w, now)
+    }
+
+    fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
+        crate::maintain::rebuild_derived(self.c())
+    }
+
+    fn purge_expired(&mut self, p: &PurgePolicy) -> Result<PurgeReport, StoreError> {
+        crate::maintain::purge_expired(self.c(), p)
+    }
+
+    fn clear_idempotency(&mut self, caller: &CredentialId, key: &str) -> Result<(), StoreError> {
+        crate::maintain::clear_idempotency(self.c(), caller, key)
+    }
+
+    fn requeue_dead(&mut self, now: Millis) -> Result<u64, StoreError> {
+        crate::maintain::requeue_dead(self.c(), now)
+    }
+
+    fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
+        crate::maintain::purge_all_content(self.c(), now, reason)
+    }
+
+    fn release_leases(&mut self, worker: &WorkerId) -> Result<u64, StoreError> {
+        crate::lease::release_leases(self.c(), worker)
+    }
+
     fn prepare_commit(mut self: Box<Self>) -> Result<CommitStep, StoreError> {
         if self.background {
             return self.commit().map(CommitStep::Committed);

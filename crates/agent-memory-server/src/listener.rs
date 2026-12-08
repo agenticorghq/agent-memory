@@ -108,6 +108,7 @@ fn serve_unix(shared: Arc<Shared>, stream: UnixStream, server_uid: u32) {
         transport: Transport::Unix { peer_uid: cred.uid },
         source: "unix".into(),
         server_uid,
+        conn_id: 0,
     };
     conn::serve(
         shared,
@@ -181,6 +182,7 @@ fn serve_tls(shared: Arc<Shared>, tcp: TcpStream, config: Arc<rustls::ServerConf
         transport: Transport::Tls,
         source,
         server_uid,
+        conn_id: 0,
     };
     conn::serve_by(
         shared,

@@ -352,4 +352,33 @@ impl Store for SqliteStore {
         self.writer.put(c);
         r
     }
+
+    fn check(&self) -> Result<CheckReport, StoreError> {
+        let c = self.reader()?;
+        let r = crate::maintain::check(&c);
+        self.give_back(c);
+        r
+    }
+
+    fn backup_into(&self, dest: &std::path::Path) -> Result<(), StoreError> {
+        // The writer connection is idle between batches; `VACUUM INTO` reads a consistent snapshot.
+        let c = self.writer.take()?;
+        let r = crate::maintain::backup_into(&c, dest);
+        self.writer.put(c);
+        r
+    }
+
+    fn vacuum(&self) -> Result<(), StoreError> {
+        let c = self.writer.take()?;
+        let r = c.execute_batch("VACUUM").map_err(|e| err("vacuum", e));
+        self.writer.put(c);
+        r
+    }
+
+    fn checkpoint(&self) -> Result<(), StoreError> {
+        let c = self.writer.take()?;
+        let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
+        self.writer.put(c);
+        r
+    }
 }

@@ -40,6 +40,9 @@ pub struct ServeConfig {
     /// Overrides of the settings: `Some(None)` turns the listener off.
     pub unix_socket: Option<Option<PathBuf>>,
     pub tls_listen: Option<Option<SocketAddr>>,
+    /// The rate limits on agent writes (ingestion §3.5): `None` keeps the defaults, `Some(None)`
+    /// turns them off (the engine-capacity bench and tests that write in bulk).
+    pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
     /// Test support: hold every call for this long (see `Gateway::with_test_delay`).
     pub test_delay: Option<std::time::Duration>,
 }
@@ -55,6 +58,7 @@ impl ServeConfig {
             limits: Limits::default(),
             unix_socket: None,
             tls_listen: None,
+            rate_limits: None,
             test_delay: None,
         }
     }
@@ -69,6 +73,7 @@ pub struct Running {
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
     background: Arc<Background>,
+    engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
     _lock: InstanceLock,
 }
@@ -99,6 +104,27 @@ fn open_backend(
     }
 }
 
+/// A server on the memory backend (tests, CI) keeps nothing, but the admin keys `init` wrote to
+/// `<root>/registry.db` are how its tests administer it: they are copied into the memory registry.
+fn seed_memory_credentials(backend: &dyn Backend, layout: &Layout) -> Result<(), String> {
+    #[cfg(feature = "sqlite")]
+    {
+        use agent_memory_core::credentials::CredentialChange;
+        use agent_memory_core::storage::{Registry, RegistryChange};
+        if layout.registry_path().exists() {
+            let disk = agent_memory_store_sqlite::SqliteRegistry::open(&layout.registry_path()).map_err(|e| format!("registry.db: {e}"))?;
+            let snap = disk.credential_snapshot().map_err(|e| format!("registry.db: {e}"))?;
+            backend
+                .registry()
+                .apply(RegistryChange::Credentials(vec![CredentialChange::Import(Box::new(snap))]))
+                .map_err(|e| format!("registry.db: {e}"))?;
+        }
+    }
+    #[cfg(not(feature = "sqlite"))]
+    let _ = (backend, layout);
+    Ok(())
+}
+
 #[cfg(feature = "embed")]
 fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
     let cfg = agent_memory_embed::EmbedConfig {
@@ -127,7 +153,13 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     })?;
     let settings = match cfg.settings.clone() {
         Some(s) => s,
-        None => Settings::load(&layout)?,
+        None => {
+            let (settings, notes) = Settings::load_with_notes(&layout)?;
+            for n in notes {
+                eprintln!("agent-memoryd: {n}");
+            }
+            settings
+        }
     };
     let identity = ServerIdentity::load(&layout)?;
     let unix_path = match &cfg.unix_socket {
@@ -154,13 +186,18 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         eprintln!("agent-memoryd: {note}");
     }
     let backend = open_backend(cfg.backend, &layout, &fleet_plan)?;
+    if cfg.backend == BackendChoice::Memory {
+        seed_memory_credentials(backend.as_ref(), &layout)?;
+    }
     let engine_cfg = EngineConfig {
         server_id: identity.server_id.clone(),
+        rate_limits: cfg.rate_limits.unwrap_or_else(|| Some(Default::default())),
+        backup_dir: Some(layout.root.join("backups")),
         max_open_stores: fleet_plan.max_open,
         ..EngineConfig::default()
     };
     #[allow(unused_mut)]
-    let mut engine = Engine::open(engine_cfg, backend, cfg.clock.clone(), Arc::new(RandomIds::default()));
+    let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
     #[cfg(feature = "embed")]
     if let Some(dir) = &cfg.model_dir {
         engine = engine.with_embedder(load_embedder(dir)?);
@@ -176,7 +213,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     })));
     let housekeeper = crate::fleet::Housekeeper::start(engine.clone());
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
-    let auth = Arc::new(Auth::open(&layout.server_dir(), cfg.clock.clone(), identity.server_id.clone())?);
+    let auth = Arc::new(Auth::open(
+        backend.clone(),
+        Some(&layout.server_dir()),
+        cfg.clock.clone(),
+        identity.server_id.clone(),
+    )?);
 
     let mut urls = Vec::new();
     if let Some(p) = &unix_path {
@@ -193,9 +235,9 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         server_id: identity.server_id.clone(),
         urls,
         pins: identity.pins(),
-        single_user: settings.single_user,
         name: format!("agent-memoryd/{}", env!("CARGO_PKG_VERSION")),
     };
+    let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
     let mut gateway = Gateway::new(engine, auth, info).with_background(background.clone());
     if let Some(d) = cfg.test_delay {
@@ -225,6 +267,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         identity,
         listeners,
         background,
+        engine: gateway_engine,
         housekeeper,
         _lock: lock,
     })
@@ -251,5 +294,11 @@ impl Running {
         self.shared.pool.shutdown();
         self.housekeeper.stop();
         self.background.stop();
+        // The workers are stopped: release what they held and checkpoint every open store.
+        let agents = self.background.pool().seen();
+        let r = self.engine.shutdown(&agents);
+        if r.leases_released > 0 {
+            eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
+        }
     }
 }

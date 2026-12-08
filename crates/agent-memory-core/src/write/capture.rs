@@ -63,6 +63,20 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if input.events.is_empty() || input.events.len() > MAX_EVENTS {
         return Err(ApiError::invalid("events", "1 to 50 events"));
     }
+    // Episodes are low-priority captures (ingestion §3.5); host capture has its own bucket.
+    crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::LowCapture)?;
+    if let (Some(rates), false) = (ctx.engine.rates.as_ref(), ctx.meta.dry_run) {
+        rates
+            .admit_capture(&ctx.caller.credential, input.events.len() as u32, ctx.now)
+            .map_err(|after| {
+                let mut e = ApiError::new(
+                    agent_memory_proto::v1::ErrorCode::Busy,
+                    "the capture rate limit is reached; retry later",
+                );
+                e.retry_after_ms = Some(after.max(1));
+                e
+            })?;
+    }
     let now = ctx.now;
     let connection = ctx.grant.trust;
     let session = ctx.session_id();

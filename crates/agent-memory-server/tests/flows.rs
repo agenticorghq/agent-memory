@@ -272,32 +272,20 @@ fn init_refuses_an_existing_handle_and_validates_it() {
 }
 
 #[test]
-fn automatic_enrollment_is_only_over_the_unix_socket_in_single_user_mode() {
-    // Over TLS the same request waits for an admin (never automatic, loopback included).
+fn the_peer_uid_approves_nothing_ac_5() {
+    // Round 18: the Unix socket's peer uid is hygiene, never an access right. The server's own OS
+    // user over the Unix socket waits for an admin like anybody else, and so does TLS.
     let w = World::new();
-    let started = enroll_start(&w, true);
-    assert!(!started.user_code.is_empty(), "TLS is never automatic");
-    assert!(
-        started.user_code.len() == 9 && started.approve_hint.contains("enrollment approve"),
-        "{started:?}"
-    );
-    let unix = enroll_start(&w, false);
-    // Approved at once: no user code to show; the first poll returns the grant.
-    assert!(
-        unix.user_code.is_empty() && unix.approve_hint.is_empty(),
-        "the server's own user over the Unix socket is approved at once (P0 behaviour)"
-    );
-    // single_user = false: not even the Unix socket.
-    let w2 = World::start(Opts {
-        single_user: false,
-        ..Opts::default()
-    });
-    assert!(!enroll_start(&w2, false).user_code.is_empty());
-    let log = std::fs::read_to_string(w.layout.server_dir().join("auth.log")).unwrap();
-    assert!(
-        log.contains("enrollment_approved_auto") && log.contains("enrollment_requested"),
-        "{log}"
-    );
+    for tls in [true, false] {
+        let started = enroll_start(&w, tls);
+        assert!(
+            started.user_code.len() == 9 && started.approve_hint.contains("enrollment approve"),
+            "tls={tls}: {started:?}"
+        );
+    }
+    assert_eq!(w.running().gateway.auth.devices(None).len(), 0, "nothing was enrolled");
+    let log = w.audit();
+    assert!(log.contains("enroll_requested") && !log.contains("enroll_auto"), "{log}");
     assert!(
         !log.contains("amt_") && !log.to_lowercase().contains("signature"),
         "no secrets in the audit: {log}"

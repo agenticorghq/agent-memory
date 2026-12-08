@@ -100,6 +100,7 @@ fn cost(line: &str) -> u32 {
 pub fn pack(
     rules: &[Delivery],
     conflicts: &[wire::Conflict],
+    reminders: &[String],
     ranked: Vec<(Memory, f64)>,
     unmatched: &[String],
     k: usize,
@@ -112,6 +113,10 @@ pub fn pack(
     for c in conflicts {
         text.line("CONFLICTS", format!("- {}", walk::conflict_line(c)));
     }
+    // REMINDERS (fired watchpoints, at most 5) are never dropped (recall §10 step 2).
+    for r in reminders {
+        text.line("REMINDERS", r.clone());
+    }
     if !unmatched.is_empty() {
         let words: Vec<String> = unmatched.iter().map(|w| for_render(w)).collect();
         text.line("_NOT_IN_MEMORY", format!("NOT IN MEMORY: {}", words.join(", ")));
@@ -119,7 +124,7 @@ pub fn pack(
     // SPEC: recall §8 warns `rules_over_budget` when rules exceed `max_tokens`; E1b counts the
     // never-dropped part (rules, conflicts and the NOT IN MEMORY line) against it.
     let base = estimate_tokens(&text.render());
-    let fence = if conflicts.is_empty() && unmatched.is_empty() {
+    let fence = if conflicts.is_empty() && unmatched.is_empty() && reminders.is_empty() {
         cost(FENCE_OPEN) + cost(FENCE_CLOSE)
     } else {
         0

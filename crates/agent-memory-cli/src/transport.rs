@@ -187,6 +187,20 @@ impl Write for Wire {
     }
 }
 
+/// Nothing is written to a Unix socket until its peer is this OS user and its directory is ours
+/// and `0700`: anyone else serving the path could take the cached token or a signature.
+fn check_unix_peer(path: &std::path::Path, s: &UnixStream) -> Result<(), ConnectError> {
+    let wrong = |why: String| ConnectError::WrongServer(format!("{}: {why}", path.display()));
+    let peer = agent_memory_platform::peer_credentials(s).map_err(|e| wrong(format!("the peer is unknown ({e})")))?;
+    if peer.uid != agent_memory_platform::effective_uid() {
+        return Err(wrong(format!("the socket is served by uid {}, not this user", peer.uid)));
+    }
+    if let Some(dir) = path.parent() {
+        agent_memory_platform::fs::check_private_dir(dir).map_err(|e| wrong(format!("the socket's directory is unsafe ({e})")))?;
+    }
+    Ok(())
+}
+
 fn offline_kind(e: &io::Error) -> bool {
     matches!(
         e.kind(),
@@ -212,6 +226,7 @@ pub fn connect(target: &Target, first_write: Option<&[u8]>, timeout: Duration) -
                     ConnectError::Other(format!("{}: {e}", path.display()))
                 }
             })?;
+            check_unix_peer(path, &s)?;
             Ok(Wire::Unix(s))
         }
         Target::Tls { host, port, pins } => {

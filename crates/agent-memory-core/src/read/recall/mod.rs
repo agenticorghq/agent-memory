@@ -17,6 +17,8 @@ pub mod temporal;
 pub mod tuning;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use agent_memory_proto::time::timestamp_ms;
 use agent_memory_proto::v1::{RecallInput, RecallOutput};
@@ -25,11 +27,12 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{Kind, Polarity, Trust};
 use crate::model::memory_to_wire;
-use crate::ports::{EmbedderState, Purpose};
+use crate::ports::{EmbedError, EmbedderState, Purpose};
 use crate::read::entities::{resolve, spot, Resolved};
 use crate::read::lexical;
 use crate::read::walk::{self, Key};
 use crate::runtime::codes::VectorQuery;
+use crate::runtime::query_pool::QueryHandle;
 use crate::storage::*;
 use graph::Seed;
 
@@ -101,47 +104,105 @@ fn resolve_all(txn: &dyn ReadTxn, names: &[String], weight: f64, set: &mut SeedS
     Ok(())
 }
 
-/// The vector generator: up to 50 memory rids by exact cosine, or why it did not run.
-fn vector(
-    ctx: &Ctx,
-    txn: &dyn ReadTxn,
-    f: &MemoryFilter,
-    query: &str,
-    deep: bool,
-    size: usize,
-) -> Result<Result<Vec<MemRid>, &'static str>, ApiError> {
+/// The vector branch of one recall (recall §3.5): the query embedding in flight on the query
+/// pool, or why there is none. The embedding is never cancelled: a late one finishes and fills
+/// the per-store cache for the next identical query.
+struct VectorBranch {
+    handle: Option<Arc<QueryHandle>>,
+    space: String,
+}
+
+impl VectorBranch {
+    fn off() -> Self {
+        Self {
+            handle: None,
+            space: String::new(),
+        }
+    }
+
+    fn active(&self) -> bool {
+        self.handle.is_some()
+    }
+}
+
+/// What waiting for the embedding gave.
+enum Embedded {
+    Ready(Vec<f32>),
+    /// The embedder failed (or the job was dropped): the vector branch is unavailable.
+    Failed,
+    /// Not done by the time asked.
+    NotYet,
+}
+
+/// Starts the vector branch: a cache hit is ready at once; otherwise the embedding of the query's
+/// first `query_embed_max_tokens` tokens is queued on the query pool.
+fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<VectorBranch, ApiError> {
     let Some(e) = ctx.engine.embedder.as_ref() else {
-        return Ok(Err("vector_unavailable"));
+        degraded.push("vector_unavailable".into());
+        return Ok(VectorBranch::off());
     };
     match e.state() {
         EmbedderState::Ready => {}
-        EmbedderState::Loading => return Ok(Err("vector_loading")),
-        _ => return Ok(Err("vector_unavailable")),
+        EmbedderState::Loading => {
+            degraded.push("vector_loading".into());
+            return Ok(VectorBranch::off());
+        }
+        _ => {
+            degraded.push("vector_unavailable".into());
+            return Ok(VectorBranch::off());
+        }
     }
     let agent = ctx.agent()?.clone();
     let space = e.space().space_name();
-    let key = (agent.clone(), format!("{space}\u{0}{}", blake3::hash(query.as_bytes()).to_hex()));
-    let cached = ctx.engine.query_vectors.lock().ok().and_then(|c| c.get(&key).cloned());
-    let v = match cached {
-        Some(v) => v,
-        None => {
-            let Ok(mut vs) = e.embed(Purpose::Query, &[query]) else {
-                return Ok(Err("vector_unavailable"));
-            };
-            let Some(v) = vs.pop() else { return Ok(Err("vector_unavailable")) };
-            if let Ok(mut c) = ctx.engine.query_vectors.lock() {
-                // At most 1,000 query vectors per store (storage §11).
-                if c.keys().filter(|k| k.0 == agent).count() >= 1_000 {
-                    c.retain(|k, _| k.0 != agent);
-                }
-                c.insert(key, v.clone());
-            }
-            v
+    let cut = e.query_cut(query, ctx.engine.cfg.recall.clamped().query_embed_max_tokens);
+    let key = format!("{space}\u{0}{}", cut.key);
+    let cached = ctx.engine.query_vectors.lock().ok().and_then(|mut c| c.get(&agent, &key));
+    if let Some(v) = cached {
+        return Ok(VectorBranch {
+            handle: Some(QueryHandle::ready(v)),
+            space,
+        });
+    }
+    let (e, cache) = (e.clone(), ctx.engine.query_vectors.clone());
+    let handle = ctx.engine.query_pool.submit(move || {
+        let mut vs = e.embed(Purpose::Query, &[cut.text.as_str()])?;
+        let v = vs.pop().ok_or_else(|| EmbedError("the embedder returned no vector".into()))?;
+        if let Ok(mut c) = cache.lock() {
+            // At most 1,000 query vectors per store, the least recently used leaving first.
+            c.insert(&agent, key, v.clone());
         }
-    };
+        Ok(v)
+    });
+    Ok(VectorBranch {
+        handle: Some(handle),
+        space,
+    })
+}
+
+/// Waits for the embedding until `until` (`now` polls).
+fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
+    let Some(h) = &b.handle else { return Embedded::Failed };
+    match h.wait_until(until) {
+        Some(Ok(v)) => Embedded::Ready(v),
+        Some(Err(_)) => Embedded::Failed,
+        None => Embedded::NotYet,
+    }
+}
+
+/// The vector generator over the query vector: up to `size` memory rids by exact cosine.
+fn vector_search(
+    ctx: &Ctx,
+    txn: &dyn ReadTxn,
+    f: &MemoryFilter,
+    space: &str,
+    v: &[f32],
+    deep: bool,
+    size: usize,
+) -> Result<Result<Vec<MemRid>, &'static str>, ApiError> {
+    let agent = ctx.agent()?.clone();
     let q = VectorQuery {
-        space: &space,
-        vector: &v,
+        space,
+        vector: v,
         k: size,
         filter: f,
         deep,
@@ -150,6 +211,17 @@ fn vector(
         Some(hits) => Ok(hits.into_iter().map(|h| h.0).collect()),
         None => Err("vector_unavailable"),
     })
+}
+
+/// `deadline_exceeded` when an explicit `deadline_ms` has passed.
+fn check_deadline(hard: Option<Instant>) -> Result<(), ApiError> {
+    if hard.is_some_and(|h| Instant::now() > h) {
+        return Err(ApiError::new(
+            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
+            "the lexical or graph generator was not done by the call's deadline",
+        ));
+    }
+    Ok(())
 }
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
@@ -241,6 +313,21 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         GENERATOR_SIZE
     };
     let mut degraded = Vec::new();
+    // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
+    // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
+    let rc = ctx.engine.cfg.recall.clamped();
+    let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
+    let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
+    let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
+    // Everything starts at once: the query embedding is queued before L runs.
+    let mut vb = VectorBranch::off();
+    if gens.vector && !query.trim().is_empty() {
+        if as_of.is_some() {
+            degraded.push("vector_as_of".to_string());
+        } else {
+            vb = start_vector(ctx, &query, &mut degraded)?;
+        }
+    }
     let lex = if gens.lexical && !query.trim().is_empty() {
         lexical::search(txn, &filter, &query, gsize as u32, &ctx.engine.lexical_config())?
     } else {
@@ -254,20 +341,30 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for (m, _) in &lex.hits {
         rows.insert(m.rid, m.clone());
     }
-    let v_list: Vec<MemRid> = if !gens.vector || query.trim().is_empty() {
-        vec![]
-    } else if as_of.is_some() {
-        degraded.push("vector_as_of".to_string());
-        vec![]
-    } else {
-        match vector(ctx, txn, &filter, &query, input.deep, gsize)? {
-            Ok(v) => v,
-            Err(why) => {
-                degraded.push(why.to_string());
-                vec![]
+    if let Some(d) = ctx.engine.recall_delay() {
+        std::thread::sleep(d);
+    }
+    check_deadline(hard)?;
+    // The graph's second wave starts now with whatever V has by then (`graph_waits_for_vector`
+    // waits for it, until the cut-off, so that the answer does not depend on timing).
+    let mut v_list: Vec<MemRid> = vec![];
+    if vb.active() {
+        let until = if rc.graph_waits_for_vector { cutoff } else { Instant::now() };
+        match embedded(&vb, until) {
+            Embedded::Ready(v) => {
+                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
+                    Ok(list) => v_list = list,
+                    Err(why) => degraded.push(why.to_string()),
+                }
+                vb.handle = None;
             }
+            Embedded::Failed => {
+                degraded.push("vector_unavailable".to_string());
+                vb.handle = None;
+            }
+            Embedded::NotYet => {}
         }
-    };
+    }
     let mut g_list = Vec::new();
     if gens.graph {
         let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
@@ -285,6 +382,24 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
         g_list = graph::spread(txn, &filter, &seeds, gsize)?.into_iter().map(|x| x.0).collect();
+    }
+    check_deadline(hard)?;
+    // The vector branch still running: wait for it until the cut-off, then leave it out. The
+    // embedding itself goes on and fills the cache.
+    if vb.active() {
+        match embedded(&vb, cutoff) {
+            Embedded::Ready(v) => match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
+                Ok(list) => v_list = list,
+                Err(why) => degraded.push(why.to_string()),
+            },
+            Embedded::Failed => degraded.push("vector_unavailable".to_string()),
+            Embedded::NotYet => {
+                if let Some(h) = &vb.handle {
+                    h.abandon();
+                }
+                degraded.push("vector_late".to_string());
+            }
+        }
     }
     let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
     for m in txn.memories(&missing)? {
@@ -353,7 +468,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     }
     let ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
-    let packed = pack::pack(&delivered, &conflicts, ranked, &lex.unmatched, k as usize, max_tokens);
+    // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
+    // tools (recall §14).
+    let (files, tools) = input
+        .touched
+        .as_ref()
+        .map(|t| (t.files.clone(), t.tools.clone()))
+        .unwrap_or_default();
+    let reminders = crate::read::reminders::lines(txn, &rule_seeds, &files, &tools)?;
+    let packed = pack::pack(&delivered, &conflicts, &reminders, ranked, &lex.unmatched, k as usize, max_tokens);
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }
