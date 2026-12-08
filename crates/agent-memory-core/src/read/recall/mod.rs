@@ -539,7 +539,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
             continue;
         }
-        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid))));
+        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid), &tuning.factors)));
     }
     if tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
@@ -565,7 +565,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 && filter.admits(&m)
                 && (kinds.is_empty() || kinds.contains(&m.kind()))
             {
-                let f = rank::factors_act(&m, t, acts.get(&m.rid));
+                let f = rank::factors_act(&m, t, acts.get(&m.rid), &tuning.factors);
                 seen.insert(m.rid);
                 scored.push((m, s * f));
             }
@@ -600,6 +600,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         vec![]
     };
+    // RELATIONSHIP lines (recall §10 step 3): the relationship core memory of each spotted person or
+    // agent, at most 2; they appear only in the text.
+    let mut relationship: Vec<String> = Vec::new();
+    for (n, _) in &set.seeds {
+        if relationship.len() < 2 && matches!(n.kind.as_str(), "person" | "agent") {
+            if let Some(c) = txn.relationship(n.rid)? {
+                let w = crate::identity::wire::core_to_wire(txn, &c)?;
+                relationship.push(format!("- {} {}", c.r#ref, crate::sanitize::for_render(&w.text)));
+            }
+        }
+    }
     let packed = pack::pack(
         &delivered,
         &conflicts,
@@ -608,6 +619,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         &lex.unmatched,
         k as usize,
         max_tokens,
+        &relationship,
         &snippets,
     );
     if packed.rules_over_budget {

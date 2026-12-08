@@ -678,6 +678,24 @@ impl WriteTxn for SqliteWriteTxn {
     }
     // P1b-B6 end
 
+    // P1b-B7
+    fn rewrite_texts(&mut self, t: &[TextRewrite]) -> Result<u64, StoreError> {
+        crate::forget::rewrite_texts(self.c(), t)
+    }
+
+    fn repoint_node(&mut self, from: NodeRid, into: NodeRid, limit: u32) -> Result<RepointReport, StoreError> {
+        crate::forget::repoint_node(self.c(), from, into, limit)
+    }
+
+    fn erase_node(&mut self, node: NodeRid, t: &Tombstone) -> Result<(), StoreError> {
+        crate::forget::erase_node(self.c(), node, t)
+    }
+
+    fn log_forget(&mut self, e: &ForgetLogEntry) -> Result<u64, StoreError> {
+        crate::forget::log_forget(self.c(), e)
+    }
+    // P1b-B7 end
+
     fn commit_notes(
         &mut self,
         scope: NoteScope,

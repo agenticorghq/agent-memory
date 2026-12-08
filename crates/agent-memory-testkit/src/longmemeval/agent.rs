@@ -140,7 +140,8 @@ pub fn tuned_conditions(specs: &[String]) -> Result<Vec<Condition>, String> {
 
 /// `name:key=value,...` with keys `cap=N` / `decay=X` (session diversity), `tw=X` (time-window
 /// boost), `to=X` (ordering weight), `av=X` / `al=X` (advice: vector / lexical scale), `nb=N@X`
-/// (neighbours of the top N hits at X times their score).
+/// (neighbours of the top N hits at X times their score), `ni=1` / `nr=1` (rank without the
+/// salience factor `I` / the activation factor `R`).
 pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
     let (name, rest) = spec
         .split_once(':')
@@ -157,6 +158,8 @@ pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
             "av" => t.advice.vector_scale = f(v)?,
             "al" => t.advice.lexical_scale = f(v)?,
             "fg" => t.facts.generator_size = f(v)? as usize,
+            "ni" => t.factors.no_salience = f(v)? != 0.0,
+            "nr" => t.factors.no_activation = f(v)? != 0.0,
             "nb" => {
                 let (n, d) = v.split_once('@').ok_or_else(|| format!("--tune {spec}: nb=N@X"))?;
                 t.neighbours.top = f(n)? as usize;

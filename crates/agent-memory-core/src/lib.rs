@@ -18,6 +18,7 @@ pub mod credentials;
 pub mod dispatch;
 pub mod engine;
 pub mod error;
+pub mod forget_person;
 pub mod identity;
 #[cfg(feature = "extraction")]
 pub mod ingest;

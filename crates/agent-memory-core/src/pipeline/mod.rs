@@ -111,14 +111,16 @@ pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, A
         return Ok(0);
     };
     let now = engine.now();
+    // Forgetting a person runs one step per round, apart from the stages (P1b B7).
+    let forgot = crate::forget_person::run_round(engine, agent)?;
     let kinds = claimable(engine);
     let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
         Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
     })?;
     if leases.is_empty() {
-        return Ok(0);
+        return Ok(forgot);
     }
-    let claimed = leases.len() as u64;
+    let claimed = leases.len() as u64 + forgot;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
     let ctx = StageCtx {
         now,
@@ -144,7 +146,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, A
                 JobKind::Link => link::run(txn, &lease, &ctx),
                 JobKind::Consolidate => consolidate::run(txn, &lease, now),
                 // Never claimed here: extraction belongs to workers (ingestion §7).
-                JobKind::Extract => Ok(()),
+                JobKind::Extract | JobKind::ForgetPerson => Ok(()),
             };
             finish(txn, &lease, sp, result, now)
         });

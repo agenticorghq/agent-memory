@@ -73,9 +73,20 @@ pub struct FactsTuning {
     pub generator_size: usize,
 }
 
+/// The factors of P1b (recall §3.2) are on; a bench condition turns one off to measure its effect
+/// (B10, evaluation §4.2: the calibration with `R` and `I` on, against the P1a ranking without).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FactorTuning {
+    /// Rank without `I` (salience).
+    pub no_salience: bool,
+    /// Rank without `R` (activation).
+    pub no_activation: bool,
+}
+
 /// The levers of one `recall`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct RecallTuning {
+    pub factors: FactorTuning,
     pub facts: FactsTuning,
     pub diversity: Diversity,
     pub temporal: TemporalTuning,

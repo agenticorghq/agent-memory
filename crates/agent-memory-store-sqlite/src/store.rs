@@ -447,6 +447,18 @@ impl Store for SqliteStore {
         r
     }
 
+    fn secure_cleanup(&self) -> Result<(), StoreError> {
+        let c = self.writer.take()?;
+        let r = crate::forget::optimize_indexes(&c)
+            .and_then(|_| c.execute_batch("VACUUM").map_err(|e| err("secure cleanup", e)))
+            .and_then(|_| {
+                c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+                    .map_err(|e| err("secure cleanup", e))
+            });
+        self.writer.put(c);
+        r
+    }
+
     fn checkpoint(&self) -> Result<(), StoreError> {
         let c = self.writer.take()?;
         let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));

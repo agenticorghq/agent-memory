@@ -423,3 +423,30 @@ fn a_retried_submit_applies_nothing_twice_and_a_retry_after_a_restart_too() {
         assert_eq!(extracted(&f).iter().filter(|m| m.text.contains("lives in Lisbon")).count(), 1);
     });
 }
+
+/// V19 (P1b B7): a job claimed before a person was forgotten (the privacy epoch moved) is refused
+/// at submit and goes back to the queue, to be claimed again against the redacted text.
+#[test]
+fn a_submit_after_a_person_was_forgotten_is_refused_and_requeued() {
+    on_both(|kind| {
+        let f = fx(kind);
+        run_episode(&f, 1);
+        ingest(&f, &fixture()["episodes"][2]).unwrap();
+        let job = claim_one(&f);
+        {
+            let s = store(&f);
+            let mut w = s.write(WriteOpts::default()).unwrap();
+            let epoch: u64 = w.meta_value("privacy_epoch").unwrap().and_then(|v| v.parse().ok()).unwrap_or(0);
+            w.set_meta_value("privacy_epoch", &(epoch + 1).to_string()).unwrap();
+            w.commit().unwrap();
+        }
+        let good = fixture()["episodes"][2]["output"].to_string();
+        let r = submit(&f, &job.job, &job.lease, &good);
+        assert!(is_stale(&r), "refused: {:?}", r.raw().error);
+        assert!(extracted(&f).iter().all(|m| !m.text.contains("Lisbon")), "nothing was applied");
+        assert_eq!(store(&f).read().unwrap().pipeline_depth().unwrap().leased_jobs, 0, "released");
+        let again = claim_one(&f);
+        let r = submit(&f, &again.job, &again.lease, &good);
+        assert!(r.ok(), "the fresh claim carries the new epoch: {:?}", r.raw().error);
+    });
+}

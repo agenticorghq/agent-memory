@@ -159,6 +159,9 @@ pub enum StaleRefs {
     Memory(String),
     /// An entity the extractor was offered no longer exists.
     Entity(String),
+    /// A person was forgotten in this store since the claim (V19): the extractor saw text that is
+    /// redacted now; the job is claimed again against the redacted text.
+    PrivacyEpoch,
 }
 
 impl StaleRefs {
@@ -168,6 +171,7 @@ impl StaleRefs {
             StaleRefs::Mismatch => "the recorded local ids belong to another claim".into(),
             StaleRefs::Memory(c) => format!("the memory behind {c} changed since the claim"),
             StaleRefs::Entity(n) => format!("the entity behind {n} is gone since the claim"),
+            StaleRefs::PrivacyEpoch => "a person was forgotten since the claim (privacy epoch changed)".into(),
         }
     }
 }
@@ -183,6 +187,7 @@ pub fn encode_refs(txn: &dyn ReadTxn, built: &Built, token: &str) -> Result<Stri
         .filter_map(|(c, rid)| by_rid.get(rid).map(|id| json!([c, id.hyphenated()])))
         .collect();
     Ok(json!({
+        "epoch": txn.meta_value("privacy_epoch")?.unwrap_or_default(),
         "token": token,
         "episode": built.episode.0,
         "messages": built.messages,
@@ -207,6 +212,10 @@ pub fn resolve_refs(
     };
     if v["token"] != token || v["episode"].as_u64() != Some(episode.0) {
         return Ok(Err(StaleRefs::Mismatch));
+    }
+    // V19: the privacy epoch at the claim must be the store's now.
+    if v["epoch"].as_str().unwrap_or_default() != txn.meta_value("privacy_epoch")?.unwrap_or_default() {
+        return Ok(Err(StaleRefs::PrivacyEpoch));
     }
     let pairs = |k: &str| -> Vec<(String, String)> {
         v[k].as_array()

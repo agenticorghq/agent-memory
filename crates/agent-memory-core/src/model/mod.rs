@@ -5,6 +5,7 @@ pub mod activation;
 pub mod enums;
 pub mod episode;
 pub mod export;
+pub mod forget;
 pub mod graph;
 pub mod identity;
 pub mod jobs;
