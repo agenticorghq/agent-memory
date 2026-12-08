@@ -1,0 +1,20 @@
+{
+ "questions_per_condition": 252,
+ "stats": {
+  "prompts": 756,
+  "with_facts_item": 756,
+  "files": 33,
+  "judge_files": 18
+ },
+ "negative_controls_caught": {
+  "has_answer flag": true,
+  "edited fact": true,
+  "invented fact": true,
+  "fact under another date": true,
+  "fact moved out of date order": true,
+  "facts over their cap": true,
+  "wrong question date": true,
+  "edited turn": true
+ },
+ "failures": []
+}

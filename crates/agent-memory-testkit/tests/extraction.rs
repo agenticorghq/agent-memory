@@ -75,18 +75,19 @@ struct Fx {
 }
 
 fn fx(kind: BackendKind) -> Fx {
+    fx_with(kind, |_| {})
+}
+
+fn fx_with(kind: BackendKind, tweak: impl FnOnce(&mut EngineConfig)) -> Fx {
     let inst = kind.make().unwrap();
+    let mut cfg = EngineConfig {
+        extract_jobs: true,
+        commit_threads: 2,
+        ..EngineConfig::default()
+    };
+    tweak(&mut cfg);
     let clock = Arc::new(VirtualClock::new(T0));
-    let engine = Engine::open(
-        EngineConfig {
-            extract_jobs: true,
-            commit_threads: 2,
-            ..EngineConfig::default()
-        },
-        inst.backend.clone(),
-        clock.clone(),
-        Arc::new(SeqIds::new(11)),
-    );
+    let engine = Engine::open(cfg, inst.backend.clone(), clock.clone(), Arc::new(SeqIds::new(11)));
     let create = agent_memory_core::proto::v1::AgentCreateRequest {
         meta: Some(RequestMeta::default()),
         input: Some(agent_memory_core::proto::v1::AgentCreateInput {
@@ -579,5 +580,195 @@ fn capture_limits_and_trust() {
         );
         assert_eq!(r.0.min_trust, Trust::External);
         assert_eq!(r.0.state, EpisodeState::Queued, "a worker is configured");
+    });
+}
+
+/// Two sessions of a person's life, one extracted fact each: where the user lives, said under two
+/// synonyms of one registered single-valued predicate, and an event dated by its text.
+fn life_episodes() -> Vec<Value> {
+    let mem = |text: &str, kind: &str, predicate: &str, object: &str, valid_from: Value| {
+        serde_json::json!({"text": text, "kind": kind, "about": ["User", object], "subject": "User", "predicate": predicate,
+            "object": object, "confidence": 0.9, "valid_from": valid_from, "valid_to": null, "time_bounded": false,
+            "stack": null, "evidence": [0], "supersedes": []})
+    };
+    let out = |memories: Vec<Value>, objects: &[&str]| {
+        let mut entities = vec![serde_json::json!({"name": "User", "kind": "person", "match": null, "aliases": []})];
+        entities.extend(
+            objects
+                .iter()
+                .map(|o| serde_json::json!({"name": o, "kind": "place", "match": null, "aliases": []})),
+        );
+        serde_json::json!({"entities": entities, "memories": memories, "rule_proposals": [], "feedback": [], "opinion_updates": [], "watchpoints": []})
+    };
+    vec![
+        serde_json::json!({"name": "a", "session": "s-a", "at": "2026-06-01T10:00:00Z", "raw_turns": false,
+            "messages": [{"role": "user", "text": "I live in Seattle."}],
+            "output": out(vec![mem("The user lives in Seattle.", "fact", "RESIDES_IN", "Seattle", Value::Null)], &["Seattle"])}),
+        serde_json::json!({"name": "b", "session": "s-b", "at": "2026-09-01T10:00:00Z", "raw_turns": false,
+            "messages": [{"role": "user", "text": "I moved to Portland two weeks ago."}],
+            "output": out(vec![
+                mem("The user lives in Portland.", "fact", "LIVES_IN", "Portland", Value::Null),
+                mem("The user moved to Portland two weeks ago.", "event", "MOVED_TO", "Portland", Value::Null),
+            ], &["Portland"])}),
+    ]
+}
+
+fn run_life(f: &Fx) {
+    let fixture = Fixture {
+        episodes: life_episodes(),
+        calls: AtomicUsize::new(0),
+    };
+    for ep in life_episodes() {
+        ingest(f, &ep).unwrap();
+        let (_, r) = Worker::new(&f.engine, &fixture, "test").run(1, &[AGENT.to_string()]);
+        assert!(r.iter().all(|x| x.error.is_none() && !x.invalid_payload), "{r:?}");
+        settle(f);
+    }
+}
+
+#[test]
+fn an_outdated_single_valued_fact_is_superseded_across_sessions_and_stays_in_the_history() {
+    on_both(|kind| {
+        let f = fx(kind);
+        run_life(&f);
+        let all = extracted(&f);
+        let seattle = find(&all, "lives in Seattle");
+        let portland = find(&all, "lives in Portland");
+        let t = |s: &str| agent_memory_core::proto::time::parse_ms(s).unwrap();
+        assert_eq!(
+            seattle.triple.as_ref().map(|t| t.predicate.as_str()),
+            Some("LIVES_IN"),
+            "the synonym is read as the registered predicate"
+        );
+        assert_eq!(
+            seattle.valid_to,
+            Some(t("2026-09-01T10:00:00Z")),
+            "ended at the new value's valid_from"
+        );
+        assert_eq!(portland.supersedes, Some(seattle.rid));
+        assert_eq!(portland.valid_to, None);
+        // The event is dated two weeks before the second session; the move's claim is not single-valued.
+        let moved = find(&all, "moved to Portland two weeks ago");
+        assert_eq!(moved.valid_from, t("2026-08-18T00:00:00Z"), "dated by its text");
+        // Current recall holds the new value only; `as_of` the old time returns the old one.
+        let recall = |as_of: Option<i64>| -> Vec<String> {
+            let req = RecallRequest {
+                meta: Some(RequestMeta {
+                    agent: AGENT.into(),
+                    ..Default::default()
+                }),
+                input: Some(RecallInput {
+                    query: Some("Where does the user live?".into()),
+                    k: Some(20),
+                    as_of: as_of.map(ms_timestamp),
+                    ..Default::default()
+                }),
+            };
+            let reply = f.engine.handle(&Caller::agent(AGENT, "dev"), "Recall", &req.encode_to_vec());
+            RecallResponse::decode(reply.response.as_slice())
+                .unwrap()
+                .data
+                .unwrap()
+                .memories
+                .into_iter()
+                .map(|m| m.text)
+                .collect()
+        };
+        let now = recall(None);
+        assert!(
+            now.iter().any(|x| x.contains("lives in Portland")) && !now.iter().any(|x| x.contains("lives in Seattle")),
+            "{now:?}"
+        );
+        let then = recall(Some(t("2026-07-01T00:00:00Z")));
+        assert!(
+            then.iter().any(|x| x.contains("lives in Seattle")) && !then.iter().any(|x| x.contains("lives in Portland")),
+            "{then:?}"
+        );
+    });
+}
+
+#[test]
+fn the_i3_levers_can_be_switched_off_to_reproduce_i2() {
+    on_both(|kind| {
+        let f = fx_with(kind, |c| {
+            c.supersede_extracted = false;
+            c.date_events = false;
+        });
+        run_life(&f);
+        let all = extracted(&f);
+        assert_eq!(find(&all, "lives in Seattle").valid_to, None, "both values stay current");
+        let moved = find(&all, "moved to Portland two weeks ago");
+        assert_eq!(
+            moved.valid_from,
+            agent_memory_core::proto::time::parse_ms("2026-09-01T10:00:00Z").unwrap()
+        );
+    });
+}
+
+/// A recall of named kinds draws its candidates from the whole store: with 120 events that match
+/// as well as 40 facts, the top 50 of every list are events written first. The facts generator
+/// (tuning `facts.generator_size`) widens the lists of such a recall.
+#[test]
+fn the_facts_generator_widens_a_recall_of_named_kinds() {
+    use agent_memory_core::read::recall::tuning::{FactsTuning, RecallTuning};
+    on_both(|kind| {
+        let f = fx(kind);
+        for (n, kind_word, count) in [("event", MemoryKind::Event, 120), ("fact", MemoryKind::Fact, 40)] {
+            for i in 0..count {
+                let req = RememberRequest {
+                    meta: Some(meta("s-bulk")),
+                    input: Some(RememberInput {
+                        text: format!("The {n} number {i} concerned the harbour lighthouse repainting schedule."),
+                        kind: Some(kind_word as i32),
+                        valid_from: Some(ms_timestamp(T0 - 86_400_000)),
+                        ..Default::default()
+                    }),
+                };
+                assert!(f.engine.handle(&admin(), "Remember", &req.encode_to_vec()).ok());
+            }
+        }
+        settle(&f);
+        f.engine.set_recall_generators(Generators {
+            lexical: true,
+            vector: false,
+            graph: false,
+        });
+        let facts_recalled = |size: usize, kinds: Vec<i32>| -> usize {
+            f.engine.set_recall_tuning(Some(RecallTuning {
+                facts: FactsTuning { generator_size: size },
+                ..Default::default()
+            }));
+            let req = RecallRequest {
+                meta: Some(RequestMeta {
+                    agent: AGENT.into(),
+                    ..Default::default()
+                }),
+                input: Some(RecallInput {
+                    query: Some("harbour lighthouse repainting schedule".into()),
+                    k: Some(100),
+                    max_tokens: Some(8000),
+                    kinds,
+                    ..Default::default()
+                }),
+            };
+            let reply = f.engine.handle(&Caller::agent(AGENT, "dev"), "Recall", &req.encode_to_vec());
+            let resp = RecallResponse::decode(reply.response.as_slice()).unwrap();
+            resp.data
+                .unwrap()
+                .memories
+                .iter()
+                .filter(|m| m.text.starts_with("The fact"))
+                .count()
+        };
+        let fact = vec![MemoryKind::Fact as i32];
+        let narrow = facts_recalled(0, fact.clone());
+        let wide = facts_recalled(300, fact.clone());
+        assert!(narrow < 40, "the shared 50 candidates hold {narrow} of the 40 facts");
+        assert_eq!(wide, 40, "the facts generator reaches them all");
+        assert_eq!(
+            facts_recalled(300, vec![]),
+            facts_recalled(0, vec![]),
+            "a recall without kinds is unchanged"
+        );
     });
 }

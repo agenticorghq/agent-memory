@@ -1,0 +1,766 @@
+{
+ "before": {
+  "all/ALL": {
+   "n": 419,
+   "facts": 22196,
+   "with_triple": 12159,
+   "single_valued": 45,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 3992
+  },
+  "all/knowledge-update": {
+   "n": 72,
+   "facts": 3553,
+   "with_triple": 1895,
+   "single_valued": 7,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 678
+  },
+  "all/multi-session": {
+   "n": 121,
+   "facts": 6622,
+   "with_triple": 3744,
+   "single_valued": 13,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1226
+  },
+  "all/single-session-assistant": {
+   "n": 5,
+   "facts": 219,
+   "with_triple": 136,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 32
+  },
+  "all/single-session-preference": {
+   "n": 30,
+   "facts": 1114,
+   "with_triple": 516,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 155
+  },
+  "all/single-session-user": {
+   "n": 64,
+   "facts": 2982,
+   "with_triple": 1490,
+   "single_valued": 10,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 528
+  },
+  "all/temporal-reasoning": {
+   "n": 127,
+   "facts": 7706,
+   "with_triple": 4378,
+   "single_valued": 12,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1373
+  },
+  "confirm/ALL": {
+   "n": 211,
+   "facts": 10966,
+   "with_triple": 6011,
+   "single_valued": 25,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1720
+  },
+  "confirm/knowledge-update": {
+   "n": 36,
+   "facts": 1757,
+   "with_triple": 984,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 227
+  },
+  "confirm/multi-session": {
+   "n": 61,
+   "facts": 3339,
+   "with_triple": 1941,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 631
+  },
+  "confirm/single-session-assistant": {
+   "n": 3,
+   "facts": 120,
+   "with_triple": 64,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 9
+  },
+  "confirm/single-session-preference": {
+   "n": 15,
+   "facts": 537,
+   "with_triple": 242,
+   "single_valued": 0,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 26
+  },
+  "confirm/single-session-user": {
+   "n": 32,
+   "facts": 1370,
+   "with_triple": 582,
+   "single_valued": 4,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 137
+  },
+  "confirm/temporal-reasoning": {
+   "n": 64,
+   "facts": 3843,
+   "with_triple": 2198,
+   "single_valued": 7,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 690
+  },
+  "fit/ALL": {
+   "n": 208,
+   "facts": 11230,
+   "with_triple": 6148,
+   "single_valued": 20,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 2272
+  },
+  "fit/knowledge-update": {
+   "n": 36,
+   "facts": 1796,
+   "with_triple": 911,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 451
+  },
+  "fit/multi-session": {
+   "n": 60,
+   "facts": 3283,
+   "with_triple": 1803,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 595
+  },
+  "fit/single-session-assistant": {
+   "n": 2,
+   "facts": 99,
+   "with_triple": 72,
+   "single_valued": 0,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 23
+  },
+  "fit/single-session-preference": {
+   "n": 15,
+   "facts": 577,
+   "with_triple": 274,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 129
+  },
+  "fit/single-session-user": {
+   "n": 32,
+   "facts": 1612,
+   "with_triple": 908,
+   "single_valued": 6,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 391
+  },
+  "fit/temporal-reasoning": {
+   "n": 63,
+   "facts": 3863,
+   "with_triple": 2180,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 683
+  }
+ },
+ "after": {
+  "all/ALL": {
+   "n": 419,
+   "facts": 22196,
+   "with_triple": 12159,
+   "single_valued": 45,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 3992
+  },
+  "all/knowledge-update": {
+   "n": 72,
+   "facts": 3553,
+   "with_triple": 1895,
+   "single_valued": 7,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 678
+  },
+  "all/multi-session": {
+   "n": 121,
+   "facts": 6622,
+   "with_triple": 3744,
+   "single_valued": 13,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1226
+  },
+  "all/single-session-assistant": {
+   "n": 5,
+   "facts": 219,
+   "with_triple": 136,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 32
+  },
+  "all/single-session-preference": {
+   "n": 30,
+   "facts": 1114,
+   "with_triple": 516,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 155
+  },
+  "all/single-session-user": {
+   "n": 64,
+   "facts": 2982,
+   "with_triple": 1490,
+   "single_valued": 10,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 528
+  },
+  "all/temporal-reasoning": {
+   "n": 127,
+   "facts": 7706,
+   "with_triple": 4378,
+   "single_valued": 12,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1373
+  },
+  "confirm/ALL": {
+   "n": 211,
+   "facts": 10966,
+   "with_triple": 6011,
+   "single_valued": 25,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1720
+  },
+  "confirm/knowledge-update": {
+   "n": 36,
+   "facts": 1757,
+   "with_triple": 984,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 227
+  },
+  "confirm/multi-session": {
+   "n": 61,
+   "facts": 3339,
+   "with_triple": 1941,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 631
+  },
+  "confirm/single-session-assistant": {
+   "n": 3,
+   "facts": 120,
+   "with_triple": 64,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 9
+  },
+  "confirm/single-session-preference": {
+   "n": 15,
+   "facts": 537,
+   "with_triple": 242,
+   "single_valued": 0,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 26
+  },
+  "confirm/single-session-user": {
+   "n": 32,
+   "facts": 1370,
+   "with_triple": 582,
+   "single_valued": 4,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 137
+  },
+  "confirm/temporal-reasoning": {
+   "n": 64,
+   "facts": 3843,
+   "with_triple": 2198,
+   "single_valued": 7,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 690
+  },
+  "fit/ALL": {
+   "n": 208,
+   "facts": 11230,
+   "with_triple": 6148,
+   "single_valued": 20,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 2272
+  },
+  "fit/knowledge-update": {
+   "n": 36,
+   "facts": 1796,
+   "with_triple": 911,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 451
+  },
+  "fit/multi-session": {
+   "n": 60,
+   "facts": 3283,
+   "with_triple": 1803,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 595
+  },
+  "fit/single-session-assistant": {
+   "n": 2,
+   "facts": 99,
+   "with_triple": 72,
+   "single_valued": 0,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 23
+  },
+  "fit/single-session-preference": {
+   "n": 15,
+   "facts": 577,
+   "with_triple": 274,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 129
+  },
+  "fit/single-session-user": {
+   "n": 32,
+   "facts": 1612,
+   "with_triple": 908,
+   "single_valued": 6,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 391
+  },
+  "fit/temporal-reasoning": {
+   "n": 63,
+   "facts": 3863,
+   "with_triple": 2180,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 683
+  }
+ },
+ "before_fg": {
+  "all/ALL": {
+   "n": 419,
+   "facts": 33914,
+   "with_triple": 15229,
+   "single_valued": 64,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 4888
+  },
+  "all/knowledge-update": {
+   "n": 72,
+   "facts": 5872,
+   "with_triple": 2504,
+   "single_valued": 14,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 886
+  },
+  "all/multi-session": {
+   "n": 121,
+   "facts": 9758,
+   "with_triple": 4594,
+   "single_valued": 14,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1467
+  },
+  "all/single-session-assistant": {
+   "n": 5,
+   "facts": 403,
+   "with_triple": 196,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 48
+  },
+  "all/single-session-preference": {
+   "n": 30,
+   "facts": 2439,
+   "with_triple": 837,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 374
+  },
+  "all/single-session-user": {
+   "n": 64,
+   "facts": 5184,
+   "with_triple": 2112,
+   "single_valued": 15,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 667
+  },
+  "all/temporal-reasoning": {
+   "n": 127,
+   "facts": 10258,
+   "with_triple": 4986,
+   "single_valued": 17,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1446
+  },
+  "confirm/ALL": {
+   "n": 211,
+   "facts": 17070,
+   "with_triple": 7654,
+   "single_valued": 35,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 2216
+  },
+  "confirm/knowledge-update": {
+   "n": 36,
+   "facts": 2947,
+   "with_triple": 1319,
+   "single_valued": 9,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 357
+  },
+  "confirm/multi-session": {
+   "n": 61,
+   "facts": 4918,
+   "with_triple": 2400,
+   "single_valued": 9,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 799
+  },
+  "confirm/single-session-assistant": {
+   "n": 3,
+   "facts": 245,
+   "with_triple": 98,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 13
+  },
+  "confirm/single-session-preference": {
+   "n": 15,
+   "facts": 1220,
+   "with_triple": 414,
+   "single_valued": 0,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 115
+  },
+  "confirm/single-session-user": {
+   "n": 32,
+   "facts": 2587,
+   "with_triple": 913,
+   "single_valued": 7,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 210
+  },
+  "confirm/temporal-reasoning": {
+   "n": 64,
+   "facts": 5153,
+   "with_triple": 2510,
+   "single_valued": 9,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 722
+  },
+  "fit/ALL": {
+   "n": 208,
+   "facts": 16844,
+   "with_triple": 7575,
+   "single_valued": 29,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 2672
+  },
+  "fit/knowledge-update": {
+   "n": 36,
+   "facts": 2925,
+   "with_triple": 1185,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 529
+  },
+  "fit/multi-session": {
+   "n": 60,
+   "facts": 4840,
+   "with_triple": 2194,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 668
+  },
+  "fit/single-session-assistant": {
+   "n": 2,
+   "facts": 158,
+   "with_triple": 98,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 35
+  },
+  "fit/single-session-preference": {
+   "n": 15,
+   "facts": 1219,
+   "with_triple": 423,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 259
+  },
+  "fit/single-session-user": {
+   "n": 32,
+   "facts": 2597,
+   "with_triple": 1199,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 457
+  },
+  "fit/temporal-reasoning": {
+   "n": 63,
+   "facts": 5105,
+   "with_triple": 2476,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 724
+  }
+ },
+ "after_fg": {
+  "all/ALL": {
+   "n": 419,
+   "facts": 33914,
+   "with_triple": 15227,
+   "single_valued": 62,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 4888
+  },
+  "all/knowledge-update": {
+   "n": 72,
+   "facts": 5872,
+   "with_triple": 2502,
+   "single_valued": 12,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 886
+  },
+  "all/multi-session": {
+   "n": 121,
+   "facts": 9758,
+   "with_triple": 4594,
+   "single_valued": 14,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1467
+  },
+  "all/single-session-assistant": {
+   "n": 5,
+   "facts": 403,
+   "with_triple": 196,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 48
+  },
+  "all/single-session-preference": {
+   "n": 30,
+   "facts": 2439,
+   "with_triple": 837,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 374
+  },
+  "all/single-session-user": {
+   "n": 64,
+   "facts": 5184,
+   "with_triple": 2112,
+   "single_valued": 15,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 667
+  },
+  "all/temporal-reasoning": {
+   "n": 127,
+   "facts": 10258,
+   "with_triple": 4986,
+   "single_valued": 17,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 1446
+  },
+  "confirm/ALL": {
+   "n": 211,
+   "facts": 17070,
+   "with_triple": 7653,
+   "single_valued": 34,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 2216
+  },
+  "confirm/knowledge-update": {
+   "n": 36,
+   "facts": 2947,
+   "with_triple": 1318,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 357
+  },
+  "confirm/multi-session": {
+   "n": 61,
+   "facts": 4918,
+   "with_triple": 2400,
+   "single_valued": 9,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 799
+  },
+  "confirm/single-session-assistant": {
+   "n": 3,
+   "facts": 245,
+   "with_triple": 98,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 13
+  },
+  "confirm/single-session-preference": {
+   "n": 15,
+   "facts": 1220,
+   "with_triple": 414,
+   "single_valued": 0,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 115
+  },
+  "confirm/single-session-user": {
+   "n": 32,
+   "facts": 2587,
+   "with_triple": 913,
+   "single_valued": 7,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 210
+  },
+  "confirm/temporal-reasoning": {
+   "n": 64,
+   "facts": 5153,
+   "with_triple": 2510,
+   "single_valued": 9,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 722
+  },
+  "fit/ALL": {
+   "n": 208,
+   "facts": 16844,
+   "with_triple": 7574,
+   "single_valued": 28,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 2672
+  },
+  "fit/knowledge-update": {
+   "n": 36,
+   "facts": 2925,
+   "with_triple": 1184,
+   "single_valued": 4,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 529
+  },
+  "fit/multi-session": {
+   "n": 60,
+   "facts": 4840,
+   "with_triple": 2194,
+   "single_valued": 5,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 668
+  },
+  "fit/single-session-assistant": {
+   "n": 2,
+   "facts": 158,
+   "with_triple": 98,
+   "single_valued": 1,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 35
+  },
+  "fit/single-session-preference": {
+   "n": 15,
+   "facts": 1219,
+   "with_triple": 423,
+   "single_valued": 2,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 259
+  },
+  "fit/single-session-user": {
+   "n": 32,
+   "facts": 2597,
+   "with_triple": 1199,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 457
+  },
+  "fit/temporal-reasoning": {
+   "n": 63,
+   "facts": 5105,
+   "with_triple": 2476,
+   "single_valued": 8,
+   "pairs": 0,
+   "questions_with_pair": 0,
+   "loose_pairs": 724
+  }
+ }
+}

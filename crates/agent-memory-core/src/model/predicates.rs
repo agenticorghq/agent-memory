@@ -184,15 +184,33 @@ pub const BUILTIN: &[Predicate] = &[
     p!("USES_ALGORITHM", "attribute", true, None, false, &["service"], &["concept"], false),
     p!("LOCATED_IN", "attribute", true, None, false, ANY, &["place", "repo", "file"], false),
     // SPEC: storage §3.3 lists no predicates for what a person's life holds one value of at a time.
-    // The I2 extraction proposed them under free verbs (LIVES_IN 89, WORKS_AT 65, WORKS_AS 19, NAMED
-    // 16, HAS_BIRTHDAY 8 in 46k triples), as cardinality `many`, so an outdated value stayed current
-    // next to the new one. I3 registers these five as cardinality `one` and reads a few synonyms as
-    // them (`canonical`); every other free verb stays `custom`, `many`.
+    // The I2 extraction proposed them under free verbs (LIVES_IN 89, WORKS_AT 65, WORKS_AS 19 in 46k
+    // triples), as cardinality `many`, so an outdated value stayed current next to the new one. I3
+    // registers these three as cardinality `one` and reads a few synonyms as them (`canonical`); every
+    // other free verb stays `custom`, `many`. NAMED and HAS_BIRTHDAY were tried and left out: a person
+    // has several named things (a cat and a dog) and several birthdays to remember, so a new value is
+    // not a replacement (the run showed "the cat is named X" ended by "the dog is named Y").
     p!("LIVES_IN", "attribute", true, None, false, &["person", "agent"], &["place"], false),
-    p!("WORKS_AT", "attribute", true, None, false, &["person", "agent"], &["organization"], false),
-    p!("WORKS_AS", "attribute", true, None, false, &["person", "agent"], &["concept"], false),
-    p!("NAMED", "attribute", true, None, false, ANY, &["concept"], false),
-    p!("HAS_BIRTHDAY", "attribute", true, None, false, &["person", "agent"], &["concept"], false),
+    p!(
+        "WORKS_AT",
+        "attribute",
+        true,
+        None,
+        false,
+        &["person", "agent"],
+        &["organization"],
+        false
+    ),
+    p!(
+        "WORKS_AS",
+        "attribute",
+        true,
+        None,
+        false,
+        &["person", "agent"],
+        &["concept"],
+        false
+    ),
 ];
 
 /// Synonyms of the registered predicates an extractor tends to write, and the predicate they are
@@ -212,12 +230,6 @@ const ALIASES: &[(&str, &str)] = &[
     ("HAS_JOB_TITLE", "WORKS_AS"),
     ("HAS_OCCUPATION", "WORKS_AS"),
     ("HAS_PROFESSION", "WORKS_AS"),
-    ("IS_NAMED", "NAMED"),
-    ("HAS_NAME", "NAMED"),
-    ("IS_CALLED", "NAMED"),
-    ("CALLED", "NAMED"),
-    ("BIRTHDAY_IS", "HAS_BIRTHDAY"),
-    ("BORN_ON", "HAS_BIRTHDAY"),
 ];
 
 /// The registry name a predicate is read as: itself, or the registered predicate it is a synonym
@@ -260,13 +272,20 @@ mod tests {
         assert_eq!(implied_kind("REPORTS_TO", true), None);
         assert_eq!(implied_kind("USES_ALGORITHM", true), Some("service"));
         assert_eq!(implied_kind("CUSTOM_THING", true), None);
-        for p in ["LIVES_IN", "WORKS_AT", "WORKS_AS", "NAMED", "HAS_BIRTHDAY"] {
+        for p in ["LIVES_IN", "WORKS_AT", "WORKS_AS"] {
             assert!(is_single(p), "{p}");
         }
+        assert!(
+            !is_single("NAMED") && !is_single("HAS_BIRTHDAY"),
+            "a person has several named things and birthdays"
+        );
         assert_eq!(canonical("RESIDES_IN"), "LIVES_IN");
-        assert_eq!(canonical("BORN_ON"), "HAS_BIRTHDAY");
+        assert_eq!(canonical("HAS_NAME"), "HAS_NAME");
         assert_eq!(canonical("LIVED_IN"), "LIVED_IN");
         assert!(ALIASES.iter().all(|(_, to)| is_single(to) && lookup(to).is_some()));
-        assert!(ALIASES.iter().all(|(from, _)| lookup(from).is_none()), "an alias is not itself registered");
+        assert!(
+            ALIASES.iter().all(|(from, _)| lookup(from).is_none()),
+            "an alias is not itself registered"
+        );
     }
 }

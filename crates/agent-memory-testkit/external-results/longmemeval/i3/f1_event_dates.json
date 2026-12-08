@@ -1,0 +1,21 @@
+{
+  "by_shape": {
+    "left: iso date": 845,
+    "left: last <weekday or unit>": 95,
+    "left: month name": 36,
+    "left: n units ago": 19,
+    "left: none": 8883,
+    "left: recently / today": 798,
+    "resolved: iso date": 9,
+    "resolved: month name": 1
+  },
+  "cache_files": 18464,
+  "dated_after_pct": 36.0,
+  "events": 16679,
+  "left_on_session_day": 10686,
+  "left_on_session_day_pct": 64.1,
+  "model_dated_other_day": 5993,
+  "model_dated_pct": 35.9,
+  "resolved_by_text": 10,
+  "resolved_pct_of_events": 0.1
+}

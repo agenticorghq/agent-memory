@@ -17,7 +17,7 @@ use super::input::Built;
 use super::schema;
 use crate::model::enums::{Kind, Trust};
 use crate::model::predicates;
-use crate::read::recall::temporal;
+use crate::read::recall::dates;
 use crate::redact::redact;
 use crate::sanitize::sanitize;
 use crate::storage::*;
@@ -234,7 +234,7 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
         // episode's day and the text names exactly one earlier day, `valid_from` is that day (start
         // of the UTC day); an ambiguous or later date, and every non-event, is left alone.
         if ctx.date_events && kind == Kind::Event && valid_from.div_euclid(DAY_MS) == ctx.occurred_at.div_euclid(DAY_MS) {
-            if let Some(t) = temporal::event_date(&text, ctx.occurred_at).filter(|t| *t < valid_from.div_euclid(DAY_MS) * DAY_MS) {
+            if let Some(t) = dates::event_date(&text, ctx.occurred_at).filter(|t| *t < valid_from.div_euclid(DAY_MS) * DAY_MS) {
                 valid_from = t.clamp(lo, hi);
                 out.dated_from_text += 1;
             }

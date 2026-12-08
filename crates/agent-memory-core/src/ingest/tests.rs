@@ -325,3 +325,93 @@ fn identical_memories_of_one_payload_are_stored_once() {
     .unwrap();
     assert_eq!(v.memories.len(), 1);
 }
+
+#[test]
+fn v10_an_event_left_on_the_episodes_day_is_dated_by_its_text() {
+    use agent_memory_proto::time::format_day;
+    const DAY: i64 = 86_400_000;
+    let f = fx();
+    let at = |n: i64| (T0.div_euclid(DAY) - n) * DAY;
+    let iso = format_day(at(3));
+    let ev = |text: String, extra: Value| {
+        let mut m = memory(json!({"text": text, "kind": "event"}));
+        for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+            m[k] = v;
+        }
+        m
+    };
+    let v = run(
+        &f,
+        &payload(
+            vec![
+                ev(format!("The user bought a bike on {iso}."), json!({})),
+                ev("The user went hiking yesterday.".into(), json!({})),
+                ev("The user started a course two weeks ago.".into(), json!({})),
+                ev("The user adopted a dog recently.".into(), json!({})),
+                ev("The user and a friend went away in the last days of a long trip.".into(), json!({})),
+                // The model's own date wins; a fact is not an event; the plan is not an earlier day.
+                ev(
+                    format!("The user bought a bike on {iso}."),
+                    json!({"valid_from": "2020-01-01T00:00:00Z", "text": "The user bought a bike on 2020-01-01, not 2026."}),
+                ),
+                memory(json!({"text": format!("The user's car was serviced on {iso}."), "kind": "fact"})),
+                ev(
+                    format!("The user will attend a wedding on {}.", format_day(T0 + 10 * DAY)),
+                    json!({}),
+                ),
+            ],
+            vec![],
+        ),
+    )
+    .unwrap();
+    let from: Vec<i64> = v.memories.iter().map(|m| m.valid_from).collect();
+    assert_eq!(from[0], at(3), "an absolute date");
+    assert_eq!(from[1], at(1), "yesterday");
+    assert_eq!(from[2], at(14), "two weeks ago");
+    assert_eq!(from[3], T0, "no date: the episode time");
+    assert_eq!(from[4], T0, "no expression");
+    assert_eq!(from[5], 1_577_836_800_000, "the model's date stays");
+    assert_eq!(from[6], T0, "a fact keeps the episode time");
+    assert_eq!(from[7], T0, "a later date is a plan");
+    assert_eq!(v.dated_from_text, 3);
+}
+
+#[test]
+fn v10_event_dating_can_be_switched_off() {
+    let f = fx();
+    let p = payload(
+        vec![memory(json!({"text": "The user went hiking yesterday.", "kind": "event"}))],
+        vec![],
+    );
+    let v = validate(
+        &p,
+        &Ctx {
+            messages: &f.messages,
+            built: &f.built,
+            current: &f.current,
+            occurred_at: T0,
+            date_events: false,
+        },
+    )
+    .unwrap();
+    assert_eq!((v.memories[0].valid_from, v.dated_from_text), (T0, 0));
+}
+
+#[test]
+fn v12_synonyms_of_registered_predicates_are_read_as_them() {
+    let f = fx();
+    let e = |n: &str| json!({"name": n, "kind": "person", "match": null, "aliases": []});
+    let m = |p: &str, o: &str| {
+        memory(json!({"text": format!("The user {p} {o}."), "subject": "User", "predicate": p, "object": o, "about": ["User", o]}))
+    };
+    let v = run(
+        &f,
+        &payload(
+            vec![m("RESIDES_IN", "Seattle"), m("LIVED_IN", "Boston"), m("LIVES_IN", "Portland")],
+            vec![e("User"), e("Seattle"), e("Boston"), e("Portland")],
+        ),
+    )
+    .unwrap();
+    let preds: Vec<&str> = v.memories.iter().filter_map(|m| m.triple.as_ref()).map(|t| t.1.as_str()).collect();
+    assert_eq!(preds, ["LIVES_IN", "LIVED_IN", "LIVES_IN"]);
+}

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use agent_memory_proto::v1::{EventKind, MentionRole};
 
 use crate::error::ApiError;
-use crate::model::enums::{Origin, RetiredReason, Stage, Status, StoredKind};
+use crate::model::enums::{RetiredReason, Stage, Status, StoredKind};
 use crate::model::predicates;
 use crate::model::{parse_ref, short_ref, RefInput, RefKind};
 use crate::storage::*;
@@ -156,10 +156,7 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
         txn.put_mentions(&mentions)?;
         spans(txn, &m, &mentions)?;
         if let Some(c) = &claim {
-            if live(m.status)
-                && predicates::is_single(&c.predicate)
-                && (ctx.supersede_extracted || m.origin != Origin::Extracted)
-            {
+            if live(m.status) && predicates::is_single(&c.predicate) && (ctx.supersede_extracted || m.origin != Origin::Extracted) {
                 supersede(txn, &m, c, now)?;
             }
         }

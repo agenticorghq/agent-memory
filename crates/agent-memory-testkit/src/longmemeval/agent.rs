@@ -156,6 +156,7 @@ pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
             "to" => t.temporal.order = f(v)?,
             "av" => t.advice.vector_scale = f(v)?,
             "al" => t.advice.lexical_scale = f(v)?,
+            "fg" => t.facts.generator_size = f(v)? as usize,
             "nb" => {
                 let (n, d) = v.split_once('@').ok_or_else(|| format!("--tune {spec}: nb=N@X"))?;
                 t.neighbours.top = f(n)? as usize;
@@ -308,6 +309,8 @@ pub struct Settings<'a> {
     pub extract_cache: Option<&'a Path>,
     /// The prompt profile the recorded outputs were made with.
     pub profile: agent_memory_extract::prompt::Profile,
+    pub date_events: bool,
+    pub supersede_extracted: bool,
     /// `recall`'s `k` and token budget.
     pub k: u32,
     pub max_tokens: u32,
@@ -329,6 +332,8 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         commit_threads: 2,
         max_open_stores: 4,
         extract_jobs: s.episodes && s.extract_cache.is_some(),
+        date_events: s.date_events,
+        supersede_extracted: s.supersede_extracted,
         ..EngineConfig::default()
     };
     let engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
@@ -547,6 +552,9 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
                 facts.push(json!({
                     "rank": facts.len() + 1, "text": mem.text, "valid_from": mem.valid_from.as_ref().map(agent_memory_core::proto::time::timestamp_ms),
                     "pos": pos, "turns": turns.iter().map(|&i| ids[i].clone()).collect::<Vec<_>>(), "assistant_seqs": seqs,
+                    "ref": mem.r#ref, "kind": mem.kind,
+                    "triple": mem.triple.as_ref().map(|t| json!([t.subject, t.predicate, t.object])),
+                    "valid_to": mem.valid_to.as_ref().map(agent_memory_core::proto::time::timestamp_ms),
                 }));
                 continue;
             }

@@ -63,9 +63,20 @@ pub struct NeighbourTuning {
     pub decay: f64,
 }
 
+/// The facts generator (I3): a recall that names `kinds` fills its candidate lists from the whole
+/// store, where every generator's `GENERATOR_SIZE` candidates are mostly of other kinds (raw events,
+/// next to the extracted facts). With `generator_size` above that, each generator of such a recall
+/// returns that many candidates before the kinds filter, so a facts-only recall is not limited to
+/// the few dozen facts that happen to be among the top 50 of every list (0: off).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct FactsTuning {
+    pub generator_size: usize,
+}
+
 /// The levers of one `recall`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct RecallTuning {
+    pub facts: FactsTuning,
     pub diversity: Diversity,
     pub temporal: TemporalTuning,
     pub advice: AdviceTuning,
@@ -286,5 +297,6 @@ mod tests {
         assert!(!t.advice_active() && !t.temporal_active());
         assert_eq!(t.diversity, Diversity::Off);
         assert_eq!(t.neighbours.top, 0);
+        assert_eq!(t.facts.generator_size, 0);
     }
 }

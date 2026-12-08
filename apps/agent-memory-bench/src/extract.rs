@@ -16,6 +16,7 @@ pub fn run(mut it: std::slice::Iter<'_, String>) {
     let (mut half, mut evidence, mut other, mut threads, mut report) = ("fit".to_string(), 14usize, 6usize, 4usize, None::<PathBuf>);
     let (mut budget, mut chunk) = (20.0f64, 300usize);
     let (mut all, mut profile) = (false, agent_memory_extract::prompt::Profile::Agent);
+    let mut date_events = true;
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
         let num = |v: String| v.parse::<usize>().unwrap_or_else(|_| fail(USAGE, 2));
@@ -33,6 +34,7 @@ pub fn run(mut it: std::slice::Iter<'_, String>) {
             "--all" => all = true,
             "--budget-usd" => budget = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
             "--chunk" => chunk = num(val()),
+            "--no-date-events" => date_events = false,
             "--prompt" => profile = agent_memory_extract::prompt::Profile::parse(&val()).unwrap_or_else(|| fail(USAGE, 2)),
             _ => fail(USAGE, 2),
         }
@@ -86,10 +88,21 @@ pub fn run(mut it: std::slice::Iter<'_, String>) {
         _ => (0.0, 0.0),
     };
     if all {
-        full(&sessions, extractor, recorder, threads, profile, chunk, budget, price, report);
+        full(
+            &sessions,
+            extractor,
+            recorder,
+            threads,
+            profile,
+            date_events,
+            chunk,
+            budget,
+            price,
+            report,
+        );
         return;
     }
-    let (run, _engine) = episodes::extract_sessions(&sessions, extractor, threads, profile).unwrap_or_else(|e| fail(&e, 1));
+    let (run, _engine) = episodes::extract_sessions(&sessions, extractor, threads, profile, date_events).unwrap_or_else(|e| fail(&e, 1));
     let mut summary = episodes::summary(&run);
     summary["half"] = half.into();
     summary["provider"] = provider.clone().into();
@@ -115,6 +128,7 @@ fn full(
     recorder: Option<Arc<RecordedExtractor>>,
     threads: usize,
     profile: agent_memory_extract::prompt::Profile,
+    date_events: bool,
     chunk: usize,
     budget: f64,
     price: (f64, f64),
@@ -124,6 +138,7 @@ fn full(
     let total = sessions.len();
     let (mut done, mut failed_sessions, mut proposed, mut applied, mut entities) = (0usize, 0u64, 0u64, 0u64, 0u64);
     let mut rejected: std::collections::BTreeMap<String, u64> = Default::default();
+    let (mut events, mut ev_dated, mut ev_day, mut mems, mut mems_day) = (0u64, 0u64, 0u64, 0u64, 0u64);
     let spend = |r: &Option<Arc<RecordedExtractor>>| {
         r.as_ref().map_or((0, 0.0, 0, 0), |r| {
             let (calls, u) = r.live();
@@ -138,7 +153,8 @@ fn full(
     for part in sessions.chunks(chunk.max(1)) {
         let mut last = None;
         for attempt in 0..4 {
-            let (run, _e) = episodes::extract_sessions(part, extractor.clone(), threads, profile).unwrap_or_else(|e| fail(&e, 1));
+            let (run, _e) =
+                episodes::extract_sessions(part, extractor.clone(), threads, profile, date_events).unwrap_or_else(|e| fail(&e, 1));
             let failed = run.stats.failed;
             last = Some(run);
             if failed == 0 {
@@ -155,6 +171,14 @@ fn full(
         failed_sessions += run.stats.failed;
         applied += run.stats.memories;
         entities += run.stats.entities;
+        let g = |k: &str| run.metrics.get(k).and_then(serde_json::Value::as_u64).unwrap_or(0);
+        (events, ev_dated, ev_day, mems, mems_day) = (
+            events + g("events"),
+            ev_dated + g("events_dated"),
+            ev_day + g("events_dated_other_day"),
+            mems + g("memories"),
+            mems_day + g("memories_dated_other_day"),
+        );
         proposed += run.reports.iter().map(|r| u64::from(r.proposed)).sum::<u64>();
         for r in &run.reports {
             for (_, why) in &r.rejected {
@@ -178,6 +202,9 @@ fn full(
             "live_cost_usd": cost, "projected_cost_usd": projected, "failed_jobs": failed_sessions, "proposed": proposed,
             "applied": applied, "entities": entities, "rejected_by_rule": rejected, "wall_s": t0.elapsed().as_secs_f64(),
             "budget_usd": budget, "complete": done == total && failed_sessions == 0,
+            "events": events, "events_dated_ms": ev_dated, "events_dated_other_day": ev_day, "memories_in_metrics": mems, "memories_dated_other_day": mems_day,
+            "events_dated_other_day_pct": if events > 0 { (ev_day as f64 / events as f64 * 1000.0).round() / 10.0 } else { 0.0 },
+            "memories_dated_other_day_pct": if mems > 0 { (mems_day as f64 / mems as f64 * 1000.0).round() / 10.0 } else { 0.0 },
         });
         if let Some(p) = &report {
             let _ = episodes::write_json(p, &summary);

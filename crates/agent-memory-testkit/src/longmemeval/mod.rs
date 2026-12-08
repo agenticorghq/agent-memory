@@ -63,6 +63,9 @@ pub struct Options {
     pub extract_cache: Option<PathBuf>,
     /// The prompt profile of those outputs.
     pub profile: agent_memory_extract::prompt::Profile,
+    /// I3 levers of the engine, on by default (`--no-date-events`, `--no-supersede-extracted` give I2).
+    pub date_events: bool,
+    pub supersede_extracted: bool,
     /// `recall`'s `k` and token budget (50 and 8,000 in I1).
     pub k: u32,
     pub max_tokens: u32,
@@ -241,6 +244,8 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
                     episodes: o.episodes,
                     extract_cache: o.extract_cache.as_deref(),
                     profile: o.profile,
+                    date_events: o.date_events,
+                    supersede_extracted: o.supersede_extracted,
                     k: o.k,
                     max_tokens: o.max_tokens,
                 };
