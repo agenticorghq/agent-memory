@@ -32,12 +32,11 @@ process-level budgets. Roles, agent identity files and credentials are in
 | Crates | `agent-memory-cli` (library) + `apps/agent-memory` (`main.rs` ≤ 50 lines) | `agent-memory-server` (+ `agent-memory-http` with feature `http`) + `apps/agent-memoryd` (`main.rs` ≤ 50 lines). No signed or notarized binary is needed (owner decision, OQ-5); the macOS helper `apps/agent-memory-auth` belongs to the later signed-builds milestone |
 | Budgets | §11 | §11 |
 
-`agent-memoryd <op>` can also run an operation directly against the stores (one-shot, embedded
-engine) for CI, tests, scripts and recovery. It takes `run/serve.lock` exclusively first: when a
-server holds the lock, the command is forwarded to that server instead, so each store always has
-exactly one writer. A one-shot operation that runs against the stores is admin by file access
-(whoever can open the data root can read the stores anyway); one forwarded to a running server
-needs an admin credential like any admin call ([access §6.5](agent-memory-access.md#65-admin-credentials)).
+`agent-memoryd <op>` forwards an operation to the running server (one-shot, [§6.2](#62-start-readiness-single-instance)): it is
+the owner admin key's call ([access §6.5](agent-memory-access.md#65-admin-credentials)). Running an
+operation directly against the stores (one-shot, embedded engine, taking `run/serve.lock`
+exclusively first so each store always has exactly one writer) is not built; recovery with the server
+stopped is `agentmemoryd admin key add`, and whoever can open the data root can read the stores anyway.
 
 ## 3. Process model
 
@@ -409,6 +408,17 @@ detached processes escape supervision, race each other and inherit the wrong env
    `["vector_unavailable"]` while the model is missing with `download = "manual"`; `status` shows
    the state (`missing`, `downloading`, `loading`, `ready`, `failed`) and progress.
 5. Resume leased pipeline jobs whose leases expired.
+
+**One-shot `agentmemoryd <op>`** (SC-5, built in P0): a word that is not a daemon command
+(`init`, `serve`, `schema`, `setup`, `admin`, `help`) but names an operation (`remember`,
+`agent list`, ...) is forwarded to the running server over the Unix socket named in
+`settings.json` (`AGENT_MEMORY_SERVER` overrides it). It signs as the owner admin key `init`
+wrote (`0600`, `<config dir>/keys/<server id>/adm_*.key`; `AGENT_MEMORY_ADMIN_KEY` names another)
+and prints what the light CLI prints, using the CLI's request building and rendering (`--agent
+<id>` acts for an agent, `--json` as usual). It never starts a server and never opens the stores:
+with no server running it prints `the memory server is offline` with the hint
+`agentmemoryd serve` and exits 1, and a write is not spooled. A word that is no operation is a
+usage error (exit 2).
 
 ### 6.3 Idle behaviour and shutdown
 

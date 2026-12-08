@@ -146,7 +146,36 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
         Command::Op(op, _) if op.name == "Capture" && crate::hook::wants(&args) => crate::hook::run(env, io, op, &args),
         Command::Op(op, _) if op.name == "AgentExport" => crate::agent_admin::export(env, io, op, &args),
         Command::Op(op, _) if op.name == "AgentUpload" => crate::agent_admin::upload(env, io, op, &args),
-        Command::Op(op, words) => run_op(env, io, op, words, &args),
+        Command::Op(op, words) => run_op(env, io, op, words, &args, false),
+    }
+}
+
+/// The operation a command line names, if it names one (not `init`, `login`, `whoami` and the
+/// other commands the CLI answers itself): what `agentmemoryd <op>` can forward.
+pub fn operation_of(args: &[String]) -> Option<&'static Op> {
+    match find_command(args) {
+        Ok(Command::Op(op, _)) => Some(op),
+        _ => None,
+    }
+}
+
+/// `agentmemoryd <op>` (server and CLI §2): the operation `args` names, sent to the running
+/// server as the owner admin key of this machine (every role: an admin may act for an agent with
+/// `--agent`), printed as the CLI prints it. A write is never spooled: with no server running it
+/// fails at once. Not an operation: a usage error (2).
+pub fn run_forwarded(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
+    let Some(op) = operation_of(&args) else {
+        return usage_error(io, &format!("{:?} is not an operation", args.first().map_or("", String::as_str)));
+    };
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        io.say(&help::verb_page(op));
+        return 0;
+    }
+    let words = op.cli.split(' ').count();
+    match op.name {
+        "AgentExport" => crate::agent_admin::export(env, io, op, &args),
+        "AgentUpload" => crate::agent_admin::upload(env, io, op, &args),
+        _ => run_op(env, io, op, words, &args, true),
     }
 }
 
@@ -331,7 +360,7 @@ pub fn route<'a>(env: &'a Env, s: &'a Session, g: &Globals) -> Route<'a> {
 }
 
 /// An operation by the generic path.
-fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]) -> i32 {
+fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String], forwarded: bool) -> i32 {
     let mut parsed = match request::parse(Some(op), words, args) {
         Ok(p) => p,
         Err(Usage(m)) => return usage_error(io, &m),
@@ -342,6 +371,7 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
     let session = match op.role {
         ROLE_NONE => session::anonymous_session(env, &g),
         ROLE_ADMIN => session::admin_session(env, &g),
+        _ if forwarded => session::admin_session(env, &g),
         _ => session::agent_session(env, &g),
     };
     let session = match session {
@@ -386,7 +416,7 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
             }
             code
         }
-        Err(CallError::Offline(why)) if spoolable(op) && json_text.is_none() && !session.agent_id.is_empty() => spool_write(
+        Err(CallError::Offline(why)) if !forwarded && spoolable(op) && json_text.is_none() && !session.agent_id.is_empty() => spool_write(
             env,
             io,
             json,
