@@ -177,6 +177,7 @@ pub fn pack(
     relationship: &[String],
     evidence: &[Snippet],
     now: Millis,
+    notes: &std::collections::HashMap<MemRid, String>,
 ) -> Packed {
     // Marks among what can be packed: a memory is never marked older than one the reader cannot see.
     let marks = claim_marks(&ranked[..ranked.len().min(k)]);
@@ -254,7 +255,12 @@ pub fn pack(
             break;
         }
         let sec = section(&m);
-        let line = line_of(&m, now, marks.get(&m.rid).map(String::as_str));
+        let mut line = line_of(&m, now, marks.get(&m.rid).map(String::as_str));
+        // F1: a memory demoted by a feedback mark says so (model::feedback::note).
+        if let Some(n) = notes.get(&m.rid) {
+            line.push(' ');
+            line.push_str(n);
+        }
         let mut c = cost(&line);
         if !opened.contains(&sec) {
             c += cost(sec);

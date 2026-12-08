@@ -7,8 +7,9 @@
 //! - `from` is the lesson's evidence: the lesson is `DERIVED_FROM` each memory, each memory
 //!   `EXEMPLIFIES` the lesson (storage §3.4), and a `reflected` event names them. Without a lesson
 //!   the self-report is attached to the `from` memories as late evidence (they are re-appraised);
-//! - `helped` refs get a use event (weight 1.0, retrieval practice); `misled` and `irrelevant`
-//!   refs add no activation (utility evidence arrives with P2).
+//! - `helped` refs get a use event (weight 1.0, retrieval practice) and lose their feedback marks
+//!   (F1); `misled` and `irrelevant` leave a mark for any question
+//!   and add no activation (utility evidence arrives with P2).
 //!
 //! Prompt mode (nothing to record) is P2 and `core`/`facet` (a supporting memory for the identity
 //! job) wait for P3b's emergent formation: both answer `unsupported`.
@@ -19,11 +20,12 @@ use prost::Message;
 use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{check_len, decode_input, Ctx, Output};
 use crate::error::ApiError;
+use crate::model::feedback::MarkVerdict;
 use crate::model::memory::Origin;
 use crate::pipeline::appraise;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
-use crate::write::feedback::{apply_verdict, MAX_REFS};
+use crate::write::feedback::{apply_verdict, Marking, MAX_REFS};
 use crate::write::intake::{self, resolve};
 
 /// The most bytes of a lesson (interfaces §8.5).
@@ -146,8 +148,19 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             appraise::request(txn, &from, now)?;
         }
         let mut judged = Vec::new();
-        for (list, helpful) in [(&helped, true), (&misled, false), (&irrelevant, false)] {
-            let ids = apply_verdict(txn, list, helpful, now)?;
+        // F1: reflection is about a task, not one question: misled and irrelevant mark for any
+        // question; helped clears.
+        let mark = |verdict| Marking::Mark {
+            verdict,
+            any: true,
+            terms: vec![],
+        };
+        for (list, helpful, marking) in [
+            (&helped, true, Marking::Clear),
+            (&misled, false, mark(MarkVerdict::Harmful)),
+            (&irrelevant, false, mark(MarkVerdict::Irrelevant)),
+        ] {
+            let ids = apply_verdict(txn, list, helpful, &marking, now)?;
             for rid in list {
                 if !judged.contains(rid) {
                     judged.push(*rid);

@@ -1394,6 +1394,17 @@ CREATE TABLE exposures (                               -- written as read side e
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX exposures_memory ON exposures(memory_rid);  -- the foreign key's child column
 
+-- F1 (round 26), migration 0003: open harmful or irrelevant verdicts; a helpful verdict deletes them
+CREATE TABLE feedback_marks (
+  rid         INTEGER PRIMARY KEY,
+  memory_rid  INTEGER NOT NULL REFERENCES memories(rid) ON DELETE CASCADE,
+  verdict     INTEGER NOT NULL CHECK (verdict IN (2, 3)),   -- 2 harmful 3 irrelevant (UseVerdict)
+  any_query   INTEGER NOT NULL CHECK (any_query IN (0, 1)),
+  terms       BLOB NOT NULL,                                 -- 8 bytes per term hash, little-endian, sorted; empty for any
+  at          INTEGER NOT NULL
+) STRICT;
+CREATE INDEX feedback_marks_memory ON feedback_marks(memory_rid);
+
 CREATE TABLE memory_events (                            -- outbox, written in the same transaction as the change
   seq        INTEGER PRIMARY KEY,                       -- resume token of the event stream
   at         INTEGER NOT NULL,
@@ -2157,6 +2168,7 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
 {"type":"link","from":"0193…","link":"DERIVED_FROM","to":"0193…","weight":1.0,"created_at":"…"}
 {"type":"signal","memory":"0193…","channel":"outcome","value":0.7,"valence":-0.7,"tags":["failure"],"source_kind":"ci","source_trust":"system","at":"…"}
 {"type":"activation","memory":"0193…","events":[{"at":"…","w":1.0}],"old_n":0.0,"old_first":null,"decay":0.35,"tier_check_at":"…"}
+{"type":"feedback_mark","memory":"0193…","verdict":"irrelevant","scope":"query","terms":["9f2c…","b041…"],"at":"…"}
 {"type":"episode","id":"0193…","session":"sess-41","trajectory":null,"created_by":"adm_01je8s0z1y2x","min_trust":"person","bytes":2048,"occurred_at":"…","recorded_at":"…","state":"done","extracted_at":"…","messages":[{"seq":0,"role":"user","source":"person","name":"Ana","text":"…","memories":["0193…"],"author":"0193…"}]}
 {"type":"evidence","memory":"0193…","episode":"0193…","seqs":[0,2]}
 {"type":"note","session":null,"section":"objective","committed":"…","updated_at":"…","updated_by":"dev_01je8r2s"}

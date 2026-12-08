@@ -30,6 +30,7 @@ fn opt_mem(txn: &dyn ReadTxn, id: &Option<Uuid>) -> R<Option<MemRid>> {
 pub(super) fn apply(txn: &mut dyn WriteTxn, r: &ExportRecord, policy: ConflictPolicy) -> R<ImportEffect> {
     match r {
         ExportRecord::Activation(a) => activation(txn, a, policy),
+        ExportRecord::FeedbackMark(m) => feedback_mark(txn, m),
         ExportRecord::NoteDelta(d) => note_delta(txn, d),
         ExportRecord::Core(c) => core(txn, c, policy),
         ExportRecord::IdentityLog(l) => identity_log(txn, l, policy),
@@ -55,6 +56,28 @@ fn activation(txn: &mut dyn WriteTxn, a: &ActivationRec, policy: ConflictPolicy)
         return Ok(ImportEffect::Skipped);
     }
     txn.put_activation(rid, &a.activation)?;
+    Ok(ImportEffect::Applied)
+}
+
+/// F1: a mark the target memory already holds (same verdict, scope, terms and time) is skipped.
+fn feedback_mark(txn: &mut dyn WriteTxn, m: &FeedbackMarkRec) -> R<ImportEffect> {
+    let Some(rid) = txn.by_id(&m.memory)? else {
+        return Ok(ImportEffect::Skipped);
+    };
+    let mut terms = m.terms.clone();
+    terms.sort_unstable();
+    terms.dedup();
+    let mark = FeedbackMark {
+        memory: rid,
+        verdict: m.verdict,
+        any: m.any,
+        terms: if m.any { vec![] } else { terms },
+        at: m.at,
+    };
+    if txn.feedback_marks(&[rid])?.contains(&mark) {
+        return Ok(ImportEffect::Skipped);
+    }
+    txn.put_feedback_marks(&[mark])?;
     Ok(ImportEffect::Applied)
 }
 

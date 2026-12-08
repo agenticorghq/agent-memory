@@ -59,14 +59,13 @@ fn a_failing_test_command_becomes_a_hook_outcome_at_agent_trust() {
     assert_eq!(m.trust, Trust::Agent);
     assert_eq!(m.text, "`cargo test -p billing` failed with exit status 101");
     assert_eq!(m.session.as_deref(), Some("sess-41"), "the harness session carries over");
-    assert_eq!(
-        (s[0].channel.as_str(), s[0].source_kind.as_str(), s[0].source_trust),
-        ("outcome", "hook", Trust::Agent)
-    );
+    // F1 (AM-ADR-95): a hook records the outcome as an event; how much it mattered is the agent's
+    // call, so it writes no outcome signal.
     assert!(
-        (s[0].value - 0.5).abs() < 1e-6 && s[0].valence == Some(-0.5),
-        "a test failure on the agent's own change"
+        s.iter().all(|x| x.channel != "outcome" && x.channel != "stakes"),
+        "a hook outcome carries no signal: {s:?}"
     );
+    assert!(m.tags.iter().any(|t| t == "outcome:failure"), "{:?}", m.tags);
     // The same text over --format json is the envelope of interfaces §3.2.
     let json = run_cli_with_input(
         &w.env,
@@ -192,13 +191,15 @@ fn the_hook_path_cannot_raise_trust_or_forge_a_host_source() {
     let w = World::new();
     w.init_agent("billing");
     let id = agent_id(&w, "billing");
-    // The agent's own capture of an outcome event names `ci`: the engine stores `hook` at agent trust.
+    // The agent's own capture of an outcome event names `ci`: the event is stored at agent trust
+    // and, as every outcome on an agent connection (F1, AM-ADR-95), it writes no signal at all, so
+    // no `ci` signal can be forged.
     let event = r#"{"events":[{"outcome":{"source_kind":"ci","outcome":"failure","summary":"CI failed on the main branch today"}}]}"#;
     let out = run_cli(&w.env, &["capture", "--input-json", event]);
     assert_eq!(out.code, 0, "{}", out.all());
     let all = memories(&w, &id);
-    assert_eq!(all[0].1[0].source_kind, "hook");
-    assert_eq!(all[0].1[0].source_trust, Trust::Agent);
+    assert_eq!(all[0].0.trust, Trust::Agent);
+    assert!(all[0].1.iter().all(|s| s.channel != "outcome"), "{:?}", all[0].1);
     // Claiming a higher trust is refused outright, hook or not.
     let out = run_cli(&w.env, &["capture", "--content-trust", "system", "--input-json", event]);
     assert_eq!(out.code, 1, "{}", out.all());

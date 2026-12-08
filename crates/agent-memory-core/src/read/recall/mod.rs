@@ -236,10 +236,10 @@ fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
     }
 }
 
-/// The vector generator over the query vector: up to `size` memory rids by exact cosine.
 /// A vector hit: the memory and its cosine.
 type VectorHit = (MemRid, f64);
 
+/// The vector generator over the query vector: up to `size` memory rids by exact cosine.
 fn vector_search(
     ctx: &Ctx,
     txn: &dyn ReadTxn,
@@ -604,6 +604,29 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
+    // F1: feedback marks. `D`, the smallest `d` of the open marks that apply to this question,
+    // multiplies the score (demoted, never hidden); a mark still strong enough is named to the agent.
+    let mut marked: HashMap<MemRid, crate::model::feedback::FeedbackMark> = HashMap::new();
+    {
+        let rids: Vec<MemRid> = scored.iter().map(|(m, _)| m.rid).collect();
+        let marks = txn.feedback_marks(&rids)?;
+        if !marks.is_empty() {
+            let q = crate::model::feedback::query_terms(&query);
+            let mut by: HashMap<MemRid, Vec<crate::model::feedback::FeedbackMark>> = HashMap::new();
+            for m in marks {
+                by.entry(m.memory).or_default().push(m);
+            }
+            for (m, s) in scored.iter_mut() {
+                let Some(ms) = by.get(&m.rid) else { continue };
+                let (d, mark) = crate::model::feedback::demotion(ms, &q, t);
+                *s *= d;
+                if let Some(mark) = mark.filter(|_| d < crate::model::feedback::SHOW_BELOW) {
+                    marked.insert(m.rid, mark.clone());
+                }
+            }
+        }
+    }
+    let notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
     // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
     // tools (recall §14).
@@ -642,6 +665,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         &relationship,
         &snippets,
         as_of.unwrap_or(t),
+        &notes,
     );
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
@@ -686,6 +710,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         for (m, score) in &packed.memories {
             let mut wm = memory_to_wire(m, txn, None)?;
             wm.score = Some(*score as f32);
+            wm.feedback = marked.get(&m.rid).map(|f| agent_memory_proto::v1::FeedbackMark {
+                verdict: match f.verdict {
+                    crate::model::feedback::MarkVerdict::Harmful => agent_memory_proto::v1::UseVerdict::Harmful as i32,
+                    crate::model::feedback::MarkVerdict::Irrelevant => agent_memory_proto::v1::UseVerdict::Irrelevant as i32,
+                },
+                scope: if f.any {
+                    agent_memory_proto::v1::FeedbackScope::Any as i32
+                } else {
+                    agent_memory_proto::v1::FeedbackScope::Query as i32
+                },
+                at: Some(agent_memory_proto::time::ms_timestamp(f.at)),
+            });
             out.memories.push(wm);
         }
     }

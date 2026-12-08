@@ -96,6 +96,8 @@ pub const CASES: &[(&str, Case)] = &[
     ("p1b_episode_search", p1b_cases::episode_search),
     // P1b-gaps
     ("p1b_gaps_support_counts", gaps_cases::support_counts),
+    // F1
+    ("f1_feedback_marks", gaps_cases::feedback_marks),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),

@@ -215,6 +215,36 @@ fn populate(kind: BackendKind) -> Fx {
         w.set_message_authors(ep, &[(0, ben)]).unwrap();
         w.commit().unwrap();
     }
+    // F1: feedback marks: one on a question naming Ana (it goes when she is forgotten), one on a
+    // question without names and one for any question (both are exported).
+    {
+        let listed: ListOutput = data(&f.agent("List", ListInput::default()));
+        let pdf = listed
+            .memories
+            .iter()
+            .find(|m| m.text.contains("PDFs"))
+            .expect("the PDF memory")
+            .r#ref
+            .clone();
+        for (query, scope) in [
+            (Some("what does Ana Ruiz think about invoices"), FeedbackScope::Query),
+            (Some("billing invoice format"), FeedbackScope::Query),
+            (None, FeedbackScope::Any),
+        ] {
+            f.agent(
+                "Feedback",
+                FeedbackInput {
+                    refs: vec![pdf.clone()],
+                    verdict: UseVerdict::Irrelevant as i32,
+                    query: query.map(String::from),
+                    scope: scope as i32,
+                    ..Default::default()
+                },
+            );
+        }
+        let rid = f.store().read().unwrap().by_ref(&pdf).unwrap()[0];
+        assert_eq!(f.store().read().unwrap().feedback_marks(&[rid]).unwrap().len(), 3);
+    }
     // B7: forget Ana (the relationship's counterpart becomes the placeholder).
     f.admin(
         "Forget",
@@ -264,6 +294,7 @@ fn round_trip(from: BackendKind, to: BackendKind) {
         ("activation", 1),
         ("note_delta", 1),
         ("event", 10),
+        ("feedback_mark", 2),
     ] {
         assert!(
             count(&stream, name) >= at_least,
@@ -271,6 +302,11 @@ fn round_trip(from: BackendKind, to: BackendKind) {
             count(&stream, name)
         );
     }
+    assert_eq!(
+        count(&stream, "feedback_mark"),
+        2,
+        "the mark naming the forgotten person went with her"
+    );
     let authored = stream
         .iter()
         .any(|r| matches!(r, ExportRecord::Episode(e) if e.messages.iter().any(|m| m.author.is_some())));

@@ -42,7 +42,8 @@ message SourceChangedOutput { repeated AgentResult agents = 1; uint32 stale_memo
 message TrajectoryResolveInput { string trajectory = 1; Outcome verdict = 2; repeated string used = 3; optional string note = 4; }
                                  // verdict: SUCCESS | PARTIAL | FAILURE | ABANDONED | TIMEOUT
 message TrajectoryResolveOutput { uint32 activated = 1; uint32 aborted = 2; }
-message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3; }
+message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3;
+                        optional string query = 4; FeedbackScope scope = 5; }   // F1: query and scope mark harmful and irrelevant verdicts
 message FeedbackOutput { uint32 applied = 1; }
 message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; }
 message EntityLinkOutput { Node node = 1; }

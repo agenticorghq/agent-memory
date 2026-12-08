@@ -8,6 +8,11 @@
 //! connection can only be a harness hook: its signals have source kind `hook` and trust `agent`
 //! (`τ` 0.7), whatever the payload claims. This module writes the evidence; how it combines is
 //! the appraise stage's (B2).
+//!
+//! F1 (owner direction): a hook's **outcome** is recorded, not judged. It writes the `event`
+//! memory with its `outcome:` and `source:` tags and no signals (none on the event, its refs or
+//! its trajectory): how much it mattered is the agent's call, through `reflect {outcome, from}` or
+//! `remember`'s self-report. A host's outcome on an admin connection keeps its objective signals.
 
 use agent_memory_proto::time::timestamp_ms;
 use agent_memory_proto::v1::capture_event::Event;
@@ -144,7 +149,9 @@ fn outcome(ctx: &Ctx, i: usize, at: i64, e: &OutcomeEvent) -> Result<Planned, Ap
     if let Some(s) = stakes {
         signals.push(signal(ctx, "stakes", s, None, vec![], source, at));
     }
-    prepared.signals = signals;
+    // F1: a hook records; the agent judges.
+    let judged = ctx.grant.trust != Trust::Agent;
+    prepared.signals = if judged { signals } else { vec![] };
     prepared.memory.memory.tags.push(format!(
         "outcome:{}",
         outcome.as_str_name().trim_start_matches("OUTCOME_").to_ascii_lowercase()
@@ -153,6 +160,7 @@ fn outcome(ctx: &Ctx, i: usize, at: i64, e: &OutcomeEvent) -> Result<Planned, Ap
     let ref_signals = e
         .refs
         .iter()
+        .filter(|_| judged)
         .enumerate()
         .map(|(j, r)| {
             (
@@ -165,11 +173,7 @@ fn outcome(ctx: &Ctx, i: usize, at: i64, e: &OutcomeEvent) -> Result<Planned, Ap
     // SPEC: model §4.4 says an outcome re-appraises its trajectory's memories without saying which
     // signal each gets; each gets the outcome's valence at half its intensity, with no tags (so the
     // "first success after two failures" rule and the emotion labels read only the event's own).
-    let trajectory_signal = prepared
-        .memory
-        .memory
-        .trajectory
-        .is_some()
+    let trajectory_signal = (prepared.memory.memory.trajectory.is_some() && judged)
         .then(|| signal(ctx, "outcome", x * TRAJECTORY_SHARE, Some(default.valence), vec![], source, at));
     Ok(Planned {
         prepared,

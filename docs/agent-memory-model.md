@@ -217,8 +217,10 @@ Signals arrive from the host (`capture` outcome and feedback events), from the a
 transcript, cited by message) and from the engine itself (computed channels). Everything the
 agent says about its own work (`--felt`, `--intensity`, and `--outcome` on `remember` or
 `reflect`) enters the calibrated `self_report` channel, with its outcome tags kept for labels.
-The `outcome` channel is fed by the host and deterministic checks, and, in standalone use, by
-harness hooks (a test command's exit status) at the reduced `hook` factor below.
+The `outcome` channel is fed by the host and deterministic checks. A harness hook's outcome (a test
+command's exit status) is recorded as an `event` memory but feeds no channel (F1, round 26): how
+much it mattered is the agent's call, through `reflect {outcome, from}` or `remember`'s
+self-report.
 
 | Channel | Weight `w` | Value `x` | Typical sources |
 | --- | --- | --- | --- |
@@ -266,8 +268,9 @@ cannot turn a message that is not `person` or `admin` into people's feedback.
 **As built in P1b** (round 21). Sources follow the connection (AM-ADR-85): a host's capture carries
 the trust its admin client asserts and the event's own source kind (`ci`, `test`, `review`,
 `merge`, `revert`, `incident`, `cost`, `task`); an agent connection, which can only be a harness
-hook, writes its outcome signals at `agent` trust with source kind `hook` (`τ` 0.7) and its
-feedback at `agent` trust and source. Capture writes each outcome at its row's default (a merge's
+hook, writes its feedback at `agent` trust and source; its outcomes write the event memory with its
+`outcome:` and `source:` tags and **no signals** (F1, round 26, owner direction: hooks record, the
+agent judges), so the `hook` source factor applies to hook feedback only. Capture writes each outcome at its row's default (a merge's
 success 0.4 / +0.6, most other successes 0.3 / +0.5). The row "first success after two or more failures" is applied at
 appraisal and re-appraisal, not by capture: when two earlier memories of the trajectory carry a
 failure outcome, a reported success gains, once, an outcome signal of 0.6 / +0.8 and an engine

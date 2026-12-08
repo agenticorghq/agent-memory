@@ -747,13 +747,7 @@ impl WriteTxn for Txn<'_> {
     }
 
     fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError> {
-        for (rid, rank) in rows {
-            let key = crate::activation::exp_key(scope, *rid);
-            if self.st().memories.contains_key(rid) && !self.st().kv.contains_key(&key) {
-                self.log(|st| st.set_kv(key, Some(format!("{rank} {now}"))));
-            }
-        }
-        Ok(())
+        self.log_exposures_impl(scope, rows, now)
     }
 
     fn set_archive(&mut self, rid: MemRid, archive_at: Option<Millis>, archived: bool) -> Result<(), StoreError> {
@@ -776,6 +770,16 @@ impl WriteTxn for Txn<'_> {
         Ok(())
     }
     // P1b-B11 end
+    // F1
+    fn put_feedback_marks(&mut self, m: &[FeedbackMark]) -> Result<(), StoreError> {
+        self.put_feedback_marks_impl(m)
+    }
+    fn clear_feedback_marks(&mut self, rids: &[MemRid]) -> Result<u64, StoreError> {
+        self.clear_feedback_marks_impl(rids)
+    }
+    fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError> {
+        self.drop_feedback_terms_impl(terms)
+    }
     fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {
         self.put_lineage_impl(change, lineage)
     }
