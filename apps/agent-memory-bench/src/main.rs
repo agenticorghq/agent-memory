@@ -28,6 +28,7 @@
 mod corpus;
 mod dates;
 mod durability;
+mod e2e;
 mod extract;
 mod lexical;
 mod powerloss;
@@ -39,6 +40,7 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--limit <n>] [--out <report.md>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
+       agent-memory-bench recall-e2e, remember-e2e, recall-fusion: see e2e/cli.rs
        agent-memory-bench event-dates --cache <dir> --out <file>
        agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>]";
 
@@ -140,6 +142,9 @@ fn main() {
         Some("event-dates") => return dates::run(it),
         Some("corpus-embed") => return corpus::embed(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("s3-real") => return corpus::s3_real(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
+        Some(sub @ ("recall-e2e" | "remember-e2e" | "recall-fusion" | "e2e-worker")) => {
+            return e2e::cli::dispatch(sub, it).unwrap_or_else(|e| fail(&e, 1));
+        }
         Some("durability") => return durability::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("powerloss") => return powerloss::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("powerloss-child") => {

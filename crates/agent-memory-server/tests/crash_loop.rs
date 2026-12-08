@@ -95,11 +95,7 @@ impl Machine {
     }
 
     fn cli_ok(&self, args: &[&str]) -> String {
-        let out = self
-            .command(&self.cli)
-            .args(args)
-            .output()
-            .unwrap();
+        let out = self.command(&self.cli).args(args).output().unwrap();
         assert!(
             out.status.success(),
             "{args:?}: {}{}",
