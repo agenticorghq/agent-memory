@@ -11,6 +11,7 @@ pub mod admin_export;
 pub mod admin_import;
 pub mod admit;
 pub mod auth;
+pub mod config_file;
 pub mod conn;
 pub mod daemon;
 pub mod export_json;

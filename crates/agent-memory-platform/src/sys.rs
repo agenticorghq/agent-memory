@@ -333,6 +333,26 @@ pub fn fadvise_willneed(path: &Path, len: u64) {
     }
 }
 
+/// Drops a file's pages from the OS page cache (`posix_fadvise(DONTNEED)` after an `fdatasync`,
+/// since dirty pages stay): the fleet bench's cold opens (evaluation §5). Best effort; returns
+/// whether the call was made. A no-op where the call does not exist.
+pub fn fadvise_dontneed(path: &Path) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(f) = std::fs::File::open(path) {
+            let _ = f.sync_data();
+            // SAFETY: posix_fadvise takes a descriptor open for the call; offset and length 0 mean the whole file.
+            return unsafe { libc::posix_fadvise(f.as_raw_fd(), 0, 0, libc::POSIX_FADV_DONTNEED) } == 0;
+        }
+        false
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 /// `syncfs(2)`: flushes every dirty page and the metadata of the file system holding `file`
 /// (design B's `syncfs` round, storage §7.3). Linux only.
 pub fn syncfs(file: &std::fs::File) -> io::Result<()> {
