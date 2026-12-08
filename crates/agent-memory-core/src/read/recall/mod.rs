@@ -539,7 +539,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
             continue;
         }
-        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid))));
+        scored.push((m.clone(), r * rank::factors_act(m, t, acts.get(&rid), &tuning.factors)));
     }
     if tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
@@ -565,7 +565,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 && filter.admits(&m)
                 && (kinds.is_empty() || kinds.contains(&m.kind()))
             {
-                let f = rank::factors_act(&m, t, acts.get(&m.rid));
+                let f = rank::factors_act(&m, t, acts.get(&m.rid), &tuning.factors);
                 seen.insert(m.rid);
                 scored.push((m, s * f));
             }
