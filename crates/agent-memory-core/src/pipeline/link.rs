@@ -174,6 +174,7 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
         let all = txn.mentions_in(&[m.rid])?;
         spans(txn, &m, &all)?;
         social(txn, &m, &all, now)?;
+        crate::identity::stats::on_linked(txn, &m)?;
         if let Some(c) = &claim {
             if live(m.status) && predicates::is_single(&c.predicate) && (ctx.supersede_extracted || m.origin != Origin::Extracted) {
                 supersede(txn, &m, c, now)?;
