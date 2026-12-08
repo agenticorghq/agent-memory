@@ -330,3 +330,22 @@ pub struct EntityStatsDelta {
     pub node: NodeRid,
     pub delta: EntityStats,
 }
+
+// P1b-B5
+/// An alias to add to a node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AliasWrite {
+    pub node: NodeRid,
+    pub alias: String,
+}
+
+// P1b-B5
+/// An external identity (`namespace:id`) to link to a node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityLink {
+    pub node: NodeRid,
+    pub identity: String,
+    pub asserted_by: String,
+    pub trust: Trust,
+    pub at: Millis,
+}

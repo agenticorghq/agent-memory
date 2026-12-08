@@ -9,6 +9,7 @@ mod appraisal;
 mod credentials;
 mod episode_search;
 mod export;
+mod forget;
 mod identity;
 mod lease;
 mod lexical;
@@ -85,6 +86,7 @@ impl Registry for MemoryRegistry {
                 }
             }
             RegistryChange::Credentials(_) => {}
+            RegistryChange::Compact => {}
             RegistryChange::RuleKey { agent, key, held } => {
                 drop(stores);
                 set_member(&self.rule_keys, key, agent, held)?;

@@ -259,6 +259,17 @@ macro_rules! read_impl {
                 Ok(crate::identity::entity_stats(self.st(), node))
             }
             // P1b-B6 end
+            // P1b-B7: forgetting a person
+            fn texts_containing(&self, forms: &[String], kind: TextKind, after: u64, limit: u32) -> Result<Vec<TextRow>, StoreError> {
+                Ok(crate::forget::texts_containing(self.st(), forms, kind, after, limit))
+            }
+            fn forget_log(&self, seq: u64) -> Result<Option<ForgetLogEntry>, StoreError> {
+                Ok(self.st().forget_log.get((seq as usize).wrapping_sub(1)).cloned())
+            }
+            fn forget_logs(&self) -> Result<Vec<ForgetLogEntry>, StoreError> {
+                Ok(self.st().forget_log.clone())
+            }
+            // P1b-B7 end
             // P1b-B2
             fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError> {
                 Ok(crate::appraisal::self_report_stats(self.st(), model, dimension))

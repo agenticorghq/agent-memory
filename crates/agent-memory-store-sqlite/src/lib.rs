@@ -19,6 +19,7 @@ mod episode_search;
 mod episodes;
 mod export;
 mod fleet;
+mod forget;
 mod identity;
 mod json;
 mod lease;

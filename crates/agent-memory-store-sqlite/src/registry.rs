@@ -151,6 +151,9 @@ impl Registry for SqliteRegistry {
                 drop(c);
                 return crate::credentials::apply(&self.c(), &changes);
             }
+            RegistryChange::Compact => c
+                .execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE)")
+                .map_err(|e| err("registry compact", e))?,
             RegistryChange::RuleKey { agent, key, held } => crate::links::rule_key(&c, &agent, &key, held)?,
             RegistryChange::Identities { agent, identities, known } => crate::links::identities(&c, &agent, &identities, known)?,
             RegistryChange::Touch { agent, at } => {
