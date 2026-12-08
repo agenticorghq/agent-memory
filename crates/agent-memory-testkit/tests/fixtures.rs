@@ -10,9 +10,10 @@ use agent_memory_testkit::{run_suite, run_suite_on, trace, BackendKind};
 /// `(file, line, mode)` of the steps expected to fail, with the reason.
 const KNOWN_FAILURES: &[(&str, usize, &str, &str)] = &[(
     "s10_boundaries_p1a",
-    33,
+    32,
     "settle",
-    "counts tok_note, written by a token-credential step (server layer, P0/P1a), unsupported in process",
+    "t17: `agent delete` is not built (P1a), so the agent's credentials are not revoked; the token steps through t15 now pass \
+     through the server layer, and with them the end-state count (line 33, no longer a known failure)",
 )];
 
 #[test]
