@@ -6,7 +6,7 @@
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_memory_proto::proof;
 use rustls::{ServerConfig, ServerConnection};
@@ -99,16 +99,27 @@ pub struct Accepted {
     pub exporter: [u8; 32],
 }
 
-/// Runs the TLS 1.3 handshake on `tcp` (at most `timeout` of waiting for the peer), insists on
-/// ALPN `amp/1`, and derives the exporter value.
-pub fn accept(mut tcp: TcpStream, config: Arc<ServerConfig>, timeout: Duration) -> io::Result<Accepted> {
+/// [`accept_by`] with the deadline `timeout` from now.
+pub fn accept(tcp: TcpStream, config: Arc<ServerConfig>, timeout: Duration) -> io::Result<Accepted> {
+    accept_by(tcp, config, Instant::now() + timeout)
+}
+
+/// Runs the TLS 1.3 handshake on `tcp` (the whole of it must end by `deadline`: every read and
+/// write is bounded by what is left, so a peer that trickles bytes cannot hold it open), insists
+/// on ALPN `amp/1`, and derives the exporter value.
+pub fn accept_by(mut tcp: TcpStream, config: Arc<ServerConfig>, deadline: Instant) -> io::Result<Accepted> {
     tcp.set_nodelay(true)?;
-    tcp.set_read_timeout(Some(timeout))?;
-    tcp.set_write_timeout(Some(Duration::from_secs(30)))?;
     let mut conn = ServerConnection::new(config).map_err(io::Error::other)?;
     while conn.is_handshaking() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "the TLS handshake took too long"));
+        }
+        tcp.set_read_timeout(Some(left))?;
+        tcp.set_write_timeout(Some(left))?;
         conn.complete_io(&mut tcp)?;
     }
+    tcp.set_write_timeout(Some(Duration::from_secs(30)))?;
     if conn.alpn_protocol() != Some(ALPN_AMP) {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "ALPN amp/1 is required"));
     }

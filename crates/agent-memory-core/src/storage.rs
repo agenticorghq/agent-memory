@@ -331,6 +331,9 @@ pub trait ReadTxn {
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
     /// A leased job (any worker) with the token it is leased under; `None` when it is not leased.
     fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;
+    /// The payload stored with a leased job by `set_job_payload` (the extraction's ref mapping);
+    /// `None` when the job has none (never set, or the job was finished or claimed again).
+    fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError>;
     // episodes (ingestion §4)
     /// An episode with its messages in order.
     fn episode(&self, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError>;
@@ -479,6 +482,9 @@ pub trait WriteTxn: ReadTxn {
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
     /// Extends a held lease to `now + lease`; `None` when the lease was lost.
     fn renew_lease(&mut self, job: JobRid, token: &LeaseToken, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError>;
+    /// Stores a payload with a job leased under `token`, durably and in the transaction; false when
+    /// the lease is not held. It is dropped when the job is claimed again or finished.
+    fn set_job_payload(&mut self, job: JobRid, token: &LeaseToken, payload: &str) -> Result<bool, StoreError>;
     /// Inserts an episode and its messages (and the memories of each message).
     fn put_episode(&mut self, e: &NewEpisode) -> Result<EpisodeRid, StoreError>;
     fn set_episode_state(&mut self, rid: EpisodeRid, state: EpisodeState, extracted_at: Option<Millis>) -> Result<(), StoreError>;
