@@ -552,6 +552,36 @@ pub trait ReadTxn {
     /// Derived aggregates of an entity (H28).
     fn entity_stats(&self, node: NodeRid) -> Result<Option<EntityStats>, StoreError>;
     // P1b-B6 end
+    // P1b-B2: appraisal (model §4)
+    /// The calibration statistics of one `(model, dimension)` (model §4.3); `None` before the
+    /// first report.
+    fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError>;
+    /// Memories of one trajectory recorded in `[from, to]`, oldest first, at most `limit`: the
+    /// window of behavioural tagging (model §4.4).
+    fn trajectory_window(&self, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// A `store_meta` value (the backfill's cursor); no migration, the table is key-value.
+    fn meta_value(&self, key: &str) -> Result<Option<String>, StoreError>;
+    // P1b-B2 end
+    // P1b-B3: activation, tiers, exposures and detail archiving (model §6, ingestion §3.8)
+    /// The activation columns of the memories that exist (a memory never used has no events).
+    fn activations(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, crate::model::activation::Activation)>, StoreError>;
+    /// Memories whose `tier_check_at` is at or before `now`, earliest first, at most `limit`.
+    fn tier_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// Of `rids`, the pinned ones (never cold): rules, current time-bounded memories, core
+    /// memories and memories of an entity under an open watchpoint.
+    fn pinned(&self, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid>, StoreError>;
+    /// The exposures of the memories, ordered by memory and scope.
+    fn exposures_of(&self, rids: &[MemRid]) -> Result<Vec<Exposure>, StoreError>;
+    /// Memories whose detail is due for archiving (`archive_at` reached, not yet archived).
+    fn archive_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    /// Whether each memory's detail is archived (memories without a detail are left out).
+    fn detail_archived(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, bool)>, StoreError>;
+    // P1b-B3 end
+    // P1b-B11: the episode generator E (recall §3.1)
+    /// The messages of episodes (not purged) that match the query's terms, best first, at most
+    /// `limit`; a message authored by one of `authors` scores 1.5 times its BM25.
+    fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
+    // P1b-B11 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -566,6 +596,11 @@ pub enum JobKind {
     Link = 3,
     /// Extraction of an episode by a worker (ingestion §7); target `e:<rid>`.
     Extract = 4,
+    /// Re-appraisal of a memory: new signals arrived (model §4.4); target `m:<rid>`.
+    Reappraise = 5,
+    /// The decay sweep (model §6, ingestion §12): the sweep itself runs in the sleep cycle's slot;
+    /// the kind is reserved for jobs that name a memory to re-check.
+    Decay = 9,
     /// Adds the vector of a memory encoded without one (ingestion §3.2).
     Reembed = 11,
     /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
@@ -579,6 +614,8 @@ impl JobKind {
             2 => JobKind::Appraise,
             3 => JobKind::Link,
             4 => JobKind::Extract,
+            5 => JobKind::Reappraise,
+            9 => JobKind::Decay,
             11 => JobKind::Reembed,
             15 => JobKind::Consolidate,
             _ => return None,
@@ -792,6 +829,24 @@ pub trait WriteTxn: ReadTxn {
     /// Folds deltas into the entities' stats (additive counters, extremes for instants and salience).
     fn put_entity_stats(&mut self, s: &[EntityStatsDelta]) -> Result<(), StoreError>;
     // P1b-B6 end
+    // P1b-B2: appraisal (model §4)
+    /// Upserts the calibration statistics of `(model, dimension)`.
+    fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError>;
+    /// Sets a `store_meta` value.
+    fn set_meta_value(&mut self, key: &str, value: &str) -> Result<(), StoreError>;
+    // P1b-B2 end
+    // P1b-B3
+    /// Replaces a memory's activation columns (no `row_version` bump: activation is bookkeeping).
+    fn put_activation(&mut self, rid: MemRid, a: &crate::model::activation::Activation) -> Result<(), StoreError>;
+    /// Records that memories were shown in a scope at a rank; a repeat keeps the first rank.
+    fn log_exposures(&mut self, scope: &ExposureScope, rows: &[(MemRid, u32)], now: Millis) -> Result<(), StoreError>;
+    /// Sets when a memory's detail is archived, and whether it is.
+    fn set_archive(&mut self, rid: MemRid, archive_at: Option<Millis>, archived: bool) -> Result<(), StoreError>;
+    // P1b-B3 end
+    // P1b-B11
+    /// Records who authored messages of an episode (`episode_messages.author_rid`): `(seq, node)`.
+    fn set_message_authors(&mut self, episode: EpisodeRid, authors: &[(u32, NodeRid)]) -> Result<(), StoreError>;
+    // P1b-B11 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

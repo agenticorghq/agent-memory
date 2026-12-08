@@ -33,20 +33,37 @@ pub fn plan(requested_max_open: usize) -> Result<(FleetPlan, Option<String>), St
 /// `durability_mode = "stage"`; the settings file is rewritten by the access packages, so the
 /// environment carries it until then.
 #[cfg(feature = "sqlite")]
-pub fn apply_durability_mode(cfg: &mut agent_memory_store_sqlite::SqliteConfig) -> Result<(), String> {
+pub fn apply_durability_mode(
+    cfg: &mut agent_memory_store_sqlite::SqliteConfig,
+    file: &crate::config_file::FileConfig,
+) -> Result<(), String> {
     use agent_memory_store_sqlite::{Design, SyncMode, SyncfsHook};
-    match std::env::var("AGENT_MEMORY_DURABILITY_MODE").unwrap_or_default().as_str() {
-        "" | "commit" => {}
+    // The environment wins over the file: `commit`, `stage` or `stage-syncfs`; the file says
+    // `durability_mode` (commit_pool | stage) and `durability_sync` (files | syncfs).
+    let env = std::env::var("AGENT_MEMORY_DURABILITY_MODE").unwrap_or_default();
+    let mode = match env.as_str() {
+        "" => match (file.str("server.durability_mode"), file.str("server.durability_sync")) {
+            (Some("stage"), Some("syncfs")) => "stage-syncfs",
+            (Some("stage"), _) => "stage",
+            _ => "commit",
+        },
+        w @ ("commit" | "stage" | "stage-syncfs") => w,
+        bad => {
+            return Err(format!(
+                "AGENT_MEMORY_DURABILITY_MODE {bad:?}: expected commit, stage or stage-syncfs"
+            ))
+        }
+    };
+    match mode {
         "stage" => cfg.design = Design::B(SyncMode::Files),
         "stage-syncfs" => {
             cfg.design = Design::B(SyncMode::Syncfs);
             cfg.syncfs = Some(SyncfsHook(Arc::new(agent_memory_platform::syncfs)));
         }
-        other => {
-            return Err(format!(
-                "AGENT_MEMORY_DURABILITY_MODE {other:?}: expected commit, stage or stage-syncfs"
-            ))
-        }
+        _ => {}
+    }
+    if file.str("server.durability") == Some("normal") {
+        cfg.durability = agent_memory_store_sqlite::Durability::Normal;
     }
     Ok(())
 }

@@ -7,6 +7,7 @@
 use agent_memory_proto::time::format_day;
 use agent_memory_proto::v1 as wire;
 
+use super::episodes::{Snippet, BUDGET_SHARE, MAX_SNIPPETS};
 use crate::model::enums::{Kind, Status, Trust};
 use crate::read::walk::{self, Delivery};
 use crate::render::{memory_line, rule_line, Text, SECTIONS};
@@ -21,6 +22,8 @@ pub const GIST_MAX: usize = 400;
 #[derive(Debug, Default)]
 pub struct Packed {
     pub memories: Vec<(Memory, f64)>,
+    /// The episode snippets packed as EVIDENCE (recall §10 step 4).
+    pub evidence: Vec<Snippet>,
     pub text: String,
     pub tokens: u32,
     pub truncated: bool,
@@ -97,6 +100,7 @@ fn cost(line: &str) -> u32 {
 }
 
 /// Packs the ranked memories within `max_tokens` and `k` after the never-dropped parts.
+#[allow(clippy::too_many_arguments)]
 pub fn pack(
     rules: &[Delivery],
     conflicts: &[wire::Conflict],
@@ -105,6 +109,7 @@ pub fn pack(
     unmatched: &[String],
     k: usize,
     max_tokens: u32,
+    evidence: &[Snippet],
 ) -> Packed {
     let mut text = Text::new();
     for d in rules {
@@ -134,6 +139,28 @@ pub fn pack(
         ..Default::default()
     };
     let mut used = base;
+    // EVIDENCE (recall §10 step 4): at most 3 snippets within 20 % of what the never-dropped parts
+    // leave, before the memories; nothing changes when there are none.
+    let mut fence = fence;
+    let share = (f64::from(max_tokens.saturating_sub(base)) * BUDGET_SHARE) as u32;
+    let mut spent = 0;
+    for s in evidence.iter().take(MAX_SNIPPETS) {
+        let line = s.line();
+        let mut c = cost(&line);
+        if out.evidence.is_empty() {
+            c += cost("EVIDENCE") + fence;
+        }
+        if spent + c > share {
+            continue;
+        }
+        spent += c;
+        if out.evidence.is_empty() {
+            fence = 0;
+        }
+        text.line("EVIDENCE", line);
+        out.evidence.push(s.clone());
+    }
+    used += spent;
     let mut opened: Vec<&str> = Vec::new();
     for (m, score) in ranked {
         if out.memories.len() >= k {

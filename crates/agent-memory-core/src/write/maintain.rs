@@ -185,6 +185,44 @@ pub fn start_maintenance(engine: &Arc<Engine>) {
             Ok(())
         }),
     );
+    // The side effects of reads are written about once a second, below everything else.
+    let w2 = weak.clone();
+    engine.scheduler().every(
+        "side-effects",
+        1_000,
+        1_000,
+        Box::new(move |_| {
+            if let Some(e) = w2.upgrade() {
+                crate::runtime::side_effects::apply_all(&e);
+            }
+            Ok(())
+        }),
+    );
+    // The sleep cycle (ingestion §12): the decay sweep and the appraisal backfill, every 30
+    // minutes for stores used in the last day and once a day for every store.
+    let (w3, w4) = (weak.clone(), weak.clone());
+    engine.scheduler().every(
+        "sleep-cycle",
+        30 * 60_000,
+        60_000,
+        Box::new(move |_| {
+            if let Some(e) = w3.upgrade() {
+                crate::pipeline::decay::sleep_all(&e, Some(DAY_MS));
+            }
+            Ok(())
+        }),
+    );
+    engine.scheduler().every(
+        "sleep-cycle-daily",
+        DAY_MS,
+        DAY_MS,
+        Box::new(move |_| {
+            if let Some(e) = w4.upgrade() {
+                crate::pipeline::decay::sleep_all(&e, None);
+            }
+            Ok(())
+        }),
+    );
     engine.scheduler().every(
         "purge-daily",
         DAY_MS,

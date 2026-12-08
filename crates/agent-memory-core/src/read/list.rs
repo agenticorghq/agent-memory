@@ -7,8 +7,8 @@
 //!
 //! Graph filters (`subject`, `predicate`, `object`, `about`) see a memory from its link stage; in
 //! E0 they match the names the memory was written with (E1 resolves them to nodes). Filters that
-//! need appraisal (`min_salience`, `emotion`, `order salience`, `group_by emotion`) or document
-//! projections (`source`, `anchor`, `group_by source`) answer `unsupported`.
+//! need document projections (`source`, `anchor`, `group_by source`) answer `unsupported`;
+//! `min_salience`, `emotion`, `order: salience` and `group_by: emotion` read the appraisal (P1b).
 
 use agent_memory_proto::time::{format_day, parse_duration_ms, timestamp_ms};
 use agent_memory_proto::v1::{CountGroup, ListInput, ListMode, ListOutput};
@@ -39,7 +39,7 @@ fn group_by(word: &str) -> Result<GroupBy, ApiError> {
         "subject" => GroupBy::Subject,
         "day" => GroupBy::Day,
         "month" => GroupBy::Month,
-        "emotion" => return Err(unsupported("group_by", "emotion needs the appraise stage (P1b)")),
+        "emotion" => GroupBy::Emotion,
         "source" => return Err(unsupported("group_by", "source needs document projections (P2)")),
         _ => {
             return Err(ApiError::invalid(
@@ -55,11 +55,14 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
     if input.source.is_some() || input.anchor.is_some() {
         return Err(unsupported("source", "needs document projections (P2)"));
     }
-    if input.min_salience.is_some() {
-        return Err(unsupported("min_salience", "needs the appraise stage (P1b)"));
+    if input.min_salience.is_some_and(|s| !(0.0..=1.0).contains(&s)) {
+        return Err(ApiError::invalid("min_salience", "min_salience is between 0 and 1"));
     }
-    if input.emotion.is_some() {
-        return Err(unsupported("emotion", "needs the appraise stage (P1b)"));
+    if input.emotion.is_some_and(|e| !(1..=7).contains(&e)) {
+        return Err(ApiError::invalid(
+            "emotion",
+            "neutral, joy, sadness, fear, anger, disgust or surprise",
+        ));
     }
     let mut filter = MemoryFilter::current(ctx.now);
     filter.own_trajectory = ctx.meta.trajectory.clone();
@@ -112,11 +115,13 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
         q.valid_from_in = Some((from, to));
     }
     q.stale = input.stale;
+    q.min_salience = input.min_salience;
+    q.emotion = input.emotion;
     q.order = match input.order.as_deref() {
         None if mode == ListMode::Timeline => Order::Oldest,
         None | Some("newest") => Order::Newest,
         Some("oldest") => Order::Oldest,
-        Some("salience") => return Err(unsupported("order", "salience needs the appraise stage (P1b)")),
+        Some("salience") => Order::Salience,
         Some(_) => return Err(ApiError::invalid("order", "newest, oldest or salience")),
     };
     q.limit = input.limit.unwrap_or(DEFAULT_LIMIT);

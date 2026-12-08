@@ -614,5 +614,15 @@ fn forget_revise_rules_and_list() {
             ..Default::default()
         },
     );
-    assert_eq!(code(&r), Some(ErrorCode::Unsupported));
+    assert_eq!(code(&r), None, "min_salience reads the appraisal (P1b)");
+    let r = f.call(
+        &a,
+        "List",
+        m(),
+        ListInput {
+            source: Some("doc".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(code(&r), Some(ErrorCode::Unsupported), "documents wait for P2");
 }

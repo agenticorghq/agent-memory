@@ -6,6 +6,7 @@ pub mod capture;
 pub mod capture_events;
 pub mod entities;
 pub mod export;
+pub mod feedback;
 pub mod forget;
 pub mod import;
 pub mod intake;

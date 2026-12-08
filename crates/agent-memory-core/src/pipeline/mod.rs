@@ -11,6 +11,7 @@
 pub mod appraise;
 pub mod consolidate;
 pub mod control;
+pub mod decay;
 pub mod encode;
 pub mod jobs;
 pub mod link;
@@ -76,6 +77,7 @@ impl PipelineState {
 /// The job kinds a round claims: the four stages, and `reembed` while the embedder is ready.
 fn claimable(engine: &Engine) -> Vec<JobKind> {
     let mut kinds = jobs::STAGE_KINDS.to_vec();
+    kinds.push(JobKind::Reappraise);
     if engine.embedder.as_ref().is_some_and(|e| e.state() == EmbedderState::Ready) {
         kinds.push(JobKind::Reembed);
     }
@@ -136,7 +138,9 @@ pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, A
                         a.extend(v);
                     }
                 }),
-                JobKind::Appraise => appraise::run(txn, &lease, now),
+                JobKind::Appraise => appraise::run(txn, &lease, &ctx),
+                JobKind::Reappraise => appraise::reappraise(txn, &lease, &ctx),
+                JobKind::Decay => Ok(()),
                 JobKind::Link => link::run(txn, &lease, &ctx),
                 JobKind::Consolidate => consolidate::run(txn, &lease, now),
                 // Never claimed here: extraction belongs to workers (ingestion §7).

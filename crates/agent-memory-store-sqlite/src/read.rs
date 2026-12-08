@@ -212,6 +212,42 @@ macro_rules! read_impl {
                 crate::identity::entity_stats(self.reads().0, node)
             }
             // P1b-B6 end
+            // P1b-B2
+            fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError> {
+                crate::appraisal::self_report_stats(self.reads().0, model, dimension)
+            }
+            fn trajectory_window(&self, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                crate::appraisal::trajectory_window(self.reads().0, trajectory, from, to, limit)
+            }
+            fn meta_value(&self, key: &str) -> Result<Option<String>, StoreError> {
+                crate::appraisal::meta_value(self.reads().0, key)
+            }
+            // P1b-B2 end
+            // P1b-B3
+            fn activations(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, agent_memory_core::model::activation::Activation)>, StoreError> {
+                crate::activation::activations(self.reads().0, rids)
+            }
+            fn tier_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                crate::activation::tier_due(self.reads().0, now, limit)
+            }
+            fn pinned(&self, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid>, StoreError> {
+                crate::activation::pinned(self.reads().0, rids, now)
+            }
+            fn exposures_of(&self, rids: &[MemRid]) -> Result<Vec<Exposure>, StoreError> {
+                crate::activation::exposures_of(self.reads().0, rids)
+            }
+            fn archive_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                crate::activation::archive_due(self.reads().0, now, limit)
+            }
+            fn detail_archived(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, bool)>, StoreError> {
+                crate::activation::detail_archived(self.reads().0, rids)
+            }
+            // P1b-B3 end
+            // P1b-B11
+            fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError> {
+                crate::episode_search::lexical_episodes(self.reads().0, q, authors, limit)
+            }
+            // P1b-B11 end
         }
     };
 }

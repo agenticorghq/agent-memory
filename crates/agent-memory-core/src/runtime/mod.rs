@@ -8,5 +8,6 @@ pub mod lanes;
 pub mod query_pool;
 pub mod ratelimit;
 pub mod scheduler;
+pub mod side_effects;
 pub mod store_manager;
 pub mod workers;

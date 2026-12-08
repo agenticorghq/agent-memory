@@ -83,6 +83,12 @@ pub const CASES: &[(&str, Case)] = &[
     // P1b-B6
     ("core_memories_and_the_identity_log", b6_cases::core_memories_and_the_identity_log),
     ("entity_stats_fold_deltas", b6_cases::entity_stats_fold_deltas),
+    // P1b-B2
+    ("p1b_appraisal_port", p1b_cases::appraisal_port),
+    // P1b-B3
+    ("p1b_activation_port", p1b_cases::activation_port),
+    // P1b-B11
+    ("p1b_episode_search", p1b_cases::episode_search),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -115,6 +121,7 @@ mod b6_cases;
 mod credential_cases;
 mod graph_cases;
 mod lexical_cases;
+mod p1b_cases;
 mod store_cases;
 
 use a10_cases::*;

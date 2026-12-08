@@ -1,8 +1,8 @@
 //! Fusion, multipliers and collapse of `recall` (recall §3.2, §3.3).
 //!
 //! `rrf(d) = Σ_g w_g / (k + rank_g(d))` over the lexical, vector and graph lists (ranks from 1;
-//! the defaults below), then `final = rrf · T · C · S · B`, the P1a factors:
-//! trust, confidence, status and time-bounded. Collapse: memories with the same subject and a
+//! the defaults below), then `final = rrf · T · C · S · B · I · R`: trust, confidence, status,
+//! time-bounded and (P1b) the importance of salience and the activation of use. Collapse: memories with the same subject and a
 //! cardinality-one predicate keep one (higher trust, then the latest `valid_from`); identical
 //! normalized gists keep the highest score.
 
@@ -71,14 +71,40 @@ pub fn status_factor(s: Status) -> f64 {
     }
 }
 
-/// The P1a multiplier `T · C · S · B` of a memory at time `t`.
+/// `I`: `0.9 + 0.3 · S` (recall §3.2, model §4.6). A memory with no appraisal evidence yet (not
+/// appraised, or written before P1b and not yet reached by the backfill, decision D6) ranks with 1.
+pub fn salience_factor(m: &Memory) -> f64 {
+    if crate::pipeline::appraise::is_appraised(m) {
+        0.9 + 0.3 * f64::from(m.appraisal.salience.clamp(0.0, 1.0))
+    } else {
+        1.0
+    }
+}
+
+/// `R`: `0.75 + 0.5 · σ(B + 1.0)` of the memory's base-level activation at `t` (recall §3.2); 1.0
+/// for a memory with no recorded use (nothing is known).
+pub fn activation_factor(m: &Memory, act: Option<&crate::model::activation::Activation>, t: Millis) -> f64 {
+    match act {
+        Some(a) if !a.events.is_empty() => {
+            crate::model::activation::r_factor(a.base_level(t, crate::model::activation::decay_for(m.appraisal.salience)))
+        }
+        _ => 1.0,
+    }
+}
+
+/// [`factors`] with `R`.
+pub fn factors_act(m: &Memory, t: Millis, act: Option<&crate::model::activation::Activation>) -> f64 {
+    factors(m, t) * activation_factor(m, act, t)
+}
+
+/// The multiplier `T · C · S · B · I` of a memory at time `t`.
 pub fn factors(m: &Memory, t: Millis) -> f64 {
     let c = 0.5 + 0.5 * f64::from(m.confidence.clamp(0.0, 1.0));
     // B: a current time-bounded memory (a plan or a freeze): `valid_to` set and still ahead.
     // SPEC: the model's `Memory` carries no `time_bounded` flag (storage §7.4 has the column); E1b
     // reads "time-bounded" as "current with a `valid_to`" (a superseded row is never current).
     let b = if m.valid_to.is_some() && m.valid_at(t) { 1.15 } else { 1.0 };
-    trust_factor(m.trust) * c * status_factor(m.status) * b
+    trust_factor(m.trust) * c * status_factor(m.status) * b * salience_factor(m)
 }
 
 /// Weighted reciprocal rank fusion of ranked lists of memory rids (best first).

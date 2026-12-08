@@ -82,6 +82,11 @@ pub fn target_memory(txn: &mut dyn WriteTxn, lease: &Lease) -> Result<Option<Mem
 
 /// Records that `m` reached `stage`, enqueues the next stage's job and appends the stage event.
 pub fn advance(txn: &mut dyn WriteTxn, m: &Memory, stage: Stage, now: Millis) -> Result<(), ApiError> {
+    advance_with(txn, m, stage, now, vec![])
+}
+
+/// [`advance`] with more data on the stage event (the appraisal on `appraised`).
+pub fn advance_with(txn: &mut dyn WriteTxn, m: &Memory, stage: Stage, now: Millis, extra: Vec<(String, String)>) -> Result<(), ApiError> {
     use agent_memory_proto::v1::EventKind;
     if m.stage >= stage {
         return Ok(());
@@ -105,7 +110,7 @@ pub fn advance(txn: &mut dyn WriteTxn, m: &Memory, stage: Stage, now: Millis) ->
         kind: kind as i32,
         subject: format!("m:{}", m.id.hyphenated()),
         session: m.session.clone(),
-        data: vec![("stage".into(), stage.word().into())],
+        data: [vec![("stage".into(), stage.word().into())], extra].concat(),
     }])?;
     Ok(())
 }
