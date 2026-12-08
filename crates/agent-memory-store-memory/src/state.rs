@@ -20,6 +20,8 @@ pub struct Job {
     pub lease_owner: Option<String>,
     pub lease_expires_at: Option<Millis>,
     pub last_error: Option<String>,
+    /// Stored with the lease (`set_job_payload`); dropped on claim and finish.
+    pub payload: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
