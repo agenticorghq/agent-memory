@@ -236,10 +236,10 @@ fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
     }
 }
 
-/// The vector generator over the query vector: up to `size` memory rids by exact cosine.
 /// A vector hit: the memory and its cosine.
 type VectorHit = (MemRid, f64);
 
+/// The vector generator over the query vector: up to `size` memory rids by exact cosine.
 fn vector_search(
     ctx: &Ctx,
     txn: &dyn ReadTxn,
