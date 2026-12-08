@@ -84,7 +84,11 @@ pub fn refuse(depth: &PipelineDepth, t: &Thresholds, class: WriteClass, trust: T
 /// Checks the bound store's queue for a write of `class` (the handlers call this before the lane).
 pub fn admit(ctx: &Ctx, class: WriteClass) -> Result<(), ApiError> {
     let store = ctx.store()?;
-    let depth = store.read()?.pipeline_depth()?;
+    // The store's counter, not the O(backlog) count of `pipeline_depth` (the thresholds are the same).
+    let depth = PipelineDepth {
+        pending_memories: store.pending_memories()?,
+        ..Default::default()
+    };
     match refuse(&depth, &ctx.engine.cfg.backpressure, class, ctx.grant.trust) {
         Some(e) => Err(e),
         None => Ok(()),

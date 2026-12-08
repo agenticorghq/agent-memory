@@ -142,6 +142,8 @@ struct Entry {
     last_ms: Option<Millis>,
     uses: u32,
     mmap: bool,
+    /// When the store's pending-memories counter was last set from the real count (open counts).
+    reconciled: Instant,
 }
 
 #[derive(Default)]
@@ -363,6 +365,7 @@ impl StoreManager {
                 last_ms: None,
                 uses: 1,
                 mmap: false,
+                reconciled: Instant::now(),
             },
         );
         let tune = self.promote(&mut g, agent);
@@ -548,6 +551,28 @@ impl StoreManager {
             }
         }
         n
+    }
+
+    /// Sets the pipeline counter of the open stores whose last count is `every` old from the real
+    /// count (the housekeeping thread, every 30 s), at most `max` per call. Returns how many ran.
+    pub fn reconcile_pending(&self, every: Duration, max: usize) -> usize {
+        let due: Vec<Arc<dyn Store>> = {
+            let mut g = lock(&self.shared.state);
+            let now = Instant::now();
+            g.map
+                .values_mut()
+                .filter(|e| now.duration_since(e.reconciled) >= every)
+                .take(max)
+                .map(|e| {
+                    e.reconciled = now;
+                    e.store.clone()
+                })
+                .collect()
+        };
+        for s in &due {
+            let _ = s.reconcile_pending();
+        }
+        due.len()
     }
 
     /// Waits until the closer thread has closed everything handed to it.

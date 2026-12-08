@@ -9,6 +9,7 @@ use agent_memory_core::storage::*;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::json;
+use crate::pending::{Pending, Tally};
 use crate::read::{read_impl, Reads};
 use crate::rows::{self, err};
 use crate::store::WriterSlot;
@@ -21,6 +22,8 @@ pub struct SqliteWriteTxn {
     next_sp: u64,
     /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
     pub(crate) stage: Option<Arc<WalStage>>,
+    /// The pipeline backlog counter's change, applied when the commit succeeds.
+    pub(crate) tally: Tally,
 }
 
 impl SqliteWriteTxn {
@@ -31,6 +34,7 @@ impl SqliteWriteTxn {
         background: bool,
         full: bool,
         stage: Option<Arc<WalStage>>,
+        pending: Pending,
     ) -> Result<Self, StoreError> {
         let sync = if full && !background { "FULL" } else { "NORMAL" };
         let r = conn.execute_batch(&format!("PRAGMA synchronous = {sync}; BEGIN IMMEDIATE"));
@@ -44,6 +48,7 @@ impl SqliteWriteTxn {
             background,
             next_sp: 0,
             stage,
+            tally: Tally::new(pending),
         })
     }
 
@@ -75,10 +80,6 @@ impl Drop for SqliteWriteTxn {
 
 read_impl!(SqliteWriteTxn);
 
-fn tags_json(tags: &[String]) -> String {
-    json::array(tags)
-}
-
 impl WriteTxn for SqliteWriteTxn {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError> {
         self.next_sp += 1;
@@ -86,13 +87,16 @@ impl WriteTxn for SqliteWriteTxn {
         self.c()
             .execute_batch(&format!("SAVEPOINT sp{n}"))
             .map_err(|e| err("savepoint", e))?;
+        self.tally.savepoint(n);
         Ok(Savepoint(n))
     }
 
     fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError> {
         self.c()
             .execute_batch(&format!("ROLLBACK TO sp{}", sp.0))
-            .map_err(|e| err("rollback_to", e))
+            .map_err(|e| err("rollback_to", e))?;
+        self.tally.rollback_to(sp.0);
+        Ok(())
     }
 
     fn put_session(&mut self, s: &SessionWrite) -> Result<SessionRid, StoreError> {
@@ -170,7 +174,7 @@ impl WriteTxn for SqliteWriteTxn {
                             rows::emotion_to_db(x.appraisal.emotion2),
                             x.stale,
                             x.created_by,
-                            tags_json(&x.tags),
+                            json::array(&x.tags),
                         ],
                         |r| r.get(0),
                     )
@@ -189,6 +193,7 @@ impl WriteTxn for SqliteWriteTxn {
                     ],
                 )?;
             }
+            self.tally.insert(x.stage.as_int());
             out.push(MemRid(rid as u64));
         }
         Ok(out)
@@ -266,6 +271,10 @@ impl WriteTxn for SqliteWriteTxn {
                 args.push(s.map_or(V::Null, |r| V::Integer(r.0 as i64)));
             }
             args.push(V::Integer(ch.rid.0 as i64));
+            if let Some(s) = ch.stage {
+                self.tally
+                    .change(self.conn.as_ref().expect("open"), ch.rid.0 as i64, Some(s.as_int()))?;
+            }
             let sql = format!("UPDATE memories SET {} WHERE rid = ?", sets.join(", "));
             let changed = self.exec("update_memories", &sql, rusqlite::params_from_iter(args))?;
             if changed == 0 {
@@ -293,6 +302,7 @@ impl WriteTxn for SqliteWriteTxn {
                 .optional()
                 .map_err(|e| err("delete_memories", e))?;
             let Some(id) = id else { continue };
+            self.tally.change(self.conn.as_ref().expect("open"), r.0 as i64, None)?;
             self.exec("delete_memories", "DELETE FROM memories WHERE rid = ?", [r.0 as i64])?;
             self.exec(
                 "tombstone",
@@ -637,6 +647,8 @@ impl WriteTxn for SqliteWriteTxn {
         let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
         if r.is_err() {
             let _ = c.execute_batch("ROLLBACK");
+        } else {
+            self.tally.apply();
         }
         self.slot.put(c);
         r.map(|_| rev)
@@ -732,6 +744,7 @@ impl WriteTxn for SqliteWriteTxn {
     }
 
     fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
+        self.tally.purge(self.conn.as_ref().expect("open"))?;
         crate::maintain::purge_all_content(self.c(), now, reason)
     }
 

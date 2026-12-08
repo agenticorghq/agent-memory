@@ -409,6 +409,12 @@ impl Engine {
         self.stores.close_idle(self.clock.now_ms())
     }
 
+    /// Sets the open stores' pipeline counters from the real count again when 30 s old (the
+    /// housekeeping thread calls it between passes).
+    pub fn reconcile_pending_counters(&self) -> usize {
+        self.stores.reconcile_pending(std::time::Duration::from_secs(30), 16)
+    }
+
     /// One bounded pass of the background migrator over at most `max_stores` stores behind the
     /// build's schema; a store with foreground work in its lane is left for the next pass.
     pub fn migrate_in_background(&self, max_stores: u32) -> Result<crate::runtime::store_manager::MigrateProgress, crate::error::ApiError> {

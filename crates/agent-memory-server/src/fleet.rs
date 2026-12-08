@@ -105,6 +105,7 @@ impl Housekeeper {
                             nap = Duration::from_secs(5);
                         }
                     }
+                    engine.reconcile_pending_counters();
                     if last_idle.elapsed() >= IDLE_EVERY {
                         last_idle = Instant::now();
                         engine.close_idle_stores();

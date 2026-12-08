@@ -191,6 +191,15 @@ pub trait Store: Send + Sync {
     fn tune(&self, _tuning: &StoreTuning) -> Result<(), StoreError> {
         Ok(())
     }
+    /// The memories still in the pipeline (`PipelineDepth::pending_memories`), for the back-pressure
+    /// check on every write. A backend that can keeps it as a counter; the default runs the real count.
+    fn pending_memories(&self) -> Result<u64, StoreError> {
+        Ok(self.read()?.pipeline_depth()?.pending_memories)
+    }
+    /// Sets that counter from the real count again (the manager calls it every 30 s).
+    fn reconcile_pending(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
     // P1a-A10: maintenance
     /// Integrity check (`PRAGMA integrity_check` and `foreign_key_check` on SQLite).
     fn check(&self) -> Result<CheckReport, StoreError>;
