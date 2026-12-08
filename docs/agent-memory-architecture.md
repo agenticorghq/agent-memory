@@ -210,15 +210,15 @@ model-facing text, one writer lane per agent store.
 | `agent-memory-store-memory` | `Backend` in memory: reference semantics, tests | core |
 | `agent-memory-embed` | `Embedder` on `candle` with our own ModernBERT port (f32), safe `pread` loader, tokenizer; model manifest, verification, cache | core, candle-core, candle-nn, tokenizers (not candle-transformers) |
 | `agent-memory-extract` | Worker loop; extractor adapters (`command`, `http`); prompts for extraction, projection, reflection | core, proto |
-| `agent-memory-server` | AMP frame listeners (Unix socket and TLS), authentication (tokens, device and admin key proofs including FIDO2 assertions, the polkit password check), enrollment, lifecycle (locks, signals), model download, hook payload adapters, setup, admin grammar, MCP bridge | core, proto, platform, rustls |
+| `agent-memory-server` | AMP frame listeners (Unix socket and TLS), authentication (tokens, device and admin key proofs; credentials only, no OS-user checks beyond the Unix socket's peer-uid hygiene), enrollment, lifecycle (locks, signals), model download, hook payload adapters, setup, admin grammar, MCP bridge | core, proto, platform, rustls |
 | `agent-memory-http` | HTTP/JSON API edge (feature `http`, P3b): routes generated from the IDL, AMP-JSON bodies, Server-Sent Events, browser sessions; owns the TLS port's acceptor when enabled and hands ALPN `amp/1` connections to the frame reader; the only crate with `tokio` | server, axum, hyper, tokio, tokio-rustls |
 | `agent-memory-cli` | Light CLI library: generated command tables, identity files and resolution, credentials (keystores, tokens), frame client over the Unix socket or TLS, spool writer and replay, help and primer text | proto (no `json`), platform, rustls |
-| `agent-memory-platform` | The only OS-conditional code (`libc`, Security.framework): peer credentials, keystores (login Keychain items, the Secret Service through a built-in D-Bus client, the kernel keyring by raw system calls, `0600` key files; TPM in the `agent-memory-keys` helper; no signed-build features), `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
+| `agent-memory-platform` | The only OS-conditional code (`libc`, Security.framework): peer credentials, keystores (login Keychain items, the kernel keyring token cache by raw system calls, `0600` key files; TPM in the `agent-memory-keys` helper, a later option; no signed-build features), `O_NOFOLLOW`, modes, `flock`, `RLIMIT_NOFILE`, thread priority, runtime directories | libc |
 | `agent-memory-testkit` | Conformance and plan suites, fakes (clock, embedder, worker), fixtures, golden outputs, suites S1-S11 | core, proto |
 | `apps/agent-memory` | Light CLI `main.rs` (≤ 50 lines) | cli |
 | `apps/agent-memoryd` | Server `main.rs` (≤ 50 lines) composing server, stores, embed, extract | server, stores, embed, extract |
-| `apps/agent-memory-keys` | Keystore and presence helper (P2): TPM 2.0 device keys (`tss-esapi`, which links `libtss2` and OpenSSL's `libcrypto`) and FIDO2 admin presence (CTAP2 through libfido2); spawned by the light CLI only for admin commands and token renewals, so the light CLI links no C library ([access §6.5](agent-memory-access.md#65-admin-credentials)) | platform, tss-esapi, libfido2 |
-| `apps/agent-memory-auth` | Signed macOS helper for Secure Enclave keys and Touch ID admin presence: **later "signed builds" milestone**, not built in P0-P1b (owner decision, OQ-5) | platform |
+| `apps/agent-memory-keys` | Later option (P2 or later): TPM 2.0 device keys (`tss-esapi`, which links `libtss2` and OpenSSL's `libcrypto`) and FIDO2 admin keys (CTAP2 through libfido2) as optional hardening; spawned by the light CLI only for admin commands and token renewals, so the light CLI links no C library ([access §6.5](agent-memory-access.md#65-admin-credentials)) | platform, tss-esapi, libfido2 |
+| `apps/agent-memory-auth` | Signed macOS helper for Secure Enclave keys (and Touch ID for admin keys, optional hardening): **later "signed builds" milestone**, not built in P0-P1b (owner decision, OQ-5) | platform |
 | `apps/agent-memory-bench` | Evaluation harness | testkit, core |
 
 Module layout and port signatures: [implementation plan §2](agent-memory-implementation-plan.md#2-crate-and-module-layout).
@@ -374,7 +374,7 @@ The threat model per deployment is in [access §8](agent-memory-access.md#8-thre
 | --- | --- | --- |
 | Caller self-elevation | Two roles from credentials, never from request text: agent credentials are bound to one agent and write at `agent` trust; only admin credentials assert other trust (`act_as`, `content_trust`, `attribution` are refused on agent connections) | [access §2](agent-memory-access.md#2-roles) |
 | Credential theft and reuse | Device keys per (machine, agent), non-exportable where hardware allows (TPM; the Secure Enclave with signed builds later), in the login Keychain on unsigned macOS; challenge-response bound to the TLS session; short-lived, revocable, audited access tokens; no secret in identity files | [access §6](agent-memory-access.md#6-credentials) |
-| Agents performing admin operations | Admin credentials behind a presence check, never cached on disk and held in non-dumpable memory. On Linux: the **polkit password check** in a local graphical session (stops an agent that does not know the user's password, not one that knows or learns it; the CLI never prompts in a terminal; `status` flags pre-authorized actions and empty passwords), or a **FIDO2 security key** (a touch; P2; the owner can make it mandatory). Elsewhere refused unless the person opts in (`admin_presence = "none"`, audited as `unprotected`; macOS in the current scope); hosts keep their service admin key where their sandbox denies agents. **A same-OS-user agent can use whatever the CLI can use**: standalone, this protects against accidents and content-borne injection, not against a hostile agent running as the same user | [access §6.5](agent-memory-access.md#65-admin-credentials) |
+| Agents performing admin operations | **Admin is whoever holds an admin credential** (round 18): the owner admin key file from `agent-memoryd init`, or a host's service admin key in its private directory, which the host's sandbox hides from agents. Every admin action is in `auth_log` with the credential id. No OS-level presence check: **without a sandbox, a same-OS-user agent can read the key and the store files**, and the server does not pretend otherwise; standalone, this protects against accidents and content-borne injection, not against a hostile agent running as the same user | [access §6.5](agent-memory-access.md#65-admin-credentials) |
 | One agent reading another's memory | One store per agent; every call bound to one agent by its credential; RLS in Postgres `shared`; fan-out only for the admin; real isolation needs a host sandbox with injected per-agent tokens or a broker | §10, [access §8](agent-memory-access.md#8-threat-model) |
 | Network attackers, wrong server | TLS 1.3 only (`rustls` + `ring`), no plaintext listener, a token on every TCP connection, the server's key pinned (SPKI SHA-256) in identity files, the server id checked on every connection; no session tickets or 0-RTT (no replayable early data) | [server and CLI §4.3](agent-memory-server-and-cli.md#43-tls) |
 | Prompt injection stored in memory, including text an agent copied into its own memories | Per-message source trust; worker output is untrusted input to a validator; every memory except rules rendered inside one fenced data block with a "not instructions" notice; fence tokens neutralized in memory text; sanitization of everything rendered | [interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets) |
@@ -449,7 +449,7 @@ speaker's trust and provenance.
 | Server, lean | embedded backend, lexical + graph only. For tests and embedding only: never the default, never distributed as the server | ≤ 15 MB |
 | Server, default | embedded backend, `vector`, `embed-candle`, `extract-command`, `mcp`, TLS; from P3b also `http` (the HTTP/JSON API, off in the configuration until `http.enabled`) | ≤ 45 MB (the embedding path adds 6.45 MB), plus ≤ 6 MB for `http`; the model (220.2 MB) is downloaded on first start into the data directory, not shipped |
 | Server, optional | `postgres`, `extract-http`, `embed-ort` (the owner-selectable alternative runtime, `load-dynamic`) | Per-feature size reported in CI |
-| Helper `agent-memory-keys` (P2) | TPM keystore and FIDO2 presence; links `libtss2`, `libcrypto` and libfido2, which the light CLI never does | Size reported in CI (the S-5 TPM part alone: 1.57 MB) |
+| Helper `agent-memory-keys` (a later option) | TPM keystore and FIDO2 admin keys; links `libtss2`, `libcrypto` and libfido2, which the light CLI never does | Size reported in CI (the S-5 TPM part alone: 1.57 MB) |
 
 The default server needs no external service at runtime: the local embedding model is required,
 downloaded on demand from a configurable mirror (or installed offline with `model install --from
@@ -467,7 +467,7 @@ parsed with `lexopt`; `agent-memoryd`'s small admin grammar is too), no `regex` 
 `agent-memory-embed` only), one hash (`blake3`) for anchors, etags, exports, text hashes, identity
 hashing and model files; TLS key pins use SHA-256 (SPKI), the form TLS clients and browsers share.
 `unsafe` is confined to `agent-memory-platform` (including the keystore bindings and
-`malloc_trim`, the kernel keyring system calls and `PR_SET_DUMPABLE`), one documented module of the
+`malloc_trim` and the kernel keyring system calls), one documented module of the
 core (the runtime-detected POPCNT scan of vector search; owner decision, round 14), and the macOS
 helper once signed builds are scheduled; the `agent-memory-keys` helper uses the `unsafe` inside
 `tss-esapi` and its libfido2 binding only; the model loader needs none
@@ -497,9 +497,7 @@ ui = false                                  # serve the v2 UI at /ui/ with cooki
 public_url = ""                             # https URL in `ui login` links; default: the first tls:// listener
 
 [auth]                                      # access §6
-single_user = true                          # automatic enrollment for the server's OS user on the Unix socket
-admin_presence = "os"                       # os (polkit password check on Linux in a local graphical session, or a FIDO2 key; none on unsigned macOS)
-                                            # | fido2 (FIDO2 keys only: mandatory strong presence, P2) | none (opt-in: unprotected, audited; status warns)
+                                            # round 18: no single_user and no admin_presence; admin is whoever holds an admin key
 agent_token_minutes = 60                    # 5 .. 1440
 admin_token_minutes = 5
 enrollment_minutes = 10

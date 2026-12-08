@@ -1424,9 +1424,9 @@ CREATE TABLE devices (
   id          TEXT PRIMARY KEY,                          -- dev_<ulid>
   agent_id    TEXT NOT NULL REFERENCES stores(agent_id) ON DELETE CASCADE,
   public_key  BLOB NOT NULL,                             -- P-256 SubjectPublicKeyInfo
-  protection  TEXT NOT NULL CHECK (protection IN ('secure_enclave','tpm','keychain','secret_service','file')),  -- secure_enclave: signed builds only
+  protection  TEXT NOT NULL CHECK (protection IN ('secure_enclave','tpm','keychain','secret_service','file')),  -- secure_enclave: signed builds only; secret_service: never written since round 18
   name        TEXT NOT NULL, platform TEXT NOT NULL,
-  enrolled_by TEXT NOT NULL,                             -- admin credential id, or 'auto' (single-user)
+  enrolled_by TEXT NOT NULL,                             -- the approving admin credential id (automatic approvals: the owner key's id)
   enrolled_at INTEGER NOT NULL, last_used_at INTEGER,
   revoked_at  INTEGER
 ) STRICT;
@@ -1436,19 +1436,19 @@ CREATE TABLE enrollments (
   code_hash   TEXT NOT NULL UNIQUE,                      -- blake3 of the user code
   agent_id    TEXT,                                      -- or NULL with create_spec
   create_spec TEXT,                                      -- JSON {handle, display_name} for init
-  public_key  BLOB NOT NULL, protection TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL,   -- protection: as devices, or fido2 for an admin key
+  public_key  BLOB NOT NULL, protection TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL,   -- protection: as devices (fido2 for an admin key, later)
   source      TEXT NOT NULL,                             -- peer address or 'unix'
   nonce       BLOB NOT NULL,
   state       TEXT NOT NULL CHECK (state IN ('pending','approved','denied','expired')),
   created_at  INTEGER NOT NULL, expires_at INTEGER NOT NULL
 ) STRICT;
-CREATE TABLE admin_credentials (
+CREATE TABLE admin_credentials (                         -- registry v2 (round 18): v1 allowed 'polkit' and 'unprotected' and a NULL key
   id          TEXT PRIMARY KEY,                          -- adm_<ulid>
-  kind        TEXT NOT NULL CHECK (kind IN ('fido2','polkit','service','unprotected')),
+  kind        TEXT NOT NULL CHECK (kind IN ('owner','service','fido2')),   -- fido2: a later option
   name        TEXT NOT NULL,
-  public_key  BLOB,                                      -- NULL for polkit (no key)
-  fido2_credential BLOB,                                 -- fido2: the authenticator's credential id
-  sign_count  INTEGER,                                   -- fido2: last signature counter seen; must increase
+  public_key  BLOB NOT NULL,                             -- P-256 SubjectPublicKeyInfo
+  fido2_credential BLOB,                                 -- fido2 (later): the authenticator's credential id
+  sign_count  INTEGER,                                   -- fido2 (later): last signature counter seen; must increase
   created_at  INTEGER NOT NULL, revoked_at INTEGER
 ) STRICT;
 CREATE TABLE access_tokens (
@@ -1482,7 +1482,7 @@ CREATE TABLE auth_log (                                  -- kept one year; never
   seq INTEGER PRIMARY KEY, at INTEGER NOT NULL,
   event TEXT NOT NULL,                                   -- enroll_requested | enroll_approved | enroll_auto | enroll_denied | enroll_expired |
                                                          -- token_issued | token_renewed | token_revoked | device_revoked | proof_failed | admin_op
-  credential_id TEXT, agent_id TEXT, presence TEXT,      -- presence: polkit-password | fido2 | service | unprotected | touch-id (signed builds)
+  credential_id TEXT, agent_id TEXT, presence TEXT,      -- admin events: the credential's kind (owner | service); the v1 column name is kept (round 18)
   source TEXT, detail TEXT NOT NULL DEFAULT '{}'
 ) STRICT;
 
@@ -1945,8 +1945,9 @@ directory in `trash/`; its revoked credentials stay revoked, so its machines enr
 ### 12.1 Creation policy
 
 - Agent stores are created only on purpose: by the admin (`agent create`, which hosts call when they
-  hire an agent), or by `agent-memory init` through `enroll start` with `create` (automatic in
-  single-user mode, otherwise approved by the admin, [access §6.3](agent-memory-access.md#63-enrollment)).
+  hire an agent), or by `agent-memory init` through `enroll start` with `create` (approved by an
+  admin credential: automatically by the CLI where it holds the owner admin key, otherwise by the
+  admin, [access §6.3](agent-memory-access.md#63-enrollment)).
 - A request for an unknown agent fails closed (`not_found`), so a typo can never create a store, and
   there is no default agent ([access §4](agent-memory-access.md#4-identity-resolution)).
 

@@ -17,7 +17,7 @@ process-level budgets. Roles, agent identity files and credentials are in
 | TLS resumption, 0-RTT | Not now: full TLS 1.3 handshakes only (§4.3, §4.4). A later option for read-only calls when remote agents see round trips of 5 ms or more |
 | HTTP/JSON API | For the browser UI, scripts and `curl`, clients in languages other than Rust, and any host that prefers HTTP: **`POST /v1/<operation>`** with the operation's AMP-JSON request, on the same TLS port, chosen by ALPN (`http/1.1` or `h2`); Server-Sent Events for streams; `Authorization: Bearer amt_…`, or a same-origin cookie session for the built-in UI. Served by `axum` in the optional edge crate `agent-memory-http` (feature `http`, P3b). No RPC framework: gRPC is not used (owner decision, round 6). Agentic Org's adapter and other Rust hosts stay AMP-frame clients through `agent-memory-proto`; a host may choose either door, because both carry the same contract and the same tokens (§4.5) |
 | Async runtime | None in the core or the light CLI. `tokio` (with `hyper` and `axum`) exists only in the optional `agent-memory-http` edge crate |
-| Authentication | Two roles, `agent` and `admin`; per-machine device keys, challenge-response, short-lived access tokens, admin behind a presence check: the polkit password check on Linux by default, a FIDO2 security key as the strong option from P2 ([access §6.5](agent-memory-access.md#65-admin-credentials)) |
+| Authentication | Two roles, `agent` and `admin`, decided by the **credential** alone (round 18): per-machine device keys, challenge-response, short-lived access tokens; admin is whoever holds an admin credential (the owner admin key file from `agent-memoryd init`, or a host's service admin key). The server has no concept of OS users; isolation between agents is the host sandbox's job ([access §6.5](agent-memory-access.md#65-admin-credentials), [§8](agent-memory-access.md#8-threat-model)) |
 | Lifecycle | `agent-memoryd serve` in the foreground, or supervised by a host or by the operator's own service manager. No socket activation, no launchd or systemd units shipped, no idle exit. The CLI never starts a server (REVIEW F-11 stands) |
 | Offline | A missing socket or a refused connection counts as offline: writes are spooled durably on the client and replayed by the light CLI with its own credentials; reads fail fast with the fix. Once connected, the CLI waits up to 2 s for `HelloOk` (§7) |
 | Embedding model | `granite-embedding-97m-multilingual-r2` (Apache-2.0) on `candle` with **our own ModernBERT port**, f32 compute, CPU only, **downloaded on demand** (safetensors, 220.2 MB) into the server's data directory, pinned by hash in the binary, from a configurable mirror; `model install --from <file>` for offline installs; loaded with a safe `pread` loader (no `unsafe`). Until it is ready the server serves lexical + graph retrieval (degraded) and reports progress. `ort` is the owner-selectable alternative (§9) |
@@ -35,8 +35,9 @@ process-level budgets. Roles, agent identity files and credentials are in
 `agent-memoryd <op>` can also run an operation directly against the stores (one-shot, embedded
 engine) for CI, tests, scripts and recovery. It takes `run/serve.lock` exclusively first: when a
 server holds the lock, the command is forwarded to that server instead, so each store always has
-exactly one writer. One-shot operations run as admin and need the same presence as any admin
-operation ([access §6.5](agent-memory-access.md#65-admin-credentials)).
+exactly one writer. A one-shot operation that runs against the stores is admin by file access
+(whoever can open the data root can read the stores anyway); one forwarded to a running server
+needs an admin credential like any admin call ([access §6.5](agent-memory-access.md#65-admin-credentials)).
 
 ## 3. Process model
 
@@ -69,11 +70,12 @@ the AMP frame alone.
 | Listener | Default | For |
 | --- | --- | --- |
 | **TLS over TCP** (`tls://`) | `tls://127.0.0.1:7720`; any address by configuration (`listen`) | The AMP frame (ALPN `amp/1`) for agents in sandboxes, other machines and hosts that prefer TCP; the HTTP/JSON API (ALPN `http/1.1` or `h2`, feature `http`, enabled by `http.enabled`) for the browser UI, scripts and `curl`, clients in languages other than Rust, and hosts that prefer HTTP. **A token is required on every connection or request, loopback included**, because TCP carries no peer uid. Required from P1a |
-| **Unix socket** | `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux), `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS); directory `0700`, socket `0600`; a host may place it in its private directory | Trusted local use: the CLI on the same machine as the same OS user, automatic enrollment in single-user mode, admin presence through polkit on Linux, a host's own connection |
+| **Unix socket** | `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (Linux), `$TMPDIR/agent-memory/agent-memoryd.sock` (macOS); directory `0700`, socket `0600`; a host may place it in its private directory | Local use: the CLI on the same machine as the same OS user, admin commands with the owner key, a host's own connection. Credentials as on TLS; the peer-uid check below is hygiene |
 
 Both listeners carry the same frames and require the same credentials (an access token or a device
 proof, [access §6.4](agent-memory-access.md#64-handshake-and-access-tokens)); the Unix socket
-additionally checks the peer uid (`SO_PEERCRED` / `getpeereid`) and refuses other users. There is no
+additionally checks the peer uid (`SO_PEERCRED` / `getpeereid`) and refuses other users: hygiene
+that keeps other OS accounts out, never an access right (round 18). There is no
 plaintext TCP listener, loopback included.
 
 ### 4.2 AMP frame
@@ -294,7 +296,7 @@ token is not bound to stays `not_found` with status 200, indistinguishable from 
 
 **Authentication.** `Authorization: Bearer amt_…` with any access token (agent or admin), checked
 exactly as on the frame, on every request. HTTP has no handshake: tokens are obtained over the AMP
-frame (device proofs, admin presence, service admin keys) or issued by an admin (`token issue`). The
+frame (device or admin key proofs) or issued by an admin (`token issue`). The
 browser UI uses a same-origin, HttpOnly cookie session with CSRF protection instead
 ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). Tokens never travel
 in URLs. **CORS** is off by default; `http.cors_origins` lists exact origins allowed to call the API
@@ -328,7 +330,7 @@ server listens and how credentials are issued:
 
 | Deployment | Listeners | Credentials | Supervised by |
 | --- | --- | --- | --- |
-| Standalone, single user (`auth.single_user = true`) | Unix socket and loopback TLS (`tls://`, token required) | Device keys enrolled automatically for the server's OS user over the Unix socket; admin behind polkit on Linux; on macOS (unsigned) the explicit `admin_presence = "none"` opt-in or a server under its own OS user | The person: `agent-memoryd serve` (or their own supervisor) |
+| Standalone, single user | Unix socket and loopback TLS (`tls://`, token required) | The owner admin key from `agent-memoryd init` (a `0600` file); device keys enrolled automatically by the CLI with that key. Agents run as the person are not isolated from each other's stores without a sandbox ([access §8](agent-memory-access.md#8-threat-model)) | The person: `agent-memoryd serve` (or their own supervisor) |
 | Host-managed (Agentic Org and other hosts) | The Unix socket in the host's private directory (the host's own connection) and `tls://` on an address the host's agent sandboxes may reach (token required) | The host's service admin key in its private directory; per-agent tokens injected into sandboxes, or the host brokers | The host |
 | Shared or remote server | `tls://` on a network address (token required), and the Unix socket for the operator on that machine | Device-code enrollment approved by the admin | The operator (their own service manager or container) |
 
@@ -343,9 +345,9 @@ sandbox with those paths denied and allows the agent sandboxes to reach the TLS 
 
 | Connection | Authenticated by | Role and agent |
 | --- | --- | --- |
-| `tls://` or Unix socket with an agent access token | Token hash lookup (plus the peer uid on the Unix socket); on `tls://` the token is required on every connection | `agent`, the token's agent only |
+| `tls://` or Unix socket with an agent access token | Token hash lookup, required on every connection (the Unix socket also refuses other OS users, as hygiene) | `agent`, the token's agent only |
 | TLS or Unix socket with a device proof | Signature over the TLS exporter (TLS) or a server nonce (Unix socket) by an enrolled device key; issues an access token | `agent`, the device's agent |
-| Admin token | Issued after a presence check (the polkit password check in a local graphical session, or a FIDO2 touch from P2), for a service admin key, or for an opted-in unprotected admin key (audited with its presence method) | `admin` |
+| Admin token | Issued for a proof by an admin key: the owner admin key or a host's service admin key (audited with the credential id and kind) | `admin` |
 | Unenrolled caller | Nothing: only `hello`, `schema`, `enroll start` and `enroll poll` are allowed | None |
 | HTTP/JSON API (P3b) | `Authorization: Bearer amt_…` (token hash lookup), or, for the built-in UI only, the `__Host-am_session` cookie plus the CSRF header | As the token; the cookie session is `admin` |
 | MCP bridge | It is a light-CLI-like client | As its credential |
@@ -445,16 +447,14 @@ Spool:
 1. Install the release package (both binaries; no model data): Homebrew, a `.deb`/`.rpm`, or a
    tarball.
 2. Once per machine: `agent-memoryd init` (creates the data root, the server id and TLS keys, and the
-   owner's admin credential, confirmed through the polkit password check on Linux, or a FIDO2 key
-   from P2, which it recommends; it runs the presence self-checks and warns about a pre-authorized
-   action or an empty password; on macOS, where unsigned builds have no presence check, it explains
-   the risk and asks the person to type the `admin_presence = "none"` opt-in or to run the server
-   under its own OS user; proposes `single_user = true`),
+   owner admin key, a `0600` file in the user's configuration directory; it says that whoever can
+   read that file is an admin and that agents are isolated from each other only by a sandbox),
    then `agent-memoryd serve` (the person runs it, or adds it to their own login items or
    supervisor). The model downloads in the background on first start; memory works at once in
    degraded mode and reaches full quality when the download completes.
 3. Once per agent, in its repository: `agent-memory init <handle>` creates the agent, writes
-   `.agents/agent-memory/<handle>/agent-memory.json` (commit it), enrolls this machine automatically,
+   `.agents/agent-memory/<handle>/agent-memory.json` (commit it), enrolls this machine automatically
+   with the owner admin key,
    and prints the line to add to the agent's instructions. Optionally `agent-memoryd setup --harness
    claude-code|codex` installs the capture hooks ([interfaces §8.12](agent-memory-interfaces.md#812-capture)).
 4. Agents run `agent-memory remember "..."`; with several agents in the repository they pass

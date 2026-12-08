@@ -364,8 +364,7 @@ the input alone (rule recall = 1.0 is deterministic).
   **Delivery order**: rules matched by a seed as their target, then as their `applies_to`, then the
   rules reached by the walk by path length; inside each group by `recorded_at`, then ref.
 - Rules are rendered outside the memory fence (they are the only memory text that is), without a
-  trust label: every rule is the admin's. A rule given with `admin_presence = "none"` is the same
-  rule; the audit, not the agent's prompt, flags it `unprotected`.
+  trust label: every rule is the admin's; the audit records which admin credential gave it.
 - Two contradicting rules (`require X` and `forbid X`) are both delivered with
   `meta.warnings: ["rule_contradiction"]`, and `review` lists the pair for the admin to resolve.
 - Rules are never truncated, dropped for budget, down-weighted, quarantined, decayed or evicted. If

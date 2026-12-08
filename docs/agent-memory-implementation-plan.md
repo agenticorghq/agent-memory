@@ -31,7 +31,7 @@ agent-memory/
     agent-memory-embed/            # candle embedder: our ModernBERT port (f32), pread loader, tokenizer,
                                    # model manifest, verification, cache (not candle-transformers)
     agent-memory-extract/          # worker loop; extractor adapters; prompts
-    agent-memory-server/           # listeners (Unix socket, TLS), auth (tokens, key proofs, the polkit password check),
+    agent-memory-server/           # listeners (Unix socket, TLS), auth (tokens, device and admin key proofs),
                                    # enrollment, lifecycle, model download, hook adapters, setup, admin, MCP
     agent-memory-http/             # HTTP/JSON API edge (feature `http`, P3b): axum, generated routes, SSE,
                                    # browser sessions; the only tokio user
@@ -43,11 +43,10 @@ agent-memory/
   apps/
     agent-memory/                  # light CLI main.rs ≤ 50 lines
     agent-memoryd/                 # server main.rs ≤ 50 lines
-    agent-memory-keys/             # P2 helper: TPM keystore (tss-esapi) and FIDO2 admin presence (libfido2);
-                                   #   spawned only for admin commands and token renewals
+    agent-memory-keys/             # later option (P2 or later): TPM keystore (tss-esapi) and FIDO2 admin keys
+                                   #   (libfido2); spawned only for admin commands and token renewals
     agent-memory-auth/             # later "signed builds" milestone only: Secure Enclave keys, Touch ID
     agent-memory-bench/            # evaluation harness
-  packaging/polkit/dev.agent-memory.policy   # Linux polkit action: no / no / auth_self, no _keep, no imply
   migrations/{sqlite,postgres}/{store,registry}/NNNN_name.sql
   models/MANIFEST.toml             # model manifests (files, sizes, hashes, mirrors) compiled into agent-memoryd
 ```
@@ -126,18 +125,9 @@ pub trait Workspace: Send + Sync {
 In `agent-memory-server` (access [§6](agent-memory-access.md#6-credentials)):
 
 ```rust
-/// Admin presence on the Unix socket: the polkit password check (Linux; the peer's process by pidfd
-/// or pid + start time + uid, only in a local graphical logind session; a knowledge check, not proof
-/// of a human, S-5). Unsigned macOS has none (the explicit opt-in applies). FIDO2 assertions arrive
-/// as key proofs (`CredentialService`), not here; Secure Enclave keys come with signed builds.
-pub trait PresenceAuthenticator: Send + Sync {
-    fn authorize_admin(&self, peer: &PeerCredentials, deadline: Instant) -> PresenceOutcome;
-    fn self_check(&self) -> Vec<PresenceWarning>;   // admin_presence_bypassed | _weak | _unavailable
-}
-pub enum PresenceOutcome { Authorized(PresenceMethod), Denied, Unavailable }
-pub enum PresenceMethod { PolkitPassword, Fido2, Service, Unprotected }
-
-/// Verifies P-256 key proofs (TLS exporter or nonce) and issues, checks and revokes tokens.
+/// Verifies P-256 key proofs (TLS exporter or nonce) by device keys and admin keys (owner, service),
+/// and issues, checks and revokes tokens. The only authority: no OS user, session or password check
+/// (round 18); the Unix socket's peer uid is checked by the listener as hygiene, never here.
 pub trait CredentialService: Send + Sync {
     fn verify_proof(&self, proof: &KeyProof, challenge: &Challenge) -> Result<Caller, AuthError>;
     fn issue(&self, caller: &Caller, ttl: Duration) -> Result<IssuedToken, AuthError>;
@@ -153,8 +143,8 @@ pub trait ModelFetcher: Send + Sync {
 In `agent-memory-cli` (keystores implemented in `agent-memory-platform`):
 
 ```rust
-/// Non-exportable where the platform allows (TPM through the agent-memory-keys helper from P2; Secure
-/// Enclave with signed builds later); `protection()` says which. Linux in P0-P1a: the 0600 key file.
+/// Non-exportable where the platform allows (TPM through the agent-memory-keys helper, a later option;
+/// Secure Enclave with signed builds later); `protection()` says which. Linux: the 0600 key file.
 pub trait Keystore {
     fn protection(&self) -> KeyProtection;
     fn create(&self, label: &KeyLabel, user_presence: bool) -> Result<PublicKey, KeyError>;
@@ -199,7 +189,7 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
 
 | Where | Why |
 | --- | --- |
-| `agent-memory-platform` | libc calls: peer credentials (`SO_PEERCRED`, `SO_PEERPIDFD`), `O_NOFOLLOW` opens, `renameat2`, `flock`, `RLIMIT_NOFILE`, thread priority, kernel keyring (`add_key`, `keyctl`), `prctl(PR_SET_DUMPABLE)`, `malloc_trim` after the model loads; Security.framework calls for login-Keychain generic-password items (no entitlements). TPM device access and FIDO2 are in the `agent-memory-keys` helper, through `tss-esapi` and the libfido2 binding |
+| `agent-memory-platform` | libc calls: peer credentials (`SO_PEERCRED`, `SO_PEERPIDFD`), `O_NOFOLLOW` opens, `renameat2`, `flock`, `RLIMIT_NOFILE`, thread priority, kernel keyring (`add_key`, `keyctl`), `malloc_trim` after the model loads; Security.framework calls for login-Keychain generic-password items (no entitlements). TPM device access and FIDO2 are in the `agent-memory-keys` helper, through `tss-esapi` and the libfido2 binding |
 | `apps/agent-memory-auth` (signed-builds milestone only) | Secure Enclave keys and LocalAuthentication through the Objective-C runtime |
 | `agent-memory-core/src/runtime/codes/popcount.rs` | Runtime POPCNT for the code-index scan ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)): on x86-64, `is_x86_feature_detected!("popcnt")` selects a scan compiled with `#[target_feature(enable = "popcnt")]`, otherwise a scalar fallback; aarch64 uses `count_ones` (its `cnt` instruction is baseline, no `unsafe`). The core is `deny(unsafe_code)` with `allow` on this module only |
 
@@ -214,7 +204,7 @@ pub fn run_worker(client: &dyn WorkerClient, extractor: &dyn Extractor, text: &d
   everything else in the scan is safe code. `candle`'s `QTensor::quantize` ignores a tensor's layout offset; we do not quantize,
   and never quantize views.
 - One choke-point each for: dispatch, redaction, model-output validation, workspace paths, rendering
-  (including the memory fence), authentication (credentials and presence), text rewriting for
+  (including the memory fence), authentication (credentials), text rewriting for
   pseudonymisation, and writes to an agent store (its lane).
 - OS conditionals only in `agent-memory-platform` (a test greps for `cfg(target_os` elsewhere), plus
   the macOS-only `apps/agent-memory-auth` once signed builds are scheduled.
@@ -383,14 +373,17 @@ approval and an API key. P0 is next.
 ### P0 - Transport, server and CLI (about 1 week, after E2)
 
 Scope: the compatibility gate; the frame codec and envelopes in `agent-memory-proto`; `server`
-(Unix socket and TLS listener with the server's key, single-instance lock, peer uid, access tokens,
-automatic enrollment for single-user mode, `agent-memoryd init`); `cli` (agent identity files and
+(Unix socket and TLS listener with the server's key, single-instance lock, the peer-uid hygiene check,
+access tokens, `agent-memoryd init` with the owner admin key, admin key proofs); `cli` (agent identity files and
 resolution, `init`, `whoami`, the `0600` file keystore in its S-5 format, frame client over the
 Unix socket and TLS, generated tables, `--help`, `help`, `primer`, offline spool and replay);
-operations `hello`, `schema`, `enroll start|poll` (automatic), `whoami`, and the E0 and E1
+operations `hello`, `schema`, `enroll start|poll` (approved automatically by the CLI with the owner
+admin key, round 18), `whoami`, and the E0 and E1
 operations reachable through the server and the CLI; the macOS half of S-5 when the owner resumes it
-(S-1, S-2, S-3 and the Linux half of S-5 are closed). Admin presence arrives in P1a; P0 tests use an
-unprotected admin key.
+(S-1, S-2, S-3 and the Linux half of S-5 are closed). Admin is the owner admin key from P0 on: there
+is no presence check to add later (round 18). **P0 smoke measurement** (round 18, cheap): `recall`
+from the light CLI over loopback `tls://` with a fresh process per call, 100 calls on a small store,
+reported (not gated) against the 99 ms end-to-end budget of A1a-9.
 
 | Acceptance | |
 | --- | --- |
@@ -418,11 +411,10 @@ Scope:
 - Access (network first): TLS everywhere the Unix socket does not reach; device-code enrollment and
   approval; device keys in the macOS login Keychain and the `0600` file (every Linux machine in P1a;
   nothing needs a signed or notarized binary); the token cache in the kernel `@u` keyring with the
-  `$XDG_RUNTIME_DIR` fallback (AC-16); challenge-response; admin presence through the **polkit
-  password check** on Linux with its hardening (process subject, local graphical sessions only, no
-  `_keep` or `imply`, no terminal prompts, a non-dumpable admin client, the `status` self-checks;
-  AC-10) and the audited `admin_presence = "none"` opt-in elsewhere; admin service keys;
-  `token issue` for hosts; revocation; `auth_log` with presence methods; `login`, `logout`.
+  `$XDG_RUNTIME_DIR` fallback (AC-16); challenge-response; **admin by credential only** (round 18):
+  the owner admin key and service admin keys, `admin key add|list|revoke`, every admin action in
+  `auth_log` with the credential id (AC-10, AC-17); `token issue` for hosts; revocation; `login`,
+  `logout`.
 - Admin management API: `agent delete|export|upload|import|detach|attach`, `agent move` (client),
   `enrollment …`, `device …`, `token …`, `admin key …`, `tls rotate`, `status`.
 - Remaining operations: `status`; `forget` (purge, agent-wide, and `--subject`, which the link stage
