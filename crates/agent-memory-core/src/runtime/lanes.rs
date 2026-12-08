@@ -282,8 +282,9 @@ impl Lanes {
             let tickets: Vec<u64> = tickets.into_iter().filter(|t| !leftover.iter().any(|q| q.ticket == *t)).collect();
             match end {
                 BatchEnd::Committed(outcome) => {
-                    release(&lane, &tickets, outcome, leftover);
+                    // The store is idle again before the answers leave: the next request sees it evictable.
                     drop(keep);
+                    release(&lane, &tickets, outcome, leftover);
                 }
                 BatchEnd::Synced(revision, wal) => {
                     // The store's writer is free at once: its next batch commits while this one
@@ -297,6 +298,7 @@ impl Lanes {
                             tickets,
                             outcome: None,
                         });
+                        st.queue.extend(leftover);
                         st.running = false;
                         lane.cv.notify_all();
                         id
@@ -312,8 +314,9 @@ impl Lanes {
                             })
                             .map(|()| revision)
                             .map_err(ApiError::from);
-                        finish_sync(&lane2, id, outcome);
+                        // The store is idle again before the answers leave: the next request sees it evictable.
                         drop(keep);
+                        finish_sync(&lane2, id, outcome);
                     }));
                 }
                 BatchEnd::Durable(commit) => {
@@ -327,8 +330,9 @@ impl Lanes {
                                 ))
                             })
                             .map_err(ApiError::from);
-                        release(&lane2, &tickets, outcome, leftover);
+                        // The store is idle again before the answers leave: the next request sees it evictable.
                         drop(keep);
+                        release(&lane2, &tickets, outcome, leftover);
                     }));
                 }
             }

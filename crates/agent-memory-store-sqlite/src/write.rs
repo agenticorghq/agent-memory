@@ -15,12 +15,12 @@ use crate::store::WriterSlot;
 use crate::walsync::WalStage;
 
 pub struct SqliteWriteTxn {
-    conn: Option<Connection>,
-    slot: Arc<WriterSlot>,
-    background: bool,
+    pub(crate) conn: Option<Connection>,
+    pub(crate) slot: Arc<WriterSlot>,
+    pub(crate) background: bool,
     next_sp: u64,
     /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
-    stage: Option<Arc<WalStage>>,
+    pub(crate) stage: Option<Arc<WalStage>>,
 }
 
 impl SqliteWriteTxn {
@@ -54,7 +54,7 @@ impl SqliteWriteTxn {
         }
     }
 
-    fn reads(&self) -> Reads<'_> {
+    pub(crate) fn reads(&self) -> Reads<'_> {
         Reads(self.c())
     }
 
@@ -681,39 +681,7 @@ impl WriteTxn for SqliteWriteTxn {
         crate::lease::release_leases(self.c(), worker)
     }
 
-    fn prepare_commit(mut self: Box<Self>) -> Result<CommitStep, StoreError> {
-        if self.background {
-            return self.commit().map(CommitStep::Committed);
-        }
-        let rev = self.reads().revision()?;
-        if let Some(stage) = self.stage.clone() {
-            // Design B: commit here with NORMAL, free the writer, and hand the core a ticket.
-            let Some(c) = self.conn.take() else {
-                return Err(rows::integrity("transaction"));
-            };
-            let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
-            if r.is_err() {
-                let _ = c.execute_batch("ROLLBACK");
-            }
-            self.slot.put(c);
-            r?;
-            let seq = stage.commit_seq();
-            return Ok(CommitStep::Synced {
-                revision: rev,
-                wal: WalTicket { stage, seq },
-            });
-        }
-        let Some(c) = self.conn.take() else {
-            return Err(rows::integrity("transaction"));
-        };
-        let slot = self.slot.clone();
-        Ok(CommitStep::Durable(Box::new(move || {
-            let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
-            if r.is_err() {
-                let _ = c.execute_batch("ROLLBACK");
-            }
-            slot.put(c);
-            r.map(|_| rev)
-        })))
+    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
+        self.prepare()
     }
 }

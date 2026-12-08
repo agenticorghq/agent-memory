@@ -5,6 +5,9 @@
 //! every step as pass, fail or unsupported, with the metrics of evaluation §3.
 #![forbid(unsafe_code)]
 
+/// The embedder, for the bench's corpus tools (so the bench needs no edge of its own).
+pub use agent_memory_embed as embed;
+
 pub mod ablation;
 pub mod backends;
 pub mod conformance;
