@@ -51,7 +51,7 @@ pub fn run(opts: InitOptions) -> Result<InitReport, String> {
         let point = keystore::create(&path).map_err(|e| format!("admin key: {e}"))?;
         let clock: std::sync::Arc<dyn Clock> = std::sync::Arc::new(SystemClock);
         let auth = Auth::open(&opts.layout.server_dir(), clock, identity.server_id.clone())?;
-        auth.add_admin_key_with_id(&id, AdminKeyKind::Service as i32, "owner", point);
+        auth.add_admin_key_with_id(&id, AdminKeyKind::Owner as i32, "owner", point);
         auth.audit("admin_key_created", &id, "owner admin key");
         notes.push(
             "the admin key is a 0600 file: whoever can read it can administer this server; every admin action is audited with its id"

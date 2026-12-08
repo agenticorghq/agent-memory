@@ -1,6 +1,6 @@
 # agent-memory: wire protocol (AMP)
 
-Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs). This document describes the **Agent Memory Protocol (AMP)** byte by
+Status: design, 2026-12-02 (round 6: the gaps of §12 are folded into the IDL and the specs; round 18, 2026-12-08: access by credential only, §7.6). This document describes the **Agent Memory Protocol (AMP)** byte by
 byte and flow by flow, with diagrams. It adds no new operations. The normative sources are:
 
 - [interfaces §14.9](agent-memory-interfaces.md#149-frameproto) for the `Frame` messages;

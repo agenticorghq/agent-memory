@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-02, rounds 2 to 17, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions)).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:

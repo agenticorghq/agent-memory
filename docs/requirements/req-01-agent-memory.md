@@ -218,8 +218,8 @@ read `[RC-28]`.
   0.977, and 0.969 for questions); after a cold open the codes are loaded within 1 s at 1M.
 - **Recall returns to a sandboxed agent within double-digit milliseconds** `[RC-72]`: `recall` p95
   ≤ 99 ms end to end, from the light CLI in a sandbox over TLS to a server on the same host, at 10k
-  and 100k memories and any query length; at 1M memories recall answers by its deadline with the
-  generators that finished, and says which did not.
+  and 100k memories and any query length; recall plans to a deadline, leaves out a vector branch
+  that is late and says so; at 1M memories it waits only for its lexical and graph generators.
 - **People are first-class** `[RC-39]`: person and agent nodes linked to external identities;
   personal memories never used as identity evidence; the admin reads about a person across agents
   and can forget (pseudonymise) a person in every agent store that knows them.
@@ -251,7 +251,7 @@ read `[RC-28]`.
   `whoami`, `login`, `logout`); per-machine device keys in the OS keystore, challenge-response,
   short-lived tokens, device-code enrollment approved by an admin credential (automatically by the
   CLI with the owner admin key on the owner's machine), admin by credential only, without OS-level
-  presence checks `[RC-71]`; Linux keys in a `0600` key file, a TPM as a later option; a threat
+  presence checks `[RC-71]`; Linux keys in a `0600` key file, a TPM in P2; a threat
   model per deployment that says what a sandbox, not the server, must isolate. Nothing requires a
   signed or notarized binary, entitlements or an Apple Developer ID.
 - **Agent verbs**: `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`,

@@ -262,14 +262,6 @@ impl Conn {
                     self.hello_ok(None, Some(challenge.to_vec()), None, None);
                 }
             },
-            Some(v1::hello::Auth::AdminPresence(_)) => {
-                *lock(&self.auth) = AuthState::Anonymous;
-                let e = ApiError::new(
-                    ErrorCode::Unsupported,
-                    "admin credentials are keys: send the admin key's proof in hello.key",
-                );
-                self.hello_ok(None, None, None, Some(e.to_wire()));
-            }
         }
     }
 

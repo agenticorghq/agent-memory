@@ -8,7 +8,7 @@ import "agentmemory/v1/host.proto";
 // prefixed with its length (u16 big-endian), `at` as u64 big-endian Unix milliseconds, in the order
 // label "agent-memory-auth/1", server_id, binding, agent_id ("" for an admin key), credential_id, at.
 // binding: the TLS exporter value on TLS; HelloOk.challenge on the Unix socket (sent in an Auth frame).
-// FIDO2 admin keys (access §6.5): authenticator_data is the authenticator's (rpIdHash of "agent-memory:<server id>",
+// FIDO2 admin keys (a later option, access §6.5): authenticator_data is the authenticator's (rpIdHash of "agent-memory:<server id>",
 // flags with user presence, signature counter); the signature covers authenticator_data ‖ SHA-256(canonical bytes).
 message KeyProof { string credential_id = 1; optional string agent_id = 2; google.protobuf.Timestamp at = 3;
                    bytes signature = 4;     // ECDSA P-256 / SHA-256, fixed 64 bytes r ‖ s (not DER)
@@ -17,9 +17,9 @@ message Hello {
   HelloInput input = 1;
   oneof auth {
     string access_token = 2;            // amt_…: the normal case
-    KeyProof key = 3;                   // device key or admin key: returns a Grant
-    bool admin_presence = 4;            // Unix socket only: ask for an admin token through the polkit password check (Linux)
+    KeyProof key = 3;                   // device key or admin key (owner or service): returns a Grant
   }                                     // none: only hello, schema, enroll start, enroll poll
+  reserved 4;                           // was admin_presence (the polkit password check, removed in round 18)
   reserved 5;                           // was host_token (round 3)
 }
 message Grant { string access_token = 1; google.protobuf.Timestamp expires_at = 2; Role role = 3; optional string agent_id = 4;

@@ -1,6 +1,6 @@
 # agent-memory: interfaces and Agentic Org integration
 
-Status: design (revision of 2026-12-02, rounds 2 to 15, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions); round 18: the presence fields and kinds reserved, `ADMIN_KEY_KIND_OWNER`, `vector_late`).
 This spec owns the operation contract (AMP): the IDL (in full, §14), the envelope and its JSON
 form, roles and trust, errors, versioning, every operation (including the admin management API),
 rendering, the event stream, discoverability, and how Agentic Org uses it as an admin client.
@@ -113,7 +113,7 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 | `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; combined with `content_trust` it answers `forbidden` (`field: meta.content_trust`), since the agent itself could not raise its content's trust; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
-| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed |
+| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed. `recall` also plans to it: it replaces the server's recall deadline (default 80 ms) and the late vector branch is left out with `degraded: ["vector_late"]` rather than the call failing ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) |
 
 ### 3.2 Response
 
@@ -145,6 +145,7 @@ version and is documented here first):
 | `vector_unavailable` | No vector capability: a build without it, a failed model, or no active embedding space |
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
 | `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
+| `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
 | `warnings` | Meaning |
@@ -227,7 +228,7 @@ whatever the connection.
 | `invalid_input` | no | 200; 400 when the body is not JSON or not an `XRequest`, or its `Idempotency-Key` header differs from `meta.idempotency_key`; 415 for another `Content-Type` | Schema violation, unknown field, limit exceeded, no agent identity found; `field` names the input path |
 | `not_found` | no | 200 | Ref, entity, source or agent unknown **or not visible** (indistinguishable on purpose) |
 | `ambiguous` | no | 200 | A short ref or an entity name matches several; `candidates` lists them (ref, name, kind, one-line summary) |
-| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent, or an admin with `act_as = agent`, calling an admin operation; superseding higher trust; an admin operation without presence). The light CLI also raises it, before any call, for an explicit `--agent` that differs from an injected token's agent; the server never answers `forbidden` for naming another agent (that is `not_found`) |
+| `forbidden` | no | 403 when the credential's role cannot call the operation or a browser request fails its CSRF or origin check; 200 for trust rules | Role or trust insufficient (an agent, or an admin with `act_as = agent`, calling an admin operation; superseding higher trust). The light CLI also raises it, before any call, for an explicit `--agent` that differs from an injected token's agent; the server never answers `forbidden` for naming another agent (that is `not_found`) |
 | `unauthenticated` | after renewal | 401 | No valid credential: missing, expired or revoked token, failed device proof. The light CLI renews once with its device key and retries with the same idempotency key |
 | `ambiguous_agent` | no | (client only) | Several agent identity files and no choice; `candidates` lists them with the last-used hint ([access §4](agent-memory-access.md#4-identity-resolution)). Raised by the client before any call |
 | `wrong_server` | no | (client only) | The server's id or TLS key does not match the agent identity file or the injected pin |
@@ -1300,7 +1301,8 @@ message ResponseMeta {
   ResponseStatus status = 1; string operation_id = 2; uint64 revision = 3; optional string next_cursor = 4;
   optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
-                                        //   vector_index_loading | vector_as_of | stemming | fuzzy
+                                        //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
+                                        //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
                                         //   fuzzy_match | lexical_window | pipeline_backlog (round 18: the four admin_* presence
                                         //   warnings removed)

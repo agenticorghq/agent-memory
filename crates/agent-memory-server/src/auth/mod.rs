@@ -546,7 +546,7 @@ impl Auth {
         let device_id = if e.spec.admin_key {
             let key = AdminKey {
                 id: util::new_id("adm", now),
-                kind: agent_memory_proto::v1::AdminKeyKind::Fido2 as i32,
+                kind: agent_memory_proto::v1::AdminKeyKind::Owner as i32,
                 name: e.spec.device_name.clone(),
                 public_key: e.spec.public_key.clone(),
                 created_at: now,

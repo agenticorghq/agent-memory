@@ -1,6 +1,6 @@
 # agent-memory: evaluation and benchmarks
 
-Status: design (revision of 2026-12-02, rounds 2 to 16, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions)).
 Gates here are what phase exits in the [implementation plan](agent-memory-implementation-plan.md)
 refer to.
 
@@ -212,6 +212,17 @@ questions (§6.1).
   over loopback `tls://` with a cached token, interleaved across variants (S-1's method); the exec
   floor of a `--version` call reported next to them; token renewal per keystore; binary size, linked
   crates and peak memory against [server and CLI §11](agent-memory-server-and-cli.md#11-budgets).
+- **Recall from a sandbox, end to end** (P1a, A1a-9; round 18, RC-72): the light CLI in its own
+  network namespace (a veth pair) and again in a rootless container, a fresh process per call over
+  `tls://` to a server on the same host; 500 calls per query-length class (≤ 8, ≤ 16, ≤ 32, ≤ 64,
+  ≤ 128 and ≤ 512 tokens; real questions, padded only where a class needs it), cache-cold (each query
+  text new) and cache-warm, at 10k and 100k memories; one client, and 4 sandboxes at once (reported).
+  Reports p50, p95, p99 and max end to end, the server's share (`meta.elapsed_ms`), the network hop
+  and the `vector_late` rate per class. Gate: p95 ≤ 99 ms in every class at 10k and 100k, and
+  `vector_late` in ≤ 5 % of calls per class. 1M runs the same and is reported against the deadline
+  rule. Also measured: the query embedding at 32 tokens (the cap) and the fusion reserve, which
+  re-set `recall.fusion_reserve_ms`. **P0 smoke**: 100 fresh-process `recall` calls over loopback
+  `tls://` on a small store, reported only ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
 - **HTTP/JSON API** (P3b): 1,000 calls per operation over `h2` and over HTTP/1.1 keep-alive with a
   bearer token, next to the AMP frame for the same calls; target: ≤ 1 ms p95 added over the frame on
   loopback for responses up to 16 KiB (JSON encoding and decoding, routing). Server-Sent Events: 10
@@ -220,7 +231,7 @@ questions (§6.1).
   enabled.
 - **Model**: the reference-vector test (min cosine ≥ 0.999 against the committed S-2 fixture) and the
   token-id parity test against the Python tokenizer, in CI on every `candle` or `tokenizers` change;
-  query embedding p50 / p95 at 16 and 64 tokens with 2 threads; background tokens/s per thread; RSS
+  query embedding p50 / p95 at 16, 32 (the query cap) and 64 tokens with 2 threads; background tokens/s per thread; RSS
   loaded; verify and load time; download resume after an interruption. Apple Silicon (with and
   without `accelerate`) is measured before the macOS budgets are fixed.
 - **Forgetting**: `forget --person` on a 100k-memory store with a person mentioned in 2,000 memories

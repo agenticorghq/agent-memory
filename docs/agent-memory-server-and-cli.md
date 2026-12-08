@@ -1,6 +1,6 @@
 # agent-memory: server and CLI
 
-Status: design (revision of 2026-12-02, rounds 2 to 10, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 18, see [REVIEW.md](REVIEW.md#current-decisions)); round 18: credential-only access and the sandbox recall budget (§11).
 This spec owns the two binaries, the listeners and transports and their framing, deployments, the
 server lifecycle, offline behaviour, the embedding model's download and runtime, and the
 process-level budgets. Roles, agent identity files and credentials are in
@@ -28,7 +28,7 @@ process-level budgets. Roles, agent identity files and credentials are in
 | --- | --- | --- |
 | Who runs it | Agents (in a shell or through harness hooks), people at a terminal, scripts | A person (`serve`), a host supervisor (Agentic Org's office), an operator's service manager or container entrypoint |
 | Does | Resolves the agent (identity files), holds credentials in the OS keystore, parses the command line from generated tables, connects (Unix socket or TLS), sends one call, prints the server-rendered output; writes and replays the offline spool; prints `--help` and the primer from compiled-in text; `init`, `whoami`, `login`, `logout` | Owns agent stores, writer lanes, the embedding model (download, verification, loading), the pipeline and sleep cycles; listens; verifies credentials; runs admin commands (`init`, `export`, `import`, `backup`, `migrate`, `model`, `maintain`), the extraction `worker`, the `mcp` bridge and `setup --harness` |
-| Never contains | SQLite or another database, the model runtime, `tokio`, `hyper`, `axum`, `serde_json`, `aws-lc-rs`, OpenSSL, `zbus`, libdbus, `tss-esapi` or a FIDO2 library. TLS is `rustls` with the `ring` provider (TLS 1.3, no root store); keystores are the `0600` key file and the kernel keyring through raw system calls (S-5), and TPM and FIDO2 go through the `agent-memory-keys` helper (P2) | (no limit beyond the build features) |
+| Never contains | SQLite or another database, the model runtime, `tokio`, `hyper`, `axum`, `serde_json`, `aws-lc-rs`, OpenSSL, `zbus`, libdbus, `tss-esapi` or a FIDO2 library. TLS is `rustls` with the `ring` provider (TLS 1.3, no root store); keystores are the `0600` key file and the kernel keyring through raw system calls (S-5), and TPM goes through the `agent-memory-keys` helper (P2; FIDO2 admin keys too if they are added later) | (no limit beyond the build features) |
 | Crates | `agent-memory-cli` (library) + `apps/agent-memory` (`main.rs` ≤ 50 lines) | `agent-memory-server` (+ `agent-memory-http` with feature `http`) + `apps/agent-memoryd` (`main.rs` ≤ 50 lines). No signed or notarized binary is needed (owner decision, OQ-5); the macOS helper `apps/agent-memory-auth` belongs to the later signed-builds milestone |
 | Budgets | §11 | §11 |
 
@@ -536,6 +536,9 @@ kernels, as on an AVX2 laptop; `ort` and `tract` used AVX-512), not the referenc
 - **Threads**: 2 for query embeddings (4 add nothing below 256 tokens), 1 for background batches of
   8 to 32 (larger batches add nothing), in separate rayon pools; both configurable. Background
   batches run at low OS priority; query embeddings never wait behind a batch.
+- **Queries are embedded from their first 32 tokens** (round 18, `recall.query_embed_max_tokens`):
+  the cap keeps the vector branch inside recall's deadline for any query length; lexical search uses
+  the whole query ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
 - **Inputs are truncated at 512 tokens** (2,048 tokens take about 3 s at 705 MB peak RSS). Details
   are not embedded in v1. No prefixes (the model's query and document prompts are empty); CLS
   pooling and L2 normalisation are manifest constants.
@@ -562,7 +565,8 @@ above (owner re-budget, round 5).
 (fails the 350 MB budget), is native C++ behind FFI (+24.3 MB statically, or a 34.8 MB
 `libonnxruntime.so` to download and pin), and its default build downloads binaries from
 `cdn.pyke.io`. If the owner selects it: `default-features = false` with `load-dynamic`, and the
-library downloaded and pinned by hash like the model. `tract` and int8 models are not options: IBM's
+library downloaded and pinned by hash like the model; its speed lets the query cap rise from 32 to
+64 tokens within recall's deadline (round 18). `tract` and int8 models are not options: IBM's
 int8 ONNX file fails accuracy (min cosine 0.920) under both `ort` and `tract`, and `tract` f32 is
 slower than `candle` in batches and uses 453 to 570 MB.
 
@@ -669,11 +673,12 @@ a 1.25 ms process start-up; see §4.4 and §9.2).
 | Server start to accepting calls | ≤ 150 ms (no migration) | |
 | Model verify and load (background, model cached) | ≤ 2 s | about 0.7 to 1.1 s |
 | Model download | Bounded by the network; resumable; never blocks start or calls | 220.2 MB |
-| Query embedding (2 threads) | ≤ 16 tokens: p50 ≤ 30 ms, p95 ≤ 45 ms; ≤ 64 tokens: p50 ≤ 60 ms, p95 ≤ 80 ms | 26.2 / 34.0 ms; 56.9 / 67.3 ms |
+| Query embedding (2 threads) | ≤ 16 tokens: p50 ≤ 30 ms, p95 ≤ 45 ms; ≤ 32 tokens (the query cap, round 18): p50 ≤ 40 ms, p95 ≤ 55 ms; ≤ 64 tokens: p50 ≤ 60 ms, p95 ≤ 80 ms | 26.2 / 34.0 ms; about 36 / 45 ms (interpolated, A1a-9 measures it); 56.9 / 67.3 ms |
 | Background embedding throughput | ≥ 1,000 tokens/s per thread (about 8 memories/s at 128 tokens, about 45/s at 22 tokens) | about 1,100 tokens/s |
 | Server RSS | idle ≤ 80 MB without the model, plus caches of open stores, including their binary-code vector indexes (storage §11); model loaded ≤ 350 MB | model 172 MB |
 | Server CPU per connection | Informational: about 0.3 ms per TLS connection (full handshake), about 0.07 ms per Unix-socket connection | 16 parallel CLI processes: 1,801 calls/s over `tls://`, 3,031 over the Unix socket |
 | `remember` end to end (CLI → durable ack) | p95 ≤ 10 ms on Linux NVMe, over the Unix socket or `tls://`; ≤ 20 ms on macOS (`F_FULLFSYNC`). Never waits for the embedding | transport 1.6 ms (Unix socket), 2.3 ms (`tls://`) |
+| **`recall` end to end from a sandbox** (round 18, RC-72): the light CLI in its own network namespace or container, fresh process, `tls://` to a server on the same host | **p95 ≤ 99 ms** at 10k and 100k memories, any query up to 512 tokens: CLI ≤ 6 ms + network hop ≤ 3 ms + the server's recall deadline 80 ms ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) + 10 ms margin; `vector_late` in ≤ 5 % of calls; 1M under the deadline rule (about 110 ms, not gated). A remote link adds 3 round trips | A1a-9; P0 smoke on loopback (reported) |
 | Other operations end to end | Server budget ([architecture §8](agent-memory-architecture.md#8-performance-budgets)) + the per-call overhead above | |
 
 ## 12. Acceptance tests

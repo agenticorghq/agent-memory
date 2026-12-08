@@ -2,7 +2,7 @@
 // The field tree of every operation's input and the OpSpec of every method (interfaces §2.3).
 
 static E_AboutSection: [(&str, i32); 9] = [("profile", 1), ("rules", 2), ("facts", 3), ("relations", 4), ("relationship", 5), ("episodes", 6), ("sources", 7), ("timeline", 8), ("appraisal", 9)];
-static E_AdminKeyKind: [(&str, i32); 4] = [("fido2", 1), ("polkit", 2), ("service", 3), ("unprotected", 4)];
+static E_AdminKeyKind: [(&str, i32); 3] = [("fido2", 1), ("service", 3), ("owner", 5)];
 static E_Direction: [(&str, i32); 3] = [("out", 1), ("in", 2), ("both", 3)];
 static E_EdgeType: [(&str, i32); 3] = [("claim", 1), ("mention", 2), ("link", 3)];
 static E_Emotion: [(&str, i32); 7] = [("neutral", 1), ("joy", 2), ("sadness", 3), ("fear", 4), ("anger", 5), ("disgust", 6), ("surprise", 7)];
@@ -10,7 +10,7 @@ static E_EventKind: [(&str, i32); 29] = [("received", 1), ("encoded", 2), ("appr
 static E_Facet: [(&str, i32); 6] = [("purpose", 1), ("value", 2), ("relationship", 3), ("lesson", 4), ("style", 5), ("self_knowledge", 6)];
 static E_FeedbackPolarity: [(&str, i32); 3] = [("praise", 1), ("correction", 2), ("rebuke", 3)];
 static E_IdentityChangeKind: [(&str, i32); 6] = [("form", 1), ("activate", 2), ("evolve", 3), ("demote", 4), ("revert", 5), ("edit", 6)];
-static E_KeyProtection: [(&str, i32); 6] = [("secure_enclave", 1), ("tpm", 2), ("keychain", 3), ("secret_service", 4), ("file", 5), ("fido2", 6)];
+static E_KeyProtection: [(&str, i32); 5] = [("secure_enclave", 1), ("tpm", 2), ("keychain", 3), ("file", 5), ("fido2", 6)];
 static E_ListMode: [(&str, i32); 3] = [("items", 1), ("count", 2), ("timeline", 3)];
 static E_MemoryKind: [(&str, i32); 6] = [("fact", 1), ("event", 2), ("lesson", 3), ("preference", 4), ("observation", 5), ("rule", 6)];
 static E_NoteScope: [(&str, i32); 2] = [("session", 1), ("agent", 2)];

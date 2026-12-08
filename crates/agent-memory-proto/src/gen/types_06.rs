@@ -330,7 +330,6 @@ pub enum KeyProtection {
     SecureEnclave = 1,
     Tpm = 2,
     Keychain = 3,
-    SecretService = 4,
     File = 5,
     Fido2 = 6,
 }
@@ -345,7 +344,6 @@ impl KeyProtection {
             Self::SecureEnclave => "KEY_PROTECTION_SECURE_ENCLAVE",
             Self::Tpm => "KEY_PROTECTION_TPM",
             Self::Keychain => "KEY_PROTECTION_KEYCHAIN",
-            Self::SecretService => "KEY_PROTECTION_SECRET_SERVICE",
             Self::File => "KEY_PROTECTION_FILE",
             Self::Fido2 => "KEY_PROTECTION_FIDO2",
         }
@@ -357,7 +355,6 @@ impl KeyProtection {
             "KEY_PROTECTION_SECURE_ENCLAVE" => Some(Self::SecureEnclave),
             "KEY_PROTECTION_TPM" => Some(Self::Tpm),
             "KEY_PROTECTION_KEYCHAIN" => Some(Self::Keychain),
-            "KEY_PROTECTION_SECRET_SERVICE" => Some(Self::SecretService),
             "KEY_PROTECTION_FILE" => Some(Self::File),
             "KEY_PROTECTION_FIDO2" => Some(Self::Fido2),
             _ => None,
@@ -369,9 +366,8 @@ impl KeyProtection {
 pub enum AdminKeyKind {
     Unspecified = 0,
     Fido2 = 1,
-    Polkit = 2,
     Service = 3,
-    Unprotected = 4,
+    Owner = 5,
 }
 impl AdminKeyKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -382,9 +378,8 @@ impl AdminKeyKind {
         match self {
             Self::Unspecified => "ADMIN_KEY_KIND_UNSPECIFIED",
             Self::Fido2 => "ADMIN_KEY_KIND_FIDO2",
-            Self::Polkit => "ADMIN_KEY_KIND_POLKIT",
             Self::Service => "ADMIN_KEY_KIND_SERVICE",
-            Self::Unprotected => "ADMIN_KEY_KIND_UNPROTECTED",
+            Self::Owner => "ADMIN_KEY_KIND_OWNER",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -392,9 +387,8 @@ impl AdminKeyKind {
         match value {
             "ADMIN_KEY_KIND_UNSPECIFIED" => Some(Self::Unspecified),
             "ADMIN_KEY_KIND_FIDO2" => Some(Self::Fido2),
-            "ADMIN_KEY_KIND_POLKIT" => Some(Self::Polkit),
             "ADMIN_KEY_KIND_SERVICE" => Some(Self::Service),
-            "ADMIN_KEY_KIND_UNPROTECTED" => Some(Self::Unprotected),
+            "ADMIN_KEY_KIND_OWNER" => Some(Self::Owner),
             _ => None,
         }
     }
@@ -896,4 +890,9 @@ impl ::prost::Name for RuleRetractInput {
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.RuleRetractInput".into()
     }
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RuleRetractOutput {
+    #[prost(message, repeated, tag = "1")]
+    pub results: ::prost::alloc::vec::Vec<AgentResult>,
 }

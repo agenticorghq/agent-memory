@@ -190,7 +190,6 @@ fn hello_and_call_in_one_write_get_hello_ok_and_a_result() {
             let o = h.output.unwrap();
             assert_eq!(o.protocol_major, 1);
             assert_eq!(o.server_id, w.server_id);
-            assert!(o.single_user);
             assert_eq!(o.role, v1::Role::None as i32);
             assert!(h.error.is_none() && h.challenge.is_none());
         }

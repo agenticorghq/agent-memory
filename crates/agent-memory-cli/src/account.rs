@@ -585,7 +585,6 @@ pub fn whoami(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         Ok(KeyProtection::File) => "the 0600 key file",
         Ok(KeyProtection::Tpm) => "the TPM",
         Ok(KeyProtection::Keychain) => "the login Keychain",
-        Ok(KeyProtection::SecretService) => "the Secret Service",
         _ => "a host token",
     };
     if g.json {

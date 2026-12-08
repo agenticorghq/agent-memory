@@ -1,6 +1,7 @@
 # P1b implementation plan: appraisal, decay, capture, forgetting people, identity admin
 
-Status: plan, 2026-12-08 (round 17). Starts after the P1a exit ([p1a.md](p1a.md)); its engine-only
+Status: plan, 2026-12-08 (round 17; round 18: the Secret Service keystore is dropped, so B8 and
+A1b-6 are withdrawn and D7 is resolved). Starts after the P1a exit ([p1a.md](p1a.md)); its engine-only
 packages (B1-B3, B5) can start earlier if a builder is free (§5). Built by two or three Sonnet
 builders in separate git worktrees; reviewed and merged by the coordinator. **No paid LLM runs**.
 
@@ -11,7 +12,7 @@ objective outcomes and people's feedback, fade and come back by use, are capture
 by hosts and harness hooks, and a person can be forgotten everywhere without losing what was
 learned; the admin edits and reverts the agent's identity with full lineage. Scope and acceptance as
 in [plan §4](../agent-memory-implementation-plan.md#4-phases), amended through round 17 (encode's
-mention spotting and novelty, V19, `setup --harness` and I-15 added).
+mention spotting and novelty, V19, `setup --harness` and I-15 added; round 18: no Secret Service).
 
 | Id | Exit criterion | Work packages |
 | --- | --- | --- |
@@ -20,7 +21,7 @@ mention spotting and novelty, V19, `setup --harness` and I-15 added).
 | A1b-3 | S7 P1b subset (capture, read side effects under load); S10 P1b subset (hook capture trust); I-15 | B3, B4 |
 | A1b-4 | I-11, I-12's outbox half (events in order for every write and status transition; the stream and resume are P3b's A3-2), I-17; FP-1 to FP-10; S9 P1b subset (admin edits, lineage, change feed, revert) | B5, B6, B7 |
 | A1b-5 | Fleet bench of 2,000 agents within budgets, warm and cold opens separately; ≥ 2,000 acks/s for one agent with rate limits raised, ≥ 10,000/s across 100 agents with one writer each; the block-level power-loss test (`dm-log-writes`) | B9 |
-| A1b-6 | AC-11's Secret Service part: the 10,000-call soak test against gnome-keyring and KWallet; never prompts; falls back to the file | B8 |
+| ~~A1b-6~~ | Withdrawn (round 18): the Secret Service keystore is dropped; on Linux the `0600` key file is the device keystore (AM-ADR-77) | - |
 | Also | S2 P1b (rules by key, contradicting rules), S5 P1b (by salience and emotion), S11 P1b (two people with one name, relationship and appraisal sections, forgetting a person); recall's episode generator and RELATIONSHIP lines | B5, B2, B6, B7, B11 |
 
 ## 2. As-built baseline
@@ -37,7 +38,7 @@ mention spotting and novelty, V19, `setup --harness` and I-15 added).
 | Forgetting | `forget` by refs, purge, agent-wide; `forget --person` answers `unsupported` (`write/forget.rs`); `forget_log` and `store_meta` exist | Pseudonymisation |
 | Identity | `core_memories`, `identity_log`, `identity_lineage`, `entity_stats` exist in schema v1; nothing writes them | Admin edits and reverts, the change feed, the self-model in `context`, relationship and appraisal sections of `about` |
 | Recall | Generators `L`, `V`, `G`; factors `T`, `C`, `S`, `B`; I1's `RecallTuning`; I3's facts generator (in progress); calibrated fusion defaults (round 16); `about` already has its episodes section | Factors `R` and `I`; the recalibration; the episode generator `E` and RELATIONSHIP lines (`read/recall/mod.rs` defers them to P1b) |
-| Keystores (P1a) | The `0600` file, the `@u` keyring cache, the hand-written D-Bus client (`agent-memory-platform/src/dbus.rs`, from A7) | The Secret Service keystore |
+| Keystores (P1a) | The `0600` file (the Linux keystore) and the `@u` keyring cache (a cache, not a keystore) | Nothing (round 18: no Secret Service; TPM is P2) |
 
 ## 3. Work packages, in dependency order
 
@@ -196,18 +197,11 @@ Sizes in builder-days, tests included.
 - **Risks**: a surface form missed by spans (the residual pass and FP-1's byte scan catch it).
 - **Free verification**: local; FP-1 is a byte scan of the files the test produced.
 
-### B8. The Secret Service keystore (2 days)
+### B8. Withdrawn (round 18)
 
-- **Scope**: device keys as Secret Service items (GNOME Keyring, KWallet) through the hand-written
-  D-Bus client (plain session, `Session.Close` before disconnecting), never prompting, falling back
-  to the `0600` file; shipped only after the 10,000 fresh-process soak test passes per keyring
-  (owner decision D7).
-- **Spec**: [access §6.2](../agent-memory-access.md#62-device-keys), [REVIEW round 8](../REVIEW.md#round-8-2026-12-02-spike-s-5-linux-half).
-- **Code**: `agent-memory-platform/src/secret_service.rs`; `agent-memory-cli` (keystore order).
-- **Ports / IDL**: none.
-- **Tests**: A1b-6 on desktop VMs (gnome-keyring and KWallet); the light CLI's closure test still
-  excludes `zbus` and `libdbus`.
-- **Free verification**: local GNOME and KDE desktop VMs (S-5's set-up).
+The Secret Service keystore is dropped by the owner (AM-ADR-77, decision D7): on Linux the `0600` key
+file is the device keystore, the `@u` keyring stays a token cache, and TPM stays in P2. No D-Bus
+client is built. The id stays unused so that B9 to B11 keep their meaning.
 
 ### B9. Fleet bench, engine capacity and the block-level power-loss test (2.5 days)
 
@@ -253,7 +247,6 @@ B2 ── B3 ── B10
 B2 ── B4
 B5 ── B7
 B2, B5 ── B6 ── B11 (its relationship half; the episode half needs nothing)
-P1a A7 (dbus.rs) ── B8
 everything ── B9 (last)
 ```
 
@@ -274,11 +267,12 @@ Suggested split for three Sonnet builders (two: merge tracks 2 and 3):
 | --- | --- | --- | --- |
 | 1 | Ranking | B2 → B3 → B10 → B11 | S6, S8, S5 P1b, S3 P1b |
 | 2 | Graph and identity | B5 → B6 → B7 | S9, S2 P1b, S11 P1b |
-| 3 | Edges and fleet | B4 → B8 → B9 | S7 P1b, S10 P1b |
+| 3 | Edges and fleet | B4 → B9 | S7 P1b, S10 P1b |
 
-Sizes per track, fixtures included: about 11.5 days (track 1), 12.5 (track 2) and 8.5 (track 3), 32.5
-in all, within the plan's three weeks with three builders; track 3's slack goes to B1's shared
-fixture work and to review. Track 1's B2 and B3 and track 2's B5 touch only the engine and the
+Sizes per track, fixtures included: about 11.5 days (track 1), 12.5 (track 2) and 6.5 (track 3), 30.5
+in all (32.5 before round 18 withdrew B8), within the plan's three weeks with three builders; track
+3's slack goes to B1's shared fixture work, to review and to taking B11 from track 1 if track 1
+runs late (B11's episode half needs nothing; its relationship half waits for B6). Track 1's B2 and B3 and track 2's B5 touch only the engine and the
 stores and can start during P1a if a fourth builder is available, after P1a's A2 (the scheduler)
 has merged.
 
@@ -294,6 +288,6 @@ cheap style of [storage §13](../agent-memory-storage.md#13-migrations-and-versi
 | # | Decision | Recommendation |
 | --- | --- | --- |
 | D6 | **Appraisal for memories written before P1b** (dogfood stores from P0 and P1a have no salience) | Backfill automatically: a low-priority `reappraise` pass per store after the upgrade (local, free); until it finishes, those memories rank with `I` = 1 |
-| D7 | **The Secret Service if one keyring fails its soak test** (S-5 saw gnome-keyring 46.1 abort under the hand-written client) | Enable the Secret Service per keyring that passes; the `0600` file elsewhere; report the failing version upstream |
+| D7 | ~~The Secret Service if one keyring fails its soak test~~ | **Resolved (round 18, owner): no Secret Service keystore.** The `0600` key file is the Linux device keystore; the `@u` keyring cache stays; TPM unchanged (P2). B8 and A1b-6 are withdrawn |
 | D8 | **A QA confirmation of P1b's ranking changes** (GPT-4o reader and judge on the confirm half, about $25 as in [I2](i2-extraction.md)) | Not now (paid runs are off): calibrate on retrieval metrics only, prepare the QA batches so the run costs one command when the owner turns paid runs back on |
 | (P1a D2) | The reference runner | Needed for B9 and the fsync-bound numbers; see [p1a.md §7](p1a.md#7-open-owner-decisions) |

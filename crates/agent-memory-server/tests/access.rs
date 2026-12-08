@@ -264,5 +264,5 @@ fn the_admin_key_file_is_a_private_0600_key_in_the_s5_format() {
     assert_eq!(agent_memory_platform::fs::mode_of(&dir).unwrap(), 0o700);
     let keys = w.running().gateway.auth.admin_keys();
     assert_eq!(keys.len(), 1);
-    assert_eq!(keys[0].kind, agent_memory_proto::v1::AdminKeyKind::Service as i32);
+    assert_eq!(keys[0].kind, agent_memory_proto::v1::AdminKeyKind::Owner as i32);
 }
