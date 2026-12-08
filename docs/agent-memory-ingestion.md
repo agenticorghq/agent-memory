@@ -272,7 +272,7 @@ or episodes in the agent's store at intake:
   the trajectory's memories is a follow-up, [model §4.4](agent-memory-model.md#44-combination-tagging-and-re-appraisal));
   its `evidence` goes in the memory's detail. A feedback from an agent connection is accepted at
   trust and source `agent`. `entity_stats` counts mentions, instants, valence, salience and labels
-  at the link stage; interactions and feedback counts are not fed yet (a follow-up).
+  at the link stage; round 23: a captured feedback adds an interaction and a positive (praise) or negative (correction, rebuke) count to its author's row, and an episode adds an interaction for each distinct author of its messages; `about`'s `last_feedback` is the latest feedback memory the entity authored.
 - **Hook capture** (standalone): events arrive with the agent's credential, trust `agent` and source kind
   `hook`; the server parses raw hook payloads with versioned adapters (`claude-code/1`,
   `codex/1`, [interfaces §8.12](agent-memory-interfaces.md#812-capture)), keeping payload text as

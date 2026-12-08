@@ -35,6 +35,9 @@ pub struct Planned {
     /// none does) is linked to the memory with the mention role `author`, not `mention`; an author
     /// no node resolves to stays a name for the link stage.
     pub author: Option<AuthorRef>,
+    /// A feedback's polarity: `Some(true)` praise, `Some(false)` correction or rebuke; counted in
+    /// the author's `entity_stats` with an interaction.
+    pub positive: Option<bool>,
 }
 
 /// The share of an outcome's intensity that reaches the other memories of its trajectory.
@@ -173,6 +176,7 @@ fn outcome(ctx: &Ctx, i: usize, at: i64, e: &OutcomeEvent) -> Result<Planned, Ap
         ref_signals,
         trajectory_signal,
         author: None,
+        positive: None,
     })
 }
 
@@ -220,6 +224,7 @@ fn feedback(ctx: &Ctx, i: usize, at: i64, e: &FeedbackEvent) -> Result<Planned, 
         ref_signals,
         trajectory_signal: None,
         author: Some(author),
+        positive: Some(polarity == wire::FeedbackPolarity::Praise),
     })
 }
 
@@ -232,6 +237,7 @@ fn observation(ctx: &Ctx, i: usize, at: i64, e: &ObservationEvent) -> Result<Pla
         ref_signals: vec![],
         trajectory_signal: None,
         author: None,
+        positive: None,
     })
 }
 
@@ -254,6 +260,16 @@ pub fn apply(
             let hints = &mut plan.prepared.memory.link_hints;
             hints.about.retain(|x| crate::text::name_key(x) != key);
             hints.entity_kinds.retain(|(n, _)| crate::text::name_key(n) != key);
+            // The person interacted with the agent, and said something good or bad about its work.
+            if let Some(p) = plan.positive {
+                let delta = crate::model::identity::EntityStats {
+                    interactions: 1,
+                    feedback_pos: u32::from(p),
+                    feedback_neg: u32::from(!p),
+                    ..Default::default()
+                };
+                txn.put_entity_stats(&[crate::model::identity::EntityStatsDelta { node, delta }])?;
+            }
             author_node = Some(node);
         }
     }

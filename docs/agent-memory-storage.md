@@ -1334,7 +1334,7 @@ CREATE TABLE forget_log (                               -- audit of forgetting; 
 CREATE TABLE entity_stats (                             -- derived; rebuildable from mentions and signals
   node_rid      INTEGER PRIMARY KEY REFERENCES nodes(rid) ON DELETE CASCADE,
   mentions      INTEGER NOT NULL DEFAULT 0,
-  interactions  INTEGER NOT NULL DEFAULT 0,             -- episodes the entity authored or took part in
+  interactions  INTEGER NOT NULL DEFAULT 0,             -- episodes it authored a message of, plus the feedback it gave (round 23)
   first_at      INTEGER,
   last_at       INTEGER,
   valence_sum   REAL NOT NULL DEFAULT 0,

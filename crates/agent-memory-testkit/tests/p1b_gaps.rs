@@ -336,3 +336,44 @@ fn f11_linking_or_renaming_an_existing_entity_writes_entity_updated() {
         assert_eq!(data(&ev[1], "changed").as_deref(), Some("identity"));
     });
 }
+
+#[test]
+fn f13_entity_stats_count_interactions_and_feedback_and_about_shows_the_last_feedback() {
+    both(|kind| {
+        let f = fx(kind);
+        let author = json!({"identity": "acme:member/7", "name": "Alice_Martin", "kind": "person"});
+        let host = |events: Value| {
+            let r = f.host("Capture", json!({"content_trust": "person"}), json!({"events": events}));
+            assert!(r["error"].is_null(), "{kind:?}: {r}");
+            r
+        };
+        let fb = |polarity: &str, text: &str| json!({"feedback": {"author": author, "polarity": polarity, "strength": 0.8, "text": text}});
+        let first = host(json!([fb("praise", "great catch on the rounding bug")]));
+        f.clock.advance(60_000).unwrap();
+        let second = host(json!([fb("correction", "next time take a backup before the migration")]));
+        host(json!([{"episode": {"messages": [
+            {"role": "user", "text": "can you look at the billing job", "author": author},
+            {"role": "assistant", "text": "looking now"},
+            {"role": "user", "text": "thanks, and the retry too", "author": author},
+        ]}}]));
+        f.drain();
+        let about = f.agent("About", json!({"entity": "acme:member/7", "sections": ["relationship"]}));
+        assert!(about["error"].is_null(), "{kind:?}: {about}");
+        let rel = &about["data"]["relationship"];
+        let stats = &rel["stats"];
+        // Two feedbacks and one episode with two of her messages: three interactions.
+        assert_eq!(stats["interactions"], 3, "{kind:?}: {rel}");
+        assert_eq!(
+            (stats["feedback_positive"].as_u64(), stats["feedback_negative"].as_u64()),
+            (Some(1), Some(1)),
+            "{kind:?}: {rel}"
+        );
+        let last = rel["last_feedback"]["ref"].as_str().unwrap_or_default();
+        let second_ref = second["data"]["accepted"][0]["ref"].as_str().unwrap();
+        assert_eq!(
+            last, second_ref,
+            "{kind:?}: the latest feedback she authored, not {}",
+            first["data"]["accepted"][0]["ref"]
+        );
+    });
+}

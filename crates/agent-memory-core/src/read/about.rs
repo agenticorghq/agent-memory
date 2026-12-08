@@ -422,7 +422,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         });
     }
     if want(AboutSection::Relationship) {
-        match about_sections::relationship(txn, &node, &mems)? {
+        match about_sections::relationship(txn, &node, &mems, &item)? {
             Some(rel) => {
                 let (s, n, next) = bud.page(&input, ("relationship", "RELATIONSHIP (yours)", 'p'), &rel.lines, 15, &mut text)?;
                 cursor_hint = cursor_hint.or(next.map(|c| ("relationship", c)));
