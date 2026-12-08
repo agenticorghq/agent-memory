@@ -421,7 +421,13 @@ impl Auth {
     // ---- key proofs ---------------------------------------------------------------------------
 
     /// Verifies a device or admin key proof against the connection's `binding`.
+    /// A proof over a TLS exporter value.
     pub fn verify_proof(&self, p: &KeyProof, binding: &[u8]) -> Result<Identified, AuthError> {
+        self.verify_proof_on(p, binding, false)
+    }
+
+    /// `unix`: the binding is the Unix socket's challenge (its own label), else the TLS exporter.
+    pub fn verify_proof_on(&self, p: &KeyProof, binding: &[u8], unix: bool) -> Result<Identified, AuthError> {
         let bad = AuthError::BadProof;
         if p.signature.len() != proof::SIGNATURE_LEN {
             return Err(bad("the signature is not 64 bytes"));
@@ -455,7 +461,7 @@ impl Auth {
         if revoked {
             return Err(AuthError::Revoked);
         }
-        let message = proof::auth_bytes(&self.server_id, binding, &agent_field, &p.credential_id, at_ms as u64);
+        let message = proof::auth_bytes_for(unix, &self.server_id, binding, &agent_field, &p.credential_id, at_ms as u64);
         ring::signature::UnparsedPublicKey::new(&ring::signature::ECDSA_P256_SHA256_FIXED, &public)
             .verify(&message, &p.signature)
             .map_err(|_| bad("the signature does not verify"))?;

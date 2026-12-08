@@ -87,6 +87,8 @@ pub fn temp_root(tag: &str) -> PathBuf {
     ));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
+    // Private, as a real socket directory is: the CLI refuses any other (audit finding 1).
+    std::fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
     p
 }
 

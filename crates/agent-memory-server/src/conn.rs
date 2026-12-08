@@ -255,7 +255,7 @@ impl Conn {
                 }
             },
             Some(v1::hello::Auth::Key(p)) => match &self.binding {
-                Binding::Exporter(exporter) => self.finish_key_proof(&p, exporter),
+                Binding::Exporter(exporter) => self.finish_key_proof(&p, exporter, false),
                 Binding::Challenge => {
                     let challenge = crate::util::random::<32>();
                     *lock(&self.auth) = AuthState::Challenged { challenge };
@@ -267,9 +267,9 @@ impl Conn {
 
     /// A key proof over `binding`: on success the connection holds a fresh token and the client
     /// gets it as `HelloOk.grant`.
-    fn finish_key_proof(&self, p: &v1::KeyProof, binding: &[u8]) {
+    fn finish_key_proof(&self, p: &v1::KeyProof, binding: &[u8], unix: bool) {
         let gw = &self.shared.gateway;
-        match gw.auth.verify_proof(p, binding) {
+        match gw.auth.verify_proof_on(p, binding, unix) {
             Ok(who) => {
                 let issued = match gw.auth.issue_for(&who) {
                     Ok(i) => i,
@@ -313,7 +313,7 @@ impl Conn {
         match auth.key {
             Some(p) => {
                 debug_assert_eq!(challenge.len(), proof::BINDING_LEN);
-                self.finish_key_proof(&p, &challenge);
+                self.finish_key_proof(&p, &challenge, true);
             }
             None => {
                 *lock(&self.auth) = AuthState::Anonymous;

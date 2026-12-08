@@ -52,8 +52,8 @@ pub fn runtime_dir() -> Option<PathBuf> {
 }
 
 /// The default Unix socket (server and CLI §4.1): `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock`
-/// on Linux, `$TMPDIR/agent-memory/agent-memoryd.sock` on macOS and where no runtime directory
-/// exists. `$AGENT_MEMORY_SOCKET` overrides it.
+/// on Linux, `$TMPDIR/agent-memory/agent-memoryd.sock` on macOS, and a per-user
+/// `$TMPDIR/agent-memory-<uid>/agent-memoryd.sock` on Linux where no runtime directory exists. `$AGENT_MEMORY_SOCKET` overrides it.
 pub fn default_socket() -> PathBuf {
     if let Some(p) = env_dir("AGENT_MEMORY_SOCKET") {
         return p;
@@ -61,7 +61,12 @@ pub fn default_socket() -> PathBuf {
     #[cfg(target_os = "macos")]
     let base = env_dir("TMPDIR").unwrap_or_else(std::env::temp_dir);
     #[cfg(not(target_os = "macos"))]
-    let base = env_dir("XDG_RUNTIME_DIR").unwrap_or_else(std::env::temp_dir);
+    let base = match env_dir("XDG_RUNTIME_DIR") {
+        Some(d) => d,
+        // No runtime directory: never the shared `/tmp/agent-memory/` another user could have
+        // made first; a per-user name whose owner and mode the CLI checks before connecting.
+        None => return std::env::temp_dir().join(format!("agent-memory-{}/agent-memoryd.sock", crate::sys::effective_uid())),
+    };
     base.join("agent-memory/agent-memoryd.sock")
 }
 
@@ -73,6 +78,6 @@ mod tests {
     fn directories_end_in_agent_memory() {
         assert!(config_dir().ends_with("agent-memory"));
         assert!(state_dir().ends_with("agent-memory"));
-        assert!(default_socket().ends_with("agent-memory/agent-memoryd.sock") || std::env::var_os("AGENT_MEMORY_SOCKET").is_some());
+        assert!(default_socket().to_string_lossy().contains("agent-memory") || std::env::var_os("AGENT_MEMORY_SOCKET").is_some());
     }
 }

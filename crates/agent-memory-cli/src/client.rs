@@ -116,13 +116,13 @@ fn call_frame(method: &str, request: &[u8], json: Option<&str>) -> Body {
     })
 }
 
-fn proof_for(who: &Who, server_id: &str, binding: &[u8], at_ms: i64) -> Result<v1::KeyProof, String> {
+fn proof_for(who: &Who, server_id: &str, binding: &[u8], at_ms: i64, unix: bool) -> Result<v1::KeyProof, String> {
     let (key, agent, cred) = match who {
         Who::Device { agent_id, device_id, key } => (*key, *agent_id, *device_id),
         Who::Admin { credential_id, key } => (*key, "", *credential_id),
         _ => return Err("no key to sign with".into()),
     };
-    let bytes = proof::auth_bytes(server_id, binding, agent, cred, at_ms as u64);
+    let bytes = proof::auth_bytes_for(unix, server_id, binding, agent, cred, at_ms as u64);
     let signature = key.sign(&bytes).map_err(|e| e.to_string())?;
     Ok(v1::KeyProof {
         credential_id: cred.to_string(),
@@ -196,7 +196,7 @@ fn attempt(
         // The proof signs the exporter, which exists only after the handshake.
         wire = transport::connect(target, None, route.timeout).map_err(connect_error)?;
         let binding = wire.exporter().ok_or_else(|| CallError::Protocol("no TLS exporter".into()))?;
-        let key_proof = proof_for(who, route.server_id, &binding, route.env.now_ms()).map_err(CallError::Protocol)?;
+        let key_proof = proof_for(who, route.server_id, &binding, route.env.now_ms(), false).map_err(CallError::Protocol)?;
         frames(&mut first, vec![(0, hello_frame(Some(v1::hello::Auth::Key(key_proof)))), (1, call)]);
         wire.write_all(&first).map_err(|e| CallError::Offline(e.to_string()))?;
     } else {
@@ -243,7 +243,7 @@ fn attempt(
             Some(Body::HelloOk(h)) => {
                 if let (Some(challenge), false, true) = (&h.challenge, answered_challenge, keyed) {
                     // The Unix socket's challenge: sign it and answer with an `Auth` frame.
-                    let key_proof = proof_for(who, route.server_id, challenge, route.env.now_ms()).map_err(CallError::Protocol)?;
+                    let key_proof = proof_for(who, route.server_id, challenge, route.env.now_ms(), true).map_err(CallError::Protocol)?;
                     let bytes = frame::encode(0, Body::Auth(v1::Auth { key: Some(key_proof) }));
                     rd.wire.write_all(&bytes).map_err(|e| CallError::Offline(e.to_string()))?;
                     answered_challenge = true;
