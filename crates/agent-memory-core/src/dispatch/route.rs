@@ -11,6 +11,8 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "Forget" => write::forget::handle(ctx, input),
         "Capture" => write::capture::handle(ctx, input),
         "Feedback" => write::feedback::handle(ctx, input),
+        // Round 22: reflect in record mode (the prompt mode is P2).
+        "Reflect" => write::reflect::handle(ctx, input),
         #[cfg(feature = "extraction")]
         "Schema" => crate::ingest::worker::schema_op(ctx, input),
         #[cfg(feature = "extraction")]

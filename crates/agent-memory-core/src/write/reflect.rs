@@ -1,0 +1,177 @@
+//! `reflect` in record mode (interfaces §8.5, model §4.2 and §6.1; round 22). After a task the
+//! agent records what it learned and which memories helped or misled it:
+//!
+//! - `lesson` becomes a `lesson` memory written through the intake path, as `remember --kind
+//!   lesson` would (origin `remember`: the agent's own words, not the engine's inference);
+//!   `outcome`, `felt` and `intensity` are its self-report, calibrated by the appraise stage;
+//! - `from` is the lesson's evidence: the lesson is `DERIVED_FROM` each memory, each memory
+//!   `EXEMPLIFIES` the lesson (storage §3.4), and a `reflected` event names them. Without a lesson
+//!   the self-report is attached to the `from` memories as late evidence (they are re-appraised);
+//! - `helped` refs get a use event (weight 1.0, retrieval practice); `misled` and `irrelevant`
+//!   refs add no activation (utility evidence arrives with P2).
+//!
+//! Prompt mode (nothing to record) is P2 and `core`/`facet` (a supporting memory for the identity
+//! job) wait for P3b's emergent formation: both answer `unsupported`.
+
+use agent_memory_proto::v1::{EventKind, MemoryKind, ReflectInput, ReflectOutput, RememberInput};
+use prost::Message;
+
+use crate::dispatch::idempotency::{self, Done};
+use crate::dispatch::{check_len, decode_input, Ctx, Output};
+use crate::error::ApiError;
+use crate::model::memory::Origin;
+use crate::pipeline::appraise;
+use crate::runtime::lanes::Priority;
+use crate::storage::*;
+use crate::write::feedback::{apply_verdict, MAX_REFS};
+use crate::write::intake::{self, resolve};
+
+/// The most bytes of a lesson (interfaces §8.5).
+pub const LESSON_MAX: usize = 500;
+
+fn refs(txn: &dyn ReadTxn, field: &str, list: &[String]) -> Result<Vec<MemRid>, ApiError> {
+    if list.len() > MAX_REFS {
+        return Err(ApiError::invalid(field, "at most 50 refs"));
+    }
+    let mut out = Vec::new();
+    for (i, r) in list.iter().enumerate() {
+        let rid = resolve(txn, r, &format!("{field}[{i}]"))?.rid;
+        if !out.contains(&rid) {
+            out.push(rid);
+        }
+    }
+    Ok(out)
+}
+
+pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
+    let input: ReflectInput = decode_input(input)?;
+    ctx.set_input(&input);
+    let recording = input.outcome.is_some()
+        || input.lesson.is_some()
+        || !input.from.is_empty()
+        || !input.helped.is_empty()
+        || !input.misled.is_empty()
+        || !input.irrelevant.is_empty();
+    if !recording {
+        return Err(ApiError::unsupported(
+            "reflect without arguments (the reflection prompt) arrives in P2",
+        ));
+    }
+    if input.core || input.facet.is_some() {
+        return Err(
+            ApiError::unsupported("a lesson as supporting evidence for an identity facet arrives with emergent identity (P3b)")
+                .field("core"),
+        );
+    }
+    let self_report = input.outcome.is_some() || input.felt.is_some() || input.intensity.is_some();
+    if self_report && input.lesson.is_none() && input.from.is_empty() {
+        return Err(ApiError::invalid(
+            "outcome",
+            "an outcome, felt or intensity is attached to the lesson or to the memories in `from`",
+        ));
+    }
+    if let Some(l) = &input.lesson {
+        check_len("lesson", l, 1, LESSON_MAX)?;
+    }
+    crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::Remember)?;
+    let (from, helped, misled, irrelevant) = {
+        let store = ctx.store()?.clone();
+        let txn = store.read()?;
+        (
+            refs(txn.as_ref(), "from", &input.from)?,
+            refs(txn.as_ref(), "helped", &input.helped)?,
+            refs(txn.as_ref(), "misled", &input.misled)?,
+            refs(txn.as_ref(), "irrelevant", &input.irrelevant)?,
+        )
+    };
+    let as_remember = RememberInput {
+        text: input.lesson.clone().unwrap_or_default(),
+        kind: Some(MemoryKind::Lesson as i32),
+        outcome: input.outcome,
+        felt: input.felt,
+        intensity: input.intensity,
+        ..Default::default()
+    };
+    let lesson = match &input.lesson {
+        Some(_) => Some(intake::prepare(ctx, &as_remember, Origin::Remember, None, "").map_err(|e| {
+            let field = e.field.as_ref().map(|f| f.replace("text", "lesson"));
+            ApiError { field, ..e }
+        })?),
+        None => None,
+    };
+    let late = if lesson.is_none() {
+        intake::self_report(&as_remember, ctx.now, ctx.grant.trust)
+    } else {
+        vec![]
+    };
+    let now = ctx.now;
+    let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
+        let mut affected = Vec::new();
+        let mut written = None;
+        if let Some(p) = lesson {
+            let lesson_id = p.memory.memory.id;
+            let session = p.memory.memory.session.clone();
+            let (w, _, lesson_rid) = intake::apply(txn, p, now)?;
+            affected.push(lesson_id.hyphenated());
+            if !from.is_empty() {
+                let mut links = Vec::new();
+                for e in &from {
+                    for (a, b, kind) in [(lesson_rid, *e, LinkType::DerivedFrom), (*e, lesson_rid, LinkType::Exemplifies)] {
+                        links.push(Link {
+                            from: a,
+                            kind,
+                            to: b,
+                            weight: 1.0,
+                            created_at: now,
+                        });
+                    }
+                }
+                txn.put_links(&links)?;
+                let evidence: Vec<String> = txn.memories(&from)?.into_iter().map(|m| m.r#ref).collect();
+                txn.append_events(&[NewEvent {
+                    at: now,
+                    kind: EventKind::Reflected as i32,
+                    subject: format!("m:{}", lesson_id.hyphenated()),
+                    session,
+                    data: vec![("ref".into(), w.r#ref.clone()), ("evidence".into(), evidence.join(" "))],
+                }])?;
+            }
+            written = Some(w);
+        } else if !late.is_empty() {
+            let signals: Vec<SignalWrite> = from
+                .iter()
+                .flat_map(|e| late.iter().map(|s| SignalWrite { memory: *e, ..s.clone() }))
+                .collect();
+            txn.put_signals(&signals)?;
+            appraise::request(txn, &from, now)?;
+        }
+        let mut judged = Vec::new();
+        for (list, helpful) in [(&helped, true), (&misled, false), (&irrelevant, false)] {
+            let ids = apply_verdict(txn, list, helpful, now)?;
+            for rid in list {
+                if !judged.contains(rid) {
+                    judged.push(*rid);
+                }
+            }
+            affected.extend(ids);
+        }
+        let applied = txn.memories(&judged)?.len() as u32;
+        let text = match &written {
+            Some(w) => format!("ok {}\n", w.r#ref),
+            None => format!("ok {applied} judged\n"),
+        };
+        let out = ReflectOutput {
+            lesson: written,
+            feedback_applied: applied,
+            prompt: None,
+            text,
+        };
+        Ok(Done {
+            data: out.encode_to_vec(),
+            affected,
+        })
+    })?;
+    let mut out = applied.output(revision);
+    out.text = ReflectOutput::decode(out.data.as_slice()).ok().map(|o| o.text);
+    Ok(out)
+}

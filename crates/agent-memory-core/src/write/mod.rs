@@ -16,6 +16,7 @@ pub mod intake;
 pub mod maintain;
 pub mod notes;
 pub mod outcomes;
+pub mod reflect;
 pub mod remember;
 pub mod revise;
 pub mod rule_keys;
