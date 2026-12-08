@@ -4,6 +4,7 @@
 use agent_memory_core::storage::{AgentState, ArchiveMode};
 use agent_memory_core::ApiError;
 use agent_memory_proto::v1::*;
+use std::time::{Duration, Instant};
 
 use crate::gateway::Who;
 use crate::ops::{decode, done, engine_admin, store_err, Done};
@@ -66,4 +67,85 @@ pub fn agent_delete(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Re
             inp.agent_id
         ),
     )
+}
+
+/// The agent's record when it is active: an archived agent answers `not_found` (storage §12), a
+/// detached one `conflict`.
+fn active_record(gw: &crate::gateway::Gateway, agent: &str) -> Result<agent_memory_core::storage::StoreRecord, ApiError> {
+    crate::admin_export::check_agent(agent)?;
+    let rec = gw
+        .engine
+        .store_manager()
+        .record(&agent.to_string())?
+        .ok_or_else(|| ApiError::not_found("no such agent").field("agent_id"))?;
+    match rec.state {
+        AgentState::Active => Ok(rec),
+        AgentState::Archived => Err(ApiError::not_found("no such agent").field("agent_id")),
+        AgentState::Detached => Err(ApiError::conflict("the agent is detached").field("agent_id")),
+    }
+}
+
+/// What `AgentShow` says about the agent now (the answer's `agent`).
+fn shown(gw: &crate::gateway::Gateway, agent: &str) -> Option<AgentInfo> {
+    engine_admin(
+        gw,
+        "AgentShow",
+        RequestMeta::default(),
+        &AgentShowInput {
+            agent_id: agent.to_string(),
+        },
+    )
+    .ok()
+    .and_then(|d| decode::<AgentShowOutput>(&d).ok())
+    .and_then(|o| o.agent)
+}
+
+/// `agent detach`: drains the agent's lane, checkpoints and closes its file, registry `detached`;
+/// answers the directory to copy (storage §12). Nothing else changes: its credentials stay, and
+/// `agent attach` of the directory (here or on another server) serves it again.
+pub fn agent_detach(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: AgentDetachInput = decode(input)?;
+    let rec = active_record(gw, &inp.agent_id)?;
+    // Writes in the lane finish first.
+    let until = Instant::now() + Duration::from_secs(5);
+    while !gw.engine.lanes().is_idle(&rec.agent) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let backend = gw.engine.store_manager().backend().clone();
+    // The registry flips first (no new handle is handed out), then the open one is closed.
+    let path = backend.detach(&rec.id).map_err(|e| ApiError::from(e).field("agent_id"))?;
+    gw.engine.store_manager().forget(&rec.agent);
+    gw.auth.audit("agent_detached", &who.caller.credential, &rec.agent);
+    let path = path.to_string_lossy().into_owned();
+    done(
+        &AgentDetachOutput { path: path.clone() },
+        format!("ok detached {} at {path}\n", rec.agent),
+    )
+}
+
+/// `agent attach`: takes over the store directory at `path` (a detached store, one in `trash/`, or
+/// a copy from another data root) and serves its agent again; credentials revoked by an archive
+/// stay revoked (the agent's machines enroll again).
+pub fn agent_attach(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, ApiError> {
+    let inp: AgentAttachInput = decode(input)?;
+    if let Some(a) = &inp.agent_id {
+        crate::admin_export::check_agent(a)?;
+    }
+    let path = std::path::Path::new(&inp.path);
+    if !path.is_absolute() {
+        return Err(ApiError::invalid("path", "the directory is an absolute path"));
+    }
+    let backend = gw.engine.store_manager().backend().clone();
+    let rec = backend
+        .attach(path, inp.agent_id.as_ref())
+        .map_err(|e| ApiError::from(e).field("path"))?;
+    gw.engine.store_manager().forget(&rec.agent);
+    gw.auth.audit("agent_attached", &who.caller.credential, &rec.agent);
+    let agent = shown(gw, &rec.agent).or(Some(AgentInfo {
+        agent_id: rec.agent.clone(),
+        display_name: rec.display_name.clone(),
+        state: "active".into(),
+        ..Default::default()
+    }));
+    done(&AgentAttachOutput { agent }, format!("ok attached {}\n", rec.agent))
 }

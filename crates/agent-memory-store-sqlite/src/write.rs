@@ -681,6 +681,16 @@ impl WriteTxn for SqliteWriteTxn {
         crate::lease::release_leases(self.c(), worker)
     }
 
+    // P1a-A11: import
+    fn put_tombstone(&mut self, t: &TombstoneRec) -> Result<(), StoreError> {
+        crate::export::put_tombstone(self.c(), t)
+    }
+
+    fn import(&mut self, r: &ExportRecord, policy: ConflictPolicy) -> Result<ImportEffect, StoreError> {
+        agent_memory_core::write::import::apply(self, r, policy)
+    }
+    // P1a-A11 end
+
     fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
         self.prepare()
     }

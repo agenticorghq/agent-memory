@@ -3,8 +3,9 @@
 //! belong to the server's own layer (`hello`, `schema`, enrollment, `whoami`, `logout`, tokens,
 //! devices; see `ops`), and sends every other operation to `Engine::handle`.
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use agent_memory_core::dispatch::reply::{self, RawRequest};
 use agent_memory_core::{ApiError, Caller, CallerRole, Engine, Reply};
@@ -104,6 +105,10 @@ pub struct Gateway {
     #[cfg(feature = "embed")]
     pub models: Option<Arc<crate::model::ModelService>>,
     seq: AtomicU64,
+    /// The data root, where uploads and import checkpoints live (P1a-A11).
+    admin_dir: Option<PathBuf>,
+    import_tuning: Mutex<crate::admin_import::ImportTuning>,
+    running: crate::admin_import::Running,
     background: Option<Arc<crate::pipeline::Background>>,
     tls: Option<Arc<crate::identity::TlsRotation>>,
     /// Test support: every call except `hello` waits this long first, so a test can hold calls in
@@ -120,6 +125,9 @@ impl Gateway {
             #[cfg(feature = "embed")]
             models: None,
             seq: AtomicU64::new(1_000_000_000),
+            admin_dir: None,
+            import_tuning: Mutex::new(crate::admin_import::ImportTuning::default()),
+            running: Default::default(),
             background: None,
             tls: None,
             delay: std::time::Duration::ZERO,
@@ -144,6 +152,38 @@ impl Gateway {
     pub fn with_background(mut self, background: Arc<crate::pipeline::Background>) -> Gateway {
         self.background = Some(background);
         self
+    }
+
+    /// The data root: uploads and import checkpoints go below it.
+    pub fn with_admin_dir(mut self, dir: PathBuf) -> Gateway {
+        self.admin_dir = Some(dir);
+        self
+    }
+
+    pub fn admin_dir(&self) -> Option<&Path> {
+        self.admin_dir.as_deref()
+    }
+
+    /// What imports do between batches (the spec's 1,000; tests lower it and inject a kill).
+    pub fn import_tuning(&self) -> crate::admin_import::ImportTuning {
+        *self.import_tuning.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn set_import_tuning(&self, t: crate::admin_import::ImportTuning) {
+        *self.import_tuning.lock().unwrap_or_else(|e| e.into_inner()) = t;
+    }
+
+    /// One import of a stream and agent at a time.
+    pub(crate) fn running_guard(&self, name: &str) -> Result<crate::admin_import::RunGuard<'_>, ApiError> {
+        self.running.guard(name)
+    }
+
+    /// Queues the pipeline of an agent that was written outside a call (an import).
+    pub(crate) fn kick(&self, agent: &str) {
+        if let Some(bg) = &self.background {
+            bg.first_touch(agent);
+            bg.notify(agent);
+        }
     }
 
     /// The TLS rotation handle (`tls rotate`); without one the pins are the start-up ones.
@@ -208,6 +248,31 @@ impl Gateway {
     /// Handles one call. `method` is the rpc name or its full path. Every call gets exactly one
     /// reply.
     pub fn call(&self, conn: &ConnInfo, cred: &Credential, method: &str, payload: Payload<'_>) -> Reply {
+        self.call_with(conn, cred, method, payload, None)
+    }
+
+    /// A call whose answer streams (`AgentExport`): `emit` takes each `ExportChunk`'s bytes and
+    /// says whether the caller still wants more (false: cancelled or gone). The `Reply` is the
+    /// stream's `Result`.
+    pub fn call_stream(
+        &self,
+        conn: &ConnInfo,
+        cred: &Credential,
+        method: &str,
+        payload: Payload<'_>,
+        emit: &mut dyn FnMut(Vec<u8>) -> bool,
+    ) -> Reply {
+        self.call_with(conn, cred, method, payload, Some(emit))
+    }
+
+    fn call_with(
+        &self,
+        conn: &ConnInfo,
+        cred: &Credential,
+        method: &str,
+        payload: Payload<'_>,
+        stream: Option<&mut dyn FnMut(Vec<u8>) -> bool>,
+    ) -> Reply {
         let Some(spec) = catalogue::by_method(method) else {
             return self.engine.handle(&Caller::anonymous(), method, &[]);
         };
@@ -254,7 +319,12 @@ impl Gateway {
             let agent = Some(meta.agent.as_str()).filter(|a| !a.is_empty());
             self.audit_admin(&who, spec, agent, conn);
         }
-        match ops::run(self, conn, &who, spec, &meta, &input) {
+        let outcome = match (spec.name, stream) {
+            ("AgentExport", Some(emit)) => crate::admin_export::export(self, &who, &input, emit).map(Some),
+            ("AgentExport", None) => Err(ApiError::unsupported("agent export streams: call it as a stream")),
+            _ => ops::run(self, conn, &who, spec, &meta, &input),
+        };
+        match outcome {
             Ok(Some(done)) => self.finish(spec, render, Ok(done)),
             Ok(None) => self.engine_call(&who, spec, method, payload),
             Err(e) => self.finish(spec, render, Err(e)),

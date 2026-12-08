@@ -258,6 +258,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
     let mut gateway = Gateway::new(engine, auth, info)
         .with_background(background.clone())
+        .with_admin_dir(layout.root.clone())
         .with_tls(rotation);
     #[cfg(feature = "embed")]
     if let Some(svc) = &models {
