@@ -124,6 +124,7 @@ pub fn reappraise(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Resu
     let now = ctx.now;
     let mut sigs = txn.signals_in(&[m.rid])?;
     calibrate_self_report(txn, &m, &mut sigs, now)?;
+    first_success(txn, &m, &mut sigs, now)?;
     let c = combine(&sigs);
     if same(&m.appraisal, &c.appraisal) {
         return Ok(());
@@ -158,6 +159,62 @@ fn same(a: &crate::model::memory::Appraisal, b: &crate::model::memory::Appraisal
         && (a.surprise - b.surprise).abs() < 1e-6
         && a.emotion == b.emotion
         && a.emotion2 == b.emotion2
+}
+
+/// The outcome row "first success after two or more failures in the trajectory" (model §4.2):
+/// 0.6, valence +0.8, tag `success`, with surprise 0.5, added once to a success the host reported
+/// (capture writes the plain default, 0.3 and +0.5) when two earlier memories of the trajectory
+/// carry a failure outcome.
+fn first_success(txn: &mut dyn WriteTxn, m: &Memory, sigs: &mut Vec<SignalWrite>, now: Millis) -> Result<(), ApiError> {
+    let Some(traj) = &m.trajectory else { return Ok(()) };
+    let has = |t: &str, s: &SignalWrite| s.tags.iter().any(|x| x == t || x == &format!("outcome:{t}"));
+    if sigs.iter().any(|s| s.tags.iter().any(|t| t == "first_success")) {
+        return Ok(());
+    }
+    let Some(base) = sigs
+        .iter()
+        .find(|s| s.channel == "outcome" && has("success", s) && s.source_kind != SELF_REPORT)
+        .cloned()
+    else {
+        return Ok(());
+    };
+    let earlier: Vec<MemRid> = txn
+        .trajectory_window(traj, 0, m.recorded_at, 500)?
+        .into_iter()
+        .filter(|r| *r != m.rid)
+        .collect();
+    let failed = txn
+        .signals_in(&earlier)?
+        .iter()
+        .filter(|s| s.channel == "outcome" && has("failure", s))
+        .map(|s| s.memory)
+        .collect::<std::collections::HashSet<_>>()
+        .len();
+    if failed < 2 {
+        return Ok(());
+    }
+    let add = [
+        SignalWrite {
+            value: 0.6,
+            valence: Some(0.8),
+            tags: vec!["success".into(), "first_success".into()],
+            at: now,
+            ..base.clone()
+        },
+        SignalWrite {
+            channel: "surprise".into(),
+            value: 0.5,
+            valence: None,
+            tags: vec!["first_success".into()],
+            source_kind: "engine".into(),
+            source_trust: m.trust,
+            at: now,
+            ..base
+        },
+    ];
+    txn.put_signals(&add)?;
+    sigs.extend(add);
+    Ok(())
 }
 
 /// Behavioural tagging (model §4.4): a memory whose own evidence reaches `S ≥ 0.6` gives the memories

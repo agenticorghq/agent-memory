@@ -469,3 +469,30 @@ fn success_and_failure_of_equal_intensity_are_equally_salient() {
         assert!((g.1 + b.1).abs() <= 0.02, "{kind:?}: and its size");
     });
 }
+
+/// Model §4.2: the first success after two failures in a trajectory is 0.6 / +0.8 with surprise 0.5.
+#[test]
+fn the_first_success_after_two_failures_gets_the_stronger_row() {
+    both(|kind| {
+        let f = fx(kind);
+        let say = |s: &str| f.remember_in(json!({"text": s, "kind": "event"}), json!({"agent": "agt", "trajectory": "t-9"}));
+        let (a, b, c) = (
+            say("Quartz test run failed in the parser"),
+            say("Marble test run failed again in the lexer"),
+            say("Velvet test run passed at last"),
+        );
+        f.drain();
+        f.signal(&a, vec![("outcome", 0.5, Some(-0.5), &["failure"], "test", "system")]);
+        f.signal(&b, vec![("outcome", 0.5, Some(-0.5), &["failure"], "test", "system")]);
+        f.signal(&c, vec![("outcome", 0.3, Some(0.5), &["success"], "test", "system")]);
+        let (s, v, su, _) = f.appraisal(&c);
+        assert!(s > 0.5 && v > 0.7 && su >= 0.49, "{kind:?}: {s} {v} {su}");
+        let lone = f.remember_in(
+            json!({"text": "Onyx test run passed first time", "kind": "event"}),
+            json!({"agent": "agt", "trajectory": "t-10"}),
+        );
+        f.drain();
+        f.signal(&lone, vec![("outcome", 0.3, Some(0.5), &["success"], "test", "system")]);
+        assert!(f.appraisal(&lone).0 < s - 0.1, "{kind:?}: a plain success stays at the default row");
+    });
+}

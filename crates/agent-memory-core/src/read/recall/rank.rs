@@ -93,12 +93,7 @@ pub fn activation_factor(m: &Memory, act: Option<&crate::model::activation::Acti
 }
 
 /// `T · C · S · B · I · R`, the factors the bench may switch off (`I`, `R`).
-pub fn factors_act(
-    m: &Memory,
-    t: Millis,
-    act: Option<&crate::model::activation::Activation>,
-    sw: &super::tuning::FactorTuning,
-) -> f64 {
+pub fn factors_act(m: &Memory, t: Millis, act: Option<&crate::model::activation::Activation>, sw: &super::tuning::FactorTuning) -> f64 {
     let i = if sw.no_salience { 1.0 / salience_factor(m) } else { 1.0 };
     factors(m, t) * i * if sw.no_activation { 1.0 } else { activation_factor(m, act, t) }
 }
