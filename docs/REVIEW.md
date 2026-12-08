@@ -1,7 +1,7 @@
 # agent-memory: review and decision ledger
 
-This file is the single decision ledger. The newest entry, [round 22](#round-22-2026-12-08-p1b-closeout)
-(the P1b closeout), is first below. Read it top down:
+This file is the single decision ledger. The newest entry, [round 23](#round-23-2026-12-08-p1b-gaps-closed)
+(the P1b gaps closed), is first below; [round 22](#round-22-2026-12-08-p1b-closeout) is the P1b closeout. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
 2. [Round 21](#round-21-2026-12-08-specs-in-line-with-p1b-as-built): the specs brought
@@ -78,6 +78,38 @@ This file is the single decision ledger. The newest entry, [round 22](#round-22-
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 23 (2026-12-08): P1b gaps closed
+
+The last functional gaps of P1b, F10 to F18 of [round 21](#round-21-follow-ups-for-the-code), one
+commit each (`P1b gaps: ...`), all done. Two additive IDL changes: `EVENT_KIND_ENTITY_UPDATED = 30`
+and `AgentExportInput.events = 5`.
+
+| # | Done | Where |
+| --- | --- | --- |
+| F12 | A capture's `refs` signals queue the memories' re-appraisal. An outcome with `meta.trajectory` gives the trajectory's other live memories (at most 200, not rules, not named by a ref) an `outcome` signal of its valence at **half its intensity, no tags** (`SPEC:` below). A merged duplicate's survivor gets `support_count + 1` (new port `support_counts`, `MemoryChange.support_add`), a re-encounter use event and a re-appraisal | model §4.4, §6.1 |
+| F11 | Every use event that adds activation (helpful `feedback`, `reflect --helped`, `get`'s `opened`, a duplicate's `reencounter`) writes a `used` event (`ref`, `weight`, `use`). `entity link` and an adopted captured identity write `entity_updated` (`name`, `kind`, `identity`, `aliases`) | interfaces §8.16, §10, §14.7 |
+| F13 | `entity_stats.interactions`, `feedback_pos` and `feedback_neg` from captured feedback and from the authors of an episode's messages; `about`'s `last_feedback` is the latest feedback memory the entity authored | ingestion §4; storage §7.4 |
+| F16 | `about` leaves exposures and a `recalled` event for the facts and episodes it shows, and `opened` use events when the call is a drill-down (a section or a cursor asked for) | ingestion §3.8 |
+| F14 | A hook capture's reply keeps the engine's response metadata (`revision`, `pending`, `status`, warnings) | interfaces §8.12 |
+| F15 | An admin connection's `meta.session.model` labels its self-reports (a `model:<label>` tag); calibration statistics are kept per `(model, dimension)`; an agent's is not honoured | model §4.3 |
+| F10 | `AgentExportInput.events`; the core's event export is wired, `includes.events` reflects it, `agent move` exports with it | interfaces §8.16; storage §14 |
+| SessionEnd | `setup --harness claude-code` installs `SessionEnd` with `Stop` (same threshold, backup and only-own-file rules) | server-and-cli §8.1 |
+| F17 | S3 with and without `R` and `I` on the S3 corpus: **the gate fails**, `s03_retrieval_p1a` NDCG@k 0.733 with, 0.750 without (-1.7 points; recall@k -0.5, the P1b trace equal); the loss is `I`. Defaults unchanged | evaluation §4.1; [results](../crates/agent-memory-testkit/external-results/p1b-f17/README.md) |
+| F18 | The stale weak-seed `SPEC:` comment in `read/recall/mod.rs` removed | |
+
+Also: the flaky `a11_admin` move test waited on the memory pipeline, which does not count the forget
+job; it now waits for the forget log rows to be `Completed` (the job itself commits `Completed` in
+its last transaction).
+
+`SPEC:` model §4.4 names no signal for a trajectory's memories on a late outcome; the conservative
+reading is built and written into §4.4: the outcome's valence at half its intensity (the hook and
+external caps apply through the signal's source kind and trust), without tags, so the first-success
+row and the emotion labels read only the event's own signals.
+
+For the owner: F17's gate (A1b-2) fails by 0.7 point of NDCG@k on the P1a corpus; decide whether to
+keep `I` on (its evidence is the S3 and S8 P1b traces and real outcomes), retune its range, or accept
+the 1.7 points.
 
 ## Round 22 (2026-12-08): P1b closeout
 
@@ -250,7 +282,7 @@ by the round-4 decisions.
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine done in E2 (round 16, [evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)); QA ready (dry run passes, about $2.84) and gated on the owner's approval: E2-2 | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
 | P1 implementation decisions (round 17) | All answered: D1, D3, D4, D6, D8 accepted (D6 built in P1b's B2); D2 deferred until after P1, **now needed for the P1b exit** (round 21); **D5 and D7 resolved in round 18** (no polkit check; no Secret Service) | When the reference runner is provided ([round 21](#owner-items-from-round-21)); nothing else open ([round 17](#round-17-2026-12-08-p1-implementation-plans), [round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox)) |
-| Round 21 follow-ups and owner items | Open | For the coordinator: `AgentExportInput.events` (F10, IDL), the outbox's `used` events and an entity-update event kind (F11, IDL), re-appraisal of late evidence (F12), `entity_stats` interactions and feedback (F13), hook replies' meta (F14), the self-report model label (F15), `about`'s side effects (F16), S3 with and without `R` and `I` (F17), a stale comment (F18). For the owner: the reference runner, now needed for the P1b exit; where re-embedding after a model change lands; `R` and `I` on LongMemEval; confirming the Claude Code hooks in dogfooding ([round 21](#owner-items-from-round-21)) |
+| Round 21 follow-ups and owner items | F10 to F18 done in round 23 (F17's gate fails: see round 23); the owner items stay open | For the coordinator: `AgentExportInput.events` (F10, IDL), the outbox's `used` events and an entity-update event kind (F11, IDL), re-appraisal of late evidence (F12), `entity_stats` interactions and feedback (F13), hook replies' meta (F14), the self-report model label (F15), `about`'s side effects (F16), S3 with and without `R` and `I` (F17), a stale comment (F18). For the owner: the reference runner, now needed for the P1b exit; where re-embedding after a model change lands; `R` and `I` on LongMemEval; confirming the Claude Code hooks in dogfooding ([round 21](#owner-items-from-round-21)) |
 | Round 19 follow-ups | Open: F7 and F9. F1, F5 and F6 done in round 20; F2, F3 and F8 with P1b; F4 in round 22 | For the coordinator: the dispatch wait in recall's deadline (F7), incremental export (F9). For the owner: Agentic Org's member agent ids under AM-ADR-79 ([round 19](#follow-ups-for-the-code-for-the-coordinator)) |
 | Round 18 follow-ups | Open | The compatibility-gate snapshot (re-cut the pre-release v1.0 snapshot, recommended); recall at 1M within 99 ms end to end (needs lexical + graph ≤ 65 ms p95 at 1M); the query cap (32 on `candle`, 64 with `ort`) ([round 18](#open-items-for-the-owner)) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
@@ -454,15 +486,15 @@ For the coordinator, numbered after round 19's F1 to F9:
 
 | # | Follow-up | From |
 | --- | --- | --- |
-| F10 | **IDL, additive**: `AgentExportInput.events` (`bool`), so a request can ask for the event outbox the core already exports and `includes.events` can be true on the wire | C3 |
-| F11 | The outbox half of I-12: write the `used` event for each use event (feedback, `reflect --helped`, `get`'s `opened`); **IDL, additive**: an `EventKind` for linking an identity to, or renaming, an existing node (`entity link`, an author's identity), written in the same transaction | note 16; found while verifying |
-| F12 | Re-appraisal of late evidence: queue `reappraise` for the memories a capture's `refs` name; re-appraise a trajectory's memories on a captured outcome with `meta.trajectory` (model §4.4; `trajectory_window` exists; which signal each memory gets is for the architect to state in model §4.4 first); after a dedupe merge, queue the survivor's re-appraisal, record its re-encounter use event and maintain `support_count` | notes 23, 24; found while verifying |
-| F13 | `entity_stats.interactions`, `feedback_pos` and `feedback_neg` from authored episode messages and captured feedback (by author), and `about`'s `last_feedback` | note 21 |
-| F14 | Hook captures through the server keep the engine's `meta.pending` and idempotent-replay markers | note 27 |
-| F15 | The self-report model label: an admin connection's `meta.session.model` splits the calibration statistics (model §4.3) | note 6 |
-| F16 | `about`'s read side effects: the `recalled` event and drill-down `opened` use events (ingestion §3.8) | found while verifying |
-| F17 | Measure A1b-2's "S3 with `R` and `I` ≥ without − 1 point" on the S3 corpus (the bench's `ni=1`, `nr=1` levers for the S3 run), and record it in evaluation §4.1 before the P1b exit | found while verifying |
-| F18 | Remove the stale weak-seed `SPEC:` comment in `read/recall/mod.rs` | the sweep |
+| F10 | **Done (round 23).** **IDL, additive**: `AgentExportInput.events` (`bool`), so a request can ask for the event outbox the core already exports and `includes.events` can be true on the wire | C3 |
+| F11 | **Done (round 23).** The outbox half of I-12: write the `used` event for each use event (feedback, `reflect --helped`, `get`'s `opened`); **IDL, additive**: an `EventKind` for linking an identity to, or renaming, an existing node (`entity link`, an author's identity), written in the same transaction | note 16; found while verifying |
+| F12 | **Done (round 23).** Re-appraisal of late evidence: queue `reappraise` for the memories a capture's `refs` name; re-appraise a trajectory's memories on a captured outcome with `meta.trajectory` (model §4.4; `trajectory_window` exists; which signal each memory gets is for the architect to state in model §4.4 first); after a dedupe merge, queue the survivor's re-appraisal, record its re-encounter use event and maintain `support_count` | notes 23, 24; found while verifying |
+| F13 | **Done (round 23).** `entity_stats.interactions`, `feedback_pos` and `feedback_neg` from authored episode messages and captured feedback (by author), and `about`'s `last_feedback` | note 21 |
+| F14 | **Done (round 23).** Hook captures through the server keep the engine's `meta.pending` and idempotent-replay markers | note 27 |
+| F15 | **Done (round 23).** The self-report model label: an admin connection's `meta.session.model` splits the calibration statistics (model §4.3) | note 6 |
+| F16 | **Done (round 23).** `about`'s read side effects: the `recalled` event and drill-down `opened` use events (ingestion §3.8) | found while verifying |
+| F17 | **Measured in round 23: the gate fails by 0.7 point, defaults unchanged.** Measure A1b-2's "S3 with `R` and `I` ≥ without − 1 point" on the S3 corpus (the bench's `ni=1`, `nr=1` levers for the S3 run), and record it in evaluation §4.1 before the P1b exit | found while verifying |
+| F18 | **Done (round 23).** Remove the stale weak-seed `SPEC:` comment in `read/recall/mod.rs` | the sweep |
 
 Round 19's follow-ups after P1b: F2 (`bbc702f`), F3 (in the same commit) and F8 (`f5ad319`) are
 done, and F4 in round 22 (what stays unexported is listed with its reason in storage §14); F7 and F9
