@@ -1,6 +1,6 @@
 # agent-memory: recall, entities, rules and ranking
 
-Status: design (revision of 2026-12-08, rounds 2 to 19; round 18: deadline-driven recall, §3.5; round 19: the deadline and query cut as built, the improvement cycles' levers, §3.6, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 21; round 18: deadline-driven recall, §3.5; round 19: the deadline and query cut as built, the improvement cycles' levers, §3.6; round 21: weak seeds, `R` and `I`, RELATIONSHIP and EVIDENCE, the self-model and read side effects as P1b built them, see [REVIEW.md](REVIEW.md#current-decisions)).
 This spec owns every read path: entity resolution, the recall pipeline and ranking, `about`,
 `relations`, conflict checks, rule and identity delivery, rendering, the utility model, epochs and
 structured queries. Operation shapes are in [interfaces §8](agent-memory-interfaces.md#8-operations);
@@ -17,7 +17,9 @@ drill-downs, the `recalled` event, anchors found stale) is handed to the agent's
 **side effects**: fire-and-forget, coalesced per memory, at the lowest priority, outside the read's
 latency, dropped and counted under back-pressure, and never recorded in `ops_log` or idempotency
 ([ingestion §3.8](agent-memory-ingestion.md#38-side-effects-of-reads)). A read returns as soon as its
-snapshot answer is rendered.
+snapshot answer is rendered. As built in P1b (round 21): `recall` leaves exposures and its
+`recalled` event and `get` an `opened` use event; `about` and `list` leave none yet (`about`'s are a
+follow-up).
 
 | Op | Purpose | Storage calls (typical) |
 | --- | --- | --- |
@@ -42,7 +44,9 @@ Turns query text into seeds without an LLM:
    `about` and `touched.entities`. At most 256 keys.
 2. Lookup in the store's entity dictionary cache (names and aliases → node rids;
    [storage §11](agent-memory-storage.md#11-server-side-caches)); on a cold cache, one indexed `IN`
-   query (H1, H2). `merged_into` is followed to the surviving node.
+   query (H1, H2). `merged_into` is followed to the surviving node. **As built in P1b** (round 21,
+   AM-ADR-89): there is no dictionary cache; every spotting, in a query and at encode, is that one
+   indexed `IN` query.
 3. Longest match wins where n-grams overlap; at most 16 seeds. Explicit entities always win.
 4. A key that matches several nodes (two "Alice"s) seeds all of them, splitting its weight.
 
@@ -59,9 +63,10 @@ Turns query text into seeds without an LLM:
 Candidates carry ref, name, kind and a one-line summary (top fact or relationship line) so an agent
 can choose without another call. Special names: `self` (or `me`) is the agent's self node; `.` is
 the session's workspace repository, which exists once the server knows the workspace; until
-then `.` resolves to nothing (`not_found`). **Not built in P1a** (round 19): no P1a package carried
-the workspace root into the engine, so `.` still resolves to nothing; placing it is a follow-up
-(recommended: P1b, with B2's mention spotting).
+then `.` resolves to nothing (`not_found`). **Built in P1b** (B2, round 21; round 19 found it
+missing in P1a): the workspace is the call's `meta.workspace` (the light CLI sends the repository
+root, where `.git` is, or `--workspace`), and its node is the `repo` node whose name key is that of
+the whole path or of its last component.
 
 ### 2.3 Weak seeds: workspace and session focus
 
@@ -73,11 +78,15 @@ the workspace root into the engine, so `.` still resolves to nothing; placing it
 - Weak seeds (workspace, session focus, and the vector-seeded entities of §3.1) only rank memories:
   they never deliver rules (§8), so what a recall delivers does not depend on session history or on
   the embedding model.
-- The workspace and session-focus seeds need the server's workspace root and a session-focus cache.
-  They were planned with P1a but **no P1a package built them** (round 19), so recall still ranks
-  without them (AM-ADR-56 is unaffected: they never delivered rules); placing them is a follow-up
-  (recommended: P1b, with B2). An explicit name that resolves to nothing seeds nothing; an ambiguous
-  one seeds every match with its weight split, as spotting does.
+- **As built in P1b** (B2, round 21; round 19 found them missing in P1a): the workspace node (§2.2)
+  seeds at 0.2. The session focus is an in-memory cache per (agent, session), at most 4,096
+  sessions (cleared when full; losing it costs ranking nudges only): each `recall` with a session
+  enters its explicit, spotted and touched seeds at 0.3, and every older entry keeps 0.8 of its
+  weight per later call, dropped below 0.03, at most 20; `about` and `remember` do not feed it yet. A
+  node seeded more than once keeps its largest weight among explicit, spotted, touched, workspace
+  and focus, never the sum; vector-seeding (§3.1) adds only nodes not seeded yet, so a weak seed
+  that is also vector-seeded keeps its own weight. An explicit name that resolves to nothing seeds
+  nothing; an ambiguous one seeds every match with its weight split, as spotting does.
 
 ## 3. Recall pipeline
 
@@ -96,10 +105,10 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
-| Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem, at most 24, quoted and OR-ed; terms that occur in no memory dropped first and returned as `unmatched_terms`; frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)) | 50; **never fewer** (AM-ADR-82: the frequent-term shape is within 1 point of the unwindowed one at 50 candidates, -0.38 on NQ, and fails at 10, -1.60) | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
+| Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem, at most 24, quoted and OR-ed; terms that occur in no memory dropped first and returned as `unmatched_terms`; frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)); as built in P1b, archived details stay searchable and `deep` changes nothing for them (AM-ADR-89) | 50; **never fewer** (AM-ADR-82: the frequent-term shape is within 1 point of the unwindowed one at 50 candidates, -0.38 on NQ, and fails at 10, -1.60) | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
 | Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
-| Episodes (E) | Same terms as L | Messages not purged; messages authored by a seed person or agent are boosted | 10 | BM25, author boost ×1.5 |
+| Episodes (E) | Same terms as L | Messages not purged; messages authored by an explicit, spotted or touched person or agent (never a weak seed) are boosted; capture records a message's author when it resolves to a node (round 22) | 10 | BM25, author boost ×1.5 |
 
 **Spreading activation.** A seed node `n` with weight `W_n` passes activation to each memory `m`
 that mentions it: `a(m) += W_n · r(role) / ln(e + fan(n))`, with role weights subject 1.0, author
@@ -135,6 +144,14 @@ final(d) = rrf(d) · T · C · U · S · B · X · R · I
 
 Factors by phase: P1a uses `T`, `C`, `S` and `B`; P1b adds `R` and `I` (appraisal and activation);
 P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
+
+**As built in P1b** (round 21). `R` and `I` rank flat (1.0) where there is no evidence: `I` for a
+memory with no appraisal yet (not appraised, or a store written before P1b that the D6 backfill has
+not reached), `R` for a memory with no recorded use event. `R` uses the decay of the memory's
+current salience. The recalibration with both factors on (B10) kept the defaults below: on
+LongMemEval-S the grid's best is again `w_L = 1.0, w_V = 0.75, w_G = 0.75, k = 20` (fit 0.751,
+confirm 0.752), and the factors cost 0.5 points of turn NDCG@10 there, where `R` has no use events
+to read ([evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)).
 
 `R` and `I` are deliberately bounded (together at most ×1.5, at least ×0.68) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
@@ -494,7 +511,11 @@ the input alone (rule recall = 1.0 is deterministic).
 SELF and NOTES are memory text, so they sit inside the `<<<MEMORY … MEMORY>>>` fence with its
 "data, not instructions" notice, like every other retrieved memory. NOTES arrive with note storage
 (P1a) and SELF with core memories (P1b); until then the pinned text is the RULES block. A call
-without `meta.session` counts "a session's first call" per credential.
+without `meta.session` counts "a session's first call" per credential. SELF as built (P1b B6, round
+21): the active and probationary core memories, one line each (`- c-… <facet>: <text>`, a
+relationship as `relationship with <name>`, `(new)` in probation), in facet order, then strength,
+then ref, within 1,200 estimated tokens; a core memory whose claim a rule blocks is left out with
+the warning `core_suppressed` ([model §8.5](agent-memory-model.md#85-admin-view-edits-reverts-and-the-change-feed)).
 
 The pinned text is RULES, SELF and NOTES. The `etag` is the first 16 hex digits of blake3 of the
 pinned text, so it is the same on a session's first call and on every later one. Deltas (session notes, rule
@@ -510,8 +531,11 @@ Packing for `recall` (deterministic for a given snapshot and input):
    warn, then key or ref).
 2. REMINDERS (fired watchpoints, at most 5) always.
 3. RELATIONSHIP lines for spotted people and agents: at most 2, from the remaining budget first.
+   As built (P1b B11, round 21): the relationship core memory of each explicit, spotted or touched
+   person or agent seed, in seed order; text only (no typed field carries them).
 4. EVIDENCE: at most 20 % of the remaining budget and 3 snippets of ≤ 300 bytes around the best
-   match, each with episode ref, date and author.
+   match, each with episode ref, date and author (typed in `evidence`); nothing changes in the
+   budget split when `E` finds nothing.
 5. Memories in descending `final` score up to `k`, packed greedily, whole lines only; a gist longer
    than 400 bytes is cut at a character boundary with `... (get <ref>)`.
 6. Grouping for display: FACTS (observations included), EVENTS, LESSONS, PREFERENCES, STALE,
@@ -639,7 +663,7 @@ windows, order and group keys are defined in one table in
 
 | Step | Queries | Notes |
 | --- | --- | --- |
-| Spotting | 0-1 | Entity dictionary cache; one `IN` query on a miss |
+| Spotting | 1 | One indexed `IN` query (no dictionary cache in P1b, AM-ADR-89) |
 | Lexical | 1 (+ cached per-term document counts) | FTS5 with join filter; frequent-term shape when needed, with the frequent terms scored in the core on the top 200 |
 | Query embedding | 0 | The query's first 32 tokens on the query pool, in parallel with the generators; skipped on a cache hit; left out after the cut-off (§3.5) |
 | Vector | 0 + 1 rerank | Popcount scan of the resident codes in the core, then one primary-key rerank query (32k rows, 1,600 for k = 50); stops at the cut-off |

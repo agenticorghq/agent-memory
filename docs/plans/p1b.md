@@ -1,9 +1,31 @@
 # P1b implementation plan: appraisal, decay, capture, forgetting people, identity admin
 
-Status: plan, 2026-12-08 (round 17; round 18: the Secret Service keystore is dropped, so B8 and
-A1b-6 are withdrawn and D7 is resolved). Starts after the P1a exit ([p1a.md](p1a.md)); its engine-only
-packages (B1-B3, B5) can start earlier if a builder is free (§5). Built by two or three Sonnet
-builders in separate git worktrees; reviewed and merged by the coordinator. **No paid LLM runs**.
+Status: **features complete** (round 21, 2026-12-08): every package but B9's bench runs is merged
+into `main`, and the closeout is merged (round 22, `14fb077`); **B9's runs are in flight** on a quiet
+VM; A1b-5's **block-level test is blocked** until the reference runner (D2). Planned in round 17;
+round 18: the Secret Service keystore is dropped, so B8 and A1b-6 are withdrawn and D7 is resolved.
+Built by Sonnet builders in separate git worktrees, three tracks (§5); reviewed and merged by the
+coordinator. **No paid LLM runs**.
+
+| Package | State (round 21) |
+| --- | --- |
+| B1 fixtures for the P1b subsets | Merged with each track's packages; the trace schema gained `expect_appraisal` and the `etag_same_as` / `etag_differs_from` matchers only (identity through `op` steps, FP-1 as a test; round 22) |
+| B2 mention spotting and appraisal | Merged (`f5ad319`; the first-success row at `57f3207`; weak seeds, round 19's F8, with it) |
+| B3 activation, decay, tiers, read side effects | Merged (`f5ad319`) |
+| B4 capture, harness hooks, `setup --harness` | Merged (`67fd3bd`); captured authors in the closeout (`231e83f`) |
+| B5 rules by key, entity links | Merged (`ca9ab32`) |
+| B6 identity admin, the self-model, `about` relationship and appraisal | Merged (`ff44db9`) |
+| B7 forgetting a person | Merged (`fd4ae1e`) |
+| B8 | Withdrawn (round 18) |
+| B9 fleet, capacity, block-level power loss | Harness merged (`fa328f6`); runs in flight; block-level blocked (D2) |
+| B10 recalibration with `R` and `I` | Merged (`fb4d432`, `efb3dd1`): the defaults stay ([evaluation §6.2](../agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)) |
+| B11 episodes and RELATIONSHIP lines in recall | Merged (`d653264`, `df3ba56`) |
+| Round 19's F2: the configuration file | Merged (`bbc702f`) |
+| Closeout | Merged (round 22, `14fb077`): export of the P1b tables, `status.side_effects_dropped`, captured authors, `reflect` record mode, the S3 P1b trace, the LazyFS lock |
+
+What the builders found and the specs now say is in
+[REVIEW round 21](../REVIEW.md#round-21-2026-12-08-specs-in-line-with-p1b-as-built); the closeout is
+[round 22](../REVIEW.md#round-22-2026-12-08-p1b-closeout).
 
 ## 1. Goal and exit
 
@@ -58,7 +80,10 @@ Sizes in builder-days, tests included.
   additions in `trace.schema.json` and the validator: `expect_appraisal` (`S`, `v`, `s` with
   tolerances, labels exact), `expect_identity` (the self-model etag, lineage roles, change-feed
   rows) and `expect_residue` (FP-1's scan for erased forms); `step_op`, `advance` and
-  `step_expect_tier` cover the rest. Each track writes its suites before its code (§5).
+  `step_expect_tier` cover the rest. Each track writes its suites before its code (§5). As built
+  (round 22): only `expect_appraisal` and the etag matchers became schema keys; identity is checked by
+  `op` steps and FP-1 by `b7.rs`, since evaluation §4 defines no `expect_identity` or
+  `expect_residue`.
 - **Spec**: [evaluation §4](../agent-memory-evaluation.md#4-deterministic-quality-suites), [§4.1](../agent-memory-evaluation.md#41-suite-subsets-by-phase), [§2](../agent-memory-evaluation.md#2-harness).
 - **Code**: `crates/agent-memory-testkit/fixtures/` (traces, generators, `trace.schema.json`,
   `tools/validate.py`, the README's step table); the bench's trace runner for the new expectations.
@@ -88,7 +113,9 @@ Sizes in builder-days, tests included.
   `read/recall/rank.rs` (`I`); both stores (`signals.rs`).
 - **Ports** (round 17, storage §5): `ReadTxn::signals_of`, `ReadTxn::self_report_stats`,
   `WriteTxn::put_self_report_stats`; `ReadTxn::alias_delta(&self, since: Option<Revision>) -> Result<AliasDelta, StoreError>`
-  for the entity dictionary (storage §5). **IDL**: none.
+  for the entity dictionary (storage §5). **IDL**: none. As built (round 21): no dictionary and no
+  `alias_delta` (spotting runs indexed lookups, AM-ADR-89); `meta_value` and `set_meta_value` hold
+  the backfill's cursor.
 - **Tests**: unit tests of every channel and the worked examples of model §4.4; S6 (with B4 for
   outcomes and feedback); S5 P1b; conformance for signals.
 - **Risks**: salience inflation through computed channels (the caps and the `τ` of the memory's own
@@ -287,7 +314,7 @@ cheap style of [storage §13](../agent-memory-storage.md#13-migrations-and-versi
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| D6 | **Appraisal for memories written before P1b** (dogfood stores from P0 and P1a have no salience) | Backfill automatically: a low-priority `reappraise` pass per store after the upgrade (local, free); until it finishes, those memories rank with `I` = 1 |
+| D6 | **Appraisal for memories written before P1b** (dogfood stores from P0 and P1a have no salience) | Backfill automatically: a low-priority `reappraise` pass per store after the upgrade (local, free); until it finishes, those memories rank with `I` = 1. **Accepted, built in B2** (round 21): each sleep cycle, before the decay sweep; cursor `store_meta.appraisal_backfill` |
 | D7 | ~~The Secret Service if one keyring fails its soak test~~ | **Resolved (round 18, owner): no Secret Service keystore.** The `0600` key file is the Linux device keystore; the `@u` keyring cache stays; TPM unchanged (P2). B8 and A1b-6 are withdrawn |
 | D8 | **A QA confirmation of P1b's ranking changes** (GPT-4o reader and judge on the confirm half, about $25 as in [I2](i2-extraction.md)) | Not now (paid runs are off): calibrate on retrieval metrics only, prepare the QA batches so the run costs one command when the owner turns paid runs back on |
 | (P1a D2) | The reference runner | Needed for B9 and the fsync-bound numbers; see [p1a.md §7](p1a.md#7-open-owner-decisions) |

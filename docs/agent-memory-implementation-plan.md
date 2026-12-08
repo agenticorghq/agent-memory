@@ -1,6 +1,6 @@
 # agent-memory: implementation plan
 
-Status: plan (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P0 done, P1a merged but for A13).
+Status: plan (revision of 2026-12-08, rounds 2 to 22, see [REVIEW.md](REVIEW.md#current-decisions); round 19: P0 done, P1a merged but for A13; round 20: P1a done; round 21: P1b's features complete, B9's bench runs in flight, the block-level test blocked on the reference runner (D2)).
 It replaces the earlier code listings, which were neither complete nor correct
 ([REVIEW F-06](REVIEW.md#history-first-round-review)), with a crate layout, port signatures, phases
 and acceptance tests. The build has started with phase E0 (eval-first order, §4; owner decision,
@@ -267,8 +267,8 @@ Detailed implementation plans with work packages, as-built baselines and paralle
 | 2 | E1 - Retrieval engine | about 4 weeks | SQLite, the link and consolidate stages, the embedder, the resident codes, `recall` and the other reads | **Done**, merged to `main` (`4fb1d8f`); A1a-8 and the BEIR NQ gate pending their corpora |
 | 3 | E2 - External evaluation | about 1 week, plus the QA run when approved | LongMemEval through the engine; the first weight calibration; QA gated | **Done** (`4cb97c1`; QA ran in E2-2 and the improvement cycles) |
 | 4 | P0 - Transport, server and CLI | about 1 week | Listeners, TLS, the light CLI, enrollment, the E0 and E1 operations reachable by agents | **Done** (merged `a12743b`; [plan](plans/p0.md)) |
-| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | **In progress**: A1-A12 and A14 merged into `eval-first-build` (A11 at `0764b02`), with the audit-1 fixes; A13 (the exit through the server, A1a-9, the dogfood) in flight ([plan](plans/p1a.md), round 19) |
-| 6 | P1b | 3 weeks | Appraisal, activation and tiers, capture, forgetting a person, identity admin | Planned ([plan](plans/p1b.md)) |
+| 5 | P1a - Network access, credentials, the rest of live memory | about 3 weeks | Access, the admin API, the remaining operations, the fleet-grade store manager; dogfood exit | **Done**: A1-A14 merged (A13, the exit, at `cc91c11`: every P1a subset through the server, A1a-9 met on the shared VM with `vector_late` at most 0.4 %, provisional until D2), closed out in round 20 ([plan](plans/p1a.md)) |
+| 6 | P1b | 3 weeks | Appraisal, activation and tiers, capture, forgetting a person, identity admin | **Features complete** (round 21): B1-B7, B10, B11 and B9's harness merged into `main` (`a02e646`), the closeout in round 22 (`14fb077`); **B9's bench runs in flight**; the block-level power-loss test (A1b-5) **blocked on the reference runner** (D2) ([plan](plans/p1b.md)) |
 | 7 | P2, P3a, P3b, P4 | as below | As before | |
 
 About 14 weeks to the MVP, against 10 in the previous order: E2 (the LongMemEval adapter) is new
@@ -457,6 +457,13 @@ and the dogfood exit). Met so far: A1a-3's NQ part and A1a-8 (A12). Built differ
 and now in the specs (REVIEW round 19): the server reads no configuration file yet; `vector_wait_ms`
 is withdrawn; the export does not carry every table yet; recall's weak seeds were not built.
 
+**Status (rounds 20 and 21).** Done: A13 merged (`cc91c11`) with every P1a subset through the
+server, the kill-9 crash loop (A1a-6), the write budgets (A1a-4) and A1a-9 met on the shared VM
+(`recall` from a sandbox p95 within 99 ms in every class, `vector_late` at most 0.4 %; provisional
+until the reference runner), and the dogfood runbook; round 20 closed it out. Of round 19's
+follow-ups, the configuration file (F2), the IDL comment words (F3) and the weak seeds (F8) were
+built with P1b, and the export's missing tables (F4) in round 22.
+
 ### P1b - Appraisal, decay, capture, forgetting people, identity admin (3 weeks)
 
 Scope: the fusion weights recalibrated with `R` and `I` ([evaluation §4.2](agent-memory-evaluation.md#42-calibrating-fusion-weights)); encode's mention spotting with the entity dictionary and the novelty signal (ingestion §6; deferred from E1); appraisal and emotions (every deterministic channel, self-report calibration per agent and
@@ -478,6 +485,21 @@ sections; recall's episode generator `E` and its RELATIONSHIP lines (recall §3;
 | A1b-4 | Interfaces I-11, I-12's outbox half (every write and status transition writes its events in order; the stream and its resume are A3-2, round 17), I-17; FP-1 to FP-10 ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)): forgetting residue 0 with every memory kept; S9 P1b subset (admin edits, lineage, change feed, revert) |
 | A1b-5 | Fleet bench of 2,000 agents within budgets, warm and cold opens measured separately on the reference runner; engine capacity ≥ 2,000 acks/s for one agent with rate limits raised and ≥ 10,000/s across 100 agents with one writer each; the block-level power-loss test (`dm-log-writes`) passes |
 | A1b-6 | (withdrawn in round 18: the Secret Service keystore was dropped; on Linux the `0600` key file is the device keystore) |
+
+**Status (round 21).** Every P1b feature is merged into `main`: B2 and B3 (`f5ad319`, the
+first-success row at `57f3207`), B4 (`67fd3bd`), B5 (`ca9ab32`), B6 (`ff44db9`), B7 (`fd4ae1e`), B10
+(`fb4d432`, `efb3dd1`), B11 (`d653264`, `df3ba56`), B9's harness (`fa328f6`), each track's B1
+fixtures, and round 19's F2 (the configuration file, `bbc702f`); the closeout (round 22, `14fb077`)
+added the P1b export records, `status.side_effects_dropped`, captured authors, `reflect` in record
+mode, the S3 P1b trace and the LazyFS lock. Met on the shared VM, as the P1b traces and tests gate
+them: A1b-1 (the inflation gate read against a typical reporter, AM-ADR-84), A1b-2's retention and
+shown-not-used parts, A1b-3 and A1b-4, with the outbox gaps of
+[REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code) open. Open: A1b-2's S3 comparison with
+and without `R` and `I` (measured on LongMemEval only: -0.5 points of NDCG@10); A1b-5, whose fleet
+and capacity runs are in flight on a quiet VM (first readings on the loaded VM, provisional: 708
+acks/s for one agent, 428 across 100 agents) and whose block-level test is **blocked** until the
+reference runner (D2: this VM has no device mapper). What the build found and the specs now say is in
+[REVIEW round 21](REVIEW.md#round-21-2026-12-08-specs-in-line-with-p1b-as-built).
 
 ### P2 - Consolidation, extraction and documents (4-5 weeks)
 

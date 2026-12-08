@@ -4,71 +4,79 @@ This file is the single decision ledger. The newest entry, [round 22](#round-22-
 (the P1b closeout), is first below. Read it top down:
 
 1. [Current decisions](#current-decisions): what holds now, in one place.
-2. [Round 20](#round-20-2026-12-08-p1a-closeout): the P1a closeout: four readers per store, the
+2. [Round 21](#round-21-2026-12-08-specs-in-line-with-p1b-as-built): the specs brought
+   in line with P1b as built: where each of the builders' 30 `SPEC:` notes and the closeout's
+   eight went, the `surprise` label scoring `w · s` (AM-ADR-83), the inflation gate against a
+   typical reporter (AM-ADR-84), capture trust by connection (AM-ADR-85), `identity revert`
+   undoing every later change (AM-ADR-86), forgetting a person in one final transaction
+   (AM-ADR-87), the configuration file (AM-ADR-88), two optimisations deferred until measured
+   (AM-ADR-89), the follow-ups for the code (F10 to F18) and the owner items (the reference
+   runner, re-embedding after a model change).
+3. [Round 20](#round-20-2026-12-08-p1a-closeout): the P1a closeout: four readers per store, the
    fusion reserve at 4 ms, one id grammar on the server (F1), login after a revoked device, a service
    admin key without `AGENT_MEMORY_SERVER_ID`, the upload, import and trash sweeps (F5, F6) and
    `tls rotate` refusing a second rotation within 24 hours.
-3. [Round 19](#round-19-2026-12-08-specs-in-line-with-p1a-as-built): the specs brought in line
+4. [Round 19](#round-19-2026-12-08-specs-in-line-with-p1a-as-built): the specs brought in line
    with P1a as built: where each of the builders' 35 `SPEC:` notes, A11's notes and the earlier
    phases' notes went, one id grammar (AM-ADR-79), the extraction prompt profiles (AM-ADR-80), no
    `vector_wait_ms` (AM-ADR-81), a lexical candidate floor of 50 (AM-ADR-82), and the follow-ups for
    the code.
-4. [Round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox):
+5. [Round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox):
    the owner's principle "the memory cares only what a credential may do to it" (no polkit check, no
    Secret Service, the owner admin key, the peer uid as hygiene; D5 and D7 resolved) and recall
    within 99 ms end to end from a sandbox (deadline-driven recall, the 32-token query cap, A1a-9)
    (RC-71, RC-72, AM-ADR-77, 78; the exact IDL change).
-5. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
+6. [Round 17](#round-17-2026-12-08-p1-implementation-plans): the implementation plans for P0, P1a
    and P1b ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md)), the spec gaps they found (storage schema version 2 and port
    additions, scope moved between P1a and P1b, recall's episode generator) and eight owner decisions.
-6. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
+7. [Round 16](#round-16-2026-12-03-e2-longmemeval-through-the-engine): E2: LongMemEval-S through
    the engine (turn / session `recall_all@10` 0.821 / 0.881), the first fusion calibration and the
    new defaults, QA ready and waiting for the owner; P0 next.
-7. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
+8. [Round 15](#round-15-2026-12-03-e1-done-and-what-e1b-found): E1 done; frequent-only H16 at
    10k and 100k re-budgeted to 10 ms (AM-ADR-75), how the fusion weights are calibrated
    (AM-ADR-76), `mentions.current` kept, and E1b's read-path readings written into the specs.
-8. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
+9. [Round 14](#round-14-2026-12-02-what-e1a-found): the owner's documented `unsafe` for the
    runtime POPCNT scan (AM-ADR-74) and E1a's storage readings (link-hint triples, foreign-key
    indexes, triggers, port additions, `ops_log` BLOB, store ids, background commits).
-9. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
+10. [Round 13](#round-13-2026-12-02-spec-gaps-found-by-the-e0-build): the 17 spec gaps the E0
    build found, decided before E1 (same-instant supersession, rule targets as mention edges, link
    hints, the `store_scoped` IDL marker, AMP-JSON details, limits, the storage port additions).
-10. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
+11. [Round 12](#round-12-2026-12-02-eval-first-phase-order-owner-decision): the owner's eval-first
    build order: phases E0 (foundation and the bench, in progress), E1 (retrieval engine) and E2
    (LongMemEval through the engine) before the server, CLI and access layers (RC-70, AM-ADR-73).
-11. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
+12. [Round 11](#round-11-2026-12-02-real-1m-vector-figures-and-the-longmemeval-baseline): the
    measured 1M vector figures (centring required, codes in their own table with a cold-open budget),
    lexical search at 1M re-budgeted to 70 ms, and the LongMemEval baseline's two fixes (a floor for
    frequent terms, absent terms dropped) (RC-67 to RC-69, AM-ADR-70 to 72).
-12. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
+13. [Round 10](#round-10-2026-12-02-spikes-s-6-search-at-scale-and-s-8-libsql): spikes S-6 and
    S-8, which finish the storage and search design: centred binary codes with 32 candidates per
    result, frequent lexical terms kept for scoring, H16 at 1M re-budgeted, a pruning lexical engine
    as a later option, and libSQL not adopted (RC-65 and RC-66, AM-ADR-66 to 69).
-13. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
+14. [Round 9](#round-9-2026-12-02-spike-s-7-fleet-power-loss-write-concurrency-s-pg): spike S-7:
    power loss verified, durable commits off the CPU threads, honest fleet budgets, cheap migrations and the
    Postgres `schema_per_agent` conditions (RC-60 to RC-64, AM-ADR-61 to 65).
-14. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
+15. [Round 8](#round-8-2026-12-02-spike-s-5-linux-half): the Linux half of spike S-5: keystores,
    the token cache, the polkit password check and FIDO2 as the strong admin presence (RC-57 to
    RC-59, AM-ADR-58 to 60; the polkit check, the Secret Service and mandatory presence withdrawn in
    round 18).
-15. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
+16. [Round 7](#round-7-2026-12-02-fixture-findings): the 43 spec findings from writing the first
    evaluation fixtures (FX-01 to FX-43) and the LongMemEval gaps, all resolved (RC-53 to RC-56,
    AM-ADR-52 to 57).
-16. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
+17. [Round 6](#round-6-2026-12-02-httpjson-api-and-protocol-rules): the owner's HTTP/JSON API in
    place of gRPC, browser sessions, and the wire-protocol rules folded into the IDL (RC-51 and
    RC-52, AM-ADR-49 to 51).
-17. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
+18. [Round 5](#round-5-2026-12-02-spike-results): the results of spikes S-1, S-2 and S-3 and the
    decisions they closed (RC-47 to RC-50, AM-ADR-44 to 48).
-18. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
+19. [Round 4](#round-4-2026-12-02-owner-decisions): the owner's answers to OQ-1 to OQ-4 and the new
    direction for access, transports, lifecycle and storage, and OQ-5 (no signed builds) (RC-36 to RC-46,
    AM-ADR-35 to 43).
-19. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
+20. [Round 3](#round-3-2026-12-02-independent-review): the independent review of the round-2
    design (43 findings, R3-01 to R3-43) and how each was resolved. Where round 4 replaced a round-3
    resolution, the current decisions win.
-20. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
+21. [Round 2](#round-2-2026-12-02-owner-direction): the owner's new direction, the requirement
    changes and decisions it produced, and the findings and risks it introduced. Round-2 decisions
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
-21. [History: first-round review](#history-first-round-review): the first review's ledger, kept
+22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
 ## Round 22 (2026-12-08): P1b closeout
@@ -123,7 +131,7 @@ The round 21 docs pass is the architect's and is not touched here.
 | Write path | Ack at intake: durable and lexically searchable, ≤ 5 ms server side on Linux (≤ 15 ms on macOS), ≤ 10 / 20 ms end to end, ≤ 10 ms with 100 agents writing at once; the durable commit runs **off the CPU writer threads, many in flight** (by default `FULL` commits on a commit pool of up to 64; a `NORMAL` + WAL-sync stage only if the reference bench shows a clear gain) before acknowledgements are released (S-7; power loss verified with LazyFS, 0 of 36,944 acknowledged operations lost); background transactions ≤ 5 ms while foreground work waits; then `received → encoded (≤ 1 s) → appraised (≤ 1 s) → linked (≤ 5 s) → consolidated (≤ 10 s)` p95 at nominal load; back-pressure, rate limits per agent and session, idempotency keys. Read side effects are fire-and-forget, droppable lane writes | AM-ADR-19, AM-ADR-33, AM-ADR-61, AM-ADR-64, [ingestion §3](agent-memory-ingestion.md#3-live-write-path) |
 | Recall latency | **`recall` p95 ≤ 99 ms end to end** from the light CLI in a sandbox over `tls://` to a server on the same host, at 10k and 100k, any query ≤ 512 tokens (owner, round 18): recall plans to a deadline (80 ms, or the call's `deadline_ms`), fuses at the cut-off what is done and leaves out a late vector branch (`vector_late`, ≤ 5 % of calls); rules, lexical and graph are never cut; at 1M ≤ 100 ms server side (the deadline rule). Remote links add 3 round trips per fresh CLI process; sandboxes use a same-host server. Gate A1a-9 | AM-ADR-78, [recall §3.5](agent-memory-recall.md#35-deadline-driven-recall) |
 | Memory layers | Intake, working memory, short-term store (hot tier), consolidation ("sleep"), long-term episodic, semantic and procedural, rules, core identity, archive | [model §2](agent-memory-model.md#2-layers) |
-| Salience | Appraisal channels (feedback, outcome, stakes, surprise, tag, goal, repetition, social, novelty, self-report) combined by noisy-OR; objective outcomes and people's feedback outweigh harness-hook observations, which outweigh self-report (calibrated per agent); caps against inflation; valence-symmetric; derived labels joy, sadness, fear, anger, disgust, surprise | AM-ADR-20, [model §4](agent-memory-model.md#4-appraisal-and-salience) |
+| Salience | Appraisal channels (feedback, outcome, stakes, surprise, tag, goal, repetition, social, novelty, self-report) combined by noisy-OR; objective outcomes and people's feedback outweigh harness-hook observations, which outweigh self-report (calibrated per agent); caps against inflation (gated against a typical reporter, AM-ADR-84); valence-symmetric; derived labels joy, sadness, fear, anger, disgust, surprise (the last scoring `w · s`, AM-ADR-83); hosts capture at the trust they assert, hooks at `agent` (AM-ADR-85) | AM-ADR-20, [model §4](agent-memory-model.md#4-appraisal-and-salience) |
 | Forgetting | ACT-R base-level activation with salience-modulated decay `d = 0.5 · (1 − 0.6 · S)`; only real use strengthens; hot, warm, cold tiers; content immutable. **Memories are kept until the agent is told to forget**; forgetting is per agent (the admin can fan out); forgetting a person pseudonymises them and keeps everything learned | AM-ADR-21, AM-ADR-38, [model §6](agent-memory-model.md#6-forgetting-as-accessibility) |
 | Identity | Core memories in six facets, **emerging from the agent's memories with no approval**; every change (form, activate, evolve, demote, revert, edit) carries its lineage (memory ids and weights, triggers); automatic gates: evidence thresholds, no external content in the lineage, rules, rate, probation, a weekly drift budget ≤ max(2, ⌊0.2 × core set size⌋) non-admin changes; the admin views, edits (an `admin`-sourced memory in the lineage) and reverts, and follows a change feed | AM-ADR-36, AM-ADR-22, [model §8](agent-memory-model.md#8-identity-and-core-memories) |
 | Agent verbs | `remember`, `recall`, `about`, `reflect`, `forget`, plus `check`, `context`, `relations`, `note`, `watch`, `whoami`; a primer of 1,005 bytes that tells the agent how to find out who it is and to ask the user rather than guess; capture by admin clients and by Claude Code and Codex hooks with the agent's credential | AM-ADR-23, [interfaces §7-§8](agent-memory-interfaces.md#7-operation-catalogue) |
@@ -140,7 +148,7 @@ The round 21 docs pass is the architect's and is not touched here.
 | v2 UI | Not built in v1. v1 exposes stable ids, appraisal fields, stage and tier, an event outbox covering every state change (subscription in P3b), identity lineage and graph queries; the UI is an admin client over the HTTP/JSON API, with a same-origin `HttpOnly` cookie session started by `agent-memory ui login` when `agent-memoryd` serves it | AM-ADR-24, AM-ADR-49, AM-ADR-50, [UI vision](agent-memory-ui-v2.md) |
 | Agentic Org | An admin client like any other host: the office creates an agent at hire through the admin API, holds a service admin key in its private directory, supervises `agent-memoryd serve`, and either brokers its agents' calls (`agent-os memory`, `act_as = agent`) or injects short-lived per-agent tokens for TLS; its sandbox denies the private directory and the data root | AM-ADR-42, AM-ADR-30, [interfaces §12](agent-memory-interfaces.md#12-agentic-org-integration) |
 | Repository and licence | `agenticorghq/agent-memory`, Apache-2.0 | Q1, AM-ADR-11 |
-| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is done** (merged into `eval-first-build`, `a12743b`); **P1a is in progress**: A1-A12 and A14 merged with the audit-1 fixes, A13 (the exit through the server, A1a-9, the dogfood) in flight, and the specs brought in line with the build in round 19; P1b is planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17; re-split in round 18) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
+| MVP and phase order | **E0 + E1 + E2 + P0 + P1a + P1b, in that order (eval-first, owner decision, round 12)**: the engine and the evaluation harness first, measured in process on the fixtures (E0, E1) and on LongMemEval (E2), then the server, CLI and access layers; the same content as before: live agent memory, reachable over TLS with credentials, on one machine (dogfooding from the P1a exit); every suite has a subset per phase, the P1a subsets gated at the E1 exit (engine) and the P1a exit (server). **E0, E1 and E2 (retrieval) are done** (E1 merged to `main`, every engine-level P1a gate met; LongMemEval-S through the engine at turn / session `recall_all@10` 0.821 / 0.881, the fusion defaults calibrated); QA waits for the owner's approval; **P0 is done** (merged into `eval-first-build`, `a12743b`); **P1a is done** (A13 merged, closed out in round 20; the specs brought in line with it in round 19); **P1b's features are complete** (merged with their closeout, round 22; the specs brought in line in round 21), B9's bench runs are in flight and the block-level power-loss test waits for the reference runner (D2); P1b was planned in work packages ([p0](plans/p0.md), [p1a](plans/p1a.md), [p1b](plans/p1b.md), round 17; re-split in round 18) | AM-ADR-73, [implementation plan §4](agent-memory-implementation-plan.md#4-phases) |
 | Evaluation fixtures | The P1a traces are written ([fixtures](../crates/agent-memory-testkit/fixtures/README.md)), validated against the IDL and these documents; the bench settles or pauses the pipeline through `PipelineControl`, a testkit control, never a protocol field; link-stage supersession ends the old value at the new `valid_from` | AM-ADR-53, AM-ADR-57, [evaluation §2](agent-memory-evaluation.md#2-harness) |
 
 ### Owner questions Q1-Q12: decided
@@ -227,6 +235,7 @@ by the round-4 decisions.
 | 75-76 | Round 15 | Accepted ([below](#round-15-2026-12-03-e1-done-and-what-e1b-found)): frequent-only H16 ≤ 10 ms at 10k and 100k; the fusion-weight calibration procedure (evaluation §4.2), applied in round 16 (new fusion defaults) |
 | 77-78 | Round 18 | Accepted ([below](#new-decisions-am-adr-77-and-78)): the memory cares only what a credential may do to it (owner decision; supersedes 58, amends 40, 59 and 60); deadline-driven recall and the 32-token query cap (amends 45's query budgets and the round-11 recall rows at 1M) |
 | 79-82 | Round 19 | Accepted ([below](#new-decisions-am-adr-79-to-82)): one grammar for agent and server ids (amends 25 and 40); the extraction prompt profiles `agent` and `conversation`; no `vector_wait_ms` (amends 35); the lexical candidate limit stays at 50 or more (constrains 67) |
+| 83-89 | Round 21 | Accepted ([below](#new-decisions-am-adr-83-to-89)): the `surprise` label scores `w · s`; the inflation gate compares an inflating reporter with a typical one; capture trust follows the connection and only admin connections create author nodes; `identity revert` undoes every later change; forgetting a person in one final transaction with exhaustive scans, replay responses dropped; the configuration file as a TOML subset without a dependency; the entity dictionary and the archived-detail split wait for a measurement |
 
 ### Spikes and questions that still need the owner
 
@@ -240,10 +249,250 @@ by the round-4 decisions.
 | OQ-1 to OQ-4 | Closed in round 4 | Model download on demand; identity without approval; two roles; kept until forgotten, pseudonymisation ([round 4](#round-4-2026-12-02-owner-decisions)) |
 | LongMemEval-S retrieval baseline | **Retrieval done** in round 11 ([results](../spikes/lme-baseline/RESULTS.md), [evaluation §6.1](agent-memory-evaluation.md#61-first-external-result-longmemeval-s-retrieval-baseline)); retrieval through the engine done in E2 (round 16, [evaluation §6.2](agent-memory-evaluation.md#62-longmemeval-s-through-the-engine-e2)); QA ready (dry run passes, about $2.84) and gated on the owner's approval: E2-2 | When to run QA on the real engine (official runner, API key, E2-2); verifying the ShareGPT and UltraChat filler sessions' terms before any number is published |
 | Open questions for the owner | | One optional: the timing of the pruning lexical engine (rounds 10 and 11) |
-| P1 implementation decisions (round 17) | All answered: D1, D3, D4, D6, D8 accepted; D2 deferred until after P1; **D5 and D7 resolved in round 18** (no polkit check; no Secret Service) | Nothing open ([round 17](#round-17-2026-12-08-p1-implementation-plans), [round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox)) |
-| Round 19 follow-ups | Open: F1, F5 and F6 done in round 20 | For the coordinator: reading the configuration file (F2), the IDL comment words (F3), the export's missing tables (F4), the dispatch wait in recall's deadline (F7), the weak seeds (F8), incremental export (F9). For the owner: Agentic Org's member agent ids under AM-ADR-79; where the weak seeds land ([round 19](#follow-ups-for-the-code-for-the-coordinator)) |
+| P1 implementation decisions (round 17) | All answered: D1, D3, D4, D6, D8 accepted (D6 built in P1b's B2); D2 deferred until after P1, **now needed for the P1b exit** (round 21); **D5 and D7 resolved in round 18** (no polkit check; no Secret Service) | When the reference runner is provided ([round 21](#owner-items-from-round-21)); nothing else open ([round 17](#round-17-2026-12-08-p1-implementation-plans), [round 18](#round-18-2026-12-08-access-by-credential-only-and-recall-within-99-ms-from-a-sandbox)) |
+| Round 21 follow-ups and owner items | Open | For the coordinator: `AgentExportInput.events` (F10, IDL), the outbox's `used` events and an entity-update event kind (F11, IDL), re-appraisal of late evidence (F12), `entity_stats` interactions and feedback (F13), hook replies' meta (F14), the self-report model label (F15), `about`'s side effects (F16), S3 with and without `R` and `I` (F17), a stale comment (F18). For the owner: the reference runner, now needed for the P1b exit; where re-embedding after a model change lands; `R` and `I` on LongMemEval; confirming the Claude Code hooks in dogfooding ([round 21](#owner-items-from-round-21)) |
+| Round 19 follow-ups | Open: F7 and F9. F1, F5 and F6 done in round 20; F2, F3 and F8 with P1b; F4 in round 22 | For the coordinator: the dispatch wait in recall's deadline (F7), incremental export (F9). For the owner: Agentic Org's member agent ids under AM-ADR-79 ([round 19](#follow-ups-for-the-code-for-the-coordinator)) |
 | Round 18 follow-ups | Open | The compatibility-gate snapshot (re-cut the pre-release v1.0 snapshot, recommended); recall at 1M within 99 ms end to end (needs lexical + graph ≤ 65 ms p95 at 1M); the query cap (32 on `candle`, 64 with `ort`) ([round 18](#open-items-for-the-owner)) |
 | OQ-5 Apple signing identity for macOS builds | Closed in round 4 | **Deferred by the owner: no signing in current scope** (RC-46, AM-ADR-43); a later signed-builds milestone, not scheduled |
+
+## Round 21 (2026-12-08): specs in line with P1b as built
+
+A docs round, no code. P1b's features are merged into `main` (`a02e646`: B2 to B7, B10, B11, B9's
+harness and round 19's F2, the configuration file) with their closeout (round 22, `14fb077`);
+B9's bench runs are in flight. The P1b builders reported 30 `SPEC:` notes, places where the code
+took a reading the specs do not state or where the specs had become wrong; the closeout's report
+added eight (C1 to C8 below); and a sweep of the code's `// SPEC:` comments (`grep -rn "SPEC:"
+crates apps`) found one P1b reading the lists miss and one comment the build made stale. Each note
+was checked against the code on `14fb077` before its spec was changed, and the check found a few
+gaps of its own. The IDL (interfaces §14) is unchanged: what would need it is a follow-up. No
+requirement change. The round number was reserved before the closeout landed as round 22, so this
+entry sits below it.
+
+### Where each P1b note went
+
+Track 1 (B2 appraisal, B3 activation, B10 calibration, B11 episodes and relationships):
+
+| # | Note, as verified | Where |
+| --- | --- | --- |
+| 1 | The inflation gate (A1b-1): the self-report of a typical reporter still adds `0.3 · 0.5 · 0.7 ≈ 0.105` inside the noisy-OR, so a silent agent differs by 0.083 on a novelty-only memory; the gate compares an always-maximal reporter with a typical (always 0.5) one: **AM-ADR-84** | model §4.3; evaluation §3, §4; implementation plan §4 |
+| 2 | The `surprise` label scores the channel's contribution `w · s`, not `s`, or model §4.5's worked example (a revert: sadness, secondary fear) does not hold: **AM-ADR-83** | model §4.5 |
+| 3 | Valence is the mean over the channels that carry one; the denominator counts only those | model §4.4 |
+| 4 | Emotion storage: the column is 0 to 6 (0 neutral), the wire enum 1 to 7 (0 unspecified), stored as wire − 1; neutral and "no label" are one stored value and read back with no label; `list --emotion neutral` matches both | model §4.5; storage §7.4 (DDL comment and notes) |
+| 5 | Spotting at encode uses indexed name and alias lookups (existing nodes, not `concept` nodes or the self node, unambiguous names only); no in-memory dictionary, so no `alias_delta`: **AM-ADR-89** | ingestion §6; recall §2.1, §15; storage §5, §11; p1b B2 |
+| 6 | The self-report model label is not plumbed: every agent calibrates against one unlabelled set of statistics per dimension; a report is calibrated once and kept as a `calibrated` signal | model §4.3; follow-up F15 |
+| 7 | Detail archiving is bookkeeping only (`archive_at`, `archived`): archived details stay searchable and `--deep` does nothing for lexical detail search: **AM-ADR-89** | model §4.6; recall §3.1 |
+| 8 | New generic port methods `meta_value` and `set_meta_value` (`store_meta`); the key they hold is the backfill's cursor `appraisal_backfill` | storage §5 (the port as P1b built it), §7.4 |
+| 9 | **Corrected while verifying.** A node seeded more than once keeps its largest weight among explicit, spotted, touched, workspace and focus, never the sum; but vector-seeding (0.3) adds only nodes not seeded yet, so a weak seed that is also vector-seeded keeps its own weight, not the larger one. Folded with the rest of the weak seeds as built (round 19's F8: the workspace from `meta.workspace`, the focus fed by `recall` only, decaying ×0.8 per call, ≤ 20 entities, ≤ 4,096 sessions, in memory) | recall §2.2, §2.3; storage §11 |
+| 10 | `R` and `I` rank flat (1.0) with no evidence: `I` before an appraisal or the D6 backfill, `R` before a recorded use | recall §3.2; model §4.6, §6.1 |
+| 11 | Read side effects are buffered by the read and written in the lane about once a second at a new lowest priority, never in `ops_log` or a read's revision; dropped and counted past 1,024 buffered (all agents together) or a lane queue past 1,024. Verified further: the count is the agent's own `status.side_effects_dropped` (round 22), not an event, and only `recall` (exposures, `recalled`) and `get` (`opened`) leave effects | ingestion §3.8; recall §1; interfaces §10 |
+| 12 | B10 (LongMemEval-S, 419 questions, no paid calls): with `I` and `R` on, turn R_all@5 0.680 against 0.692, turn NDCG@10 0.735 against 0.740, session NDCG@10 0.745 against 0.750; the grid keeps `w_L` 1.0, `w_V` 0.75, `w_G` 0.75, `k` 20 (fit 0.751, confirm 0.752). **Corrected**: `R` is not flat there; with no use events it reads the recency of each turn's creation | evaluation §4.2, §6.2; recall §3.2 |
+| 13 | D6 backfill: a `reappraise` pass per store at the lowest priority; until it reaches a memory, `I = 1`. As built: each sleep cycle, before the decay sweep, 200 memories per batch, the cursor in `store_meta`; it also starts the activation of older consolidated memories | model §4.4; storage §7.4; ingestion §12; p1b §7 |
+| 14 | The outcome row "first success after two or more failures" (0.6 / +0.8 / surprise 0.5) is applied at (re)appraisal; capture writes the plain success default (0.3 / +0.5) | model §4.2 |
+
+Track 2 (B5 rules by key and entity links, B6 identity admin, B7 forgetting a person):
+
+| # | Note, as verified | Where |
+| --- | --- | --- |
+| 15 | `Registry::stores_with_rule` and `stores_knowing` return agent ids, not store ids | storage §5 |
+| 16 | `EventKind` has no kind for linking an identity or renaming; `entity link` writes `entity_created` only when it creates the node (as does a captured author, `via: capture`) | interfaces §8.16, §10; follow-up F11 (IDL) |
+| 17 | `core_suppressed`: a core memory left out of the self-model because its claim conflicts with an active rule; only core memories whose memory has a resolved claim the rule walk blocks, never the admin's free-text statements (emergent formation is P3b) | model §8.5; recall §9; interfaces §8.15 (the word was added to §3.2 in round 22) |
+| 18 | `identity revert N` undoes every effective change from the newest down to N, one `revert` row each, and refuses unless the final etag equals N's `etag_before`; a revert row cancels the nearest older uncancelled change; only admin edits are revertible in P1b: **AM-ADR-86** | model §8.5; interfaces §5, §8.15 |
+| 19 | `identity edit --remove` needs a non-empty reason (≤ 200 bytes), which becomes the admin's statement in the lineage | model §8.5; interfaces §8.15 |
+| 20 | Forgetting a person: the late-writes pass and the node erasure are one transaction and the pass rescans every text; `texts_containing` is an exhaustive separator-insensitive scan, word boundaries verified in the core; stored idempotent responses are scanned too and a match drops the response and its key (a replay is refused); `RegistryChange::Compact` vacuums the registry and truncates its WAL; merged nodes are skipped (merges are P2); `forget_log` does not list earlier exports: **AM-ADR-87** | ingestion §14.1; interfaces §8.6; storage §5 |
+| 21 | `entity_stats.interactions` and the feedback counts stay 0 and `last_feedback` null. **Verified still so after the closeout**: authors are now recorded, but the link stage's fold counts mentions, instants, valence, salience and labels only | ingestion §4; follow-up F13 |
+| 22 | Admin fan-out: an admin may call any `fan_out` operation without `meta.agent`; agent credentials always bind their own agent | access §2.1; interfaces §4 |
+
+Track 3 (B4 capture and hooks, F2 configuration file, B9 harness):
+
+| # | Note, as verified | Where |
+| --- | --- | --- |
+| 23 | A host's capture trust is the `content_trust` it asserts; an agent connection (a hook) is `agent`, signal source kind `hook`; outcome and feedback captures skip the low-capture back-pressure refusal; `refs` get evidence signals: **AM-ADR-85**. **Corrected**: an agent connection may set no `content_trust` at all (any value is `forbidden`, not only a higher one); the skip applies to a call whose events are all outcomes or feedback; and the `refs` signals are written without queueing a re-appraisal (follow-up F12) | model §4.2; ingestion §3.5, §4; interfaces §4, §8.12; access §2.1 |
+| 24 | `SignalWrite` has no `evidence` field (the column exists): the outcome's evidence goes in the memory's detail. "Re-appraisal of the trajectory's memories has no port": **corrected**, `ReadTxn::trajectory_window` exists since B2 (tagging uses it); what is missing is the step itself | model §4.2, §4.4; storage §5; interfaces §8.12; follow-up F12 |
+| 25 | An agent credential's feedback event is accepted at trust and source `agent` | model §4.2; ingestion §4; interfaces §8.12 |
+| 26 | Hook adapters capture only the matched test or build segment of a command, never tool output, from a built-in pattern list (no configuration key); Claude Code payload shapes are from the documented formats, unverified on a real install; `setup` assumes 1.0.38 for hooks and 2.0.0 for `PostToolUseFailure`. Verified further: `setup` installs `PostToolUse`, `PostToolUseFailure` and `Stop` (the adapter also reads `SessionEnd`), backs the file up once, refuses a path outside the repository or the home | interfaces §8.12; ingestion §4; server and CLI §8.1 (new); owner item |
+| 27 | Hook captures through the server layer lose `meta.pending` and the idempotent-replay markers | interfaces §8.12; ingestion §4; follow-up F14 |
+| 28 | The configuration file (F2): `serve --config`, else `$AGENT_MEMORY_CONFIG`, else `<config dir>/config.toml`; a hand-written TOML subset reader (no dependency); flag > environment > file > default; unknown keys warn (`vector_wait_ms` named); bad values name the key and line; the applied and read-but-not-applied lists; `[server] tls_rotate_window_s`; the light CLI does not read `[client]`: **AM-ADR-88** | server and CLI §4.3, §10; architecture §12 |
+| 29 | The block-level power-loss test (`dm-log-writes`) is blocked on this VM (no `dmsetup`, no device mapper in the Firecracker kernel, no spare block device); harness built, the log reader unit-tested on synthetic logs only; needs the reference runner (D2) | evaluation §5; implementation plan §4; p1b status; owner item |
+| 30 | Provisional capacity numbers on the loaded VM, not a verdict: one agent with 16 clients 708 acks/s (target 2,000), 100 agents 428 acks/s (target 10,000); B9 re-runs on a quiet VM | architecture §8; evaluation §5; implementation plan §4 |
+
+The closeout's notes (round 22's report; numbered here C1 to C8):
+
+| # | Note, as verified | Where |
+| --- | --- | --- |
+| C1 | Export records `core`, `identity_log` (each followed by its `identity_lineage` rows), `entity_stats`, `forget_log`, `meta`, `activation`, `note_delta`, `event` and message authors | storage §14 (written in round 22; checked) |
+| C2 | Not exported, and why: sources, chunks and epochs (nothing writes them before P2); the uncertainty columns and message spans (no port handle or model); exposures, the detail archive state, pipeline jobs and `ops_log` (engine-internal) | storage §14 (round 22; checked) |
+| C3 | The core exports events, but `AgentExportInput` has no flag, so `includes.events` is false on the wire | storage §14 (round 22); interfaces §8.16; follow-up F10 (IDL) |
+| C4 | `status` needs a named agent even for an admin, so `side_effects_dropped` is per agent | interfaces §3.2 (round 22), §4 |
+| C5 | Only admin connections create nodes from author identities; hooks resolve authors only to existing nodes: **AM-ADR-85** | ingestion §4; interfaces §4, §8.12; access §2.1 |
+| C6 | `reflect` record mode: the lesson's origin is `remember`; prompt mode and `core`/`facet` answer `unsupported` (P2, P3b) | interfaces §8.5; model §4.4 (a self-report without a lesson) |
+| C7 | `expect_identity` and `expect_residue` are not trace schema keys (evaluation §4 does not define them; only the plan's B1 named them) | evaluation §4.1; p1b B1 |
+| C8 | An entity-stats import keeps the target's existing stats rather than overwriting them (verified: under `overwrite` too) | storage §14 (round 22; checked) |
+
+From the sweep of the code's `SPEC:` comments, and found while verifying:
+
+| From | Note | Where |
+| --- | --- | --- |
+| B6 (`storage.rs`) | The change feed reads `identity_log` and `identity_change`, besides the `identity_lineage` that storage §5 named | storage §5 |
+| B2, stale comment | `read/recall/mod.rs` still says recall ranks without weak seeds; the code below the comment builds them | recall §2.3; follow-up F18 (a comment) |
+| Found while verifying | A capture's `refs` signals and a merged duplicate's repetition signal are appended without queueing a re-appraisal; the merge's survivor gets no re-encounter use event, and `support_count` is never maintained | model §4.4, §6.1; interfaces §8.12; follow-up F12 |
+| Found while verifying | No `used` event is written for a use event (interfaces §10 lists it), so I-12's outbox half has two gaps with note 16 | interfaces §10; follow-up F11 |
+| Found while verifying | `about` leaves no read side effects (no `recalled` event, no drill-down `opened` use events) | recall §1; ingestion §3.8; interfaces §10; follow-up F16 |
+| Found while verifying | A1b-2's "S3 with `R` and `I` ≥ without − 1 point" is measured on LongMemEval only; the bench's levers (`ni=1`, `nr=1`) exist for LongMemEval, and the S3 P1b trace's meta claims a bench gate that nothing runs | evaluation §4.1; implementation plan §4; follow-up F17 |
+| Found while verifying | Re-embedding after a model change (server and CLI §9.4) was "P1b's `reembed`" in round 19, but no P1b package carried it | server and CLI §9.4; ingestion §12; owner item |
+| Found while verifying | The sleep cycle as built: every 30 minutes for stores used in the last day, daily for every store, no idle trigger; it runs the backfill and the decay sweep; `replay`, `identity` and `consolidate_entities` are not built (P2, P3b) | ingestion §12; model §6.2 |
+| Found while verifying | Round 19's F3 (the IDL comment words `status_unavailable`, `dead_jobs`) was done in the F2 commit (`bbc702f`) | current decisions (round 19 follow-ups) |
+
+The other `SPEC:` comments in the code were folded in rounds 13 to 19 and need nothing more. None
+of the notes was rejected; five were corrected while verifying (9, 12, 21, 23, 24), and five gaps
+the notes did not name were found (above).
+
+### New decisions AM-ADR-83 to 89
+
+**AM-ADR-83 The `surprise` label scores the channel's contribution** (note 2; amends model §4.5's
+table). *Context*: model §4.5 scored the `surprise` label as `s`, but its own worked example (a
+revert on production data: outcome 0.64, stakes 0.42, surprise 0.42) reads "sadness (secondary
+fear)" only when the label scores `w · s` (0.42 below fear's 0.56); with `s` (0.7) the secondary
+label would be surprise. *Decision*: the `surprise` label scores `w_surprise · s` (0.6 · `s`); the
+other labels are unchanged. *Alternatives*: keep `s` and change the example (an unweighted `s`
+competes with labels that are products of two values of at most 1, so surprise would take the first
+or second label in nearly every outcome with a surprise signal). *Consequences*: a surprise label
+needs `s ≥ 0.5`; S6's labels follow the table.
+
+**AM-ADR-84 The inflation gate compares an inflating reporter with a typical one** (note 1; reads
+evaluation §3's "neutral agent"). *Context*: calibration turns an always-maximal reporter's
+reports into `x_self ≈ 0.5`, the value of a typical report, but a report still enters the noisy-OR
+with `w · x_self · τ ≈ 0.105`: against an agent that reports nothing the difference is 0.083 on a
+novelty-only memory, above the 0.05 gate, and no calibration can remove it, since it is the channel
+itself. *Decision*: the neutral agent of the inflation delta reports its typical value (always 0.5)
+on the identical events; a silent agent is not the baseline. *Alternatives*: drop the self-report
+channel when its calibrated value is typical (a report that says nothing new adds nothing; but a
+typical report is still evidence the agent cared, and the gate would then test a special case);
+raise the gate to 0.1 (hides real inflation). *Consequences*: the S6 trace and the appraisal test
+already measure it this way; model §4.3 and evaluation §3 say so.
+
+**AM-ADR-85 Capture trust follows the connection; only admin connections create author nodes**
+(notes 23 and 25, the closeout's C5; amends ingestion §4's "an unknown identity creates a node").
+*Context*: a hook runs with the agent's own credential, so anything it asserts is the agent's own
+claim; an author identity that creates a person node also writes the registry's `identity_index`,
+which forgetting a person fans out by. *Decision*: a host's capture is at the `content_trust` its
+admin client asserts, with the event's own source kind; an agent connection's capture is `agent`
+(outcome signals with source kind `hook`, feedback with source `agent`) and may set no
+`content_trust`; an admin connection may not relay a hook payload; only an admin connection creates
+a person or agent node for an unknown author identity, and a hook resolves authors only to nodes
+that exist; outcome and feedback captures skip the low-capture back-pressure refusal. *Alternatives*:
+let hooks create nodes at `agent` trust (an agent could plant identities and widen a forget's
+fan-out, and two hooks' guesses would create duplicates); refuse unknown authors from hooks
+(loses the episode). *Consequences*: authors a hook names before the host has linked them stay
+names until `entity link` or a host capture creates the node.
+
+**AM-ADR-86 `identity revert N` undoes every later change** (notes 18 and 19; makes model §8.5's
+"restores the exact earlier self-model" precise). *Context*: an edit's inverse is derived from its
+log row alone, but later changes to other entries also changed the self-model; restoring only
+change N's entry would not restore N's etag. *Decision*: reverting N undoes every still-effective
+change from the newest down to N, each with a `revert` row of its own (so the change feed shows
+every step), and the whole call answers `conflict` and writes nothing unless the final etag is N's
+`etag_before`; a `revert` row cancels the nearest older change no revert cancelled yet (no schema
+column); a revert is never reverted (`invalid_input`), a change already reverted answers `conflict`,
+and in P1b only admin edits can be reverted (`unsupported` otherwise); a removal by `identity edit
+--remove` needs a non-empty reason, which is the admin's statement in the lineage. *Alternatives*:
+revert only N's entry (the etag would not match and the "exact" promise fails); a `reverted_by`
+column (a migration for what the log's order already says). *Consequences*: S9's revert steps
+restore a byte-identical pinned text; P3b's emergent changes will need their own inverses before
+they can be reverted.
+
+**AM-ADR-87 Forgetting a person: one final transaction, exhaustive scans, replay responses
+dropped** (note 20; amends ingestion §14.1 steps 1, 5, 7, 8 and "outside the store"). *Context*: a
+memory written while the job runs must be redacted, and nothing may need the person's names after
+the node is gone; FP-1's byte scan also reaches `ops_log`, whose stored responses can hold text.
+*Decision*: the late-writes pass and the node's erasure are one transaction: the pass re-points
+what refers to the node once more and rescans every text, not only rows written since the start
+revision; `texts_containing` is an exhaustive scan per text kind, case- and separator-insensitive,
+the core verifying word boundaries, over memories, details, messages, notes and note deltas,
+watchpoints, identity-log and forget-log reasons and the stored idempotent responses; a stored
+response that holds a surface form is dropped with its key, so a replay of that call is refused
+rather than answered with the name; the registry is compacted after the erasure (`VACUUM`, a
+truncated WAL); only the resolved node is forgotten until merges exist (P2); the `forget_log` row
+does not list the store's earlier exports. *Alternatives*: lexical-index candidates (cheaper, but
+a form split by punctuation or inside a token is missed); rewriting stored responses (they are
+typed data in several shapes; dropping is simpler and the caller can still read the current state).
+*Consequences*: the final step's transaction grows with the store (one scan of every text, once
+per forgotten person), which evaluation §5's forgetting bench (100k memories) is to measure;
+keeping track of exports is the admin's, outside the store.
+
+**AM-ADR-88 The configuration file: a TOML subset read without a dependency** (note 28, round 19's
+F2; amends architecture §12's "as built"). *Context*: architecture §12 specifies a TOML file; the
+server had no TOML crate, and the light CLI's dependency budget excludes one. *Decision*: the
+server reads `serve --config`, else `$AGENT_MEMORY_CONFIG`, else `<config dir>/config.toml`, with a
+reader of its own for the subset the file uses (tables, strings, numbers, booleans, arrays, inline
+tables, comments); precedence flag > environment variable > file > default, so P1a's variables stay
+overrides; an unknown key or table is a warning (a newer file must not stop an older server), a
+bad value or a repeated key an error naming the key and the line; keys that configure what is not
+built are read, validated and noted at start; `[server] tls_rotate_window_s` joins the file; the
+light CLI does not read the file. *Alternatives*: the `toml` crate (a dependency and its tree for
+a small, fixed grammar); refusing unknown keys (a downgrade would refuse to start). *Consequences*:
+`[client]` has no effect until a client reads it (or until the keystores need it); a key added to
+§12 must be added to the reader's schema.
+
+**AM-ADR-89 Two optimisations wait for a measurement: the entity dictionary and archived details**
+(notes 5 and 7; amends storage §11's dictionary, recall §2.1 step 2 and §3.1, model §4.6).
+*Context*: storage §11 planned an in-memory entity dictionary refreshed by `alias_delta`, and model
+§4.6 and recall §3.1 kept archived details out of lexical search unless `--deep`. Query spotting
+has run the indexed H1/H2 lookup (one `IN` query) since E1, and recall met its budgets at 10k and
+100k with it (A13); details are at most 64 KiB each. *Decision*: neither is built: spotting, in a
+query and at encode, runs the indexed lookup and `alias_delta` is withdrawn from the port; detail
+archiving is bookkeeping
+(`archive_at`, `archived`, set at consolidation and applied by the decay sweep), an archived detail
+stays in the lexical index, and `--deep` changes nothing for it. Either is built when a bench shows
+spotting or lexical detail search over its budget at 100k or 1M. *Alternatives*: build them as
+planned (a cache to invalidate and a second detail index for no measured gain). *Consequences*:
+recall can rank a memory by an old archived detail; the archive flags are kept so a later split
+needs no backfill.
+
+### Round 21 follow-ups for the code
+
+For the coordinator, numbered after round 19's F1 to F9:
+
+| # | Follow-up | From |
+| --- | --- | --- |
+| F10 | **IDL, additive**: `AgentExportInput.events` (`bool`), so a request can ask for the event outbox the core already exports and `includes.events` can be true on the wire | C3 |
+| F11 | The outbox half of I-12: write the `used` event for each use event (feedback, `reflect --helped`, `get`'s `opened`); **IDL, additive**: an `EventKind` for linking an identity to, or renaming, an existing node (`entity link`, an author's identity), written in the same transaction | note 16; found while verifying |
+| F12 | Re-appraisal of late evidence: queue `reappraise` for the memories a capture's `refs` name; re-appraise a trajectory's memories on a captured outcome with `meta.trajectory` (model §4.4; `trajectory_window` exists; which signal each memory gets is for the architect to state in model §4.4 first); after a dedupe merge, queue the survivor's re-appraisal, record its re-encounter use event and maintain `support_count` | notes 23, 24; found while verifying |
+| F13 | `entity_stats.interactions`, `feedback_pos` and `feedback_neg` from authored episode messages and captured feedback (by author), and `about`'s `last_feedback` | note 21 |
+| F14 | Hook captures through the server keep the engine's `meta.pending` and idempotent-replay markers | note 27 |
+| F15 | The self-report model label: an admin connection's `meta.session.model` splits the calibration statistics (model §4.3) | note 6 |
+| F16 | `about`'s read side effects: the `recalled` event and drill-down `opened` use events (ingestion §3.8) | found while verifying |
+| F17 | Measure A1b-2's "S3 with `R` and `I` ≥ without − 1 point" on the S3 corpus (the bench's `ni=1`, `nr=1` levers for the S3 run), and record it in evaluation §4.1 before the P1b exit | found while verifying |
+| F18 | Remove the stale weak-seed `SPEC:` comment in `read/recall/mod.rs` | the sweep |
+
+Round 19's follow-ups after P1b: F2 (`bbc702f`), F3 (in the same commit) and F8 (`f5ad319`) are
+done, and F4 in round 22 (what stays unexported is listed with its reason in storage §14); F7 and F9
+stay open.
+
+### Owner items from round 21
+
+| Item | Recommendation |
+| --- | --- |
+| The reference runner (P1a's D2, deferred until after P1) | Needed now: A1b-5's block-level power-loss test cannot run on the shared VM (no device mapper), and the fleet, capacity and fsync-bound budgets are judged there. The P1b exit waits for it |
+| Re-embedding after a model change (server and CLI §9.4) was never placed in a P1b package | P2: the default model does not change within the MVP; until then `model use` switches the model without re-embedding and says so (`agents_queued: 0`) |
+| `R` and `I` on LongMemEval: -1.2 points of turn R_all@5 and -0.5 of NDCG@10, where neither has its evidence (no use events, no outcomes) | Keep both on as designed (within A1b-2's 1 point of NDCG@10); confirm on the S3 corpus (F17) before the P1b exit. D8's paid QA check stays off |
+| Claude Code's hook payloads and versions (1.0.38, 2.0.0 for `PostToolUseFailure`) are from the documentation, not a real install | Confirm in dogfooding on a developer machine with `setup --harness claude-code`; adjust the adapter and the version gates in a patch if they differ |
+
+### Document changes (round 21)
+
+| File | Change |
+| --- | --- |
+| [agent-memory-model.md](agent-memory-model.md) | Status; §4.2 sources by connection, the first-success row, evidence in the detail; §4.3 the inflation baseline (AM-ADR-84), calibration as built; §4.4 the valence sums, re-appraisal and the D6 backfill as built; §4.5 the `surprise` label (AM-ADR-83), emotion storage; §4.6 archiving as built (AM-ADR-89), `I` without evidence; §6.1 use events as built; §6.2 the decay sweep; §8.5 revert (AM-ADR-86), removal reasons, suppression |
+| [agent-memory-recall.md](agent-memory-recall.md) | Status; §1 the side effects built; §2.1 no dictionary cache; §2.2 `.` built; §2.3 weak seeds as built; §3.1 archived details, the episode generator's authors; §3.2 `R` and `I` as built, B10; §9 SELF as built; §10 RELATIONSHIP and EVIDENCE as built; §15 spotting |
+| [agent-memory-ingestion.md](agent-memory-ingestion.md) | Status; §3.5 always-accepted captures; §3.8 side effects as built; §4 authors (AM-ADR-85), capture trust, hook source kind `hook`, the adapter's segment and patterns, the lost replay markers; §6 spotting; §12 the sleep cycle as built; §14.1 forgetting a person as built (AM-ADR-87) |
+| [agent-memory-interfaces.md](agent-memory-interfaces.md) | Status; §4 fan-out and hook trust; §5 `conflict` for revert; §8.5 `reflect` as built; §8.6 forgetting a person; §8.12 capture as built; §8.14 `feedback`; §8.15 identity as built; §8.16 `agent export`'s events, `entity link`'s event; §10 the outbox gaps. §14 unchanged |
+| [agent-memory-storage.md](agent-memory-storage.md) | Status; §5 the registry's agent ids and changes, the port as P1b built it; §7.4 the emotion columns, `appraisal_backfill`; §11 the entity dictionary and session focus |
+| [agent-memory-access.md](agent-memory-access.md) | Status; §2.1 admin fan-out and hook trust as built |
+| [agent-memory-server-and-cli.md](agent-memory-server-and-cli.md) | Status; §4.3 `tls_rotate_window_s`; §8.1 harness hooks and `setup --harness` as built (new); §9.4 re-embedding still not built; §10 the configuration file as built (AM-ADR-88) with the applied and not-applied keys |
+| [agent-memory-architecture.md](agent-memory-architecture.md) | Status; §8 B9's provisional capacity readings; §12 `tls_rotate_window_s` and the file as built |
+| [agent-memory-evaluation.md](agent-memory-evaluation.md) | Status; §3 and §4 the inflation baseline; §4.1 the P1b subsets as built; §4.2 the second calibration; §5 the block-level, fleet and capacity benches; §6.2 B10's LongMemEval results with `R` and `I` |
+| [agent-memory-implementation-plan.md](agent-memory-implementation-plan.md) | Status; §4 the phase table (P1a done, P1b features complete), P1a and P1b status |
+| [plans/p1b.md](plans/p1b.md), [plans/p1a.md](plans/p1a.md) | P1b status per package, B1 and B2 as built, D6 built; P1a done |
+| [README.md](README.md), this file | Status, document rows, current decisions, round 21 |
 
 ## Round 20 (2026-12-08): P1a closeout
 

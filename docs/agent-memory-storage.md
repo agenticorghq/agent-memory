@@ -1,6 +1,6 @@
 # agent-memory: storage
 
-Status: design (revision of 2026-12-08, rounds 2 to 19, see [REVIEW.md](REVIEW.md#current-decisions); round 19: the port, the registry v2 columns, the fleet plan, design B, the job payloads and export and import as P1a built them, the I3 predicates).
+Status: design (revision of 2026-12-08, rounds 2 to 22, see [REVIEW.md](REVIEW.md#current-decisions); round 19: the port, the registry v2 columns, the fleet plan, design B, the job payloads and export and import as P1a built them, the I3 predicates; round 21: the port, `store_meta` keys, emotion columns and caches as P1b built them, AM-ADR-89; round 22: the P1b export records).
 Owner questions answered here: *where does an agent's memory live, what is the graph, how are
 backends swapped, and how do lookups stay fast at scale?* Concepts:
 [architecture §2](agent-memory-architecture.md#2-concepts); memory model:
@@ -292,13 +292,17 @@ pub trait Registry: Send + Sync {
     fn store_by_agent(&self, agent: &AgentId) -> Result<Option<StoreRecord>, StoreError>;
     /// `agent list`: stores ordered by agent id, after the given one (round 13).
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
-    fn stores_knowing(&self, identity: &ExternalId) -> Result<Vec<StoreId>, StoreError>;
+    /// P1b B5 (round 21, as built): agent ids, not store ids, since every caller needs the agent.
+    fn stores_knowing(&self, identity: &ExternalId) -> Result<Vec<AgentId>, StoreError>;
     fn stores_reading(&self, source: &SourceUriHash) -> Result<Vec<StoreId>, StoreError>;
-    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<StoreId>, StoreError>;
+    fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError>;
     fn token(&self, hash: &TokenHash) -> Result<Option<AccessToken>, StoreError>;      // with its credential's state
     fn credential(&self, id: &CredentialId) -> Result<Option<Credential>, StoreError>; // device or admin key
     fn enrollment(&self, code_hash: &CodeHash) -> Result<Option<Enrollment>, StoreError>;
     fn apply(&self, change: RegistryChange) -> Result<(), StoreError>; // stores, indexes, credentials, auth log
+    // P1b: RegistryChange::RuleKey and ::Identities keep rule_index and identity_index (written before
+    // the store, so they may over-approximate and never miss); ::Compact (VACUUM, then a truncated
+    // WAL) after a person was forgotten, so deleted index rows leave no bytes (round 21)
 }
 
 pub trait Store: Send + Sync {
@@ -553,6 +557,22 @@ Rules for every backend:
    NULL`) are emitted as SQL literals matching the index predicate, never as bound parameters, so
    the planner can use the partial index; other shapes (an own trajectory's staged rows, a lower
    minimum salience) run as separate query shapes with their own index (§10).
+
+**The port as P1b built it** (round 21; `agent-memory-core/src/storage.rs`, one block per package).
+Where the listing above differs, this is what exists:
+
+| Package | `ReadTxn` | `WriteTxn`, `Store`, `Registry` |
+| --- | --- | --- |
+| B2 appraisal | `self_report_stats(model, dimension)`, `trajectory_window(trajectory, from, to, limit)` (behavioural tagging, the first-success row), `meta_value(key)`; the signal log is read with `signals_in` (no `signals_of`) | `put_self_report_stats(model, dimension, stats)`, `set_meta_value(key, value)`: generic `store_meta` access, no migration |
+| B3 activation | `activations`, `tier_due`, `pinned` (rules, current time-bounded memories, core memories, memories of an entity under an open watchpoint), `exposures_of`, `archive_due`, `detail_archived` | `put_activation` (no `row_version` bump: activation is bookkeeping), `log_exposures`, `set_archive` |
+| B5 entity links | | `put_aliases`, `put_identities` (an identity another node holds answers `conflict`), `set_node_name`; `Registry::stores_with_rule` and `stores_knowing` return agent ids |
+| B6 identity | `core_memories`, `cores`, `core_by_ref`, `relationship`, `identity_log` (the change feed, filtered and paged) and `identity_change` besides `identity_lineage`, `entity_stats` | `put_core`, `update_cores`, `log_identity` (returns its `seq`), `put_lineage` (import), `put_entity_stats` (additive deltas) |
+| B7 forgetting a person | `texts_containing(forms, kind, after, limit)`: an exhaustive scan of one text kind in row order, case- and separator-insensitive, the core verifying word boundaries (not lexical-index candidates); `forget_log`, `forget_logs` | `rewrite_texts`, `repoint_node(from, into, limit)` (batched), `erase_node`, `log_forget`; `Store::secure_cleanup`; `RegistryChange::Compact` |
+| B11 episodes | `lexical_episodes(q, authors, limit)` | `set_message_authors(episode, [(seq, node)])` (round 22) |
+
+Not built: `alias_delta` and the entity dictionary it fed (AM-ADR-89: spotting runs indexed
+lookups), and an evidence field on `SignalWrite` (the schema's `signals.evidence` column stays
+empty; a captured outcome's evidence goes in the event memory's detail).
 
 ## 6. Capability matrix
 
@@ -947,7 +967,8 @@ CREATE TABLE memories (
   surprise       REAL NOT NULL DEFAULT 0 CHECK (surprise BETWEEN 0 AND 1),
   emotion        INTEGER NOT NULL DEFAULT 0 CHECK (emotion BETWEEN 0 AND 6),
   emotion2       INTEGER NOT NULL DEFAULT 0 CHECK (emotion2 BETWEEN 0 AND 6),
-                   -- 0 neutral 1 joy 2 sadness 3 fear 4 anger 5 disgust 6 surprise
+                   -- 0 neutral 1 joy 2 sadness 3 fear 4 anger 5 disgust 6 surprise; the wire's
+                   -- Emotion is this + 1 (0 unspecified): neutral and "no label" are both 0 here
   act_events     BLOB,                                  -- last 8 (i64 ms, f32 weight) use events
   act_old_n      REAL NOT NULL DEFAULT 0,               -- folded older uses (Petrov approximation)
   act_old_first  INTEGER,
@@ -1441,6 +1462,13 @@ Notes:
 - `store_meta` keys used by forgetting: `forgotten_seq` (the next placeholder letter sequence of this
   store) and `privacy_epoch` (bumped by each person forget; worker submissions for jobs claimed under
   an older epoch are refused and re-queued).
+- `store_meta` key `appraisal_backfill` (P1b, decision D6, round 21): the cursor of the appraisal
+  backfill for a store written before P1b (the last memory row id queued for `reappraise`), `done`
+  when it has reached the end. Read and written through `meta_value` and `set_meta_value`; not
+  exported, so an imported store runs the backfill again, over the signals it imported.
+- Emotion columns (`memories.emotion`, `emotion2`, `entity_stats.emotions`): the stored number is the
+  wire's `Emotion` minus one (round 21); a neutral memory and one with no label store 0 and read
+  back with no label, and `list --emotion neutral` matches both.
 - `store_meta` key `job_payload:<job rid>` (round 19, audit finding 3): what an extraction claim's
   local ids mean, stored in the claim's transaction with the lease (`set_job_payload`): `cN` → the
   memory's UUID, `nN` → the node's ref, with the lease token and the episode. `extract submit`
@@ -1991,10 +2019,10 @@ and invalidated by the store's revision and events, never by time alone.
 
 | Cache | Key → value | Invalidation | Bound |
 | --- | --- | --- | --- |
-| Entity dictionary | name keys and alias keys → node rids | `alias_delta(since revision)` applied on each request that sees a newer revision | ~60 B per entity (100k entities ≈ 6 MB); per store ≤ 16 MiB, larger stores fall back to H1/H2 |
+| Entity dictionary (not built in P1b, AM-ADR-89: spotting runs H1/H2 directly) | name keys and alias keys → node rids | `alias_delta(since revision)` applied on each request that sees a newer revision | ~60 B per entity (100k entities ≈ 6 MB); per store ≤ 16 MiB, larger stores fall back to H1/H2 |
 | Rules | always-rules; on-match rules by target key | Any rule operation on the store | All rules (small) |
 | Hot short-term set | Last 72 h of memory rids with stage, tier, salience, session | Appended on write; trimmed by age | ≤ 5,000 per store |
-| Session focus | Recently touched entities per session (decaying weights) | Updated by each recall, about and remember | ≤ 20 entities per session; not durable |
+| Session focus | Recently touched entities per session (decaying weights) | Updated by each recall, about and remember (as built in P1b: by `recall` only, [recall §2.3](agent-memory-recall.md#23-weak-seeds-workspace-and-session-focus)) | ≤ 20 entities per session; at most 4,096 sessions per server; not durable |
 | Entity profiles (`about`) | (node, sections, budget) → rendered profile and revision | Events touching the node (mention, edge, stats, core change, source change) | ≤ 64 MiB global, TTL 10 min |
 | Context block | (agent, session) → rules, self-model, notes, etag | Rule, core memory or note changes | One per live session |
 | Query embeddings | (agent, the query cut's key) → vector, kept per agent store so one agent's queries cannot be timed by another; the key is blake3 of the first `recall.query_embed_max_tokens` token ids (`Embedder::query_cut`, recall §3.5), so queries that differ only after the cap share a vector; a hit skips the 30 to 80 ms embedding (server and CLI §11) | Space switch | ≤ 1,000 entries per agent (1.5 KB each), least recently used evicted one at a time (round 19: clearing the whole cache at 1,000 caused misses) |

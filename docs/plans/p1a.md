@@ -1,7 +1,7 @@
 # P1a implementation plan: network access, credentials and the rest of live memory
 
-Status: **in progress** (round 19, 2026-12-08): every package but A13 is merged into
-`eval-first-build`; A13 is in flight. Planned in round 17; round 18: access by credential only, so A7
+Status: **done** (2026-12-08): every package is merged, A13 (the exit) at `cc91c11`, and round 20
+closed it out (round 19 recorded every package but A13 merged while A13 was in flight). Planned in round 17; round 18: access by credential only, so A7
 is withdrawn and its admin keys and audit fold into A1, and recall plans to a deadline, A14 and
 A1a-9. Built by Sonnet builders in separate git worktrees (§5); reviewed and merged by the
 coordinator. **No paid LLM runs**: every check below is deterministic or measures the engine itself.
@@ -20,7 +20,7 @@ coordinator. **No paid LLM runs**: every check below is deterministic or measure
 | A10 `forget --subject`, `maintain`, purge, outbox, `status`, shutdown | Merged (`1fa9fde`) |
 | A11 the admin management API | Merged: `agent delete` at `83da412`, the rest (export, upload, import, detach, attach, `agent move`) at `0764b02` |
 | A12 bench corpora, the pending E1 gates | Merged (`1470dbb`); A1a-8 and A1a-3's NQ part met |
-| A13 through the server, budgets, A1a-9, crash loop, dogfood | **In flight** |
+| A13 through the server, budgets, A1a-9, crash loop, dogfood | Merged (`cc91c11`): A1a-9 met on the shared VM (`vector_late` at most 0.4 %), provisional until D2; closeout in round 20 |
 | A14 deadline-driven recall, the query cap | Merged (`1fa9fde`; the timing harness and experiment flags at `4d79676`) |
 
 What the builders found and the specs now say is in [REVIEW round 19](../REVIEW.md#round-19-2026-12-08-specs-in-line-with-p1a-as-built);

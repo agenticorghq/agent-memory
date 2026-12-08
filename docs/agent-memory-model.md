@@ -1,6 +1,6 @@
 # agent-memory: memory model
 
-Status: design (revision of 2026-12-02, rounds 2 to 17, see [REVIEW.md](REVIEW.md#current-decisions)).
+Status: design (revision of 2026-12-08, rounds 2 to 21, see [REVIEW.md](REVIEW.md#current-decisions); round 21: appraisal, activation and identity admin as P1b built them, AM-ADR-83 to 86 and 89).
 This spec owns the cognitive model: layers, memory records, appraisal and salience, consolidation,
 forgetting, identity and the human-to-agent translation. Mechanics live in the companion specs:
 the live write pipeline in [ingestion §3](agent-memory-ingestion.md#3-live-write-path), ranking in
@@ -263,6 +263,17 @@ People's feedback (a person or the admin): praise 0.6-0.9 (`praised`, valence +)
 comes from the admin client's classification or the extractor's, cited by message; extraction
 cannot turn a message that is not `person` or `admin` into people's feedback.
 
+**As built in P1b** (round 21). Sources follow the connection (AM-ADR-85): a host's capture carries
+the trust its admin client asserts and the event's own source kind (`ci`, `test`, `review`,
+`merge`, `revert`, `incident`, `cost`, `task`); an agent connection, which can only be a harness
+hook, writes its outcome signals at `agent` trust with source kind `hook` (`τ` 0.7) and its
+feedback at `agent` trust and source. Capture writes each outcome at its row's default (a merge's
+success 0.4 / +0.6, most other successes 0.3 / +0.5). The row "first success after two or more failures" is applied at
+appraisal and re-appraisal, not by capture: when two earlier memories of the trajectory carry a
+failure outcome, a reported success gains, once, an outcome signal of 0.6 / +0.8 and an engine
+`surprise` signal of 0.5. A signal has no evidence reference on the port (the schema's column stays
+empty): a captured outcome's `evidence` travels in the event memory's detail (`evidence: <ref>`).
+
 ### 4.3 Calibrating self-report
 
 Agent self-report is low-trust input: models over- or under-state importance, differently per
@@ -277,9 +288,18 @@ x_self = 1 / (1 + e^{−z})                     (0.5 = this agent's typical repo
 ```
 
 Consequences: an agent that marks everything as maximal contributes `x_self ≈ 0.5`, that is
-`0.3 · 0.5 · 0.7 ≈ 0.1` of salience, close to an agent that reports nothing. Only reports that
+`0.3 · 0.5 · 0.7 ≈ 0.1` of salience, exactly what an agent whose reports are always typical
+contributes. It is not nothing: inside the noisy-OR it adds about 0.1 (0.083 on a memory whose only
+other channel is novelty at 1), so the S6 inflation gate compares an always-maximal reporter with a
+typical one, never with an agent that reports nothing (AM-ADR-84). Only reports that
 stand out from the agent's own habit move salience. Statistics start at prior mean 0.5, sd 0.25 and
 need 20 reports before z-scoring is fully weighted (linear blend from the prior).
+
+**As built in P1b** (round 21): no request carries an asserted model label to the appraise stage
+yet, so every agent calibrates against one unlabelled set of statistics per dimension (`intensity`
+and each `felt:<label>`; plumbing the label is a follow-up). A raw report is calibrated once, at the
+memory's first appraisal, and kept as a signal of source kind `calibrated`, which replaces the raw
+one in every later appraisal, so a re-appraisal does not depend on statistics that moved since.
 
 Caps (salience inflation defence):
 
@@ -299,6 +319,10 @@ S = 1 − Π_c (1 − w_c · x'_c)          (then the caps of §4.3)
 v = Σ_c w_c x'_c v_c / Σ_c w_c x'_c    (0 when no channel has a valence)
 s = max(outcome surprise, contradiction surprise, 0.5 · novelty)
 ```
+
+Both sums of `v` run over the channels that carry a valence only (as built, round 21): a channel
+without one (novelty, goal, stakes, ...) adds to `S` but neither to the numerator nor to the
+denominator. A channel's `v_c` is the `x'`-weighted mean of its signals' valences.
 
 Worked examples:
 
@@ -321,6 +345,16 @@ signal log is append-only) and S, v, s recomputed. Salience can fall only throug
 signals (a near miss later marked resolved halves the `stakes` and `surprise` contributions), never
 silently.
 
+**As built in P1b** (round 21). A captured outcome or feedback writes its signals on its own event
+memory and on the memories its `refs` name; the `refs` signals are appended without queueing their
+re-appraisal yet, and the trajectory's other memories are reached only by behavioural tagging: both
+are follow-ups ([REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)). `reflect` with `from`
+and no lesson attaches its self-report to those memories and re-appraises them. Stores written
+before P1b are backfilled (decision D6): each sleep cycle first queues `reappraise` jobs at the
+lowest priority for the next 200 memories (the cursor in `store_meta.appraisal_backfill`, `done` at
+the end) and starts the activation of consolidated memories that have none; until the backfill
+reaches a memory, it ranks with `I = 1`.
+
 ### 4.5 Emotion vocabulary
 
 A small named vocabulary maps onto the appraisal, for agents (a compact cue in recall output) and
@@ -333,21 +367,26 @@ for the v2 UI. It never asserts that an agent feels; the help text and primer sa
 | `fear` | Risk, near miss, high stakes | `stakes` × (`near_miss` or risk, or `max(0, −v)`) |
 | `anger` | Blocked goal, violated constraint, repeated failure (≥ 3) | `max(0, −v)` × (`blocked` or rule conflict or repeated failure) |
 | `disgust` | Rejected approach, anti-pattern, harmful lesson | `max(0, −v)` × (`rejected` or harmful feedback on a lesson or a person's or the admin's "don't") |
-| `surprise` | Prediction error | `s` |
+| `surprise` | Prediction error | `w_surprise · s` (0.6 · `s`, AM-ADR-83) |
 | `neutral` | Nothing notable | highest score < 0.3 |
 
 `emotion` is the highest score ≥ 0.3, `emotion2` the second ≥ 0.3; ties resolve in table order.
-Recall renders the label only for `S ≥ 0.6`, as one word (`[fear]`).
+Recall renders the label only for `S ≥ 0.6`, as one word (`[fear]`). The `surprise` label scores
+the channel's contribution, not `s` itself (round 21): only then does the revert example of §4.4
+read sadness with secondary fear (surprise 0.42 below fear's 0.56), and a surprise label needs
+`s ≥ 0.5`. Labels are stored as 0 to 6 (0 neutral) and carried on the wire as `Emotion` 1 to 7 (0
+unspecified), so a neutral memory and one with no label are one stored value and read back without
+a label; `list --emotion neutral` matches both ([storage §7.4](agent-memory-storage.md#74-ddl-store-schema-version-1)).
 
 ### 4.6 Effects of salience
 
 | Effect | Rule (defaults) | Human analogue |
 | --- | --- | --- |
-| Detail retention | `S ≥ 0.6`: detail stays hot; evidence excerpt (≤ 4 KiB) copied before a configured transcript purge. `0.3 ≤ S < 0.6`: detail archived after 30 days. `S < 0.3`: detail archived after 7 days. Archived detail is kept, searchable with `--deep` | Arousal enhances detail (McGaugh 2004) |
+| Detail retention | `S ≥ 0.6`: detail stays hot; evidence excerpt (≤ 4 KiB) copied before a configured transcript purge. `0.3 ≤ S < 0.6`: detail archived after 30 days. `S < 0.3`: detail archived after 7 days. Archived detail is kept, searchable with `--deep`. As built in P1b (AM-ADR-89): archiving is bookkeeping (`archive_at`, `archived`) set at consolidation and applied by the decay sweep; an archived detail stays in the lexical index, so `--deep` changes nothing for it | Arousal enhances detail (McGaugh 2004) |
 | Decay rate | `d = 0.5 · (1 − 0.6 · S)` in base-level activation (§6) | Emotional memories persist |
 | Consolidation priority | job priority `100 + 800 · S` (+100 for `admin` and `person` sources) | Prioritized replay (Mattar and Daw 2018) |
 | Replay | each sleep cycle replays the top 20 unreplayed memories by `S × recency` (§5) | Sleep replay of salient events |
-| Retrieval weight | factor `0.9 + 0.3 · S` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)), bounded so relevance dominates | Importance in Generative Agents |
+| Retrieval weight | factor `0.9 + 0.3 · S` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)), bounded so relevance dominates; 1 for a memory with no appraisal evidence yet (not appraised, or not yet reached by the D6 backfill) | Importance in Generative Agents |
 | Identity formation | facet evidence needs mean `S ≥ 0.5` (`≥ 0.6` for values and purpose, §8) | Formative experiences |
 
 Valence has no effect on decay or ranking (no negativity bias): an equally intense success and
@@ -419,6 +458,14 @@ d_i    = 0.5 · (1 − 0.6 · S_i)            (S = 0 → 0.5; S = 1 → 0.2)
 The last 8 events are kept exactly; older ones are folded into a count and first time with
 Petrov's (2006) approximation, so storage per memory is constant.
 
+**As built in P1b** (round 21): creation is recorded, at the memory's `recorded_at`, when it is
+consolidated (by the D6 backfill for older memories); `used` by `feedback --verdict helpful` and
+`reflect --helped` (`trajectory resolve` is P2); `opened` by `get` (never for a rule). Recall logs
+exposures (shown, weight 0) in the trajectory's or the session's scope. `about` drill-downs record
+nothing yet, and a merged duplicate's survivor gets its repetition signal but no re-encounter use
+event (follow-ups, [REVIEW round 21](REVIEW.md#round-21-follow-ups-for-the-code)). A memory with no
+use event yet ranks with `R = 1` ([recall §3.2](agent-memory-recall.md#32-fusion-and-multipliers)).
+
 ### 6.2 Tiers
 
 | Tier | Condition | Effect |
@@ -440,8 +487,10 @@ watchpoint. Time until a memory used once becomes cold:
 
 Each use extends this; a memory used monthly stays warm.
 
-Tiers move only in the decay sweep, which arrives in P1b. In P1a, `consolidate` sets `hot` and
-every memory stays `hot`.
+Tiers move in the decay sweep and on a use (P1b, round 21): each sleep cycle runs the sweep after
+the D6 backfill, in batches of 200 at maintenance priority, over the rows whose `tier_check_at` has
+come; a move writes `tier_changed` and updates the resident code index's flags, so a cold memory
+leaves the hot vector index. Before P1b every memory stayed `hot`.
 
 ## 7. Retrieval
 
@@ -548,11 +597,21 @@ change feed, edits and reverts (§8.5).
 - **Edit.** `identity edit` creates, re-words or removes any facet entry. The edit is an
   `admin`-sourced memory in the lineage, so it is explained like any other change and outranks
   agent-derived evidence (`τ` and trust).
-- **Revert.** `identity revert <change>` restores the exact earlier self-model (same `etag`).
+- **Revert.** `identity revert <change>` restores the exact earlier self-model (same `etag`): it
+  undoes every still-effective change from the newest down to `<change>`, each with a `revert` row
+  of its own, and answers `conflict` unless the result's etag is the change's `etag_before`. A
+  revert row cancels the nearest older change that no revert cancelled yet (no schema column), a
+  revert is never itself reverted, a change already reverted answers `conflict`, and in P1b only
+  admin edits can be reverted (`unsupported` for any other change; AM-ADR-86). A removal by
+  `identity edit --remove` needs a non-empty reason, which becomes the admin's statement in the
+  lineage.
 - **Auditable.** Every change is a row in `identity_log` with actor, reason, lineage and the
   self-model `etag` before and after.
 - **Rules outrank.** Rules render first; a core memory that contradicts a rule is suppressed from the
-  self-model with a warning until the evidence or the rule changes.
+  self-model with a warning until the evidence or the rule changes. As built in P1b (round 21):
+  suppression applies to a core memory whose memory has a resolved claim that the rule walk blocks;
+  the admin's free-text statements carry no claim and are never suppressed; `context` and `identity
+  show` warn `core_suppressed`.
 - **Poisoning-resistant.** Untrusted content cannot create or influence core memories directly or
   through derived memories (lineage gate), cannot raise salience above 0.4, and cannot write rules.
   Repetition from external sources does not count as independent evidence. Agent self-nomination
