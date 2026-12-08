@@ -17,12 +17,15 @@ agent-memoryd - the agent-memory server
   init     create the data root, the server id, the TLS keys and the settings
   serve    run the server in the foreground (SIGTERM or Ctrl-C stops it)
   schema   print the JSON Schemas of the operations: schema [<op>|all]
+  admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
 Options (init, serve):
   --data-root <dir>          default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
 init:
   --listen <host:port>       TLS listener, default 127.0.0.1:7720
   --socket <path>            Unix socket, default $XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock
-  --single-user <true|false> automatic enrollment over the Unix socket, default true
+  --service-admin <path>     also create a service admin key for a host, written to <path> (0600)
+admin key add:
+  --kind owner|service       --name <label>   --config-dir <dir>   --out <file> (required for service)
 serve:
   --backend <sqlite|memory>  default sqlite
   --listen <host:port|off>   --socket <path|off>   override the settings
@@ -56,6 +59,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         "init" => init_cmd(parser),
         "serve" => serve_cmd(parser),
         "schema" => schema_cmd(parser),
+        "admin" => admin_cmd(parser),
         "help" => {
             print!("{HELP}");
             0
@@ -71,6 +75,7 @@ fn parse_addr(s: &str) -> Result<SocketAddr, String> {
 fn init_cmd(mut p: lexopt::Parser) -> i32 {
     let mut root = default_data_root();
     let mut settings = Settings::default();
+    let mut service_admin: Option<PathBuf> = None;
     loop {
         let arg = match p.next() {
             Ok(Some(a)) => a,
@@ -87,20 +92,7 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
                 .value()
                 .map(|v| settings.socket = Some(v.to_string_lossy().into_owned()))
                 .map_err(|e| e.to_string()),
-            Long("single-user") => p
-                .value()
-                .map_err(|e| e.to_string())
-                .and_then(|v| match v.to_string_lossy().as_ref() {
-                    "true" => {
-                        settings.single_user = true;
-                        Ok(())
-                    }
-                    "false" => {
-                        settings.single_user = false;
-                        Ok(())
-                    }
-                    other => Err(format!("--single-user takes true or false, not {other:?}")),
-                }),
+            Long("service-admin") => p.value().map(|v| service_admin = Some(PathBuf::from(v))).map_err(|e| e.to_string()),
             Long("help") | Short('h') => {
                 print!("{HELP}");
                 return 0;
@@ -111,12 +103,9 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
             return usage(&e);
         }
     }
-    match init::run(InitOptions {
-        layout: Layout::new(root),
-        settings,
-        owner_admin_key: true,
-        config_dir: None,
-    }) {
+    let mut opts = InitOptions::new(Layout::new(root), settings);
+    opts.service_admin = service_admin;
+    match init::run(opts) {
         Ok(r) => {
             println!("initialized {}", r.root.display());
             println!("server  {}", r.server_id);
@@ -127,6 +116,9 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
             println!("tls     tls://{}", r.tls_listen);
             if let Some((id, path)) = &r.admin {
                 println!("admin   {id} (key file {})", path.display());
+            }
+            if let Some((id, path)) = &r.service {
+                println!("service {id} (key file {})", path.display());
             }
             for n in &r.notes {
                 println!("note    {n}");
@@ -264,4 +256,80 @@ fn count_flag(p: &mut lexopt::Parser) -> Result<usize, String> {
     v.to_string_lossy()
         .parse()
         .map_err(|_| "a connection cap is a whole number".to_string())
+}
+
+/// `agentmemoryd admin key add --kind owner|service`: the one-shot recovery and the way to add a
+/// key with no admin key at hand (access §6.5, AC-17). It opens `registry.db` directly, so the
+/// server must be stopped.
+fn admin_cmd(mut p: lexopt::Parser) -> i32 {
+    use agent_memory_proto::v1::AdminKeyKind;
+    let mut words: Vec<String> = Vec::new();
+    let mut root = default_data_root();
+    let mut kind: Option<AdminKeyKind> = None;
+    let mut name: Option<String> = None;
+    let mut config_dir: Option<PathBuf> = None;
+    let mut out: Option<PathBuf> = None;
+    loop {
+        let arg = match p.next() {
+            Ok(Some(a)) => a,
+            Ok(None) => break,
+            Err(e) => return usage(&e.to_string()),
+        };
+        let r: Result<(), String> = match arg {
+            Value(v) => {
+                words.push(v.to_string_lossy().into_owned());
+                Ok(())
+            }
+            Long("data-root") => p.value().map(|v| root = v.into()).map_err(|e| e.to_string()),
+            Long("kind") => p
+                .value()
+                .map_err(|e| e.to_string())
+                .and_then(|v| match v.to_string_lossy().as_ref() {
+                    "owner" => {
+                        kind = Some(AdminKeyKind::Owner);
+                        Ok(())
+                    }
+                    "service" => {
+                        kind = Some(AdminKeyKind::Service);
+                        Ok(())
+                    }
+                    other => Err(format!("--kind takes owner or service, not {other:?}")),
+                }),
+            Long("name") => p
+                .value()
+                .map(|v| name = Some(v.to_string_lossy().into_owned()))
+                .map_err(|e| e.to_string()),
+            Long("config-dir") => p.value().map(|v| config_dir = Some(v.into())).map_err(|e| e.to_string()),
+            Long("out") => p.value().map(|v| out = Some(v.into())).map_err(|e| e.to_string()),
+            Long("help") | Short('h') => {
+                print!("{HELP}");
+                return 0;
+            }
+            other => Err(format!("unexpected {other:?}")),
+        };
+        if let Err(e) = r {
+            return usage(&e);
+        }
+    }
+    if words != ["key", "add"] {
+        return usage("admin takes: key add --kind owner|service");
+    }
+    let Some(kind) = kind else {
+        return usage("admin key add needs --kind owner|service");
+    };
+    let layout = Layout::new(root);
+    match init::add_admin_key_offline(&layout, kind, name.as_deref(), config_dir.as_deref(), out.as_deref()) {
+        Ok((id, path)) => {
+            println!(
+                "added {} admin key {id} (key file {})",
+                if kind == AdminKeyKind::Owner { "owner" } else { "service" },
+                path.display()
+            );
+            0
+        }
+        Err(e) => {
+            eprintln!("agentmemoryd: admin key add: {e}");
+            1
+        }
+    }
 }

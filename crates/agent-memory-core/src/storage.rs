@@ -132,6 +132,8 @@ pub enum ArchiveMode {
 pub enum RegistryChange {
     SetState { agent: AgentId, state: AgentState },
     Touch { agent: AgentId, at: Millis },
+    // P1a-A1: credentials and the audit log; the changes of one call are one transaction.
+    Credentials(Vec<crate::credentials::CredentialChange>),
 }
 
 /// A storage driver: an embedded data root, a Postgres database, or memory.
@@ -156,6 +158,18 @@ pub trait Registry: Send + Sync {
     fn apply(&self, change: RegistryChange) -> Result<(), StoreError>;
     /// `agent list`: stores ordered by agent id, after the given one (round 13).
     fn stores(&self, after: Option<&AgentId>, limit: u32) -> Result<Vec<StoreRecord>, StoreError>;
+    // P1a-A1: credentials (storage §5). Lookups return the stored state; the changes go through
+    // `apply(RegistryChange::Credentials(..))`.
+    /// An access token by the blake3 hash of its text, with its credential's state.
+    fn token(&self, hash: &crate::credentials::TokenHash) -> Result<Option<crate::credentials::AccessToken>, StoreError>;
+    /// A device or an admin key by id.
+    fn credential(&self, id: &CredentialId) -> Result<Option<crate::credentials::Credential>, StoreError>;
+    /// An enrollment by the blake3 hash of its user code.
+    fn enrollment(&self, code_hash: &crate::credentials::CodeHash) -> Result<Option<crate::credentials::EnrollmentRec>, StoreError>;
+    /// Every credential record (a server's start).
+    fn credential_snapshot(&self) -> Result<crate::credentials::CredentialSnapshot, StoreError>;
+    /// `auth_log` rows with `seq` above `after`, oldest first.
+    fn auth_log(&self, after: i64, limit: u32) -> Result<Vec<crate::credentials::AuthLogRow>, StoreError>;
 }
 
 /// The store schema version (storage §13).

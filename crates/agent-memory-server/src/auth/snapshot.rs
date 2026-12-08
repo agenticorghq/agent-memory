@@ -1,57 +1,15 @@
-//! The JSON snapshot of the credential state (`server/auth.json`).
+//! Reads P0's JSON snapshot of the credential state (`server/auth.json`) for the one-time import
+//! into `registry.db` (P1a A1). Nothing writes the snapshot any more.
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::*;
-
-fn hex(b: &[u8]) -> String {
-    proof::hex(b)
-}
 
 fn unhex(s: &str) -> Vec<u8> {
     s.as_bytes()
         .chunks(2)
         .filter_map(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok())
         .collect()
-}
-
-pub(super) fn state_to_json(s: &State) -> String {
-    let devices: Vec<Value> = s
-        .devices
-        .values()
-        .map(|d| {
-            json!({"id": d.id, "agent_id": d.agent_id, "name": d.name, "platform": d.platform, "protection": d.protection,
-                   "public_key": hex(&d.public_key), "enrolled_at": d.enrolled_at, "last_used_at": d.last_used_at,
-                   "revoked": d.revoked, "enrolled_by": d.enrolled_by})
-        })
-        .collect();
-    let admin_keys: Vec<Value> = s
-        .admin_keys
-        .values()
-        .map(|k| json!({"id": k.id, "kind": k.kind, "name": k.name, "public_key": hex(&k.public_key), "created_at": k.created_at, "revoked": k.revoked}))
-        .collect();
-    let enrollments: Vec<Value> = s
-        .enrollments
-        .values()
-        .map(|e| {
-            json!({"id": e.id, "code_hash": e.code_hash, "agent_id": e.spec.agent_id,
-                   "create": e.spec.create.as_ref().map(|(h, n)| json!({"handle": h, "display_name": n})),
-                   "admin_key": e.spec.admin_key, "device_name": e.spec.device_name, "platform": e.spec.platform,
-                   "protection": e.spec.protection, "public_key": hex(&e.spec.public_key), "source": e.spec.source,
-                   "nonce": hex(&e.nonce), "created_at": e.created_at, "expires_at": e.expires_at, "state": e.state.word(),
-                   "device_id": e.device_id, "agent_result": e.agent_result})
-        })
-        .collect();
-    let tokens: Vec<Value> = s
-        .tokens
-        .values()
-        .map(|t| {
-            json!({"token_id": t.token_id, "hash": t.hash, "credential_id": t.credential_id, "agent": t.agent,
-                   "role": t.role as i32, "issued_at": t.issued_at, "expires_at": t.expires_at, "revoked": t.revoked, "label": t.label})
-        })
-        .collect();
-    let v = json!({"version": 1, "devices": devices, "admin_keys": admin_keys, "enrollments": enrollments, "tokens": tokens});
-    serde_json::to_string(&v).unwrap_or_default()
 }
 
 pub(super) fn parse_state(text: &str) -> Result<State, String> {

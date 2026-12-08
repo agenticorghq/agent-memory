@@ -42,6 +42,10 @@ pub const CASES: &[(&str, Case)] = &[
         "a3_migrate_and_tune_leave_a_current_store_alone",
         a3_cases::migrate_and_tune_leave_a_current_store_alone,
     ),
+    // P1a-A1
+    ("credential_records", credential_records),
+    ("credential_import_is_idempotent", credential_import_is_idempotent),
+    ("credentials_survive_reopen", credentials_survive_reopen),
 ];
 
 /// Runs every case on `kind`; returns the failures.
@@ -61,10 +65,12 @@ macro_rules! ensure {
 }
 
 mod a3_cases;
+mod credential_cases;
 mod graph_cases;
 mod lexical_cases;
 mod store_cases;
 
+use credential_cases::*;
 use graph_cases::*;
 use lexical_cases::*;
 use store_cases::*;
