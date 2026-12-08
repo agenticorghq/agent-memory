@@ -113,7 +113,10 @@ impl ReaderBudget {
             }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                return Err(StoreError::new(StoreErrorKind::Busy, "no reader within 100 ms"));
+                return Err(StoreError::new(
+                    StoreErrorKind::Busy,
+                    agent_memory_core::storage::READER_BUSY_MESSAGE,
+                ));
             }
             g = self
                 .cv
@@ -195,7 +198,10 @@ impl ReaderPool {
             }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                return Err(StoreError::new(StoreErrorKind::Busy, "no reader within 100 ms"));
+                return Err(StoreError::new(
+                    StoreErrorKind::Busy,
+                    agent_memory_core::storage::READER_BUSY_MESSAGE,
+                ));
             }
             g = p.cv.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner()).0;
         }

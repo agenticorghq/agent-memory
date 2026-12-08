@@ -50,6 +50,9 @@ pub enum StoreErrorKind {
     VersionUnsupported,
 }
 
+/// The message of a [`StoreErrorKind::Busy`] from a reader pool that had no connection in time.
+pub const READER_BUSY_MESSAGE: &str = "no read connection free within 100 ms; retry";
+
 /// A typed storage failure; its message never carries row content.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreError {

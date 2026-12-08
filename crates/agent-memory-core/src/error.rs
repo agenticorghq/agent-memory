@@ -88,6 +88,13 @@ impl ApiError {
         e
     }
 
+    /// Busy for a reason other than a full writer lane (`message` says which).
+    pub fn busy_because(message: impl AsRef<str>, retry_after_ms: u32) -> Self {
+        let mut e = Self::new(ErrorCode::Busy, message);
+        e.retry_after_ms = Some(retry_after_ms);
+        e
+    }
+
     /// The wire form.
     pub fn to_wire(&self) -> WireError {
         WireError {
@@ -108,7 +115,8 @@ impl From<StoreError> for ApiError {
             K::NotFound => ApiError::not_found(e.message),
             K::Conflict => ApiError::conflict(e.message),
             K::Unsupported => ApiError::unsupported(e.message),
-            K::Busy => ApiError::busy(100),
+            K::Busy if e.message == crate::storage::READER_BUSY_MESSAGE => ApiError::busy_because(e.message, 100),
+            K::Busy => ApiError::busy_because("the store is busy; retry", 100),
             K::VersionUnsupported => ApiError::new(ErrorCode::Unavailable, "the store's schema is newer than this build"),
             // Storage failures are redacted and never echo content (§5): the message is generic.
             K::Io | K::Integrity => ApiError::new(ErrorCode::Storage, "storage failure"),
@@ -146,5 +154,17 @@ mod tests {
         assert!(!e.message.contains('\n'));
         let e = ApiError::invalid("text", "token=ghp_abcdefghijklmnopqrstuvwxyz0123456789");
         assert!(!e.message.contains("ghp_"), "{}", e.message);
+    }
+
+    #[test]
+    fn a_reader_timeout_is_not_called_a_full_writer_lane() {
+        use crate::storage::{StoreError, StoreErrorKind, READER_BUSY_MESSAGE};
+        let e: ApiError = StoreError::new(StoreErrorKind::Busy, READER_BUSY_MESSAGE).into();
+        assert_eq!(e.code, ErrorCode::Busy);
+        assert_eq!(e.message, "no read connection free within 100 ms; retry");
+        assert_eq!(e.retry_after_ms, Some(100));
+        let e: ApiError = StoreError::new(StoreErrorKind::Busy, "commit: DatabaseBusy").into();
+        assert!(!e.message.contains("writer lane"), "{}", e.message);
+        assert!(ApiError::busy(1).message.contains("writer lane"));
     }
 }

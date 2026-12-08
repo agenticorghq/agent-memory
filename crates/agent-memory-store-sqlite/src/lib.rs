@@ -68,7 +68,7 @@ pub struct SqliteConfig {
     /// The data root (§2.2).
     pub root: PathBuf,
     pub durability: Durability,
-    /// Reader connections per open store (§7.2: up to 2).
+    /// Reader connections per open store (§7.2: up to 4).
     pub readers_per_store: usize,
     /// Page cache per connection (§7.2: writers 256 KiB, readers 1.5 MiB).
     pub writer_cache_kib: i64,
@@ -96,7 +96,7 @@ impl SqliteConfig {
         Self {
             root: root.into(),
             durability: Durability::Full,
-            readers_per_store: 2,
+            readers_per_store: 4,
             writer_cache_kib: 256,
             reader_cache_kib: 1536,
             reader_pool: 128,
