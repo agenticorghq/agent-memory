@@ -341,6 +341,7 @@ mod imp {
         Ok(Some(Done {
             data: m.encode_to_vec(),
             text,
+            meta: None,
         }))
     }
 

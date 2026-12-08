@@ -287,7 +287,7 @@ or episodes in the agent's store at intake:
   As built: the Claude Code adapter captures only the matched test or build segment of a `Bash`
   command (never the tool's output), from a built-in list of patterns (no configuration key), with
   the exit status of `PostToolUse` or `PostToolUseFailure`; a hook capture goes through the server
-  layer, which loses the engine's `meta.pending` and idempotent-replay markers (a follow-up).
+  layer, which keeps the engine's response metadata (`pending`, `revision`, `status`, warnings; round 23).
 - Limits: 1-200 messages; 256 KiB after redaction; longer messages cut at a character boundary.
 - Retention: episodes are kept until forgotten (owner decision). Only if the admin sets
   `episode_retention_days` (default 0: off) is message text purged that long after the episode is

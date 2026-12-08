@@ -823,8 +823,8 @@ harness version.
   read the transcript's last 256 KiB. The payload shapes come from Claude Code's documented formats
   and are unverified on a real install; `setup` requires Claude Code 1.0.38 for the hooks and adds
   `PostToolUseFailure` from 2.0.0 (both to be confirmed in dogfooding), and Codex 0.1.0.
-- A hook capture runs through the server's layer, which answers with the data and text only: the
-  engine's `meta.pending` and idempotent-replay markers are lost (a follow-up).
+- A hook capture runs through the server's layer, which answers with the engine's response
+  metadata (`revision`, `pending`, `status`, warnings) as well as its data and text (round 23).
 
 ### 8.13 Sources: document projections
 

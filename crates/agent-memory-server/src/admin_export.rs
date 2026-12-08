@@ -145,5 +145,6 @@ pub fn export(gw: &Gateway, who: &Who, input: &[u8], emit: &mut dyn FnMut(Vec<u8
     Ok(Done {
         data: Vec::new(),
         text: format!("ok exported {} ({total} records)\n", inp.agent_id),
+        meta: None,
     })
 }
