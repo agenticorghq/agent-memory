@@ -159,7 +159,10 @@ mod tests {
     }
 
     fn run(c: &[Choice<'_>], q: &str, v: &mut [(String, f64)], top: usize, d: Option<Instant>) -> Outcome {
-        let c: Vec<Choice<'_>> = c.iter().map(|x| ch(x.model, x.budget.as_millis() as u64, if x.top == 0 { top } else { x.top })).collect();
+        let c: Vec<Choice<'_>> = c
+            .iter()
+            .map(|x| ch(x.model, x.budget.as_millis() as u64, if x.top == 0 { top } else { x.top }))
+            .collect();
         apply(&c, q, v, |s: &String| s.as_str(), d)
     }
 
@@ -193,10 +196,16 @@ mod tests {
         assert_eq!(run(&c, "q", &mut ranked(), 4, None), Outcome::Done { n: 4, model: 1 });
         // Each model reorders its own depth: the best 4, the fast 2.
         let mut r = ranked();
-        assert_eq!(apply(&[ch(&best, 0, 4), ch(&fast, 0, 2)], "q", &mut r, |s: &String| s.as_str(), None), Outcome::Done { n: 4, model: 0 });
+        assert_eq!(
+            apply(&[ch(&best, 0, 4), ch(&fast, 0, 2)], "q", &mut r, |s: &String| s.as_str(), None),
+            Outcome::Done { n: 4, model: 0 }
+        );
         let mut r2 = ranked();
         let late = Some(Instant::now() + Duration::from_secs(1));
-        assert_eq!(apply(&[ch(&best, 5_000, 4), ch(&fast, 0, 2)], "q", &mut r2, |s: &String| s.as_str(), late), Outcome::Done { n: 2, model: 1 });
+        assert_eq!(
+            apply(&[ch(&best, 5_000, 4), ch(&fast, 0, 2)], "q", &mut r2, |s: &String| s.as_str(), late),
+            Outcome::Done { n: 2, model: 1 }
+        );
         assert_eq!(texts(&r2), ["ccc", "a", "bb", "dddd"]);
         assert_eq!(texts(&r), ["a", "bb", "ccc", "dddd"]);
     }

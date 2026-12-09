@@ -142,7 +142,11 @@ pub fn aside_text(gist: &str) -> Option<String> {
         }
     }
     parts.push(&gist[start..]);
-    let parts: Vec<&str> = parts.into_iter().map(str::trim).filter(|p| p.chars().count() >= MIN_SENTENCE).collect();
+    let parts: Vec<&str> = parts
+        .into_iter()
+        .map(str::trim)
+        .filter(|p| p.chars().count() >= MIN_SENTENCE)
+        .collect();
     (parts.len() >= 2).then(|| parts[1..].join(" "))
 }
 
@@ -156,7 +160,10 @@ mod tests {
     #[test]
     fn the_aside_is_the_text_after_the_first_sentence() {
         let t = "I need tips on energy levels. By the way, an ENT specialist diagnosed me with sinusitis. Thanks!";
-        assert_eq!(super::aside_text(t).as_deref(), Some("By the way, an ENT specialist diagnosed me with sinusitis."));
+        assert_eq!(
+            super::aside_text(t).as_deref(),
+            Some("By the way, an ENT specialist diagnosed me with sinusitis.")
+        );
         assert_eq!(super::aside_text("One sentence only, with no second one."), None);
         assert_eq!(super::aside_text("v1.2 is out and works well for us now"), None);
     }
