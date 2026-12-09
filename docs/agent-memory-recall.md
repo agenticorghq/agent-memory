@@ -360,9 +360,10 @@ candidates (20 once a model is configured, 0 otherwise) to a cross-encoder, whic
 each memory's gist together and scores the pair. Those candidates are put in its order; the rest keep
 theirs. The scores recall returns stay the fused ones, handed out again in the new order, so they
 still fall from first to last. A memory demoted by feedback ([§3.2](#32-fusion-and-multipliers), F1)
-has its new score scaled by its demotion again, and a rated preference or lesson by its `U`
-([§11](#11-utility-model), C2), so the cross-encoder undoes neither a "not relevant" mark nor what
-the agents' ratings taught.
+has its new score scaled by its demotion again, a rated preference or lesson by its `U`
+([§11](#11-utility-model), C2), and a suspect, probation or own staged memory by its status factor
+`S` ([§12](#12-epochs-and-quarantine), C3), so the cross-encoder undoes neither a "not relevant"
+mark, what the agents' ratings taught, nor a quarantine.
 
 **Two models, chosen per call.** The server holds a fast and a best cross-encoder. The best runs
 when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (500), and then
@@ -732,6 +733,11 @@ memory.
   epoch; a harmful rating keeps it suspect and counts toward probation. So, before the auditor
   exists, lessons that still work recover by being used.
 - Agentic Org bumps an agent's epoch when that agent's model or provider changes.
+- As built (C3, round 32, AM-ADR-108): the current epoch is the store's `epoch` meta value (1
+  before any bump, exported), stamped on every write and extraction; each bump's label and stack
+  live in its `epoch_bumped` event, which also names (`review`) the core memories whose lesson
+  became suspect. A 0.25-weight rating does not restore; a harmful rating updates the utility and
+  keeps the lesson suspect. `revise restore` of a suspect lesson re-stamps it.
 
 ## 13. Time and structured queries
 

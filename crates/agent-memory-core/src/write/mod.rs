@@ -6,6 +6,7 @@ pub mod authors;
 pub mod capture;
 pub mod capture_events;
 pub mod entities;
+pub mod epochs;
 pub mod export;
 pub(crate) mod export_p1b;
 pub mod feedback;

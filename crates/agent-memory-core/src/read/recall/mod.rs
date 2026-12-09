@@ -609,10 +609,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
-    // The factors the cross-encoder must not undo (recall §3.7): `U` (C2) and the feedback demotion
-    // (F1), kept by memory and applied again to the reordered scores.
+    // The factors the cross-encoder must not undo (recall §3.7): `U` (C2), the feedback demotion
+    // (F1) and `S` (a suspect lesson, C3), kept by memory and applied again to the reordered scores.
     let mut rescaled: HashMap<MemRid, f64> = HashMap::new();
     rated::utility(txn, &mut scored, &mut rescaled)?;
+    rated::status(&scored, &mut rescaled);
     let marked = rated::feedback(txn, &mut scored, &query, t, &mut rescaled)?;
     let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let mut ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);

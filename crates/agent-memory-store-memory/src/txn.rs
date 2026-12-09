@@ -201,6 +201,9 @@ impl WriteTxn for Txn<'_> {
             if let Some(s) = ch.supersedes {
                 m.supersedes = s;
             }
+            if let Some(e) = ch.epoch {
+                m.epoch = e;
+            }
             m.row_version += 1;
             let rid = ch.rid;
             self.log(|st| st.set_mem(rid, Some(m)));
@@ -439,40 +442,7 @@ impl WriteTxn for Txn<'_> {
     }
 
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError> {
-        let mut ready: Vec<Job> = self
-            .st()
-            .jobs
-            .values()
-            .filter(|j| kinds.contains(&j.kind) && j.next_attempt_at <= now)
-            .filter(|j| j.state == JobState::Ready || (j.state == JobState::Leased && j.lease_expires_at.is_some_and(|t| t <= now)))
-            .cloned()
-            .collect();
-        ready.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.rid.cmp(&b.rid)));
-        ready.truncate(max as usize);
-        self.counters_undo();
-        let mut out = Vec::new();
-        for mut j in ready {
-            let token = {
-                let st = self.st_mut();
-                st.counters.lease += 1;
-                format!("lease-{:016x}", st.counters.lease.wrapping_mul(0x9e37_79b9_7f4a_7c15))
-            };
-            j.state = JobState::Leased;
-            j.lease_token = Some(token.clone());
-            j.lease_owner = Some(w.to_string());
-            j.lease_expires_at = Some(now + lease);
-            j.payload = None;
-            out.push(Lease {
-                job: j.rid,
-                kind: j.kind,
-                target: j.target.clone(),
-                token,
-                attempts: j.attempts,
-            });
-            let rid = j.rid;
-            self.log(|st| st.set_job(rid, Some(j)));
-        }
-        Ok(out)
+        self.claim_impl(w, kinds, now, lease, max)
     }
 
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError> {

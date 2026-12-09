@@ -1,7 +1,8 @@
 //! The factors that come from what agents said about a memory: `U`, the utility of a rated
 //! preference or lesson (C2, recall §11), and `D`, the demotion of a feedback mark (F1). Each
 //! multiplies the score; each factor other than 1.0 is also kept in `rescaled`, so that it is
-//! applied again after the cross-encoder (recall §3.7), which would otherwise undo it.
+//! applied again after the cross-encoder (recall §3.7), which would otherwise undo it. So is the
+//! status factor `S` (suspect, probation, own staged), already in the score.
 
 use std::collections::HashMap;
 
@@ -29,11 +30,22 @@ pub fn utility(txn: &dyn ReadTxn, scored: &mut [(Memory, f64)], rescaled: &mut H
             let f = u.factor(n);
             *s *= f;
             if f != 1.0 {
-                rescaled.insert(m.rid, f);
+                *rescaled.entry(m.rid).or_insert(1.0) *= f;
             }
         }
     }
     Ok(())
+}
+
+/// `S` other than 1.0 (suspect 0.7 after an epoch bump, probation 0.5, own staged 0.85), already
+/// in the score, kept for after the cross-encoder.
+pub fn status(scored: &[(Memory, f64)], rescaled: &mut HashMap<MemRid, f64>) {
+    for (m, _) in scored {
+        let f = super::rank::status_factor(m.status);
+        if f != 1.0 {
+            *rescaled.entry(m.rid).or_insert(1.0) *= f;
+        }
+    }
 }
 
 /// F1: `D`, the smallest `d` of the open marks that apply to this question, multiplies the score

@@ -243,6 +243,10 @@ impl WriteTxn for SqliteWriteTxn {
                 sets.push("supersedes_rid = ?");
                 args.push(s.map_or(V::Null, |r| V::Integer(r.0 as i64)));
             }
+            if let Some(e) = ch.epoch {
+                sets.push("epoch = ?");
+                args.push(V::Integer(i64::from(e)));
+            }
             if let Some(n) = ch.support_add {
                 sets.push("support_count = support_count + ?");
                 args.push(V::Integer(i64::from(n)));

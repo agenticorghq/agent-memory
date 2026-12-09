@@ -107,6 +107,7 @@ pub fn apply(
         };
         // C2: staged under an open trajectory (V8).
         memory.status = crate::write::trajectory::initial_status(txn, &memory)?;
+        memory.epoch = crate::write::epochs::current(txn)?;
         let rid = txn.insert_memories(&[NewMemory { memory, link_hints: hints }])?[0];
         txn.put_evidence(rid, ep.rid, &m.evidence)?;
         let derived: Vec<Link> = m
