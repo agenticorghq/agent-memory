@@ -3,7 +3,8 @@
 //! `subject` retracts or purges every memory whose subject is the entity (a claim about it).
 //! `agent_wide` needs an admin and purges all of the agent's content: memories, episodes and their
 //! messages, entities but the self node, notes, watchpoints and jobs (tombstones keep the ids of
-//! forgotten memories). `person` is P1b, `source` P2.
+//! forgotten memories). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
+//! to a document, within the writer's trust; the source row stays.
 
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
 use prost::Message;
@@ -30,6 +31,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let (trust, now, purge, reason) = (ctx.grant.trust, ctx.now, input.purge, input.reason.clone());
     let all_content = matches!(input.target, Some(Target::AgentWide(true)));
     let mut subject: Option<String> = None;
+    let mut source: Option<String> = None;
     let refs = match input.target {
         None => {
             return Err(ApiError::invalid(
@@ -56,13 +58,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             None
         }
         Some(Target::Person(p)) => return crate::forget_person::request(ctx, p, &reason),
-        Some(Target::Source(_)) => return Err(ApiError::unsupported("forget --source needs document projections (P2)").field("source")),
+        Some(Target::Source(s)) => {
+            check_len("source", s.trim(), 1, crate::model::source::URI_MAX)?;
+            source = Some(s);
+            None
+        }
     };
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
-        let (out, affected) = match (refs, &subject) {
-            (Some(refs), _) => forget_refs(txn, &refs, trust, purge, &reason, now)?,
-            (None, Some(name)) => forget_subject(txn, name, trust, purge, &reason, now)?,
-            (None, None) => purge_all(txn, &reason, now)?,
+        let (out, affected) = match (refs, &subject, &source) {
+            (Some(refs), _, _) => forget_refs(txn, &refs, trust, purge, &reason, now)?,
+            (None, Some(name), _) => forget_subject(txn, name, trust, purge, &reason, now)?,
+            (None, None, Some(s)) => forget_source(txn, s, trust, purge, &reason, now)?,
+            (None, None, None) => purge_all(txn, &reason, now)?,
         };
         Ok(Done {
             data: out.encode_to_vec(),
@@ -177,19 +184,7 @@ fn forget_subject(
             return Err(ApiError::not_found(format!("no entity \"{}\" in this memory", for_render(name))).field("subject"))
         }
     };
-    let mut filter = MemoryFilter::current(now);
-    filter.at = TimeSel::Any;
-    filter.statuses = [
-        Status::Proposed,
-        Status::Staged,
-        Status::Active,
-        Status::Probation,
-        Status::Suspect,
-        Status::Retired,
-    ]
-    .into_iter()
-    .collect();
-    let page = txn.mentions_of(node.rid, MentionOrder::Recent, &filter, u32::MAX)?;
+    let page = txn.mentions_of(node.rid, MentionOrder::Recent, &any_status(now), u32::MAX)?;
     let mut rids: Vec<_> = page
         .items
         .iter()
@@ -207,6 +202,53 @@ fn forget_subject(
         act(txn, &m, purge, reason, now, &mut out, &mut affected)?;
     }
     Ok((out, affected))
+}
+
+/// Every memory anchored to the source: retracted or purged, within the writer's trust.
+fn forget_source(
+    txn: &mut dyn WriteTxn,
+    name: &str,
+    trust: Trust,
+    purge: bool,
+    reason: &str,
+    now: i64,
+) -> Result<(ForgetOutput, Vec<String>), ApiError> {
+    let src = crate::write::sources::resolve(&*txn, name, "source")?;
+    let page = txn.mentions_of(src.node, MentionOrder::Recent, &any_status(now), u32::MAX)?;
+    let mut rids: Vec<_> = page
+        .items
+        .iter()
+        .filter(|m| m.role == agent_memory_proto::v1::MentionRole::Source as i32)
+        .map(|m| m.memory)
+        .collect();
+    rids.sort();
+    rids.dedup();
+    let mut out = ForgetOutput::default();
+    let mut affected = Vec::new();
+    for m in txn.memories(&rids)? {
+        if m.source.as_ref().map(|s| s.source) != Some(src.rid) || !trust.may_supersede(m.trust) {
+            continue;
+        }
+        act(txn, &m, purge, reason, now, &mut out, &mut affected)?;
+    }
+    Ok((out, affected))
+}
+
+/// Every status, at any time: what `forget` by subject or source reaches.
+fn any_status(now: i64) -> MemoryFilter {
+    let mut filter = MemoryFilter::current(now);
+    filter.at = TimeSel::Any;
+    filter.statuses = [
+        Status::Proposed,
+        Status::Staged,
+        Status::Active,
+        Status::Probation,
+        Status::Suspect,
+        Status::Retired,
+    ]
+    .into_iter()
+    .collect();
+    filter
 }
 
 fn purge_all(txn: &mut dyn WriteTxn, reason: &str, now: i64) -> Result<(ForgetOutput, Vec<String>), ApiError> {

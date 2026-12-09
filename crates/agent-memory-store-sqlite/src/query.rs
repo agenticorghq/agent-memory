@@ -77,6 +77,14 @@ fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
         sql.push_str(" AND m.session_rid = (SELECT rid FROM sessions WHERE id = ?)");
         args.push(Value::Text(id.clone()));
     }
+    if let Some(s) = q.source {
+        sql.push_str(" AND m.source_rid = ?");
+        args.push(Value::Integer(s.0 as i64));
+    }
+    if let Some(a) = &q.anchor {
+        sql.push_str(" AND m.source_anchor = ?");
+        args.push(Value::Text(a.clone()));
+    }
     if let Some(s) = q.stale {
         sql.push_str(" AND m.stale = ?");
         args.push(Value::Integer(i64::from(s)));

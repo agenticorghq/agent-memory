@@ -9,7 +9,8 @@
 //! mentioning it, by `0.5 · recency + 0.5 · salience`); timeline on request (every version, oldest
 //! first); relationship (the agent's relationship core memory and the entity's stats) and appraisal
 //! (emotions, valence trend, most salient memories) for people, agents, teams and projects
-//! (`read/about_sections.rs`); sources arrive with P2. Sections share
+//! (`read/about_sections.rs`); sources (C4a, `read/about_sources.rs`): a document's projection
+//! by anchor, or the documents an entity's memories came from. Sections share
 //! the budget left after the rules (profile 10 %, facts 20 %, relations 15 %, relationship 15 %,
 //! episodes 25 %, sources 10 %, appraisal 5 %; unused shares pass on), whole lines only, at most
 //! `per_section` items each, with a `MORE` line and a cursor per cut section.
@@ -21,10 +22,10 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{Kind, Trust};
 use crate::model::{node_to_wire, predicates};
-use crate::read::about_sections;
 use crate::read::entities::{ambiguous, resolve, Resolved};
 use crate::read::recall::{pack, rank};
 use crate::read::walk::{self, Key};
+use crate::read::{about_sections, about_sources};
 use crate::render::Text;
 use crate::sanitize::for_render;
 use crate::storage::*;
@@ -274,6 +275,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .into_iter()
         .filter(|m| !m.is_rule() && filter.admits(m))
         .collect();
+    // C4a: a document's anchored memories show in its sources section, not in facts or episodes.
+    let srcs = about_sources::build(txn, &node, &mems)?;
+    let mems: Vec<Memory> = if about_sources::is_document(&node) {
+        mems.into_iter().filter(|m| m.source.is_none()).collect()
+    } else {
+        mems
+    };
     // SPEC: recall §5.1 step 4 puts "the other semantic memories" in facts and step 7 episodic
     // ones in episodes, which leaves lessons (procedural) in no section; E1b lists them in facts.
     let claim_rel = |m: &Memory| m.subject_rid.is_some() && m.triple.as_ref().is_some_and(|tr| relation_family(&tr.predicate));
@@ -435,7 +443,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         entity: Some(node_to_wire(&node)),
         resolved_by: by as i32,
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
-        sources: Some(Default::default()),
         ..Default::default()
     };
     let mut cursor_hint = None;
@@ -485,8 +492,19 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         });
     }
     if want(AboutSection::Sources) {
-        // Document projections are P2: an empty section; its share passes on.
-        bud.carry += bud.remaining * 10 / 100;
+        if srcs.lines.is_empty() {
+            bud.carry += bud.remaining * 10 / 100;
+            out.sources = Some(Default::default());
+        } else {
+            let (s, n, next) = bud.page(&input, ("sources", "SOURCES", 's'), &srcs.lines, 10, &mut text)?;
+            cursor_hint = cursor_hint.or(next.clone().map(|c| ("sources", c)));
+            shown.extend(
+                srcs.rows[s..s + n]
+                    .iter()
+                    .filter_map(|r| r.1.as_ref().map(|m| (m.rid, m.r#ref.clone()))),
+            );
+            out.sources = Some(about_sources::typed(txn, &srcs, s, n, next, &item)?);
+        }
     }
     if want(AboutSection::Appraisal) {
         match about_sections::appraisal(txn, &node, &mems, &item)? {

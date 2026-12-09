@@ -282,6 +282,18 @@ macro_rules! read_impl {
             fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError> {
                 crate::activation::utilities(self.reads().0, rids)
             }
+            fn source_by_uri(&self, uri: &str) -> Result<Option<Source>, StoreError> {
+                crate::sources::by_uri(self.reads().0, uri)
+            }
+            fn sources(&self, rids: &[SourceRid]) -> Result<Vec<Source>, StoreError> {
+                crate::sources::by_rids(self.reads().0, rids)
+            }
+            fn source_by_ref(&self, short: &str) -> Result<Vec<Source>, StoreError> {
+                crate::sources::by_ref(self.reads().0, short)
+            }
+            fn sources_of_node(&self, node: NodeRid) -> Result<Vec<Source>, StoreError> {
+                crate::sources::by_node(self.reads().0, node)
+            }
             fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError> {
                 crate::appraisal::staged(self.reads().0, trajectory, limit)
             }
@@ -646,102 +658,6 @@ impl Reads<'_> {
             })
             .map_err(|e| err("spans_of", e))?;
         it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("spans_of", e))
-    }
-
-    pub fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached(
-                "SELECT id, name, model, weights_hash, dims, pooling, query_prefix, doc_prefix, max_tokens, code_center,
-                        center_hash, state, created_at FROM embedding_spaces ORDER BY id",
-            )
-            .map_err(|e| err("spaces", e))?;
-        let it = st
-            .query_map([], |r| {
-                Ok(EmbeddingSpace {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    model: r.get(2)?,
-                    weights_hash: r.get(3)?,
-                    dims: r.get::<_, i64>(4)? as u32,
-                    pooling: r.get(5)?,
-                    query_prefix: r.get(6)?,
-                    doc_prefix: r.get(7)?,
-                    max_tokens: r.get::<_, i64>(8)? as u32,
-                    code_center: f32_from_bytes(&r.get::<_, Vec<u8>>(9)?),
-                    center_hash: r.get(10)?,
-                    state: SpaceState::from_word(&r.get::<_, String>(11)?).unwrap_or(SpaceState::Retiring),
-                    created_at: r.get(12)?,
-                })
-            })
-            .map_err(|e| err("spaces", e))?;
-        it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("spaces", e))
-    }
-
-    pub fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached("SELECT rid, code, flags FROM memory_codes WHERE space_id = ? ORDER BY rid")
-            .map_err(|e| err("codes", e))?;
-        let it = st
-            .query_map([space], |r| {
-                Ok(CodeRow {
-                    rid: VecRid(r.get::<_, i64>(0)? as u64),
-                    code: r.get(1)?,
-                    flags: r.get::<_, i64>(2)? as u8,
-                })
-            })
-            .map_err(|e| err("codes", e))?;
-        it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("codes", e))
-    }
-
-    pub fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached(
-                "SELECT c.rid, c.code, c.flags FROM memory_vectors v JOIN memory_codes c ON c.space_id = v.space_id AND c.rid = v.rid
-                 WHERE v.space_id = ? AND v.memory_rid = ?",
-            )
-            .map_err(|e| err("codes_of", e))?;
-        let mut out = Vec::new();
-        for m in memories {
-            let row = st
-                .query_row(params![space, m.0 as i64], |r| {
-                    Ok(CodeRow {
-                        rid: VecRid(r.get::<_, i64>(0)? as u64),
-                        code: r.get(1)?,
-                        flags: r.get::<_, i64>(2)? as u8,
-                    })
-                })
-                .optional()
-                .map_err(|e| err("codes_of", e))?;
-            if let Some(row) = row {
-                out.push((*m, row));
-            }
-        }
-        Ok(out)
-    }
-
-    pub fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached("SELECT memory_rid, vec FROM memory_vectors WHERE rid = ? AND space_id = ?")
-            .map_err(|e| err("vectors", e))?;
-        let mut out = Vec::with_capacity(rids.len());
-        for rid in rids {
-            let row = st
-                .query_row(params![rid.0 as i64, space], |r| {
-                    Ok(VectorRow {
-                        rid: *rid,
-                        memory: MemRid(r.get::<_, i64>(0)? as u64),
-                        vec: f32_from_bytes(&r.get::<_, Vec<u8>>(1)?),
-                    })
-                })
-                .optional()
-                .map_err(|e| err("vectors", e))?;
-            out.extend(row);
-        }
-        Ok(out)
     }
 
     pub fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {

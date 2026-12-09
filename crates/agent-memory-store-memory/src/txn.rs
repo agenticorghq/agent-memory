@@ -750,6 +750,9 @@ impl WriteTxn for Txn<'_> {
     fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError> {
         self.drop_feedback_terms_impl(terms)
     }
+    fn put_source(&mut self, s: &Source) -> Result<SourceRid, StoreError> {
+        self.put_source_impl(s)
+    }
     fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
         self.put_utility_impl(rid, u)
     }

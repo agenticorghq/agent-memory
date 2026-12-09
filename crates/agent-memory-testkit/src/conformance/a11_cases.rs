@@ -443,6 +443,7 @@ pub(super) fn import_policies_tombstones_and_remaps(kind: BackendKind) -> Result
             mentions: vec![],
             spans: vec![],
             link_hints: LinkHints::default(),
+            source: None,
         }))
     };
     let other = second(&f, "a11-pol-other")?;

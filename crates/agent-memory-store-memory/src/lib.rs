@@ -20,6 +20,7 @@ mod maintain;
 mod notes;
 mod query;
 mod read;
+mod sources;
 mod state;
 mod threads;
 mod txn;

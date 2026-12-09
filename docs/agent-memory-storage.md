@@ -236,6 +236,13 @@ ticket, web page) or a workspace file. agent-memory keeps only the reference and
 | `source_chunks` | anchor (section path, heading slug, or byte-range id), chunk hash, version first seen, state | The manifest of the version last read; no text |
 | `memories.source_*` | `source_rid`, `source_anchor`, `source_hash` (chunk hash at read time), `stale` | Every projected memory points at the chunk it came from; whole-document memories use anchor `#` |
 
+As built (C4a, round 33): `remember --source` upserts the row by URI and fills
+`memories.source_*`; `source_chunks`, `state` and `authority` other than `none` wait for
+`source read` (C4a2). The memory backend keeps sources as `kv` entries (`src:<rid>`,
+`srcuri:<uri>`, `srcseq`). Export carries the anchor inside the memory record (`source: {id, node,
+uri, kind, version, anchor, hash}`), and import recreates a missing source from it with authority
+`none`.
+
 Content-hash anchors for code (a memory about `billing/rounding.rs`) use the same columns with a
 `file` source. A changed chunk or file hash marks anchored memories `stale`
 ([ingestion §9](agent-memory-ingestion.md#9-document-projections)).

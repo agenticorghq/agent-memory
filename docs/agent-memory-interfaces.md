@@ -762,7 +762,8 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 | Without `group_by` | `count` returns `total` and no groups |
 | Paging | `limit` 1-1,000, default 50 (`invalid_input` outside); `cursor` is opaque, returned as `next_cursor` while more items remain |
 | `timeline` and `as_of` | Together they answer `invalid_input` (`field: as_of`): a timeline shows every version; use `valid_between` to bound it |
-| Filters a phase cannot serve yet | `min_salience`, `emotion`, `order: salience` and `group_by: emotion` need the appraise stage, `source`, `anchor` and `group_by: source` need document projections: until those ship they answer `unsupported` (`field` set), never an empty result |
+| Filters a phase cannot serve yet | `min_salience`, `emotion`, `order: salience` and `group_by: emotion` need the appraise stage: until it ships they answer `unsupported` (`field` set), never an empty result |
+| `source`, `anchor`, `group_by: source` (C4a, round 33) | `source` names a source by URI, `s-` ref or its entity's name (`not_found` when none, `ambiguous` when several names match) and keeps the memories anchored to it; `anchor` (only with `source`, else `invalid_input`) keeps those anchored to exactly that anchor; `group_by: source` groups by the source's URI (`""` for memories without one) |
 
 ### 8.12 `capture`
 
@@ -846,7 +847,13 @@ agent-memory does not store documents. Two ways an agent forms its projection
 
 - **Conscious**: the agent reads the document with its own tools and calls `remember ...
   --source <uri>#<anchor> [--source-hash <h>]` for each takeaway, plus one whole-document memory
-  (`#`). The server registers the source and anchors the memories (trust `agent`).
+  (`#`). The server registers the source and anchors the memories (trust `agent`). Built in C4a
+  (round 33): the source is found by URI or registered with authority `none`, rule policy `ignore`
+  and a `document` (or, for `file:` and `repo:` URIs, `file`) entity named after the URI's last path
+  segment (`engineering_handbook`); each call counts a read and sets the version when given; the
+  memory gets a `source` mention of that entity. The CLI takes `--source <uri>#<anchor>` (no `#`:
+  the whole document), `--source-hash` and `--source-version`. `forget --source X` retracts (or
+  purges) the memories anchored to X within the writer's trust and keeps the source row.
 - **Assisted** (host): `source read {uri, version?, content_hash, title?, kind, authority?
   (none|system|admin), rule_policy? (ignore|propose|adopt), chunks: [{anchor, hash}]}` registers
   the manifest, diffs it against the last version the agent read, and queues `project` jobs for new

@@ -56,6 +56,8 @@ pub struct Prepared {
     /// `about[i]` entries that are identities or node refs, checked against the store.
     pub about_refs: Vec<(usize, String)>,
     pub prefix: String,
+    /// C4a: the `--source` anchor, registered at apply.
+    pub source: Option<crate::write::sources::Anchor>,
 }
 
 fn f(prefix: &str, field: &str) -> String {
@@ -184,11 +186,15 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
             ));
         }
     }
-    if input.source.is_some() {
-        return Err(
-            ApiError::unsupported("remember --source anchors a memory to a document; projections arrive in P2").field(f(prefix, "source")),
-        );
-    }
+    let source = match &input.source {
+        Some(a) => Some(crate::write::sources::check(
+            a,
+            &f(prefix, "source"),
+            ctx.engine.ids.uuid_v7(now),
+            ctx.engine.ids.uuid_v7(now),
+        )?),
+        None => None,
+    };
     if input.about.len() > ABOUT_MAX {
         return Err(ApiError::invalid(f(prefix, "about"), "at most 16 entities"));
     }
@@ -316,6 +322,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         tags,
         created_by: ctx.caller.credential.clone(),
         has_detail: false,
+        source: None,
         stale: false,
         row_version: 0,
     };
@@ -332,6 +339,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         session,
         about_refs,
         prefix: prefix.to_string(),
+        source,
     })
 }
 
@@ -422,9 +430,23 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
     memory.status = crate::write::trajectory::initial_status(txn, &memory)?;
     // C3: written in the agent's current epoch.
     memory.epoch = crate::write::epochs::current(txn)?;
+    // C4a: the source is registered (authority none) and the memory anchored to its chunk.
+    let mut source_node = None;
+    if let Some(a) = &p.source {
+        let by = crate::write::entities::Asserter {
+            by: memory.created_by.as_str(),
+            trust: memory.trust,
+        };
+        let (anchor, node) = crate::write::sources::register(txn, a, by, now)?;
+        memory.source = Some(anchor);
+        source_node = Some(node);
+    }
     let status = memory.status;
     let (r#ref, id, session) = (memory.r#ref.clone(), memory.id, memory.session.clone());
     let rid = txn.insert_memories(&[NewMemory { memory, link_hints }])?[0];
+    if let Some(node) = source_node {
+        txn.put_mentions(&[crate::write::sources::mention(node, rid, now)])?;
+    }
     if let Some(d) = p.detail {
         txn.put_details(&[DetailWrite { memory: rid, detail: d }])?;
     }

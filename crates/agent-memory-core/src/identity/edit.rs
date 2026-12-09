@@ -116,6 +116,7 @@ fn statement(who: &Who, id: Uuid, text: &str, facet: Facet) -> Memory {
         tags: vec![],
         created_by: who.credential.clone(),
         has_detail: false,
+        source: None,
         stale: false,
         row_version: 0,
     }

@@ -95,6 +95,9 @@ pub struct MemoryQuery {
     pub emotion: Option<i32>,
     /// T1: only memories written in this session (its id).
     pub session: Option<String>,
+    /// C4a: only memories anchored to this source, and to this anchor when given.
+    pub source: Option<crate::model::memory::SourceRid>,
+    pub anchor: Option<String>,
     pub order: Order,
     pub limit: u32,
     pub offset: u32,
@@ -134,6 +137,8 @@ impl MemoryQuery {
             min_salience: None,
             emotion: None,
             session: None,
+            source: None,
+            anchor: None,
             order: Order::Newest,
             limit: 50,
             offset: 0,
@@ -181,7 +186,8 @@ pub fn emotion_matches(m: &Memory, want: i32) -> bool {
 pub fn group_key(m: &Memory, by: GroupBy) -> String {
     use agent_memory_proto::time::{format_day, format_month};
     match by {
-        GroupBy::None | GroupBy::Source => String::new(),
+        GroupBy::None => String::new(),
+        GroupBy::Source => m.source.as_ref().map(|s| s.uri.clone()).unwrap_or_default(),
         GroupBy::Kind => m.kind().word().to_string(),
         GroupBy::Predicate => m.triple.as_ref().map(|t| t.predicate.clone()).unwrap_or_default(),
         GroupBy::Subject => m.triple.as_ref().map(|t| t.subject.clone()).unwrap_or_default(),

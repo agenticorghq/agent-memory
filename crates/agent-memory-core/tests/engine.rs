@@ -625,5 +625,5 @@ fn forget_revise_rules_and_list() {
             ..Default::default()
         },
     );
-    assert_eq!(code(&r), Some(ErrorCode::Unsupported), "documents wait for P2");
+    assert_eq!(code(&r), Some(ErrorCode::NotFound), "no source named doc (C4a)");
 }

@@ -1,0 +1,193 @@
+//! C4a: the conscious reading path (ingestion §9.1). `remember --source <uri>#<anchor>` registers the
+//! source (authority `none`) with its `document` or `file` node and anchors the memory to the chunk.
+
+use agent_memory_proto::v1 as wire;
+
+use crate::error::ApiError;
+use crate::model::memory::{MemRid, Millis, NodeRid, SourceRid};
+use crate::model::source::{self, MemSource, Source, SourceAuthority, SourceKind};
+use crate::model::{short_ref, RefKind};
+use crate::ports::Uuid;
+use crate::storage::{MentionWrite, ReadTxn, WriteTxn};
+use crate::write::entities::{self, Asserter};
+
+/// The longest chunk hash and version (storage §7.4).
+const HASH_MAX: usize = 128;
+const VERSION_MAX: usize = 128;
+
+/// A checked anchor with the ids a new source and its node would take.
+#[derive(Debug, Clone)]
+pub struct Anchor {
+    pub uri: String,
+    pub anchor: String,
+    pub hash: Option<String>,
+    pub version: Option<String>,
+    pub source_id: Uuid,
+    pub node_id: Uuid,
+}
+
+fn short(field: &str, v: &str, max: usize) -> Result<(), ApiError> {
+    if v.is_empty() || v.len() > max || v.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(ApiError::invalid(field, format!("1 to {max} bytes, no spaces")));
+    }
+    Ok(())
+}
+
+/// Checks a wire anchor; `field` names it in errors (`source`, `replacement.source`).
+pub fn check(a: &wire::SourceAnchor, field: &str, source_id: Uuid, node_id: Uuid) -> Result<Anchor, ApiError> {
+    let uri = a.uri.trim();
+    if !source::valid_uri(uri) {
+        return Err(ApiError::invalid(
+            format!("{field}.uri"),
+            "a URI of 1 to 1,024 bytes without spaces",
+        ));
+    }
+    let anchor = a
+        .anchor
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(source::WHOLE);
+    if !source::valid_anchor(anchor) {
+        return Err(ApiError::invalid(format!("{field}.anchor"), "an anchor of 1 to 256 bytes"));
+    }
+    if let Some(h) = &a.hash {
+        short(&format!("{field}.hash"), h, HASH_MAX)?;
+    }
+    if let Some(v) = &a.version {
+        short(&format!("{field}.version"), v, VERSION_MAX)?;
+    }
+    Ok(Anchor {
+        uri: uri.to_string(),
+        anchor: anchor.to_string(),
+        hash: a.hash.clone(),
+        version: a.version.clone(),
+        source_id,
+        node_id,
+    })
+}
+
+/// Finds or registers the source of `a` and counts the read; returns the memory's anchor and the
+/// source's node. A source registered here has authority `none` and rule policy `ignore`.
+pub fn register(txn: &mut dyn WriteTxn, a: &Anchor, by: Asserter<'_>, now: Millis) -> Result<(MemSource, NodeRid), ApiError> {
+    let found = txn.source_by_uri(&a.uri)?;
+    let mut s = match found {
+        Some(s) => s,
+        None => {
+            let kind = SourceKind::of_uri(&a.uri);
+            let name = source::node_name(&a.uri);
+            let node = entities::create(txn, a.node_id, Some(&name), Some(kind.node_kind()), &[], None, by, now)?;
+            Source {
+                rid: SourceRid(0),
+                id: a.source_id,
+                r#ref: short_ref(RefKind::Source, &a.source_id),
+                node: node.rid,
+                uri: a.uri.clone(),
+                kind,
+                version: None,
+                content_hash: String::new(),
+                authority: SourceAuthority::None,
+                rule_policy: 0,
+                asserted_by: None,
+                state: 0,
+                reads: 0,
+                first_read_at: now,
+                last_read_at: now,
+            }
+        }
+    };
+    if a.version.is_some() {
+        s.version = a.version.clone();
+    }
+    s.reads = s.reads.saturating_add(1);
+    s.last_read_at = now;
+    let rid = txn.put_source(&s)?;
+    Ok((
+        MemSource {
+            source: rid,
+            uri: s.uri,
+            anchor: a.anchor.clone(),
+            hash: a.hash.clone(),
+        },
+        s.node,
+    ))
+}
+
+/// The `source` mention that ties a memory to its document's node.
+pub fn mention(node: NodeRid, memory: MemRid, now: Millis) -> MentionWrite {
+    MentionWrite {
+        node,
+        memory,
+        role: wire::MentionRole::Source as i32,
+        at: now,
+    }
+}
+
+/// The source a `--source` filter names: a ref (`s-…`), a URI, or its node's name.
+pub fn resolve(txn: &dyn ReadTxn, r: &str, field: &str) -> Result<Source, ApiError> {
+    let r = r.trim();
+    if let Some(s) = txn.source_by_uri(r)? {
+        return Ok(s);
+    }
+    let mut found = match crate::model::parse_ref(r) {
+        Some(crate::model::RefInput::Short(RefKind::Source, s)) => txn.source_by_ref(&s)?,
+        _ => vec![],
+    };
+    if found.is_empty() {
+        // By the name of the source's node (`Engineering_Handbook`).
+        let key = crate::text::name_key(r);
+        let nodes = txn.nodes_by_key(std::slice::from_ref(&key))?;
+        for n in nodes
+            .iter()
+            .filter(|n| n.name_key == key && (n.kind == "document" || n.kind == "file"))
+        {
+            found.extend(txn.sources_of_node(n.rid)?);
+        }
+    }
+    match found.len() {
+        0 => Err(ApiError::not_found("no source with this URI, ref or name").field(field)),
+        1 => Ok(found.remove(0)),
+        n => Err(ApiError::new(wire::ErrorCode::Ambiguous, format!("{n} sources match")).field(field)),
+    }
+}
+
+/// Import (C4a): the anchor of an imported memory; a source the store lacks is recreated from the
+/// record (authority `none`, as a conscious read registers it).
+pub fn import_anchor(
+    txn: &mut dyn WriteTxn,
+    a: &crate::model::export::AnchorRec,
+    at: Millis,
+    what: &str,
+) -> Result<MemSource, crate::storage::StoreError> {
+    let s = match txn.source_by_uri(&a.uri)? {
+        Some(s) => s,
+        None => {
+            let node = crate::write::import::node_rid(&*txn, &a.node, what)?;
+            let s = Source {
+                rid: SourceRid(0),
+                id: a.id,
+                r#ref: short_ref(RefKind::Source, &a.id),
+                node,
+                uri: a.uri.clone(),
+                kind: a.kind,
+                version: a.version.clone(),
+                content_hash: String::new(),
+                authority: SourceAuthority::None,
+                rule_policy: 0,
+                asserted_by: None,
+                state: 0,
+                reads: 1,
+                first_read_at: at,
+                last_read_at: at,
+            };
+            let rid = txn.put_source(&s)?;
+            Source { rid, ..s }
+        }
+    };
+    Ok(MemSource {
+        source: s.rid,
+        uri: s.uri,
+        anchor: a.anchor.clone(),
+        hash: a.hash.clone(),
+    })
+}

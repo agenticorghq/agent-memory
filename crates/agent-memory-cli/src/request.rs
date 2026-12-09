@@ -356,6 +356,18 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
                     }
                     _ => (false, name.as_str()),
                 };
+                let flag = crate::source_flag::alias(fields, flag);
+                if let Some(anchor) = crate::source_flag::anchor(fields, &flag) {
+                    // `--source <uri>#<anchor>` (ingestion §9.1): the URI and the anchor in one value.
+                    let v = p.value()?.to_string_lossy().into_owned();
+                    let (uri, frag) = match v.find('#') {
+                        Some(i) => (&v[..i], &v[i..]),
+                        None => (v.as_str(), "#"),
+                    };
+                    assign(&mut root, &[anchor, crate::source_flag::field(anchor, "uri")], uri).map_err(Usage)?;
+                    assign(&mut root, &[anchor, crate::source_flag::field(anchor, "anchor")], frag).map_err(Usage)?;
+                    continue;
+                }
                 let path = resolve_path(fields, &flag.replace('-', "_")).map_err(Usage)?;
                 let last = path.last().ok_or_else(|| Usage("empty flag".into()))?;
                 let text = if matches!(last.kind, Kind::Bool) {

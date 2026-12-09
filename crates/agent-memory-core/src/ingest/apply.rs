@@ -97,6 +97,7 @@ pub fn apply(
             tags: vec![],
             created_by: created_by.clone(),
             has_detail: false,
+            source: None,
             stale: false,
             row_version: 0,
         };
