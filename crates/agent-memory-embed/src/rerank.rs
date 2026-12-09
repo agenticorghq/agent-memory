@@ -56,11 +56,18 @@ impl BertConfig {
 }
 
 fn linear(vb: &VarBuilder, i: usize, o: usize, p: &str) -> Result<Linear> {
-    Ok(Linear::new(vb.get((o, i), &format!("{p}.weight"))?, Some(vb.get(o, &format!("{p}.bias"))?)))
+    Ok(Linear::new(
+        vb.get((o, i), &format!("{p}.weight"))?,
+        Some(vb.get(o, &format!("{p}.bias"))?),
+    ))
 }
 
 fn norm(vb: &VarBuilder, n: usize, eps: f64, p: &str) -> Result<LayerNorm> {
-    Ok(LayerNorm::new(vb.get(n, &format!("{p}.weight"))?, vb.get(n, &format!("{p}.bias"))?, eps))
+    Ok(LayerNorm::new(
+        vb.get(n, &format!("{p}.weight"))?,
+        vb.get(n, &format!("{p}.bias"))?,
+        eps,
+    ))
 }
 
 struct Layer {
@@ -100,7 +107,14 @@ impl CrossEncoder {
             let l = vb.pp(format!("bert.encoder.layer.{i}"));
             let a = l.pp("attention.self");
             // One (3h, h) projection instead of three.
-            let w = Tensor::cat(&[a.get((h, h), "query.weight")?, a.get((h, h), "key.weight")?, a.get((h, h), "value.weight")?], 0)?;
+            let w = Tensor::cat(
+                &[
+                    a.get((h, h), "query.weight")?,
+                    a.get((h, h), "key.weight")?,
+                    a.get((h, h), "value.weight")?,
+                ],
+                0,
+            )?;
             let b = Tensor::cat(&[a.get(h, "query.bias")?, a.get(h, "key.bias")?, a.get(h, "value.bias")?], 0)?;
             layers.push(Layer {
                 qkv: Linear::new(w, Some(b)),
@@ -149,11 +163,19 @@ impl CrossEncoder {
     /// One post-LN layer; the last computes the CLS position only (the head reads nothing else).
     fn layer(&self, l: &Layer, x: &Tensor, mask: Option<&Tensor>, cls_only: bool) -> Result<Tensor> {
         let (b, s, h) = x.dims3()?;
-        let qkv = l.qkv.forward(x)?.reshape((b, s, 3, self.heads, self.head_dim))?.permute((2, 0, 3, 1, 4))?;
+        let qkv = l
+            .qkv
+            .forward(x)?
+            .reshape((b, s, 3, self.heads, self.head_dim))?
+            .permute((2, 0, 3, 1, 4))?;
         let q = (qkv.get(0)? * (self.head_dim as f64).powf(-0.5))?;
         let k = qkv.get(1)?.contiguous()?;
         let v = qkv.get(2)?.contiguous()?;
-        let (q, sq) = if cls_only { (q.narrow(2, 0, 1)?.contiguous()?, 1) } else { (q.contiguous()?, s) };
+        let (q, sq) = if cls_only {
+            (q.narrow(2, 0, 1)?.contiguous()?, 1)
+        } else {
+            (q.contiguous()?, s)
+        };
         let mut att = q.matmul(&k.t()?)?;
         if let Some(m) = mask {
             att = att.broadcast_add(m)?;

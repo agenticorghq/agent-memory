@@ -656,7 +656,10 @@ decay_base = 0.5
         assert_eq!(c.path("recall.rerank_best_model_dir"), Some(PathBuf::from("/m/best")));
         let mut e = agent_memory_core::EngineConfig::default();
         c.apply_engine(&mut e);
-        assert_eq!((e.recall.rerank_top, e.recall.rerank_budget_ms, e.recall.rerank_best_budget_ms), (10, 40, 500));
+        assert_eq!(
+            (e.recall.rerank_top, e.recall.rerank_budget_ms, e.recall.rerank_best_budget_ms),
+            (10, 40, 500)
+        );
         assert!(FileConfig::from_text("[recall]\nrerank = \"always\"\n", "c").is_err());
     }
 

@@ -656,7 +656,14 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             });
         }
         let rr_started = Instant::now();
-        let outcome = rerank::apply(&choices, &query, &mut ranked, |m: &Memory| m.text.as_str(), rerank_top, Some(deadline));
+        let outcome = rerank::apply(
+            &choices,
+            &query,
+            &mut ranked,
+            |m: &Memory| m.text.as_str(),
+            rerank_top,
+            Some(deadline),
+        );
         tr.rerank_us = trace::us(rr_started.elapsed());
         if let rerank::Outcome::Done { n, .. } = outcome {
             // A memory marked not relevant stays demoted (F1): its new score is scaled again.

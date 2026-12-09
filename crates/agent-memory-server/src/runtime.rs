@@ -220,7 +220,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     cfg.file.apply_engine(&mut engine_cfg);
     // Recall's cross-encoders (recall §3.7, round 28): on with the model manager or a configured
     // directory, unless `recall.rerank = "off"`; then the top 20 are reordered by default.
-    let rerank_dirs = (cfg.file.path("recall.rerank_model_dir"), cfg.file.path("recall.rerank_best_model_dir"));
+    let rerank_dirs = (
+        cfg.file.path("recall.rerank_model_dir"),
+        cfg.file.path("recall.rerank_best_model_dir"),
+    );
     let rerank_on = cfg!(feature = "embed")
         && cfg.file.str("recall.rerank") != Some("off")
         && (cfg.models.is_some() || rerank_dirs.0.is_some() || rerank_dirs.1.is_some());
@@ -256,7 +259,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         .filter(|(_, d, _)| cfg.models.is_some() || d.is_some())
         .map(|(manifest, dir, target)| crate::rerank_loader::Slot { manifest, dir, target })
         .collect();
-        Some(crate::rerank_loader::RerankLoader::start(slots, layout.root.join("models"), cfg.models.clone()))
+        Some(crate::rerank_loader::RerankLoader::start(
+            slots,
+            layout.root.join("models"),
+            cfg.models.clone(),
+        ))
     } else {
         None
     };

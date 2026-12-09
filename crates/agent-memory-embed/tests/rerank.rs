@@ -12,7 +12,10 @@ fn dir() -> Option<PathBuf> {
         Some(d) if !d.is_empty() => Some(PathBuf::from(d)),
         _ => {
             use std::io::Write;
-            let _ = writeln!(std::io::stderr(), "SKIPPED: cross-encoder parity: AGENT_MEMORY_RERANK_DIR is not set");
+            let _ = writeln!(
+                std::io::stderr(),
+                "SKIPPED: cross-encoder parity: AGENT_MEMORY_RERANK_DIR is not set"
+            );
             None
         }
     }
@@ -25,7 +28,13 @@ fn minilm_matches_onnxruntime() {
     let q1 = "Where did I go hiking last weekend?";
     let q2 = "What is my dog's name?";
     let a = r
-        .score(q1, &["Last Saturday I went hiking at Mount Tamalpais with my sister.", "I bought a new laptop for work, a ThinkPad X1."])
+        .score(
+            q1,
+            &[
+                "Last Saturday I went hiking at Mount Tamalpais with my sister.",
+                "I bought a new laptop for work, a ThinkPad X1.",
+            ],
+        )
         .unwrap();
     let b = r
         .score(

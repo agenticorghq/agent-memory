@@ -219,11 +219,15 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
     }
     let (emb, cache, emb_info) = embedder(o)?;
     let reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>> = match &o.rerank {
-        Some(d) => Some(Arc::new(agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?)),
+        Some(d) => Some(Arc::new(
+            agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?,
+        )),
         None => None,
     };
     let reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>> = match &o.rerank_best {
-        Some(d) => Some(Arc::new(agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?)),
+        Some(d) => Some(Arc::new(
+            agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?,
+        )),
         None => None,
     };
     let conditions = if o.tune.is_empty() {
