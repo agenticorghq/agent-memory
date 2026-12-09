@@ -114,8 +114,8 @@ so a bump quarantines the older lessons until they prove themselves again.
 | Where | Change |
 | --- | --- |
 | Storage | `MemoryChange.epoch` (re-stamp) on both backends; no migration. The memory backend's `claim` moved to `jobs.rs` (file ratchet) |
-| Core | `write/epochs.rs` (`EpochBump`, `current`); intake and extraction stamp the epoch; `write/utility.rs` rates suspect lessons and restores them; `revise restore` takes suspect lessons |
-| Tests | `c3_epochs` (both backends: only older lessons in the stack become suspect, later writes carry the new epoch, admin only; the 0.7 rank and SUSPECT section; harm keeps suspect, 0.25 is not proof, full help and restore re-stamp) |
+| Core | `write/epochs.rs` (`EpochBump`, `current`); intake and extraction stamp the epoch; `write/utility.rs` rates suspect lessons and restores them; `revise restore` takes suspect lessons; recall applies the status factor `S` again after the cross-encoder (`rated::status`), which otherwise gave a suspect, probation or staged memory back its full score |
+| Tests | `c3_epochs` (both backends: only older lessons in the stack become suspect, later writes carry the new epoch, admin only; the 0.7 rank and SUSPECT section; harm keeps suspect, 0.25 is not proof, full help and restore re-stamp; suspect still ranks lower after the cross-encoder) |
 
 ### Open
 

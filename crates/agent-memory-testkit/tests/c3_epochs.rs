@@ -21,9 +21,16 @@ struct Fx {
 }
 
 fn fx(kind: BackendKind) -> Fx {
+    fx_with(kind, EngineConfig::default(), None)
+}
+
+fn fx_with(kind: BackendKind, cfg: EngineConfig, reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>) -> Fx {
     let inst = kind.make().unwrap();
     let clock = Arc::new(VirtualClock::new(T0));
-    let engine = Engine::open(EngineConfig::default(), inst.backend, clock, Arc::new(SeqIds::new(9)));
+    let mut engine = Engine::open(cfg, inst.backend, clock, Arc::new(SeqIds::new(9)));
+    if let Some(r) = reranker {
+        engine = engine.with_reranker(r);
+    }
     let f = Fx {
         engine: Arc::new(engine),
         _dir: inst.dir,
@@ -195,5 +202,48 @@ fn suspect_lessons_come_back_by_use_or_restore() {
         assert_eq!((f.row(&a).0, f.row(&a).2), (Status::Active, 2), "{k:?}: proven in epoch 2");
         f.agent("Revise", json!({"ref": b, "action": "restore"}));
         assert_eq!((f.row(&b).0, f.row(&b).2), (Status::Active, 2), "{k:?}: restored into epoch 2");
+    });
+}
+
+/// Prefers a passage that names a release tag.
+struct Tags;
+
+impl agent_memory_core::ports::Reranker for Tags {
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn score(&self, _q: &str, p: &[&str]) -> std::result::Result<Vec<f32>, agent_memory_core::ports::EmbedError> {
+        Ok(p.iter().map(|t| if t.contains("tag") { 1.0 } else { 0.0 }).collect())
+    }
+}
+
+/// The cross-encoder (round 28) reorders by text alone; a suspect lesson keeps its 0.7 after it,
+/// so it ranks below an active one the cross-encoder liked less.
+#[test]
+fn suspect_holds_after_the_cross_encoder() {
+    both(|k| {
+        let mut cfg = EngineConfig::default();
+        cfg.recall.rerank_top = 20;
+        cfg.recall.rerank_budget_ms = 1;
+        let f = fx_with(k, cfg, Some(Arc::new(Tags)));
+        let q = "how to roll back the billing deploy";
+        let a = f.remember_stack("Roll back the billing deploy with the previous release tag.", "lesson", "svelte@5");
+        let b = f.remember("Roll back the billing deploy by reverting the last migration.", "lesson");
+        f.settle();
+        let order = || -> Vec<String> {
+            let d = f.agent("Recall", json!({"query": q}));
+            d["data"]["memories"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["ref"].as_str().unwrap().to_string())
+                .filter(|r| *r == a || *r == b)
+                .collect()
+        };
+        assert_eq!(order(), [a.clone(), b.clone()], "{k:?}: the cross-encoder prefers the tag");
+        f.bump("stack:svelte@6", Some("svelte"));
+        assert_eq!(f.row(&a).0, Status::Suspect, "{k:?}");
+        assert_eq!(order(), [b.clone(), a.clone()], "{k:?}: suspect still ranks at 0.7");
     });
 }

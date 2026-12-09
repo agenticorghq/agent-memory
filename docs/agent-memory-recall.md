@@ -360,9 +360,10 @@ candidates (20 once a model is configured, 0 otherwise) to a cross-encoder, whic
 each memory's gist together and scores the pair. Those candidates are put in its order; the rest keep
 theirs. The scores recall returns stay the fused ones, handed out again in the new order, so they
 still fall from first to last. A memory demoted by feedback ([§3.2](#32-fusion-and-multipliers), F1)
-has its new score scaled by its demotion again, and a rated preference or lesson by its `U`
-([§11](#11-utility-model), C2), so the cross-encoder undoes neither a "not relevant" mark nor what
-the agents' ratings taught.
+has its new score scaled by its demotion again, a rated preference or lesson by its `U`
+([§11](#11-utility-model), C2), and a suspect, probation or own staged memory by its status factor
+`S` ([§12](#12-epochs-and-quarantine), C3), so the cross-encoder undoes neither a "not relevant"
+mark, what the agents' ratings taught, nor a quarantine.
 
 **Two models, chosen per call.** The server holds a fast and a best cross-encoder. The best runs
 when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (500), and then
