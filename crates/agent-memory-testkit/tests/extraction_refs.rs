@@ -450,3 +450,73 @@ fn a_submit_after_a_person_was_forgotten_is_refused_and_requeued() {
         assert!(r.ok(), "the fresh claim carries the new epoch: {:?}", r.raw().error);
     });
 }
+
+// ---- P2 C1: the job queue's A2-1 cases ----
+
+fn try_claim(f: &Fx, worker: &str) -> Vec<agent_memory_proto_job::Job> {
+    Worker::new(&f.engine, &RecordedExtractor::replay("/nonexistent"), worker)
+        .claim(5, &[AGENT.to_string()])
+        .unwrap()
+}
+
+fn depth(f: &Fx) -> PipelineDepth {
+    store(f).read().unwrap().pipeline_depth().unwrap()
+}
+
+/// A2-1: a leased job is invisible to other claims; after the lease expires another worker
+/// reclaims it with a new lease, the first worker's late submit is refused and applies nothing,
+/// and the new lease's submit applies once.
+#[test]
+fn a_leased_job_is_claimed_once_and_an_expired_lease_is_reclaimed() {
+    on_both(|kind| {
+        let f = fx(kind);
+        ingest(&f, &fixture()["episodes"][0]).unwrap();
+        let first = try_claim(&f, "w1");
+        assert_eq!(first.len(), 1, "{kind:?}");
+        assert!(try_claim(&f, "w2").is_empty(), "{kind:?}: claim exclusion");
+        f.clock.advance(i64::from(agent_memory_core::ingest::worker::LEASE_MS) + 1).unwrap();
+        let second = try_claim(&f, "w2");
+        assert_eq!(second.len(), 1, "{kind:?}: the expired lease is reclaimed");
+        assert_eq!(second[0].job, first[0].job);
+        assert_ne!(second[0].lease, first[0].lease);
+        let good = fixture()["episodes"][0]["output"].to_string();
+        let late = submit(&f, &first[0].job, &first[0].lease, &good);
+        assert_eq!(late.code, Some(agent_memory_core::proto::v1::ErrorCode::Conflict), "{kind:?}");
+        assert!(extracted(&f).is_empty(), "{kind:?}: the stale submit applied nothing");
+        assert!(submit(&f, &second[0].job, &second[0].lease, &good).ok(), "{kind:?}");
+        assert!(!extracted(&f).is_empty(), "{kind:?}");
+        assert_eq!(depth(&f).leased_jobs, 0, "{kind:?}");
+    });
+}
+
+/// A2-1: a dead job comes back with `maintain requeue` and can then succeed.
+#[test]
+fn a_dead_job_is_requeued_and_then_applies() {
+    on_both(|kind| {
+        let f = fx(kind);
+        ingest(&f, &fixture()["episodes"][0]).unwrap();
+        for _ in 0..2 {
+            let job = claim_one(&f);
+            assert!(submit(&f, &job.job, &job.lease, "[]").ok(), "{kind:?}");
+            f.clock.advance(60_000).unwrap();
+        }
+        let d = depth(&f);
+        assert_eq!((d.ready_jobs, d.dead_jobs), (0, 1), "{kind:?}: dead after two invalid payloads");
+        let req = agent_memory_core::proto::v1::MaintainRequest {
+            meta: Some(RequestMeta::default()),
+            input: Some(agent_memory_core::proto::v1::MaintainInput {
+                job: "requeue".into(),
+                agent_id: Some(AGENT.into()),
+                ..Default::default()
+            }),
+        };
+        let r = f.engine.handle(&admin(), "Maintain", &req.encode_to_vec());
+        assert!(r.ok(), "{kind:?}: {r:?}");
+        let d = depth(&f);
+        assert_eq!((d.ready_jobs, d.dead_jobs), (1, 0), "{kind:?}: requeued");
+        let job = claim_one(&f);
+        let good = fixture()["episodes"][0]["output"].to_string();
+        assert!(submit(&f, &job.job, &job.lease, &good).ok(), "{kind:?}");
+        assert!(!extracted(&f).is_empty(), "{kind:?}");
+    });
+}
