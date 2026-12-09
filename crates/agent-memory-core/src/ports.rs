@@ -278,6 +278,15 @@ pub trait Embedder: Send + Sync {
     }
 }
 
+/// A cross-encoder that scores (query, passage) pairs jointly (recall §3.7): recall reorders its
+/// top candidates by these scores when `recall.rerank_top` is above 0.
+pub trait Reranker: Send + Sync {
+    /// Whether it can score now (loaded); recall skips it otherwise (`rerank_unavailable`).
+    fn ready(&self) -> bool;
+    /// One relevance score per passage, higher is more relevant; only the order is used.
+    fn score(&self, query: &str, passages: &[&str]) -> Result<Vec<f32>, EmbedError>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

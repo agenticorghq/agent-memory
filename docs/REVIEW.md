@@ -1,8 +1,10 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 28](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20) (a cross-encoder reorders
+recall's top 20), is first below, then
 [round 27](#round-27-2026-12-08-t1-threads-and-provenance) (threads and provenance: one agent, many
-threads, one memory), is first below, then
+threads, one memory), then
 [round 26](#round-26-2026-12-08-feedback-that-changes-recall-f1) (feedback that changes recall, and
 hook outcomes recorded without signals), then
 [round 25](#round-25-2026-12-08-importance-ranks-again) (importance ranks again; relative dates,
@@ -86,6 +88,22 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 28 (2026-12-08): a cross-encoder reorders recall's top 20
+
+The owner's target is at least 90 % LongMemEval QA (85.3 % in I2) without a paid run for now, so the
+round is measured on free retrieval metrics. Gating `R` (recency) to near-ties, as round 25 did for
+`I`, lowered them and is not shipped. A cross-encoder over the fused top 20 is the largest gain found
+so far ([results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-100 | **Cross-encoders reorder recall's top 20, the model chosen per call** ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)). A `Reranker` port in core; BERT classifiers on candle in `agent-memory-embed` (parity with onnxruntime within 0.001). Two pinned models, downloaded and verified by the model manager: the fast ms-marco-TinyBERT-L2-v2 (NDCG@10 0.736 to 0.786, about 25 ms) when the call's deadline (default: the later of the server's and 99 ms) leaves `recall.rerank_budget_ms` (30), and the best ms-marco-MiniLM-L6-v2 (0.736 to 0.825, about 250 ms) when it leaves `recall.rerank_best_budget_ms` (400), which a caller asks for with a longer `deadline_ms`; otherwise `rerank_late`. Scores stay the fused ones in the new order; feedback demotion is applied again after it. On by default (`recall.rerank = "auto"`); the owner chose "both, chosen per call" (2026-12-09) |
+
+Open: single-session-assistant (5 questions) drops from 0.886 to 0.686, since MS MARCO cross-encoders
+favour passages that answer the question over the assistant turn it quotes; bge-reranker-base
+(multilingual, MIT) matched MiniLM-L6 on English at about 15 times the cost, so a multilingual
+default needs a smaller model.
 
 ## Round 27 (2026-12-08): T1, threads and provenance
 

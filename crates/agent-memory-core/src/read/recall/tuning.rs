@@ -92,6 +92,8 @@ pub struct RecallTuning {
     pub temporal: TemporalTuning,
     pub advice: AdviceTuning,
     pub neighbours: NeighbourTuning,
+    /// Bench lever: `recall.rerank_top` for this condition (`None`: the configuration's).
+    pub rerank_top: Option<usize>,
 }
 
 impl RecallTuning {

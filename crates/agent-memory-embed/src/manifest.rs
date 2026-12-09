@@ -77,6 +77,80 @@ pub const GRANITE_R2: Manifest = Manifest {
     centre_blake3: "f7c1a2dffe638ae63cf9abefa7f8dfec7387b57ee1de583d62f8e22a248eb33f",
 };
 
+/// blake3 of no bytes: the cross-encoders have no code centre.
+const EMPTY_BLAKE3: &str = "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262";
+
+/// The fast cross-encoder of recall §3.7 (round 28): ms-marco-TinyBERT-L2-v2, Apache-2.0, 2 layers
+/// of 128. On LongMemEval-S, reordering the top 20 took turn NDCG@10 from 0.736 to 0.786 for about
+/// 20 to 30 ms of CPU.
+pub const RERANK_FAST: Manifest = Manifest {
+    model: "ms-marco-TinyBERT-L2-v2",
+    repo: "cross-encoder/ms-marco-TinyBERT-L2-v2",
+    revision: "81d1926f67cb8eee2c2be17ca9f793c7c3bd20cc",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 787,
+            blake3: "59abdfa33a0d45232ea5d22498b9ef4798423df03374083980ffa55ef31ed87a",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 17_552_980,
+            blake3: "50860a9a6651c93dbf80a1ddd76b089282e2c21de3d1ad2cec8e42f17dadd4b7",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 711_396,
+            blake3: "6e933bf59db40b8b2a0de480fe5006662770757e1e1671eb7e48ff6a5f00b0b4",
+        },
+    ],
+    dims: 1,
+    pooling: "logit",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 256,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// The best cross-encoder of recall §3.7 (round 28): ms-marco-MiniLM-L6-v2, Apache-2.0, 6 layers
+/// of 384. Turn NDCG@10 0.736 to 0.825 through the engine, for about 250 ms of CPU.
+pub const RERANK_BEST: Manifest = Manifest {
+    model: "ms-marco-MiniLM-L6-v2",
+    repo: "cross-encoder/ms-marco-MiniLM-L6-v2",
+    revision: "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 794,
+            blake3: "ee19a087f289e669bdff26489f2906364763fc3d4968558793191c0105371b92",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 90_870_598,
+            blake3: "b920ca7ccc042c2ec25f1a86dede1783ddb6f2e8147d672889b898c016c7b8ce",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 711_396,
+            blake3: "6e933bf59db40b8b2a0de480fe5006662770757e1e1671eb7e48ff6a5f00b0b4",
+        },
+    ],
+    dims: 1,
+    pooling: "logit",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 256,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
 impl Manifest {
     pub fn file(&self, name: &str) -> Option<&ModelFile> {
         self.files.iter().find(|f| f.name == name)
@@ -163,5 +237,8 @@ mod tests {
         let norm = c.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>().sqrt();
         assert!((norm - 0.8336).abs() < 1e-3, "{norm}");
         assert!(verify(&GRANITE_R2, Path::new("/nonexistent")).is_err_and(|e| e == VerifyError::Missing("config.json")));
+        for m in [RERANK_FAST, RERANK_BEST] {
+            assert!(verify(&m, Path::new("/nonexistent")).is_err_and(|e| e == VerifyError::Missing("config.json")));
+        }
     }
 }

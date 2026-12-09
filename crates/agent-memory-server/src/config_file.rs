@@ -87,6 +87,12 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.embed_first", Kind::Bool, true),
     ("recall.salience_factor", Kind::Bool, true),
     ("recall.lexical_max_terms", Kind::Int(1, 1024), true),
+    ("recall.rerank", Kind::Word(&["auto", "off"]), true),
+    ("recall.rerank_model_dir", Kind::Str, true),
+    ("recall.rerank_best_model_dir", Kind::Str, true),
+    ("recall.rerank_top", Kind::Int(0, 100), true),
+    ("recall.rerank_budget_ms", Kind::Int(1, 10_000), true),
+    ("recall.rerank_best_budget_ms", Kind::Int(1, 10_000), true),
     ("worker.extractor", Kind::Word(&["none", "command", "http"]), false),
     ("worker.prompt_profile", Kind::Word(&["agent", "conversation"]), false),
     ("worker.command", Kind::Strs, false),
@@ -487,6 +493,16 @@ impl FileConfig {
         }
     }
 
+    /// A path key (`recall.rerank_model_dir`, `recall.rerank_best_model_dir`) with a leading `~`
+    /// expanded.
+    pub fn path(&self, key: &str) -> Option<PathBuf> {
+        let p = self.str(key)?;
+        match p.strip_prefix("~/") {
+            Some(rest) => std::env::var_os("HOME").map(|h| PathBuf::from(h).join(rest)),
+            None => Some(PathBuf::from(p)),
+        }
+    }
+
     /// `server.data_root` with a leading `~` expanded.
     pub fn data_root(&self) -> Option<PathBuf> {
         let p = self.str("server.data_root")?;
@@ -519,6 +535,15 @@ impl FileConfig {
         }
         if let Some(n) = self.int("recall.lexical_max_terms") {
             r.lexical_max_terms = Some(n as usize);
+        }
+        if let Some(n) = self.int("recall.rerank_top") {
+            r.rerank_top = n as usize;
+        }
+        if let Some(n) = self.int("recall.rerank_budget_ms") {
+            r.rerank_budget_ms = n as u64;
+        }
+        if let Some(n) = self.int("recall.rerank_best_budget_ms") {
+            r.rerank_best_budget_ms = n as u64;
         }
         if let Some(n) = self.int("limits.rules_always_max_tokens") {
             e.rules_always_max_tokens = n as u32;
@@ -618,6 +643,24 @@ decay_base = 0.5
         assert_eq!(c.float("model.decay_base"), Some(0.5));
         let (unix, tls) = c.listeners().unwrap().unwrap();
         assert!(unix.is_some() && tls.unwrap().port() == 7720);
+    }
+
+    #[test]
+    fn the_rerank_keys_apply() {
+        let c = FileConfig::from_text(
+            "[recall]\nrerank = \"auto\"\nrerank_model_dir = \"/m/fast\"\nrerank_best_model_dir = \"/m/best\"\nrerank_top = 10\nrerank_budget_ms = 40\nrerank_best_budget_ms = 500\n",
+            "c",
+        )
+        .unwrap();
+        assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+        assert_eq!(c.path("recall.rerank_best_model_dir"), Some(PathBuf::from("/m/best")));
+        let mut e = agent_memory_core::EngineConfig::default();
+        c.apply_engine(&mut e);
+        assert_eq!(
+            (e.recall.rerank_top, e.recall.rerank_budget_ms, e.recall.rerank_best_budget_ms),
+            (10, 40, 500)
+        );
+        assert!(FileConfig::from_text("[recall]\nrerank = \"always\"\n", "c").is_err());
     }
 
     #[test]

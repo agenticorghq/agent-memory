@@ -47,13 +47,15 @@ fn data<O: Message + Default>(r: &Reply) -> O {
 
 impl Fx {
     fn new() -> Fx {
+        Fx::with(EngineConfig::default(), None)
+    }
+
+    fn with(cfg: EngineConfig, reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>) -> Fx {
         let clock = Arc::new(VirtualClock::new(T0));
-        let engine = Engine::open(
-            EngineConfig::default(),
-            Arc::new(MemoryBackend::new()),
-            clock.clone(),
-            Arc::new(SeqIds::new(7)),
-        );
+        let mut engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(7)));
+        if let Some(r) = reranker {
+            engine = engine.with_reranker(r);
+        }
         let f = Fx { engine, clock };
         let r = f.call(
             &Caller::admin("adm"),
@@ -459,4 +461,41 @@ fn recall_lines_carry_relative_dates_and_newest_marks() {
     let line = |r: &str| t.lines().find(|l| l.contains(r)).unwrap_or_default().to_string();
     assert!(line(&old).contains("(since 2026-03-01, 12 days ago; older)"), "{t}");
     assert!(line(&new).contains("(since 2026-03-11, 2 days ago; newest of 2)"), "{t}");
+}
+
+/// Scores a passage by whether it names a gravel bike.
+struct Gravel;
+
+impl agent_memory_core::ports::Reranker for Gravel {
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn score(&self, _q: &str, p: &[&str]) -> std::result::Result<Vec<f32>, agent_memory_core::ports::EmbedError> {
+        Ok(p.iter().map(|t| if t.contains("gravel") { 1.0 } else { 0.0 }).collect())
+    }
+}
+
+#[test]
+fn rerank_reorders_the_top_candidates() {
+    let mut cfg = EngineConfig::default();
+    cfg.recall.rerank_top = 20;
+    cfg.recall.rerank_budget_ms = 1;
+    let f = Fx::with(cfg.clone(), Some(Arc::new(Gravel)));
+    let road = f.remember("Maya rides her bike to work, a bike bike bike.", None, &[]);
+    let gravel = f.remember("Maya bought a gravel bike.", None, &[]);
+    f.settle();
+    let (out, meta) = f.recall(q("Maya bike"));
+    let refs: Vec<&str> = out.memories.iter().map(|m| m.r#ref.as_str()).collect();
+    assert_eq!(refs, [gravel.as_str(), road.as_str()], "{}", out.text);
+    assert!(!meta.degraded.iter().any(|d| d.starts_with("rerank")), "{:?}", meta.degraded);
+    let s: Vec<f32> = out.memories.iter().map(|m| m.score.unwrap_or_default()).collect();
+    assert!(s[0] >= s[1], "scores still fall: {s:?}");
+    // Without a cross-encoder the order stays and recall says why.
+    let f = Fx::with(cfg, None);
+    f.remember("Maya rides her bike to work, a bike bike bike.", None, &[]);
+    f.remember("Maya bought a gravel bike.", None, &[]);
+    f.settle();
+    let (_, meta) = f.recall(q("Maya bike"));
+    assert!(meta.degraded.contains(&"rerank_unavailable".to_string()), "{:?}", meta.degraded);
 }
