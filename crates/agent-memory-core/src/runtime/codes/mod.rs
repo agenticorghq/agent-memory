@@ -313,6 +313,27 @@ impl Codes {
     }
 }
 
+impl Codes {
+    /// [`Codes::search`] over a space and its aside space (`<space>#aside`, recall §3.1): a memory
+    /// scores the higher of its two cosines; the `k` best memories. `Ok(None)` when neither space
+    /// exists.
+    pub fn search_keys(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
+        let main = self.search(agent, txn, q)?;
+        let name = format!("{}{}", q.space, crate::model::vectors::ASIDE_SUFFIX);
+        let aside = self.search(agent, txn, &VectorQuery { space: &name, ..*q })?;
+        let Some(aside) = aside else { return Ok(main) };
+        let mut best: HashMap<MemRid, f32> = HashMap::new();
+        for (r, c) in main.into_iter().flatten().chain(aside) {
+            let e = best.entry(r).or_insert(c);
+            *e = e.max(c);
+        }
+        let mut out: Vec<(MemRid, f32)> = best.into_iter().collect();
+        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        out.truncate(q.k);
+        Ok(Some(out))
+    }
+}
+
 /// The outcome of [`Engine::vector_knn`](crate::Engine::vector_knn).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Knn {

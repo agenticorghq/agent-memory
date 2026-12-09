@@ -121,6 +121,31 @@ pub fn f32_from_bytes(b: &[u8]) -> Vec<f32> {
     b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
 }
 
+/// The suffix of the aside space's name: `<space>#aside` (recall §3.1, round 31).
+pub const ASIDE_SUFFIX: &str = "#aside";
+
+/// Shortest sentence that counts (characters): shorter pieces are greetings or fragments.
+const MIN_SENTENCE: usize = 16;
+
+/// The aside key of a gist (recall §3.1, round 31): the text after its first sentence, when the
+/// gist has at least two sentences. A long message usually opens with its topic, and the facts said
+/// in passing ("by the way, I saw an ENT specialist") are lost in its one embedding; a second
+/// vector of the rest lets vector search find them. `None` for a single sentence.
+pub fn aside_text(gist: &str) -> Option<String> {
+    let mut parts: Vec<&str> = Vec::new();
+    let mut start = 0;
+    let b = gist.as_bytes();
+    for (i, c) in gist.char_indices() {
+        if matches!(c, '.' | '!' | '?') && b.get(i + 1).is_some_and(|n| n.is_ascii_whitespace()) {
+            parts.push(&gist[start..=i]);
+            start = i + 1;
+        }
+    }
+    parts.push(&gist[start..]);
+    let parts: Vec<&str> = parts.into_iter().map(str::trim).filter(|p| p.chars().count() >= MIN_SENTENCE).collect();
+    (parts.len() >= 2).then(|| parts[1..].join(" "))
+}
+
 /// blake3 hex of a centre's bytes (`embedding_spaces.center_hash`).
 pub fn center_hash(centre: &[f32]) -> String {
     blake3::hash(&f32_bytes(centre)).to_hex().to_string()
@@ -128,6 +153,14 @@ pub fn center_hash(centre: &[f32]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_aside_is_the_text_after_the_first_sentence() {
+        let t = "I need tips on energy levels. By the way, an ENT specialist diagnosed me with sinusitis. Thanks!";
+        assert_eq!(super::aside_text(t).as_deref(), Some("By the way, an ENT specialist diagnosed me with sinusitis."));
+        assert_eq!(super::aside_text("One sentence only, with no second one."), None);
+        assert_eq!(super::aside_text("v1.2 is out and works well for us now"), None);
+    }
+
     use super::*;
 
     #[test]

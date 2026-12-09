@@ -71,6 +71,8 @@ pub struct Options {
     pub max_tokens: u32,
     /// The cross-encoder's directory (recall §3.7, round 28), for `--tune name:rr=N` conditions.
     pub rerank: Option<PathBuf>,
+    /// Index aside keys (recall §3.1, round 31; `--no-aside-keys` turns them off).
+    pub aside_keys: bool,
     /// The best cross-encoder's directory: with a bench deadline of 10 s it is the one used.
     pub rerank_best: Option<PathBuf>,
 }
@@ -266,6 +268,7 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
                     max_tokens: o.max_tokens,
                     reranker: reranker.clone(),
                     reranker_best: reranker_best.clone(),
+                    aside_keys: o.aside_keys,
                 };
                 let r = agent::run(&questions[i], &settings);
                 if let Ok(r) = &r {

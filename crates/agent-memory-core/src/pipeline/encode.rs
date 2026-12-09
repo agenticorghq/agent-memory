@@ -28,6 +28,8 @@ use super::{jobs, StageCtx};
 pub struct Plan {
     pub row_version: u64,
     pub vector: Option<Vec<f32>>,
+    /// The aside key's vector (`aside_text`, recall §3.1): a gist of two sentences or more.
+    pub aside: Option<Vec<f32>>,
     /// `1 − max similarity` to the current memories, `None` when there was nothing to compare.
     pub novelty: Option<f32>,
     /// Existing nodes the gist or the detail names.
@@ -114,16 +116,33 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     };
     let by_rid: HashMap<MemRid, &Memory> = rows.iter().map(|m| (m.rid, m)).collect();
     let mut vectors: HashMap<MemRid, Vec<f32>> = HashMap::new();
+    let mut asides: HashMap<MemRid, Vec<f32>> = HashMap::new();
     if let (Some(e), Some(_)) = (engine.embedder.as_ref(), space_spec(engine)) {
-        let texts: Vec<(MemRid, &str)> = rows.iter().map(|m| (m.rid, m.text.as_str())).collect();
+        // The gists, then the aside keys (flagged), embedded in the same batches.
+        let aside: Vec<(MemRid, String)> = if engine.cfg.aside_keys {
+            rows.iter()
+                .filter_map(|m| crate::model::vectors::aside_text(&m.text).map(|t| (m.rid, t)))
+                .collect()
+        } else {
+            vec![]
+        };
+        let texts: Vec<(MemRid, &str, bool)> = rows
+            .iter()
+            .map(|m| (m.rid, m.text.as_str(), false))
+            .chain(aside.iter().map(|(r, t)| (*r, t.as_str(), true)))
+            .collect();
         // Batches of at most 32 gists, and at most `embedding.background_threads` of them being
         // embedded at once across the pipeline workers (ingestion §3.3).
         for chunk in texts.chunks(e.max_batch().clamp(1, 32)) {
             let batch: Vec<&str> = chunk.iter().map(|x| x.1).collect();
             let _gate = engine.embed_gate.enter();
             if let Ok(vs) = e.embed(Purpose::Document, &batch) {
-                for ((rid, _), v) in chunk.iter().zip(vs) {
-                    vectors.insert(*rid, v);
+                for ((rid, _, is_aside), v) in chunk.iter().zip(vs) {
+                    if *is_aside {
+                        asides.insert(*rid, v);
+                    } else {
+                        vectors.insert(*rid, v);
+                    }
                 }
             }
         }
@@ -138,6 +157,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         .filter_map(|(job, rid)| {
             let m = by_rid.get(&rid)?;
             let vector = vectors.remove(&rid);
+            let aside = asides.remove(&rid);
             let (mut novelty, mut spotted) = (None, vec![]);
             if encoding.contains(&job) {
                 spotted = spot_nodes(snap.as_ref(), m);
@@ -164,6 +184,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 Plan {
                     row_version: m.row_version,
                     vector,
+                    aside,
                     novelty,
                     spotted,
                 },
@@ -174,9 +195,18 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
 
 /// The active space of the embedder in this store, created on first use.
 fn space_id(txn: &mut dyn WriteTxn, spec: &EmbeddingSpaceSpec, now: Millis) -> Result<SpaceId, ApiError> {
+    put_space(txn, spec, spec.space_name(), now)
+}
+
+/// The aside space of the active space (`<space>#aside`, recall §3.1): same model, its own codes.
+pub fn aside_space_name(spec: &EmbeddingSpaceSpec) -> String {
+    format!("{}{}", spec.space_name(), crate::model::vectors::ASIDE_SUFFIX)
+}
+
+fn put_space(txn: &mut dyn WriteTxn, spec: &EmbeddingSpaceSpec, name: String, now: Millis) -> Result<SpaceId, ApiError> {
     Ok(txn.put_space(&EmbeddingSpace {
         id: 0,
-        name: spec.space_name(),
+        name,
         model: spec.model.clone(),
         weights_hash: spec.weights_hash.clone(),
         dims: spec.dims,
@@ -248,6 +278,32 @@ pub fn apply(
         // SPEC: ingestion §3.2 "flags the memory" without naming the flag; E1a's flag is the
         // pending `reembed` job (kind 11) itself, claimed only while the embedder is ready.
         _ => txn.enqueue(&[jobs::new_job_for(JobKind::Reembed, &m, ctx.now)])?,
+    }
+    if let (Some(v), Some(spec)) = (plan.and_then(|p| p.aside.as_ref()), spec) {
+        if v.len() == spec.dims as usize {
+            let name = aside_space_name(spec);
+            let space = put_space(txn, spec, name.clone(), ctx.now)?;
+            let code = centred_code(v, &spec.code_center);
+            let rids = txn.put_vectors(
+                space,
+                &[VectorWrite {
+                    memory: m.rid,
+                    vec: v.clone(),
+                    code: code.clone(),
+                }],
+            )?;
+            if let Some(rid) = rids.first() {
+                added.push(Added {
+                    space: name,
+                    memory: m.rid,
+                    row: CodeRow {
+                        rid: *rid,
+                        code,
+                        flags: code_flags(m.tier, m.status, m.valid_to.is_some()),
+                    },
+                });
+            }
+        }
     }
     if !reembed {
         if let Some(p) = plan {

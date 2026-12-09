@@ -327,6 +327,7 @@ pub struct Settings<'a> {
     /// The cross-encoder the `rr=N` conditions use.
     pub reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
     pub reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
+    pub aside_keys: bool,
 }
 
 /// Runs one question end to end.
@@ -353,6 +354,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         extract_jobs: s.episodes && s.extract_cache.is_some(),
         date_events: s.date_events,
         supersede_extracted: s.supersede_extracted,
+        aside_keys: s.aside_keys,
         ..EngineConfig::default()
     };
     let mut engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());

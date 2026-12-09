@@ -262,7 +262,7 @@ fn vector_search(
         filter: f,
         deep,
     };
-    Ok(match ctx.engine.codes.search(&agent, txn, &q)? {
+    Ok(match ctx.engine.codes.search_keys(&agent, txn, &q)? {
         Some(hits) => Ok(hits.into_iter().map(|h| (h.0, f64::from(h.1))).collect()),
         None => Err("vector_unavailable"),
     })
@@ -619,19 +619,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
     // budget fits before the call's deadline (without one, the server's deadline but at least the
     // 99 ms end-to-end target), else by the fast one.
-    let rerank_top = tuning.rerank_top.unwrap_or(rc.rerank_top);
-    if rerank_top > 0 {
+    let (fast_top, best_top) = match tuning.rerank_top {
+        Some(n) => (n, n),
+        None => (rc.rerank_top, rc.rerank_best_top),
+    };
+    if fast_top.max(best_top) > 0 {
         let deadline = hard.unwrap_or(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS)));
-        let choices = rerank::choices(ctx.engine.reranker_best.as_deref(), ctx.engine.reranker.as_deref(), &rc);
+        let choices = rerank::choices(ctx.engine.reranker_best.as_deref(), ctx.engine.reranker.as_deref(), &rc, best_top, fast_top);
         let rr_started = Instant::now();
-        let outcome = rerank::apply(
-            &choices,
-            &query,
-            &mut ranked,
-            |m: &Memory| m.text.as_str(),
-            rerank_top,
-            Some(deadline),
-        );
+        let outcome = rerank::apply(&choices, &query, &mut ranked, |m: &Memory| m.text.as_str(), Some(deadline));
         tr.rerank_us = trace::us(rr_started.elapsed());
         if let rerank::Outcome::Done { n, .. } = outcome {
             // A rated lesson keeps its `U` and a memory marked not relevant stays demoted (F1): the

@@ -27,6 +27,9 @@ pub enum BackendChoice {
     Sqlite,
 }
 
+/// The candidates the best cross-encoder reorders by default (recall §3.7, round 31).
+const BEST_TOP: usize = 30;
+
 /// How a server is started.
 pub struct ServeConfig {
     pub layout: Layout,
@@ -233,6 +236,9 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         && (cfg.models.is_some() || rerank_dirs.0.is_some() || rerank_dirs.1.is_some());
     if rerank_on && !cfg.file.has("recall.rerank_top") {
         engine_cfg.recall.rerank_top = 20;
+    }
+    if rerank_on && !cfg.file.has("recall.rerank_best_top") {
+        engine_cfg.recall.rerank_best_top = BEST_TOP;
     }
     #[allow(unused_mut)]
     let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
