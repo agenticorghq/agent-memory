@@ -420,6 +420,8 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
     }
     // C2: a lesson or preference under an open trajectory is staged (V8).
     memory.status = crate::write::trajectory::initial_status(txn, &memory)?;
+    // C3: written in the agent's current epoch.
+    memory.epoch = crate::write::epochs::current(txn)?;
     let status = memory.status;
     let (r#ref, id, session) = (memory.r#ref.clone(), memory.id, memory.session.clone());
     let rid = txn.insert_memories(&[NewMemory { memory, link_hints }])?[0];

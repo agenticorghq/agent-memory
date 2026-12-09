@@ -12,6 +12,7 @@ mod export;
 mod feedback;
 mod forget;
 mod identity;
+mod jobs;
 mod lease;
 mod lexical;
 mod links;

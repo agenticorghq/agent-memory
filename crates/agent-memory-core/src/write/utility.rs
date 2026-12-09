@@ -21,19 +21,33 @@ pub(crate) fn rate(txn: &mut dyn WriteTxn, rids: &[MemRid], helped: bool, a: f64
         let Some(m) = txn.memories(&[*rid])?.into_iter().next() else {
             continue;
         };
-        if !utility::applies(m.kind()) || !matches!(m.status, Status::Active | Status::Probation) {
+        if !utility::applies(m.kind()) || !matches!(m.status, Status::Active | Status::Probation | Status::Suspect) {
             continue;
         }
         let mut u = txn.utilities(&[*rid])?.into_iter().next().map(|x| x.1).unwrap_or_default();
         u.rate(a, helped);
-        let (to, reason) = u.next_status(m.status, m.trust, helped);
+        // C3 (recall §12): a suspect lesson that proves itself (one full-weight helpful rating)
+        // returns to active in the current epoch; a harmful one keeps it suspect and counts.
+        let (to, reason) = if m.status == Status::Suspect {
+            if helped && a >= utility::FULL {
+                (Status::Active, None)
+            } else {
+                (Status::Suspect, None)
+            }
+        } else {
+            u.next_status(m.status, m.trust, helped)
+        };
         txn.put_utility(*rid, &u)?;
         rated += 1;
         if to != m.status {
+            let epoch = (m.status == Status::Suspect)
+                .then(|| crate::write::epochs::current(txn))
+                .transpose()?;
             let retired_at = (to == Status::Retired).then_some(now);
             txn.update_memories(&[MemoryChange {
                 rid: *rid,
                 status: Some((to, reason, retired_at)),
+                epoch,
                 ..Default::default()
             }])?;
             let mut data = vec![("from".into(), m.status.word().into()), ("to".into(), to.word().into())];

@@ -178,6 +178,8 @@ pub struct MemoryChange {
     pub supersedes: Option<Option<MemRid>>,
     /// Added to `support_count` (a merged duplicate, ingestion §3.7).
     pub support_add: Option<u32>,
+    /// C3: re-stamps the memory's epoch (a suspect lesson restored or proven again).
+    pub epoch: Option<u32>,
 }
 
 /// A claim edge's ends (storage §3.1): the predicate with its subject and object nodes.

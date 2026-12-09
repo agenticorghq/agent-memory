@@ -1,11 +1,13 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 32](#round-32-2026-12-09-p2-c3-epochs-and-quarantine) (older lessons are quarantined when
+the model or stack changes, and come back by proving themselves), is first below, then
 [round 31](#round-31-2026-12-09-the-best-cross-encoder-reads-30-deep-aside-keys) (the best
 cross-encoder reads 30 deep; aside keys find facts said in passing; recency costs nothing under
-rerank), is first below, then
+rerank), then
 [round 30](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue) (P2 begins: lessons earn their rank,
-trajectories stage what they learn, and the server runs its own extraction worker), is first below, then
+trajectories stage what they learn, and the server runs its own extraction worker), then
 [round 29](#round-29-2026-12-09-recall-names-the-source-thread) (recall names the thread a memory
 came from), then
 [round 28](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20) (a cross-encoder reorders
@@ -95,6 +97,30 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 32 (2026-12-09): P2 C3, epochs and quarantine
+
+P2's C3 ([plan](plans/p2.md)): a lesson learned with one model or stack may not hold for the next,
+so a bump quarantines the older lessons until they prove themselves again.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-108 | **Epochs as specified** ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)): `epoch bump {label, stack?}` (admin) makes every `active` or `probation` lesson of an older epoch `suspect` (only those whose `stack` starts with `stack`, when given), in one transaction; rules, facts, events, observations, preferences and core memory records are untouched, and core memories whose lesson became suspect are named in the `epoch_bumped` event (`review`). The current epoch is the `epoch` meta value (exported); every write and extraction stamps it. A suspect lesson returns to `active` in the current epoch on one full-weight helpful rating (feedback, `reflect --helped`, a `used` ref of a successful trajectory) or on `revise restore`; a harmful rating or a 0.25-weight one keeps it suspect and still updates its utility. The `epochs` table stays unused: each bump's label and stack live in its event |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Storage | `MemoryChange.epoch` (re-stamp) on both backends; no migration. The memory backend's `claim` moved to `jobs.rs` (file ratchet) |
+| Core | `write/epochs.rs` (`EpochBump`, `current`); intake and extraction stamp the epoch; `write/utility.rs` rates suspect lessons and restores them; `revise restore` takes suspect lessons |
+| Tests | `c3_epochs` (both backends: only older lessons in the stack become suspect, later writes carry the new epoch, admin only; the 0.7 rank and SUSPECT section; harm keeps suspect, 0.25 is not proof, full help and restore re-stamp) |
+
+### Open
+
+- Agentic Org bumps an agent's epoch when its model or provider changes (P3a adapter).
+- The counterfactual auditor (P4) is the other way out of quarantine.
 
 ## Round 31 (2026-12-09): the best cross-encoder reads 30 deep; aside keys
 
@@ -482,6 +508,8 @@ by the round-4 decisions.
 | 100 | Round 28 | Accepted ([below](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20)): cross-encoders reorder recall's top 20, the fast or the best model chosen per call by the time its deadline leaves |
 | 101 | Round 29 | Accepted ([below](#round-29-2026-12-09-recall-names-the-source-thread)): a recalled memory from another thread names it, after ranking and the cross-encoder |
 | 102-105 | Round 30 | Accepted ([below](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue)): the utility model and factor `U` as specified, ratings from feedback, reflect and resolved trajectories; staging and `trajectory resolve`; the primer asks agents to rate what they recalled; the built-in `command` extraction worker |
+| 106-107 | Round 31 | Accepted ([below](#round-31-2026-12-09-the-best-cross-encoder-reads-30-deep-aside-keys)): the best cross-encoder reorders 30 candidates and recency needs no gate under rerank; aside keys (a second vector of a gist's later sentences) |
+| 108 | Round 32 | Accepted ([below](#round-32-2026-12-09-p2-c3-epochs-and-quarantine)): `epoch bump` quarantines older lessons as suspect; they return in the current epoch on a full-weight helpful use or `revise restore` |
 
 ### Spikes and questions that still need the owner
 

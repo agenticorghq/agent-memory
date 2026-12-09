@@ -119,7 +119,7 @@ pub struct MetaRec {
 }
 
 /// The `store_meta` keys an export carries: the next placeholder number and the privacy epoch.
-pub const META_KEYS: [&str; 3] = ["forgotten_seq", "privacy_epoch", crate::model::utility::EVENTS_KEY];
+pub const META_KEYS: [&str; 4] = ["forgotten_seq", "privacy_epoch", crate::model::utility::EVENTS_KEY, "epoch"];
 
 /// An outbox event (only with `includes.events`); `seq` is kept.
 #[derive(Debug, Clone, PartialEq, Eq)]

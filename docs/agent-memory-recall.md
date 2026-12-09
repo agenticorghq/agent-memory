@@ -732,6 +732,11 @@ memory.
   epoch; a harmful rating keeps it suspect and counts toward probation. So, before the auditor
   exists, lessons that still work recover by being used.
 - Agentic Org bumps an agent's epoch when that agent's model or provider changes.
+- As built (C3, round 32, AM-ADR-108): the current epoch is the store's `epoch` meta value (1
+  before any bump, exported), stamped on every write and extraction; each bump's label and stack
+  live in its `epoch_bumped` event, which also names (`review`) the core memories whose lesson
+  became suspect. A 0.25-weight rating does not restore; a harmful rating updates the utility and
+  keeps the lesson suspect. `revise restore` of a suspect lesson re-stamps it.
 
 ## 13. Time and structured queries
 

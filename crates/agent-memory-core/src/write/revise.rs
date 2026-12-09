@@ -75,8 +75,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                         txn.put_utility(old.rid, &crate::model::utility::Utility::default())?;
                     }
                     (Status::Active, None, None)
+                } else if old.status == Status::Suspect {
+                    // C3: restoring a suspect lesson re-stamps it with the current epoch.
+                    let epoch = crate::write::epochs::current(txn)?;
+                    txn.update_memories(&[MemoryChange {
+                        rid: old.rid,
+                        epoch: Some(epoch),
+                        ..Default::default()
+                    }])?;
+                    (Status::Active, None, None)
                 } else if old.status == Status::Retired {
-                    return Err(ApiError::conflict("only a retracted or evicted memory can be restored").field("ref"));
+                    return Err(ApiError::conflict("only a retracted, evicted or suspect memory can be restored").field("ref"));
                 } else {
                     (old.status, old.retired_reason, old.retired_at)
                 };
