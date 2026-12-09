@@ -30,7 +30,7 @@ use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpa
 use candle_core::{DType, Device};
 use tokenizers::{Tokenizer, TruncationParams};
 
-pub use manifest::{Manifest, GRANITE_R2};
+pub use manifest::{Manifest, GRANITE_R2, RERANK_BEST, RERANK_FAST};
 
 /// The environment variable naming the model directory.
 pub const MODEL_DIR_ENV: &str = "AGENT_MEMORY_MODEL_DIR";

@@ -345,18 +345,30 @@ still fall from first to last. A memory demoted by feedback ([§3.2](#32-fusion-
 has its new score scaled by its demotion again, so the cross-encoder cannot undo a "not relevant"
 mark.
 
-**Deadline.** The step runs only when `recall.rerank_budget_ms` (150) is left before the call's
-`deadline_ms`; without one it may extend the server's deadline by that budget. Otherwise recall
-answers in fused order with `meta.degraded: ["rerank_late"]`; with no model loaded it says
-`rerank_unavailable`. The cross-encoder runs on its own pool of 2 threads.
+**Two models, chosen per call.** The server holds a fast and a best cross-encoder. The best runs
+when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (400); otherwise
+the fast one runs when it covers `recall.rerank_budget_ms` (30). A call without `deadline_ms` plans
+to the later of the server's deadline and the 99 ms end-to-end target, so a quick recall gets the
+fast model and stays within budget; a caller that can wait (assembling context before an LLM turn,
+which takes seconds anyway) passes a longer `deadline_ms`, for example 1,000, and gets the best one.
+When neither fits recall answers in fused order with `meta.degraded: ["rerank_late"]`; with no model
+loaded yet it says `rerank_unavailable`. Each model scores on its own pool of 2 threads.
 
-**Model.** A BERT sequence classifier with one logit (`agent-memory-embed::rerank`, candle f32,
-pairs cut at 256 tokens), loaded from `recall.rerank_model_dir`. Measured on LongMemEval-S
-([round 28 results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)):
-ms-marco-MiniLM-L6-v2 on the top 20 takes turn NDCG@10 from 0.736 to 0.825 through the engine, on
-both halves of the fixed split, for about 250 ms of CPU per recall; ms-marco-TinyBERT-L2-v2 gives
-0.786 for about 20 to 30 ms, inside the 99 ms recall budget. The model is not downloaded or pinned by
-the model manager yet (a local directory only), so the step is off unless configured.
+**Models** (BERT sequence classifiers with one logit, `agent-memory-embed::rerank`, candle f32, pairs
+cut at 256 tokens), measured on LongMemEval-S
+([round 28 results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)),
+top 20 reordered, turn NDCG@10 from 0.736:
+
+| Slot | Model (Apache-2.0) | NDCG@10 | CPU for 20 candidates |
+| --- | --- | ---: | ---: |
+| fast | ms-marco-TinyBERT-L2-v2 (2 layers of 128) | 0.786 | about 20 to 30 ms |
+| best | ms-marco-MiniLM-L6-v2 (6 layers of 384) | 0.825 | about 250 ms |
+
+**Where they come from.** With the model manager (`embedding.download`), both are pinned (revision,
+size and blake3 of each file), downloaded into the model cache in the background (the fast one
+first), verified and loaded; `model gc` keeps them. `recall.rerank_model_dir` and
+`recall.rerank_best_model_dir` load a directory instead. `recall.rerank = "off"` turns the step off;
+otherwise it is on wherever a model can come from, reordering the top 20.
 
 ## 4. Worked example: what did Alice say about the deploy
 

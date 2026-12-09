@@ -480,6 +480,7 @@ impl agent_memory_core::ports::Reranker for Gravel {
 fn rerank_reorders_the_top_candidates() {
     let mut cfg = EngineConfig::default();
     cfg.recall.rerank_top = 20;
+    cfg.recall.rerank_budget_ms = 1;
     let f = Fx::with(cfg.clone(), Some(Arc::new(Gravel)));
     let road = f.remember("Maya rides her bike to work, a bike bike bike.", None, &[]);
     let gravel = f.remember("Maya bought a gravel bike.", None, &[]);

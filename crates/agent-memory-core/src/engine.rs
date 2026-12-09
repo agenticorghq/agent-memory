@@ -125,8 +125,10 @@ pub struct Engine {
     recall_delay: Mutex<Option<std::time::Duration>>,
     scheduler: Arc<crate::runtime::scheduler::Scheduler>,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
-    /// The cross-encoder recall reorders its top candidates with (`recall.rerank_top`).
+    /// The fast cross-encoder recall reorders its top candidates with (`recall.rerank_top`).
     pub(crate) reranker: Option<Arc<dyn Reranker>>,
+    /// The best cross-encoder, used when the call's deadline leaves its budget.
+    pub(crate) reranker_best: Option<Arc<dyn Reranker>>,
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
     pub(crate) query_vectors: QueryVectors,
@@ -175,6 +177,7 @@ impl Engine {
             scheduler,
             embedder: None,
             reranker: None,
+            reranker_best: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             context_sessions: Mutex::new(Default::default()),
@@ -195,7 +198,14 @@ impl Engine {
         self
     }
 
-    /// Sets the cross-encoder; recall uses it when `recall.rerank_top` is above 0.
+    /// Sets the best cross-encoder (recall §3.7): it runs instead of the fast one when the call's
+    /// deadline leaves `recall.rerank_best_budget_ms`.
+    pub fn with_reranker_best(mut self, reranker: Arc<dyn Reranker>) -> Engine {
+        self.reranker_best = Some(reranker);
+        self
+    }
+
+    /// Sets the fast cross-encoder; recall uses it when `recall.rerank_top` is above 0.
     pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Engine {
         self.reranker = Some(reranker);
         self

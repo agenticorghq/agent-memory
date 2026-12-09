@@ -326,6 +326,7 @@ pub struct Settings<'a> {
     pub max_tokens: u32,
     /// The cross-encoder the `rr=N` conditions use.
     pub reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
+    pub reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
 }
 
 /// Runs one question end to end.
@@ -346,7 +347,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         recall: agent_memory_core::config::RecallConfig {
             graph_waits_for_vector: true,
             deadline_ms: 10_000,
-            rerank_budget_ms: 10_000,
+
             ..Default::default()
         },
         extract_jobs: s.episodes && s.extract_cache.is_some(),
@@ -357,6 +358,9 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
     let mut engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
     if let Some(r) = &s.reranker {
         engine = engine.with_reranker(r.clone());
+    }
+    if let Some(r) = &s.reranker_best {
+        engine = engine.with_reranker_best(r.clone());
     }
     let corpus = q.corpus();
     let ids: Vec<String> = corpus.iter().map(|c| c.2.clone()).collect();

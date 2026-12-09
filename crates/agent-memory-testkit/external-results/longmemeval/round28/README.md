@@ -2,7 +2,16 @@
 
 No paid run: retrieval and coverage metrics only (the reader is unchanged).
 
-**Engine, end to end** (`results.md`, `coverage.md`; `--rerank <MiniLM-L6 dir> --tune rr20:rr=20`,
+Recall holds two cross-encoders and picks per call (AM-ADR-100): the fast one within the 99 ms
+target, the best one when the call's deadline leaves about 400 ms.
+
+**Fast model through the engine** (`results_fast.md`, `coverage_fast.md`; ms-marco-TinyBERT-L2-v2,
+`--rerank <dir> --tune rr20:rr=20`): turn NDCG@10 0.736 to **0.787** (fit 0.762 to 0.792, confirm
+0.710 to 0.782), turn R_all@5 0.699 to 0.737, session R_all@5 0.802 to 0.823; every evidence turn
+in a 6k-token context 81.1 % to 84.0 %. Preference questions drop (0.627 to 0.546): the small model
+reads tastes less well.
+
+**Best model through the engine** (`results.md`, `coverage.md`; `--rerank <MiniLM-L6 dir> --tune rr20:rr=20`,
 the candle port of `agent-memory-embed::rerank`): turn NDCG@10 0.736 to **0.825** (fit half 0.762
 to 0.832, confirm half 0.710 to 0.819), turn R_all@5 0.699 to 0.790, session R_all@5 0.802 to 0.852.
 Evidence of every turn in a 10-round, 6k-token context 81.1 % to 85.2 %.

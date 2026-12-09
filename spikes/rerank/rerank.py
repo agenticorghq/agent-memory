@@ -1,4 +1,4 @@
-"""Cross-encoder rerank of the engine's LongMemEval rankings (round 26 prototype, free).
+"""Cross-encoder rerank of the engine's LongMemEval rankings (round 28 prototype, free).
 
 For each question of a rankings file (`rankings_<cond>_turn.jsonl`, official turn ids, best first),
 scores (question, user turn) for the top N with a cross-encoder on onnxruntime (CPU) and writes the

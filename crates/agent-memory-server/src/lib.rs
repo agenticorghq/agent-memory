@@ -28,6 +28,8 @@ pub mod oneshot;
 pub mod ops;
 pub mod pipeline;
 pub mod pool;
+#[cfg(feature = "embed")]
+pub mod rerank_loader;
 pub mod runtime;
 pub mod setup;
 pub mod sweep;

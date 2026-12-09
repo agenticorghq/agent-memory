@@ -1,7 +1,8 @@
 //! The cross-encoder of recall §3.7: a BERT sequence classifier on candle (CPU, f32) that scores
-//! a (query, passage) pair jointly. The default is ms-marco-MiniLM-L6-v2 (6 layers, 384 wide,
-//! Apache-2.0), picked in round 26: on LongMemEval-S, reordering the top 20 took turn NDCG@10 from
-//! 0.736 to 0.824.
+//! a (query, passage) pair jointly. Two pinned models (round 28, [`crate::RERANK_FAST`] and
+//! [`crate::RERANK_BEST`]): ms-marco-TinyBERT-L2-v2 (2 layers of 128) within recall's 99 ms budget,
+//! and ms-marco-MiniLM-L6-v2 (6 of 384) when a call allows about 400 ms. On LongMemEval-S,
+//! reordering the top 20 took turn NDCG@10 from 0.736 to 0.786 and 0.825.
 //!
 //! Post-LN BERT: word, position and token-type embeddings, LayerNorm, then per layer
 //! self-attention and a GELU (erf) MLP, each followed by a residual LayerNorm; the pooler
@@ -9,12 +10,14 @@
 //! type 0 for the query part and 1 for the passage part, truncated longest-first at `max_len`.
 
 use std::path::Path;
+use std::sync::{Arc, RwLock};
 
 use agent_memory_core::ports::{EmbedError, Reranker};
 use candle_core::{DType, Device, IndexOp, Module, Result, Tensor};
 use candle_nn::{ops::softmax_last_dim, LayerNorm, Linear, VarBuilder};
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
+use crate::manifest::{self, Manifest};
 use crate::stfile::StFile;
 
 /// The fields of `config.json` the port reads.
@@ -207,6 +210,12 @@ impl BertReranker {
         })
     }
 
+    /// Verifies `dir` against the manifest (sizes and blake3), then loads it.
+    pub fn load_pinned(m: &Manifest, dir: &Path, threads: usize) -> std::result::Result<BertReranker, EmbedError> {
+        manifest::verify(m, dir).map_err(|x| e("model verification", x))?;
+        Self::load(dir, m.max_tokens as usize, threads)
+    }
+
     fn score_pairs(&self, query: &str, passages: &[&str]) -> std::result::Result<Vec<f32>, EmbedError> {
         let mut enc = Vec::with_capacity(passages.len());
         for p in passages {
@@ -254,5 +263,41 @@ impl Reranker for BertReranker {
 
     fn score(&self, query: &str, passages: &[&str]) -> std::result::Result<Vec<f32>, EmbedError> {
         self.pool.install(|| self.score_pairs(query, passages))
+    }
+}
+
+/// A cross-encoder slot the server fills in the background (download, verify, load): not
+/// [`Reranker::ready`] until then, so recall reports `rerank_unavailable` or uses the other model.
+#[derive(Default)]
+pub struct ManagedReranker {
+    slot: RwLock<Option<Arc<BertReranker>>>,
+}
+
+impl ManagedReranker {
+    pub fn new() -> Arc<ManagedReranker> {
+        Arc::new(ManagedReranker::default())
+    }
+
+    pub fn set(&self, r: BertReranker) {
+        if let Ok(mut s) = self.slot.write() {
+            *s = Some(Arc::new(r));
+        }
+    }
+
+    fn get(&self) -> Option<Arc<BertReranker>> {
+        self.slot.read().ok().and_then(|s| s.clone())
+    }
+}
+
+impl Reranker for ManagedReranker {
+    fn ready(&self) -> bool {
+        self.get().is_some()
+    }
+
+    fn score(&self, query: &str, passages: &[&str]) -> std::result::Result<Vec<f32>, EmbedError> {
+        match self.get() {
+            Some(r) => r.score(query, passages),
+            None => Err(EmbedError("the cross-encoder is not loaded".into())),
+        }
     }
 }

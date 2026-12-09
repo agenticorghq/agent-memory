@@ -69,8 +69,10 @@ pub struct Options {
     /// `recall`'s `k` and token budget (50 and 8,000 in I1).
     pub k: u32,
     pub max_tokens: u32,
-    /// The cross-encoder's directory (recall §3.7, round 26), for `--tune name:rr=N` conditions.
+    /// The cross-encoder's directory (recall §3.7, round 28), for `--tune name:rr=N` conditions.
     pub rerank: Option<PathBuf>,
+    /// The best cross-encoder's directory: with a bench deadline of 10 s it is the one used.
+    pub rerank_best: Option<PathBuf>,
 }
 
 /// The seed of the calibration split (E2-3), recorded with the run.
@@ -220,6 +222,10 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
         Some(d) => Some(Arc::new(agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?)),
         None => None,
     };
+    let reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>> = match &o.rerank_best {
+        Some(d) => Some(Arc::new(agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?)),
+        None => None,
+    };
     let conditions = if o.tune.is_empty() {
         agent::conditions()
     } else {
@@ -255,6 +261,7 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
                     k: o.k,
                     max_tokens: o.max_tokens,
                     reranker: reranker.clone(),
+                    reranker_best: reranker_best.clone(),
                 };
                 let r = agent::run(&questions[i], &settings);
                 if let Ok(r) = &r {

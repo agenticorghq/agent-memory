@@ -48,6 +48,8 @@ pub const DEFAULT_K: u32 = 20;
 pub const MAX_K: u32 = 100;
 pub const MAX_QUERY: usize = 2_000;
 pub const MAX_ABOUT: usize = 32;
+/// The end-to-end recall target (round 18): a recall without its own deadline may rerank until then.
+pub const RECALL_TARGET_MS: u64 = 99;
 
 /// Which generators run (bench only: the S3 suite runs every query lexical-only, vector-only and
 /// hybrid; evaluation §4).
@@ -634,31 +636,36 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let mut ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
-    // The cross-encoder (recall §3.7): the top `rerank_top` reordered, when time is left before
-    // the call's own deadline (without one, the server's deadline plus the rerank budget).
+    // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
+    // budget fits before the call's deadline (without one, the server's deadline but at least the
+    // 99 ms end-to-end target), else by the fast one.
     let rerank_top = tuning.rerank_top.unwrap_or(rc.rerank_top);
     if rerank_top > 0 {
-        let budget = Duration::from_millis(rc.rerank_budget_ms);
-        let deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms + rc.rerank_budget_ms)));
+        let deadline = hard.unwrap_or(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS)));
+        let mut choices = Vec::new();
+        if let Some(r) = ctx.engine.reranker_best.as_deref() {
+            choices.push(rerank::Choice {
+                model: r,
+                budget: Duration::from_millis(rc.rerank_best_budget_ms),
+            });
+        }
+        if let Some(r) = ctx.engine.reranker.as_deref() {
+            choices.push(rerank::Choice {
+                model: r,
+                budget: Duration::from_millis(rc.rerank_budget_ms),
+            });
+        }
         let rr_started = Instant::now();
-        let outcome = rerank::apply(
-            ctx.engine.reranker.as_deref(),
-            &query,
-            &mut ranked,
-            |m: &Memory| m.text.as_str(),
-            rerank_top,
-            deadline,
-            budget,
-        );
+        let outcome = rerank::apply(&choices, &query, &mut ranked, |m: &Memory| m.text.as_str(), rerank_top, Some(deadline));
         tr.rerank_us = trace::us(rr_started.elapsed());
-        if let rerank::Outcome::Done(n) = outcome {
+        if let rerank::Outcome::Done { n, .. } = outcome {
             // A memory marked not relevant stays demoted (F1): its new score is scaled again.
             rerank::demote(&mut ranked[..n], |m: &Memory| demoted.get(&m.rid).copied());
         }
         match outcome {
             rerank::Outcome::Late => degraded.push("rerank_late".to_string()),
             rerank::Outcome::Unavailable => degraded.push("rerank_unavailable".to_string()),
-            rerank::Outcome::Done(_) | rerank::Outcome::Skipped => {}
+            rerank::Outcome::Done { .. } | rerank::Outcome::Skipped => {}
         }
     }
     // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
