@@ -134,6 +134,8 @@ impl Txn<'_> {
         st.note_deltas.clear();
         st.watchpoints.clear();
         st.nodes.retain(|_, n| n.is_self);
+        // C4a: the sources go with their nodes (`srcseq` stays, so rids are not reused).
+        st.kv.retain(|k, _| !k.starts_with("src:") && !k.starts_with("srcuri:"));
         st.node_keys.clear();
         st.node_refs.clear();
         let kept: Vec<_> = st.nodes.values().map(|n| (n.rid, n.name_key.clone(), n.r#ref.clone())).collect();

@@ -850,7 +850,8 @@ agent-memory does not store documents. Two ways an agent forms its projection
   (`#`). The server registers the source and anchors the memories (trust `agent`). Built in C4a
   (round 33): the source is found by URI or registered with authority `none`, rule policy `ignore`
   and a `document` (or, for `file:` and `repo:` URIs, `file`) entity named after the URI's last path
-  segment (`engineering_handbook`); each call counts a read and sets the version when given; the
+  segment (`engineering_handbook`; a taken name gets a disambiguator from the URI); anchors get a
+  leading `#`; each call counts a read and sets the version when given; the
   memory gets a `source` mention of that entity. The CLI takes `--source <uri>#<anchor>` (no `#`:
   the whole document), `--source-hash` and `--source-version`. `forget --source X` retracts (or
   purges) the memories anchored to X within the writer's trust and keeps the source row.

@@ -265,3 +265,62 @@ fn anchors_round_trip_through_export() {
         assert_eq!(s.r#ref, f.store().read().unwrap().source_by_uri(URI).unwrap().unwrap().r#ref);
     }
 }
+
+/// Review fixes: two sources with the same file name get entities of their own; an anchor without
+/// `#` is the same anchor; `about` on one document keeps memories anchored to another; a purge
+/// takes the sources with it.
+#[test]
+fn same_names_anchors_and_purge() {
+    both(|k| {
+        let f = fx(k);
+        let r = |uri: &str, anchor: &str, text: &str| {
+            let d = f.agent("Remember", json!({"text": text, "source": {"uri": uri, "anchor": anchor}}));
+            d["data"]["written"][0]["ref"].as_str().unwrap().to_string()
+        };
+        let a = r("repo:acme/README.md", "setup", "The acme readme explains local setup.");
+        let b = r("https://wiki.example/README.md", "#", "The wiki readme is the team's front page.");
+        let x = f.agent(
+            "Remember",
+            json!({"text": "The handbook links the billing runbook.", "about": ["engineering_handbook"],
+                   "source": {"uri": "repo:acme/billing-runbook.md"}}),
+        )["data"]["written"][0]["ref"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        f.read("Engineering handbook: build, review and deploy rules.", "#", None);
+        f.settle();
+        {
+            let store = f.store();
+            let txn = store.read().unwrap();
+            let s1 = txn.source_by_uri("repo:acme/README.md").unwrap().unwrap();
+            let s2 = txn.source_by_uri("https://wiki.example/README.md").unwrap().unwrap();
+            assert_ne!(s1.node, s2.node, "{k:?}: one entity per source");
+            let kinds: Vec<String> = txn.nodes(&[s1.node, s2.node]).unwrap().into_iter().map(|n| n.kind).collect();
+            assert_eq!(kinds, vec!["file".to_string(), "document".to_string()], "{k:?}");
+        }
+        assert_eq!(
+            f.list(json!({"source": "repo:acme/README.md", "anchor": "#setup"})),
+            vec![a.clone()],
+            "{k:?}"
+        );
+        assert_eq!(
+            f.list(json!({"source": "repo:acme/README.md", "anchor": "setup"})),
+            vec![a.clone()],
+            "{k:?}"
+        );
+        let d = f.agent("About", json!({"entity": "engineering_handbook"}));
+        assert!(d.to_string().contains(&x), "{k:?}: the runbook memory still shows: {d}");
+        f.call(
+            &Caller::admin("adm"),
+            "Forget",
+            json!({"meta": {"agent": AGENT}, "input": {"agent_wide": true, "reason": "reset"}}),
+        );
+        assert!(
+            f.store().read().unwrap().source_by_uri("repo:acme/README.md").unwrap().is_none(),
+            "{k:?}: purged"
+        );
+        let again = r("repo:acme/README.md", "setup", "The acme readme explains local setup.");
+        assert_eq!(f.list(json!({"source": "README"})).len(), 1, "{k:?}: {again}");
+        let _ = b;
+    });
+}

@@ -268,8 +268,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
 
     // The entity's memories (every role), then the sections they fall in.
     let mentions = txn.mentions_of(node.rid, MentionOrder::Recent, &filter, MENTIONS)?;
-    let mut rids: Vec<MemRid> = mentions.items.iter().map(|m| m.memory).collect();
-    rids.dedup();
+    let mut seen = std::collections::HashSet::new();
+    let rids: Vec<MemRid> = mentions.items.iter().map(|m| m.memory).filter(|r| seen.insert(*r)).collect();
     let mems: Vec<Memory> = txn
         .memories(&rids)?
         .into_iter()
@@ -278,7 +278,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // C4a: a document's anchored memories show in its sources section, not in facts or episodes.
     let srcs = about_sources::build(txn, &node, &mems)?;
     let mems: Vec<Memory> = if about_sources::is_document(&node) {
-        mems.into_iter().filter(|m| m.source.is_none()).collect()
+        let own: Vec<SourceRid> = srcs.sources.iter().map(|s| s.rid).collect();
+        mems.into_iter()
+            .filter(|m| !m.source.as_ref().is_some_and(|s| own.contains(&s.source)))
+            .collect()
     } else {
         mems
     };
@@ -443,6 +446,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         entity: Some(node_to_wire(&node)),
         resolved_by: by as i32,
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
+        sources: Some(Default::default()),
         ..Default::default()
     };
     let mut cursor_hint = None;

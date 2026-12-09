@@ -114,7 +114,10 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
         (Some(s), anchor) => {
             let txn = ctx.store()?.read()?;
             q.source = Some(crate::write::sources::resolve(txn.as_ref(), s, "source")?.rid);
-            q.anchor = anchor.clone().filter(|a| !a.is_empty());
+            q.anchor = anchor
+                .as_deref()
+                .filter(|a| !a.trim().is_empty())
+                .map(|a| crate::write::sources::normalize_anchor(Some(a)));
         }
         (None, Some(_)) => return Err(ApiError::invalid("anchor", "anchor needs source")),
         (None, None) => {}

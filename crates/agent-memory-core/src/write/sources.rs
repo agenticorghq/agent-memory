@@ -9,7 +9,7 @@ use crate::model::source::{self, MemSource, Source, SourceAuthority, SourceKind}
 use crate::model::{short_ref, RefKind};
 use crate::ports::Uuid;
 use crate::storage::{MentionWrite, ReadTxn, WriteTxn};
-use crate::write::entities::{self, Asserter};
+use crate::write::entities::Asserter;
 
 /// The longest chunk hash and version (storage §7.4).
 const HASH_MAX: usize = 128;
@@ -42,12 +42,8 @@ pub fn check(a: &wire::SourceAnchor, field: &str, source_id: Uuid, node_id: Uuid
             "a URI of 1 to 1,024 bytes without spaces",
         ));
     }
-    let anchor = a
-        .anchor
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(source::WHOLE);
+    let anchor = normalize_anchor(a.anchor.as_deref());
+    let anchor = anchor.as_str();
     if !source::valid_anchor(anchor) {
         return Err(ApiError::invalid(format!("{field}.anchor"), "an anchor of 1 to 256 bytes"));
     }
@@ -67,6 +63,47 @@ pub fn check(a: &wire::SourceAnchor, field: &str, source_id: Uuid, node_id: Uuid
     })
 }
 
+/// An anchor as stored: trimmed, `#` in front (`deploy` and `#deploy` are one anchor), `#` when
+/// none is given (the whole document).
+pub fn normalize_anchor(a: Option<&str>) -> String {
+    match a.map(str::trim).filter(|s| !s.is_empty()) {
+        None => source::WHOLE.to_string(),
+        Some(s) if s.starts_with('#') => s.to_string(),
+        Some(s) => format!("#{s}"),
+    }
+}
+
+/// The entity of a new source: a `document` or `file` node of its own, never one that merely
+/// shares the name (a project `billing` is not the file `repo:acme/billing.rs`). A taken name gets
+/// a disambiguator from the URI.
+fn source_node(txn: &mut dyn WriteTxn, a: &Anchor, kind: SourceKind, by: Asserter<'_>, now: Millis) -> Result<NodeRid, ApiError> {
+    let name = source::node_name(&a.uri);
+    let key = crate::text::name_key(&name);
+    let taken = !txn.nodes_by_key(std::slice::from_ref(&key))?.is_empty();
+    let disambig = if taken {
+        format!("src:{}", &blake3::hash(a.uri.as_bytes()).to_hex()[..12])
+    } else {
+        String::new()
+    };
+    let node = crate::model::memory::Node {
+        rid: NodeRid(0),
+        id: a.node_id,
+        r#ref: short_ref(RefKind::Node, &a.node_id),
+        name,
+        name_key: key,
+        disambig,
+        kind: kind.node_kind().to_string(),
+        is_self: false,
+        aliases: vec![],
+        identities: vec![],
+        summary: None,
+        trust: by.trust,
+        created_at: now,
+        updated_at: now,
+    };
+    Ok(txn.put_nodes(std::slice::from_ref(&node))?[0])
+}
+
 /// Finds or registers the source of `a` and counts the read; returns the memory's anchor and the
 /// source's node. A source registered here has authority `none` and rule policy `ignore`.
 pub fn register(txn: &mut dyn WriteTxn, a: &Anchor, by: Asserter<'_>, now: Millis) -> Result<(MemSource, NodeRid), ApiError> {
@@ -75,13 +112,12 @@ pub fn register(txn: &mut dyn WriteTxn, a: &Anchor, by: Asserter<'_>, now: Milli
         Some(s) => s,
         None => {
             let kind = SourceKind::of_uri(&a.uri);
-            let name = source::node_name(&a.uri);
-            let node = entities::create(txn, a.node_id, Some(&name), Some(kind.node_kind()), &[], None, by, now)?;
+            let node = source_node(txn, a, kind, by, now)?;
             Source {
                 rid: SourceRid(0),
                 id: a.source_id,
                 r#ref: short_ref(RefKind::Source, &a.source_id),
-                node: node.rid,
+                node,
                 uri: a.uri.clone(),
                 kind,
                 version: None,
@@ -159,6 +195,16 @@ pub fn import_anchor(
     at: Millis,
     what: &str,
 ) -> Result<MemSource, crate::storage::StoreError> {
+    let bad_opt = |v: &Option<String>| {
+        v.as_ref()
+            .is_some_and(|h| h.is_empty() || h.len() > HASH_MAX || h.chars().any(|c| c.is_whitespace() || c.is_control()))
+    };
+    if !source::valid_uri(&a.uri) || !source::valid_anchor(&a.anchor) || bad_opt(&a.hash) || bad_opt(&a.version) {
+        return Err(crate::storage::StoreError::new(
+            crate::storage::StoreErrorKind::Integrity,
+            format!("{what} has an invalid source anchor"),
+        ));
+    }
     let s = match txn.source_by_uri(&a.uri)? {
         Some(s) => s,
         None => {
