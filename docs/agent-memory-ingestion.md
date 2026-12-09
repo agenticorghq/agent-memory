@@ -354,6 +354,14 @@ The engine never calls an LLM. Workers are clients of the worker protocol
 | Host worker | Agentic Org office | The office's provider runtimes and budget line; fetches document text from its own stores |
 | Tests and bench | testkit | Recorded outputs (golden files); no live LLM in CI |
 
+As built (P2 C1, round 28, AM-ADR-103): `[worker] extractor = "command"` turns extraction jobs on
+and runs one built-in worker thread inside `agentmemoryd serve`, for every agent. The program
+(`worker.command`, an argv, no shell) reads `{"schema", "schema_json", "system", "input"}` on stdin
+and prints the payload JSON on stdout; `worker.timeout_s` (default 120) bounds a call. A timeout or
+exit status 75 is retryable, any other failure fails the job; stdout is capped at 8 MiB and stderr
+is discarded. `extractor = "http"` is refused by the server build (the HTTP adapters stay in the
+extract crate behind its `http` feature, for the bench).
+
 The worker runs the job with the **agent's** context (its self-model purpose, goals, known entities),
 so an extraction is that agent's reading of the episode.
 

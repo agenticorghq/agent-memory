@@ -82,6 +82,7 @@ pub struct Running {
     background: Arc<Background>,
     engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
+    extract_worker: Option<Arc<crate::extract_worker::ExtractWorker>>,
     #[cfg(feature = "embed")]
     models: Option<Arc<crate::model::ModelService>>,
     _lock: InstanceLock,
@@ -216,6 +217,9 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         ..EngineConfig::default()
     };
     cfg.file.apply_engine(&mut engine_cfg);
+    // P2 C1: `[worker] extractor = "command"` turns extraction jobs on and runs the built-in worker.
+    let worker_plan = crate::extract_worker::plan(&cfg.file)?;
+    engine_cfg.extract_jobs |= worker_plan.is_some();
     #[allow(unused_mut)]
     let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
     #[cfg(feature = "embed")]
@@ -241,6 +245,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         agent_memory_platform::malloc_trim();
     })));
     let housekeeper = crate::fleet::Housekeeper::start(engine.clone(), Some(layout.root.clone()));
+    let extract_worker = worker_plan.map(|p| crate::extract_worker::ExtractWorker::start(engine.clone(), p));
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
     let auth = Arc::new(Auth::open(
         backend.clone(),
@@ -318,6 +323,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         background,
         engine: gateway_engine,
         housekeeper,
+        extract_worker,
         #[cfg(feature = "embed")]
         models,
         _lock: lock,
@@ -344,6 +350,9 @@ impl Running {
         self.shared.timers.stop();
         self.shared.pool.shutdown();
         self.housekeeper.stop();
+        if let Some(w) = &self.extract_worker {
+            w.stop();
+        }
         #[cfg(feature = "embed")]
         if let Some(m) = &self.models {
             m.stop();

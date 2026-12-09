@@ -114,6 +114,7 @@ dependencies = [
  "agent-memory-cli",
  "agent-memory-core",
  "agent-memory-embed",
+ "agent-memory-extract",
  "agent-memory-platform",
  "agent-memory-proto",
  "agent-memory-store-memory",

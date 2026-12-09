@@ -1,0 +1,112 @@
+//! P2 C1: `[worker] extractor = "command"` runs the built-in worker in the server: a captured
+//! episode becomes an extraction job, the configured program answers it, and the validated
+//! memories land in the agent's store (ingestion §7.1).
+#![forbid(unsafe_code)]
+#![cfg(unix)]
+
+mod support;
+
+use std::time::{Duration, Instant};
+
+use agent_memory_core::model::memory::Origin;
+use agent_memory_core::proto::v1::*;
+use agent_memory_core::Caller;
+use agent_memory_server::config_file::FileConfig;
+use agent_memory_server::init::{self, InitOptions};
+use agent_memory_server::{BackendChoice, Layout, ServeConfig, Settings};
+use prost::Message;
+use support::temp_root;
+
+const PAYLOAD: &str = r#"{"entities": [{"name": "Auth_Service", "kind": "service", "match": null, "aliases": []}], "memories": [{"text": "Auth_Service signs JWTs with EdDSA.", "kind": "fact", "about": ["Auth_Service"], "subject": null, "predicate": null, "object": null, "confidence": 0.9, "valid_from": null, "valid_to": null, "time_bounded": false, "stack": null, "evidence": [0], "supersedes": []}], "rule_proposals": [], "feedback": [], "opinion_updates": [], "watchpoints": []}"#;
+
+#[test]
+fn the_command_worker_extracts_captured_episodes() {
+    let root = temp_root("c1w");
+    std::fs::create_dir_all(&root).unwrap();
+    let payload = root.join("payload.json");
+    std::fs::write(&payload, PAYLOAD).unwrap();
+    let layout = Layout::new(root.join("data"));
+    let settings = Settings {
+        tls_listen: "127.0.0.1:0".into(),
+        socket: Some(root.join("run/s.sock").to_string_lossy().into_owned()),
+    };
+    let mut o = InitOptions::new(layout.clone(), settings);
+    o.owner_admin_key = true;
+    o.config_dir = Some(root.join("config"));
+    init::run(o).expect("init");
+    let mut cfg = ServeConfig::new(layout);
+    cfg.backend = BackendChoice::Memory;
+    let text = format!(
+        "[worker]\nextractor = \"command\"\ncommand = [\"/bin/sh\", \"-c\", \"cat >/dev/null; cat {}\"]\ntimeout_s = 30\n",
+        payload.display()
+    );
+    cfg.file = FileConfig::from_text(&text, "config.toml").expect("a valid file");
+    let r = agent_memory_server::start(cfg).expect("start");
+    let engine = r.gateway.engine.clone();
+    let admin = Caller::admin("adm");
+    let create = AgentCreateRequest {
+        meta: Some(RequestMeta::default()),
+        input: Some(AgentCreateInput {
+            agent_id: Some("agt".into()),
+            display_name: "A".into(),
+            ..Default::default()
+        }),
+    };
+    assert!(engine.handle(&admin, "AgentCreate", &create.encode_to_vec()).ok());
+    let capture = CaptureRequest {
+        meta: Some(RequestMeta {
+            agent: "agt".into(),
+            session: Some(Session {
+                id: "s1".into(),
+                ..Default::default()
+            }),
+            content_trust: Some(Trust::Person as i32),
+            ..Default::default()
+        }),
+        input: Some(CaptureInput {
+            events: vec![CaptureEvent {
+                at: None,
+                event: Some(capture_event::Event::Episode(EpisodeEvent {
+                    messages: vec![CapturedMessage {
+                        role: "user".into(),
+                        text: "We moved Auth_Service to EdDSA signatures today.".into(),
+                        ..Default::default()
+                    }],
+                })),
+            }],
+            hook: None,
+        }),
+    };
+    let reply = engine.handle(&admin, "Capture", &capture.encode_to_vec());
+    assert!(reply.ok(), "{:?}", reply.raw().error);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let extracted = loop {
+        let store = engine.store("agt").unwrap().unwrap();
+        let read = store.read().unwrap();
+        let rids = read.export_rids(agent_memory_core::storage::ExportTable::Memory, 0, 100).unwrap();
+        let rids: Vec<_> = rids.into_iter().map(agent_memory_core::storage::MemRid).collect();
+        let ms = read.memories(&rids).unwrap();
+        let found: Vec<_> = ms.into_iter().filter(|m| m.origin == Origin::Extracted).collect();
+        if !found.is_empty() || Instant::now() > deadline {
+            break found;
+        }
+        drop(read);
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(extracted.len(), 1, "the worker extracted the episode");
+    assert!(extracted[0].text.contains("EdDSA"));
+    r.shutdown();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_worker_this_build_cannot_run_is_refused() {
+    let file = FileConfig::from_text("[worker]\nextractor = \"http\"\n", "config.toml").unwrap();
+    let e = agent_memory_server::extract_worker::plan(&file).unwrap_err();
+    assert!(e.contains("command"), "{e}");
+    let none = FileConfig::from_text("[worker]\nextractor = \"command\"\n", "config.toml").unwrap();
+    assert!(
+        agent_memory_server::extract_worker::plan(&none).is_err(),
+        "a command extractor needs a command"
+    );
+}
