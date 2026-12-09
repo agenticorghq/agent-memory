@@ -10,6 +10,7 @@
 
 use std::time::{Duration, Instant};
 
+use crate::config::RecallConfig;
 use crate::ports::Reranker;
 
 /// What the step did, for `meta.degraded` and the trace.
@@ -29,6 +30,20 @@ pub enum Outcome {
 pub struct Choice<'a> {
     pub model: &'a dyn Reranker,
     pub budget: Duration,
+}
+
+/// The loaded models in the order recall tries them: the best (`recall.rerank_best_budget_ms`),
+/// then the fast one (`recall.rerank_budget_ms`).
+pub fn choices<'a>(best: Option<&'a dyn Reranker>, fast: Option<&'a dyn Reranker>, rc: &RecallConfig) -> Vec<Choice<'a>> {
+    [(best, rc.rerank_best_budget_ms), (fast, rc.rerank_budget_ms)]
+        .into_iter()
+        .filter_map(|(m, ms)| {
+            m.map(|model| Choice {
+                model,
+                budget: Duration::from_millis(ms),
+            })
+        })
+        .collect()
 }
 
 /// Reorders the first `top` of `ranked` with the first of `choices` (best first) that is loaded and
