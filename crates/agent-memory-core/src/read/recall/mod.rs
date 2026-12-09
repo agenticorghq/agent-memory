@@ -642,19 +642,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let rerank_top = tuning.rerank_top.unwrap_or(rc.rerank_top);
     if rerank_top > 0 {
         let deadline = hard.unwrap_or(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS)));
-        let mut choices = Vec::new();
-        if let Some(r) = ctx.engine.reranker_best.as_deref() {
-            choices.push(rerank::Choice {
-                model: r,
-                budget: Duration::from_millis(rc.rerank_best_budget_ms),
-            });
-        }
-        if let Some(r) = ctx.engine.reranker.as_deref() {
-            choices.push(rerank::Choice {
-                model: r,
-                budget: Duration::from_millis(rc.rerank_budget_ms),
-            });
-        }
+        let choices = rerank::choices(ctx.engine.reranker_best.as_deref(), ctx.engine.reranker.as_deref(), &rc);
         let rr_started = Instant::now();
         let outcome = rerank::apply(
             &choices,
