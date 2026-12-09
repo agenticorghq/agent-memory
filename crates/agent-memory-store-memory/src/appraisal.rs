@@ -33,6 +33,20 @@ pub fn self_report_stats(st: &State, model: &str, dimension: &str) -> Option<Sel
     })
 }
 
+/// C2: staged memories, of one trajectory or of all, by row id.
+pub fn staged(st: &State, trajectory: Option<&str>, limit: u32) -> Vec<MemRid> {
+    let mut v: Vec<MemRid> = st
+        .memories
+        .values()
+        .filter(|m| m.status == agent_memory_core::model::enums::Status::Staged)
+        .filter(|m| trajectory.is_none_or(|t| m.trajectory.as_deref() == Some(t)))
+        .map(|m| m.rid)
+        .collect();
+    v.sort();
+    v.truncate(limit as usize);
+    v
+}
+
 pub fn trajectory_window(st: &State, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Vec<MemRid> {
     let mut v: Vec<(Millis, MemRid)> = st
         .memories

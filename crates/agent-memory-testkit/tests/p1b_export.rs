@@ -245,6 +245,27 @@ fn populate(kind: BackendKind) -> Fx {
         let rid = f.store().read().unwrap().by_ref(&pdf).unwrap()[0];
         assert_eq!(f.store().read().unwrap().feedback_marks(&[rid]).unwrap().len(), 3);
     }
+    // C2: a lesson rated helpful carries its utility and the agent's event count.
+    {
+        let lesson: RememberOutput = data(&f.agent(
+            "Remember",
+            RememberInput {
+                text: "Run the invoice backfill in small batches.".into(),
+                kind: Some(MemoryKind::Lesson as i32),
+                ..Default::default()
+            },
+        ));
+        let r = lesson.written[0].r#ref.clone();
+        let reply = f.agent(
+            "Feedback",
+            FeedbackInput {
+                refs: vec![r],
+                verdict: UseVerdict::Helpful as i32,
+                ..Default::default()
+            },
+        );
+        assert_eq!(data::<FeedbackOutput>(&reply).applied, 1);
+    }
     // B7: forget Ana (the relationship's counterpart becomes the placeholder).
     f.admin(
         "Forget",
@@ -290,11 +311,12 @@ fn round_trip(from: BackendKind, to: BackendKind) {
         ("identity_lineage", 6),
         ("entity_stats", 1),
         ("forget_log", 1),
-        ("meta", 2),
+        ("meta", 3),
         ("activation", 1),
         ("note_delta", 1),
         ("event", 10),
         ("feedback_mark", 2),
+        ("utility", 1),
     ] {
         assert!(
             count(&stream, name) >= at_least,

@@ -338,8 +338,8 @@ All background work of an agent is in its store's `pipeline_jobs` table
 | consolidate | Set detail archiving by salience; initialize activation (creation event), `decay`, `tier_check_at`; queue extraction of a long detail (> 2 KiB, `S ≥ 0.5`) when a worker is configured | Activation and tier fields, detail `archive_at`, stage |
 
 All four run in-process on pipeline worker threads; each commits through the agent's writer lane at
-pipeline priority, checking `row_version` (§5). In P1 there is no staging: lessons and preferences
-are `active` at intake; staging arrives with `trajectory resolve` in P2 (§13).
+pipeline priority, checking `row_version` (§5). Lessons and preferences written under an open
+trajectory are `staged` until `trajectory resolve` (§13, C2); everything else is `active` at intake.
 
 ## 7. Extraction
 
@@ -353,6 +353,14 @@ The engine never calls an LLM. Workers are clients of the worker protocol
 | Built-in (`agent-memoryd worker`, or `serve --worker`) | Standalone | `command` adapter (runs a configured argv; prompt envelope JSON on stdin; output JSON on stdout; timeout) or `http` adapter (feature `extract-http`: an OpenAI-compatible endpoint with JSON-schema constrained output) |
 | Host worker | Agentic Org office | The office's provider runtimes and budget line; fetches document text from its own stores |
 | Tests and bench | testkit | Recorded outputs (golden files); no live LLM in CI |
+
+As built (P2 C1, round 30, AM-ADR-105): `[worker] extractor = "command"` turns extraction jobs on
+and runs one built-in worker thread inside `agentmemoryd serve`, for every agent. The program
+(`worker.command`, an argv, no shell) reads `{"schema", "schema_json", "system", "input"}` on stdin
+and prints the payload JSON on stdout; `worker.timeout_s` (default 120) bounds a call. A timeout or
+exit status 75 is retryable, any other failure fails the job; stdout is capped at 8 MiB and stderr
+is discarded. `extractor = "http"` is refused by the server build (the HTTP adapters stay in the
+extract crate behind its `http` feature, for the bench).
 
 The worker runs the job with the **agent's** context (its self-model purpose, goals, known entities),
 so an extraction is that agent's reading of the episode.
@@ -728,7 +736,7 @@ not built either ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model
 
 ## 13. Trajectories (staging)
 
-Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are active at once.
+Staging ships with `trajectory resolve` (C2, round 30, AM-ADR-103).
 
 - A trajectory id is an opaque string (≤ 128 bytes): a task id or a session attempt.
 - Lessons and preferences written under a trajectory (directly, by reflection or by extraction) are
@@ -737,6 +745,11 @@ Staging ships with `trajectory resolve` in P2; in P1 lessons and preferences are
   outcome is also an appraisal signal for the trajectory's memories.
 - `purge` aborts staged items of trajectories idle for `staging_ttl` (default 24 h, from the last
   write of the trajectory).
+- As built (C2): a trajectory resolves once (the verdict is kept in `store_meta` as
+  `trajectory:<id>`; a second `resolve` answers `conflict`), and a lesson or preference written
+  under a resolved trajectory is `active` at once. Extraction stages the same way (V8). The
+  outcome reaches the trajectory's live memories as an `outcome` signal at half the `task`
+  default's intensity, like a captured outcome; `staging_ttl` is fixed at 24 h.
 
 ## 14. Direct write semantics
 

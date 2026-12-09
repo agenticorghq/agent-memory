@@ -8,6 +8,7 @@
 //! from the environment only and never reach a file, a log or an error message.
 #![forbid(unsafe_code)]
 
+pub mod command;
 pub mod prompt;
 pub mod rebase;
 pub mod recorded;
@@ -23,6 +24,7 @@ mod openai;
 
 #[cfg(feature = "http")]
 pub use anthropic::AnthropicExtractor;
+pub use command::CommandExtractor;
 #[cfg(feature = "http")]
 pub use openai::OpenAiExtractor;
 pub use recorded::RecordedExtractor;

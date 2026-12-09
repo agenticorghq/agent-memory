@@ -15,6 +15,7 @@ pub mod config_file;
 pub mod conn;
 pub mod daemon;
 pub mod export_json;
+pub mod extract_worker;
 pub mod fleet;
 pub mod gateway;
 pub mod hooks;

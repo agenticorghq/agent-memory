@@ -18,6 +18,7 @@ pub mod predicates;
 pub mod query;
 pub mod registry;
 pub mod thread;
+pub mod utility;
 pub mod vectors;
 
 use agent_memory_proto::time::ms_timestamp;

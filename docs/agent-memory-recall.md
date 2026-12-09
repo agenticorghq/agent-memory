@@ -351,8 +351,9 @@ candidates (20 once a model is configured, 0 otherwise) to a cross-encoder, whic
 each memory's gist together and scores the pair. Those candidates are put in its order; the rest keep
 theirs. The scores recall returns stay the fused ones, handed out again in the new order, so they
 still fall from first to last. A memory demoted by feedback ([§3.2](#32-fusion-and-multipliers), F1)
-has its new score scaled by its demotion again, so the cross-encoder cannot undo a "not relevant"
-mark.
+has its new score scaled by its demotion again, and a rated preference or lesson by its `U`
+([§11](#11-utility-model), C2), so the cross-encoder undoes neither a "not relevant" mark nor what
+the agents' ratings taught.
 
 **Two models, chosen per call.** The server holds a fast and a best cross-encoder. The best runs
 when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (400); otherwise
@@ -681,8 +682,17 @@ Worked example (lesson committed at `α = 2, β = 1`, three full-weight harmful 
 
 Eviction is soft and reversible (`revise restore`); admin-authored preferences go to probation
 at most. Helpful events and the `used` refs of a resolved trajectory are also activation use events;
-harmful ones are not ([model §6.1](agent-memory-model.md#61-base-level-activation)). Thresholds, `γ`
-and `κ` are calibrated in P2; until the utility model ships (P2), `U = 1.0`.
+harmful ones are not ([model §6.1](agent-memory-model.md#61-base-level-activation)).
+
+**As built (C2, round 30, AM-ADR-102).** `model/utility.rs` holds the update, the transitions and
+`U`; the worked example above is its unit test and the `c2_utility` test through `feedback
+harmful` on both backends. Ratings come from `feedback helpful|harmful` (`weight` 1.0 or 0.25),
+`reflect --helped|--misled` (1.0) and the `used` refs of `trajectory resolve` (`success` 1,
+`failure` 0; `partial`, `abandoned` and `timeout` rate nothing). `irrelevant` leaves only its F1
+mark. Only `active` and `probation` memories are rated (`suspect` with C3). `N` is the store's
+`utility_events` meta value. `revise restore` brings an `evicted` memory back to `active` at the
+prior. The defaults above stay until dogfooding data can calibrate them: on LongMemEval no memory
+is rated, so `U = 1` and the benchmark is unchanged.
 
 **Ranking factor.** `U` compares a memory's optimistic utility with the prior's, so it is continuous
 at the first rating:

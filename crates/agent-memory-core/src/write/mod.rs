@@ -22,4 +22,6 @@ pub mod revise;
 pub mod rule_keys;
 pub mod rules;
 pub mod threads;
+pub mod trajectory;
+pub(crate) mod utility;
 pub mod watch;

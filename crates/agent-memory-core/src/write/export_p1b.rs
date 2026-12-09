@@ -31,6 +31,14 @@ pub(super) fn activations(txn: &dyn ReadTxn, rids: &[MemRid], out: &mut Out) -> 
             at: m.at,
         }))?;
     }
+    // C2: the utility of rated memories (an unrated one is at the prior: nothing to carry).
+    for (rid, u) in txn.utilities(rids)? {
+        if u.is_prior() {
+            continue;
+        }
+        let memory = *ids.get(&rid).ok_or_else(|| missing("memory"))?;
+        out.put(ExportRecord::Utility(UtilityRec { memory, utility: u }))?;
+    }
     Ok(())
 }
 

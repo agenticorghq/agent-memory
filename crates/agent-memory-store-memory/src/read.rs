@@ -326,6 +326,12 @@ macro_rules! read_impl {
             fn feedback_marks(&self, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError> {
                 Ok(crate::feedback::feedback_marks(self.st(), rids))
             }
+            fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError> {
+                Ok(crate::feedback::utilities(self.st(), rids))
+            }
+            fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::appraisal::staged(self.st(), trajectory, limit))
+            }
         }
     };
 }

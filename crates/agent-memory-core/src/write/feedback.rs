@@ -1,7 +1,8 @@
 //! `feedback {refs, verdict, weight?, query?, scope?}` (interfaces §8.14): a use event for the refs
 //! a person or the agent found helpful (model §6.1: "used", weight 1.0, retrieval practice).
-//! Harmful and irrelevant verdicts add no activation; utility evidence for preferences and lessons
-//! arrives with P2 (recall §11).
+//! Harmful and irrelevant verdicts add no activation. C2: helpful and harmful verdicts rate the
+//! preferences and lessons they name (the utility model, recall §11); `weight` 0.25 is "shown,
+//! not used".
 //!
 //! F1: a harmful or irrelevant verdict leaves a feedback mark on each memory, for questions like
 //! `query` or for any question, which demotes it in recall (`model::feedback`); a helpful verdict
@@ -40,6 +41,7 @@ pub(crate) fn apply_verdict(
     rids: &[MemRid],
     helpful: bool,
     marking: &Marking,
+    weight: f64,
     now: Millis,
 ) -> Result<Vec<String>, ApiError> {
     let mut affected = Vec::new();
@@ -68,6 +70,20 @@ pub(crate) fn apply_verdict(
                 at: now,
             }])?,
         }
+    }
+    // C2: a helpful or harmful verdict rates the preferences and lessons among them; an
+    // irrelevant one only marks (recall §11: recorded for evaluation, no utility evidence).
+    match marking {
+        Marking::Clear => {
+            crate::write::utility::rate(txn, rids, true, weight, now)?;
+        }
+        Marking::Mark {
+            verdict: MarkVerdict::Harmful,
+            ..
+        } => {
+            crate::write::utility::rate(txn, rids, false, weight, now)?;
+        }
+        Marking::Mark { .. } => {}
     }
     Ok(affected)
 }
@@ -135,8 +151,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     rids.dedup();
     let now = ctx.now;
     let helpful = verdict == UseVerdict::Helpful;
+    let weight = f64::from(input.weight.unwrap_or(1.0));
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
-        let affected = apply_verdict(txn, &rids, helpful, &marking, now)?;
+        let affected = apply_verdict(txn, &rids, helpful, &marking, weight, now)?;
         Ok(Done {
             data: FeedbackOutput {
                 applied: affected.len() as u32,

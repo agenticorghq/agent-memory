@@ -25,6 +25,7 @@ pub use crate::model::memory::*;
 pub use crate::model::notes::*;
 pub use crate::model::query::*;
 pub use crate::model::registry::*;
+pub use crate::model::utility::Utility;
 pub use crate::model::vectors::*;
 
 /// An agent id: opaque, ≤ 128 bytes (storage §2.3).
@@ -466,6 +467,12 @@ pub trait ReadTxn {
     /// The open feedback marks of the memories, ordered by memory, then `at`.
     fn feedback_marks(&self, rids: &[MemRid]) -> Result<Vec<FeedbackMark>, StoreError>;
     // F1 end
+    // C2: utility (recall §11)
+    /// The utility columns of the memories that exist, by memory (the prior for an unrated one).
+    fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError>;
+    /// Staged memories, of one trajectory or of every trajectory (`None`), by row id, at most `limit`.
+    fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError>;
+    // C2 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -685,6 +692,10 @@ pub trait WriteTxn: ReadTxn {
     /// Deletes every `query` mark that holds any of `terms` (forgetting a person); returns how many.
     fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError>;
     // F1 end
+    // C2: utility
+    /// Replaces a memory's utility columns (no `row_version` bump: utility is bookkeeping).
+    fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError>;
+    // C2 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

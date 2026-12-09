@@ -431,40 +431,7 @@ impl WriteTxn for SqliteWriteTxn {
     }
 
     fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError> {
-        let existing: Option<i64> = self
-            .c()
-            .query_row("SELECT id FROM embedding_spaces WHERE name = ?", [&s.name], |r| r.get(0))
-            .optional()
-            .map_err(|e| err("put_space", e))?;
-        if let Some(id) = existing {
-            return Ok(id);
-        }
-        self.c()
-            .prepare_cached(
-                "INSERT INTO embedding_spaces(name, model, weights_hash, dims, metric, pooling, query_prefix, doc_prefix,
-                   max_tokens, code_center, center_hash, state, created_at)
-                 VALUES (?, ?, ?, ?, 'cosine', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
-            )
-            .and_then(|mut st| {
-                st.query_row(
-                    params![
-                        s.name,
-                        s.model,
-                        s.weights_hash,
-                        i64::from(s.dims),
-                        s.pooling,
-                        s.query_prefix,
-                        s.doc_prefix,
-                        i64::from(s.max_tokens),
-                        f32_bytes(&s.code_center),
-                        s.center_hash,
-                        s.state.word(),
-                        s.created_at
-                    ],
-                    |r| r.get(0),
-                )
-            })
-            .map_err(|e| err("put_space", e))
+        crate::spaces::put_space(self.c(), s)
     }
 
     fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError> {
@@ -776,6 +743,10 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError> {
         crate::activation::drop_feedback_terms(self.c(), terms)
+    }
+
+    fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
+        crate::activation::put_utility(self.c(), rid, u)
     }
     // F1 end
     fn put_lineage(&mut self, change: u64, lineage: &[LineageRow]) -> Result<(), StoreError> {

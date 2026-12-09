@@ -309,3 +309,47 @@ pub fn drop_feedback_terms(c: &Connection, terms: &[u64]) -> Result<u64, StoreEr
     }
     Ok(gone.len() as u64)
 }
+
+/// C2: the utility columns of the memories that exist, by memory.
+pub fn utilities(c: &Connection, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError> {
+    let mut out = Vec::with_capacity(rids.len());
+    for chunk in rids.chunks(500) {
+        let sql = format!(
+            "SELECT rid, u_alpha, u_beta, u_obs, u_probation_wins FROM memories WHERE rid IN ({}) ORDER BY rid",
+            marks(chunk.len())
+        );
+        let mut st = c.prepare_cached(&sql).map_err(|e| err("utilities", e))?;
+        let ids: Vec<i64> = chunk.iter().map(|r| r.0 as i64).collect();
+        let rows = st
+            .query_map(params_from_iter(ids.iter()), |r| {
+                Ok((
+                    MemRid(r.get::<_, i64>(0)? as u64),
+                    Utility {
+                        alpha: r.get(1)?,
+                        beta: r.get(2)?,
+                        obs: r.get::<_, i64>(3)? as u32,
+                        wins: r.get::<_, i64>(4)? as u32,
+                    },
+                ))
+            })
+            .map_err(|e| err("utilities", e))?;
+        for row in rows {
+            out.push(row.map_err(|e| err("utilities", e))?);
+        }
+    }
+    out.sort_by_key(|x| x.0);
+    out.dedup_by_key(|x| x.0);
+    Ok(out)
+}
+
+/// C2: replaces a memory's utility columns.
+pub fn put_utility(c: &Connection, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
+    let n = c
+        .prepare_cached("UPDATE memories SET u_alpha = ?1, u_beta = ?2, u_obs = ?3, u_probation_wins = ?4 WHERE rid = ?5")
+        .and_then(|mut st| st.execute(params![u.alpha, u.beta, i64::from(u.obs), i64::from(u.wins), rid.0 as i64]))
+        .map_err(|e| err("put_utility", e))?;
+    if n == 0 {
+        return Err(StoreError::new(StoreErrorKind::NotFound, "unknown memory"));
+    }
+    Ok(())
+}

@@ -37,6 +37,13 @@ pub struct FeedbackMarkRec {
     pub at: Millis,
 }
 
+/// C2: a rated memory's utility (in the activation pass, after its feedback marks).
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtilityRec {
+    pub memory: Uuid,
+    pub utility: crate::model::utility::Utility,
+}
+
 /// A core memory (in row order; the memory and the counterpart come earlier in the stream).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoreRec {
@@ -112,7 +119,7 @@ pub struct MetaRec {
 }
 
 /// The `store_meta` keys an export carries: the next placeholder number and the privacy epoch.
-pub const META_KEYS: [&str; 2] = ["forgotten_seq", "privacy_epoch"];
+pub const META_KEYS: [&str; 3] = ["forgotten_seq", "privacy_epoch", crate::model::utility::EVENTS_KEY];
 
 /// An outbox event (only with `includes.events`); `seq` is kept.
 #[derive(Debug, Clone, PartialEq, Eq)]

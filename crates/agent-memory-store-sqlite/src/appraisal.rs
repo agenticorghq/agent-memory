@@ -32,6 +32,18 @@ pub fn put_self_report_stats(c: &Connection, model: &str, dimension: &str, s: &S
     .map_err(|e| err("put_self_report_stats", e))
 }
 
+/// C2: staged memories (status 1, `mem_staged`), of one trajectory or of all, by row id.
+pub fn staged(c: &Connection, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError> {
+    let mut st = c
+        .prepare_cached("SELECT rid FROM memories WHERE status = 1 AND (?1 IS NULL OR trajectory_id = ?1) ORDER BY rid LIMIT ?2")
+        .map_err(|e| err("staged", e))?;
+    let rows = st
+        .query_map(params![trajectory, i64::from(limit)], |r| r.get::<_, i64>(0))
+        .and_then(|it| it.collect::<Result<Vec<_>, _>>())
+        .map_err(|e| err("staged", e))?;
+    Ok(rows.into_iter().map(|r| MemRid(r as u64)).collect())
+}
+
 pub fn trajectory_window(c: &Connection, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
     let mut st = c
         .prepare_cached(

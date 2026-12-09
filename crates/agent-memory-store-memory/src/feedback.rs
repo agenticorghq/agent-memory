@@ -122,3 +122,40 @@ impl Txn<'_> {
         Ok(n)
     }
 }
+
+/// C2: a memory's utility columns (`alpha beta obs wins`); absent means the prior.
+pub fn ut_key(rid: MemRid) -> String {
+    format!("ut:{:020}", rid.0)
+}
+
+fn decode_utility(v: &str) -> Option<Utility> {
+    let mut p = v.split(' ');
+    Some(Utility {
+        alpha: p.next()?.parse().ok()?,
+        beta: p.next()?.parse().ok()?,
+        obs: p.next()?.parse().ok()?,
+        wins: p.next()?.parse().ok()?,
+    })
+}
+
+/// C2: the utility of the memories that exist, by memory.
+pub fn utilities(st: &State, rids: &[MemRid]) -> Vec<(MemRid, Utility)> {
+    let mut sorted: Vec<MemRid> = rids.iter().copied().filter(|r| st.memories.contains_key(r)).collect();
+    sorted.sort();
+    sorted.dedup();
+    sorted
+        .into_iter()
+        .map(|r| (r, st.kv.get(&ut_key(r)).and_then(|v| decode_utility(v)).unwrap_or_default()))
+        .collect()
+}
+
+impl Txn<'_> {
+    pub(crate) fn put_utility_impl(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
+        if !self.st().memories.contains_key(&rid) {
+            return Err(StoreError::new(StoreErrorKind::NotFound, "unknown memory"));
+        }
+        let v = (!u.is_prior()).then(|| format!("{} {} {} {}", u.alpha, u.beta, u.obs, u.wins));
+        self.log(|st| st.set_kv(ut_key(rid), v));
+        Ok(())
+    }
+}

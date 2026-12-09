@@ -567,7 +567,7 @@ source_tag = true                           # a memory from another thread names
 [worker]
 extractor = "none"                          # none | command | http
 prompt_profile = "agent"                    # agent | conversation (ingestion §7.3, AM-ADR-80)
-command = ["my-extractor", "--json"]        # stdin: job input JSON; stdout: payload JSON
+command = ["my-extractor", "--json"]        # stdin: {schema, schema_json, system, input}; stdout: payload JSON
 timeout_s = 120
 
 [model]                                     # memory model defaults (model §10); calibrated by S3, S6-S9

@@ -276,6 +276,8 @@ pub enum ExportRecord {
     Activation(ActivationRec),
     /// F1.
     FeedbackMark(FeedbackMarkRec),
+    /// C2.
+    Utility(UtilityRec),
     Link(LinkRec),
     Episode(Box<EpisodeRec>),
     Evidence(EvidenceRec),
@@ -307,6 +309,7 @@ impl ExportRecord {
             ExportRecord::Signal(_) => "signal",
             ExportRecord::Activation(_) => "activation",
             ExportRecord::FeedbackMark(_) => "feedback_mark",
+            ExportRecord::Utility(_) => "utility",
             ExportRecord::Link(_) => "link",
             ExportRecord::Episode(_) => "episode",
             ExportRecord::Evidence(_) => "evidence",

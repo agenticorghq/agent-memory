@@ -1,8 +1,10 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 30](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue) (P2 begins: lessons earn their rank,
+trajectories stage what they learn, and the server runs its own extraction worker), is first below, then
 [round 29](#round-29-2026-12-09-recall-names-the-source-thread) (recall names the thread a memory
-came from), is first below, then
+came from), then
 [round 28](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20) (a cross-encoder reorders
 recall's top 20), then
 [round 27](#round-27-2026-12-08-t1-threads-and-provenance) (threads and provenance: one agent, many
@@ -90,6 +92,38 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 30 (2026-12-09): P2 C2 and C1, utility, trajectories and the job queue
+
+P2's first package ([plan](plans/p2.md), owner's go 2026-12-08 with the plan's recommended
+defaults): preferences and lessons are rated by how they work out, and what an agent learns during
+a task waits for the task's outcome (C2); the job queue is proven against A2-1 and the server runs
+its own extraction worker with any program as the model (C1).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-102 | **The utility model ships as specified** ([recall §11](agent-memory-recall.md#11-utility-model)): `γ = 0.97`, `κ = 1.5`, prior `(2, 1)`, probation below `μ = 0.45` after 2 ratings and back after 2 helpful ratings in a row, eviction below `μ + 0.8416σ = 0.40` after 3 (never for `admin` trust), `U` normalised to the prior and clamped to [0.10, 1.35]. Ratings: `feedback helpful|harmful` at `weight`, `reflect --helped|--misled`, `trajectory resolve`'s `used` on `success` or `failure`. `irrelevant` stays a mark only (F1). `revise restore` returns an evicted memory to `active` at the prior. Calibration waits for dogfooding data (no memory is rated in LongMemEval) |
+| AM-ADR-103 | **Staging and `trajectory resolve`** ([ingestion §13](agent-memory-ingestion.md#13-trajectories-staging)): lessons and preferences written or extracted under an open trajectory are `staged` (V8); `success`/`partial` activate them, other verdicts retire them `aborted`; the verdict is kept in `store_meta` (`trajectory:<id>`) so a second resolve answers `conflict` and later writes are active at once; the outcome reaches the trajectory's live memories as a half-intensity `task` outcome signal; the hourly purge aborts staged items of trajectories idle 24 h |
+| AM-ADR-104 | **Agents are told to rate** (plan D5): the primer (CLI and `context`, 1,016 bytes) asks the agent to mark recalled memories `--helped` or `--misled` after a task. It lost the line about re-reading documents, which returns with documents (C4) |
+| AM-ADR-105 | **The built-in worker runs a `command` extractor** ([ingestion §7.1](agent-memory-ingestion.md#71-who-runs-it)): `[worker] extractor = "command"` turns extraction jobs on and runs one worker thread in the server; the program gets a JSON envelope on stdin and prints the payload; timeout and exit 75 are retryable. The server links no HTTP client (`http` is refused); plan D2's default |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Storage | No migration (schema v1 has the columns and `mem_staged`). Ports `utilities`, `put_utility`, `staged` on both backends (memory: `ut:<rid>` kv entries) |
+| Core | `model/utility.rs`; `write/utility.rs` (rating, transitions, `N`); `write/trajectory.rs` (`TrajectoryResolve`, initial status, idle abort); `U` in recall, applied again after the cross-encoder (round 28) like the F1 demotion; `utility` export records and `utility_events` in the exported meta keys |
+| Tests | `c2_utility` (both backends: worked example, facts untouched, restore, reflect and partial weight, `U` exact in recall, staging visibility, success, failure, idle purge, conflict); `p1b_export` round-trips a rated lesson |
+| C1 | A2-1 tests in `extraction_refs` (claim exclusion, lease expiry and reclaim with the stale submit refused, dead-job requeue; the wrong lease, at-most-once submit and V19 were already covered); `CommandExtractor` in the extract crate with unit tests; `extract_worker` in the server and `c1_worker` (a captured episode extracted end to end through a shell script) |
+
+### Open
+
+- Calibrate `γ`, `κ` and the thresholds on dogfooding ratings.
+- `trajectory resolve`'s `note` is accepted and not stored; `staging_ttl` is not configurable.
+- The trajectory window scan (`trajectory_window`) has no index on `trajectory_id` for non-staged
+  rows; fine at today's sizes, to revisit with C7's 1M run.
 
 ## Round 29 (2026-12-09): recall names the source thread
 
@@ -429,6 +463,7 @@ by the round-4 decisions.
 | 96-99 | Round 27 | Accepted ([below](#round-27-2026-12-08-t1-threads-and-provenance)): threads are sessions of one agent with kind, title, link and fork point; a fork's copied context is not captured twice; injected text is never extracted; `get --trace`, `get e-… --around`, `get --sessions`, `list --session` and the THREAD line of `context` |
 | 100 | Round 28 | Accepted ([below](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20)): cross-encoders reorder recall's top 20, the fast or the best model chosen per call by the time its deadline leaves |
 | 101 | Round 29 | Accepted ([below](#round-29-2026-12-09-recall-names-the-source-thread)): a recalled memory from another thread names it, after ranking and the cross-encoder |
+| 102-105 | Round 30 | Accepted ([below](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue)): the utility model and factor `U` as specified, ratings from feedback, reflect and resolved trajectories; staging and `trajectory resolve`; the primer asks agents to rate what they recalled; the built-in `command` extraction worker |
 
 ### Spikes and questions that still need the owner
 
