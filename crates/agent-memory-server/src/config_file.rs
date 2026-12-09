@@ -86,6 +86,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.graph_waits_for_vector", Kind::Bool, true),
     ("recall.embed_first", Kind::Bool, true),
     ("recall.salience_factor", Kind::Bool, true),
+    ("recall.source_tag", Kind::Bool, true),
     ("recall.lexical_max_terms", Kind::Int(1, 1024), true),
     ("recall.rerank", Kind::Word(&["auto", "off"]), true),
     ("recall.rerank_model_dir", Kind::Str, true),
@@ -532,6 +533,9 @@ impl FileConfig {
         }
         if let Some(b) = self.bool("recall.salience_factor") {
             r.salience_factor = b;
+        }
+        if let Some(b) = self.bool("recall.source_tag") {
+            r.source_tag = b;
         }
         if let Some(n) = self.int("recall.lexical_max_terms") {
             r.lexical_max_terms = Some(n as usize);

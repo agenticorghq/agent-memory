@@ -38,6 +38,10 @@ pub struct RecallConfig {
     /// `recall.rerank_best_budget_ms`: the time the best cross-encoder needs; it runs instead of the
     /// fast one when the call leaves that much (a caller asks for it with a longer `deadline_ms`).
     pub rerank_best_budget_ms: u64,
+    /// `recall.source_tag` (T1-A6, round 29): a recalled memory learned in another thread names
+    /// it, `(from thread 'Billing retry')`. Only sessions with a title, a kind other than `main` or
+    /// a fork point are named, so a store without threads renders exactly as before.
+    pub source_tag: bool,
 }
 
 impl Default for RecallConfig {
@@ -53,6 +57,7 @@ impl Default for RecallConfig {
             rerank_top: 0,
             rerank_budget_ms: 30,
             rerank_best_budget_ms: 400,
+            source_tag: true,
         }
     }
 }

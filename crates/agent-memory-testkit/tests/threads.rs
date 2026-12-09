@@ -561,3 +561,46 @@ fn trace_goes_from_a_memory_to_the_messages_and_thread_it_came_from() {
         assert!(text.contains("thread 'Retry design'"), "{text}");
     });
 }
+
+#[test]
+fn recall_names_the_thread_a_memory_came_from() {
+    both(|k| {
+        let f = fx(k, EngineConfig::default());
+        f.remember(main_session(), "Ana leads the payments team since October");
+        f.remember(thread("t-1", "Deploy freeze"), "Deploys to billing are frozen on Fridays");
+        f.remember(
+            Session {
+                id: "plain".into(),
+                ..Default::default()
+            },
+            "Billing deploys need two reviewers",
+        );
+        let q = || RecallInput {
+            query: Some("billing deploys".into()),
+            ..Default::default()
+        };
+        // T1-A6: from the main conversation, the thread's memory names its thread; a session with
+        // no thread fields adds nothing.
+        let t = f.text("Recall", Some(main_session()), q());
+        let line = t
+            .lines()
+            .find(|l| l.contains("frozen on Fridays"))
+            .unwrap_or_else(|| panic!("{k:?}: {t}"));
+        assert!(line.contains("(from thread 'Deploy freeze')"), "{k:?}: {line}");
+        let line = t
+            .lines()
+            .find(|l| l.contains("two reviewers"))
+            .unwrap_or_else(|| panic!("{k:?}: {t}"));
+        assert!(!line.contains("(from"), "{k:?}: {line}");
+        // Inside the thread itself, its own memory needs no tag.
+        let t = f.text("Recall", Some(thread("t-1", "Deploy freeze")), q());
+        assert!(!t.contains("(from thread 'Deploy freeze')"), "{k:?}: {t}");
+        // Off by config: the text is exactly as before.
+        let mut cfg = EngineConfig::default();
+        cfg.recall.source_tag = false;
+        let g = fx(k, cfg);
+        g.remember(thread("t-1", "Deploy freeze"), "Deploys to billing are frozen on Fridays");
+        let t = g.text("Recall", Some(main_session()), q());
+        assert!(!t.contains("(from"), "{k:?}: {t}");
+    });
+}

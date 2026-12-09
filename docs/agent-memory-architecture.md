@@ -562,6 +562,7 @@ rerank_budget_ms = 30                       # the fast model (TinyBERT-L2) runs 
 rerank_best_budget_ms = 400                 # the best model (MiniLM-L6) runs instead with this much left: pass a longer deadline_ms to get it
 # rerank_model_dir = "..."                  # load the fast model from a directory instead of the model cache
 # rerank_best_model_dir = "..."             # the same for the best model
+source_tag = true                           # a memory from another thread names it, "(from thread 'Billing retry')" (AM-ADR-101)
 
 [worker]
 extractor = "none"                          # none | command | http

@@ -16,6 +16,7 @@ pub mod graph;
 pub mod pack;
 pub mod rank;
 pub mod rerank;
+pub mod sources;
 pub mod temporal;
 pub mod trace;
 pub mod tuning;
@@ -634,7 +635,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
-    let notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
+    let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let mut ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
     // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
     // budget fits before the call's deadline (without one, the server's deadline but at least the
@@ -662,6 +663,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             rerank::Outcome::Unavailable => degraded.push("rerank_unavailable".to_string()),
             rerank::Outcome::Done { .. } | rerank::Outcome::Skipped => {}
         }
+    }
+    // T1-A6: a memory learned in another thread names it (after the cross-encoder, so the top `k` is final).
+    if rc.source_tag {
+        sources::tag(txn, &ranked, k as usize, ctx.session_id().as_deref(), &mut notes)?;
     }
     // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
     // tools (recall §14).
