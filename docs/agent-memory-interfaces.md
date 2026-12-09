@@ -868,7 +868,7 @@ agent-memory does not store documents. Two ways an agent forms its projection
   to `success`, `partial`, `failure`, `abandoned`, `timeout`. Staged lessons and preferences become
   `active` on `success` or `partial`, else `retired(aborted)`; outcome signals for the trajectory's
   memories; `used` refs get a use event and utility evidence. Resolving twice answers `conflict`.
-  As built (C2, round 28): `used` is rated on `success` (helped) and `failure` (harmed) only;
+  As built (C2, round 30): `used` is rated on `success` (helped) and `failure` (harmed) only;
   `activated` and `aborted` count the staged memories moved; later writes under a resolved
   trajectory are not staged; at most 50 `used` refs, `note` at most 2,000 bytes (kept nowhere yet).
 - `feedback {refs, verdict: helpful|harmful|irrelevant, weight?: 1.0|0.25}`: a use event for
@@ -876,7 +876,7 @@ agent-memory does not store documents. Two ways an agent forms its projection
   [recall §11](agent-memory-recall.md#11-utility-model)). As built in P1b: at most 50 refs; a
   helpful verdict is a `used` use event of weight 1.0 whatever `weight` says (it is checked, and
   feeds utility from C2); harmful and irrelevant add no activation; `applied` counts the memories
-  that exist. From C2 (round 28) helpful and harmful rate the preferences and lessons among the
+  that exist. From C2 (round 30) helpful and harmful rate the preferences and lessons among the
   refs at `weight`; irrelevant rates nothing.
 - **Feedback marks** (F1, round 26, [plan](plans/f1-feedback.md)): `feedback {refs, verdict,
   query?, scope?}`. A harmful or irrelevant verdict leaves a mark on each memory that demotes it in

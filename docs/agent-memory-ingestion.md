@@ -354,7 +354,7 @@ The engine never calls an LLM. Workers are clients of the worker protocol
 | Host worker | Agentic Org office | The office's provider runtimes and budget line; fetches document text from its own stores |
 | Tests and bench | testkit | Recorded outputs (golden files); no live LLM in CI |
 
-As built (P2 C1, round 28, AM-ADR-103): `[worker] extractor = "command"` turns extraction jobs on
+As built (P2 C1, round 30, AM-ADR-105): `[worker] extractor = "command"` turns extraction jobs on
 and runs one built-in worker thread inside `agentmemoryd serve`, for every agent. The program
 (`worker.command`, an argv, no shell) reads `{"schema", "schema_json", "system", "input"}` on stdin
 and prints the payload JSON on stdout; `worker.timeout_s` (default 120) bounds a call. A timeout or
@@ -736,7 +736,7 @@ not built either ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model
 
 ## 13. Trajectories (staging)
 
-Staging ships with `trajectory resolve` (C2, round 28, AM-ADR-101).
+Staging ships with `trajectory resolve` (C2, round 30, AM-ADR-103).
 
 - A trajectory id is an opaque string (≤ 128 bytes): a task id or a session attempt.
 - Lessons and preferences written under a trajectory (directly, by reflection or by extraction) are

@@ -1,8 +1,9 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 28](#round-28-2026-12-08-p2-c2-and-c1-utility-trajectories-and-the-job-queue) (P2 begins: lessons earn their rank,
-and trajectories stage what they learn), is first below, then
+[round 30](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue) (P2 begins: lessons earn their rank,
+trajectories stage what they learn, and the server runs its own extraction worker), is first below
+(rounds 28 and 29 are taken by open pull requests on recall), then
 [round 27](#round-27-2026-12-08-t1-threads-and-provenance) (threads and provenance: one agent, many
 threads, one memory), then
 [round 26](#round-26-2026-12-08-feedback-that-changes-recall-f1) (feedback that changes recall, and
@@ -89,7 +90,7 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 28 (2026-12-08): P2 C2 and C1, utility, trajectories and the job queue
+## Round 30 (2026-12-09): P2 C2 and C1, utility, trajectories and the job queue
 
 P2's first package ([plan](plans/p2.md), owner's go 2026-12-08 with the plan's recommended
 defaults): preferences and lessons are rated by how they work out, and what an agent learns during
@@ -100,10 +101,10 @@ its own extraction worker with any program as the model (C1).
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-100 | **The utility model ships as specified** ([recall §11](agent-memory-recall.md#11-utility-model)): `γ = 0.97`, `κ = 1.5`, prior `(2, 1)`, probation below `μ = 0.45` after 2 ratings and back after 2 helpful ratings in a row, eviction below `μ + 0.8416σ = 0.40` after 3 (never for `admin` trust), `U` normalised to the prior and clamped to [0.10, 1.35]. Ratings: `feedback helpful|harmful` at `weight`, `reflect --helped|--misled`, `trajectory resolve`'s `used` on `success` or `failure`. `irrelevant` stays a mark only (F1). `revise restore` returns an evicted memory to `active` at the prior. Calibration waits for dogfooding data (no memory is rated in LongMemEval) |
-| AM-ADR-101 | **Staging and `trajectory resolve`** ([ingestion §13](agent-memory-ingestion.md#13-trajectories-staging)): lessons and preferences written or extracted under an open trajectory are `staged` (V8); `success`/`partial` activate them, other verdicts retire them `aborted`; the verdict is kept in `store_meta` (`trajectory:<id>`) so a second resolve answers `conflict` and later writes are active at once; the outcome reaches the trajectory's live memories as a half-intensity `task` outcome signal; the hourly purge aborts staged items of trajectories idle 24 h |
-| AM-ADR-102 | **Agents are told to rate** (plan D5): the primer (CLI and `context`, 1,016 bytes) asks the agent to mark recalled memories `--helped` or `--misled` after a task. It lost the line about re-reading documents, which returns with documents (C4) |
-| AM-ADR-103 | **The built-in worker runs a `command` extractor** ([ingestion §7.1](agent-memory-ingestion.md#71-who-runs-it)): `[worker] extractor = "command"` turns extraction jobs on and runs one worker thread in the server; the program gets a JSON envelope on stdin and prints the payload; timeout and exit 75 are retryable. The server links no HTTP client (`http` is refused); plan D2's default |
+| AM-ADR-102 | **The utility model ships as specified** ([recall §11](agent-memory-recall.md#11-utility-model)): `γ = 0.97`, `κ = 1.5`, prior `(2, 1)`, probation below `μ = 0.45` after 2 ratings and back after 2 helpful ratings in a row, eviction below `μ + 0.8416σ = 0.40` after 3 (never for `admin` trust), `U` normalised to the prior and clamped to [0.10, 1.35]. Ratings: `feedback helpful|harmful` at `weight`, `reflect --helped|--misled`, `trajectory resolve`'s `used` on `success` or `failure`. `irrelevant` stays a mark only (F1). `revise restore` returns an evicted memory to `active` at the prior. Calibration waits for dogfooding data (no memory is rated in LongMemEval) |
+| AM-ADR-103 | **Staging and `trajectory resolve`** ([ingestion §13](agent-memory-ingestion.md#13-trajectories-staging)): lessons and preferences written or extracted under an open trajectory are `staged` (V8); `success`/`partial` activate them, other verdicts retire them `aborted`; the verdict is kept in `store_meta` (`trajectory:<id>`) so a second resolve answers `conflict` and later writes are active at once; the outcome reaches the trajectory's live memories as a half-intensity `task` outcome signal; the hourly purge aborts staged items of trajectories idle 24 h |
+| AM-ADR-104 | **Agents are told to rate** (plan D5): the primer (CLI and `context`, 1,016 bytes) asks the agent to mark recalled memories `--helped` or `--misled` after a task. It lost the line about re-reading documents, which returns with documents (C4) |
+| AM-ADR-105 | **The built-in worker runs a `command` extractor** ([ingestion §7.1](agent-memory-ingestion.md#71-who-runs-it)): `[worker] extractor = "command"` turns extraction jobs on and runs one worker thread in the server; the program gets a JSON envelope on stdin and prints the payload; timeout and exit 75 are retryable. The server links no HTTP client (`http` is refused); plan D2's default |
 
 ### What changed
 
@@ -431,7 +432,7 @@ by the round-4 decisions.
 | 79-82 | Round 19 | Accepted ([below](#new-decisions-am-adr-79-to-82)): one grammar for agent and server ids (amends 25 and 40); the extraction prompt profiles `agent` and `conversation`; no `vector_wait_ms` (amends 35); the lexical candidate limit stays at 50 or more (constrains 67) |
 | 83-89 | Round 21 | Accepted ([below](#new-decisions-am-adr-83-to-89)): the `surprise` label scores `w · s`; the inflation gate compares an inflating reporter with a typical one; capture trust follows the connection and only admin connections create author nodes; `identity revert` undoes every later change; forgetting a person in one final transaction with exhaustive scans, replay responses dropped; the configuration file as a TOML subset without a dependency; the entity dictionary and the archived-detail split wait for a measurement |
 | 96-99 | Round 27 | Accepted ([below](#round-27-2026-12-08-t1-threads-and-provenance)): threads are sessions of one agent with kind, title, link and fork point; a fork's copied context is not captured twice; injected text is never extracted; `get --trace`, `get e-… --around`, `get --sessions`, `list --session` and the THREAD line of `context` |
-| 100-103 | Round 28 | Accepted ([below](#round-28-2026-12-08-p2-c2-and-c1-utility-trajectories-and-the-job-queue)): the utility model and factor `U` as specified, ratings from feedback, reflect and resolved trajectories; staging and `trajectory resolve`; the primer asks agents to rate what they recalled; the built-in `command` extraction worker |
+| 102-105 | Round 30 | Accepted ([below](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue)): the utility model and factor `U` as specified, ratings from feedback, reflect and resolved trajectories; staging and `trajectory resolve`; the primer asks agents to rate what they recalled; the built-in `command` extraction worker |
 
 ### Spikes and questions that still need the owner
 

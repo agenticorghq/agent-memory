@@ -638,7 +638,7 @@ Eviction is soft and reversible (`revise restore`); admin-authored preferences g
 at most. Helpful events and the `used` refs of a resolved trajectory are also activation use events;
 harmful ones are not ([model §6.1](agent-memory-model.md#61-base-level-activation)).
 
-**As built (C2, round 28, AM-ADR-100).** `model/utility.rs` holds the update, the transitions and
+**As built (C2, round 30, AM-ADR-102).** `model/utility.rs` holds the update, the transitions and
 `U`; the worked example above is its unit test and the `c2_utility` test through `feedback
 harmful` on both backends. Ratings come from `feedback helpful|harmful` (`weight` 1.0 or 0.25),
 `reflect --helped|--misled` (1.0) and the `used` refs of `trajectory resolve` (`success` 1,
