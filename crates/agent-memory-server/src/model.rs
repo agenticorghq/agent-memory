@@ -407,7 +407,9 @@ mod imp {
             "ModelGc" => {
                 // SPEC: "no store references" needs the stores' embedding spaces (P1b); until then
                 // the active model and the loaded one are kept and everything else goes.
-                let keep = vec![cache::cache_id(svc.manifest()).to_string()];
+                let mut keep = vec![cache::cache_id(svc.manifest()).to_string()];
+                // The cross-encoders of recall §3.7 stay too.
+                keep.extend([&agent_memory_embed::RERANK_FAST, &agent_memory_embed::RERANK_BEST].map(|m| cache::cache_id(m).to_string()));
                 let rep = svc.cache.gc(&keep);
                 done(
                     &ModelGcOutput {

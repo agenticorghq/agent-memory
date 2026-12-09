@@ -146,6 +146,7 @@ version and is documented here first):
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
 | `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
+| `rerank_late`, `rerank_unavailable` | The cross-encoder did not run: too little time was left before the call's deadline, or no model is loaded; the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28), round 28) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
 | `warnings` | Meaning |
@@ -1409,6 +1410,7 @@ message ResponseMeta {
   optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
                                         //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
+                                        //   | rerank_late | rerank_unavailable (round 28)
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
                                         //   fuzzy_match | lexical_window | pipeline_backlog | status_unavailable | dead_jobs

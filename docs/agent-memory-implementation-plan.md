@@ -534,7 +534,7 @@ against its gate ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memo
 extraction at scale so a fork's copied context never enters a real store twice: session thread
 fields, `get --trace`, `get e-… --around`, `get --sessions`, `list --session`, fork-aware capture,
 injected text, the THREAD line of `context`, notes copied on fork. Left for P2: the source tag in
-recall (after the importance-ranking change lands), the years-long fixture (T1-A6, T1-A7).
+recall (T1-A6, built in round 29), the years-long fixture (T1-A7).
 
 ### P3a - Agentic Org integration (3 weeks, Agentic Org repository)
 

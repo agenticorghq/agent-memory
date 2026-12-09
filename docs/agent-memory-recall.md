@@ -196,6 +196,15 @@ for a similar question]` (or `misleading`, or `for any question`), so the agent 
 the old verdict still holds. A helpful verdict deletes the memory's marks. `D` applies in `recall`
 only; `context` and `about` are unchanged.
 
+**Source thread** (T1-A6, round 29, [plan](plans/t1-threads.md)). After ranking, a returned memory
+written in another session than the caller's names that session when it is a thread: it has a
+`title`, a `kind` other than `main`, or a `fork_of`. The line gets `(from thread 'Billing retry')`
+after the gist (the title cut at 48 bytes; `(from a subagent)` without one), before any feedback
+note, and is costed against the budget like the rest of the line. One lookup of the distinct
+sessions of the top `k` (at most 32). Ranking is unchanged, and sessions without thread fields add
+nothing, so a store without threads renders as before. `get --trace m-…` opens the thread and the
+messages. `recall.source_tag = false` turns it off.
+
 `R` and `I` are deliberately bounded (together at most ×1.625, at least ×0.75) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
 relevance dominant. The sign of valence does not enter the score; its intensity lifts an evidence-backed memory (§3.2.1). All weights are configuration, calibrated by
@@ -333,6 +342,43 @@ Two write-side switches from I3 are **on** by default (engine configuration, not
 validator dates an extracted event by the day its text names ([ingestion §10](agent-memory-ingestion.md#10-validator-the-write-choke-point-for-model-output),
 V10), and the link stage supersedes extracted claims of a single-valued predicate across episodes
 ([storage §3.3](agent-memory-storage.md#33-predicate-registry)); turning them off reproduces I2.
+
+### 3.7 Cross-encoder rerank (round 28)
+
+Fusion keeps ranks, not margins, and every generator scores the query and a memory apart. After
+fusion, the multipliers, collapse and diversity, recall can hand its top `recall.rerank_top`
+candidates (20 once a model is configured, 0 otherwise) to a cross-encoder, which reads the query and
+each memory's gist together and scores the pair. Those candidates are put in its order; the rest keep
+theirs. The scores recall returns stay the fused ones, handed out again in the new order, so they
+still fall from first to last. A memory demoted by feedback ([§3.2](#32-fusion-and-multipliers), F1)
+has its new score scaled by its demotion again, and a rated preference or lesson by its `U`
+([§11](#11-utility-model), C2), so the cross-encoder undoes neither a "not relevant" mark nor what
+the agents' ratings taught.
+
+**Two models, chosen per call.** The server holds a fast and a best cross-encoder. The best runs
+when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (400); otherwise
+the fast one runs when it covers `recall.rerank_budget_ms` (30). A call without `deadline_ms` plans
+to the later of the server's deadline and the 99 ms end-to-end target, so a quick recall gets the
+fast model and stays within budget; a caller that can wait (assembling context before an LLM turn,
+which takes seconds anyway) passes a longer `deadline_ms`, for example 1,000, and gets the best one.
+When neither fits recall answers in fused order with `meta.degraded: ["rerank_late"]`; with no model
+loaded yet it says `rerank_unavailable`. Each model scores on its own pool of 2 threads.
+
+**Models** (BERT sequence classifiers with one logit, `agent-memory-embed::rerank`, candle f32, pairs
+cut at 256 tokens), measured on LongMemEval-S
+([round 28 results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)),
+top 20 reordered, turn NDCG@10 from 0.736:
+
+| Slot | Model (Apache-2.0) | NDCG@10 | CPU for 20 candidates |
+| --- | --- | ---: | ---: |
+| fast | ms-marco-TinyBERT-L2-v2 (2 layers of 128) | 0.786 | about 20 to 30 ms |
+| best | ms-marco-MiniLM-L6-v2 (6 layers of 384) | 0.825 | about 250 ms |
+
+**Where they come from.** With the model manager (`embedding.download`), both are pinned (revision,
+size and blake3 of each file), downloaded into the model cache in the background (the fast one
+first), verified and loaded; `model gc` keeps them. `recall.rerank_model_dir` and
+`recall.rerank_best_model_dir` load a directory instead. `recall.rerank = "off"` turns the step off;
+otherwise it is on wherever a model can come from, reordering the top 20.
 
 ## 4. Worked example: what did Alice say about the deploy
 

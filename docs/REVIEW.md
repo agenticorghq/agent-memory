@@ -2,8 +2,11 @@
 
 This file is the single decision ledger. The newest entry,
 [round 30](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue) (P2 begins: lessons earn their rank,
-trajectories stage what they learn, and the server runs its own extraction worker), is first below
-(rounds 28 and 29 are taken by open pull requests on recall), then
+trajectories stage what they learn, and the server runs its own extraction worker), is first below, then
+[round 29](#round-29-2026-12-09-recall-names-the-source-thread) (recall names the thread a memory
+came from), then
+[round 28](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20) (a cross-encoder reorders
+recall's top 20), then
 [round 27](#round-27-2026-12-08-t1-threads-and-provenance) (threads and provenance: one agent, many
 threads, one memory), then
 [round 26](#round-26-2026-12-08-feedback-that-changes-recall-f1) (feedback that changes recall, and
@@ -111,7 +114,7 @@ its own extraction worker with any program as the model (C1).
 | Where | Change |
 | --- | --- |
 | Storage | No migration (schema v1 has the columns and `mem_staged`). Ports `utilities`, `put_utility`, `staged` on both backends (memory: `ut:<rid>` kv entries) |
-| Core | `model/utility.rs`; `write/utility.rs` (rating, transitions, `N`); `write/trajectory.rs` (`TrajectoryResolve`, initial status, idle abort); `U` in recall; `utility` export records and `utility_events` in the exported meta keys |
+| Core | `model/utility.rs`; `write/utility.rs` (rating, transitions, `N`); `write/trajectory.rs` (`TrajectoryResolve`, initial status, idle abort); `U` in recall, applied again after the cross-encoder (round 28) like the F1 demotion; `utility` export records and `utility_events` in the exported meta keys |
 | Tests | `c2_utility` (both backends: worked example, facts untouched, restore, reflect and partial weight, `U` exact in recall, staging visibility, success, failure, idle purge, conflict); `p1b_export` round-trips a rated lesson |
 | C1 | A2-1 tests in `extraction_refs` (claim exclusion, lease expiry and reclaim with the stale submit refused, dead-job requeue; the wrong lease, at-most-once submit and V19 were already covered); `CommandExtractor` in the extract crate with unit tests; `extract_worker` in the server and `c1_worker` (a captured episode extracted end to end through a shell script) |
 
@@ -122,6 +125,32 @@ its own extraction worker with any program as the model (C1).
 - The trajectory window scan (`trajectory_window`) has no index on `trajectory_id` for non-staged
   rows; fine at today's sizes, to revisit with C7's 1M run.
 
+## Round 29 (2026-12-09): recall names the source thread
+
+T1-A6, after round 25's ranking change landed ([plan](plans/t1-threads.md)). A recalled memory
+learned in another thread now says so, so the agent knows where to look and `get --trace` takes it
+there. No schema change.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-101 | **Recall names a memory's source thread.** After ranking and the cross-encoder (round 28), a returned memory written in another session than the caller's, whose session has a `title`, a `kind` other than `main` or a `fork_of`, gets `(from thread 'Title')` after its gist (title cut at 48 bytes; `(from a subagent)` without a title), before any feedback note, costed against the budget. One lookup of the distinct sessions of the top `k`, at most 32. Ranking is unchanged and sessions without thread fields add nothing, so LongMemEval and the other bench corpora render byte-identical text (no QA cost by construction). `recall.source_tag = true` by default. [Recall §3](agent-memory-recall.md#3-recall-pipeline) |
+
+## Round 28 (2026-12-08): a cross-encoder reorders recall's top 20
+
+The owner's target is at least 90 % LongMemEval QA (85.3 % in I2) without a paid run for now, so the
+round is measured on free retrieval metrics. Gating `R` (recency) to near-ties, as round 25 did for
+`I`, lowered them and is not shipped. A cross-encoder over the fused top 20 is the largest gain found
+so far ([results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-100 | **Cross-encoders reorder recall's top 20, the model chosen per call** ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)). A `Reranker` port in core; BERT classifiers on candle in `agent-memory-embed` (parity with onnxruntime within 0.001). Two pinned models, downloaded and verified by the model manager: the fast ms-marco-TinyBERT-L2-v2 (NDCG@10 0.736 to 0.786, about 25 ms) when the call's deadline (default: the later of the server's and 99 ms) leaves `recall.rerank_budget_ms` (30), and the best ms-marco-MiniLM-L6-v2 (0.736 to 0.825, about 250 ms) when it leaves `recall.rerank_best_budget_ms` (400), which a caller asks for with a longer `deadline_ms`; otherwise `rerank_late`. Scores stay the fused ones in the new order; feedback demotion is applied again after it. On by default (`recall.rerank = "auto"`); the owner chose "both, chosen per call" (2026-12-09) |
+
+Open: single-session-assistant (5 questions) drops from 0.886 to 0.686, since MS MARCO cross-encoders
+favour passages that answer the question over the assistant turn it quotes; bge-reranker-base
+(multilingual, MIT) matched MiniLM-L6 on English at about 15 times the cost, so a multilingual
+default needs a smaller model.
+
 ## Round 27 (2026-12-08): T1, threads and provenance
 
 The owner's direction: one persistent agent, talked to for years in a main conversation and in
@@ -130,7 +159,7 @@ reference to go back for more context. The engine already kept one store per age
 memory's session; T1 adds what was missing ([plan](plans/t1-threads.md)): thread fields on
 sessions, a way back from a memory to its messages and thread, capture that does not take a fork's
 copied context twice, and text the host injected that is never extracted. Schema version 4
-(migration 0004, additive). The source tag in recall waits for round 25's ranking change.
+(migration 0004, additive). The source tag in recall came in round 29 (AM-ADR-101).
 
 | Id | Decision |
 | --- | --- |
@@ -432,6 +461,8 @@ by the round-4 decisions.
 | 79-82 | Round 19 | Accepted ([below](#new-decisions-am-adr-79-to-82)): one grammar for agent and server ids (amends 25 and 40); the extraction prompt profiles `agent` and `conversation`; no `vector_wait_ms` (amends 35); the lexical candidate limit stays at 50 or more (constrains 67) |
 | 83-89 | Round 21 | Accepted ([below](#new-decisions-am-adr-83-to-89)): the `surprise` label scores `w · s`; the inflation gate compares an inflating reporter with a typical one; capture trust follows the connection and only admin connections create author nodes; `identity revert` undoes every later change; forgetting a person in one final transaction with exhaustive scans, replay responses dropped; the configuration file as a TOML subset without a dependency; the entity dictionary and the archived-detail split wait for a measurement |
 | 96-99 | Round 27 | Accepted ([below](#round-27-2026-12-08-t1-threads-and-provenance)): threads are sessions of one agent with kind, title, link and fork point; a fork's copied context is not captured twice; injected text is never extracted; `get --trace`, `get e-… --around`, `get --sessions`, `list --session` and the THREAD line of `context` |
+| 100 | Round 28 | Accepted ([below](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20)): cross-encoders reorder recall's top 20, the fast or the best model chosen per call by the time its deadline leaves |
+| 101 | Round 29 | Accepted ([below](#round-29-2026-12-09-recall-names-the-source-thread)): a recalled memory from another thread names it, after ranking and the cross-encoder |
 | 102-105 | Round 30 | Accepted ([below](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue)): the utility model and factor `U` as specified, ratings from feedback, reflect and resolved trajectories; staging and `trajectory resolve`; the primer asks agents to rate what they recalled; the built-in `command` extraction worker |
 
 ### Spikes and questions that still need the owner

@@ -28,6 +28,20 @@ pub struct RecallConfig {
     /// round 24 (`0.9 + 0.3 · S`) was off (AM-ADR-90): it cost S3 1.7 NDCG points by reordering
     /// memories on novelty-only salience.
     pub salience_factor: bool,
+    /// `recall.rerank_top`: the top candidates the cross-encoder reorders (recall §3.7); 0 is off,
+    /// and so is an engine without a reranker (`rerank_unavailable`).
+    pub rerank_top: usize,
+    /// `recall.rerank_budget_ms`: the time the fast cross-encoder needs. It runs only when that much
+    /// is left before the call's `deadline_ms` (without one: the later of the server's deadline and
+    /// the 99 ms end-to-end target).
+    pub rerank_budget_ms: u64,
+    /// `recall.rerank_best_budget_ms`: the time the best cross-encoder needs; it runs instead of the
+    /// fast one when the call leaves that much (a caller asks for it with a longer `deadline_ms`).
+    pub rerank_best_budget_ms: u64,
+    /// `recall.source_tag` (T1-A6, round 29): a recalled memory learned in another thread names
+    /// it, `(from thread 'Billing retry')`. Only sessions with a title, a kind other than `main` or
+    /// a fork point are named, so a store without threads renders exactly as before.
+    pub source_tag: bool,
 }
 
 impl Default for RecallConfig {
@@ -40,6 +54,10 @@ impl Default for RecallConfig {
             embed_first: false,
             lexical_max_terms: None,
             salience_factor: true,
+            rerank_top: 0,
+            rerank_budget_ms: 30,
+            rerank_best_budget_ms: 400,
+            source_tag: true,
         }
     }
 }
@@ -50,6 +68,9 @@ impl RecallConfig {
         Self {
             deadline_ms: self.deadline_ms.clamp(20, 10_000),
             query_embed_max_tokens: self.query_embed_max_tokens.clamp(1, 512),
+            rerank_top: self.rerank_top.min(100),
+            rerank_budget_ms: self.rerank_budget_ms.clamp(1, 10_000),
+            rerank_best_budget_ms: self.rerank_best_budget_ms.clamp(1, 10_000),
             ..self
         }
     }

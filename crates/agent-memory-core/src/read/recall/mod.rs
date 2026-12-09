@@ -15,6 +15,8 @@ pub mod focus;
 pub mod graph;
 pub mod pack;
 pub mod rank;
+pub mod rerank;
+pub mod sources;
 pub mod temporal;
 pub mod trace;
 pub mod tuning;
@@ -47,6 +49,8 @@ pub const DEFAULT_K: u32 = 20;
 pub const MAX_K: u32 = 100;
 pub const MAX_QUERY: usize = 2_000;
 pub const MAX_ABOUT: usize = 32;
+/// The end-to-end recall target (round 18): a recall without its own deadline may rerank until then.
+pub const RECALL_TARGET_MS: u64 = 99;
 
 /// Which generators run (bench only: the S3 suite runs every query lexical-only, vector-only and
 /// hybrid; evaluation §4).
@@ -604,6 +608,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
+    // The factors the cross-encoder must not undo, by memory: `U` (C2) and the feedback demotion
+    // (F1). They are applied again to the reordered scores (recall §3.7).
+    let mut rescaled: HashMap<MemRid, f64> = HashMap::new();
     // C2: `U` for rated preferences and lessons (recall §11); 1.0 for every other memory.
     {
         let rids: Vec<MemRid> = scored
@@ -617,7 +624,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 let n = crate::write::utility::events(txn)?;
                 for (m, s) in scored.iter_mut() {
                     if let Some(u) = us.get(&m.rid) {
-                        *s *= u.factor(n);
+                        let f = u.factor(n);
+                        *s *= f;
+                        if f != 1.0 {
+                            rescaled.insert(m.rid, f);
+                        }
                     }
                 }
             }
@@ -639,14 +650,61 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 let Some(ms) = by.get(&m.rid) else { continue };
                 let (d, mark) = crate::model::feedback::demotion(ms, &q, t);
                 *s *= d;
+                if d < 1.0 {
+                    *rescaled.entry(m.rid).or_insert(1.0) *= d;
+                }
                 if let Some(mark) = mark.filter(|_| d < crate::model::feedback::SHOW_BELOW) {
                     marked.insert(m.rid, mark.clone());
                 }
             }
         }
     }
-    let notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
-    let ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
+    let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
+    let mut ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
+    // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
+    // budget fits before the call's deadline (without one, the server's deadline but at least the
+    // 99 ms end-to-end target), else by the fast one.
+    let rerank_top = tuning.rerank_top.unwrap_or(rc.rerank_top);
+    if rerank_top > 0 {
+        let deadline = hard.unwrap_or(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS)));
+        let mut choices = Vec::new();
+        if let Some(r) = ctx.engine.reranker_best.as_deref() {
+            choices.push(rerank::Choice {
+                model: r,
+                budget: Duration::from_millis(rc.rerank_best_budget_ms),
+            });
+        }
+        if let Some(r) = ctx.engine.reranker.as_deref() {
+            choices.push(rerank::Choice {
+                model: r,
+                budget: Duration::from_millis(rc.rerank_budget_ms),
+            });
+        }
+        let rr_started = Instant::now();
+        let outcome = rerank::apply(
+            &choices,
+            &query,
+            &mut ranked,
+            |m: &Memory| m.text.as_str(),
+            rerank_top,
+            Some(deadline),
+        );
+        tr.rerank_us = trace::us(rr_started.elapsed());
+        if let rerank::Outcome::Done { n, .. } = outcome {
+            // A rated lesson keeps its `U` and a memory marked not relevant stays demoted (F1): the
+            // new score is scaled again.
+            rerank::demote(&mut ranked[..n], |m: &Memory| rescaled.get(&m.rid).copied());
+        }
+        match outcome {
+            rerank::Outcome::Late => degraded.push("rerank_late".to_string()),
+            rerank::Outcome::Unavailable => degraded.push("rerank_unavailable".to_string()),
+            rerank::Outcome::Done { .. } | rerank::Outcome::Skipped => {}
+        }
+    }
+    // T1-A6: a memory learned in another thread names it (after the cross-encoder, so the top `k` is final).
+    if rc.source_tag {
+        sources::tag(txn, &ranked, k as usize, ctx.session_id().as_deref(), &mut notes)?;
+    }
     // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
     // tools (recall §14).
     let (files, tools) = input

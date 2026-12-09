@@ -23,9 +23,16 @@ struct Fx {
 }
 
 fn fx(kind: BackendKind) -> Fx {
+    fx_with(kind, EngineConfig::default(), None)
+}
+
+fn fx_with(kind: BackendKind, cfg: EngineConfig, reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>) -> Fx {
     let inst = kind.make().unwrap();
     let clock = Arc::new(VirtualClock::new(T0));
-    let engine = Engine::open(EngineConfig::default(), inst.backend, clock, Arc::new(SeqIds::new(9)));
+    let mut engine = Engine::open(cfg, inst.backend, clock, Arc::new(SeqIds::new(9)));
+    if let Some(r) = reranker {
+        engine = engine.with_reranker(r);
+    }
     let f = Fx {
         engine: Arc::new(engine),
         _dir: inst.dir,
@@ -206,6 +213,58 @@ fn factor_u_scales_the_recall_score() {
         let want = u.factor(4);
         assert!(want < 1.0);
         assert!((after / before - want).abs() < 1e-3, "{k:?}: {after} / {before} vs U = {want}");
+    });
+}
+
+/// Prefers a passage that names a release tag.
+struct Tags;
+
+impl agent_memory_core::ports::Reranker for Tags {
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn score(&self, _q: &str, p: &[&str]) -> std::result::Result<Vec<f32>, agent_memory_core::ports::EmbedError> {
+        Ok(p.iter().map(|t| if t.contains("tag") { 1.0 } else { 0.0 }).collect())
+    }
+}
+
+/// The cross-encoder (round 28) reorders the top candidates by text alone; a lesson rated harmful
+/// keeps its `U` after it, so a lesson that misled ranks below one that did not.
+#[test]
+fn factor_u_holds_after_the_cross_encoder() {
+    both(|k| {
+        let mut cfg = EngineConfig::default();
+        cfg.recall.rerank_top = 20;
+        cfg.recall.rerank_budget_ms = 1;
+        let f = fx_with(k, cfg, Some(Arc::new(Tags)));
+        let q = "how to roll back the billing deploy";
+        let a = f.remember("Roll back the billing deploy with the previous release tag.", "lesson");
+        let b = f.remember("Roll back the billing deploy by reverting the last migration.", "lesson");
+        f.settle();
+        let order = || -> Vec<String> {
+            let d = f.agent("Recall", json!({"query": q}));
+            d["data"]["memories"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["ref"].as_str().unwrap().to_string())
+                .filter(|r| *r == a || *r == b)
+                .collect()
+        };
+        assert_eq!(order(), [a.clone(), b.clone()], "{k:?}: the cross-encoder prefers the tag");
+        let mut u = Utility::default();
+        u.rate(utility::FULL, false);
+        u.rate(utility::FULL, false);
+        {
+            let rid = f.rid(&a);
+            let store = f.store();
+            let mut w = store.write(WriteOpts::default()).unwrap();
+            w.put_utility(rid, &u).unwrap();
+            w.set_meta_value(utility::EVENTS_KEY, "4").unwrap();
+            w.commit().unwrap();
+        }
+        assert_eq!(order(), [b.clone(), a.clone()], "{k:?}: U = {} still applies", u.factor(4));
     });
 }
 

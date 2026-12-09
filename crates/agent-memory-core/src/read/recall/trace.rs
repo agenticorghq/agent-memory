@@ -45,6 +45,8 @@ pub struct RecallTrace {
     pub graph_us: u64,
     /// Waiting for the embedding after the graph, until the cut-off.
     pub wait_us: u64,
+    /// The cross-encoder step (recall §3.7), inside `fuse_pack_us`.
+    pub rerank_us: u64,
     /// Fusion, multipliers, collapse and packing.
     pub fuse_pack_us: u64,
     pub total_us: u64,

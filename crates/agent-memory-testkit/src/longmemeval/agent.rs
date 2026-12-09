@@ -141,7 +141,8 @@ pub fn tuned_conditions(specs: &[String]) -> Result<Vec<Condition>, String> {
 /// `name:key=value,...` with keys `cap=N` / `decay=X` (session diversity), `tw=X` (time-window
 /// boost), `to=X` (ordering weight), `av=X` / `al=X` (advice: vector / lexical scale), `nb=N@X`
 /// (neighbours of the top N hits at X times their score), `ni=1` / `nr=1` (rank without the
-/// salience factor `I` / the activation factor `R`).
+/// salience factor `I` / the activation factor `R`), `rr=N` (the cross-encoder reorders the top N;
+/// needs `--rerank`).
 pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
     let (name, rest) = spec
         .split_once(':')
@@ -160,6 +161,7 @@ pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
             "av" => t.advice.vector_scale = f(v)?,
             "al" => t.advice.lexical_scale = f(v)?,
             "fg" => t.facts.generator_size = f(v)? as usize,
+            "rr" => t.rerank_top = Some(f(v)? as usize),
             "ni" => t.factors.no_salience = f(v)? != 0.0,
             "nr" => t.factors.no_activation = f(v)? != 0.0,
             "nb" => {
@@ -322,6 +324,9 @@ pub struct Settings<'a> {
     /// `recall`'s `k` and token budget.
     pub k: u32,
     pub max_tokens: u32,
+    /// The cross-encoder the `rr=N` conditions use.
+    pub reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
+    pub reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
 }
 
 /// Runs one question end to end.
@@ -342,6 +347,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         recall: agent_memory_core::config::RecallConfig {
             graph_waits_for_vector: true,
             deadline_ms: 10_000,
+
             ..Default::default()
         },
         extract_jobs: s.episodes && s.extract_cache.is_some(),
@@ -349,7 +355,13 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         supersede_extracted: s.supersede_extracted,
         ..EngineConfig::default()
     };
-    let engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
+    let mut engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
+    if let Some(r) = &s.reranker {
+        engine = engine.with_reranker(r.clone());
+    }
+    if let Some(r) = &s.reranker_best {
+        engine = engine.with_reranker_best(r.clone());
+    }
     let corpus = q.corpus();
     let ids: Vec<String> = corpus.iter().map(|c| c.2.clone()).collect();
     let mut by_tag: HashMap<String, usize> = HashMap::new();
