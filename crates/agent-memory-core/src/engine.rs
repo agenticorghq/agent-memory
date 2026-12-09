@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, IdSource};
+use crate::ports::{Clock, Embedder, IdSource, Reranker};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -125,6 +125,10 @@ pub struct Engine {
     recall_delay: Mutex<Option<std::time::Duration>>,
     scheduler: Arc<crate::runtime::scheduler::Scheduler>,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
+    /// The fast cross-encoder recall reorders its top candidates with (`recall.rerank_top`).
+    pub(crate) reranker: Option<Arc<dyn Reranker>>,
+    /// The best cross-encoder, used when the call's deadline leaves its budget.
+    pub(crate) reranker_best: Option<Arc<dyn Reranker>>,
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
     pub(crate) query_vectors: QueryVectors,
@@ -172,6 +176,8 @@ impl Engine {
             recall_delay: Mutex::new(None),
             scheduler,
             embedder: None,
+            reranker: None,
+            reranker_best: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             context_sessions: Mutex::new(Default::default()),
@@ -189,6 +195,19 @@ impl Engine {
     /// without vectors and flagged for `reembed`, and vector search is unavailable.
     pub fn with_embedder(mut self, embedder: Arc<dyn Embedder>) -> Engine {
         self.embedder = Some(embedder);
+        self
+    }
+
+    /// Sets the best cross-encoder (recall §3.7): it runs instead of the fast one when the call's
+    /// deadline leaves `recall.rerank_best_budget_ms`.
+    pub fn with_reranker_best(mut self, reranker: Arc<dyn Reranker>) -> Engine {
+        self.reranker_best = Some(reranker);
+        self
+    }
+
+    /// Sets the fast cross-encoder; recall uses it when `recall.rerank_top` is above 0.
+    pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Engine {
+        self.reranker = Some(reranker);
         self
     }
 

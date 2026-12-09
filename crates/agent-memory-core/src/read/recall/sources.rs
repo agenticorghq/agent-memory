@@ -1,4 +1,4 @@
-//! T1-A6 (round 28): where a recalled memory was learned. A memory written in another session
+//! T1-A6 (round 29): where a recalled memory was learned. A memory written in another session
 //! than the caller's names that session when the session is a thread: it has a title, a kind other
 //! than `main`, or a fork point, `(from thread 'Billing retry')`. Sessions that carry none of
 //! these (a store without threads, every benchmark corpus) add nothing, so their text is exactly

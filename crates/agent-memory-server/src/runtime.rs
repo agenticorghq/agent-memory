@@ -84,6 +84,8 @@ pub struct Running {
     housekeeper: Arc<crate::fleet::Housekeeper>,
     #[cfg(feature = "embed")]
     models: Option<Arc<crate::model::ModelService>>,
+    #[cfg(feature = "embed")]
+    rerank: Option<crate::rerank_loader::RerankLoader>,
     _lock: InstanceLock,
 }
 
@@ -216,6 +218,18 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         ..EngineConfig::default()
     };
     cfg.file.apply_engine(&mut engine_cfg);
+    // Recall's cross-encoders (recall §3.7, round 28): on with the model manager or a configured
+    // directory, unless `recall.rerank = "off"`; then the top 20 are reordered by default.
+    let rerank_dirs = (
+        cfg.file.path("recall.rerank_model_dir"),
+        cfg.file.path("recall.rerank_best_model_dir"),
+    );
+    let rerank_on = cfg!(feature = "embed")
+        && cfg.file.str("recall.rerank") != Some("off")
+        && (cfg.models.is_some() || rerank_dirs.0.is_some() || rerank_dirs.1.is_some());
+    if rerank_on && !cfg.file.has("recall.rerank_top") {
+        engine_cfg.recall.rerank_top = 20;
+    }
     #[allow(unused_mut)]
     let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
     #[cfg(feature = "embed")]
@@ -231,6 +245,32 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         _ => None,
     };
+    #[cfg(feature = "embed")]
+    let rerank = if rerank_on {
+        use agent_memory_embed::rerank::ManagedReranker;
+        let (fast, best) = (ManagedReranker::new(), ManagedReranker::new());
+        engine = engine.with_reranker(fast.clone()).with_reranker_best(best.clone());
+        // With the model manager both models; otherwise only those with a configured directory.
+        let slots: Vec<crate::rerank_loader::Slot> = [
+            (&agent_memory_embed::RERANK_FAST, rerank_dirs.0.clone(), fast),
+            (&agent_memory_embed::RERANK_BEST, rerank_dirs.1.clone(), best),
+        ]
+        .into_iter()
+        .filter(|(_, d, _)| cfg.models.is_some() || d.is_some())
+        .map(|(manifest, dir, target)| crate::rerank_loader::Slot { manifest, dir, target })
+        .collect();
+        Some(crate::rerank_loader::RerankLoader::start(
+            slots,
+            layout.root.join("models"),
+            cfg.models.clone(),
+        ))
+    } else {
+        None
+    };
+    #[cfg(not(feature = "embed"))]
+    if cfg.file.has("recall.rerank_model_dir") || cfg.file.has("recall.rerank_best_model_dir") {
+        return Err("this build has no reranker support (feature embed)".into());
+    }
     #[cfg(not(feature = "embed"))]
     if cfg.model_dir.is_some() {
         return Err("this build has no embedding model support (feature embed)".into());
@@ -320,6 +360,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         housekeeper,
         #[cfg(feature = "embed")]
         models,
+        #[cfg(feature = "embed")]
+        rerank,
         _lock: lock,
     })
 }
@@ -347,6 +389,10 @@ impl Running {
         #[cfg(feature = "embed")]
         if let Some(m) = &self.models {
             m.stop();
+        }
+        #[cfg(feature = "embed")]
+        if let Some(r) = &self.rerank {
+            r.stop();
         }
         self.background.stop();
         // The workers are stopped: release what they held and checkpoint every open store.

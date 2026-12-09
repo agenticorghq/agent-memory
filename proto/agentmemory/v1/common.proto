@@ -90,6 +90,7 @@ message ResponseMeta {
   optional uint64 total = 5; uint32 tokens = 6; bool truncated = 7; uint32 dropped = 8;
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
                                         //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
+                                        //   | rerank_late | rerank_unavailable (round 28)
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
                                         //   fuzzy_match | lexical_window | pipeline_backlog | status_unavailable | dead_jobs

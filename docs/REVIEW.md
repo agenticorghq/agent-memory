@@ -1,8 +1,10 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 28](#round-28-2026-12-08-recall-names-the-source-thread) (recall names the thread a memory
+[round 29](#round-29-2026-12-09-recall-names-the-source-thread) (recall names the thread a memory
 came from), is first below, then
+[round 28](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20) (a cross-encoder reorders
+recall's top 20), then
 [round 27](#round-27-2026-12-08-t1-threads-and-provenance) (threads and provenance: one agent, many
 threads, one memory), then
 [round 26](#round-26-2026-12-08-feedback-that-changes-recall-f1) (feedback that changes recall, and
@@ -89,7 +91,7 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 28 (2026-12-08): recall names the source thread
+## Round 29 (2026-12-09): recall names the source thread
 
 T1-A6, after round 25's ranking change landed ([plan](plans/t1-threads.md)). A recalled memory
 learned in another thread now says so, so the agent knows where to look and `get --trace` takes it
@@ -97,7 +99,23 @@ there. No schema change.
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-100 | **Recall names a memory's source thread.** After ranking, a returned memory written in another session than the caller's, whose session has a `title`, a `kind` other than `main` or a `fork_of`, gets `(from thread 'Title')` after its gist (title cut at 48 bytes; `(from a subagent)` without a title), before any feedback note, costed against the budget. One lookup of the distinct sessions of the top `k`, at most 32. Ranking is unchanged and sessions without thread fields add nothing, so LongMemEval and the other bench corpora render byte-identical text (no QA cost by construction). `recall.source_tag = true` by default. [Recall §3](agent-memory-recall.md#3-recall-pipeline) |
+| AM-ADR-101 | **Recall names a memory's source thread.** After ranking and the cross-encoder (round 28), a returned memory written in another session than the caller's, whose session has a `title`, a `kind` other than `main` or a `fork_of`, gets `(from thread 'Title')` after its gist (title cut at 48 bytes; `(from a subagent)` without a title), before any feedback note, costed against the budget. One lookup of the distinct sessions of the top `k`, at most 32. Ranking is unchanged and sessions without thread fields add nothing, so LongMemEval and the other bench corpora render byte-identical text (no QA cost by construction). `recall.source_tag = true` by default. [Recall §3](agent-memory-recall.md#3-recall-pipeline) |
+
+## Round 28 (2026-12-08): a cross-encoder reorders recall's top 20
+
+The owner's target is at least 90 % LongMemEval QA (85.3 % in I2) without a paid run for now, so the
+round is measured on free retrieval metrics. Gating `R` (recency) to near-ties, as round 25 did for
+`I`, lowered them and is not shipped. A cross-encoder over the fused top 20 is the largest gain found
+so far ([results](../crates/agent-memory-testkit/external-results/longmemeval/round28/README.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-100 | **Cross-encoders reorder recall's top 20, the model chosen per call** ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)). A `Reranker` port in core; BERT classifiers on candle in `agent-memory-embed` (parity with onnxruntime within 0.001). Two pinned models, downloaded and verified by the model manager: the fast ms-marco-TinyBERT-L2-v2 (NDCG@10 0.736 to 0.786, about 25 ms) when the call's deadline (default: the later of the server's and 99 ms) leaves `recall.rerank_budget_ms` (30), and the best ms-marco-MiniLM-L6-v2 (0.736 to 0.825, about 250 ms) when it leaves `recall.rerank_best_budget_ms` (400), which a caller asks for with a longer `deadline_ms`; otherwise `rerank_late`. Scores stay the fused ones in the new order; feedback demotion is applied again after it. On by default (`recall.rerank = "auto"`); the owner chose "both, chosen per call" (2026-12-09) |
+
+Open: single-session-assistant (5 questions) drops from 0.886 to 0.686, since MS MARCO cross-encoders
+favour passages that answer the question over the assistant turn it quotes; bge-reranker-base
+(multilingual, MIT) matched MiniLM-L6 on English at about 15 times the cost, so a multilingual
+default needs a smaller model.
 
 ## Round 27 (2026-12-08): T1, threads and provenance
 
@@ -107,7 +125,7 @@ reference to go back for more context. The engine already kept one store per age
 memory's session; T1 adds what was missing ([plan](plans/t1-threads.md)): thread fields on
 sessions, a way back from a memory to its messages and thread, capture that does not take a fork's
 copied context twice, and text the host injected that is never extracted. Schema version 4
-(migration 0004, additive). The source tag in recall came in round 28 (AM-ADR-100).
+(migration 0004, additive). The source tag in recall came in round 29 (AM-ADR-101).
 
 | Id | Decision |
 | --- | --- |
@@ -409,6 +427,8 @@ by the round-4 decisions.
 | 79-82 | Round 19 | Accepted ([below](#new-decisions-am-adr-79-to-82)): one grammar for agent and server ids (amends 25 and 40); the extraction prompt profiles `agent` and `conversation`; no `vector_wait_ms` (amends 35); the lexical candidate limit stays at 50 or more (constrains 67) |
 | 83-89 | Round 21 | Accepted ([below](#new-decisions-am-adr-83-to-89)): the `surprise` label scores `w · s`; the inflation gate compares an inflating reporter with a typical one; capture trust follows the connection and only admin connections create author nodes; `identity revert` undoes every later change; forgetting a person in one final transaction with exhaustive scans, replay responses dropped; the configuration file as a TOML subset without a dependency; the entity dictionary and the archived-detail split wait for a measurement |
 | 96-99 | Round 27 | Accepted ([below](#round-27-2026-12-08-t1-threads-and-provenance)): threads are sessions of one agent with kind, title, link and fork point; a fork's copied context is not captured twice; injected text is never extracted; `get --trace`, `get e-… --around`, `get --sessions`, `list --session` and the THREAD line of `context` |
+| 100 | Round 28 | Accepted ([below](#round-28-2026-12-08-a-cross-encoder-reorders-recalls-top-20)): cross-encoders reorder recall's top 20, the fast or the best model chosen per call by the time its deadline leaves |
+| 101 | Round 29 | Accepted ([below](#round-29-2026-12-09-recall-names-the-source-thread)): a recalled memory from another thread names it, after ranking and the cross-encoder |
 
 ### Spikes and questions that still need the owner
 
