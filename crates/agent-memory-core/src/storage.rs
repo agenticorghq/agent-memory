@@ -25,6 +25,7 @@ pub use crate::model::memory::*;
 pub use crate::model::notes::*;
 pub use crate::model::query::*;
 pub use crate::model::registry::*;
+pub use crate::model::source::{MemSource, Source, SourceAuthority, SourceKind};
 pub use crate::model::utility::Utility;
 pub use crate::model::vectors::*;
 
@@ -473,6 +474,14 @@ pub trait ReadTxn {
     /// Staged memories, of one trajectory or of every trajectory (`None`), by row id, at most `limit`.
     fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError>;
     // C2 end
+    // C4: sources (storage §3.6)
+    fn source_by_uri(&self, uri: &str) -> Result<Option<Source>, StoreError>;
+    /// Sources by rid, in rid order (missing ones skipped).
+    fn sources(&self, rids: &[SourceRid]) -> Result<Vec<Source>, StoreError>;
+    fn source_by_ref(&self, short: &str) -> Result<Vec<Source>, StoreError>;
+    /// The sources whose entity is `node`, in rid order.
+    fn sources_of_node(&self, node: NodeRid) -> Result<Vec<Source>, StoreError>;
+    // C4 end
 }
 
 /// A savepoint inside a write transaction (per-operation isolation in a batch).
@@ -696,6 +705,12 @@ pub trait WriteTxn: ReadTxn {
     /// Replaces a memory's utility columns (no `row_version` bump: utility is bookkeeping).
     fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError>;
     // C2 end
+    // C4: sources
+    /// Inserts a source, or updates the one with the same URI (version, content hash, authority,
+    /// rule policy, asserted_by, state, reads, last read; never its id, ref, node or first read);
+    /// returns its rid.
+    fn put_source(&mut self, s: &Source) -> Result<SourceRid, StoreError>;
+    // C4 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;
     // SPEC: storage §5 has only `commit`; design A (§7.3) hands the durable commit to a pool, so

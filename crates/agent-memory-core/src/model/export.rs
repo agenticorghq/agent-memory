@@ -128,6 +128,23 @@ pub struct MemoryRec {
     pub mentions: Vec<MentionRec>,
     pub spans: Vec<SpanRec>,
     pub link_hints: LinkHints,
+    /// C4a: the memory's anchor in a source, with what recreates the source in a store that lacks
+    /// it (absent in exports made before C4).
+    pub source: Option<AnchorRec>,
+}
+
+/// C4a: a memory's source anchor in the stream.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnchorRec {
+    /// The source's id (its `s-` ref).
+    pub id: Uuid,
+    /// The source's `document` or `file` node (an earlier record).
+    pub node: Uuid,
+    pub uri: String,
+    pub kind: crate::model::source::SourceKind,
+    pub version: Option<String>,
+    pub anchor: String,
+    pub hash: Option<String>,
 }
 
 /// `supersedes_rid` of a memory: written after every memory, so the target exists.

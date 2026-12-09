@@ -560,6 +560,12 @@ document: its memories, the source reference, and chunk hashes
 | Conscious | The agent, with its own tools | `remember "<takeaway>" --source <uri>#<anchor> [--source-hash <h>]` per takeaway, plus one whole-document memory (`#`). The server registers the source (version and hash when given) and anchors the memories |
 | Assisted | The host's worker on the agent's behalf | `source read` registers the manifest; `project` jobs run the worker with the agent's context; the worker fetches the chunk text from the host (or, for the built-in worker, `repo:` and `file:` URIs through the path-validated workspace port) and submits the projection |
 
+C4a (round 33) builds the conscious path: `remember --source` registers the source (authority
+`none`) and anchors the memory, `list --source/--anchor`, `group_by source`, `about <document>`
+and `forget --source` read and act on the projection, and export carries the anchors. The
+assisted path (`source read`, `projection/1`, V17, trust caps and the quote check) is C4a2;
+`source changed`, stale marks and re-reading are C4b.
+
 ### 9.2 Registration and diff
 
 `source read {uri, version, content_hash, title?, kind, authority?, rule_policy?, chunks: [{anchor,

@@ -6,8 +6,8 @@
 //! | `timeline` | every non-retired version, whatever its validity, oldest first |
 //!
 //! Graph filters (`subject`, `predicate`, `object`, `about`) see a memory from its link stage; in
-//! E0 they match the names the memory was written with (E1 resolves them to nodes). Filters that
-//! need document projections (`source`, `anchor`, `group_by source`) answer `unsupported`;
+//! E0 they match the names the memory was written with (E1 resolves them to nodes). `source`
+//! (a URI, `s-` ref or document name), `anchor` and `group_by source` read the anchors (C4a);
 //! `min_salience`, `emotion`, `order: salience` and `group_by: emotion` read the appraisal (P1b).
 
 use agent_memory_proto::time::{format_day, parse_duration_ms, timestamp_ms};
@@ -28,10 +28,6 @@ use crate::write::intake::{resolve, valid_predicate};
 pub const DEFAULT_LIMIT: u32 = 50;
 pub const MAX_LIMIT: u32 = 1000;
 
-fn unsupported(field: &str, why: &str) -> ApiError {
-    ApiError::unsupported(format!("list {field} {why}")).field(field)
-}
-
 fn group_by(word: &str) -> Result<GroupBy, ApiError> {
     Ok(match word {
         "kind" => GroupBy::Kind,
@@ -41,7 +37,7 @@ fn group_by(word: &str) -> Result<GroupBy, ApiError> {
         "month" => GroupBy::Month,
         "emotion" => GroupBy::Emotion,
         "session" => GroupBy::Session,
-        "source" => return Err(unsupported("group_by", "source needs document projections (P2)")),
+        "source" => GroupBy::Source,
         _ => {
             return Err(ApiError::invalid(
                 "group_by",
@@ -53,9 +49,6 @@ fn group_by(word: &str) -> Result<GroupBy, ApiError> {
 
 /// Builds the store query of a `list` input.
 fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, ApiError> {
-    if input.source.is_some() || input.anchor.is_some() {
-        return Err(unsupported("source", "needs document projections (P2)"));
-    }
     if input.min_salience.is_some_and(|s| !(0.0..=1.0).contains(&s)) {
         return Err(ApiError::invalid("min_salience", "min_salience is between 0 and 1"));
     }
@@ -116,6 +109,19 @@ fn build(ctx: &Ctx, input: &ListInput, mode: ListMode) -> Result<MemoryQuery, Ap
         q.valid_from_in = Some((from, to));
     }
     q.session = input.session.clone().filter(|s| !s.is_empty());
+    // C4a: `--source X [--anchor '#a']` (X a URI, `s-` ref or the document's name).
+    match (input.source.as_deref().filter(|s| !s.trim().is_empty()), &input.anchor) {
+        (Some(s), anchor) => {
+            let txn = ctx.store()?.read()?;
+            q.source = Some(crate::write::sources::resolve(txn.as_ref(), s, "source")?.rid);
+            q.anchor = anchor
+                .as_deref()
+                .filter(|a| !a.trim().is_empty())
+                .map(|a| crate::write::sources::normalize_anchor(Some(a)));
+        }
+        (None, Some(_)) => return Err(ApiError::invalid("anchor", "anchor needs source")),
+        (None, None) => {}
+    }
     q.stale = input.stale;
     q.min_salience = input.min_salience;
     q.emotion = input.emotion;

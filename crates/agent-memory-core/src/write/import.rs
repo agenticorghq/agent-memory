@@ -100,7 +100,7 @@ pub(super) fn ensure_session(txn: &mut dyn WriteTxn, id: &str, at: Millis) -> R<
     })
 }
 
-pub(super) fn node_rid(txn: &dyn ReadTxn, id: &Uuid, what: &str) -> R<NodeRid> {
+pub(crate) fn node_rid(txn: &dyn ReadTxn, id: &Uuid, what: &str) -> R<NodeRid> {
     txn.node_by_id(id)?.ok_or_else(|| {
         err(
             StoreErrorKind::Integrity,
@@ -229,6 +229,10 @@ fn memory(txn: &mut dyn WriteTxn, m: &MemoryRec, policy: ConflictPolicy) -> R<Im
         tags: m.tags.iter().map(|t| rd(t)).collect(),
         created_by: m.created_by.clone(),
         has_detail: false,
+        source: match &m.source {
+            Some(a) => Some(crate::write::sources::import_anchor(txn, a, m.recorded_at, &what)?),
+            None => None,
+        },
         stale: m.stale,
         row_version: 0,
     };
@@ -565,6 +569,9 @@ impl NodeMap {
                 }
                 m.mentions.iter_mut().for_each(|x| map(&mut x.node));
                 m.spans.iter_mut().for_each(|x| map(&mut x.node));
+                if let Some(a) = &mut m.source {
+                    map(&mut a.node);
+                }
             }
             ExportRecord::Watchpoint(w) => {
                 if let Some(n) = &mut w.on_entity {

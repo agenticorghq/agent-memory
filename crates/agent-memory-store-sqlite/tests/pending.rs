@@ -63,6 +63,7 @@ fn mem(ids: &SeqIds, text: &str) -> NewMemory {
             tags: vec![],
             created_by: "dev".into(),
             has_detail: false,
+            source: None,
             stale: false,
             row_version: 0,
         },

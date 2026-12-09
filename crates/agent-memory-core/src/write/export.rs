@@ -275,6 +275,12 @@ fn memories(txn: &dyn ReadTxn, rids: &[MemRid], out: &mut Out) -> R<()> {
     }
     wanted.extend(mentions.values().flatten().map(|m| m.node));
     wanted.extend(spans.values().flatten().map(|s| s.node));
+    // C4a: the sources the memories are anchored to, with their nodes.
+    let mut src_rids: Vec<SourceRid> = mems.iter().filter_map(|m| m.source.as_ref().map(|s| s.source)).collect();
+    src_rids.sort();
+    src_rids.dedup();
+    let sources: HashMap<SourceRid, Source> = txn.sources(&src_rids)?.into_iter().map(|s| (s.rid, s)).collect();
+    wanted.extend(sources.values().map(|s| s.node));
     let nodes = node_ids(txn, wanted)?;
     let node = |r: NodeRid| nodes.get(&r).copied().ok_or_else(|| missing("node"));
     for m in mems {
@@ -300,6 +306,21 @@ fn memories(txn: &dyn ReadTxn, rids: &[MemRid], out: &mut Out) -> R<()> {
         let claim = match (m.subject_rid, m.object_rid) {
             (Some(s), Some(o)) => Some((node(s)?, node(o)?)),
             _ => None,
+        };
+        let source = match &m.source {
+            Some(a) => {
+                let s = sources.get(&a.source).ok_or_else(|| missing("source"))?;
+                Some(AnchorRec {
+                    id: s.id,
+                    node: node(s.node)?,
+                    uri: s.uri.clone(),
+                    kind: s.kind,
+                    version: s.version.clone(),
+                    anchor: a.anchor.clone(),
+                    hash: a.hash.clone(),
+                })
+            }
+            None => None,
         };
         out.put(ExportRecord::Memory(Box::new(MemoryRec {
             id: m.id,
@@ -336,6 +357,7 @@ fn memories(txn: &dyn ReadTxn, rids: &[MemRid], out: &mut Out) -> R<()> {
             mentions: ments,
             spans: sp,
             link_hints: hints.get(&m.rid).cloned().unwrap_or_default(),
+            source,
         })))?;
     }
     Ok(())

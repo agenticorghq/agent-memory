@@ -18,6 +18,7 @@ use agent_memory_proto::time::{format_ms, parse_ms};
 use serde_json::{Map, Value};
 
 mod p1b;
+mod sources;
 
 type Obj = Map<String, Value>;
 type R<T> = Result<T, String>;
@@ -145,6 +146,7 @@ fn memory_fields(m: &MemoryRec, o: &mut Obj) {
     put(o, "tags", m.tags.clone());
     put(o, "created_by", m.created_by.as_str());
     put(o, "stale", m.stale);
+    sources::put_anchor(o, &m.source);
     put(o, "detail", os(&m.detail));
     put(
         o,
@@ -584,6 +586,7 @@ fn memory(o: &In) -> R<MemoryRec> {
         tags: o.strings("tags")?,
         created_by: o.str("created_by")?,
         stale: o.bool("stale")?,
+        source: sources::anchor(o)?,
         detail: o.opt_str("detail")?,
         mentions,
         spans,

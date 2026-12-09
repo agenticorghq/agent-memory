@@ -62,6 +62,7 @@ fn current_memory(rid: u64, trust: Trust, authority: Authority) -> Memory {
         tags: vec![],
         created_by: "x".into(),
         has_detail: false,
+        source: None,
         stale: false,
         row_version: 1,
     }

@@ -214,6 +214,7 @@ pub fn mem(ids: &SeqIds, text: &str, kind: Kind, valid_from: i64) -> NewMemory {
             tags: vec![],
             created_by: "dev".into(),
             has_detail: false,
+            source: None,
             stale: false,
             row_version: 0,
         },

@@ -141,12 +141,14 @@ pub const MEMORY_SELECT: &str = "SELECT m.rid, m.id, m.ref, m.authority, m.kind,
   m.search_extra, m.subject_rid, m.predicate, m.object_rid, nsub.name, nobj.name, h.triple, m.confidence,
   m.stack, m.epoch, s.id, m.trajectory_id, m.supersedes_rid, m.valid_from, m.valid_to, m.recorded_at,
   m.retired_at, m.salience, m.valence, m.surprise, m.emotion, m.emotion2, m.tags, m.created_by,
-  EXISTS (SELECT 1 FROM memory_details d WHERE d.memory_rid = m.rid), m.stale, m.row_version
+  EXISTS (SELECT 1 FROM memory_details d WHERE d.memory_rid = m.rid), m.stale, m.row_version,
+  m.source_rid, src.uri, m.source_anchor, m.source_hash
 FROM memories m
 LEFT JOIN memory_link_hints h ON h.memory_rid = m.rid
 LEFT JOIN nodes nsub ON nsub.rid = m.subject_rid
 LEFT JOIN nodes nobj ON nobj.rid = m.object_rid
-LEFT JOIN sessions s ON s.rid = m.session_rid";
+LEFT JOIN sessions s ON s.rid = m.session_rid
+LEFT JOIN sources src ON src.rid = m.source_rid";
 
 fn opt<T>(v: Option<T>, what: &str) -> rusqlite::Result<T> {
     v.ok_or_else(|| rusqlite::Error::InvalidColumnType(0, what.to_string(), rusqlite::types::Type::Null))
@@ -220,6 +222,19 @@ pub fn memory(r: &Row<'_>) -> rusqlite::Result<Memory> {
         tags: json::parse_array(&tags).unwrap_or_default(),
         created_by: r.get(40)?,
         has_detail: r.get(41)?,
+        source: match (
+            r.get::<_, Option<i64>>(44)?,
+            r.get::<_, Option<String>>(45)?,
+            r.get::<_, Option<String>>(46)?,
+        ) {
+            (Some(s), Some(uri), Some(anchor)) => Some(agent_memory_core::model::source::MemSource {
+                source: SourceRid(s as u64),
+                uri,
+                anchor,
+                hash: r.get(47)?,
+            }),
+            _ => None,
+        },
         stale: r.get(42)?,
         row_version: r.get::<_, i64>(43)? as u64,
     })

@@ -329,6 +329,18 @@ macro_rules! read_impl {
             fn utilities(&self, rids: &[MemRid]) -> Result<Vec<(MemRid, Utility)>, StoreError> {
                 Ok(crate::feedback::utilities(self.st(), rids))
             }
+            fn source_by_uri(&self, uri: &str) -> Result<Option<Source>, StoreError> {
+                Ok(crate::sources::by_uri(self.st(), uri))
+            }
+            fn sources(&self, rids: &[SourceRid]) -> Result<Vec<Source>, StoreError> {
+                Ok(crate::sources::by_rids(self.st(), rids))
+            }
+            fn source_by_ref(&self, short: &str) -> Result<Vec<Source>, StoreError> {
+                Ok(crate::sources::by_ref(self.st(), short))
+            }
+            fn sources_of_node(&self, node: NodeRid) -> Result<Vec<Source>, StoreError> {
+                Ok(crate::sources::by_node(self.st(), node))
+            }
             fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError> {
                 Ok(crate::appraisal::staged(self.st(), trajectory, limit))
             }

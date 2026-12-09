@@ -17,6 +17,7 @@ pub mod notes;
 pub mod predicates;
 pub mod query;
 pub mod registry;
+pub mod source;
 pub mod thread;
 pub mod utility;
 pub mod vectors;
@@ -156,7 +157,12 @@ pub fn memory_to_wire(m: &Memory, txn: &dyn ReadTxn, detail: Option<String>) -> 
             signals: vec![],
         }),
         activation: 0.0,
-        source: None,
+        source: m.source.as_ref().map(|s| wire::SourceAnchor {
+            uri: s.uri.clone(),
+            anchor: Some(s.anchor.clone()),
+            hash: s.hash.clone(),
+            version: None,
+        }),
         stale: m.stale,
         supersedes,
         session: m.session.clone(),

@@ -160,6 +160,13 @@ impl WriteTxn for SqliteWriteTxn {
                     )
                 })
                 .map_err(|e| err("insert_memories", e))?;
+            if let Some(s) = &x.source {
+                self.exec(
+                    "insert source anchor",
+                    "UPDATE memories SET source_rid = ?1, source_anchor = ?2, source_hash = ?3 WHERE rid = ?4",
+                    params![s.source.0 as i64, s.anchor, s.hash, rid],
+                )?;
+            }
             let pending_triple = x.triple.as_ref().filter(|_| claim.is_none());
             if !link_hints.is_empty() || pending_triple.is_some() {
                 self.exec(
@@ -747,6 +754,10 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn drop_feedback_terms(&mut self, terms: &[u64]) -> Result<u64, StoreError> {
         crate::activation::drop_feedback_terms(self.c(), terms)
+    }
+
+    fn put_source(&mut self, s: &Source) -> Result<SourceRid, StoreError> {
+        crate::sources::put(self.c(), s)
     }
 
     fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {

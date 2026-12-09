@@ -1,8 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 33](#round-33-2026-12-09-p2-c4a1-reading-a-document-consciously) (an agent that reads a
+document remembers its takeaways anchored to the section they came from, and can ask what it knows
+from it), is first below, then
 [round 32](#round-32-2026-12-09-p2-c3-epochs-and-quarantine) (older lessons are quarantined when
-the model or stack changes, and come back by proving themselves), is first below, then
+the model or stack changes, and come back by proving themselves), then
 [round 31](#round-31-2026-12-09-the-best-cross-encoder-reads-30-deep-aside-keys) (the best
 cross-encoder reads 30 deep; aside keys find facts said in passing; recency costs nothing under
 rerank), then
@@ -97,6 +100,40 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 33 (2026-12-09): P2 C4a1, reading a document consciously
+
+The first part of P2's C4 ([plan](plans/p2.md)): the conscious path of
+[ingestion §9.1](agent-memory-ingestion.md#91-two-ways-to-read). The agent reads a document with
+its own tools and remembers each takeaway with `--source <uri>#<section>`; agent-memory keeps the
+reference and the anchors, never the text.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-109 | **The conscious reading path** ([interfaces §8.13](agent-memory-interfaces.md#813-sources-document-projections)): `remember --source {uri, anchor?, hash?, version?}` finds the source by URI or registers it with authority `none`, rule policy `ignore` and a `document` entity (`file` for `file:` and `repo:` URIs) of its own, named after the URI's last path segment (a taken name gets the disambiguator `src:<blake3(uri), 12 hex>`; an entity that only shares the name is never reused); anchors are stored with a leading `#` (`deploy` is `#deploy`); every call counts a read; the memory keeps `source_rid`, `source_anchor` (default `#`, the whole document) and `source_hash`, and gets a `source` mention of the entity. `list --source X` takes a URI, `s-` ref or the entity's name, `--anchor` an exact anchor (only with `--source`); `group_by source` groups by URI; `about <document>` fills its sources section (one header per source, its memories by anchor; not repeated under facts or episodes); `forget --source X` retracts or purges the anchored memories within the writer's trust (pulled forward from C4b). The CLI shorthand is `--source <uri>#<anchor>`, `--source-hash`, `--source-version` |
+| AM-ADR-110 | **Anchors travel inside the memory record** ([storage §3.6](agent-memory-storage.md#36-sources-and-anchors)): an exported memory carries `source: {id, node, uri, kind, version, anchor, hash}`, and import recreates a missing source from it (authority `none`, one read). A record of its own for sources (authority, policy, chunk manifest) comes with `source read` in C4a2, when a source can hold more than its memories say |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Storage | No migration (schema v1 has `sources` and `memories.source_*`). Ports `source_by_uri`, `sources`, `source_by_ref`, `sources_of_node`, `put_source` (upsert by URI) on both backends (memory: `src:`, `srcuri:`, `srcseq` kv entries); memory rows read their anchor (`Memory.source`); query filters `source`, `anchor`. The SQLite vector reads moved to `read_vectors.rs` (file ratchet) |
+| Core | `model/source.rs`; `write/sources.rs` (check, register, resolve, import); intake anchors memories (also `revise --replacement.source`); `list`, `forget`, `about` (`read/about_sources.rs`); the wire `Memory.source` is filled |
+| Server | The JSON export writes and reads a memory's `source` object (only when set) |
+| CLI | `--source <uri>#<anchor>`, `--source-hash`, `--source-version` on `remember` (`source_flag.rs`) |
+| Tests | `c4_sources` (both backends: registration, reads and anchors on the wire; list by URI, ref and name, anchor, group by source, refusals; `about <document>`; `forget --source`; export round trip memory to SQLite and back); CLI and JSON codec unit tests |
+
+### Open
+
+- C4a2: `source read` (manifest, diff, `project` jobs), `projection/1` and V17, trust caps and the
+  quote check, a source export record. C4b: `source changed`, stale marks, re-reading that
+  supersedes within the given refs, `rule add --source`.
+- The primer (1,016 of 1,024 bytes) still lacks the line about remembering a document's takeaways
+  (round 30); it needs a shorter wording of another line first.
+- `list --anchor` matches exactly; sub-sections (`#deploy/canary` under `#deploy`) may want a
+  prefix match once hosts send section paths.
 
 ## Round 32 (2026-12-09): P2 C3, epochs and quarantine
 

@@ -3,6 +3,7 @@
 
 pub mod about;
 pub mod about_sections;
+pub mod about_sources;
 pub mod check;
 pub mod context;
 pub mod entities;

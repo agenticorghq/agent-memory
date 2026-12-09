@@ -30,7 +30,9 @@ rid!(
     /// A `memory_events` sequence number.
     EventSeq,
     /// A `memory_vectors` row id: the resident code index's key and the rerank's primary key.
-    VecRid
+    VecRid,
+    /// C4: a source's internal row id.
+    SourceRid
 );
 
 /// A claim triple as written (names, not nodes): the link stage resolves it to nodes.
@@ -135,6 +137,8 @@ pub struct Memory {
     pub has_detail: bool,
     pub stale: bool,
     pub row_version: u64,
+    /// C4: the document or file chunk the memory came from (storage §3.6).
+    pub source: Option<crate::model::source::MemSource>,
 }
 
 /// A memory to insert: the store assigns `rid` and `row_version`; `link_hints` are written to

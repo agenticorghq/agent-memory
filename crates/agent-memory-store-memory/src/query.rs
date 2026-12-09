@@ -72,6 +72,12 @@ fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
     if q.session.as_ref().is_some_and(|id| m.session.as_ref() != Some(id)) {
         return false;
     }
+    if q.source.is_some_and(|s| m.source.as_ref().map(|x| x.source) != Some(s)) {
+        return false;
+    }
+    if q.anchor.as_ref().is_some_and(|a| m.source.as_ref().map(|x| &x.anchor) != Some(a)) {
+        return false;
+    }
     q.stale.is_none_or(|s| m.stale == s)
 }
 

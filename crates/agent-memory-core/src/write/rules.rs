@@ -126,6 +126,7 @@ pub fn draft(ctx: &Ctx, spec: &RuleSpec) -> Result<Draft, ApiError> {
         tags: vec![],
         created_by: ctx.caller.credential.clone(),
         has_detail: false,
+        source: None,
         stale: false,
         row_version: 0,
     };

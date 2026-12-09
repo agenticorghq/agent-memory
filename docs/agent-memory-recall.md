@@ -463,6 +463,9 @@ thing" in one bounded call.
    salient (H9) lists: `score = 0.5 · recency_rank_score + 0.5 · S`; deduplicated.
 8. **Sources**: for a document or file, the agent's projection grouped by anchor ("what do I know
    from X"), stale anchors flagged; for other entities, the documents their memories came from.
+   As built (C4a, round 33): one header line per source (`s-… <uri> read Nx, M memories, K
+   stale`), then its memories ordered by anchor (`#` first) and newest first; a document's
+   anchored memories show here only, not again under facts or episodes.
 9. **Timeline** (only when requested): every dated memory about the entity ordered by `valid_from`,
    superseded versions included with their validity (history), paginated.
 10. **Appraisal** (P1b): the agent's appraisal history with the entity, from `entity_stats` and the
