@@ -118,6 +118,15 @@ node (≤ 32 per node), which spreads in turn. Memories that mention several see
 to 2,000 visited mentions. Personalized PageRank over the same subgraph is a P4 option evaluated
 against this in S3.
 
+**Aside keys (round 31).** A long message usually opens with its topic, and what it says in passing
+("by the way, an ENT specialist diagnosed my sinusitis") is lost in its one embedding. A gist of two
+sentences or more is therefore embedded twice: as it is, and as the text after its first sentence
+(the aside key), written to the aside space `<space>#aside` (same model and centre, its own codes).
+V searches both spaces and scores a memory by the higher of its two cosines. Switch:
+`EngineConfig.aside_keys` (on). On LongMemEval-S, without rerank, turn NDCG@10 rose from 0.736 to
+0.753 and every evidence turn reached an 11.8k-token context in 89.5 % of questions instead of
+87.6 %; it costs about 0.7 extra vectors per memory there (AM-ADR-107).
+
 Disabled generators (no vector capability, no active space, `as_of` set, the store's code index still
 loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
 cut-off (`vector_late`, §3.5).
@@ -356,7 +365,8 @@ has its new score scaled by its demotion again, and a rated preference or lesson
 the agents' ratings taught.
 
 **Two models, chosen per call.** The server holds a fast and a best cross-encoder. The best runs
-when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (400); otherwise
+when the time left before the call's deadline covers `recall.rerank_best_budget_ms` (500), and then
+reorders `recall.rerank_best_top` (30) candidates instead of `recall.rerank_top` (20); otherwise
 the fast one runs when it covers `recall.rerank_budget_ms` (30). A call without `deadline_ms` plans
 to the later of the server's deadline and the 99 ms end-to-end target, so a quick recall gets the
 fast model and stays within budget; a caller that can wait (assembling context before an LLM turn,

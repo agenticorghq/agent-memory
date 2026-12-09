@@ -31,6 +31,9 @@ pub struct RecallConfig {
     /// `recall.rerank_top`: the top candidates the cross-encoder reorders (recall §3.7); 0 is off,
     /// and so is an engine without a reranker (`rerank_unavailable`).
     pub rerank_top: usize,
+    /// `recall.rerank_best_top`: the candidates the best cross-encoder reorders when it runs (it
+    /// has the time to read deeper; 0 is off for that model).
+    pub rerank_best_top: usize,
     /// `recall.rerank_budget_ms`: the time the fast cross-encoder needs. It runs only when that much
     /// is left before the call's `deadline_ms` (without one: the later of the server's deadline and
     /// the 99 ms end-to-end target).
@@ -55,8 +58,9 @@ impl Default for RecallConfig {
             lexical_max_terms: None,
             salience_factor: true,
             rerank_top: 0,
+            rerank_best_top: 0,
             rerank_budget_ms: 30,
-            rerank_best_budget_ms: 400,
+            rerank_best_budget_ms: 500,
             source_tag: true,
         }
     }
@@ -69,6 +73,7 @@ impl RecallConfig {
             deadline_ms: self.deadline_ms.clamp(20, 10_000),
             query_embed_max_tokens: self.query_embed_max_tokens.clamp(1, 512),
             rerank_top: self.rerank_top.min(100),
+            rerank_best_top: self.rerank_best_top.min(100),
             rerank_budget_ms: self.rerank_budget_ms.clamp(1, 10_000),
             rerank_best_budget_ms: self.rerank_best_budget_ms.clamp(1, 10_000),
             ..self

@@ -362,3 +362,83 @@ fn reopen_after_eviction_sees_every_write() {
         drop(inst);
     }
 }
+
+#[test]
+fn a_two_sentence_gist_gets_an_aside_key_that_vector_recall_searches() {
+    both(|kind| {
+        let f = fx(kind);
+        // The fact said in passing is the second sentence: the aside key holds it alone.
+        let aside = f.remember(
+            json!({"text": "Can you suggest breakfast recipes for busy mornings? By the way, an otolaryngologist diagnosed my sinusitis."}),
+        );
+        for t in [
+            "Breakfast recipes for busy mornings with oats",
+            "Suggest quick recipes for weekday mornings",
+            "Busy mornings need simple breakfast ideas",
+        ] {
+            f.remember(json!({"text": t}));
+        }
+        f.drain();
+        assert_eq!(
+            f.embedder.calls.load(Ordering::SeqCst),
+            4 + 1,
+            "{kind:?}: four gists and one aside key"
+        );
+        f.engine.set_recall_generators(agent_memory_core::read::recall::Generators {
+            lexical: false,
+            vector: true,
+            graph: false,
+        });
+        let r = f.call(
+            &Caller::agent("agt", "dev_agt"),
+            "Recall",
+            json!({"meta": {"agent": "agt"}, "input": {"query": "otolaryngologist diagnosed sinusitis", "k": 1}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        assert_eq!(r["data"]["memories"][0]["ref"].as_str(), Some(aside.as_str()), "{kind:?}: {r}");
+    });
+}
+
+#[test]
+fn a_restored_memory_is_an_aside_candidate_again() {
+    both(|kind| {
+        let f = fx(kind);
+        let aside = f.remember(
+            json!({"text": "Can you suggest breakfast recipes for busy mornings? By the way, an otolaryngologist diagnosed my sinusitis."}),
+        );
+        for t in [
+            "Breakfast recipes for busy mornings with oats",
+            "Suggest quick recipes for weekday mornings",
+            "Busy mornings need simple breakfast ideas",
+            // Closer than the memory's main key, farther than its aside key.
+            "A doctor diagnosed my sinusitis",
+        ] {
+            f.remember(json!({"text": t}));
+        }
+        f.drain();
+        f.engine.set_recall_generators(agent_memory_core::read::recall::Generators {
+            lexical: false,
+            vector: true,
+            graph: false,
+        });
+        let agent = Caller::agent("agt", "dev_agt");
+        let top = || {
+            let r = f.call(
+                &agent,
+                "Recall",
+                json!({"meta": {"agent": "agt"}, "input": {"query": "otolaryngologist diagnosed sinusitis", "k": 1}}),
+            );
+            assert!(r["error"].is_null(), "{r}");
+            r["data"]["memories"][0]["ref"].as_str().map(str::to_string)
+        };
+        let req = |a: &str| json!({"meta": {"agent": "agt"}, "input": {"ref": aside, "action": a}});
+        // Retracted before the first recall: both indexes are built with it flagged retired.
+        assert!(f.call(&agent, "Revise", req("retract"))["error"].is_null());
+        assert_ne!(top().as_deref(), Some(aside.as_str()), "{kind:?}: retracted");
+        // The restore must reach the aside index too, not only the main one: through its main key
+        // alone the memory ranks below the decoy.
+        assert!(f.call(&agent, "Revise", req("restore"))["error"].is_null());
+        assert_eq!(top().as_deref(), Some(aside.as_str()), "{kind:?}: restored");
+        assert_eq!(top().as_deref(), Some(aside.as_str()), "{kind:?}: and stays found");
+    });
+}

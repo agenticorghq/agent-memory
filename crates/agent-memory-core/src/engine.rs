@@ -52,6 +52,9 @@ pub struct EngineConfig {
     /// Supersede extracted claims of a single-valued predicate across episodes at the link stage
     /// (I3). On by default; off reproduces I2 for extracted memories.
     pub supersede_extracted: bool,
+    /// Index a gist of two sentences or more under a second vector too, of the text after its
+    /// first sentence (the aside key, recall §3.1, round 31). On by default.
+    pub aside_keys: bool,
     /// Token-bucket limits on agent writes (ingestion §3.5); `None`: unlimited (the engine
     /// default, so traces and benches run unthrottled; the server sets the defaults).
     pub rate_limits: Option<crate::runtime::ratelimit::RateConfig>,
@@ -88,6 +91,7 @@ impl Default for EngineConfig {
             },
             date_events: true,
             supersede_extracted: true,
+            aside_keys: true,
             rate_limits: None,
             recall: Default::default(),
             backup_dir: None,

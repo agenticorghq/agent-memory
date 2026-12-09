@@ -48,7 +48,7 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench blocklevel check|record|verify [--dir <dir>] [--secs <n>] [--disk-mib <n>] [--states <n>] [--no-reorder] [--seed <n>]
        agent-memory-bench recall-e2e, remember-e2e, recall-fusion: see e2e/cli.rs
        agent-memory-bench event-dates --cache <dir> --out <file>
-       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--rerank <dir>] [--rerank-best <dir>]";
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--rerank <dir>] [--rerank-best <dir>] [--no-aside-keys]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -93,6 +93,7 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
         max_tokens: agent_memory_testkit::longmemeval::agent::MAX_TOKENS,
         rerank: None,
         rerank_best: None,
+        aside_keys: true,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
@@ -122,6 +123,7 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
             "--max-tokens" => o.max_tokens = num(val()) as u32,
             "--rerank" => o.rerank = Some(val().into()),
             "--rerank-best" => o.rerank_best = Some(val().into()),
+            "--no-aside-keys" => o.aside_keys = false,
             _ => fail(USAGE, 2),
         }
     }

@@ -279,11 +279,16 @@ impl Codes {
     /// cosine, in the snapshot `txn`. `Ok(None)` when the store has no such space (no vectors
     /// yet). The index is built on the first call for the store and space.
     pub fn search(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
-        let (space_name, query, k, f, deep) = (q.space, q.vector, q.k, q.filter, q.deep);
-        let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == space_name) else {
+        if !txn.spaces()?.iter().any(|s| s.name == q.space) {
             return Ok(None);
-        };
-        let slot = self.slot(agent, space_name);
+        }
+        let pending = self.drain(agent, txn)?;
+        self.search_with(agent, txn, q, &pending)
+    }
+
+    /// The memories whose flags changed since the last search of this agent (taken: the caller
+    /// refreshes every index it searches with them).
+    fn drain(&self, agent: &AgentId, txn: &dyn ReadTxn) -> Result<Vec<MemRid>, ApiError> {
         let mut pending: Vec<MemRid> = {
             let mut c = self.changed.lock().unwrap_or_else(|e| e.into_inner());
             c.remove(agent).map(|s| s.into_iter().collect()).unwrap_or_default()
@@ -295,12 +300,28 @@ impl Codes {
         for id in ids.iter().filter_map(|i| crate::ports::Uuid::parse(i)) {
             pending.extend(txn.by_id(&id)?);
         }
+        Ok(pending)
+    }
+
+    /// [`Codes::search`] with the changed memories already taken (`pending`).
+    fn search_with(
+        &self,
+        agent: &AgentId,
+        txn: &dyn ReadTxn,
+        q: &VectorQuery<'_>,
+        pending: &[MemRid],
+    ) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
+        let (space_name, query, k, f, deep) = (q.space, q.vector, q.k, q.filter, q.deep);
+        let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == space_name) else {
+            return Ok(None);
+        };
+        let slot = self.slot(agent, space_name);
         {
             let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
             match g.as_mut() {
                 None => *g = Some(CodeIndex::build(&space, txn.codes(space.id)?)),
                 Some(ix) => {
-                    for (_, row) in txn.codes_of(space.id, &pending)? {
+                    for (_, row) in txn.codes_of(space.id, pending)? {
                         ix.set_flags(row.rid, row.flags);
                     }
                 }
@@ -310,6 +331,33 @@ impl Codes {
         let Some(ix) = g.as_ref() else { return Ok(None) };
         let cands = ix.candidates(query, k.saturating_mul(CODE_CANDIDATES), |fl| admits_flags(f, deep, fl));
         Ok(Some(rerank(txn, space.id, query, &cands, k, f)?))
+    }
+}
+
+impl Codes {
+    /// [`Codes::search`] over a space and its aside space (`<space>#aside`, recall §3.1): a memory
+    /// scores the higher of its two cosines; the `k` best memories. `Ok(None)` when neither space
+    /// exists.
+    pub fn search_keys(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
+        let name = format!("{}{}", q.space, crate::model::vectors::ASIDE_SUFFIX);
+        let spaces = txn.spaces()?;
+        if !spaces.iter().any(|s| s.name == q.space || s.name == name) {
+            return Ok(None);
+        }
+        // Both indexes take the same changed memories: a status change reaches the aside codes too.
+        let pending = self.drain(agent, txn)?;
+        let main = self.search_with(agent, txn, q, &pending)?;
+        let aside = self.search_with(agent, txn, &VectorQuery { space: &name, ..*q }, &pending)?;
+        let Some(aside) = aside else { return Ok(main) };
+        let mut best: HashMap<MemRid, f32> = HashMap::new();
+        for (r, c) in main.into_iter().flatten().chain(aside) {
+            let e = best.entry(r).or_insert(c);
+            *e = e.max(c);
+        }
+        let mut out: Vec<(MemRid, f32)> = best.into_iter().collect();
+        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        out.truncate(q.k);
+        Ok(Some(out))
     }
 }
 

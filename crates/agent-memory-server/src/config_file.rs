@@ -92,6 +92,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.rerank_model_dir", Kind::Str, true),
     ("recall.rerank_best_model_dir", Kind::Str, true),
     ("recall.rerank_top", Kind::Int(0, 100), true),
+    ("recall.rerank_best_top", Kind::Int(0, 100), true),
     ("recall.rerank_budget_ms", Kind::Int(1, 10_000), true),
     ("recall.rerank_best_budget_ms", Kind::Int(1, 10_000), true),
     ("worker.extractor", Kind::Word(&["none", "command", "http"]), false),
@@ -543,6 +544,9 @@ impl FileConfig {
         if let Some(n) = self.int("recall.rerank_top") {
             r.rerank_top = n as usize;
         }
+        if let Some(n) = self.int("recall.rerank_best_top") {
+            r.rerank_best_top = n as usize;
+        }
         if let Some(n) = self.int("recall.rerank_budget_ms") {
             r.rerank_budget_ms = n as u64;
         }
@@ -652,7 +656,7 @@ decay_base = 0.5
     #[test]
     fn the_rerank_keys_apply() {
         let c = FileConfig::from_text(
-            "[recall]\nrerank = \"auto\"\nrerank_model_dir = \"/m/fast\"\nrerank_best_model_dir = \"/m/best\"\nrerank_top = 10\nrerank_budget_ms = 40\nrerank_best_budget_ms = 500\n",
+            "[recall]\nrerank = \"auto\"\nrerank_model_dir = \"/m/fast\"\nrerank_best_model_dir = \"/m/best\"\nrerank_top = 10\nrerank_best_top = 40\nrerank_budget_ms = 40\nrerank_best_budget_ms = 500\n",
             "c",
         )
         .unwrap();
@@ -664,6 +668,7 @@ decay_base = 0.5
             (e.recall.rerank_top, e.recall.rerank_budget_ms, e.recall.rerank_best_budget_ms),
             (10, 40, 500)
         );
+        assert_eq!(e.recall.rerank_best_top, 40);
         assert!(FileConfig::from_text("[recall]\nrerank = \"always\"\n", "c").is_err());
     }
 

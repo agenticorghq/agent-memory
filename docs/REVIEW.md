@@ -1,6 +1,9 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 31](#round-31-2026-12-09-the-best-cross-encoder-reads-30-deep-aside-keys) (the best
+cross-encoder reads 30 deep; aside keys find facts said in passing; recency costs nothing under
+rerank), is first below, then
 [round 30](#round-30-2026-12-09-p2-c2-and-c1-utility-trajectories-and-the-job-queue) (P2 begins: lessons earn their rank,
 trajectories stage what they learn, and the server runs its own extraction worker), is first below, then
 [round 29](#round-29-2026-12-09-recall-names-the-source-thread) (recall names the thread a memory
@@ -92,6 +95,21 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 31 (2026-12-09): the best cross-encoder reads 30 deep; aside keys
+
+Free retrieval work toward the owner's 90 % LongMemEval QA target
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round31/README.md)). The
+recall top 50 holds every evidence turn for 95 % of questions, so what the reader misses is mostly
+ordering and depth; the rest are facts said in passing.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-106 | **The best cross-encoder reorders 30 candidates** (`recall.rerank_best_top`, 30; the fast one keeps `recall.rerank_top`, 20; `recall.rerank_best_budget_ms` 400 to 500 for the deeper list). Every evidence turn in an 11.8k-token reader context: 88.3 % at 20 to 92.6 % at 30 (50: 93.3 % at 1.7 times the cost), turn NDCG@10 0.828. **Recency needs no gate under rerank:** knowledge-update is 0.897 with and without `R`, and removing `R` loses 0.5 points of coverage, so round 25's open item closes [recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28) |
+| AM-ADR-107 | **Aside keys.** A gist of two sentences or more is also embedded as the text after its first sentence, in the aside space `<space>#aside` (no schema change: a second space of the same model); V scores a memory by the better of its two cosines (`Codes::search_keys`). Without rerank turn NDCG@10 0.736 to 0.753 (fit 0.762 to 0.774, confirm 0.710 to 0.733) and evidence in context 87.6 % to 89.5 %; with the best model 92.6 % to 93.1 %. Cost: about 0.7 extra vectors per memory on LongMemEval. On by default (`EngineConfig.aside_keys`) [recall §3.1](agent-memory-recall.md#31-candidate-generators) |
+
+Not built: fact keys from extraction (the LongMemEval paper's key expansion) need a paid
+extraction run; the recorded I2 outputs are no longer available.
 
 ## Round 30 (2026-12-09): P2 C2 and C1, utility, trajectories and the job queue
 

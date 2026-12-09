@@ -26,38 +26,50 @@ pub enum Outcome {
     Unavailable,
 }
 
-/// A model recall may use and the time it needs.
+/// A model recall may use, the time it needs and how many candidates it reorders.
 pub struct Choice<'a> {
     pub model: &'a dyn Reranker,
     pub budget: Duration,
+    pub top: usize,
 }
 
-/// The loaded models in the order recall tries them: the best (`recall.rerank_best_budget_ms`),
-/// then the fast one (`recall.rerank_budget_ms`).
-pub fn choices<'a>(best: Option<&'a dyn Reranker>, fast: Option<&'a dyn Reranker>, rc: &RecallConfig) -> Vec<Choice<'a>> {
-    [(best, rc.rerank_best_budget_ms), (fast, rc.rerank_budget_ms)]
+/// The loaded models in the order recall tries them: the best (`recall.rerank_best_budget_ms`,
+/// reordering `best_top`), then the fast one (`recall.rerank_budget_ms`, `fast_top`).
+pub fn choices<'a>(
+    best: Option<&'a dyn Reranker>,
+    fast: Option<&'a dyn Reranker>,
+    rc: &RecallConfig,
+    best_top: usize,
+    fast_top: usize,
+) -> Vec<Choice<'a>> {
+    [(best, rc.rerank_best_budget_ms, best_top), (fast, rc.rerank_budget_ms, fast_top)]
         .into_iter()
-        .filter_map(|(m, ms)| {
+        .filter_map(|(m, ms, top)| {
             m.map(|model| Choice {
                 model,
                 budget: Duration::from_millis(ms),
+                top,
             })
         })
         .collect()
 }
 
-/// Reorders the first `top` of `ranked` with the first of `choices` (best first) that is loaded and
-/// whose budget fits in the time left before `deadline`.
+/// Reorders the first `top` of `ranked` (the choice's own) with the first of `choices` (best
+/// first) that is loaded and whose budget fits in the time left before `deadline`.
 pub fn apply<T: Clone>(
     choices: &[Choice<'_>],
     query: &str,
     ranked: &mut [(T, f64)],
     text: impl Fn(&T) -> &str,
-    top: usize,
     deadline: Option<Instant>,
 ) -> Outcome {
-    let n = top.min(ranked.len());
-    if n < 2 || query.trim().is_empty() {
+    if ranked.len() < 2 || query.trim().is_empty() {
+        return Outcome::Skipped;
+    }
+    if choices.is_empty() {
+        return Outcome::Unavailable;
+    }
+    if choices.iter().all(|c| c.top < 2) {
         return Outcome::Skipped;
     }
     let now = Instant::now();
@@ -68,6 +80,10 @@ pub fn apply<T: Clone>(
     let Some((i, c)) = ready.into_iter().find(|(_, c)| deadline.is_none_or(|d| now + c.budget <= d)) else {
         return Outcome::Late;
     };
+    let n = c.top.min(ranked.len());
+    if n < 2 {
+        return Outcome::Skipped;
+    }
     let passages: Vec<&str> = ranked[..n].iter().map(|(m, _)| text(m)).collect();
     match c.model.score(query, &passages) {
         Ok(s) if s.len() == n => {
@@ -130,15 +146,24 @@ mod tests {
             .collect()
     }
 
-    fn one(r: &dyn Reranker, ms: u64) -> Vec<Choice<'_>> {
-        vec![Choice {
+    fn ch(r: &dyn Reranker, ms: u64, top: usize) -> Choice<'_> {
+        Choice {
             model: r,
             budget: Duration::from_millis(ms),
-        }]
+            top,
+        }
+    }
+
+    fn one(r: &dyn Reranker, ms: u64) -> Vec<Choice<'_>> {
+        vec![ch(r, ms, 0)]
     }
 
     fn run(c: &[Choice<'_>], q: &str, v: &mut [(String, f64)], top: usize, d: Option<Instant>) -> Outcome {
-        apply(c, q, v, |s: &String| s.as_str(), top, d)
+        let c: Vec<Choice<'_>> = c
+            .iter()
+            .map(|x| ch(x.model, x.budget.as_millis() as u64, if x.top == 0 { top } else { x.top }))
+            .collect();
+        apply(&c, q, v, |s: &String| s.as_str(), d)
     }
 
     fn texts(r: &[(String, f64)]) -> Vec<&str> {
@@ -157,18 +182,7 @@ mod tests {
     #[test]
     fn the_best_model_runs_when_the_call_allows_its_time() {
         let (best, fast) = (ByLen(true, true), UP);
-        let both = |b: u64, f: u64| {
-            vec![
-                Choice {
-                    model: &best as &dyn Reranker,
-                    budget: Duration::from_millis(b),
-                },
-                Choice {
-                    model: &fast as &dyn Reranker,
-                    budget: Duration::from_millis(f),
-                },
-            ]
-        };
+        let both = |b: u64, f: u64| vec![ch(&best, b, 0), ch(&fast, f, 0)];
         let soon = Some(Instant::now() + Duration::from_secs(2));
         let mut r = ranked();
         assert_eq!(run(&both(500, 30), "q", &mut r, 4, soon), Outcome::Done { n: 4, model: 0 });
@@ -178,17 +192,22 @@ mod tests {
         assert_eq!(texts(&r), ["dddd", "ccc", "bb", "a"]);
         // The best not loaded: the fast one.
         let off = ByLen(false, true);
-        let c = vec![
-            Choice {
-                model: &off as &dyn Reranker,
-                budget: Duration::ZERO,
-            },
-            Choice {
-                model: &fast as &dyn Reranker,
-                budget: Duration::ZERO,
-            },
-        ];
+        let c = vec![ch(&off, 0, 0), ch(&fast, 0, 0)];
         assert_eq!(run(&c, "q", &mut ranked(), 4, None), Outcome::Done { n: 4, model: 1 });
+        // Each model reorders its own depth: the best 4, the fast 2.
+        let mut r = ranked();
+        assert_eq!(
+            apply(&[ch(&best, 0, 4), ch(&fast, 0, 2)], "q", &mut r, |s: &String| s.as_str(), None),
+            Outcome::Done { n: 4, model: 0 }
+        );
+        let mut r2 = ranked();
+        let late = Some(Instant::now() + Duration::from_secs(1));
+        assert_eq!(
+            apply(&[ch(&best, 5_000, 4), ch(&fast, 0, 2)], "q", &mut r2, |s: &String| s.as_str(), late),
+            Outcome::Done { n: 2, model: 1 }
+        );
+        assert_eq!(texts(&r2), ["ccc", "a", "bb", "dddd"]);
+        assert_eq!(texts(&r), ["a", "bb", "ccc", "dddd"]);
     }
 
     #[test]
