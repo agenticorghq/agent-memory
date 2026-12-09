@@ -15,6 +15,7 @@ pub mod focus;
 pub mod graph;
 pub mod pack;
 pub mod rank;
+pub mod rated;
 pub mod rerank;
 pub mod sources;
 pub mod temporal;
@@ -608,57 +609,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
-    // The factors the cross-encoder must not undo, by memory: `U` (C2) and the feedback demotion
-    // (F1). They are applied again to the reordered scores (recall §3.7).
+    // The factors the cross-encoder must not undo (recall §3.7): `U` (C2) and the feedback demotion
+    // (F1), kept by memory and applied again to the reordered scores.
     let mut rescaled: HashMap<MemRid, f64> = HashMap::new();
-    // C2: `U` for rated preferences and lessons (recall §11); 1.0 for every other memory.
-    {
-        let rids: Vec<MemRid> = scored
-            .iter()
-            .filter(|(m, _)| crate::model::utility::applies(m.kind()))
-            .map(|(m, _)| m.rid)
-            .collect();
-        if !rids.is_empty() {
-            let us: HashMap<MemRid, crate::model::utility::Utility> = txn.utilities(&rids)?.into_iter().collect();
-            if us.values().any(|u| u.obs > 0) {
-                let n = crate::write::utility::events(txn)?;
-                for (m, s) in scored.iter_mut() {
-                    if let Some(u) = us.get(&m.rid) {
-                        let f = u.factor(n);
-                        *s *= f;
-                        if f != 1.0 {
-                            rescaled.insert(m.rid, f);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    // F1: feedback marks. `D`, the smallest `d` of the open marks that apply to this question,
-    // multiplies the score (demoted, never hidden); a mark still strong enough is named to the agent.
-    let mut marked: HashMap<MemRid, crate::model::feedback::FeedbackMark> = HashMap::new();
-    {
-        let rids: Vec<MemRid> = scored.iter().map(|(m, _)| m.rid).collect();
-        let marks = txn.feedback_marks(&rids)?;
-        if !marks.is_empty() {
-            let q = crate::model::feedback::query_terms(&query);
-            let mut by: HashMap<MemRid, Vec<crate::model::feedback::FeedbackMark>> = HashMap::new();
-            for m in marks {
-                by.entry(m.memory).or_default().push(m);
-            }
-            for (m, s) in scored.iter_mut() {
-                let Some(ms) = by.get(&m.rid) else { continue };
-                let (d, mark) = crate::model::feedback::demotion(ms, &q, t);
-                *s *= d;
-                if d < 1.0 {
-                    *rescaled.entry(m.rid).or_insert(1.0) *= d;
-                }
-                if let Some(mark) = mark.filter(|_| d < crate::model::feedback::SHOW_BELOW) {
-                    marked.insert(m.rid, mark.clone());
-                }
-            }
-        }
-    }
+    rated::utility(txn, &mut scored, &mut rescaled)?;
+    let marked = rated::feedback(txn, &mut scored, &query, t, &mut rescaled)?;
     let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let mut ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
     // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
