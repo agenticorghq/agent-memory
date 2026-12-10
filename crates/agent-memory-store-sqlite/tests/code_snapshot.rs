@@ -230,17 +230,37 @@ fn snapshot_serves_the_table_exactly() {
         "nothing changed: no rewrite"
     );
 
-    // The top rows deleted and their rids reused below the file's top: the table is read.
-    let top3: Vec<MemRid> = {
+    // A few flag changes and new codes are served from the log; the close keeps the file.
+    let mut w = s.write(WriteOpts::default()).unwrap();
+    w.update_memories(&[MemoryChange {
+        rid: rids[7],
+        tier: Some(Tier::Warm),
+        ..Default::default()
+    }])
+    .unwrap();
+    w.commit().unwrap();
+    all.extend(add(&s, &ids, &sp, id, n + 50, 5));
+    s.close().unwrap();
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().modified().unwrap(),
+        stamp,
+        "a few changes: no rewrite"
+    );
+    let table = check(&s, id, "a few changes after the file");
+    assert!(from_file(&db, id).as_ref() == Some(&table));
+    assert!(code_snapshot::serves(&db, id).unwrap());
+
+    // The top rows deleted (the file's top among them) and their rids reused: the table is read.
+    let top8: Vec<MemRid> = {
         let r = s.read().unwrap();
         let mut of = r.codes_of(id, &all).unwrap();
         of.sort_by_key(|(_, c)| c.rid);
-        of[of.len() - 3..].iter().map(|(m, _)| *m).collect()
+        of[of.len() - 8..].iter().map(|(m, _)| *m).collect()
     };
     let mut w = s.write(WriteOpts::default()).unwrap();
-    w.delete_memories(&top3, &t).unwrap();
+    w.delete_memories(&top8, &t).unwrap();
     w.commit().unwrap();
-    add(&s, &ids, &sp, id, n + 50, 2);
+    add(&s, &ids, &sp, id, n + 60, 2);
     assert!(from_file(&db, id).is_none(), "a deleted top row sends the read to the table");
     check(&s, id, "after a reused top rid");
 

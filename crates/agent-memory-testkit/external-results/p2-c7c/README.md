@@ -3,19 +3,20 @@
 Same machine and fixture as [C7b](../p2-c7b/README.md): a shared 4-vCPU VM with 15 GB of RAM (owner
 decision D2), the pinned 1M fixture (1M Simple English Wikipedia sentences with real embeddings,
 100k entities, 1.2M mentions, a 2.8 GB SQLite store), `agent-memory-bench scale --reuse`, release
-build. Three runs: [run1.md](run1.md), [run2.md](run2.md), [run3.md](run3.md).
+build. Four runs: [run1.md](run1.md), [run2.md](run2.md), [run3.md](run3.md), and
+[run4.md](run4.md) after the review's fixes (it checks that the snapshot step read the file).
 
-| gate | budget | C7b (round 44) | C7c, three runs | verdict |
+| gate | budget | C7b (round 44) | C7c, four runs | verdict |
 | --- | ---: | ---: | ---: | --- |
 | recall@50 of the code path, held-out sentences | ≥ 0.95 | 0.9770 | 0.9770 | pass |
 | recall@50 of the code path, NQ questions | ≥ 0.95 | 0.9693 | 0.9693 | pass |
 | H16 mixed (real questions), p95 | ≤ 70 ms | 33.2-35.2 | 40.4-45.5 | pass |
-| H16 frequent-only, p95 | ≤ 25 ms | 11.5-14.6 | 15.3-19.5 | pass |
+| H16 frequent-only, p95 | ≤ 25 ms | 11.5-14.6 | 15.3-22.2 | pass |
 | `recall` lexical + graph, p95 | ≤ 80 ms | 38.0-43.0 | 36.6-46.6 | pass |
-| `recall` full (query embedded), p95 | ≤ 100 ms | 83.4-135.0 | 74.4-82.5 | **pass** |
-| code index after a cold open | ≤ 1,000 ms | 672-1,549 | 221-268 (table: 1,125-1,338) | **pass** |
+| `recall` full (query embedded), p95 | ≤ 100 ms | 83.4-135.0 | 73.9-82.5 | **pass** |
+| code index after a cold open | ≤ 1,000 ms | 672-1,549 | 175-268 (table: 969-1,338) | **pass** |
 
-H16 moved within the VM's noise (its load average was 2-2.5 during these runs); C7c changed no
+H16 moved within the VM's noise (its load average was 2-3 during these runs); C7c changed no
 lexical code.
 
 ## Full recall: the bench measured a cold store

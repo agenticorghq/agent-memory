@@ -14,7 +14,7 @@
 //! long log, a deleted top row) is a full scan of the table.
 //!
 //! Files are written when the store closes or checkpoints, for spaces of at least
-//! [`SNAPSHOT_MIN`] codes, and removed with the content they copy (`secure_cleanup`, purge). Only
+//! [`SNAPSHOT_MIN`] codes, once a code they hold was deleted or the changes pass [`refresh_after`], and removed with the content they copy (`secure_cleanup`, purge). Only
 //! spaces with a file log their changes.
 
 use std::collections::BTreeMap;
@@ -58,9 +58,10 @@ pub fn remove_all(c: &Connection) {
     }
 }
 
-/// Writes the snapshot of every space whose codes changed since its file (on the writer
-/// connection, between batches: the store is quiet), then prunes the log. Small spaces keep no
-/// file and an empty log.
+/// Writes the snapshot of every large space whose file is missing, foreign or out of date (on the
+/// writer connection, between batches: the store is quiet), then prunes the log. A file is out of
+/// date once a code it holds was deleted (a forgotten memory's code leaves the file at the next
+/// close) or the changes since it pass [`refresh_after`]; small spaces keep no file and no log.
 pub fn write_all(c: &Connection) -> Result<(), StoreError> {
     let e = |x| err("code snapshot", x);
     let Some(db) = db_path(c) else { return Ok(()) };
@@ -70,26 +71,55 @@ pub fn write_all(c: &Connection) -> Result<(), StoreError> {
         it.collect::<rusqlite::Result<_>>().map_err(e)?
     };
     for space in spaces {
-        let count: i64 = c
-            .query_row("SELECT count(*) FROM memory_codes WHERE space_id = ?", [space], |r| r.get(0))
+        let file = path_of(&db, space);
+        let recorded = recorded(c, space)?;
+        let current = match (&recorded, peek(&file, space)) {
+            (Some((seq, hash)), Some(h)) if h.seq == *seq && h.hash == *hash => Some(h),
+            _ => None,
+        };
+        if let Some(h) = current {
+            let logged: i64 = c
+                .query_row("SELECT count(*) FROM memory_codes_log WHERE space_id = ?", [space], |r| r.get(0))
+                .map_err(e)?;
+            let gone: i64 = c
+                .query_row(
+                    "SELECT count(*) FROM memory_codes_log l WHERE l.space_id = ?1
+                     AND NOT EXISTS (SELECT 1 FROM memory_codes m WHERE m.space_id = ?1 AND m.rid = l.rid)",
+                    [space],
+                    |r| r.get(0),
+                )
+                .map_err(e)?;
+            let limit = refresh_after(h.rows);
+            let above: i64 = c
+                .query_row(
+                    "SELECT count(*) FROM (SELECT 1 FROM memory_codes WHERE space_id = ?1 AND rid > ?2 LIMIT ?3)",
+                    params![space, h.top, limit as i64],
+                    |r| r.get(0),
+                )
+                .map_err(e)?;
+            if gone == 0 && ((logged + above) as u64) < limit {
+                continue;
+            }
+        }
+        // Bounded count: a large space reads at most SNAPSHOT_MIN index entries here.
+        let some: i64 = c
+            .query_row(
+                "SELECT count(*) FROM (SELECT 1 FROM memory_codes WHERE space_id = ?1 LIMIT ?2)",
+                params![space, SNAPSHOT_MIN as i64],
+                |r| r.get(0),
+            )
             .map_err(e)?;
+        if (some as u64) < SNAPSHOT_MIN {
+            if recorded.is_some() || file.exists() {
+                let _ = std::fs::remove_file(&file);
+                c.execute("DELETE FROM store_meta WHERE key = ?", [meta_key(space)]).map_err(e)?;
+                c.execute("DELETE FROM memory_codes_log WHERE space_id = ?", [space]).map_err(e)?;
+            }
+            continue;
+        }
         let seq: i64 = c
             .query_row("SELECT coalesce(max(seq), 0) FROM memory_codes_log", [], |r| r.get(0))
             .map_err(e)?;
-        let file = path_of(&db, space);
-        if (count as u64) < SNAPSHOT_MIN {
-            let _ = std::fs::remove_file(&file);
-            c.execute("DELETE FROM store_meta WHERE key = ?", [meta_key(space)]).map_err(e)?;
-            c.execute("DELETE FROM memory_codes_log WHERE space_id = ?", [space]).map_err(e)?;
-            continue;
-        }
-        let pending: i64 = c
-            .query_row("SELECT count(*) FROM memory_codes_log WHERE space_id = ?", [space], |r| r.get(0))
-            .map_err(e)?;
-        let recorded = recorded(c, space)?;
-        if pending == 0 && recorded.is_some() && file.exists() {
-            continue;
-        }
         let hash = write_file(c, &file, space, seq)?;
         c.execute_batch("BEGIN IMMEDIATE").map_err(e)?;
         let done = c
@@ -108,6 +138,69 @@ pub fn write_all(c: &Connection) -> Result<(), StoreError> {
         }
     }
     Ok(())
+}
+
+/// Changes since a file of `rows` codes (logged rows plus rows above its top) after which a close
+/// rewrites it: 2 % of the rows, at least 1,000. One flag change does not rewrite 60 MB.
+pub fn refresh_after(rows: u64) -> u64 {
+    (rows / 50).max(1_000)
+}
+
+/// Changes after which a load reads the table instead of the file: a quarter of the rows, at
+/// least [`SNAPSHOT_MIN`].
+fn load_limit(rows: u64) -> u64 {
+    (rows / 4).max(SNAPSHOT_MIN)
+}
+
+/// A snapshot file's header, top `rid` and hash, read without reading the rows.
+struct Head {
+    seq: i64,
+    rows: u64,
+    top: i64,
+    hash: String,
+}
+
+fn peek(file: &Path, space: SpaceId) -> Option<Head> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(file).ok()?;
+    let len = f.metadata().ok()?.len();
+    let mut h = [0u8; HEADER];
+    f.read_exact(&mut h).ok()?;
+    let i64_at = |o: usize| h[o..o + 8].try_into().ok().map(i64::from_le_bytes);
+    if &h[..8] != MAGIC || i64_at(8)? != space {
+        return None;
+    }
+    let rows = u64::from_le_bytes(h[24..32].try_into().ok()?);
+    let stride = 9 + u32::from_le_bytes(h[32..36].try_into().ok()?) as u64;
+    if HEADER as u64 + rows.checked_mul(stride)? + 32 != len {
+        return None;
+    }
+    let top = if rows == 0 {
+        i64::MIN
+    } else {
+        f.seek(SeekFrom::Start(HEADER as u64 + (rows - 1) * stride)).ok()?;
+        let mut r = [0u8; 8];
+        f.read_exact(&mut r).ok()?;
+        i64::from_le_bytes(r)
+    };
+    f.seek(SeekFrom::Start(len - 32)).ok()?;
+    let mut hash = [0u8; 32];
+    f.read_exact(&mut hash).ok()?;
+    Some(Head {
+        seq: i64_at(16)?,
+        rows,
+        top,
+        hash: blake3::Hash::from_bytes(hash).to_hex().to_string(),
+    })
+}
+
+/// Whether `space`'s snapshot file serves a read of the store file at `db` now (a connection of
+/// its own): for benches and tests.
+pub fn serves(db: &Path, space: SpaceId) -> Result<bool, StoreError> {
+    let e = |x| err("code snapshot", x);
+    let c = Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(e)?;
+    c.execute_batch("BEGIN").map_err(e)?;
+    load(&c, space, &mut |_, _, _| {})
 }
 
 /// The sequence number and file hash (hex) recorded for `space`'s snapshot: the hash ties the
@@ -237,7 +330,8 @@ pub fn load(c: &Connection, space: SpaceId, f: &mut dyn FnMut(VecRid, &[u8], u8)
             .collect::<rusqlite::Result<_>>()
             .map_err(e)?;
         // A logged top row may have been deleted and its rid reused below the top: scan the table.
-        if logged.len() as u64 > (p.rows as u64 / 4).max(SNAPSHOT_MIN) || logged.contains(&top) {
+        let limit = load_limit(p.rows as u64);
+        if logged.len() as u64 > limit || logged.contains(&top) {
             return Ok(false);
         }
         let mut one = c
@@ -251,16 +345,19 @@ pub fn load(c: &Connection, space: SpaceId, f: &mut dyn FnMut(VecRid, &[u8], u8)
             changed.insert(rid, now);
         }
         let mut above = c
-            .prepare_cached("SELECT rid, flags, code FROM memory_codes WHERE space_id = ? AND rid > ? ORDER BY rid")
+            .prepare_cached("SELECT rid, flags, code FROM memory_codes WHERE space_id = ? AND rid > ? ORDER BY rid LIMIT ?")
             .map_err(e)?;
         let it = above
-            .query_map(params![space, top], |r| {
+            .query_map(params![space, top, (limit + 1) as i64], |r| {
                 Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as u8, r.get::<_, Vec<u8>>(2)?))
             })
             .map_err(e)?;
         for x in it {
             let (rid, flags, code) = x.map_err(e)?;
             changed.insert(rid, Some((flags, code)));
+        }
+        if changed.len() as u64 > limit {
+            return Ok(false);
         }
     }
     // Merge in `rid` order.

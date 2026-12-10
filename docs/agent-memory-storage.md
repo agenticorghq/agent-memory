@@ -1904,8 +1904,8 @@ p95 38-43 ms. On a reader, a document count of at least 5,000 is cached per stor
 **Both open 1M gates closed (round 45, AM-ADR-129).** Full `recall` p95 is 82-83 ms with the
 store's pages in the OS cache: round 44's 83-135 ms were measured right after the cold-index step
 had dropped them, so each rerank read its 1,600 vectors from disk. The bench now reads the store's
-files once before the warm runs. The cold code index loads from a **code snapshot** in about
-0.24 s (1.34 s from the table): `memory_codes` was written in rid order among the other tables'
+files once before the warm runs. The cold code index loads from a **code snapshot** in 0.18-0.27
+s (0.97-1.34 s from the table): `memory_codes` was written in rid order among the other tables'
 pages, so a full scan of it reads scattered pages of a 2.8 GB file; the snapshot is the same rows in
 one contiguous file (below). The resident index keeps no hash map from rid to slot: rids arrive
 sorted, so a lookup is a binary search ([results](../crates/agent-memory-testkit/external-results/p2-c7c/README.md)).
@@ -2073,13 +2073,14 @@ and the codes in a table of their own.**
   (`meta.degraded: ["vector_index_loading"]`); lexical and graph retrieval work at once, so the first
   request to a closed store keeps its open-cost budget.
 - **Code snapshots (round 45, AM-ADR-129)**: when a store closes or checkpoints, each space of at
-  least 50,000 codes is copied to `codes-<space>.snap` beside the store file (header with the space
+  least 50,000 codes whose file is missing, foreign or out of date (a code it holds was deleted, or
+  the logged changes and newer codes pass 2 % of its rows, at least 1,000) is copied to `codes-<space>.snap` beside the store file (header with the space
   and a `memory_codes_log` sequence number `S`, then `rid`, flags and code per row in rid order, then
   a BLAKE3 hash), and `store_meta` records `S` and the file's hash in the transaction that prunes the log up to
   `S`. A load uses the file only when its `S` and hash are the ones in the reader's own snapshot and
   its content matches the hash; it then rereads the rows logged after `S` (flag changes, deletions) and the rows above the
-  file's top rid (new codes), and merges them in rid order. A long log (more than a quarter of the
-  rows, at least 50,000), a logged top row (its rid may have been reused below the top), a missing
+  file's top rid (new codes), and merges them in rid order. More changes than a quarter of the
+  rows (at least 50,000), a logged top row (its rid may have been reused below the top), a missing
   or damaged file all fall back to the table. The table stays the authority; the file goes with the
   content (`secure_cleanup`, purge) and is skipped by backup and export.
 - **Maintained by the writer lane** after each commit that adds or removes vectors or changes a tier

@@ -411,15 +411,26 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         aside(f, &f.with_extension("off"))?;
     }
     let from_table = cold();
+    // The engine is gone (its closes done): a close may have written the file again, the same rows.
     for f in &snaps {
-        aside(&f.with_extension("off"), f)?;
+        if f.exists() {
+            std::fs::remove_file(f.with_extension("off")).map_err(|e| e.to_string())?;
+        } else {
+            aside(&f.with_extension("off"), f)?;
+        }
     }
     let (table_t, _, _) = from_table?;
+    // The snapshot step must read the file: checked, not assumed.
+    let db = files.iter().find(|f| f.ends_with("memory.db")).ok_or("no memory.db")?;
+    let served = snaps.iter().any(|f| {
+        let id = f.file_stem().and_then(|n| n.to_string_lossy().strip_prefix("codes-")?.parse().ok());
+        id.is_some_and(|id| agent_memory_store_sqlite::code_snapshot::serves(db, id).unwrap_or(false))
+    });
     let (built, n_codes, dropped) = cold()?;
     out.push_str(&format!(
-        "- cold code index: {n_codes} codes read and indexed in {:.0} ms from the code snapshot ({} file), {:.0} ms from the table ({} of {} files dropped from the page cache first)\n",
+        "- cold code index: {n_codes} codes read and indexed in {:.0} ms from the code snapshot (file used: {}), {:.0} ms from the table ({} of {} files dropped from the page cache first)\n",
         ms(built),
-        if snaps.is_empty() { "no" } else { "one" },
+        if served { "yes" } else { "no" },
         ms(table_t),
         dropped.0,
         dropped.1

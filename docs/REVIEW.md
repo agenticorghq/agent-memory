@@ -140,14 +140,14 @@ Migration 0009 (store schema 9); no IDL change.
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-129 | **The code index loads from a contiguous snapshot file, kept exact by a change log.** When a store closes or checkpoints, each space of at least 50,000 codes is copied in rid order to `codes-<space>.snap` beside the store file, with the `memory_codes_log` sequence number `S` and a BLAKE3 hash; `store_meta` records `S` and the hash in the transaction that prunes the log up to `S`. Only spaces with a snapshot log their code updates and deletions (migration 0009's triggers). A load uses the file when its `S` and hash are the ones in the reader's snapshot, rereads the logged rows and the rows above the file's top rid, and merges them in rid order; a long log, a logged top row (its rid may be reused below the top), a missing, foreign or damaged file read the table instead. The table stays the authority; the file goes with the content (`secure_cleanup`, purge). The resident index keeps no rid-to-slot hash map (rids arrive sorted: a binary search). |
+| AM-ADR-129 | **The code index loads from a contiguous snapshot file, kept exact by a change log.** When a store closes or checkpoints, each space of at least 50,000 codes is copied in rid order (again once a code in the file was deleted, so a forgotten memory's code leaves it at the next close, or once the changes pass 2 % of its rows) to `codes-<space>.snap` beside the store file, with the `memory_codes_log` sequence number `S` and a BLAKE3 hash; `store_meta` records `S` and the hash in the transaction that prunes the log up to `S`. Only spaces with a snapshot log their code updates and deletions (migration 0009's triggers). A load uses the file when its `S` and hash are the ones in the reader's snapshot, rereads the logged rows and the rows above the file's top rid, and merges them in rid order; more changes than a quarter of the rows, a logged top row (its rid may be reused below the top), a missing, foreign or damaged file read the table instead. The table stays the authority; the file goes with the content (`secure_cleanup`, purge). The resident index keeps no rid-to-slot hash map (rids arrive sorted: a binary search). |
 
-### Measured (1M memories; three runs)
+### Measured (1M memories; four runs)
 
 | gate | budget | round 44 | round 45 |
 | --- | ---: | ---: | ---: |
 | `recall` full p95 | ≤ 100 ms | 83-135 | 74-83: pass |
-| cold code index | ≤ 1 s | 0.67-1.55 s | 0.22-0.27 s (table: 1.13-1.34 s): pass |
+| cold code index | ≤ 1 s | 0.67-1.55 s | 0.18-0.27 s (table: 0.97-1.34 s): pass |
 | other five gates | | pass | pass |
 
 Full recall needed no engine change: round 44's bench ran the "warm" recalls right after dropping
@@ -170,6 +170,8 @@ fewer vectors was tried and dropped (recall@50 about 0.86).
 - The reference runner (D2) can confirm both numbers; the code path no longer depends on its disk.
 - A store that never closes or checkpoints keeps its log growing; past a quarter of the rows the load
   reads the table, and the next close or checkpoint writes a new file.
+- A deleted memory's 48-byte sign code stays in the file until the next close or checkpoint (or
+  `secure_cleanup`, which removes the files).
 
 ## Round 44 (2026-12-10): P2 C7b, one million memories
 
