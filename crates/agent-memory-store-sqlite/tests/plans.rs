@@ -51,6 +51,12 @@ fn hot_queries_use_their_indexes() {
     let (root, c) = store("hot");
     let cases = [
         (
+            // C7b: rules for every recall; with `ORDER BY m.rid` this walked all of `memories`.
+            "rules",
+            "SELECT rid FROM memories m WHERE m.authority = 4",
+            "mem_rules",
+        ),
+        (
             "H1",
             "SELECT rid FROM nodes WHERE name_key IN (?) AND merged_into IS NULL",
             "nodes_key",
@@ -142,22 +148,40 @@ fn hot_queries_use_their_indexes() {
             "INTEGER PRIMARY KEY",
         ),
         (
-            "H8",
+            "H8 exact",
             "SELECT x.node_rid, x.memory_rid, x.role, x.at FROM mentions x JOIN memories m ON m.rid = x.memory_rid
              WHERE x.node_rid = ? AND m.status IN (2,3,4) AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)
              ORDER BY x.at DESC, x.memory_rid DESC, x.role LIMIT ?",
             "SEARCH x USING",
         ),
         (
-            "H9",
-            "SELECT x.node_rid, x.memory_rid, x.role, x.at FROM mentions x JOIN memories m ON m.rid = x.memory_rid
-             WHERE x.node_rid = ? AND m.status IN (2,3,4) ORDER BY m.salience DESC, x.at DESC, x.memory_rid DESC, x.role LIMIT ?",
+            "H8 fan exact",
+            "SELECT count(*) FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE x.node_rid = ? AND m.status IN (2,3,4)",
             "SEARCH x USING",
         ),
         (
-            "H8 fan",
-            "SELECT count(*) FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE x.node_rid = ? AND m.status IN (2,3,4)",
-            "SEARCH x USING",
+            "H8 fan (C7b)",
+            "SELECT count(*) FROM mentions WHERE node_rid = ? AND current = 1",
+            "(node_rid=? AND current=?)",
+        ),
+        (
+            "H8 fan without personal rows (C7b)",
+            "SELECT count(*) FROM mentions WHERE node_rid = ? AND current = 1 AND sensitive = 0",
+            "SEARCH mentions USING",
+        ),
+        (
+            "H8/H9 ending later (C7b)",
+            "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_valid_to
+               JOIN mentions x ON x.memory_rid = m.rid
+             WHERE m.valid_to > ? AND m.status IN (2,3,4) AND x.current = 0 AND x.node_rid IN (?)",
+            "mem_valid_to",
+        ),
+        (
+            "H8/H9 staged (C7b)",
+            "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_staged
+               JOIN mentions x ON x.memory_rid = m.rid
+             WHERE m.status = 1 AND m.trajectory_id = ? AND x.node_rid IN (?)",
+            "mem_staged",
         ),
         (
             "H16 ranked",
@@ -194,6 +218,29 @@ fn hot_queries_use_their_indexes() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// C7b: the indexed H8 and H9 shapes read the index in their own order and stop at `LIMIT`: no
+/// sort of the node's mentions.
+#[test]
+fn mention_reads_follow_their_index() {
+    let (root, c) = store("mentions");
+    for (index, order) in [
+        ("mentions_recent", "x.at DESC, x.memory_rid DESC, x.role"),
+        ("mentions_salient", "x.salience DESC, x.at DESC, x.memory_rid DESC, x.role"),
+    ] {
+        let sql = format!(
+            "SELECT x.memory_rid, x.role, x.at, x.salience FROM mentions x INDEXED BY {index}
+               JOIN memories m ON m.rid = x.memory_rid
+             WHERE x.node_rid = ? AND x.current = 1 AND m.status IN (2,3,4) AND m.valid_from <= ?
+               AND (m.valid_to IS NULL OR m.valid_to > ?) ORDER BY {order} LIMIT ?"
+        );
+        let p = plan(&c, &sql);
+        assert!(p.contains(index) && p.contains("node_rid=? AND current=?"), "{index}: {p}");
+        assert!(!p.contains("TEMP B-TREE"), "{index} sorts: {p}");
+    }
+    drop(c);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn schema_v1_shape() {
     let (root, c) = store("shape");
@@ -205,8 +252,8 @@ fn schema_v1_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (7, agent_memory_store_sqlite::APPLICATION_ID),
-        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b) and 0007 (lexical queue, C7a)"
+        (8, agent_memory_store_sqlite::APPLICATION_ID),
+        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b), 0007 (lexical queue, C7a) and 0008 (mention order, C7b)"
     );
     assert!(count("table") >= 33, "tables: {}", count("table"));
     assert!(count("trigger") >= 12, "triggers: {}", count("trigger"));

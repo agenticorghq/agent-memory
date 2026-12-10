@@ -201,12 +201,21 @@ pub fn rerank(
         .iter()
         .map(|r| (r.memory, r.vec.iter().zip(query).map(|(a, b)| a * b).sum::<f32>()))
         .collect();
-    let mems = txn.memories(&scored.iter().map(|s| s.0).collect::<Vec<_>>())?;
-    let ok: HashSet<MemRid> = mems.iter().filter(|m| f.admits(m)).map(|m| m.rid).collect();
-    scored.retain(|s| ok.contains(&s.0));
     scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    scored.truncate(k);
-    Ok(scored)
+    // The filter on the memory rows, best first, a chunk at a time until `k` pass: the code flags
+    // already left out most rows the filter refuses, so the first chunk usually holds them all
+    // (P2 C7b: reading all 1,600 candidate rows cost about 20 ms per space at 1M memories).
+    let mut out = Vec::with_capacity(k);
+    for chunk in scored.chunks((2 * k).max(64)) {
+        let mems = txn.memories(&chunk.iter().map(|s| s.0).collect::<Vec<_>>())?;
+        let ok: HashSet<MemRid> = mems.iter().filter(|m| f.admits(m)).map(|m| m.rid).collect();
+        out.extend(chunk.iter().filter(|s| ok.contains(&s.0)).copied());
+        if out.len() >= k {
+            break;
+        }
+    }
+    out.truncate(k);
+    Ok(out)
 }
 
 type Slot = Arc<RwLock<Option<CodeIndex>>>;

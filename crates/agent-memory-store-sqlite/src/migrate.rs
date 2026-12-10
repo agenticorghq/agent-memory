@@ -77,6 +77,14 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    // P2 C7b (round 44): the mention indexes carry their reads' whole order.
+    Step {
+        version: 8,
+        name: "0008_mention_order",
+        sql: include_str!("../../../migrations/sqlite/store/0008_mention_order.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

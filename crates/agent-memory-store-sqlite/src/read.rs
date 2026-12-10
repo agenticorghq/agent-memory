@@ -484,15 +484,13 @@ impl Reads<'_> {
         it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err(op, e))
     }
 
+    /// Rules in `rid` order, sorted here: `ORDER BY m.rid` walked all of `memories` (round 44).
     pub fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError> {
-        match scope {
-            Some(s) => self.memories_where(
-                "rules",
-                "m.authority = 4 AND m.rule_scope = ? ORDER BY m.rid",
-                vec![rusqlite::types::Value::Integer(s.as_int())],
-            ),
-            None => self.memories_where("rules", "m.authority = 4 ORDER BY m.rid", vec![]),
-        }
+        let scope = scope.map(|s| rusqlite::types::Value::Integer(s.as_int()));
+        let sql = ["m.authority = 4", "m.authority = 4 AND m.rule_scope = ?"][usize::from(scope.is_some())];
+        let mut v = self.memories_where("rules", sql, scope.into_iter().collect())?;
+        v.sort_by_key(|m| m.rid);
+        Ok(v)
     }
 
     pub fn rule_by_key(&self, key: &str) -> Result<Option<Memory>, StoreError> {

@@ -29,6 +29,11 @@ pub struct RecallTrace {
     /// Receipt to the embedding being queued: spotting, rules and the walk run first, unless
     /// `recall.embed_first`.
     pub pre_embed_us: u64,
+    /// Resolving `about` and spotting names in the query (inside `pre_embed_us` unless
+    /// `recall.embed_first`).
+    pub spot_us: u64,
+    /// The rules and the walk from the seeds (inside `pre_embed_us` unless `recall.embed_first`).
+    pub walk_us: u64,
     /// Cutting the query to its first tokens (tokenizer), on the handler thread.
     pub cut_us: u64,
     /// Queued to a pool thread starting it.

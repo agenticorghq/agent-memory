@@ -1093,6 +1093,10 @@ CREATE TABLE mentions (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX mentions_recent  ON mentions(node_rid, current, at DESC);
 CREATE INDEX mentions_salient ON mentions(node_rid, current, salience DESC);
+-- Round 44 (migration 0008, AM-ADR-128): both carry their reads' tie breaks, so a read at now
+-- walks `current = 1` in order and stops at its LIMIT:
+--   mentions_recent  (node_rid, current, at DESC, memory_rid DESC, role)
+--   mentions_salient (node_rid, current, salience DESC, at DESC, memory_rid DESC, role)
 CREATE INDEX mentions_memory  ON mentions(memory_rid);
 -- `current` and `salience` follow the memory in the same transaction. `current` is an index filter,
 -- not the truth: a time-bounded memory's own `valid_to` does not clear it (readers re-check validity
@@ -1489,7 +1493,14 @@ Notes:
   H9 apply the read's filter through the join with `memories`, which stays the authority (round 15);
   `current = 1` may narrow the index range first, and give the fan count from the index alone, for
   reads at now without staged rows (staging arrives in P2), when the P1a bench needs it at 100k or
-  1M. The memory backend keeps no such column.
+  1M. The memory backend keeps no such column. **Round 44 (AM-ADR-128) does so:** a read at now
+  whose statuses are all current ones walks `current = 1` in the index's order until `limit` rows
+  pass the filter, adds the rows the filter admits outside `current` (a `valid_to` still ahead,
+  through `mem_valid_to`; the caller's own staged rows, through `mem_staged`), and counts the fan
+  exactly when no node filled its limit, else from the index (through the join for a trust floor or
+  fewer statuses); reads as of a time keep the exact shape. The rows are the exact shape's; a fan
+  from the index may also count a current mention whose memory is not valid at now (not valid yet,
+  or time-bounded until the hourly purge).
 - **Every foreign key whose parent rows are deleted in bulk has an index on its child column**
   (plain, or partial on `IS NOT NULL`, which an equality lookup can use), so a purge never scans a
   large table per deleted row: `memory_vectors(memory_rid)`, `memory_codes(rid)`,
@@ -1788,8 +1799,8 @@ admin only) with no latency budget.
 | H5 | Out-edges, predicate filter, current or as-of | `mem_edges_out (subject_rid, predicate, valid_to, valid_from, object_rid, trust, status)` covering, partial | btree `(subject_rid, predicate, valid_to, valid_from) INCLUDE (object_rid, trust, status)` partial | ≤ 32 per node; all for `check` |
 | H6 | In-edges, predicate filter | `mem_edges_in (object_rid, predicate, ...)` covering, partial | mirror of H5 | ≤ 32 per node; all for `check` |
 | H7 | Depth-2 neighbourhood | H5/H6 twice with `IN` lists of ≤ 64 nodes | same | ≤ 2,000 visits |
-| H8 | Recent memories mentioning an entity | `mentions_recent (node_rid, current, at DESC)` | same | `limit` |
-| H9 | Salient memories mentioning an entity | `mentions_salient (node_rid, current, salience DESC)` | same | `limit` |
+| H8 | Recent memories mentioning an entity | `mentions_recent (node_rid, current, at DESC, memory_rid DESC, role)` (round 44) | same | `limit` |
+| H9 | Salient memories mentioning an entity | `mentions_salient (node_rid, current, salience DESC, at DESC, memory_rid DESC, role)` (round 44) | same | `limit` |
 | H10 | What a person said (authored messages) | `episode_messages_author (author_rid, episode_rid)` + `episode_fts` | btree + GIN | ≤ 50 |
 | H11 | Recent memories (short-term set) | `mem_recent (recorded_at DESC)` partial | btree partial | `limit` |
 | H12 | A session's recent memories | `mem_session (session_rid, recorded_at DESC)` | btree | `limit` |
@@ -1869,6 +1880,15 @@ For one resolved entity with no cache hit (algorithm and output:
 Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached (§11).
 
 ### 10.3 Search at 1M memories: frequent terms and binary codes (S-3)
+
+**At 1M (round 44, AM-ADR-128).** On the pinned 1M fixture (1M Wikipedia sentences with real
+embeddings, 100k entities, 1.2M mentions) the binary codes keep recall@50 at 0.977 for sentences and
+0.969 for questions; H16 p95 is 33-35 ms mixed and 12-15 ms frequent-only; `recall` lexical + graph
+p95 38-43 ms. On a reader, a document count of at least 5,000 is cached per store (file and
+`store_id`) for at most 60 s, while the index's rows have moved by at most 2 % of the count
+(`fts5vocab` reads a term's whole posting list: 15-26 ms per question for frequent words). Full `recall` (83-135 ms p95) and the cold code index
+(0.7-1.5 s) stay open on the shared VM: the first is the rerank's 1,600 vector reads, the second the
+VM disk ([results](../crates/agent-memory-testkit/external-results/p2-c7b/README.md)).
 
 **The lexical queue (round 42, AM-ADR-126).** A new memory is not indexed by its own commit: it
 waits in `memory_lex_pending`, and each pipeline round indexes up to 256 queued memories in one
