@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 35](#round-35-2026-12-10-p2-c4b-rules-from-documents-and-changed-documents) (an admin
+document yields rules only with a verified quote, and a changed document marks every reader's
+memories stale), is first below, then
 [round 34](#round-34-2026-12-10-p2-c4a2-documents-read-for-the-agent) (a host registers a
-document's sections and a worker projects them into the agent's memories, at capped trust), is
-first below, then
+document's sections and a worker projects them into the agent's memories, at capped trust), then
 [round 33](#round-33-2026-12-09-p2-c4a1-reading-a-document-consciously) (an agent that reads a
 document remembers its takeaways anchored to the section they came from, and can ask what it knows
 from it), then
@@ -103,6 +105,36 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 35 (2026-12-10): P2 C4b, rules from documents and changed documents
+
+The rest of [ingestion §9](agent-memory-ingestion.md#9-document-projections) except the built-in
+worker's workspace fetch: a document an admin asserts as `admin` yields rules per its rule policy,
+only from a verbatim quote of hash-verified text, and the host tells every store that read a
+document when it changed.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-114 | **Rules from documents** ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)): a projection's `rules` (`{text, polarity, target, applies_to?, quote, anchor?}`) are kept only from a source with authority `admin` and policy `propose` (status `proposed`) or `adopt` (active, trust `admin`), only for the job's anchor, and only when the quote (12 bytes to 4 KiB) is inside chunk text whose blake3 is the registered hash. The rule is `on_match`, origin `projection`, anchored to the chunk, `created_by` `source:<s-ref>`, keyed `src:<uri 16>#<anchor 8>:<quote 12>` over the quote normalized (case, whitespace, trailing punctuation). A rule the chunk already holds (same key, or same text and polarity) is kept, and a suggestion turns active when the policy is now `adopt`; a key an admin retracted stays retracted. A re-read retracts (reason `deprecated`) only the chunk's rules it no longer yields, and only when the text was verified, differs from the text the rule was read from, and the payload listed `rules`. A removed section ends its rules, suggestions included; lowering the policy to `ignore` (or the authority below `admin`) ends every rule of the source; raising it re-queues the sections and `#` without a text change. The registry indexes a projection's quoted keys before the write |
+| AM-ADR-115 | **`source changed` fans out** ([interfaces §8.13](agent-memory-interfaces.md#813-sources-document-projections)): an admin call applies the `source read` diff in every active store that holds the URI, each in its own lane, one `AgentResult` per store (`reread` or `marked`) and the total `stale_memories`. With `reread: true` the stores take the new version and queue `project` jobs; without it only the stale marks and ended sections change: the source keeps its last read hash with state `changed`, new and changed chunks keep state `changed`, and the next `source read` projects them. Event `source_stale` per store. The scan over active stores stands in for the registry's `source_index` until it is measured |
+| AM-ADR-116 | **`rule confirm` and `rule add --source`**: `rule confirm <ref>` (admin) turns a `proposed` rule active (event `rule_changed` `confirmed`; anything else is a conflict). `rule add --source uri#anchor` registers the source like `remember --source` (asserter trust `admin`) and anchors the rule; `rule apply` across agents still refuses a source |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Core | `ingest/projection_rules.rs` (V17 for rules, keys, apply and retraction); the projection input carries `rule_policy` and the chunk's current rules; `write/source_read.rs` shares `manifest` and `apply_manifest` (a chunk in state `changed` counts as changed again); `write/source_changed.rs` (`SourceChanged`); `rules::confirm` (`RuleConfirm`); `rule add` takes `rule.source`; the registry's `rule_index` learns the keys a projection adds or retracts |
+| Tests | `c4b_rules` (both backends: adopt and propose, confirm and a second confirm's conflict; a `system` source, policy `ignore` and an unverified quote yield nothing; a raised policy re-queues once; idempotent re-read and retraction of a gone quote; the rule lifecycle (adopt after propose, a quote without its full stop, no retraction without `rules`, an admin's retraction sticks, a lowered policy and a removed section end rules); `rule add --source`; `source changed` with and without `reread` across two stores) |
+
+### Open
+
+- The built-in worker reading `repo:` and `file:` URIs through the path-validated workspace port
+  (C4c), so `source read` needs no external worker for workspace documents.
+- A registry `source_index` for `source changed` when a fleet's store count makes the scan show.
+- The projection input still lacks the agent's purpose, goals and known entities; `importance` is
+  ignored; no `projection/1` JSON Schema behind `schema` yet.
 
 ## Round 34 (2026-12-10): P2 C4a2, documents read for the agent
 

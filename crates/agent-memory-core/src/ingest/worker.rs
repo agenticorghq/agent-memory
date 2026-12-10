@@ -166,6 +166,8 @@ pub fn renew(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
 /// What a submit did inside the lane.
 struct Submitted {
     out: ExtractSubmitOutput,
+    /// C4b: rule keys a projection added (`true`) or retracted (`false`), for the registry index.
+    keys: Vec<(String, bool)>,
     /// Set when the claim's local ids can no longer be resolved: nothing was applied and the job
     /// went back to the queue (`stale_refs`).
     stale: Option<String>,
@@ -184,13 +186,28 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let store = store_of(ctx, &agent)?;
     let (now, ids, cfg) = (ctx.now, ctx.engine.ids.clone(), ctx.engine.cfg.clone());
     let (token, payload, chunks) = (inp.lease, inp.payload_json, inp.chunks);
+    // C4b: index the rule keys a projection may add before the write (the index may
+    // over-approximate, never miss); the keys it did not add are dropped again after.
+    let candidates = projection_keys(&*store, job, &payload);
+    for k in &candidates {
+        rule_index(ctx, &agent, k, true);
+    }
     let (done, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
         let lease = txn
             .leased_job(job)?
             .filter(|l| l.token == token && matches!(l.kind, JobKind::Extract | JobKind::Project))
             .ok_or_else(|| ApiError::conflict("the lease was lost").field("lease"))?;
         if lease.kind == JobKind::Project {
-            return project_submit(txn, &lease, &payload, &chunks, &extractor.model, &ids, now);
+            return project_submit(
+                txn,
+                &lease,
+                &payload,
+                &chunks,
+                &extractor.model,
+                &ids,
+                cfg.rules_always_max_tokens,
+                now,
+            );
         }
         let ep_rid = episode_of(&lease.target).ok_or_else(|| ApiError::internal("an extraction job without an episode"))?;
         let Some((ep, messages)) = txn.episode(ep_rid)? else {
@@ -204,6 +221,7 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     ..Default::default()
                 },
                 stale: None,
+                keys: vec![],
             });
         };
         // T1: host-injected text (carry-over, summaries) is never evidence.
@@ -226,6 +244,7 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 return Ok(Submitted {
                     out: ExtractSubmitOutput::default(),
                     stale: Some(why),
+                    keys: vec![],
                 });
             }
         };
@@ -264,6 +283,7 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                         ..Default::default()
                     },
                     stale: None,
+                    keys: vec![],
                 })
             }
             Ok(v) => {
@@ -282,10 +302,19 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                         rejected: v.rejected.into_iter().map(|(path, reason)| Rejection { path, reason }).collect(),
                     },
                     stale: None,
+                    keys: vec![],
                 })
             }
         }
     })?;
+    for (k, held) in &done.keys {
+        if !held {
+            rule_index(ctx, &agent, k, false);
+        }
+    }
+    for k in candidates.iter().filter(|k| !done.keys.iter().any(|(d, _)| d == *k)) {
+        crate::write::rule_keys::unindex_if_gone(ctx, &agent, k);
+    }
     if let Some(why) = done.stale {
         return Err(ApiError::conflict(format!("stale_refs: {why}"))
             .field("job")
@@ -294,7 +323,46 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     Ok(Output::new(&done.out))
 }
 
+fn rule_index(ctx: &Ctx, agent: &AgentId, key: &str, held: bool) {
+    // The index is rebuildable: a failed update only costs a later wasted lookup or a miss that
+    // `rule retract --agents` still reaches.
+    let _ = ctx.engine.stores.backend().registry().apply(RegistryChange::RuleKey {
+        agent: agent.clone(),
+        key: key.to_string(),
+        held,
+    });
+}
+
+/// The keys of the rules a projection payload quotes, for a leased `project` job.
+fn projection_keys(store: &dyn Store, job: JobRid, payload: &str) -> Vec<String> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) else {
+        return vec![];
+    };
+    let Some(rules) = v.get("rules").and_then(serde_json::Value::as_array) else {
+        return vec![];
+    };
+    let Ok(txn) = store.read() else { return vec![] };
+    let Some(lease) = txn.leased_job(job).ok().flatten().filter(|l| l.kind == JobKind::Project) else {
+        return vec![];
+    };
+    let Some((rid, anchor)) = crate::write::source_read::parse_target(&lease.target) else {
+        return vec![];
+    };
+    let Some(src) = txn.sources(&[rid]).ok().and_then(|mut v| v.pop()) else {
+        return vec![];
+    };
+    let mut out: Vec<String> = rules
+        .iter()
+        .filter_map(|r| r.get("quote").and_then(serde_json::Value::as_str))
+        .map(|q| super::projection_rules::key(&src.uri, &anchor, q.trim()))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 /// C4a2: a `projection/1` submit (V17), in the lane, guarded by the lease.
+#[allow(clippy::too_many_arguments)]
 fn project_submit(
     txn: &mut dyn WriteTxn,
     lease: &Lease,
@@ -302,6 +370,7 @@ fn project_submit(
     chunks: &[agent_memory_proto::v1::ChunkText],
     model: &str,
     ids: &std::sync::Arc<dyn crate::ports::IdSource>,
+    budget: u32,
     now: Millis,
 ) -> Result<Submitted, ApiError> {
     let reject = |reason: String| ExtractSubmitOutput {
@@ -316,6 +385,7 @@ fn project_submit(
         return Ok(Submitted {
             out: reject("the source or its chunk no longer exists".into()),
             stale: None,
+            keys: vec![],
         });
     };
     let text = chunks
@@ -336,10 +406,18 @@ fn project_submit(
             Ok(Submitted {
                 out: reject(format!("invalid_payload: {why}")),
                 stale: None,
+                keys: vec![],
             })
         }
         Ok(v) => {
             let (memories, superseded) = projection::apply(txn, &j, &v, model, ids, now)?;
+            let fx = super::projection_rules::apply(txn, &j, &v.rules, v.verified, v.listed, budget, ids, now)?;
+            let keys: Vec<(String, bool)> = fx
+                .added
+                .iter()
+                .map(|k| (k.clone(), true))
+                .chain(fx.retracted.iter().map(|k| (k.clone(), false)))
+                .collect();
             if !txn.finish(lease.job, &lease.token, &JobOutcome::Done)? {
                 return Err(ApiError::conflict("the lease was lost").field("lease"));
             }
@@ -347,10 +425,12 @@ fn project_submit(
                 out: ExtractSubmitOutput {
                     memories,
                     superseded,
+                    proposals: fx.proposed,
                     rejected: v.rejected.into_iter().map(|(path, reason)| Rejection { path, reason }).collect(),
                     ..Default::default()
                 },
                 stale: None,
+                keys,
             })
         }
     }

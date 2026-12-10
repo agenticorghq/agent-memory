@@ -566,7 +566,8 @@ and `forget --source` read and act on the projection, and export carries the anc
 assisted path is C4a2 (round 34): `source read`, `project` jobs (kind 13, target
 `p:<source rid><anchor>`) claimed with `extract claim --kinds projection`, `projection/1` and V17
 with the trust caps and the quote check for memories. Rules from documents (`ignore`, `propose`,
-`adopt`), `source changed` (the fan-out) and the built-in worker's workspace fetch are C4b.
+`adopt`) and `source changed` (the fan-out) are C4b (round 35); the built-in worker's workspace
+fetch is C4c.
 
 ### 9.2 Registration and diff
 
@@ -592,6 +593,12 @@ otherwise leaves the stale marks for the agent to act on.
 As built (C4a2): a removed anchor's chunk row stays with state `removed`, so a later manifest
 that lists it again counts it as new; the whole-document job verifies against the source's
 `content_hash`. `stale_memories` counts the memories a changed or removed anchor marked.
+
+As built (C4b): `source changed` scans the active stores for the URI (no `source_index` yet).
+Without `reread` a store keeps the source's last read hash with state `changed`, and its new and
+changed chunks keep state `changed`, so the next `source read` counts them as changed and projects
+them. A `source read` that raises a known source's rule policy (or makes it `admin` with one)
+queues every section again.
 
 ### 9.3 Projection job (`projection/1`)
 
@@ -651,9 +658,14 @@ authority), the one chunk `{anchor, hash}` of the job, `first_read`, and the cur
 anchored to it as `c1`, `c2`, ... (at most 50; the mapping is stored with the lease). A chunk
 hash matches the blake3 of the submitted text as hex, optionally prefixed `b3:` or `blake3:`. A
 memory whose `quote` fails the check is kept at `agent` with a rejection on its `quote` path;
-`supersedes` takes only the claim's local ids, at most the writer's trust; `rules` are rejected
-until C4b; `importance` is not used yet; purpose, goals and known entities are not in the input
+`supersedes` takes only the claim's local ids, at most the writer's trust; `importance` is not used yet; purpose, goals and known entities are not in the input
 yet.
+
+As built (C4b): the input also carries `rule_policy` and the chunk's current rules from this
+source. A rule is `{text, polarity: forbid|require, target, applies_to?, quote, anchor?}` (anchor
+defaults to the job's); it is stored `on_match`, anchored to the chunk, with `created_by`
+`source:<s-ref>`; `proposals` in the submit's answer counts the rules added. A key the store holds
+is left as it is.
 
 ### 9.5 Staleness and re-reading
 

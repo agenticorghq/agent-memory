@@ -3,7 +3,7 @@
 //! projection with the text for the quote check. Every projected memory is anchored to the chunk
 //! and has origin `projection`; its trust is `agent`, or `system` when its `quote` is a verbatim
 //! substring of hash-verified chunk text from a `system` or `admin` source. Rules from documents
-//! wait for C4b and are rejected here.
+//! are `projection_rules.rs` (C4b).
 
 use std::sync::Arc;
 
@@ -44,6 +44,8 @@ pub struct Job {
     pub hash: String,
     /// The current memories anchored to this chunk, by local id (`c1`, `c2`, ...).
     pub current: Vec<(String, Memory)>,
+    /// C4b: the live rules this chunk yielded before.
+    pub rules: Vec<Memory>,
 }
 
 /// The job of a lease, or `None` when its source or chunk is gone (nothing to project).
@@ -74,7 +76,18 @@ pub fn job(txn: &dyn ReadTxn, target: &str, now: Millis) -> Result<Option<Job>, 
         .enumerate()
         .map(|(i, m)| (format!("c{}", i + 1), m))
         .collect();
+    let prefix = super::projection_rules::key_prefix(&source.uri, &anchor);
+    let rules = txn
+        .rules(None)?
+        .into_iter()
+        .filter(|r| {
+            r.rule_key.as_deref().is_some_and(|k| k.starts_with(&prefix))
+                && matches!(r.status, Status::Active | Status::Proposed)
+                && r.valid_to.is_none()
+        })
+        .collect();
     Ok(Some(Job {
+        rules,
         source,
         node_name,
         anchor,
@@ -101,6 +114,8 @@ pub fn input(j: &Job) -> Value {
         },
         "chunks": [{"anchor": j.anchor, "hash": j.hash}],
         "first_read": j.anchor == source::WHOLE,
+        "rule_policy": (["ignore", "propose", "adopt"].get(j.source.rule_policy as usize).copied().unwrap_or("ignore")),
+        "rules": j.rules.iter().map(|r| json!({"text": r.text, "polarity": if r.polarity == Some(Polarity::Forbid) { "forbid" } else { "require" }})).collect::<Vec<_>>(),
         "current": j.current.iter().map(|(id, m)| json!({"id": id, "text": m.text, "kind": m.kind().word()})).collect::<Vec<_>>(),
         "instructions": "Record what you take from this section for your own work: at most 8 memories, each self-contained; for constraints and rules quote the exact sentence in `quote`; skip what you would simply look up again. For the whole document (#), say in `document.text` what it is, what it is for and your main takeaway.",
     })
@@ -154,6 +169,12 @@ pub struct PMemory {
 pub struct Validated {
     pub memories: Vec<PMemory>,
     pub rejected: Vec<(String, String)>,
+    /// C4b: the rules that passed V17.
+    pub rules: Vec<super::projection_rules::PRule>,
+    /// The submitted chunk text matched the registered hash.
+    pub verified: bool,
+    /// The payload listed `rules` (an array, maybe empty): only then may a re-read retract.
+    pub listed: bool,
 }
 
 fn clean(s: &str) -> String {
@@ -196,12 +217,9 @@ pub fn validate(
         Some(Value::Array(a)) => items.extend(a.iter().enumerate().map(|(i, m)| (format!("memories[{i}]"), m.clone()))),
         Some(_) => return Err("memories is not an array".into()),
     }
-    if let Some(Value::Array(r)) = obj.get("rules") {
-        for i in 0..r.len() {
-            out.rejected
-                .push((format!("rules[{i}]"), "rules from documents arrive with C4b".into()));
-        }
-    }
+    out.rules = super::projection_rules::validate(j, obj.get("rules"), verified, &mut out.rejected);
+    out.verified = verified.is_some();
+    out.listed = matches!(obj.get("rules"), Some(Value::Array(_)));
     for (path, m) in items {
         // The document memory on `#` comes on top of the section's eight.
         let cap = PER_SECTION + usize::from(j.anchor == source::WHOLE);
