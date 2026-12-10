@@ -73,19 +73,20 @@ pub fn create_pending(env: &Env, tag: &str) -> Result<(PathBuf, Vec<u8>), String
 }
 
 /// Creates a device key at `path` in the keystore this machine uses (access §6.2): a TPM key
-/// through the `agent-memory-keys` helper when it is installed and reaches a TPM, else the `0600`
-/// file key. `AGENT_MEMORY_KEYSTORE=file` or `tpm` chooses; `tpm` fails rather than fall back.
+/// through the `agent-memory-keys` helper when it is installed, reaches a TPM and creates the key,
+/// else the `0600` file key. `AGENT_MEMORY_KEYSTORE=file` or `tpm` chooses; `tpm` fails rather than fall back.
 pub fn create_key(env: &Env, path: &Path) -> Result<Vec<u8>, String> {
-    let tpm = match env.var("AGENT_MEMORY_KEYSTORE") {
-        Some("file") => false,
-        Some("tpm") => true,
-        Some(other) => return Err(format!("AGENT_MEMORY_KEYSTORE={other}: expected file or tpm")),
-        None => signer::tpm_available(),
-    };
-    if tpm {
-        signer::create_tpm(path).map_err(|e| format!("creating the device key in the TPM: {e}"))
-    } else {
-        keystore::create(path).map_err(|e| format!("creating the device key: {e}"))
+    let file = |path: &Path| keystore::create(path).map_err(|e| format!("creating the device key: {e}"));
+    match env.var("AGENT_MEMORY_KEYSTORE") {
+        Some("file") => file(path),
+        Some("tpm") => signer::create_tpm(path).map_err(|e| format!("creating the device key in the TPM: {e}")),
+        Some(other) => Err(format!("AGENT_MEMORY_KEYSTORE={other}: expected file or tpm")),
+        // Unset: the TPM when it answers and takes the key (an owner password or a lockout refuses
+        // it), else the file key.
+        None => match signer::tpm_available().then(|| signer::create_tpm(path)) {
+            Some(Ok(point)) => Ok(point),
+            _ => file(path),
+        },
     }
 }
 

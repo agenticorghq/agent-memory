@@ -137,12 +137,22 @@ fn a_tpm_key_signs_for_the_cli_and_never_leaves_its_tpm() {
     // Not exportable: the TPM refuses Duplicate.
     let out = run(&a, &["duplicate", path.to_str().unwrap()]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
-    assert!(String::from_utf8_lossy(&out.stdout).starts_with("refused"));
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(said.starts_with("refused") && said.contains("fixedTPM and fixedParent"), "{said}");
 
     // Another TPM cannot load the blob (its owner seed derives another parent).
     let b = swtpm("b").expect("a second swtpm");
+    let t = Instant::now();
+    while !run(&b, &["probe"]).status.success() {
+        assert!(t.elapsed() < Duration::from_secs(10), "the second swtpm never answered");
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let out = run(&b, &["sign", path.to_str().unwrap()]);
+    let err = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "the blob loaded on another TPM");
+    assert!(!err.contains("connect"), "failed for another reason: {err}");
+    // The first TPM still signs (nothing leaked into it by the failures above).
+    assert!(run(&a, &["probe"]).status.success());
 
     // A damaged blob is refused before the TPM sees it.
     let mut bytes = std::fs::read(&path).unwrap();

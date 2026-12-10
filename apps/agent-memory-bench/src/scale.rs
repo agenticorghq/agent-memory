@@ -268,7 +268,7 @@ fn build(o: &Options, texts: &[String], vecs: &[Vec<f32>], embedder: &dyn Embedd
         t.elapsed().as_secs_f64()
     ));
     drop(eng);
-    std::fs::write(o.root.join(format!("built-{}", texts.len())), "ok").map_err(|e| e.to_string())?;
+    std::fs::write(o.root.join(format!("built-{}-{}", texts.len(), o.entities)), "ok").map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -333,7 +333,7 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         texts.len(),
         crate::e2e::load_avg()
     );
-    let marker = o.root.join(format!("built-{}", texts.len()));
+    let marker = o.root.join(format!("built-{}-{}", texts.len(), o.entities));
     if !(o.reuse && marker.exists()) {
         build(&o, &texts, &vecs, embedder.as_ref(), &mut out)?;
     } else {

@@ -20,9 +20,10 @@
 //! The same file checks as the file key apply (`0600`, ours, no symlink, a `0700` directory).
 //! Every signature the helper returns is verified against the point before it is used.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use crate::fs;
 use crate::keystore::{self, Key, KeyError};
@@ -110,16 +111,56 @@ pub fn write(path: &Path, w: &Wrapped) -> Result<(), KeyError> {
     Ok(())
 }
 
-/// The helper binary: `AGENT_MEMORY_KEYS` (an absolute path), else `agent-memory-keys` next to
+/// The helper binary: `AGENT_MEMORY_KEYS` (relative to the working directory unless absolute), else `agent-memory-keys` next to
 /// the running executable.
 pub fn helper_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("AGENT_MEMORY_KEYS") {
         let p = PathBuf::from(p);
-        return p.is_absolute().then_some(p);
+        return if p.is_absolute() {
+            Some(p)
+        } else {
+            std::env::current_dir().ok().map(|d| d.join(p))
+        };
     }
     let exe = std::env::current_exe().ok()?;
     let p = exe.parent()?.join("agent-memory-keys");
     p.is_file().then_some(p)
+}
+
+/// How long a probe may take before the TPM counts as absent, and a create or a signature before
+/// it fails: a TCTI that never answers must not hang the CLI.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+const HELPER_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Runs the helper with `input` on stdin, killing it after `timeout`; its exit status and output.
+fn run_helper(args: &[&std::ffi::OsStr], input: &[u8], timeout: Duration) -> Result<std::process::Output, KeyError> {
+    let h = helper_path().ok_or_else(|| KeyError::Helper("agent-memory-keys is not installed".into()))?;
+    let mut child = Command::new(h)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        // A helper that exits before reading (a failure at start) closes the pipe: its own
+        // message, read below, says why.
+        let _ = stdin.write_all(input);
+    }
+    let end = Instant::now() + timeout;
+    loop {
+        if child.try_wait()?.is_some() {
+            return Ok(child.wait_with_output()?);
+        }
+        if Instant::now() >= end {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(KeyError::Helper(format!(
+                "agent-memory-keys did not answer within {} s",
+                timeout.as_secs()
+            )));
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
 }
 
 fn helper_error(what: &str, out: &std::process::Output) -> KeyError {
@@ -130,7 +171,7 @@ fn helper_error(what: &str, out: &std::process::Output) -> KeyError {
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
     let s = s.trim();
-    if !s.len().is_multiple_of(2) {
+    if s.len() & 1 == 1 {
         return None;
     }
     (0..s.len())
@@ -141,14 +182,7 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
 
 /// Whether the helper is here and reaches a usable TPM (`agent-memory-keys probe`).
 pub fn tpm_available() -> bool {
-    let Some(h) = helper_path() else { return false };
-    Command::new(h)
-        .arg("probe")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
+    helper_path().is_some() && run_helper(&["probe".as_ref()], b"", PROBE_TIMEOUT).is_ok_and(|o| o.status.success())
 }
 
 /// Creates a TPM key through the helper and stores its wrapped blob at `path`; returns the public
@@ -157,8 +191,7 @@ pub fn create_tpm(path: &Path) -> Result<Vec<u8>, KeyError> {
     if path.exists() {
         return Err(KeyError::Exists);
     }
-    let h = helper_path().ok_or_else(|| KeyError::Helper("agent-memory-keys is not installed".into()))?;
-    let out = Command::new(h).arg("create").arg(path).stdin(Stdio::null()).output()?;
+    let out = run_helper(&["create".as_ref(), path.as_os_str()], b"", HELPER_TIMEOUT)?;
     if !out.status.success() {
         return Err(helper_error("creating the TPM key", &out));
     }
@@ -178,25 +211,11 @@ pub struct TpmKey {
 
 impl TpmKey {
     pub fn sign(&self, message: &[u8]) -> Result<[u8; 64], KeyError> {
-        let h = helper_path().ok_or_else(|| KeyError::Helper("agent-memory-keys is not installed".into()))?;
-        let mut child = Command::new(h)
-            .arg("sign")
-            .arg(&self.path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(message)?;
-        }
-        let mut stdout = String::new();
-        if let Some(mut s) = child.stdout.take() {
-            s.read_to_string(&mut stdout)?;
-        }
-        let out = child.wait_with_output()?;
+        let out = run_helper(&["sign".as_ref(), self.path.as_os_str()], message, HELPER_TIMEOUT)?;
         if !out.status.success() {
             return Err(helper_error("signing with the TPM key", &out));
         }
+        let stdout = String::from_utf8_lossy(&out.stdout);
         let sig = unhex(&stdout)
             .filter(|s| s.len() == 64)
             .ok_or_else(|| KeyError::Helper("the helper's signature is malformed".into()))?;

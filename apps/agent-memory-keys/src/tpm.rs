@@ -133,9 +133,18 @@ fn load(ctx: &mut Context, w: &Wrapped) -> R<(KeyHandle, KeyHandle)> {
         return Err("unknown parent template".into());
     }
     let parent = primary(ctx)?;
-    pw(ctx);
-    let key = ctx.load(parent, Private::try_from(w.private.clone())?, Public::unmarshall(&w.public)?)?;
-    Ok((key, parent))
+    let loaded = (|| -> R<KeyHandle> {
+        pw(ctx);
+        Ok(ctx.load(parent, Private::try_from(w.private.clone())?, Public::unmarshall(&w.public)?)?)
+    })();
+    match loaded {
+        Ok(key) => Ok((key, parent)),
+        Err(e) => {
+            // Without a resource manager (a direct TCTI) a leaked primary stays in the TPM.
+            let _ = flush(ctx, &[parent]);
+            Err(e)
+        }
+    }
 }
 
 fn flush(ctx: &mut Context, handles: &[KeyHandle]) -> R<()> {
@@ -153,8 +162,9 @@ fn create(path: &Path) -> R<Vec<u8>> {
     let mut ctx = context()?;
     let parent = primary(&mut ctx)?;
     pw(&mut ctx);
-    let k = ctx.create(parent, signing_template()?, None, None, None, None)?;
+    let made = signing_template().and_then(|t| Ok(ctx.create(parent, t, None, None, None, None)?));
     flush(&mut ctx, &[parent])?;
+    let k = made?;
     let w = Wrapped {
         template: TEMPLATE_ECC_P256,
         public: k.out_public.marshall()?,
@@ -195,14 +205,24 @@ fn sign(path: &Path, message: &[u8]) -> R<Vec<u8>> {
     }
 }
 
-/// `Duplicate` to no new parent: with fixedTPM and fixedParent the TPM must refuse.
+/// `Duplicate` to no new parent, and the attributes the TPM reports for the loaded key: the key is
+/// refused export when `Duplicate` fails and the TPM holds it fixedTPM and fixedParent (a key with
+/// either clear and a duplication policy could be exported; this one has neither).
 fn duplicate(path: &Path) -> R<Option<String>> {
     let w = signer::read(path)?;
     let mut ctx = context()?;
     let (key, parent) = load(&mut ctx, &w)?;
+    ctx.clear_sessions();
+    let public = ctx.read_public(key).map(|(p, _, _)| p);
+    pw(&mut ctx);
     let r = ctx.duplicate(ObjectHandle::from(key), ObjectHandle::Null, None, SymmetricDefinitionObject::Null);
     flush(&mut ctx, &[key, parent])?;
-    Ok(r.err().map(|e| e.to_string()))
+    let a = public?.object_attributes();
+    match r {
+        Err(e) if a.fixed_tpm() && a.fixed_parent() => Ok(Some(format!("{e}; the TPM holds the key fixedTPM and fixedParent"))),
+        Err(_) => Ok(None),
+        Ok(_) => Ok(None),
+    }
 }
 
 /// Runs one command; the process's exit code.
@@ -210,8 +230,10 @@ pub fn command(args: &[String]) -> R<i32> {
     let path = || -> R<&Path> { Ok(Path::new(args.get(1).ok_or("a key file path is required")?)) };
     match args.first().map(String::as_str) {
         Some("probe") => {
+            // What `create` needs: the owner hierarchy derives the primary with no password.
             let mut ctx = context()?;
-            ctx.get_random(8)?;
+            let p = primary(&mut ctx)?;
+            flush(&mut ctx, &[p])?;
         }
         Some("create") => println!("{}", crate::hex(&create(path()?)?)),
         Some("sign") => {
