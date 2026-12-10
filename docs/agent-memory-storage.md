@@ -1901,7 +1901,7 @@ p95 38-43 ms. On a reader, a document count of at least 5,000 is cached per stor
 (`fts5vocab` reads a term's whole posting list: 15-26 ms per question for frequent words)
 ([results](../crates/agent-memory-testkit/external-results/p2-c7b/README.md)).
 
-**Both open 1M gates closed (round 45, AM-ADR-129).** Full `recall` p95 is 82-83 ms with the
+**Both open 1M gates closed (round 45, AM-ADR-129).** Full `recall` p95 is 74-83 ms with the
 store's pages in the OS cache: round 44's 83-135 ms were measured right after the cold-index step
 had dropped them, so each rerank read its 1,600 vectors from disk. The bench now reads the store's
 files once before the warm runs. The cold code index loads from a **code snapshot** in 0.18-0.27
