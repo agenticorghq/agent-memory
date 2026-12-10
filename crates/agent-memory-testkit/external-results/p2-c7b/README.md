@@ -9,16 +9,17 @@ appears twice), 1,221,395 mentions; SQLite, 2.8 GB. The questions are 300 NQ que
 (`nq/queries.jsonl`).
 
 - [first.md](first.md): the first run, on main 274a637.
-- [final.md](final.md): the run after the fixes below, with each recall's time per step.
+- [final.md](final.md): the last run, after the fixes below and their review, with each recall's
+  time per step.
 
-| gate | budget | first run | after the fixes (four runs) | verdict |
+| gate | budget | first run | after the fixes (five runs) | verdict |
 | --- | ---: | ---: | ---: | --- |
 | recall@50 of the code path, held-out sentences | ≥ 0.95 | 0.9770 | 0.9770 | pass |
 | recall@50 of the code path, NQ questions | ≥ 0.95 | 0.9693 | 0.9693 | pass |
 | H16 mixed (real questions), p95 | ≤ 70 ms | 60.6 | 33.2-35.2 | pass |
-| H16 frequent-only, p95 | ≤ 25 ms | 37.5 | 11.5-14.0 | pass |
+| H16 frequent-only, p95 | ≤ 25 ms | 37.5 | 11.5-14.6 | pass |
 | `recall` lexical + graph, p95 | ≤ 80 ms | 237.0 | 38.0-43.0 | pass |
-| `recall` full (query embedded), p95 | ≤ 100 ms | 359.0 | 83.4-135.0 (124.2 in final.md) | open |
+| `recall` full (query embedded), p95 | ≤ 100 ms | 359.0 | 83.4-135.0 (107.2 in final.md) | open |
 | code index after a cold open | ≤ 1,000 ms | 1,380 | 672-1,549 | open |
 
 The recall@50 numbers equal spike S-6's at 1M (0.977 / 0.969): the binary codes work as designed on
@@ -47,7 +48,7 @@ under each recall row.
    documents by reading its whole posting list: 15-26 ms per question for the frequent words. On a
    reader, counts of at least 5,000 documents are cached per store (file and `store_id`) for at most
    60 s, while the index's row count has moved by at most 2 % of the count. Frequent-only H16 p95:
-   37.5 to 14 ms.
+   37.5 to 12-15 ms.
 4. **The vector step read every candidate's memory row.** It now checks the filter on the memory
    rows best first, a chunk at a time, until `k` pass.
 

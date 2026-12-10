@@ -140,13 +140,13 @@ VM, D2). Migration 0008 (store schema 8); no IDL change.
 | --- | --- |
 | AM-ADR-128 | **Reads that touch a busy entity or a common word cost what their limit costs, not what the store holds.** (1) `rules()` orders in the core, so SQLite uses `mem_rules` instead of walking `memories` (100 ms per recall at 1M). (2) H8/H9 at now over the current statuses walk `mentions_recent` / `mentions_salient` from `current = 1` in the read's own order (migration 0008 adds the tie breaks `memory_rid DESC, role`), stop after `limit` rows that pass the filter, add the rows the filter admits outside `current` (a `valid_to` still ahead, through `mem_valid_to`; the caller's staged rows, through `mem_staged`), and count the fan exactly when no node filled its limit, else from the index, as storage §7.4 allowed since round 15; other reads keep the exact join. (3) On a reader, document counts of at least 5,000 are cached per store (file and `store_id`) for at most 60 s, while the index's rows have moved by at most 2 % of the count. (4) The vector rerank checks the filter on memory rows best first, a chunk at a time. |
 
-### Measured (1M memories, 100k entities, 1.2M mentions; four runs after the fixes)
+### Measured (1M memories, 100k entities, 1.2M mentions; five runs after the fixes)
 
 | gate | budget | before | after |
 | --- | ---: | ---: | ---: |
 | recall@50, sentences / questions | ≥ 0.95 | 0.977 / 0.969 | same |
 | H16 mixed p95 | ≤ 70 ms | 60.6 | 33-35 |
-| H16 frequent-only p95 | ≤ 25 ms | 37.5 | 12-14 |
+| H16 frequent-only p95 | ≤ 25 ms | 37.5 | 12-15 |
 | `recall` lexical + graph p95 | ≤ 80 ms | 237 | 38-43 |
 | `recall` full p95 | ≤ 100 ms | 359 | 83-135: open |
 | cold code index | ≤ 1 s | 1.38 s | 0.67-1.55 s: open |

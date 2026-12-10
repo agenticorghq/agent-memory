@@ -1883,7 +1883,7 @@ Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached 
 
 **At 1M (round 44, AM-ADR-128).** On the pinned 1M fixture (1M Wikipedia sentences with real
 embeddings, 100k entities, 1.2M mentions) the binary codes keep recall@50 at 0.977 for sentences and
-0.969 for questions; H16 p95 is 33-35 ms mixed and 12-14 ms frequent-only; `recall` lexical + graph
+0.969 for questions; H16 p95 is 33-35 ms mixed and 12-15 ms frequent-only; `recall` lexical + graph
 p95 38-43 ms. On a reader, a document count of at least 5,000 is cached per store (file and
 `store_id`) for at most 60 s, while the index's rows have moved by at most 2 % of the count
 (`fts5vocab` reads a term's whole posting list: 15-26 ms per question for frequent words). Full `recall` (83-135 ms p95) and the cold code index
