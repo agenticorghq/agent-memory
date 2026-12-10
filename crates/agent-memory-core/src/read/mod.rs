@@ -13,6 +13,7 @@ pub mod list;
 pub mod recall;
 pub mod relations;
 pub mod reminders;
+pub mod review;
 pub mod rules;
 pub mod status;
 pub mod trace;
