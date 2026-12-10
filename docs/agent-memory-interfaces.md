@@ -918,7 +918,7 @@ anywhere ([model §8](agent-memory-model.md#8-identity-and-core-memories)).
 | `identity changes {agents? \| all, since?, facets?, kinds?, cursor?}` | admin (an agent: its own changes) | **The admin's change feed**: every formation, activation, evolution, demotion, revert and edit, newest first, with the text before and after, the lineage summary (the five heaviest memories and every trigger) and the actor (the engine or an admin credential) |
 | `identity edit {ref?, facet, text?, counterpart?, remove?, reason}` | admin | Creates, re-words or removes a facet entry. The admin's statement is stored as an `admin`-trust memory about `self` and appears in the change's lineage with role `edit` |
 | `identity revert {change, reason}` | admin | Restores the exact earlier self-model (same `etag`); the memories behind the reverted change stay |
-| `review` | admin | Suggestions that wait for nobody: rule suggestions extracted from conversations or sources (`rule confirm` adopts one) and person or agent merge candidates (`entity merge`) |
+| `review` | admin | Suggestions that wait for nobody: rule suggestions extracted from conversations or sources (`rule confirm` adopts one) and person or agent merge candidates (`entity merge`). Built in C6 (round 40): the proposed rules (first page), then the pairs of `person` or `agent` nodes of one kind within shingle Jaccard 0.82 that identities do not tell apart, 200 nodes scanned per page (`--cursor`) |
 
 **As built in P1b** (B6, round 21, AM-ADR-86): `identity revert N` undoes every still-effective
 change from the newest down to `N`, one `revert` row each, and answers `conflict` unless the final

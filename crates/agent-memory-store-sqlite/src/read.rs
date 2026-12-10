@@ -118,6 +118,12 @@ macro_rules! read_impl {
             fn self_node(&self) -> Result<Option<Node>, StoreError> {
                 self.reads().self_node()
             }
+            fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError> {
+                self.reads().nodes_fuzzy(name, limit)
+            }
+            fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
+                self.reads().nodes_of_kinds(kinds, after, limit)
+            }
             fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
                 self.reads().spans_of(node)
             }
@@ -631,6 +637,45 @@ impl Reads<'_> {
                 .into_iter()
                 .next(),
         )
+    }
+
+    /// Trigram candidates: each 3-character shingle of the lower-case name as an FTS5 phrase,
+    /// OR'd, ranked by bm25 over `node_names` (name and aliases), merged nodes left out.
+    pub fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError> {
+        let lower: Vec<char> = name.to_lowercase().chars().collect();
+        let mut grams: Vec<String> = lower
+            .windows(3)
+            .map(|w| w.iter().collect::<String>())
+            .filter(|g: &String| !g.trim().is_empty())
+            .map(|g| format!("\"{}\"", g.replace('"', "\"\"")))
+            .collect();
+        grams.sort();
+        grams.dedup();
+        if grams.is_empty() {
+            return Ok(vec![]);
+        }
+        let rids = self.rid_list(
+            "nodes_fuzzy",
+            "SELECT f.rowid FROM node_names f JOIN nodes n ON n.rid = f.rowid
+             WHERE node_names MATCH ?1 AND n.merged_into IS NULL ORDER BY f.rank LIMIT ?2",
+            params![grams.join(" OR "), limit],
+        )?;
+        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
+    }
+
+    pub fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
+        if kinds.is_empty() {
+            return Ok(vec![]);
+        }
+        let sql = format!(
+            "SELECT rid FROM nodes WHERE kind IN ({}) AND merged_into IS NULL AND rid > ? ORDER BY rid LIMIT ?",
+            marks(kinds.len())
+        );
+        let mut args: Vec<rusqlite::types::Value> = kinds.iter().map(|k| rusqlite::types::Value::Text((*k).to_string())).collect();
+        args.push(rusqlite::types::Value::Integer(after.map_or(0, |a| a.0 as i64)));
+        args.push(rusqlite::types::Value::Integer(i64::from(limit)));
+        let rids = self.rid_list("nodes_of_kinds", &sql, params_from_iter(args))?;
+        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }
 
     pub fn self_node(&self) -> Result<Option<Node>, StoreError> {

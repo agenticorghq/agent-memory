@@ -759,6 +759,14 @@ nothing outside the provided refs is superseded; nothing is written outside the 
    ignored (the node keeps its kind). Identities are never created here: an identity that no node
    holds is refused at intake (`not_found`, interfaces §8.1).
 
+**As built (C6, round 40, AM-ADR-124)**: step 3 runs in the link stage after an exact miss: up to
+50 trigram candidates (`node_names` in SQLite, a scan in the memory backend), scored exactly by the
+shingle Jaccard of the name keys (the node's name and aliases); a key under 6 characters, or a pair
+whose numbers differ (`Project_Alpha_2`, `Project_Alpha_3`), never matches. The best match at
+≥ 0.82 whose kind agrees is taken (a hint upgrades a `concept`) and the spelling becomes its alias,
+so the next mention resolves exactly. A wanted or found `person` or `agent` is never taken: the
+near pair is listed by `review`. Merges below are not built yet.
+
 Merges (`consolidate_entities`, daily): candidate pairs of the same kind with Jaccard ≥ 0.82 and,
 when vectors exist, name-embedding cosine ≥ 0.88 → `merged_into` on the duplicate, aliases moved, a
 `MERGED_INTO` claim written. **Person and agent entities merge only when they share an external

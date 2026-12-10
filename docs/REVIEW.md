@@ -1,8 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 40](#round-40-2026-12-10-p2-c6a-near-names-and-review) (a near spelling of a known name
+resolves to it, except for people and agents, whose near pairs wait in `review`), is first below,
+then
 [round 39](#round-39-2026-12-10-p2-c5b-replay) (each sleep cycle revisits the most salient recent
-memories and links them to what happened since), is first below, then
+memories and links them to what happened since), then
 [round 38](#round-38-2026-12-10-p2-c5a-reflection) (an agent asks what to reflect on, and the
 server has a worker reflect for it once enough salient experience piles up), then
 [round 37](#round-37-2026-12-10-dogfooding-the-recall-log-the-scoreboard-and-replay) (dogfooding:
@@ -114,6 +117,35 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 40 (2026-12-10): P2 C6a, near names and review
+
+The first half of C6 ([plan](plans/p2.md)): step 3 of entity resolution
+([ingestion §11](agent-memory-ingestion.md#11-entity-resolution)) and the `review` operation
+([interfaces §8.15](agent-memory-interfaces.md#815-identity-and-review)). No migration: the trigram
+index `node_names` has existed since schema 1.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-124 | **Fuzzy resolution and `review`**: after an exact miss the link stage reads up to 50 trigram candidates and takes the best node whose name or alias key is within shingle Jaccard 0.82 of the name's key, whose kind agrees with the wanted one (or either is `concept`), never a `person`, an `agent` or the self node, and never when the wanted kind is `person` or `agent`; keys under 6 characters match exactly only, and two keys whose digit runs differ never match (version-numbered names are the classic false positive). The spelling becomes the node's alias. `review` (admin, store-scoped) lists the proposed rules on its first page, then the pairs of `person` or `agent` nodes of one kind within 0.82 that identities do not tell apart (both hold identities and share none), scanning 200 nodes per page with a cursor. Storage gains `nodes_fuzzy` and `nodes_of_kinds` |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Core | `text::fuzzy` (shingles, `name_similarity`, `node_similarity`); the link stage's `Resolver::fuzzy`; `read/review.rs`; `Review` routed; `ReadTxn::nodes_fuzzy`, `nodes_of_kinds` |
+| Stores | SQLite: an FTS5 trigram query over `node_names` (each shingle a phrase, OR'd, bm25 order, merged nodes left out); memory: a scan by shared shingles |
+| Docs | ingestion §11 as built; interfaces §8.15 `review` as built |
+| Tests | `c6_entities` (both backends: a near spelling resolves to the node and becomes its alias, different numbers, short keys and disagreeing kinds do not; people are never fuzzed, `review` lists the near pair, different identities remove it, an agent may not review); `text::fuzzy` unit test |
+
+### Open
+
+- C6b: `entity merge` (admin) with lineage and undo, the daily `consolidate_entities` merges of
+  non-person duplicates, and the precision gate (≥ 0.95) on a name-variant set.
+- The extraction worker's entity `match` and `about` read paths resolve exactly; only the link
+  stage fuzzes.
 
 ## Round 39 (2026-12-10): P2 C5b, replay
 

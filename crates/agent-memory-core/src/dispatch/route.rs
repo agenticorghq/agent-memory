@@ -36,6 +36,7 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         // C4b
         "RuleConfirm" => write::rules::confirm(ctx, input),
         "RuleList" => read::rules::list(ctx, input),
+        "Review" => read::review::handle(ctx, input),
         "Get" => read::get::handle(ctx, input),
         "List" => read::list::handle(ctx, input),
         "Check" => read::check::handle(ctx, input),

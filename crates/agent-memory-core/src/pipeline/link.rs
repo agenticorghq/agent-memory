@@ -19,7 +19,7 @@ use crate::model::enums::{RetiredReason, Stage, Status, StoredKind};
 use crate::model::predicates;
 use crate::model::{parse_ref, short_ref, RefInput, RefKind};
 use crate::storage::*;
-use crate::text::{find_spans, is_identity, name_key, normalize_gist};
+use crate::text::{find_spans, is_identity, name_key, node_similarity, normalize_gist, FUZZY_MIN, FUZZY_MIN_CHARS};
 
 use super::{jobs, StageCtx};
 
@@ -72,41 +72,82 @@ impl Resolver<'_> {
                 }
                 n.rid
             }
-            None => {
-                let kind = hint.as_deref().or(implied).unwrap_or("concept").to_string();
-                let id = self.ctx.ids.uuid_v7(self.ctx.now);
-                let node = Node {
-                    rid: NodeRid(0),
-                    id,
-                    r#ref: short_ref(RefKind::Node, &id),
-                    name: name.chars().take(128).collect(),
-                    name_key: key.clone(),
-                    disambig: String::new(),
-                    kind,
-                    is_self: false,
-                    aliases: vec![],
-                    identities: vec![],
-                    summary: None,
-                    trust: self.trust,
-                    created_at: self.ctx.now,
-                    updated_at: self.ctx.now,
-                };
-                let (nid, nref) = (node.id, node.r#ref.clone());
-                let rid = txn.put_nodes(&[node])?[0];
-                txn.append_events(&[NewEvent {
-                    at: self.ctx.now,
-                    kind: EventKind::EntityCreated as i32,
-                    subject: format!("n:{}", nid.hyphenated()),
-                    session: None,
-                    data: vec![("ref".into(), nref)],
-                }])?;
-                rid
-            }
+            None => match self.fuzzy(txn, name, &key, hint.as_deref().or(implied))? {
+                Some(rid) => rid,
+                None => {
+                    let kind = hint.as_deref().or(implied).unwrap_or("concept").to_string();
+                    let id = self.ctx.ids.uuid_v7(self.ctx.now);
+                    let node = Node {
+                        rid: NodeRid(0),
+                        id,
+                        r#ref: short_ref(RefKind::Node, &id),
+                        name: name.chars().take(128).collect(),
+                        name_key: key.clone(),
+                        disambig: String::new(),
+                        kind,
+                        is_self: false,
+                        aliases: vec![],
+                        identities: vec![],
+                        summary: None,
+                        trust: self.trust,
+                        created_at: self.ctx.now,
+                        updated_at: self.ctx.now,
+                    };
+                    let (nid, nref) = (node.id, node.r#ref.clone());
+                    let rid = txn.put_nodes(&[node])?[0];
+                    txn.append_events(&[NewEvent {
+                        at: self.ctx.now,
+                        kind: EventKind::EntityCreated as i32,
+                        subject: format!("n:{}", nid.hyphenated()),
+                        session: None,
+                        data: vec![("ref".into(), nref)],
+                    }])?;
+                    rid
+                }
+            },
         };
         self.cache.insert(key, rid);
         Ok(rid)
     }
 }
+
+impl Resolver<'_> {
+    /// Ingestion §11 step 3 (C6): the best unmerged node within shingle Jaccard 0.82 of the name
+    /// (keys of 6 characters or more), whose kind agrees with the wanted one (or either is
+    /// `concept`); the name becomes its alias. Never for `person` or `agent`, wanted or found: a
+    /// near name there is a new node, and `review` lists the pair for the admin.
+    fn fuzzy(&mut self, txn: &mut dyn WriteTxn, name: &str, key: &str, wanted: Option<&str>) -> Result<Option<NodeRid>, ApiError> {
+        let never = |k: &str| matches!(k, "person" | "agent");
+        if key.chars().count() < FUZZY_MIN_CHARS || wanted.is_some_and(never) {
+            return Ok(None);
+        }
+        let agrees = |k: &str| wanted.is_none_or(|w| w == k || w == "concept" || k == "concept");
+        let mut best: Option<(f32, Node)> = None;
+        for n in txn.nodes_fuzzy(name, FUZZY_CANDIDATES)? {
+            if n.is_self || never(&n.kind) || !agrees(&n.kind) {
+                continue;
+            }
+            let sim = node_similarity(key, &n);
+            if sim >= FUZZY_MIN && best.as_ref().is_none_or(|(b, bn)| sim > *b || (sim == *b && n.rid < bn.rid)) {
+                best = Some((sim, n));
+            }
+        }
+        let Some((_, n)) = best else { return Ok(None) };
+        if let Some(w) = wanted {
+            if n.kind == "concept" && w != "concept" {
+                txn.set_node_kind(n.rid, w, self.ctx.now)?;
+            }
+        }
+        txn.put_aliases(&[crate::model::identity::AliasWrite {
+            node: n.rid,
+            alias: name.chars().take(128).collect(),
+        }])?;
+        Ok(Some(n.rid))
+    }
+}
+
+/// Fuzzy candidates read per name (ingestion §11: top 50).
+const FUZZY_CANDIDATES: u32 = 50;
 
 /// Event time of a mention: `valid_from` for episodic memories, else `recorded_at`.
 pub(crate) fn mention_at(m: &Memory) -> Millis {

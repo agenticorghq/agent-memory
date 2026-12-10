@@ -142,6 +142,35 @@ macro_rules! read_impl {
             fn self_node(&self) -> Result<Option<Node>, StoreError> {
                 Ok(self.st().nodes.values().find(|n| n.is_self).cloned())
             }
+            fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError> {
+                let key = agent_memory_core::text::name_key(name);
+                let query = agent_memory_core::text::shingles(&key);
+                let mut scored: Vec<(usize, &Node)> = self
+                    .st()
+                    .nodes
+                    .values()
+                    .filter_map(|n| {
+                        let shared = std::iter::once(n.name_key.clone())
+                            .chain(n.aliases.iter().map(|a| agent_memory_core::text::name_key(a)))
+                            .map(|k| agent_memory_core::text::shingles(&k).intersection(&query).count())
+                            .max()
+                            .unwrap_or(0);
+                        (shared > 0).then_some((shared, n))
+                    })
+                    .collect();
+                scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.rid.cmp(&b.1.rid)));
+                Ok(scored.into_iter().take(limit as usize).map(|(_, n)| n.clone()).collect())
+            }
+            fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
+                Ok(self
+                    .st()
+                    .nodes
+                    .values()
+                    .filter(|n| after.is_none_or(|a| n.rid > a) && kinds.contains(&n.kind.as_str()))
+                    .take(limit as usize)
+                    .cloned()
+                    .collect())
+            }
             fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
                 Ok(crate::read::spans_of(self.st(), node))
             }
