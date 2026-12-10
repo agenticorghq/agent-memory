@@ -25,7 +25,7 @@ pub use crate::model::memory::*;
 pub use crate::model::notes::*;
 pub use crate::model::query::*;
 pub use crate::model::registry::*;
-pub use crate::model::source::{MemSource, Source, SourceAuthority, SourceKind};
+pub use crate::model::source::{MemSource, Source, SourceAuthority, SourceChunk, SourceKind};
 pub use crate::model::utility::Utility;
 pub use crate::model::vectors::*;
 
@@ -481,6 +481,8 @@ pub trait ReadTxn {
     fn source_by_ref(&self, short: &str) -> Result<Vec<Source>, StoreError>;
     /// The sources whose entity is `node`, in rid order.
     fn sources_of_node(&self, node: NodeRid) -> Result<Vec<Source>, StoreError>;
+    /// C4a2: a source's manifest, by anchor.
+    fn source_chunks(&self, source: SourceRid) -> Result<Vec<SourceChunk>, StoreError>;
     // C4 end
 }
 
@@ -710,6 +712,8 @@ pub trait WriteTxn: ReadTxn {
     /// rule policy, asserted_by, state, reads, last read; never its id, ref, node or first read);
     /// returns its rid.
     fn put_source(&mut self, s: &Source) -> Result<SourceRid, StoreError>;
+    /// C4a2: upserts chunks of a source's manifest by anchor.
+    fn put_source_chunks(&mut self, source: SourceRid, chunks: &[SourceChunk]) -> Result<(), StoreError>;
     // C4 end
     /// Drop = rollback.
     fn commit(self: Box<Self>) -> Result<Revision, StoreError>;

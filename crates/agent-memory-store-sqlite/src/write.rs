@@ -759,6 +759,9 @@ impl WriteTxn for SqliteWriteTxn {
     fn put_source(&mut self, s: &Source) -> Result<SourceRid, StoreError> {
         crate::sources::put(self.c(), s)
     }
+    fn put_source_chunks(&mut self, source: SourceRid, chunks: &[SourceChunk]) -> Result<(), StoreError> {
+        crate::sources::put_chunks(self.c(), source, chunks)
+    }
 
     fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
         crate::activation::put_utility(self.c(), rid, u)

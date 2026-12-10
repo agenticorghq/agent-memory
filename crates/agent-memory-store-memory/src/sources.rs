@@ -98,7 +98,38 @@ pub fn by_node(st: &State, node: NodeRid) -> Vec<Source> {
         .collect()
 }
 
+fn chunk_key(source: SourceRid, anchor: &str) -> String {
+    format!("srcch:{:020}:{anchor}", source.0)
+}
+
+/// A source's chunks (`srcch:<rid>:<anchor>` → hash, version, state, tab-separated).
+pub fn chunks(st: &State, source: SourceRid) -> Vec<SourceChunk> {
+    let lo = format!("srcch:{:020}:", source.0);
+    let hi = format!("srcch:{:020};", source.0);
+    st.kv
+        .range(lo.clone()..hi)
+        .filter_map(|(k, v)| {
+            let p: Vec<&str> = v.split('\t').collect();
+            (p.len() == 3).then(|| SourceChunk {
+                anchor: k[lo.len()..].to_string(),
+                hash: p[0].to_string(),
+                seen_version: unopt(p[1]),
+                state: p[2].parse().unwrap_or(0),
+            })
+        })
+        .collect()
+}
+
 impl Txn<'_> {
+    pub(crate) fn put_source_chunks_impl(&mut self, source: SourceRid, chunks: &[SourceChunk]) -> Result<(), StoreError> {
+        for c in chunks {
+            let k = chunk_key(source, &c.anchor);
+            let v = format!("{}\t{}\t{}", c.hash, opt(&c.seen_version), c.state);
+            self.log(|st| st.set_kv(k, Some(v)));
+        }
+        Ok(())
+    }
+
     pub(crate) fn put_source_impl(&mut self, s: &Source) -> Result<SourceRid, StoreError> {
         let mut row = s.clone();
         if let Some(old) = by_uri(self.st(), &s.uri) {

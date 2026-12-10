@@ -43,6 +43,7 @@ impl Reads<'_> {
             ExportTable::Node => "nodes",
             ExportTable::Memory => "memories",
             ExportTable::Episode => "episodes",
+            ExportTable::Source => "sources",
         };
         let mut st = self
             .0

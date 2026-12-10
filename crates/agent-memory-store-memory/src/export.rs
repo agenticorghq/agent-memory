@@ -21,6 +21,13 @@ pub(crate) fn export_rids(st: &State, table: ExportTable, after: u64, limit: u32
             .into_iter()
             .map(|r| r.0)
             .collect(),
+        ExportTable::Source => st
+            .kv
+            .range("src:".to_string().."src;".to_string())
+            .filter_map(|(k, _)| k[4..].parse::<u64>().ok())
+            .filter(|r| *r > after)
+            .take(limit as usize)
+            .collect(),
         ExportTable::Session => {
             let mut v: Vec<u64> = st.sessions.values().map(|(r, _)| r.0).filter(|r| *r > after).collect();
             v.sort_unstable();

@@ -71,6 +71,14 @@ pub fn status_factor(s: Status) -> f64 {
     }
 }
 
+/// `S` with C4a2's staleness (ingestion §9.5): a memory whose source section changed or went away
+/// ranks at 0.7 until it is re-read.
+pub fn row_factor(m: &Memory) -> f64 {
+    status_factor(m.status) * if m.stale { STALE_FACTOR } else { 1.0 }
+}
+
+pub const STALE_FACTOR: f64 = 0.7;
+
 /// The salience that engine-computed channels alone can reach: `novelty`, `repetition`, `goal` and
 /// `self_report` are capped at this by appraisal (model §4.3), and `social` with `novelty` stays under
 /// it. Salience above it needs evidence: a person's feedback, an outcome, stakes, surprise or a tag.
@@ -144,7 +152,7 @@ pub fn factors(m: &Memory, t: Millis) -> f64 {
     // SPEC: the model's `Memory` carries no `time_bounded` flag (storage §7.4 has the column); E1b
     // reads "time-bounded" as "current with a `valid_to`" (a superseded row is never current).
     let b = if m.valid_to.is_some() && m.valid_at(t) { 1.15 } else { 1.0 };
-    trust_factor(m.trust) * c * status_factor(m.status) * b
+    trust_factor(m.trust) * c * row_factor(m) * b
 }
 
 /// Closeness at or below which importance does not lift a memory, and at or above which it lifts

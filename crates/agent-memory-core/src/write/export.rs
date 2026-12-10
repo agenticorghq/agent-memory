@@ -21,7 +21,8 @@ fn next_section(s: ExportSection, opts: &ExportOpts) -> ExportSection {
     use ExportSection::*;
     let mut n = match s {
         Sessions => Nodes,
-        Nodes => Memories,
+        Nodes => Sources,
+        Sources => Memories,
         Memories => Links,
         Links => Signals,
         Signals => Activations,
@@ -124,6 +125,34 @@ fn step(txn: &dyn ReadTxn, opts: &ExportOpts, cur: &mut ExportCursor, out: &mut 
                     created_at: n.created_at,
                     updated_at: n.updated_at,
                 }))?;
+            }
+            cur.after = last;
+        }
+        Sources => {
+            let rids = txn.export_rids(ExportTable::Source, cur.after, ROWS)?;
+            let Some(&last) = rids.last() else { return advance(cur, opts) };
+            let ids: Vec<SourceRid> = rids.iter().map(|r| SourceRid(*r)).collect();
+            let sources = txn.sources(&ids)?;
+            let nodes = node_ids(txn, sources.iter().map(|s| s.node).collect::<Vec<_>>())?;
+            for s in sources {
+                let node = *nodes.get(&s.node).ok_or_else(|| missing("node"))?;
+                let chunks = txn.source_chunks(s.rid)?;
+                out.put(ExportRecord::Source(Box::new(SourceRec {
+                    id: s.id,
+                    node,
+                    uri: s.uri,
+                    kind: s.kind,
+                    version: s.version,
+                    content_hash: s.content_hash,
+                    authority: s.authority,
+                    rule_policy: s.rule_policy,
+                    asserted_by: s.asserted_by,
+                    state: s.state,
+                    reads: s.reads,
+                    first_read_at: s.first_read_at,
+                    last_read_at: s.last_read_at,
+                    chunks,
+                })))?;
             }
             cur.after = last;
         }

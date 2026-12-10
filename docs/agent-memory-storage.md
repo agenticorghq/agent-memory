@@ -239,7 +239,10 @@ ticket, web page) or a workspace file. agent-memory keeps only the reference and
 As built (C4a, round 33): `remember --source` upserts the row by URI and fills
 `memories.source_*`; `source_chunks`, `state` and `authority` other than `none` wait for
 `source read` (C4a2). The memory backend keeps sources as `kv` entries (`src:<rid>`,
-`srcuri:<uri>`, `srcseq`). Export carries the anchor inside the memory record (`source: {id, node,
+`srcuri:<uri>`, `srcseq`). C4a2 (round 34) fills `source_chunks` from `source read` (memory backend: `srcch:<rid>:<anchor>`
+kv entries) and exports each source with its manifest as a `source` record after the nodes
+(`{id, node, uri, kind, version, content_hash, authority, rule_policy, asserted_by, state, reads,
+first_read_at, last_read_at, chunks}`). Export also carries the anchor inside the memory record (`source: {id, node,
 uri, kind, version, anchor, hash}`), and import recreates a missing source from it with authority
 `none`.
 

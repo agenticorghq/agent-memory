@@ -753,6 +753,9 @@ impl WriteTxn for Txn<'_> {
     fn put_source(&mut self, s: &Source) -> Result<SourceRid, StoreError> {
         self.put_source_impl(s)
     }
+    fn put_source_chunks(&mut self, source: SourceRid, chunks: &[SourceChunk]) -> Result<(), StoreError> {
+        self.put_source_chunks_impl(source, chunks)
+    }
     fn put_utility(&mut self, rid: MemRid, u: &Utility) -> Result<(), StoreError> {
         self.put_utility_impl(rid, u)
     }

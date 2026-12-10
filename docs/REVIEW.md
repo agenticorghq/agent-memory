@@ -1,9 +1,12 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 34](#round-34-2026-12-10-p2-c4a2-documents-read-for-the-agent) (a host registers a
+document's sections and a worker projects them into the agent's memories, at capped trust), is
+first below, then
 [round 33](#round-33-2026-12-09-p2-c4a1-reading-a-document-consciously) (an agent that reads a
 document remembers its takeaways anchored to the section they came from, and can ask what it knows
-from it), is first below, then
+from it), then
 [round 32](#round-32-2026-12-09-p2-c3-epochs-and-quarantine) (older lessons are quarantined when
 the model or stack changes, and come back by proving themselves), then
 [round 31](#round-31-2026-12-09-the-best-cross-encoder-reads-30-deep-aside-keys) (the best
@@ -100,6 +103,37 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 34 (2026-12-10): P2 C4a2, documents read for the agent
+
+The assisted path of [ingestion §9](agent-memory-ingestion.md#9-document-projections): the host
+registers what a document holds, section by section, and a worker reads the changed sections for
+the agent. agent-memory keeps hashes, never the text.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-111 | **`source read` and `project` jobs** ([ingestion §9.2](agent-memory-ingestion.md#92-registration-and-diff)): an admin call on one agent's store upserts the source (asserted authority and rule policy, `asserted_by` = the credential) and its entity, diffs the manifest (at most 2,000 chunks, anchors normalised with `#`, `#` itself reserved for the whole document) against `source_chunks`: new and changed anchors queue a `project` job (kind 13, target `p:<source rid><anchor>`), a changed one marks its current memories `stale`, a removed one ends them (`valid_to = now`, `stale`) and keeps its chunk row as `removed`; a first read also queues `#`. Event `source_read` |
+| AM-ADR-112 | **`projection/1` through the worker protocol, with V17** ([ingestion §9.4](agent-memory-ingestion.md#94-trust-rules-and-the-verbatim-quote-check)): `extract claim` hands projection jobs only to a worker that asks for `kinds: ["projection"]`; the submit carries the chunk text, never stored. Memories must name the job's anchor (at most 8 per section, plus the document memory on `#`), kinds fact, event, lesson or preference; they are written with origin `projection`, the anchor and the chunk hash, a `source` mention, trust `agent`, or `system` only when their `quote` is a substring of text whose blake3 matches the registered hash and the source is `system` or `admin`. An unverified quote keeps the memory at `agent` and is reported. `supersedes` resolves only the claim's local ids (`cN`, stored with the lease), within the writer's trust, and ends the old memory. `rules` are rejected until C4b |
+| AM-ADR-113 | **A `source` export record** (completes AM-ADR-110): each source with its authority, policy, state, reads and manifest, after the nodes; import keeps a source it holds unless the policy overwrites |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Storage | No migration (schema v1 has `source_chunks`). Ports `source_chunks`, `put_source_chunks`; `ExportTable::Source`; memory backend `srcch:` kv entries (cleared by a purge with the other source keys) |
+| Core | Recall ranks a stale memory at 0.7 (`rank::row_factor`, also after the cross-encoder) and renders it under STALE (already); `write/source_read.rs` (`SourceRead`); `ingest/projection.rs` (job input, V17, apply); `extract claim`/`submit` route `project` jobs; the `Sources` export section and `source` record; `JobKind::Project` |
+| Server | JSON export codec for `source` records |
+| Tests | `c4_projection` (both backends: first read queues sections and `#`, admin only; trust caps, rejected quote, stray anchor and rules; whole-document memory; a changed manifest marks stale and ends removed sections; re-reading supersedes through `c1`; export round trip with authority and manifest) |
+
+### Open
+
+- C4b: rules from documents (`propose`, `adopt` with the quote and hash check, rule keys from the
+  quote), `source changed` across stores (`source_index`), `rule add --source`, the built-in
+  worker reading `repo:` and `file:` URIs through the workspace port.
+- The projection input lacks the agent's purpose, goals and known entities; `importance` is
+  ignored; no `projection/1` JSON Schema behind `schema` yet.
 
 ## Round 33 (2026-12-09): P2 C4a1, reading a document consciously
 

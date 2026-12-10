@@ -1,0 +1,451 @@
+//! C4a2: `projection/1` jobs (ingestion §9.3, §9.4, V17). A worker claims a `project` job, fetches
+//! the chunk's text from the host (agent-memory never stores it), and submits the agent's
+//! projection with the text for the quote check. Every projected memory is anchored to the chunk
+//! and has origin `projection`; its trust is `agent`, or `system` when its `quote` is a verbatim
+//! substring of hash-verified chunk text from a `system` or `admin` source. Rules from documents
+//! wait for C4b and are rejected here.
+
+use std::sync::Arc;
+
+use agent_memory_proto::v1::EventKind;
+use serde_json::{json, Value};
+
+use crate::error::ApiError;
+use crate::model::enums::*;
+use crate::model::source::{self, MemSource, Source, SourceAuthority};
+use crate::model::{short_ref, RefKind};
+use crate::pipeline::jobs;
+use crate::ports::{IdSource, Uuid};
+use crate::redact::redact;
+use crate::sanitize::sanitize;
+use crate::storage::*;
+use crate::text::text_hash;
+use crate::write::intake::search_extra;
+use crate::write::source_read::parse_target;
+
+pub const PROJECTION_1: &str = "projection/1";
+/// At most this many memories per section (ingestion §9.3).
+const PER_SECTION: usize = 8;
+const TEXT_MIN: usize = 8;
+const TEXT_MAX: usize = 2_000;
+/// Quotes and detail excerpts: at most 4 KiB per memory (§9.4).
+const QUOTE_MAX: usize = 4_096;
+const ABOUT_MAX: usize = 16;
+const CURRENT_MAX: u32 = 50;
+/// A quote that lifts trust is at least this long and appears in the memory's own text.
+const QUOTE_MIN: usize = 12;
+
+/// What a claim hands the worker, and what the submit checks against.
+pub struct Job {
+    pub source: Source,
+    pub node_name: String,
+    pub anchor: String,
+    /// The chunk hash registered by `source read` (the source's content hash for `#`).
+    pub hash: String,
+    /// The current memories anchored to this chunk, by local id (`c1`, `c2`, ...).
+    pub current: Vec<(String, Memory)>,
+}
+
+/// The job of a lease, or `None` when its source or chunk is gone (nothing to project).
+pub fn job(txn: &dyn ReadTxn, target: &str, now: Millis) -> Result<Option<Job>, StoreError> {
+    let Some((rid, anchor)) = parse_target(target) else {
+        return Ok(None);
+    };
+    let Some(source) = txn.sources(&[rid])?.pop() else {
+        return Ok(None);
+    };
+    let hash = if anchor == source::WHOLE {
+        source.content_hash.clone()
+    } else {
+        match txn.source_chunks(rid)?.into_iter().find(|c| c.anchor == anchor && c.state != 2) {
+            Some(c) => c.hash,
+            None => return Ok(None),
+        }
+    };
+    let node_name = txn.nodes(&[source.node])?.pop().map(|n| n.name).unwrap_or_default();
+    let mut q = crate::model::query::MemoryQuery::new(crate::model::query::MemoryFilter::current(now));
+    q.source = Some(rid);
+    q.anchor = Some(anchor.clone());
+    q.limit = CURRENT_MAX;
+    let current = txn
+        .query(&q)?
+        .items
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| (format!("c{}", i + 1), m))
+        .collect();
+    Ok(Some(Job {
+        source,
+        node_name,
+        anchor,
+        hash,
+        current,
+    }))
+}
+
+fn authority_word(a: SourceAuthority) -> &'static str {
+    match a {
+        SourceAuthority::None => "none",
+        SourceAuthority::System => "system",
+        SourceAuthority::Admin => "admin",
+    }
+}
+
+/// The claim's `input_json`.
+pub fn input(j: &Job) -> Value {
+    json!({
+        "schema": PROJECTION_1,
+        "source": {
+            "ref": j.source.r#ref, "uri": j.source.uri, "title": j.node_name, "kind": j.source.kind.word(),
+            "version": j.source.version, "authority": authority_word(j.source.authority),
+        },
+        "chunks": [{"anchor": j.anchor, "hash": j.hash}],
+        "first_read": j.anchor == source::WHOLE,
+        "current": j.current.iter().map(|(id, m)| json!({"id": id, "text": m.text, "kind": m.kind().word()})).collect::<Vec<_>>(),
+        "instructions": "Record what you take from this section for your own work: at most 8 memories, each self-contained; for constraints and rules quote the exact sentence in `quote`; skip what you would simply look up again. For the whole document (#), say in `document.text` what it is, what it is for and your main takeaway.",
+    })
+}
+
+/// The local ids stored with the lease: `c1` → the memory's id.
+pub fn encode_refs(j: &Job, token: &str) -> String {
+    let map: serde_json::Map<String, Value> = j
+        .current
+        .iter()
+        .map(|(id, m)| (id.clone(), Value::from(m.id.hyphenated())))
+        .collect();
+    json!({"token": token, "current": map}).to_string()
+}
+
+fn local_ids(stored: Option<&str>, token: &str) -> Vec<(String, Uuid)> {
+    let Some(v) = stored.and_then(|s| serde_json::from_str::<Value>(s).ok()) else {
+        return vec![];
+    };
+    if v.get("token").and_then(Value::as_str) != Some(token) {
+        return vec![];
+    }
+    v.get("current")
+        .and_then(Value::as_object)
+        .map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), Uuid::parse(v.as_str()?)?))).collect())
+        .unwrap_or_default()
+}
+
+/// The blake3 of `text` matches the registered hash (`<hex>`, `b3:<hex>` or `blake3:<hex>`).
+pub fn hash_matches(registered: &str, text: &str) -> bool {
+    let hex = blake3::hash(text.as_bytes()).to_hex().to_string();
+    let r = registered
+        .strip_prefix("blake3:")
+        .or_else(|| registered.strip_prefix("b3:"))
+        .unwrap_or(registered);
+    r.eq_ignore_ascii_case(&hex)
+}
+
+/// A projected memory that passed V17.
+#[derive(Debug, Clone)]
+pub struct PMemory {
+    pub text: String,
+    pub kind: Kind,
+    pub about: Vec<String>,
+    pub detail: Option<String>,
+    pub trust: Trust,
+    pub supersedes: Vec<MemRid>,
+}
+
+#[derive(Debug, Default)]
+pub struct Validated {
+    pub memories: Vec<PMemory>,
+    pub rejected: Vec<(String, String)>,
+}
+
+fn clean(s: &str) -> String {
+    sanitize(&redact(s.trim()).text)
+}
+
+/// V17 on a payload: `chunk_text` is the text the worker submitted for the job's anchor, if any.
+pub fn validate(
+    txn: &dyn ReadTxn,
+    j: &Job,
+    payload: &str,
+    chunk_text: Option<&str>,
+    stored: Option<&str>,
+    token: &str,
+) -> Result<Validated, String> {
+    let v: Value = serde_json::from_str(payload).map_err(|e| format!("not JSON: {e}"))?;
+    let obj = v.as_object().ok_or("the payload is not an object")?;
+    let verified = chunk_text.filter(|t| hash_matches(&j.hash, t));
+    let authoritative = j.source.authority >= SourceAuthority::System;
+    let ids = local_ids(stored, token);
+    let mut out = Validated::default();
+    let mut items: Vec<(String, Value)> = Vec::new();
+    let mut claimed: Vec<MemRid> = Vec::new();
+    if let Some(d) = obj.get("document").filter(|d| !d.is_null()) {
+        if j.anchor == source::WHOLE {
+            let mut d = d.clone();
+            if let Some(o) = d.as_object_mut() {
+                o.insert("anchor".into(), Value::from(source::WHOLE));
+            }
+            items.push(("document".into(), d));
+        } else {
+            out.rejected.push((
+                "document".into(),
+                "the document memory belongs to the whole-document job (#)".into(),
+            ));
+        }
+    }
+    match obj.get("memories") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(a)) => items.extend(a.iter().enumerate().map(|(i, m)| (format!("memories[{i}]"), m.clone()))),
+        Some(_) => return Err("memories is not an array".into()),
+    }
+    if let Some(Value::Array(r)) = obj.get("rules") {
+        for i in 0..r.len() {
+            out.rejected
+                .push((format!("rules[{i}]"), "rules from documents arrive with C4b".into()));
+        }
+    }
+    for (path, m) in items {
+        // The document memory on `#` comes on top of the section's eight.
+        let cap = PER_SECTION + usize::from(j.anchor == source::WHOLE);
+        if out.memories.len() >= cap {
+            out.rejected.push((path, "at most 8 memories per section".into()));
+            continue;
+        }
+        let Some(mo) = m.as_object() else {
+            out.rejected.push((path, "not an object".into()));
+            continue;
+        };
+        // A memory without an anchor belongs to the job's one chunk.
+        let anchor = match mo.get("anchor").and_then(Value::as_str) {
+            None => j.anchor.clone(),
+            a => crate::write::sources::normalize_anchor(a),
+        };
+        if anchor != j.anchor {
+            out.rejected
+                .push((path, format!("anchor {anchor} is outside the job's anchor {}", j.anchor)));
+            continue;
+        }
+        let text = clean(mo.get("text").and_then(Value::as_str).unwrap_or(""));
+        if text.len() < TEXT_MIN || text.len() > TEXT_MAX {
+            out.rejected.push((path, "text must be 8 to 2,000 bytes".into()));
+            continue;
+        }
+        let kind = match mo.get("kind").and_then(Value::as_str).unwrap_or("fact") {
+            "fact" => Kind::Fact,
+            "event" => Kind::Event,
+            "lesson" => Kind::Lesson,
+            "preference" => Kind::Preference,
+            k => {
+                out.rejected.push((path, format!("kind {k:?}: fact, event, lesson or preference")));
+                continue;
+            }
+        };
+        let about: Vec<String> = mo
+            .get("about")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(clean)
+                    .filter(|s| !s.is_empty())
+                    .take(ABOUT_MAX)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let detail = mo
+            .get("detail_excerpt")
+            .and_then(Value::as_str)
+            .map(clean)
+            .filter(|s| !s.is_empty());
+        if detail.as_ref().is_some_and(|d| d.len() > QUOTE_MAX) {
+            out.rejected.push((path, "detail_excerpt is over 4 KiB".into()));
+            continue;
+        }
+        let quote = mo.get("quote").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty());
+        if quote.is_some_and(|q| q.len() > QUOTE_MAX) {
+            out.rejected.push((path, "quote is over 4 KiB".into()));
+            continue;
+        }
+        // Trust caps (§9.4): a paraphrase is the agent's understanding.
+        let quoted = quote.is_some_and(|q| q.len() >= QUOTE_MIN && text.contains(q) && verified.is_some_and(|t| t.contains(q)));
+        let trust = if quoted && authoritative { Trust::System } else { Trust::Agent };
+        if quote.is_some() && !quoted {
+            out.rejected.push((
+                format!("{path}.quote"),
+                "not a verbatim quote (12 bytes or more, in the memory's text) of hash-verified chunk text: trust agent".into(),
+            ));
+        }
+        let mut supersedes = Vec::new();
+        if let Some(Value::Array(sup)) = mo.get("supersedes") {
+            for (k, s) in sup.iter().enumerate() {
+                let local = s.as_str().unwrap_or("");
+                let target = ids.iter().find(|x| x.0 == local).and_then(|x| txn.by_id(&x.1).ok().flatten());
+                let old = match target {
+                    Some(rid) => txn.memories(&[rid]).map_err(|e| e.to_string())?.pop(),
+                    None => None,
+                };
+                match old {
+                    Some(o) if claimed.contains(&o.rid) || supersedes.contains(&o.rid) => out
+                        .rejected
+                        .push((format!("{path}.supersedes[{k}]"), "already replaced in this submit".into())),
+                    Some(o) if trust.may_supersede(o.trust) && !o.is_rule() && o.status != Status::Retired => supersedes.push(o.rid),
+                    _ => out.rejected.push((
+                        format!("{path}.supersedes[{k}]"),
+                        "not a current memory of this chunk the writer may replace".into(),
+                    )),
+                }
+            }
+        }
+        claimed.extend(supersedes.iter().copied());
+        out.memories.push(PMemory {
+            text,
+            kind,
+            about,
+            detail,
+            trust,
+            supersedes,
+        });
+    }
+    Ok(out)
+}
+
+/// Writes the validated projection in the submitting transaction.
+pub fn apply(
+    txn: &mut dyn WriteTxn,
+    j: &Job,
+    v: &Validated,
+    model: &str,
+    ids: &Arc<dyn IdSource>,
+    now: Millis,
+) -> Result<(u32, u32), ApiError> {
+    let (mut written, mut superseded) = (0, 0);
+    let created_by = format!("projector:{model}");
+    for m in &v.memories {
+        let id = ids.uuid_v7(now);
+        let (authority, stored_kind) = m.kind.authority_and_stored();
+        let names: Vec<&str> = m.about.iter().map(String::as_str).collect();
+        let mut memory = Memory {
+            rid: MemRid(0),
+            id,
+            r#ref: short_ref(RefKind::Memory, &id),
+            authority,
+            stored_kind,
+            origin: Origin::Projection,
+            trust: m.trust,
+            status: Status::Active,
+            retired_reason: None,
+            stage: Stage::Received,
+            tier: Tier::Hot,
+            sensitivity: Sensitivity::Normal,
+            polarity: None,
+            rule_scope: None,
+            rule_key: None,
+            text_hash: text_hash(&m.text),
+            search_extra: search_extra(&names, &[]),
+            text: m.text.clone(),
+            triple: None,
+            subject_rid: None,
+            object_rid: None,
+            confidence: 1.0,
+            stack: None,
+            epoch: crate::write::epochs::current(&*txn)?,
+            session: None,
+            trajectory: None,
+            supersedes: m.supersedes.first().copied(),
+            valid_from: now,
+            valid_to: None,
+            recorded_at: now,
+            retired_at: None,
+            appraisal: Appraisal::default(),
+            tags: vec![],
+            created_by: created_by.clone(),
+            has_detail: false,
+            source: Some(MemSource {
+                source: j.source.rid,
+                uri: j.source.uri.clone(),
+                anchor: j.anchor.clone(),
+                hash: Some(j.hash.clone()),
+            }),
+            stale: false,
+            row_version: 0,
+        };
+        memory.status = crate::write::trajectory::initial_status(&*txn, &memory)?;
+        let r#ref = memory.r#ref.clone();
+        let hints = LinkHints {
+            about: m.about.clone(),
+            entity_kinds: vec![],
+        };
+        let rid = txn.insert_memories(&[NewMemory { memory, link_hints: hints }])?[0];
+        if let Some(d) = &m.detail {
+            txn.put_details(&[DetailWrite {
+                memory: rid,
+                detail: d.clone(),
+            }])?;
+        }
+        txn.put_mentions(&[crate::write::sources::mention(j.source.node, rid, now)])?;
+        let mut events = vec![NewEvent {
+            at: now,
+            kind: EventKind::Received as i32,
+            subject: format!("m:{}", id.hyphenated()),
+            session: None,
+            data: vec![
+                ("ref".into(), r#ref.clone()),
+                ("source".into(), format!("{}{}", j.source.r#ref, j.anchor)),
+            ],
+        }];
+        for old in txn.memories(&m.supersedes)? {
+            txn.update_memories(&[MemoryChange {
+                rid: old.rid,
+                valid_to: Some(Some(old.valid_to.map_or(now, |t| t.min(now)))),
+                ..Default::default()
+            }])?;
+            txn.put_links(&[Link {
+                from: rid,
+                kind: LinkType::Supersedes,
+                to: old.rid,
+                weight: 1.0,
+                created_at: now,
+            }])?;
+            events.push(NewEvent {
+                at: now,
+                kind: EventKind::Superseded as i32,
+                subject: format!("m:{}", old.id.hyphenated()),
+                session: None,
+                data: vec![("by".into(), r#ref.clone())],
+            });
+            superseded += 1;
+        }
+        txn.enqueue(&[jobs::intake_job(JobKind::Encode, rid, m.trust, now)])?;
+        txn.append_events(&events)?;
+        written += 1;
+    }
+    // The chunk was read again: what the worker kept still holds and is no longer stale.
+    let replaced: Vec<MemRid> = v.memories.iter().flat_map(|m| m.supersedes.iter().copied()).collect();
+    let fresh: Vec<MemoryChange> = j
+        .current
+        .iter()
+        .filter(|(_, m)| m.stale && !replaced.contains(&m.rid))
+        .map(|(_, m)| MemoryChange {
+            rid: m.rid,
+            stale: Some(false),
+            ..Default::default()
+        })
+        .collect();
+    txn.update_memories(&fresh)?;
+    Ok((written, superseded))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hashes_match_with_or_without_a_prefix() {
+        let h = blake3::hash(b"Billing is never deployed on Fridays.").to_hex().to_string();
+        assert!(hash_matches(&h, "Billing is never deployed on Fridays."));
+        assert!(hash_matches(&format!("b3:{h}"), "Billing is never deployed on Fridays."));
+        assert!(hash_matches(
+            &format!("blake3:{}", h.to_uppercase()),
+            "Billing is never deployed on Fridays."
+        ));
+        assert!(!hash_matches(&h, "Billing is deployed on Fridays."));
+    }
+}

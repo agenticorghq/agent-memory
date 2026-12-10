@@ -133,6 +133,25 @@ pub struct MemoryRec {
     pub source: Option<AnchorRec>,
 }
 
+/// C4a2: a source with its manifest (after its node; before the memories anchored to it).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceRec {
+    pub id: Uuid,
+    pub node: Uuid,
+    pub uri: String,
+    pub kind: crate::model::source::SourceKind,
+    pub version: Option<String>,
+    pub content_hash: String,
+    pub authority: crate::model::source::SourceAuthority,
+    pub rule_policy: u8,
+    pub asserted_by: Option<String>,
+    pub state: u8,
+    pub reads: u32,
+    pub first_read_at: Millis,
+    pub last_read_at: Millis,
+    pub chunks: Vec<crate::model::source::SourceChunk>,
+}
+
 /// C4a: a memory's source anchor in the stream.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnchorRec {
@@ -288,6 +307,8 @@ pub enum ExportRecord {
     Session(SessionRec),
     Node(NodeRec),
     Memory(Box<MemoryRec>),
+    /// C4a2.
+    Source(Box<SourceRec>),
     Supersede(SupersedeRec),
     Signal(SignalRec),
     Activation(ActivationRec),
@@ -322,6 +343,7 @@ impl ExportRecord {
             ExportRecord::Session(_) => "session",
             ExportRecord::Node(_) => "node",
             ExportRecord::Memory(_) => "memory",
+            ExportRecord::Source(_) => "source",
             ExportRecord::Supersede(_) => "supersede",
             ExportRecord::Signal(_) => "signal",
             ExportRecord::Activation(_) => "activation",
@@ -357,6 +379,8 @@ pub enum ExportTable {
     Node,
     Memory,
     Episode,
+    /// C4a2: sources, by rid.
+    Source,
 }
 
 /// The sections of a stream, in order.
@@ -364,6 +388,8 @@ pub enum ExportTable {
 pub enum ExportSection {
     Sessions,
     Nodes,
+    /// C4a2: sources with their manifests, after the nodes they name.
+    Sources,
     Memories,
     /// Supersession pointers and links, a pass over the memories.
     Links,

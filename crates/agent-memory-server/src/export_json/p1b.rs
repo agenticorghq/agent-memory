@@ -165,6 +165,7 @@ pub(super) fn encode(r: &ExportRecord, o: &mut Obj) -> bool {
             let data: Vec<Value> = e.data.iter().map(|(k, v)| serde_json::json!([k, v])).collect();
             put(o, "data", Value::Array(data));
         }
+        ExportRecord::Source(s) => super::sources::put_source(o, s),
         _ => return false,
     }
     true
@@ -189,6 +190,7 @@ pub(super) fn decode(ty: &str, o: &In) -> Option<R<ExportRecord>> {
             }))
         })(),
         "event" => event(o),
+        "source" => super::sources::source(o),
         _ => return None,
     })
 }

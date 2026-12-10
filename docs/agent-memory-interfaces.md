@@ -865,6 +865,9 @@ agent-memory does not store documents. Two ways an agent forms its projection
 - Trust of projected memories: `agent`, also for authoritative sources, except a memory whose
   statement is a verbatim quote of hash-verified chunk text (`system` for a `system` source); rules
   that pass the quote check in an `admin` source are the only projected items with `admin` trust.
+- Built in C4a2 (round 34): `source read` (admin, one agent's store), the diff and the `project`
+  jobs; a worker claims them with `extract claim` `kinds: ["projection"]` (never without asking)
+  and submits with `chunks: [{anchor, text}]`.
 - `source changed {uri, version, content_hash, chunks, reread?}` (host, fan-out): marks memories
   anchored to changed or removed chunks `stale` in every agent store that read the source
   (`source_index`), and queues re-reading where the host asks for it.

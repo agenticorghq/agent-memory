@@ -22,6 +22,7 @@ pub mod remember;
 pub mod revise;
 pub mod rule_keys;
 pub mod rules;
+pub mod source_read;
 pub mod sources;
 pub mod threads;
 pub mod trajectory;

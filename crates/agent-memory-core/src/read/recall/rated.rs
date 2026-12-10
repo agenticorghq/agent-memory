@@ -37,11 +37,11 @@ pub fn utility(txn: &dyn ReadTxn, scored: &mut [(Memory, f64)], rescaled: &mut H
     Ok(())
 }
 
-/// `S` other than 1.0 (suspect 0.7 after an epoch bump, probation 0.5, own staged 0.85), already
+/// `S` other than 1.0 (suspect 0.7 after an epoch bump, probation 0.5, own staged 0.85; stale 0.7, C4a2), already
 /// in the score, kept for after the cross-encoder.
 pub fn status(scored: &[(Memory, f64)], rescaled: &mut HashMap<MemRid, f64>) {
     for (m, _) in scored {
-        let f = super::rank::status_factor(m.status);
+        let f = super::rank::row_factor(m);
         if f != 1.0 {
             *rescaled.entry(m.rid).or_insert(1.0) *= f;
         }
