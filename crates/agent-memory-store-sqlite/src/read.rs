@@ -484,17 +484,11 @@ impl Reads<'_> {
         it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err(op, e))
     }
 
-    /// Rules in `rid` order. The order is applied here: an `ORDER BY m.rid` makes SQLite walk the
-    /// whole table by rowid instead of the `mem_rules` partial index (about 100 ms at 1M memories).
+    /// Rules in `rid` order, sorted here: `ORDER BY m.rid` walked all of `memories` (round 44).
     pub fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError> {
-        let mut v = match scope {
-            Some(s) => self.memories_where(
-                "rules",
-                "m.authority = 4 AND m.rule_scope = ?",
-                vec![rusqlite::types::Value::Integer(s.as_int())],
-            )?,
-            None => self.memories_where("rules", "m.authority = 4", vec![])?,
-        };
+        let scope = scope.map(|s| rusqlite::types::Value::Integer(s.as_int()));
+        let sql = ["m.authority = 4", "m.authority = 4 AND m.rule_scope = ?"][usize::from(scope.is_some())];
+        let mut v = self.memories_where("rules", sql, scope.into_iter().collect())?;
         v.sort_by_key(|m| m.rid);
         Ok(v)
     }
