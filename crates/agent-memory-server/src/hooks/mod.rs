@@ -218,6 +218,9 @@ pub fn capture(gw: &Gateway, conn: &ConnInfo, who: &Who, meta: &RequestMeta, inp
     if meta.session.is_none() {
         meta.session = adapted.session.map(|id| wire::Session { id, ..Default::default() });
     }
+    // Round 37: what the person typed in the turn, for the dogfood log's re-asks.
+    let session = meta.session.as_ref().map(|s| s.id.clone());
+    let prompts = crate::dogfood::typed(&adapted.events);
     let request = agent_memory_core::dispatch::reply::RawRequest {
         meta: Some(meta),
         input: Some(
@@ -236,6 +239,9 @@ pub fn capture(gw: &Gateway, conn: &ConnInfo, who: &Who, meta: &RequestMeta, inp
     }
     if let Some(agent) = &reply.agent {
         gw.kick(agent);
+        if let Some(log) = gw.dogfood() {
+            log.prompts(agent, session.as_deref(), &prompts, gw.engine.now());
+        }
     }
     Ok(Some(Done {
         data: raw.data.unwrap_or_default(),

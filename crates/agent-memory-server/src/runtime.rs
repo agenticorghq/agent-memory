@@ -143,7 +143,7 @@ fn seed_memory_credentials(backend: &dyn Backend, layout: &Layout) -> Result<(),
 }
 
 #[cfg(feature = "embed")]
-fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
+pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
     let cfg = agent_memory_embed::EmbedConfig {
         model_dir: Some(dir.to_path_buf()),
         ..Default::default()
@@ -354,6 +354,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     }
     if let Some(d) = cfg.test_delay {
         gateway = gateway.with_test_delay(d);
+    }
+    // Round 37: `[dogfood] log = true` records the agents' memory use for `dogfood report`.
+    if cfg.file.bool("dogfood.log") == Some(true) {
+        let path = layout.root.join(crate::dogfood::FILE);
+        let log = crate::dogfood::Log::open(&path, cfg.file.bool("dogfood.text") != Some(false))?;
+        gateway = gateway.with_dogfood(Arc::new(log));
     }
     let gateway = Arc::new(gateway);
     let shared = Shared::new(gateway.clone(), cfg.limits.clone());
