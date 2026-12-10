@@ -1,0 +1,206 @@
+//! `agent-memoryd dogfood report|replay`.
+
+use std::path::PathBuf;
+
+use lexopt::prelude::*;
+
+use super::{replay, report, Log, FILE};
+use crate::layout::default_data_root;
+
+const HELP: &str = "\
+agent-memoryd dogfood report   the scoreboard of the server's dogfood log
+  --log <file>         default <data root>/dogfood.jsonl (the server writes it with [dogfood] log = true)
+  --data-root <dir>    default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
+  --days <n>           only the last n days
+  --agent <id>         only this agent
+  --examples <n>       re-ask examples to list (default 10)
+  --json               the numbers as JSON instead of Markdown
+agent-memoryd dogfood replay   replay Claude Code transcripts offline and score them
+  --transcripts <dir>  required: e.g. ~/.claude/projects/<project> (every *.jsonl under it)
+  --out <file>         the replay's dogfood log (default ./dogfood-replay.jsonl; replaced)
+  --k <n>              memories per recall (default 10)
+  --model-dir <dir>    the embedding model (build feature embed); without it recall is lexical and graph
+  --json               print the scoreboard as JSON
+Nothing calls a model service or the network.
+";
+
+fn usage(m: &str) -> i32 {
+    eprintln!("agentmemoryd dogfood: {m}\ntry: agentmemoryd dogfood --help");
+    2
+}
+
+pub fn run(mut p: lexopt::Parser) -> i32 {
+    let sub = match p.next() {
+        Ok(Some(Value(v))) => v.to_string_lossy().into_owned(),
+        Ok(Some(Long("help") | Short('h'))) | Ok(None) => {
+            print!("{HELP}");
+            return 0;
+        }
+        Ok(Some(other)) => return usage(&format!("unexpected {other:?}")),
+        Err(e) => return usage(&e.to_string()),
+    };
+    match sub.as_str() {
+        "report" => report_cmd(p),
+        "replay" => replay_cmd(p),
+        other => usage(&format!("dogfood takes report or replay, not {other:?}")),
+    }
+}
+
+fn num(p: &mut lexopt::Parser) -> Result<u64, String> {
+    let v = p.value().map_err(|e| e.to_string())?;
+    v.to_string_lossy().parse().map_err(|_| format!("{v:?} is not a number"))
+}
+
+fn path(p: &mut lexopt::Parser) -> Result<PathBuf, String> {
+    p.value().map(PathBuf::from).map_err(|e| e.to_string())
+}
+
+fn report_cmd(mut p: lexopt::Parser) -> i32 {
+    let (mut log, mut root, mut json) = (None, default_data_root(), false);
+    let mut days = None;
+    let mut o = report::Options {
+        examples: 10,
+        ..Default::default()
+    };
+    loop {
+        let arg = match p.next() {
+            Ok(Some(a)) => a,
+            Ok(None) => break,
+            Err(e) => return usage(&e.to_string()),
+        };
+        let r: Result<(), String> = match arg {
+            Long("log") => path(&mut p).map(|v| log = Some(v)),
+            Long("data-root") => path(&mut p).map(|v| root = v),
+            Long("days") => num(&mut p).map(|v| days = Some(v as i64)),
+            Long("agent") => p
+                .value()
+                .map(|v| o.agent = Some(v.to_string_lossy().into_owned()))
+                .map_err(|e| e.to_string()),
+            Long("examples") => num(&mut p).map(|v| o.examples = v as usize),
+            Long("json") => {
+                json = true;
+                Ok(())
+            }
+            Long("help") | Short('h') => {
+                print!("{HELP}");
+                return 0;
+            }
+            other => Err(format!("unexpected {other:?}")),
+        };
+        if let Err(m) = r {
+            return usage(&m);
+        }
+    }
+    let file = log.unwrap_or_else(|| root.join(FILE));
+    let text = match std::fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!(
+                "agentmemoryd dogfood: {}: {e}\nhint: turn the log on with `[dogfood] log = true` in the server's config.toml and restart it",
+                file.display()
+            );
+            return 1;
+        }
+    };
+    if let Some(d) = days {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        o.since = Some(now - d * 86_400_000);
+    }
+    let board = report::score(&text, &o);
+    if json {
+        println!("{}", board.json());
+    } else {
+        print!("{}", board.markdown(o.examples));
+    }
+    0
+}
+
+fn replay_cmd(mut p: lexopt::Parser) -> i32 {
+    let (mut dir, mut out, mut json) = (None, PathBuf::from("dogfood-replay.jsonl"), false);
+    let mut model: Option<PathBuf> = None;
+    let mut k = 10u32;
+    loop {
+        let arg = match p.next() {
+            Ok(Some(a)) => a,
+            Ok(None) => break,
+            Err(e) => return usage(&e.to_string()),
+        };
+        let r: Result<(), String> = match arg {
+            Long("transcripts") => path(&mut p).map(|v| dir = Some(v)),
+            Long("out") => path(&mut p).map(|v| out = v),
+            Long("model-dir") => path(&mut p).map(|v| model = Some(v)),
+            Long("k") => num(&mut p).map(|v| k = v.clamp(1, 100) as u32),
+            Long("json") => {
+                json = true;
+                Ok(())
+            }
+            Long("help") | Short('h') => {
+                print!("{HELP}");
+                return 0;
+            }
+            other => Err(format!("unexpected {other:?}")),
+        };
+        if let Err(m) = r {
+            return usage(&m);
+        }
+    }
+    let Some(dir) = dir else {
+        return usage("replay needs --transcripts <dir>");
+    };
+    match replay_run(&dir, &out, model, k) {
+        Ok((summary, text)) => {
+            let board = report::score(&text, &report::Options::default());
+            eprintln!(
+                "replayed {} prompts of {} sessions from {} transcripts ({} remembered, {} refused); log: {}",
+                summary.prompts,
+                summary.sessions,
+                summary.transcripts,
+                summary.remembered,
+                summary.refused,
+                out.display()
+            );
+            if json {
+                println!("{}", board.json());
+            } else {
+                print!("{}", board.markdown(10));
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("agentmemoryd dogfood replay: {e}");
+            1
+        }
+    }
+}
+
+fn replay_run(dir: &std::path::Path, out: &std::path::Path, model: Option<PathBuf>, k: u32) -> Result<(replay::Summary, String), String> {
+    #[cfg(feature = "embed")]
+    let embedder = match &model {
+        Some(d) => Some(crate::runtime::load_embedder(d)?),
+        None => None,
+    };
+    #[cfg(not(feature = "embed"))]
+    let embedder = match model {
+        Some(_) => return Err("--model-dir needs the build feature embed".into()),
+        None => None,
+    };
+    let files = replay::transcripts(dir)?;
+    let mut prompts = Vec::new();
+    for f in &files {
+        let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let stem = f.file_stem().and_then(|s| s.to_str()).unwrap_or("session");
+        prompts.extend(replay::prompts_of(&text, stem));
+    }
+    if prompts.is_empty() {
+        return Err(format!("no person prompts in the *.jsonl files under {}", dir.display()));
+    }
+    let _ = std::fs::remove_file(out);
+    let log = Log::open(out, true)?;
+    let mut summary = replay::run(&mut prompts, &log, &replay::Options { k, embedder })?;
+    summary.transcripts = files.len();
+    drop(log);
+    let text = std::fs::read_to_string(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok((summary, text))
+}

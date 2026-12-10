@@ -111,6 +111,8 @@ pub struct Gateway {
     running: crate::admin_import::Running,
     background: Option<Arc<crate::pipeline::Background>>,
     tls: Option<Arc<crate::identity::TlsRotation>>,
+    /// Round 37: `[dogfood] log`, the record of the agents' memory use.
+    dogfood: Option<Arc<crate::dogfood::Log>>,
     /// Test support: every call except `hello` waits this long first, so a test can hold calls in
     /// flight to exercise cancel, deadlines, back-pressure and shutdown.
     delay: std::time::Duration,
@@ -130,6 +132,7 @@ impl Gateway {
             running: Default::default(),
             background: None,
             tls: None,
+            dogfood: None,
             delay: std::time::Duration::ZERO,
         }
     }
@@ -195,6 +198,17 @@ impl Gateway {
     /// The pins identity files carry now: the current key's and the next key's.
     pub fn pins(&self) -> Vec<String> {
         self.tls.as_ref().map_or_else(|| self.info.pins.clone(), |t| t.pins())
+    }
+
+    /// Round 37: record recall, feedback, reflect, remember and captured prompts in `log`.
+    pub fn with_dogfood(mut self, log: Arc<crate::dogfood::Log>) -> Gateway {
+        self.dogfood = Some(log);
+        self
+    }
+
+    /// The dogfood log, when `[dogfood] log` is on.
+    pub fn dogfood(&self) -> Option<&Arc<crate::dogfood::Log>> {
+        self.dogfood.as_ref()
     }
 
     /// The TLS rotation handle, when the server has a TLS identity.
@@ -266,6 +280,35 @@ impl Gateway {
     }
 
     fn call_with(
+        &self,
+        conn: &ConnInfo,
+        cred: &Credential,
+        method: &str,
+        payload: Payload<'_>,
+        stream: Option<&mut dyn FnMut(Vec<u8>) -> bool>,
+    ) -> Reply {
+        let logged = self
+            .dogfood
+            .as_ref()
+            .zip(catalogue::by_method(method))
+            .filter(|(_, s)| crate::dogfood::logged(s.name));
+        let Some((log, spec)) = logged else {
+            return self.call_inner(conn, cred, method, payload, stream);
+        };
+        let t = std::time::Instant::now();
+        let reply = self.call_inner(conn, cred, method, payload, stream);
+        let ms = t.elapsed().as_secs_f64() * 1e3;
+        let bytes = match payload {
+            Payload::Binary(b) => Some(b.to_vec()),
+            Payload::Json(j) => decode_json(spec, j).ok(),
+        };
+        if let Some(b) = bytes {
+            log.call(spec.name, &b, &reply, ms, self.engine.now());
+        }
+        reply
+    }
+
+    fn call_inner(
         &self,
         conn: &ConnInfo,
         cred: &Credential,

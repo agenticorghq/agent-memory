@@ -100,6 +100,8 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("worker.command", Kind::Strs, true),
     ("worker.timeout_s", Kind::Int(1, 86_400), true),
     ("workspace.roots", Kind::Strs, true),
+    ("dogfood.log", Kind::Bool, true),
+    ("dogfood.text", Kind::Bool, true),
     ("model.decay_base", Kind::Float(0.0, 1e6), false),
     ("model.cold_threshold", Kind::Float(-1e6, 1e6), false),
     ("model.hot_window_hours", Kind::Int(0, 1 << 20), false),

@@ -3,6 +3,9 @@
 This file is the single decision ledger. The newest entry,
 [round 38](#round-38-2026-12-10-p2-c5a-reflection) (an agent asks what to reflect on, and the
 server has a worker reflect for it once enough salient experience piles up), is first below, then
+[round 37](#round-37-2026-12-10-dogfooding-the-recall-log-the-scoreboard-and-replay) (dogfooding:
+the server logs the agents' memory use, a scoreboard scores it, and real conversations replay
+offline), then
 [round 36](#round-36-2026-12-10-p2-c4c-the-built-in-worker-reads-workspace-documents) (the server
 reads workspace documents itself, section by section, through one path validator), then
 [round 35](#round-35-2026-12-10-p2-c4b-rules-from-documents-and-changed-documents) (an admin
@@ -135,6 +138,37 @@ background job ([ingestion §8](agent-memory-ingestion.md#8-reflection-synthesis
 
 - C5b: replay (re-surface salient, low-activation memories each sleep cycle).
 - V18's one-memory-with-an-objective-outcome case, and `core_candidate`/`facet` (P3b).
+
+## Round 37 (2026-12-10): dogfooding, the recall log, the scoreboard and replay
+
+The owner wants the team's agents on agent-memory every day, with a number that says how well
+recall serves them. Paid judge runs have no budget, so everything here is offline: a log the
+server writes, a scoreboard computed from it, and a replay of real Claude Code conversations.
+[Runbook §7](runbooks/dogfood.md#7-daily-dogfooding-with-claude-code-and-the-scoreboard-round-37).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-119 | **The dogfood log**: `[dogfood] log = true` makes the server append one JSON line to `<data root>/dogfood.jsonl` (0600) per `recall` (query, returned refs, marked count, degraded, server time), `feedback` (verdict, refs, query, scope), `reflect` (helped, misled, irrelevant), `remember` (text, written refs) that answers with an agent store, and one `prompt` line per message a person typed in a hook-captured turn (injected summaries left out). Off by default. It holds query and prompt text because it is the owner's record of their own server; `[dogfood] text = false` keeps content-term hashes (blake3, 8 bytes) instead, which every number of the report still works from. A write failure costs the line, never the call |
+| AM-ADR-120 | **The scoreboard and the replay**: `agent-memoryd dogfood report` scores a log with no model: hit rate (returned something, not marked not relevant, not learned after), misses (empty, or a `remember` within 30 minutes covering half of the query's terms), helpful and not-relevant marks (credited to the latest recall within an hour that returned the memory, per agent), re-asks (a prompt repeating one of an earlier session: content-term Jaccard ≥ 0.5 with ≥ 3 shared terms), recall latency p50/p95/p99 (nearest rank). `dogfood replay --transcripts <dir>` replays every person prompt of Claude Code transcripts, oldest first on a virtual clock, through a fresh engine on the memory backend (recall with the prompt, then remember it, then settle) and writes the same log, so the report adds re-ask recall@k. The ground truth is lexical: a regression check, not a quality claim |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Server | `dogfood/` (`Log`, `report`, `replay`, `cli`); `Gateway::with_dogfood` times and logs the four operations around the whole call; the hook capture logs typed prompts; `[dogfood] log`, `text` (applied); `agent-memoryd dogfood report` and `dogfood replay` |
+| Tools | `tools/dogfood/claude-extract.py`: the built-in worker's `command` extractor through `claude -p --bare --json-schema` with the server user's Claude Code login (no API key); exit 75 retries. Not yet run against a signed-in Claude Code |
+| Docs | runbook §7 (supervisor units for macOS and Linux, hooks, the agent's instructions, the report, the replay); architecture §12 sample and the server-and-CLI settings table |
+| Tests | report counting (hits, misses, marks, windows, agents, failed calls, bad lines); re-asks across sessions and replay recall@k; a redacted log scores the same and is 0600; the gateway logs remember, recall and feedback and not admin calls; replay of transcripts finds a re-ask lexically; transcript prompt filtering |
+
+### Open
+
+- Where the always-on server runs (the owner's machine, or a host for cloud sessions) is the
+  owner's choice; then a week of use and the first scoreboard.
+- Live Claude Code sessions recall only when the agent decides to. If the hit rate is good but
+  recalls are rare, a `UserPromptSubmit` hook that recalls for the agent is the next step.
+- The replay does not load the cross-encoders yet.
 
 ## Round 36 (2026-12-10): P2 C4c, the built-in worker reads workspace documents
 

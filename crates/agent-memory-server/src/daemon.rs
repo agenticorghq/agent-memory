@@ -20,6 +20,8 @@ agent-memoryd - the agent-memory server
   setup    install the capture hooks of a harness: setup --harness claude-code|codex (setup --help)
   <op>     any other operation word (remember, recall, agent list, ...): forwarded to the running server
            as the owner admin key (--agent <id> to act for an agent); exit 1 when no server runs
+  dogfood  report [--log <file>] [--days <n>] [--json]: the dogfood scoreboard; replay --transcripts <dir>: score real
+           Claude Code conversations offline (dogfood --help)
   admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
 Options (init, serve):
   --data-root <dir>          default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
@@ -68,6 +70,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         "schema" => schema_cmd(parser),
         "admin" => admin_cmd(parser),
         "setup" => crate::setup::cli(parser),
+        "dogfood" => crate::dogfood::cli::run(parser),
         "help" => {
             print!("{HELP}");
             0
