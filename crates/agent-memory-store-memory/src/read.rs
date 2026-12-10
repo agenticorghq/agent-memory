@@ -142,13 +142,14 @@ macro_rules! read_impl {
             fn self_node(&self) -> Result<Option<Node>, StoreError> {
                 Ok(self.st().nodes.values().find(|n| n.is_self).cloned())
             }
-            fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError> {
+            fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
                 let key = agent_memory_core::text::name_key(name);
                 let query = agent_memory_core::text::shingles(&key);
                 let mut scored: Vec<(usize, &Node)> = self
                     .st()
                     .nodes
                     .values()
+                    .filter(|n| !n.is_self && (only.is_empty() || only.contains(&n.kind.as_str())) && !except.contains(&n.kind.as_str()))
                     .filter_map(|n| {
                         let shared = std::iter::once(n.name_key.clone())
                             .chain(n.aliases.iter().map(|a| agent_memory_core::text::name_key(a)))

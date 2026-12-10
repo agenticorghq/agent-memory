@@ -345,10 +345,11 @@ pub trait ReadTxn {
     fn nodes_by_key(&self, keys: &[NameKey]) -> Result<Vec<Node>, StoreError>;
     /// n- refs; several on a collision (H24).
     fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError>;
-    /// C6: fuzzy candidates for a name (ingestion §11 step 3): unmerged nodes whose name or an
-    /// alias shares character trigrams with it, best first, at most `limit` (the caller scores
+    /// C6: fuzzy candidates for a name (ingestion §11 step 3): unmerged nodes other than the self
+    /// node whose name or an alias shares character trigrams with the name's key, of a kind in
+    /// `only` (any when empty) and not in `except`, best first, at most `limit` (the caller scores
     /// them exactly with [`crate::text::name_similarity`]).
-    fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError>;
+    fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError>;
     /// C6: unmerged nodes of the given kinds after `after`, by rid (`review`'s scan).
     fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError>;
     /// An external identity `ns:id` (H3).

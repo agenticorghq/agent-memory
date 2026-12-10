@@ -118,8 +118,8 @@ macro_rules! read_impl {
             fn self_node(&self) -> Result<Option<Node>, StoreError> {
                 self.reads().self_node()
             }
-            fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError> {
-                self.reads().nodes_fuzzy(name, limit)
+            fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
+                self.reads().nodes_fuzzy(name, only, except, limit)
             }
             fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
                 self.reads().nodes_of_kinds(kinds, after, limit)
@@ -639,14 +639,16 @@ impl Reads<'_> {
         )
     }
 
-    /// Trigram candidates: each 3-character shingle of the lower-case name as an FTS5 phrase,
-    /// OR'd, ranked by bm25 over `node_names` (name and aliases), merged nodes left out.
-    pub fn nodes_fuzzy(&self, name: &str, limit: u32) -> Result<Vec<Node>, StoreError> {
-        let lower: Vec<char> = name.to_lowercase().chars().collect();
-        let mut grams: Vec<String> = lower
-            .windows(3)
-            .map(|w| w.iter().collect::<String>())
-            .filter(|g: &String| !g.trim().is_empty())
+    /// Trigram candidates: each 3-character shingle of the name's key (with `_` and with a space
+    /// between words, since `node_names` holds the raw names) as an FTS5 phrase, OR'd, ranked by
+    /// bm25 over `node_names` (name and aliases); merged nodes and the self node left out.
+    pub fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
+        use rusqlite::types::Value;
+        let key = agent_memory_core::text::name_key(name);
+        let mut grams: Vec<String> = agent_memory_core::text::shingles(&key)
+            .into_iter()
+            .chain(agent_memory_core::text::shingles(&key.replace('_', " ")))
+            .filter(|g| !g.trim().is_empty())
             .map(|g| format!("\"{}\"", g.replace('"', "\"\"")))
             .collect();
         grams.sort();
@@ -654,12 +656,22 @@ impl Reads<'_> {
         if grams.is_empty() {
             return Ok(vec![]);
         }
-        let rids = self.rid_list(
-            "nodes_fuzzy",
+        let mut sql = String::from(
             "SELECT f.rowid FROM node_names f JOIN nodes n ON n.rid = f.rowid
-             WHERE node_names MATCH ?1 AND n.merged_into IS NULL ORDER BY f.rank LIMIT ?2",
-            params![grams.join(" OR "), limit],
-        )?;
+             WHERE node_names MATCH ? AND n.merged_into IS NULL AND n.is_self = 0",
+        );
+        let mut args = vec![Value::Text(grams.join(" OR "))];
+        if !only.is_empty() {
+            sql.push_str(&format!(" AND n.kind IN ({})", marks(only.len())));
+            args.extend(only.iter().map(|k| Value::Text((*k).to_string())));
+        }
+        if !except.is_empty() {
+            sql.push_str(&format!(" AND n.kind NOT IN ({})", marks(except.len())));
+            args.extend(except.iter().map(|k| Value::Text((*k).to_string())));
+        }
+        sql.push_str(" ORDER BY f.rank LIMIT ?");
+        args.push(Value::Integer(i64::from(limit)));
+        let rids = self.rid_list("nodes_fuzzy", &sql, params_from_iter(args))?;
         rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }
 

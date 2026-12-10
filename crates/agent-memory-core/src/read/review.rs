@@ -45,24 +45,38 @@ pub fn similarity(a: &Node, b: &Node) -> f32 {
 /// A candidate pair and its similarity.
 pub type Pair = (Node, Node, f32);
 
-/// The merge candidates of one page of guarded nodes after `after`; the last node scanned when
-/// more remain.
-pub fn candidates(txn: &dyn ReadTxn, after: Option<NodeRid>) -> Result<(Vec<Pair>, Option<NodeRid>), StoreError> {
-    let page = txn.nodes_of_kinds(&GUARDED, after, PAGE)?;
-    let more = page.len() as u32 == PAGE;
-    let mut out = Vec::new();
-    for a in &page {
-        if a.is_self {
-            continue;
-        }
-        for b in txn.nodes_fuzzy(&a.name, CANDIDATES)? {
-            if b.rid <= a.rid || b.is_self || b.kind != a.kind || !identities_allow(a, &b) {
+/// The near twins of `a`: nodes of its kind found by its name or any alias, within 0.82, that
+/// identities do not tell apart.
+fn twins(txn: &dyn ReadTxn, a: &Node) -> Result<Vec<(Node, f32)>, StoreError> {
+    let mut out: Vec<(Node, f32)> = Vec::new();
+    for name in std::iter::once(&a.name).chain(&a.aliases) {
+        for b in txn.nodes_fuzzy(name, &[a.kind.as_str()], &[], CANDIDATES)? {
+            if b.rid == a.rid || b.is_self || b.kind != a.kind || !identities_allow(a, &b) || out.iter().any(|(x, _)| x.rid == b.rid) {
                 continue;
             }
             let sim = similarity(a, &b);
             if sim >= FUZZY_MIN {
-                out.push((a.clone(), b, sim));
+                out.push((b, sim));
             }
+        }
+    }
+    Ok(out)
+}
+
+/// The merge candidates of one page of guarded nodes after `after`; the last node scanned when
+/// more remain. A pair is reported once: from its older node, or from the newer one when the
+/// older node's own search does not find it.
+pub fn candidates(txn: &dyn ReadTxn, after: Option<NodeRid>) -> Result<(Vec<Pair>, Option<NodeRid>), StoreError> {
+    let page = txn.nodes_of_kinds(&GUARDED, after, PAGE)?;
+    let more = page.len() as u32 == PAGE;
+    let mut out = Vec::new();
+    for a in page.iter().filter(|a| !a.is_self) {
+        for (b, sim) in twins(txn, a)? {
+            if b.rid < a.rid && twins(txn, &b)?.iter().any(|(x, _)| x.rid == a.rid) {
+                continue;
+            }
+            let (x, y) = if a.rid < b.rid { (a.clone(), b) } else { (b, a.clone()) };
+            out.push((x, y, sim));
         }
     }
     Ok((out, if more { page.last().map(|n| n.rid) } else { None }))
@@ -118,7 +132,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         merge_candidates: merges,
         next_cursor: next.map(|n| n.0.to_string()),
     });
-    o.total = Some(total);
+    // The total of a paged scan is unknown until its last page.
+    o.total = next.is_none().then_some(total);
     o.text = Some(text.render());
     Ok(o)
 }
