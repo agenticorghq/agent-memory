@@ -162,11 +162,13 @@ pub fn lexical(st: &State, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Vec<Le
 
 /// An entity's mentions whose memories pass the filter, in the given order (H8, H9).
 pub fn mentions_of(st: &State, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Page<Mention> {
+    // C6b: the node and the nodes merged into it, answering as the node.
+    let group = st.group(node);
     let mut all: Vec<(&Mention, &Memory)> = st
         .mentions
         .values()
         .flatten()
-        .filter(|x| x.node == node)
+        .filter(|x| group.contains(&x.node))
         .filter_map(|x| st.memories.get(&x.memory).filter(|m| f.admits(m)).map(|m| (x, m)))
         .collect();
     all.sort_by(|a, b| match order {
@@ -181,7 +183,11 @@ pub fn mentions_of(st: &State, node: NodeRid, order: MentionOrder, f: &MemoryFil
         }
     });
     let total = all.len() as u64;
-    let items: Vec<Mention> = all.iter().take(limit as usize).map(|(x, _)| (*x).clone()).collect();
+    let items: Vec<Mention> = all
+        .iter()
+        .take(limit as usize)
+        .map(|(x, _)| Mention { node, ..(*x).clone() })
+        .collect();
     let next_offset = (items.len() < all.len()).then_some(items.len() as u32);
     Page { items, total, next_offset }
 }

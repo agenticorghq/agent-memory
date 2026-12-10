@@ -59,6 +59,7 @@ static M_EnrollmentDenyInput: [F; 2] = [F { name: "user_code", number: 1, kind: 
 static M_EnrollmentListInput: [F; 0] = [];
 static M_EntityLinkInput: [F; 5] = [F { name: "entity", number: 1, kind: K::Str, repeated: false, map: false }, F { name: "identity", number: 2, kind: K::Str, repeated: false, map: false }, F { name: "name", number: 3, kind: K::Str, repeated: false, map: false }, F { name: "kind", number: 4, kind: K::Str, repeated: false, map: false }, F { name: "aliases", number: 5, kind: K::Str, repeated: true, map: false }];
 static M_EntityMergeInput: [F; 3] = [F { name: "from", number: 1, kind: K::Str, repeated: false, map: false }, F { name: "into", number: 2, kind: K::Str, repeated: false, map: false }, F { name: "reason", number: 3, kind: K::Str, repeated: false, map: false }];
+static M_EntityUnmergeInput: [F; 2] = [F { name: "entity", number: 1, kind: K::Str, repeated: false, map: false }, F { name: "reason", number: 2, kind: K::Str, repeated: false, map: false }];
 static M_EpisodeEvent: [F; 1] = [F { name: "messages", number: 1, kind: K::Msg(&M_CapturedMessage), repeated: true, map: false }];
 static M_EpochBumpInput: [F; 2] = [F { name: "label", number: 1, kind: K::Str, repeated: false, map: false }, F { name: "stack", number: 2, kind: K::Str, repeated: false, map: false }];
 static M_ExtractClaimInput: [F; 5] = [F { name: "worker", number: 1, kind: K::Str, repeated: false, map: false }, F { name: "kinds", number: 2, kind: K::Str, repeated: true, map: false }, F { name: "agents", number: 3, kind: K::Str, repeated: true, map: false }, F { name: "max", number: 4, kind: K::Uint, repeated: false, map: false }, F { name: "lease_ms", number: 5, kind: K::Uint, repeated: false, map: false }];
@@ -177,6 +178,7 @@ pub static OPS: &[Op] = &[
     Op { name: "Review", cli: "review", primary: "", role: 3, writes: false, audience: 2, phase: "P2", fan_out: false, streaming: false, store_scoped: true, input: &M_ReviewInput },
     Op { name: "Revise", cli: "revise", primary: "ref", role: 2, writes: true, audience: 1, phase: "P1a", fan_out: false, streaming: false, store_scoped: false, input: &M_ReviseInput },
     Op { name: "EntityMerge", cli: "entity merge", primary: "from", role: 3, writes: true, audience: 2, phase: "P2", fan_out: false, streaming: false, store_scoped: true, input: &M_EntityMergeInput },
+    Op { name: "EntityUnmerge", cli: "entity unmerge", primary: "entity", role: 3, writes: true, audience: 2, phase: "P2", fan_out: false, streaming: false, store_scoped: true, input: &M_EntityUnmergeInput },
     Op { name: "AgentCreate", cli: "agent create", primary: "display_name", role: 3, writes: true, audience: 2, phase: "P0", fan_out: false, streaming: false, store_scoped: false, input: &M_AgentCreateInput },
     Op { name: "AgentList", cli: "agent list", primary: "", role: 3, writes: false, audience: 2, phase: "P0", fan_out: false, streaming: false, store_scoped: false, input: &M_AgentListInput },
     Op { name: "AgentShow", cli: "agent show", primary: "agent_id", role: 3, writes: false, audience: 2, phase: "P1a", fan_out: false, streaming: false, store_scoped: false, input: &M_AgentShowInput },

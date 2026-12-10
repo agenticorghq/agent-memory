@@ -145,6 +145,33 @@ fn remove_from<R: PartialEq + Copy>(index: &mut HashMap<String, Vec<R>>, key: &s
 }
 
 impl State {
+    /// C6b: the node `rid` was merged into, if any (`kv` `node_merged:<rid>`).
+    pub fn merged(&self, rid: NodeRid) -> Option<NodeRid> {
+        self.kv
+            .get(&format!("node_merged:{}", rid.0))
+            .and_then(|v| v.parse().ok())
+            .map(NodeRid)
+    }
+
+    /// C6b: the surviving node of `rid`, or itself.
+    pub fn canon(&self, rid: NodeRid) -> NodeRid {
+        self.merged(rid).unwrap_or(rid)
+    }
+
+    /// C6b: the node and the nodes merged into it.
+    pub fn group(&self, rid: NodeRid) -> Vec<NodeRid> {
+        let want = rid.0.to_string();
+        std::iter::once(rid)
+            .chain(
+                self.kv
+                    .range("node_merged:".to_string()..)
+                    .take_while(|(k, _)| k.starts_with("node_merged:"))
+                    .filter(|(_, v)| **v == want)
+                    .filter_map(|(k, _)| k["node_merged:".len()..].parse().ok().map(NodeRid)),
+            )
+            .collect()
+    }
+
     pub fn set_mem(&mut self, rid: MemRid, value: Option<Memory>) -> Undo {
         let old = self.memories.remove(&rid);
         if let Some(o) = &old {

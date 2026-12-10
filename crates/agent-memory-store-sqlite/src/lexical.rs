@@ -210,9 +210,16 @@ impl Reads<'_> {
     // restore (E1a); the shapes filter through the join on `memories` instead of on `current`.
     pub fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError> {
         let mut filter = String::new();
-        let mut args = vec![rusqlite::types::Value::Integer(node.0 as i64)];
+        // C6b: the node and the nodes merged into it.
+        let mut args = vec![
+            rusqlite::types::Value::Integer(node.0 as i64),
+            rusqlite::types::Value::Integer(node.0 as i64),
+        ];
         filter_sql(f, &mut filter, &mut args);
-        let from = format!("FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE x.node_rid = ?{filter}");
+        let from = format!(
+            "FROM mentions x JOIN memories m ON m.rid = x.memory_rid
+             WHERE x.node_rid IN (SELECT ? UNION ALL SELECT rid FROM nodes WHERE merged_into = ?){filter}"
+        );
         let total: i64 = self
             .0
             .prepare_cached(&format!("SELECT count(*) {from}"))
@@ -231,8 +238,9 @@ impl Reads<'_> {
             .map_err(|e| err("mentions_of", e))?;
         let items = st
             .query_map(rusqlite::params_from_iter(args.iter()), |r| {
+                let _member: i64 = r.get(0)?;
                 Ok(Mention {
-                    node: NodeRid(r.get::<_, i64>(0)? as u64),
+                    node,
                     memory: MemRid(r.get::<_, i64>(1)? as u64),
                     role: r.get::<_, i64>(2)? as i32,
                     at: r.get(3)?,

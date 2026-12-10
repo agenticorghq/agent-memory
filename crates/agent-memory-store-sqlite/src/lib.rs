@@ -26,6 +26,7 @@ mod lease;
 mod lexical;
 mod links;
 mod maintain;
+mod merges;
 mod migrate;
 mod notes;
 mod pending;

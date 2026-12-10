@@ -11,7 +11,11 @@ use rusqlite::{params_from_iter, Connection};
 use crate::read::{filter_sql, Reads};
 use crate::rows::err;
 
-const NODE_KEY: &str = "(SELECT rid FROM nodes WHERE name_key = ? UNION SELECT node_rid FROM node_aliases WHERE alias_key = ?)";
+/// The nodes a name key names: by name or alias, followed to the surviving node of a merge, with
+/// the nodes merged into it (C6b).
+const NODE_KEY: &str = "(WITH k(c) AS (SELECT COALESCE(merged_into, rid) FROM nodes WHERE name_key = ?
+     UNION SELECT COALESCE(n.merged_into, n.rid) FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid WHERE a.alias_key = ?)
+   SELECT c FROM k UNION SELECT rid FROM nodes WHERE merged_into IN (SELECT c FROM k))";
 
 fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
     let mut sql = String::from("1");

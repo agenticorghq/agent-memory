@@ -62,6 +62,8 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         // P1b-B5
         "RuleApply" => write::rule_keys::apply(ctx, input),
         "EntityLink" => write::entities::link(ctx, input),
+        "EntityMerge" => write::merges::merge_handle(ctx, input),
+        "EntityUnmerge" => write::merges::unmerge_handle(ctx, input),
         // P1b-B6
         "IdentityShow" => identity::ops::show(ctx, input),
         "IdentityExplain" => identity::ops::explain(ctx, input),

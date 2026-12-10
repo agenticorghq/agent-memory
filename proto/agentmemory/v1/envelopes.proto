@@ -145,6 +145,9 @@ message ReviseResponse { ResponseMeta meta = 1; Error error = 2; ReviseOutput da
 message EntityMergeRequest { RequestMeta meta = 1; EntityMergeInput input = 2; }
 message EntityMergeResponse { ResponseMeta meta = 1; Error error = 2; EntityMergeOutput data = 3; }
 
+message EntityUnmergeRequest { RequestMeta meta = 1; EntityUnmergeInput input = 2; }
+message EntityUnmergeResponse { ResponseMeta meta = 1; Error error = 2; EntityUnmergeOutput data = 3; }
+
 message AgentCreateRequest { RequestMeta meta = 1; AgentCreateInput input = 2; }
 message AgentCreateResponse { ResponseMeta meta = 1; Error error = 2; AgentCreateOutput data = 3; }
 

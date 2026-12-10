@@ -702,6 +702,33 @@ impl WriteTxn for Txn<'_> {
         Ok(())
     }
 
+    fn merge_node(&mut self, from: NodeRid, into: NodeRid, _now: Millis) -> Result<Vec<NodeRid>, StoreError> {
+        if !self.st().nodes.contains_key(&from) || self.st().merged(from).is_some() {
+            return Err(not_found("unmerged node"));
+        }
+        let moved: Vec<NodeRid> = self.st().group(from).into_iter().skip(1).collect();
+        for m in &moved {
+            let (k, v) = (format!("node_merged:{}", m.0), into.0.to_string());
+            self.log(|st| st.set_kv(k, Some(v)));
+        }
+        let (k, v) = (format!("node_merged:{}", from.0), into.0.to_string());
+        self.log(|st| st.set_kv(k, Some(v)));
+        Ok(moved)
+    }
+
+    fn unmerge_node(&mut self, from: NodeRid, moved: &[NodeRid], _now: Millis) -> Result<(), StoreError> {
+        if self.st().merged(from).is_none() {
+            return Err(not_found("merged node"));
+        }
+        let k = format!("node_merged:{}", from.0);
+        self.log(|st| st.set_kv(k, None));
+        for m in moved {
+            let (k, v) = (format!("node_merged:{}", m.0), from.0.to_string());
+            self.log(|st| st.set_kv(k, Some(v)));
+        }
+        Ok(())
+    }
+
     fn set_meta_value(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
         self.log(|st| st.set_kv(format!("meta:{key}"), Some(value.to_string())));
         Ok(())

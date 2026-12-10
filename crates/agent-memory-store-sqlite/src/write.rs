@@ -618,6 +618,14 @@ impl WriteTxn for SqliteWriteTxn {
         crate::links::put_aliases(self.c(), a)
     }
 
+    fn merge_node(&mut self, from: NodeRid, into: NodeRid, now: Millis) -> Result<Vec<NodeRid>, StoreError> {
+        crate::merges::merge(self.c(), from.0 as i64, into.0 as i64, now)
+    }
+
+    fn unmerge_node(&mut self, from: NodeRid, moved: &[NodeRid], now: Millis) -> Result<(), StoreError> {
+        crate::merges::unmerge(self.c(), from.0 as i64, moved, now)
+    }
+
     fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError> {
         crate::links::put_identities(self.c(), i)
     }

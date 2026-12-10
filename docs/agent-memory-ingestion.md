@@ -765,7 +765,18 @@ shingle Jaccard of the name keys (the node's name and aliases); a key under 6 ch
 whose numbers differ (`Project_Alpha_2`, `Project_Alpha_3`), never matches. The best match at
 ≥ 0.82 whose kind agrees is taken (a hint upgrades a `concept`) and the spelling becomes its alias,
 so the next mention resolves exactly. A wanted or found `person` or `agent` is never taken: the
-near pair is listed by `review`. Merges below are not built yet.
+near pair is listed by `review`.
+
+**Merges as built (C6b, round 41, AM-ADR-125)**: a merge sets `merged_into` on the duplicate and
+re-points the nodes merged into it to the survivor (merges stay flat); nothing else is rewritten.
+Storage reads follow merges: a name, alias, `n-` ref or identity of the duplicate resolves to the
+survivor; `edges`, mentions, spans and `list`'s entity filters gather the nodes merged into a node,
+and edges and a memory's mentions name the survivor (a memory's own claim rids stay as written).
+`entity unmerge` undoes one merge from its lineage (store meta `merged_ref:<n- ref>`). The daily
+`consolidate_entities` runs in the sleep cycle: a pass over the unmerged nodes that are not people
+or agents, 500 per cycle, merges a pair of one kind within 0.82 that identities do not tell apart,
+the newer node into the older. The name-embedding check (cosine ≥ 0.88) and the `MERGED_INTO` claim
+are not built.
 
 Merges (`consolidate_entities`, daily): candidate pairs of the same kind with Jaccard ≥ 0.82 and,
 when vectors exist, name-embedding cosine ≥ 0.88 → `merged_into` on the duplicate, aliases moved, a

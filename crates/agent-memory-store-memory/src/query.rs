@@ -7,11 +7,13 @@ use agent_memory_core::text::name_key;
 
 use crate::state::State;
 
-/// Whether node `rid` has the name key `key` (its name or an alias).
+/// Whether node `rid` has the name key `key` (its name or an alias), merges followed (C6b): a
+/// node merged with one that has the key has it.
 fn node_has_key(st: &State, rid: NodeRid, key: &str) -> bool {
+    let c = st.canon(rid);
     st.nodes
-        .get(&rid)
-        .is_some_and(|n| n.name_key == key || n.aliases.iter().any(|a| name_key(a) == key))
+        .values()
+        .any(|n| (n.name_key == key || n.aliases.iter().any(|a| name_key(a) == key)) && st.canon(n.rid) == c)
 }
 
 fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {

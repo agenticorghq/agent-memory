@@ -150,11 +150,18 @@ pub fn sweep_agent(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
 }
 
 /// The sleep cycle of one agent: the backfill of appraisal for an older store (decision D6), the
-/// decay sweep, then (C5) replay and the reflection check.
+/// decay sweep, then (C6b) the daily entity consolidation, (C5) replay and the reflection check.
 pub fn sleep_cycle(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
     super::appraise::backfill_agent(engine, agent)?;
     let step = sweep_agent(engine, agent)?;
-    // C5b: replay, best effort like the reflection check (the next cycle tries again).
+    // C6b: the daily entity consolidation, then C5b replay; best effort like the reflection
+    // check (the next cycle tries again).
+    if let Ok(Some((_, store))) = engine.stores.active(agent) {
+        let now = engine.now();
+        let _ = engine.lanes.submit(agent, store, Priority::Maintenance, move |txn| {
+            crate::write::merges::consolidate(txn, now)
+        });
+    }
     let _ = replay_agent(engine, agent);
     // C5: a background reflection once the unreflected salience passes the threshold (only
     // where a worker runs jobs).

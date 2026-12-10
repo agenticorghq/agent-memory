@@ -67,7 +67,7 @@ fn twins(txn: &dyn ReadTxn, a: &Node) -> Result<Vec<(Node, f32)>, StoreError> {
 /// more remain. A pair is reported once: from its older node, or from the newer one when the
 /// older node's own search does not find it.
 pub fn candidates(txn: &dyn ReadTxn, after: Option<NodeRid>) -> Result<(Vec<Pair>, Option<NodeRid>), StoreError> {
-    let page = txn.nodes_of_kinds(&GUARDED, after, PAGE)?;
+    let page = txn.nodes_of_kinds(&GUARDED, &[], after, PAGE)?;
     let more = page.len() as u32 == PAGE;
     let mut out = Vec::new();
     for a in page.iter().filter(|a| !a.is_self) {

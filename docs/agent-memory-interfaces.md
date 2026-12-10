@@ -343,6 +343,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | `review` | Suggestions waiting for nobody: rule suggestions, person or agent merge candidates | no | admin | P2 |
 | `revise <ref>` | Supersede, retract or restore a memory the caller's trust allows | yes | agent (own store) / admin | P1a |
 | `entity merge` | Merge two entities; required for people and agents | yes | admin | P2 |
+| `entity unmerge` | Undo a merge: the entity stands alone again (C6b) | yes | admin | P2 |
 
 **Admin management API** (§8.16; [access §7](agent-memory-access.md#7-admin-management-api)):
 
@@ -950,7 +951,8 @@ agent-memory has one management API for any host and knows nothing about any par
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
 | `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
-| `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged |
+| `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged. Built in C6b (round 41): both resolve (name, alias, identity or `n-` ref) to distinct unmerged nodes, neither the agent itself; kinds agree (or one is `concept`); nodes holding different identities and sharing none are refused (`conflict`). `from` gets `merged_into`; nothing is rewritten, and reads follow the merge. Answers the surviving node |
+| `entity unmerge` | `entity`, `reason` | P2 (C6b, round 41). Undoes the latest merge of `entity` (a merged node, by `n-` ref): it stands alone again with the nodes that were merged into it |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
 
 ### 8.17 Worker protocol (extraction, projection, reflection)
@@ -1815,6 +1817,8 @@ message ReviseInput { string ref = 1; ReviseAction action = 2; optional Remember
 message ReviseOutput { optional Written replacement = 1; Status status = 2; }
 message EntityMergeInput { string from = 1; string into = 2; string reason = 3; }
 message EntityMergeOutput { Node node = 1; }
+message EntityUnmergeInput { string entity = 1; string reason = 2; }
+message EntityUnmergeOutput { Node node = 1; }
 
 // models, maintenance, search
 message ModelInfo { string name = 1; string weights_hash = 2; uint32 dims = 3; string state = 4; string licence = 5;
@@ -1942,6 +1946,7 @@ service AgentMemory {
   rpc Review(ReviewRequest) returns (ReviewResponse) { option (op) = { cli: "review" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc Revise(ReviseRequest) returns (ReviseResponse) { option (op) = { cli: "revise" primary_field: "ref" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1a" }; }
   rpc EntityMerge(EntityMergeRequest) returns (EntityMergeResponse) { option (op) = { cli: "entity merge" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
+  rpc EntityUnmerge(EntityUnmergeRequest) returns (EntityUnmergeResponse) { option (op) = { cli: "entity unmerge" primary_field: "entity" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   // admin management API
   rpc AgentCreate(AgentCreateRequest) returns (AgentCreateResponse) { option (op) = { cli: "agent create" primary_field: "display_name" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P0" }; }
   rpc AgentList(AgentListRequest) returns (AgentListResponse) { option (op) = { cli: "agent list" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P0" }; }

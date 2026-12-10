@@ -101,9 +101,16 @@ macro_rules! read_impl {
                 Ok(crate::read::edges(self.st(), f, nodes, preds, dir, per_node_limit))
             }
             fn mentions_in(&self, memories: &[MemRid]) -> Result<Vec<Mention>, StoreError> {
+                let st = self.st();
+                let mut seen = std::collections::HashSet::new();
                 Ok(memories
                     .iter()
-                    .flat_map(|r| self.st().mentions.get(r).cloned().unwrap_or_default())
+                    .flat_map(|r| st.mentions.get(r).cloned().unwrap_or_default())
+                    .map(|m| Mention {
+                        node: st.canon(m.node),
+                        ..m
+                    })
+                    .filter(|m| seen.insert((m.memory, m.node, m.role)))
                     .collect())
             }
             fn links(
@@ -122,13 +129,24 @@ macro_rules! read_impl {
                 let mut rids: Vec<NodeRid> = keys
                     .iter()
                     .flat_map(|k| self.st().node_keys.get(k).cloned().unwrap_or_default())
+                    .map(|r| self.st().canon(r))
                     .collect();
                 rids.sort();
                 rids.dedup();
                 self.nodes(&rids)
             }
             fn node_by_ref(&self, short: &ShortRef) -> Result<Vec<Node>, StoreError> {
-                let rids = self.st().node_refs.get(short).cloned().unwrap_or_default();
+                let mut rids: Vec<NodeRid> = self
+                    .st()
+                    .node_refs
+                    .get(short)
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|r| self.st().canon(r))
+                    .collect();
+                rids.sort();
+                rids.dedup();
                 self.nodes(&rids)
             }
             fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError> {
@@ -137,6 +155,7 @@ macro_rules! read_impl {
                     .nodes
                     .values()
                     .find(|n| n.identities.iter().any(|i| i == id))
+                    .and_then(|n| self.st().nodes.get(&self.st().canon(n.rid)))
                     .cloned())
             }
             fn self_node(&self) -> Result<Option<Node>, StoreError> {
@@ -149,7 +168,12 @@ macro_rules! read_impl {
                     .st()
                     .nodes
                     .values()
-                    .filter(|n| !n.is_self && (only.is_empty() || only.contains(&n.kind.as_str())) && !except.contains(&n.kind.as_str()))
+                    .filter(|n| {
+                        !n.is_self
+                            && self.st().merged(n.rid).is_none()
+                            && (only.is_empty() || only.contains(&n.kind.as_str()))
+                            && !except.contains(&n.kind.as_str())
+                    })
                     .filter_map(|n| {
                         let shared = std::iter::once(n.name_key.clone())
                             .chain(n.aliases.iter().map(|a| agent_memory_core::text::name_key(a)))
@@ -162,15 +186,26 @@ macro_rules! read_impl {
                 scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.rid.cmp(&b.1.rid)));
                 Ok(scored.into_iter().take(limit as usize).map(|(_, n)| n.clone()).collect())
             }
-            fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
+            fn nodes_of_kinds(&self, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
                 Ok(self
                     .st()
                     .nodes
                     .values()
-                    .filter(|n| after.is_none_or(|a| n.rid > a) && kinds.contains(&n.kind.as_str()))
+                    .filter(|n| {
+                        after.is_none_or(|a| n.rid > a)
+                            && self.st().merged(n.rid).is_none()
+                            && (only.is_empty() || only.contains(&n.kind.as_str()))
+                            && !except.contains(&n.kind.as_str())
+                    })
                     .take(limit as usize)
                     .cloned()
                     .collect())
+            }
+            fn merged_into(&self, rids: &[NodeRid]) -> Result<Vec<(NodeRid, NodeRid)>, StoreError> {
+                let mut v: Vec<(NodeRid, NodeRid)> = rids.iter().filter_map(|r| self.st().merged(*r).map(|m| (*r, m))).collect();
+                v.sort();
+                v.dedup();
+                Ok(v)
             }
             fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
                 Ok(crate::read::spans_of(self.st(), node))
@@ -418,6 +453,8 @@ pub fn edges(st: &State, f: &MemoryFilter, nodes: &[NodeRid], preds: Option<&[St
             continue;
         }
         for node in nodes {
+            // C6b: the node and the nodes merged into it; both ends name survivors.
+            let group = st.group(*node);
             let mut v: Vec<Edge> = st
                 .memories
                 .values()
@@ -425,11 +462,11 @@ pub fn edges(st: &State, f: &MemoryFilter, nodes: &[NodeRid], preds: Option<&[St
                 .filter_map(|m| {
                     let (s, o, t) = (m.subject_rid?, m.object_rid?, m.triple.as_ref()?);
                     let end = if out_dir { s } else { o };
-                    (end == *node && preds.is_none_or(|p| p.contains(&t.predicate))).then(|| Edge {
+                    (group.contains(&end) && preds.is_none_or(|p| p.contains(&t.predicate))).then(|| Edge {
                         memory: m.rid,
-                        subject: s,
+                        subject: st.canon(s),
                         predicate: t.predicate.clone(),
-                        object: o,
+                        object: st.canon(o),
                         valid_from: m.valid_from,
                         valid_to: m.valid_to,
                         recorded_at: m.recorded_at,
@@ -473,11 +510,13 @@ pub fn links(st: &State, memories: &[MemRid], dir: Direction, types: Option<&[Li
 }
 
 pub fn spans_of(st: &State, node: NodeRid) -> Vec<MentionSpan> {
+    // C6b: with the nodes merged into it.
+    let group = st.group(node);
     let mut out: Vec<MentionSpan> = st
         .spans
         .iter()
         .flat_map(|((target, rid), v)| {
-            v.iter().filter(|s| s.0 == node).map(move |s| MentionSpan {
+            v.iter().filter(|s| group.contains(&s.0)).map(move |s| MentionSpan {
                 node: s.0,
                 target: *target,
                 target_rid: *rid,

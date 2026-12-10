@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 40](#round-40-2026-12-10-p2-c6a-near-names-and-review) (a near spelling of a known name
-resolves to it, except for people and agents, whose near pairs wait in `review`), is first below,
+[round 41](#round-41-2026-12-10-p2-c6b-entity-merges) (the admin merges two entities and can undo
+it, reads follow the merge, and near duplicates that are not people merge daily), is first below,
 then
+[round 40](#round-40-2026-12-10-p2-c6a-near-names-and-review) (a near spelling of a known name
+resolves to it, except for people and agents, whose near pairs wait in `review`), then
 [round 39](#round-39-2026-12-10-p2-c5b-replay) (each sleep cycle revisits the most salient recent
 memories and links them to what happened since), then
 [round 38](#round-38-2026-12-10-p2-c5a-reflection) (an agent asks what to reflect on, and the
@@ -118,6 +120,36 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 41 (2026-12-10): P2 C6b, entity merges
+
+The second half of C6 ([plan](plans/p2.md)): merges of
+[ingestion §11](agent-memory-ingestion.md#11-entity-resolution), `entity merge` and the new
+`entity unmerge` ([interfaces §8.15](agent-memory-interfaces.md#815-identity-and-review)), and the
+A2-4 precision gate. Migration 0006 (store schema 6) adds the `nodes_merged` index.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-125 | **Merges follow at read, undo from lineage**: a merge sets `merged_into` on the duplicate and re-points what was merged into it, so merges stay one level deep; no edge, mention or alias row is rewritten (as ingestion §11 asked). Storage answers for merges: names, aliases, `n-` refs and identities of a merged node resolve to its survivor; `edges`, `mentions_of`, `spans_of` and `query`'s entity filters gather the survivor's merged nodes through the new index, and edges and `mentions_in` name survivors; `nodes` and a memory's claim rids stay as written. `entity merge {from, into, reason}` (admin): both resolve to distinct unmerged nodes, not the agent itself; kinds agree or one is `concept` (which then takes the other's kind); two nodes that each hold identities and share none are refused (`conflict`); an `entity_merged` event records the survivor, the reason and who merged. **`entity unmerge {entity, reason}`** (new, admin) undoes the merge of the duplicate named by its `n-` ref from store meta `merged_ref:<ref>`, unless a later merge changed it (`conflict`). The daily `consolidate_entities` (sleep cycle, 500 nodes per cycle, once a day per store) merges pairs of one kind, not people or agents, within shingle Jaccard 0.82 that identities do not tell apart, the newer node into the older. **Precision gate**: on a hand-written set of 40 name variants and 40 hard near-misses, the fuzzy rule's precision is 0.972 (recall 0.875; the one false positive is `Search_Indexer` / `Search_Index`); the test fails under 0.95 |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Core | `write/merges.rs` (`merge`, `mergeable`, `merge_handle`, `unmerge_handle`, `consolidate`); the sleep cycle runs `consolidate` before replay; `ReadTxn::merged_into`, `WriteTxn::merge_node`, `unmerge_node`; `nodes_of_kinds(only, except, ...)` |
+| Stores | SQLite `merges.rs` (group, survivors, merge, unmerge), the reads above, migration `0006_node_merges`; memory: merges in `kv` `node_merged:<rid>` with the same reads |
+| IDL | `EntityUnmerge` (`entity unmerge`); generated code and CLI tables |
+| Docs | ingestion §11 merges as built; interfaces §8.1 table and §8.15 `entity merge`, `entity unmerge` |
+| Tests | `c6_entities` (both backends: merge of two people, names, refs, mentions and edges follow, `about` works, review drops the pair, no second merge, unmerge restores both and cannot repeat, different identities refused, an agent may not merge; the daily pass merges a service brought within reach by an alias and leaves people alone; the precision gate on `tests/data/name_variants.json`); fleet and plan tests at schema 6 |
+
+### Open
+
+- Name-embedding cosine (≥ 0.88) as a second merge condition, and the `MERGED_INTO` claim.
+- The precision set is hand-written (a regression gate, not an external benchmark).
+- Recall's entity focus and `about` show the survivor; the merged node's own name appears only
+  through its memories' text.
+
 ## Round 40 (2026-12-10): P2 C6a, near names and review
 
 The first half of C6 ([plan](plans/p2.md)): step 3 of entity resolution
@@ -142,8 +174,7 @@ index `node_names` has existed since schema 1.
 
 ### Open
 
-- C6b: `entity merge` (admin) with lineage and undo, the daily `consolidate_entities` merges of
-  non-person duplicates, and the precision gate (≥ 0.95) on a name-variant set.
+- C6b: done in [round 41](#round-41-2026-12-10-p2-c6b-entity-merges).
 - The extraction worker's entity `match` and `about` read paths resolve exactly; only the link
   stage fuzzes.
 
