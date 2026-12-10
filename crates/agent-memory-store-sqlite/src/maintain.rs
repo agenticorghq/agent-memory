@@ -75,6 +75,7 @@ pub fn backup_into(c: &Connection, dest: &Path) -> Result<(), StoreError> {
 pub fn rebuild_derived(c: &Connection) -> Result<RebuildReport, StoreError> {
     let run = |sql: &str| c.execute(sql, []).map_err(|e| err("rebuild_derived", e));
     run("DELETE FROM memory_fts")?;
+    run("DELETE FROM memory_lex_pending")?;
     let memories = run("INSERT INTO memory_fts(rowid, text, search_extra) SELECT rid, text, search_extra FROM memories WHERE status <> 5")?;
     run("DELETE FROM detail_fts")?;
     let details = run("INSERT INTO detail_fts(rowid, detail) SELECT memory_rid, detail FROM memory_details")?;

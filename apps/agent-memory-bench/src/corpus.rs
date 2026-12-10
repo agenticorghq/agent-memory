@@ -347,6 +347,8 @@ fn lexical_part(dir: &Path, work: &Path, limit: u32, out: &mut String) -> Result
             })
             .collect();
         w.insert_memories(&batch).map_err(|e| e.to_string())?;
+        // C7a: indexed as the pipeline's round would (the store queues new memories).
+        w.index_pending(u32::MAX).map_err(|e| e.to_string())?;
         w.commit().map_err(|e| e.to_string())?;
     }
     let ingest = t.elapsed();

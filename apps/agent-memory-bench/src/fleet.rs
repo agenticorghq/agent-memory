@@ -224,6 +224,8 @@ fn populate(o: &Options, reuse: bool) -> Result<(), String> {
                 })
                 .collect();
             w.insert_memories(&rows).map_err(|e| e.to_string())?;
+            // C7a: indexed as the pipeline's round would (the store queues new memories).
+            w.index_pending(u32::MAX).map_err(|e| e.to_string())?;
             w.commit().map_err(|e| e.to_string())?;
             done = end;
         }

@@ -80,6 +80,8 @@ pub fn run(rows: usize, queries: usize, kind: BackendKind) -> Result<String, Str
             batch.push(mem(&ids, &text, Kind::Fact, i as i64));
         }
         w.insert_memories(&batch).map_err(|e| e.to_string())?;
+        // C7a: indexed as the pipeline's round would (the store queues new memories).
+        w.index_pending(u32::MAX).map_err(|e| e.to_string())?;
         w.commit().map_err(|e| e.to_string())?;
     }
     let filter = MemoryFilter::current(rows as i64 + 1);

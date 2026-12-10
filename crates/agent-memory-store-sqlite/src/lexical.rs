@@ -169,6 +169,31 @@ impl Reads<'_> {
         Ok(out)
     }
 
+    /// P2 C7a: the queued memories (`memory_lex_pending`, newest first) that pass the filter.
+    pub fn lexical_pending(&self, f: &MemoryFilter, exclude_rules: bool, limit: u32) -> Result<Vec<LexHit>, StoreError> {
+        let mut sql = String::from(
+            "SELECT m.rid, m.text, m.search_extra FROM memories m WHERE m.rid IN
+               (SELECT rid FROM memory_lex_pending ORDER BY rid DESC LIMIT ?)",
+        );
+        let mut args = vec![rusqlite::types::Value::Integer(i64::from(limit))];
+        filter_sql(f, &mut sql, &mut args);
+        if exclude_rules {
+            sql.push_str(" AND m.authority <> 4");
+        }
+        sql.push_str(" ORDER BY m.rid DESC");
+        let mut st = self.0.prepare_cached(&sql).map_err(|e| err("lexical_pending", e))?;
+        let rows = st
+            .query_map(rusqlite::params_from_iter(args), |r| {
+                Ok(LexHit {
+                    rid: MemRid(r.get::<_, i64>(0)? as u64),
+                    score: 0.0,
+                    columns: vec![r.get(1)?, r.get(2)?],
+                })
+            })
+            .map_err(|e| err("lexical_pending", e))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("lexical_pending", e))
+    }
+
     /// H11: `mem_recent (recorded_at DESC)`, partial on the live statuses; the filter applied to
     /// the rows the index yields.
     pub fn recent(&self, f: &MemoryFilter, since: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError> {
@@ -267,6 +292,28 @@ impl Reads<'_> {
 }
 
 /// Creates the vocabulary tables on a connection.
+/// P2 C7a: indexes up to `max` queued memories, oldest first, in one statement (one FTS5 segment);
+/// a forgotten (status 5) memory leaves the queue unindexed.
+pub fn index_pending(c: &Connection, max: u32) -> Result<u64, StoreError> {
+    let e = |x| err("index_pending", x);
+    let (n, last): (i64, Option<i64>) = c
+        .query_row(
+            "SELECT count(*), max(rid) FROM (SELECT rid FROM memory_lex_pending ORDER BY rid LIMIT ?1)",
+            [i64::from(max)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(e)?;
+    let Some(last) = last else { return Ok(0) };
+    c.execute(
+        "INSERT INTO memory_fts(rowid, text, search_extra) SELECT m.rid, m.text, m.search_extra FROM memories m
+           WHERE m.rid IN (SELECT rid FROM memory_lex_pending WHERE rid <= ?1) AND m.status <> 5",
+        [last],
+    )
+    .map_err(e)?;
+    c.execute("DELETE FROM memory_lex_pending WHERE rid <= ?1", [last]).map_err(e)?;
+    Ok(n as u64)
+}
+
 pub fn create_vocab(c: &Connection) -> Result<(), StoreError> {
     c.execute_batch(VOCAB_DDL).map_err(|e| err("fts5vocab", e))
 }

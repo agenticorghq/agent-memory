@@ -1031,6 +1031,9 @@ CREATE INDEX mem_episode    ON memories(source_episode_rid) WHERE source_episode
 CREATE INDEX mem_supersedes ON memories(supersedes_rid) WHERE supersedes_rid IS NOT NULL;  -- the foreign key's child column
 
 -- Contentless FTS keyed by memories.rid: O(log n) maintenance; covers superseded memories for as-of.
+-- Round 42 (migration 0007, AM-ADR-126): the insert trigger queues the memory in
+-- memory_lex_pending instead, the pipeline indexes the queue in batches, and the update and delete
+-- triggers leave memory_fts alone for a queued memory (§10.3).
 CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_delete = 1,
                                            tokenize = 'porter unicode61 remove_diacritics 2');
 CREATE TRIGGER memory_fts_ai AFTER INSERT ON memories WHEN new.status <> 5 BEGIN
@@ -1866,6 +1869,14 @@ For one resolved entity with no cache hit (algorithm and output:
 Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached (§11).
 
 ### 10.3 Search at 1M memories: frequent terms and binary codes (S-3)
+
+**The lexical queue (round 42, AM-ADR-126).** A new memory is not indexed by its own commit: it
+waits in `memory_lex_pending`, and each pipeline round indexes up to 256 queued memories in one
+statement (one FTS5 segment). The lexical generator scores up to 1,000 queued memories that pass
+the read's filter in the core, with FTS5's formula and the statistics the index will have, and
+counts them in each term's document count, so a memory is found by its words at once and scores as
+it will once indexed. It took the 100-agent write capacity from about 2,900 to about 3,500 acks/s
+on the shared VM ([results](../crates/agent-memory-testkit/external-results/p2-c7a/README.md)).
 
 Spike S-3 found both misses on synthetic data; spike S-6 measured the fixes on real data (round 10),
 and spike S-8 measured libSQL's vector index against them; the follow-up run measured the vectors at

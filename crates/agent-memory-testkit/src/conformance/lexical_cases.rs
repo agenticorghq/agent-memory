@@ -49,6 +49,8 @@ pub(super) fn lexical_stats_docs_and_shapes(kind: BackendKind) -> Result<(), Str
         status: Some((Status::Retired, Some(RetiredReason::Retracted), Some(10))),
         ..Default::default()
     }]))?;
+    // C7a: a backend may queue new rows for the index; the pipeline's round indexes them.
+    s(w.index_pending(u32::MAX))?;
     s(w.commit())?;
     let r = s(f.store.read())?;
     // Retired rows leave the index: 5 rows (the rule included), their tokens over both columns.
@@ -153,6 +155,7 @@ pub(super) fn lexical_oversampling_retries(kind: BackendKind) -> Result<(), Stri
         rows.push(mem(&f.ids, &text, Kind::Fact, if i < 5 { 1 } else { 50 }));
     }
     let rids = s(w.insert_memories(&rows))?;
+    s(w.index_pending(u32::MAX))?;
     s(w.commit())?;
     let r = s(f.store.read())?;
     let early = MemoryFilter {

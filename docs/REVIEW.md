@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 42](#round-42-2026-12-10-p2-c7a-lexical-indexing-leaves-the-acknowledgement) (a new memory
+waits in a queue for the full-text index, so writes are about a quarter faster, and recall still
+finds it by its words at once), is first below, then
 [round 41](#round-41-2026-12-10-p2-c6b-entity-merges) (the admin merges two entities and can undo
-it, reads follow the merge, and near duplicates that are not people merge daily), is first below,
-then
+it, reads follow the merge, and near duplicates that are not people merge daily), then
 [round 40](#round-40-2026-12-10-p2-c6a-near-names-and-review) (a near spelling of a known name
 resolves to it, except for people and agents, whose near pairs wait in `review`), then
 [round 39](#round-39-2026-12-10-p2-c5b-replay) (each sleep cycle revisits the most salient recent
@@ -119,6 +121,38 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 42 (2026-12-10): P2 C7a, lexical indexing leaves the acknowledgement
+
+The first part of C7 ([plan](plans/p2.md), decision D1): the 100-agent write capacity left open in
+round 24. Migration 0007 (store schema 7) adds `memory_lex_pending` and rewrites the three
+`memory_fts` triggers. [Results](../crates/agent-memory-testkit/external-results/p2-c7a/README.md).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-126 | **New memories queue for the lexical index; recall scores the queue in the core**: inserting a memory no longer writes `memory_fts` in its own commit (one FTS5 segment per acknowledgement) but a row in `memory_lex_pending`; each pipeline round, paused or not, first indexes up to 256 queued memories, oldest first, in one statement and its own short lane operation (`WriteTxn::index_pending`), as they are then (a retired one leaves the queue unindexed); a round that indexed counts as work, so draining loops until the queue is empty. An update or delete of a queued memory leaves `memory_fts` alone. The lexical generator reads up to 1,000 queued memories that pass the read's filter (`ReadTxn::lexical_pending`, newest first), adds those holding a query term to each term's document count (so a word only a queued memory has is not `unmatched`), and scores them with FTS5's formula over the statistics the index will have once it holds them (the frequent-term threshold and the core's scores of indexed hits use the same statistics): a queued memory scores as it will once indexed (tested equal; the statistics count only the queued rows the read may see, so a queue holding rules or filtered rows shifts them slightly). Beyond 1,000 queued, the older ones are found by vector and graph until their round. `rebuild_derived` empties the queue. The memory backend indexes on write and queues nothing. **Measured (provisional, shared VM)**: 100 agents 2,747-3,007 to 3,421-3,602 acks/s, one agent 4,006-4,221 to 5,013-5,115; a full queue costs lexical search about 1 ms. The 10,000 acks/s target stays open for the reference runner (D2) |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Core | `read/lexical.rs` scores queued memories (`Pending`, `PENDING_SCAN` 1,000); `pipeline::run_round` indexes the queue before the pause check and claiming (`LEX_BATCH` 256); `ReadTxn::lexical_pending`, `WriteTxn::index_pending` (defaults for backends that index on write) |
+| SQLite | migration `0007_lexical_pending`; `lexical::index_pending`, `Reads::lexical_pending`; `rebuild_derived` clears the queue |
+| Docs | storage §10.3 (the queue), plan p2 status |
+| Tests | `c7_lexical_queue` (both backends: queued memories found first by a word only they hold, the same order once indexed, equal scores queued and indexed, a memory retracted while queued never indexed; a paused agent's queue still drains; a drain empties a queue longer than one round's batch); conformance lexical cases run the round's batch; fleet and plan tests at schema 7 |
+
+### Open
+
+- 100 agents at 10,000 acks/s: about 2.8x short on this VM; the rest is the memory row's indexes,
+  events, ops log, jobs and one `fsync` per single-writer commit. Measure on the reference runner.
+- The pool's periodic sweep wakes agents with ready jobs, not those with only a queue: a queue
+  left without jobs (a direct store write) drains at the agent's next write, import or first round
+  after a start.
+- Details (`detail_fts`) and episode messages (`episode_fts`) still index on write; capture-heavy
+  hosts may want the same queue for `episode_fts`.
+- C7b (the 1M fixture and its gates) is next.
 
 ## Round 41 (2026-12-10): P2 C6b, entity merges
 
