@@ -38,6 +38,9 @@ pub struct EngineConfig {
     /// Enqueue an extraction job for every captured episode (ingestion §4: "when a worker is
     /// configured"). Off by default: a store without a worker would only collect jobs.
     pub extract_jobs: bool,
+    /// C5: the summed salience of unreflected consolidated memories that queues a background
+    /// reflection (ingestion §8; with `extract_jobs` only, since a worker runs it).
+    pub reflection_threshold: f32,
     /// The agent's purpose as the extraction prompt shows it (ingestion §7.2); the self-model
     /// that would supply it is not built yet.
     pub extraction_purpose: String,
@@ -99,6 +102,7 @@ impl Default for EngineConfig {
             backpressure: Default::default(),
             embed_background_threads: 1,
             extract_jobs: false,
+            reflection_threshold: 5.0,
             extraction_purpose: "Remember what the people it talks to say about themselves, their lives, plans, preferences and the things they ask for, so later conversations can build on it.".into(),
         }
     }

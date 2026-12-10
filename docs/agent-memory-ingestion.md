@@ -547,6 +547,22 @@ runs when the summed salience of an agent's consolidated, unreflected memories (
   insight as supporting evidence for the identity job, which applies the gates
   ([model §8.4](agent-memory-model.md#84-gates-automatic-integrity-checks-not-approvals)).
 
+As built (C5, round 38): with extraction jobs on (a worker runs), the sleep cycle sums the
+salience of current, consolidated memories recorded after the store's reflection watermark that
+nothing cites as evidence and that are not the agent's own lessons (no outbound `EXEMPLIFIES` or
+`DERIVED_FROM`; rules, reflections, personal and external memories left out; from the newest
+1,000) and, past `model.reflection_threshold`
+(5.0), queues one `reflect` job (kind 7, target `r:*`, coalesced). A worker claims it with
+`kinds: ["reflect"]` (the built-in worker always asks); the claim moves the watermark to the
+newest memory it takes, so an empty or failed reflection is not repeated over the same memories and
+two jobs never share them. The input holds up to 30 of those memories as `m1`... (text, kind, day,
+salience, entity names), the 20 most salient lessons, up to 20 active rules and an empty self-model
+(identity is P3b). V18 as built: at most 5 insights; each cites at least two of
+the job's current memories (the one-memory-with-an-objective-outcome case waits for outcome
+columns), none personal or external, and does not repeat one memory's text; kind `lesson`, `fact`
+or `preference`; trust `agent`; staged under a trajectory like any lesson; `core_candidate`,
+`facet` and `counterpart` are read and ignored until P3b. The `reflected` event names the evidence.
+
 ## 9. Document projections
 
 agent-memory never stores or indexes documents. An agent's store keeps its own projection of a
@@ -764,7 +780,7 @@ yields the lane between batches.
 | --- | --- | --- |
 | `decay` | Each sleep cycle | Due rows by `tier_check_at` (H26): recompute activation, move tiers, remove cold vectors from the hot index, archive details by salience |
 | `replay` | Each sleep cycle | Top 20 unreplayed memories by `S × recency`: re-link against newer memories, attach late outcomes, raise `SUPPORTS`/`CONTRADICTS`, queue reflection |
-| `reflect` | When the threshold is crossed (§8) | Reflection job for the worker |
+| `reflect` | When the threshold is crossed (§8) | Reflection job for the worker (built in C5) |
 | `identity` | Each sleep cycle | Form, evolve and demote facets through their gates, end probations, record lineage, defer changes beyond the weekly drift budget ([model §8.2](agent-memory-model.md#82-formation-and-evolution-identity-emerges-from-memories)) |
 | `consolidate_entities` | Daily | Entity merges (§11) |
 | `purge` | Hourly | Time-expired memories out of the hot index and their `mentions.current` cleared; staged items of stale trajectories aborted; exposures (30 d), idempotency keys and stored responses (24 h), `ops_log` (90 d), events (30 d), dead jobs (30 d) expired |

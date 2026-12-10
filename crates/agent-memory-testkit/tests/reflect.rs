@@ -1,7 +1,8 @@
 //! Round 22 P1b closeout, item 4: `reflect` in record mode (interfaces §8.5): a lesson becomes a
 //! `lesson` memory with its self-report, linked to its evidence (`DERIVED_FROM` and `EXEMPLIFIES`),
 //! `helped` refs get a use event, `misled` and `irrelevant` ones add no activation; without a
-//! lesson the self-report goes to the evidence; prompt mode and `core` are `unsupported`.
+//! lesson the self-report goes to the evidence; `core` is `unsupported`; without arguments the
+//! prompt offers the session's salient memories no reflection cites yet (C5).
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
@@ -192,7 +193,6 @@ fn what_reflect_does_not_do_is_refused_with_its_field() {
             )
         };
         let cases = [
-            (json!({}), "unsupported", ""),
             (json!({"lesson": "x", "core": true}), "unsupported", "core"),
             (json!({"outcome": "success"}), "invalid_input", "outcome"),
             (json!({"lesson": "y".repeat(501)}), "invalid_input", "lesson"),
@@ -219,5 +219,40 @@ fn what_reflect_does_not_do_is_refused_with_its_field() {
             1,
             "{kind:?}"
         );
+    });
+}
+
+/// C5: prompt mode offers the session's memories that no reflection cites yet, with the questions.
+#[test]
+fn the_prompt_offers_unreflected_memories_of_the_session() {
+    both(|kind| {
+        let f = fx(kind);
+        let a = f.remember("The billing retry loop doubled the charge on timeouts");
+        let b = f.remember("Idempotency keys stopped the duplicate charges");
+        let r = f.agent("Reflect", json!({}));
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        let refs: Vec<&str> = r["data"]["prompt"]["memories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["ref"].as_str().unwrap())
+            .collect();
+        assert!(refs.contains(&a.as_str()) && refs.contains(&b.as_str()), "{kind:?}: {r}");
+        assert_eq!(r["data"]["prompt"]["questions"].as_array().unwrap().len(), 2, "{kind:?}");
+        let l = f.agent(
+            "Reflect",
+            json!({"lesson": "Retries of a charge need an idempotency key", "from": [a]}),
+        );
+        assert!(l["error"].is_null(), "{kind:?}: {l}");
+        let r = f.agent("Reflect", json!({}));
+        let refs: Vec<String> = r["data"]["prompt"]["memories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["ref"].as_str().unwrap().to_string())
+            .collect();
+        assert!(!refs.contains(&a) && refs.contains(&b), "{kind:?}: a is reflected now: {r}");
+        let lesson = l["data"]["lesson"]["ref"].as_str().unwrap().to_string();
+        assert!(!refs.contains(&lesson), "{kind:?}: the agent's own lesson is not offered back: {r}");
     });
 }

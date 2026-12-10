@@ -146,7 +146,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, A
                 JobKind::Link => link::run(txn, &lease, &ctx),
                 JobKind::Consolidate => consolidate::run(txn, &lease, now),
                 // Never claimed here: extraction belongs to workers (ingestion §7).
-                JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::ForgetPerson => Ok(()),
+                JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect | JobKind::ForgetPerson => Ok(()),
             };
             finish(txn, &lease, sp, result, now)
         });

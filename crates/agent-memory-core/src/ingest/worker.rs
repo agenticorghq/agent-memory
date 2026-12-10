@@ -57,7 +57,9 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let want_projection = inp.kinds.iter().any(|k| k == "projection");
     // C4c: `workspace` asks only for projections of documents the server read from its workspace.
     let want_workspace = want_projection || inp.kinds.iter().any(|k| k == "workspace");
-    if !want_episode && !want_workspace {
+    // C5: `reflect` jobs (background reflection) only when asked for by name.
+    let want_reflect = inp.kinds.iter().any(|k| k == "reflect");
+    if !want_episode && !want_workspace && !want_reflect {
         return Ok(Output::new(&ExtractClaimOutput { jobs: vec![] }));
     }
     let max = inp.max.unwrap_or(1).clamp(1, 8);
@@ -81,15 +83,32 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         let (claimed, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
             let mut claimed = Vec::new();
             let mut projected = Vec::new();
+            let mut reflections = Vec::new();
             let kinds: Vec<JobKind> = [
                 (want_episode, JobKind::Extract),
                 (want_projection, JobKind::Project),
                 (want_workspace, JobKind::ProjectWorkspace),
+                (want_reflect, JobKind::Reflect),
             ]
             .into_iter()
             .filter_map(|(w, k)| w.then_some(k))
             .collect();
             for l in txn.claim(&worker, &kinds, now, i64::from(lease_ms), left as u32)? {
+                if l.kind == JobKind::Reflect {
+                    match super::reflection::input(txn, &l.token, now)? {
+                        Some((input, refs)) => {
+                            if !txn.set_job_payload(l.job, &l.token, &refs)? {
+                                return Err(ApiError::internal("a claimed job lost its lease"));
+                            }
+                            reflections.push((l, input));
+                        }
+                        // Reflected meanwhile: nothing left to reflect on.
+                        None => {
+                            txn.finish(l.job, &l.token, &JobOutcome::Done)?;
+                        }
+                    }
+                    continue;
+                }
                 if matches!(l.kind, JobKind::Project | JobKind::ProjectWorkspace) {
                     match projection::job(&*txn, &l.target, now)? {
                         Some(j) => {
@@ -125,9 +144,20 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     }
                 }
             }
-            Ok((claimed, projected))
+            Ok((claimed, projected, reflections))
         })?;
-        let (claimed, projected) = claimed;
+        let (claimed, projected, reflections) = claimed;
+        for (l, input) in reflections {
+            out.push(Job {
+                job: job_id(&agent, l.job),
+                agent_id: agent.clone(),
+                kind: "reflect".into(),
+                lease: l.token.clone(),
+                lease_expires_at: Some(ms_timestamp(now + i64::from(lease_ms))),
+                schema: super::reflection::REFLECTION_1.into(),
+                input_json: input.to_string(),
+            });
+        }
         for (l, input) in projected {
             out.push(Job {
                 job: job_id(&agent, l.job),
@@ -201,8 +231,17 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let (done, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
         let lease = txn
             .leased_job(job)?
-            .filter(|l| l.token == token && matches!(l.kind, JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace))
+            .filter(|l| {
+                l.token == token
+                    && matches!(
+                        l.kind,
+                        JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect
+                    )
+            })
             .ok_or_else(|| ApiError::conflict("the lease was lost").field("lease"))?;
+        if lease.kind == JobKind::Reflect {
+            return reflect_submit(txn, &lease, &payload, &extractor.model, &ids, now);
+        }
         if matches!(lease.kind, JobKind::Project | JobKind::ProjectWorkspace) {
             return project_submit(
                 txn,
@@ -370,6 +409,56 @@ fn projection_keys(store: &dyn Store, job: JobRid, payload: &str) -> Vec<String>
     out.sort();
     out.dedup();
     out
+}
+
+/// C5: a `reflection/1` submit (V18), in the lane, guarded by the lease.
+fn reflect_submit(
+    txn: &mut dyn WriteTxn,
+    lease: &Lease,
+    payload: &str,
+    model: &str,
+    ids: &std::sync::Arc<dyn crate::ports::IdSource>,
+    now: Millis,
+) -> Result<Submitted, ApiError> {
+    let stored = txn.job_payload(lease.job)?;
+    match super::reflection::validate(&*txn, payload, stored.as_deref(), &lease.token, now) {
+        Err(why) => {
+            let retry = (lease.attempts < INVALID_RETRIES).then_some(now + jobs::BACKOFF_MS[0]);
+            let outcome = JobOutcome::Failed {
+                error: format!("invalid_payload: {why}"),
+                retry_at: retry,
+            };
+            if !txn.finish(lease.job, &lease.token, &outcome)? {
+                return Err(ApiError::conflict("the lease was lost").field("lease"));
+            }
+            Ok(Submitted {
+                out: ExtractSubmitOutput {
+                    rejected: vec![Rejection {
+                        path: String::new(),
+                        reason: format!("invalid_payload: {why}"),
+                    }],
+                    ..Default::default()
+                },
+                stale: None,
+                keys: vec![],
+            })
+        }
+        Ok((insights, rejected)) => {
+            let memories = super::reflection::apply(txn, &insights, model, ids, now)?;
+            if !txn.finish(lease.job, &lease.token, &JobOutcome::Done)? {
+                return Err(ApiError::conflict("the lease was lost").field("lease"));
+            }
+            Ok(Submitted {
+                out: ExtractSubmitOutput {
+                    memories,
+                    rejected: rejected.into_iter().map(|(path, reason)| Rejection { path, reason }).collect(),
+                    ..Default::default()
+                },
+                stale: None,
+                keys: vec![],
+            })
+        }
+    }
 }
 
 /// C4a2: a `projection/1` submit (V17), in the lane, guarded by the lease.

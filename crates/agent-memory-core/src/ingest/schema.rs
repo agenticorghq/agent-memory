@@ -131,11 +131,33 @@ pub const PROJECTION_1_SCHEMA: &str = r#"{
   }
 }"#;
 
+/// C5: the `reflection/1` output schema (ingestion §8); V18 is `reflection.rs`.
+pub const REFLECTION_1_SCHEMA: &str = r#"{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reflection/1",
+  "type": "object", "additionalProperties": false,
+  "required": ["insights"],
+  "properties": {
+    "insights": { "type": "array", "maxItems": 5, "items": {
+      "type": "object", "additionalProperties": false, "required": ["text", "kind", "evidence"],
+      "properties": {
+        "text": { "type": "string", "minLength": 8, "maxLength": 2000 },
+        "kind": { "enum": ["lesson", "fact", "preference"] },
+        "about": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 128 } },
+        "evidence": { "type": "array", "minItems": 2, "maxItems": 30, "items": { "type": "string" } },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "core_candidate": { "type": "boolean" },
+        "facet": { "enum": [null, "lesson", "style", "self_knowledge", "relationship"] },
+        "counterpart": { "type": ["string", "null"] } } } }
+  }
+}"#;
+
 /// The schema text for the `schema` operation and the extractors; `None` for an unknown id.
 pub fn text_of(id: &str) -> Option<&'static str> {
     match id {
         EPISODE_EXTRACTION_1 => Some(EPISODE_EXTRACTION_1_SCHEMA),
         super::projection::PROJECTION_1 => Some(PROJECTION_1_SCHEMA),
+        super::reflection::REFLECTION_1 => Some(REFLECTION_1_SCHEMA),
         _ => None,
     }
 }
@@ -263,6 +285,8 @@ mod tests {
     fn the_projection_schema_parses() {
         let v: Value = serde_json::from_str(PROJECTION_1_SCHEMA).unwrap();
         assert_eq!(v["$id"], "projection/1");
+        let v: Value = serde_json::from_str(REFLECTION_1_SCHEMA).unwrap();
+        assert_eq!(v["$id"], "reflection/1");
     }
 
     #[test]

@@ -12,8 +12,9 @@
 //!   and add no activation; `helped` and `misled` rate the preferences and lessons among them at
 //!   full weight (C2, recall §11).
 //!
-//! Prompt mode (nothing to record) is P2 and `core`/`facet` (a supporting memory for the identity
-//! job) wait for P3b's emergent formation: both answer `unsupported`.
+//! Prompt mode (nothing to record; C5) returns up to 8 salient memories of the session (or of the
+//! trajectory, or of the last day) that no reflection cites yet, with two questions. `core`/`facet`
+//! (a supporting memory for the identity job) wait for P3b's emergent formation: `unsupported`.
 
 use agent_memory_proto::v1::{EventKind, MemoryKind, ReflectInput, ReflectOutput, RememberInput};
 use prost::Message;
@@ -46,19 +47,95 @@ fn refs(txn: &dyn ReadTxn, field: &str, list: &[String]) -> Result<Vec<MemRid>, 
     Ok(out)
 }
 
-pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
-    let input: ReflectInput = decode_input(input)?;
-    ctx.set_input(&input);
-    let recording = input.outcome.is_some()
+/// The memories a prompt offers at most (interfaces §8.5).
+pub const PROMPT_MAX: usize = 8;
+/// The questions of the reflection prompt.
+pub const QUESTIONS: [&str; 2] = ["What will matter next time?", "Which memory helped or misled you?"];
+
+/// Whether a `reflect` call records something (otherwise it asks for the prompt).
+pub fn records(input: &ReflectInput) -> bool {
+    input.outcome.is_some()
         || input.lesson.is_some()
         || !input.from.is_empty()
         || !input.helped.is_empty()
         || !input.misled.is_empty()
-        || !input.irrelevant.is_empty();
-    if !recording {
-        return Err(ApiError::unsupported(
-            "reflect without arguments (the reflection prompt) arrives in P2",
-        ));
+        || !input.irrelevant.is_empty()
+}
+
+/// Prompt mode: salient unreflected memories of this session, trajectory or day, and the questions.
+fn prompt(ctx: &mut Ctx) -> Result<Output, ApiError> {
+    use crate::model::query::{MemoryFilter, MemoryQuery, Order};
+    let now = ctx.now;
+    let (session, trajectory) = (ctx.session_id(), ctx.meta.trajectory.clone().filter(|t| !t.is_empty()));
+    let txn = ctx.store()?.read()?;
+    let mut f = MemoryFilter::current(now);
+    f.own_trajectory = trajectory.clone();
+    let mut q = MemoryQuery::new(f);
+    // The newest 1,000 of the scope, then by salience (a trajectory has no query filter).
+    q.order = Order::Newest;
+    q.limit = 1_000;
+    match (&session, &trajectory) {
+        (Some(s), _) => q.session = Some(s.clone()),
+        (None, Some(_)) => {}
+        (None, None) => q.valid_from_in = Some((now - 86_400_000, now + 1)),
+    }
+    let mut items: Vec<Memory> = txn
+        .query(&q)?
+        .items
+        .into_iter()
+        .filter(|m| m.kind() != crate::model::enums::Kind::Rule && m.origin != Origin::Reflection)
+        .filter(|m| session.is_some() || trajectory.is_none() || m.trajectory == trajectory)
+        .collect();
+    let rids: Vec<MemRid> = items.iter().map(|m| m.rid).collect();
+    // Evidence already used (EXEMPLIFIES) and the agent's own lessons (DERIVED_FROM) drop out.
+    let used: std::collections::HashSet<MemRid> = txn
+        .links(
+            &rids,
+            crate::model::graph::Direction::Out,
+            Some(&[LinkType::Exemplifies, LinkType::DerivedFrom]),
+            1,
+        )?
+        .into_iter()
+        .map(|l| l.from)
+        .collect();
+    items.retain(|m| !used.contains(&m.rid));
+    items.sort_by(|a, b| b.appraisal.salience.total_cmp(&a.appraisal.salience));
+    items.truncate(PROMPT_MAX);
+    let mut text = crate::render::Text::new();
+    let mut memories = Vec::with_capacity(items.len());
+    for m in &items {
+        text.line(
+            "LIST",
+            crate::render::memory_line(
+                &m.r#ref,
+                Some(&agent_memory_proto::time::format_day(m.valid_from)),
+                &m.text,
+                m.trust,
+            ),
+        );
+        memories.push(crate::model::memory_to_wire(m, &*txn, None)?);
+    }
+    for q in QUESTIONS {
+        text.after(format!("REFLECT {q}"));
+    }
+    let rendered = text.render();
+    let mut out = Output::new(&ReflectOutput {
+        prompt: Some(agent_memory_proto::v1::ReflectPrompt {
+            memories,
+            questions: QUESTIONS.iter().map(|q| q.to_string()).collect(),
+        }),
+        text: rendered.clone(),
+        ..Default::default()
+    });
+    out.text = Some(rendered);
+    Ok(out)
+}
+
+pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
+    let input: ReflectInput = decode_input(input)?;
+    ctx.set_input(&input);
+    if !records(&input) {
+        return prompt(ctx);
     }
     if input.core || input.facet.is_some() {
         return Err(

@@ -5,6 +5,7 @@ pub mod apply;
 pub mod input;
 pub mod projection;
 pub mod projection_rules;
+pub mod reflection;
 pub mod schema;
 pub mod validate;
 pub mod worker;
