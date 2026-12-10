@@ -126,7 +126,7 @@ like the decay sweep, replay runs in the sleep cycle's slot (kind 6 stays reserv
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-123 | **Replay**: each sleep cycle (before the reflection check) takes the top `model.replay_batch` (20; 0 = off) memories by `S × recency` (recency halves weekly) among the newest 1,000 current, linked memories: consolidated, salience above 0, at most 30 days old, not a rule, a reflection or an outcome event, not replayed before, with at least one later memory. Each is compared with the memories recorded after it: an outcome event of the same trajectory (else the same session) is linked `FOLLOWED_BY` (at most 4; F1: no signal, the agent judges); a later memory with the same claim from another session `SUPPORTS` it and it gains support; a later current value of the same single-valued predicate with another object (left current because trust or `supersede_extracted` kept it) `CONTRADICTS` it, with a surprise signal and a re-appraisal for the later memory; later memories within cosine 0.85 of its vector in the engine's space are `RELATED` (at most 8, weighted by the cosine). A pair already linked either way is left alone. Replay adds no use event (model §6.1). Replayed rids are kept in store meta `replayed`, pruned to the scan window, so each memory is replayed once; a failed replay never fails the cycle |
+| AM-ADR-123 | **Replay**: each sleep cycle (before the reflection check) takes the top `model.replay_batch` (20; 0 = off) memories by `S × recency` (recency halves weekly) among the current, linked memories recorded in the last 30 days (at most the newest 1,000): consolidated, salience above 0, not a rule, a reflection or an outcome event, not replayed before, with at least one later memory. Each is compared with the memories recorded after it: an outcome event of the same trajectory (else, when either has none, the same session) is linked `FOLLOWED_BY` (at most 4; F1: no signal, the agent judges), and an outcome arriving after the replay is linked back to the replayed memories of its run by the next cycle (store meta `replay_outcomes`); a later memory with the same claim from another session `SUPPORTS` it and it gains support (reflections and outcome events are not witnesses); a later current value of the same single-valued predicate with another object (left current because trust or `supersede_extracted` kept it) `CONTRADICTS` it, with one surprise signal and a re-appraisal for the later memory; later memories within cosine 0.85 of its vector in the engine's space are `RELATED` (at most 8, weighted by the cosine). A pair already linked either way is left alone. Replay adds no use event (model §6.1). Replayed rids are kept in store meta `replayed` until they are 30 days old, so each memory is replayed once; a failed replay never fails the cycle |
 
 ### What changed
 
@@ -135,7 +135,7 @@ like the decay sweep, replay runs in the sleep cycle's slot (kind 6 stays reserv
 | Core | `pipeline/replay.rs` (`step`, `score`, `Replay`); `pipeline::decay::replay_agent`, called by `sleep_cycle` before the reflection check; `EngineConfig.replay_batch` |
 | Server | `model.replay_batch` (0-200, applied) |
 | Docs | ingestion §12 as built; model §5 as built; architecture §12 sample |
-| Tests | `c5_replay` (both backends, a word-hash embedder: a late outcome of the trajectory is `FOLLOWED_BY` with no signal, the same claim from another session `SUPPORTS` with support + 1, a near restatement is `RELATED`, an unrelated memory is not linked, a second cycle links nothing new; a zero batch turns replay off and the sleep cycle runs it); `extraction` (with `supersede_extracted` off, replay links the newer place of residence `CONTRADICTS` the older) |
+| Tests | `c5_replay` (both backends, a word-hash embedder: a late outcome of the trajectory is `FOLLOWED_BY` with no signal, the same claim from another session `SUPPORTS` with support + 1, a near restatement is `RELATED`, an unrelated memory is not linked, a second cycle links only an outcome of the run that arrived since (not one of another trajectory); a zero batch turns replay off and the sleep cycle runs it); `extraction` (with `supersede_extracted` off, replay links the newer place of residence `CONTRADICTS` the older) |
 
 ### Open
 
@@ -144,6 +144,7 @@ like the decay sweep, replay runs in the sleep cycle's slot (kind 6 stays reserv
 - Replay's `S × recency` picks one batch per cycle; on a store busier than 20 salient memories per
   cycle, the less salient ones age out of the 30-day window unreplayed (by design: replay is
   prioritized).
+- A failed replay is dropped silently, like the reflection check: the core has no logger yet.
 
 ## Round 38 (2026-12-10): P2 C5a, reflection
 

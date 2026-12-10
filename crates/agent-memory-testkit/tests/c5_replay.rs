@@ -1,6 +1,7 @@
 //! C5b through the engine on both backends ([plan](../../../docs/plans/p2.md)): each sleep cycle
 //! replays the top unreplayed memories by `S × recency` against the memories that arrived after
-//! them: a later outcome of the same trajectory is linked `FOLLOWED_BY` (with no signal, F1), the
+//! them: a later outcome of the same trajectory is linked `FOLLOWED_BY` (with no signal, F1; one
+//! arriving after the replay is linked by the next cycle), the
 //! same claim from another session `SUPPORTS` it, and near vectors are linked `RELATED`. A memory
 //! is replayed once; replay adds no use event (model §5, §6.1; ingestion §12).
 #![forbid(unsafe_code)]
@@ -204,9 +205,28 @@ fn replay_links_late_outcomes_supporting_claims_and_related_memories_once() {
         );
         assert_eq!(txn.support_counts(&[mfact.rid]).unwrap()[0].1, support_before + 1, "{kind:?}");
         drop(txn);
-        // Replayed once: a second cycle finds the same memories done.
+        // Replayed once: a second cycle links nothing new to them, except an outcome of their run
+        // that arrived since (an outcome of another trajectory is not theirs).
+        let late = |trajectory: &str, summary: &str| {
+            let o = f.call(
+                "Capture",
+                json!({"agent": AGENT, "session": {"id": "s9"}, "trajectory": trajectory}),
+                json!({"events": [{"outcome": {"source_kind": "ci", "outcome": "success", "summary": summary}}]}),
+                false,
+            );
+            assert!(o["error"].is_null(), "{o}");
+            o["data"]["accepted"][0]["ref"].as_str().unwrap().to_string()
+        };
+        let fixed = late("t1", "CI passed on the billing retry fix after the idempotency key");
+        let unrelated = late("t2", "CI passed on the coffee machine inventory script");
+        f.settle();
         let again = agent_memory_core::pipeline::decay::replay_agent(&f.engine, &AGENT.to_string()).unwrap();
-        assert_eq!((again.related, again.supports, again.outcomes), (0, 0, 0), "{kind:?}: {again:?}");
+        assert_eq!((again.related, again.supports, again.outcomes), (0, 0, 1), "{kind:?}: {again:?}");
+        let la = f.links(&a);
+        assert!(has(&la, &ma, LinkType::FollowedBy, &f.memory(&fixed)), "{kind:?}: {la:?}");
+        assert!(!has(&la, &ma, LinkType::FollowedBy, &f.memory(&unrelated)), "{kind:?}: {la:?}");
+        let third = agent_memory_core::pipeline::decay::replay_agent(&f.engine, &AGENT.to_string()).unwrap();
+        assert_eq!(third.outcomes, 0, "{kind:?}: {third:?}");
     }
 }
 
