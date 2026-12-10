@@ -147,6 +147,9 @@ round 24. Migration 0007 (store schema 7) adds `memory_lex_pending` and rewrites
 
 - 100 agents at 10,000 acks/s: about 2.8x short on this VM; the rest is the memory row's indexes,
   events, ops log, jobs and one `fsync` per single-writer commit. Measure on the reference runner.
+- The pool's periodic sweep wakes agents with ready jobs, not those with only a queue: a queue
+  left without jobs (a direct store write) drains at the agent's next write, import or first round
+  after a start.
 - Details (`detail_fts`) and episode messages (`episode_fts`) still index on write; capture-heavy
   hosts may want the same queue for `episode_fts`.
 - C7b (the 1M fixture and its gates) is next.
