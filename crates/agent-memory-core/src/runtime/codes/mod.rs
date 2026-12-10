@@ -27,7 +27,8 @@ pub mod popcount;
 /// Candidates per result (`search.code_candidates`, storage §10.3).
 pub const CODE_CANDIDATES: usize = 32;
 
-/// The resident codes of one space.
+/// The resident codes of one space, in `rid` order (a lookup is a binary search: no hash map to
+/// fill on a cold open).
 #[derive(Debug, Default)]
 pub struct CodeIndex {
     space: SpaceId,
@@ -36,39 +37,56 @@ pub struct CodeIndex {
     codes: Vec<u64>,
     rids: Vec<VecRid>,
     flags: Vec<u8>,
-    pos: HashMap<VecRid, usize>,
     dead: usize,
 }
 
 /// A removed entry's flag byte: never admitted.
 const DEAD: u8 = 0xff;
 
-fn pack(code: &[u8], words: usize) -> Vec<u64> {
-    let mut out = vec![0u64; words];
-    for (i, b) in code.iter().enumerate().take(words * 8) {
+/// Packs a code's bytes into `words` little-endian words.
+fn pack_into(code: &[u8], out: &mut [u64]) {
+    out.fill(0);
+    for (i, b) in code.iter().enumerate().take(out.len() * 8) {
         out[i / 8] |= u64::from(*b) << ((i % 8) * 8);
     }
+}
+
+fn pack(code: &[u8], words: usize) -> Vec<u64> {
+    let mut out = vec![0u64; words];
+    pack_into(code, &mut out);
     out
 }
 
 impl CodeIndex {
-    /// Builds the index of `space` from its code rows.
-    pub fn build(space: &EmbeddingSpace, rows: Vec<CodeRow>) -> CodeIndex {
+    /// An empty index of `space` with room for `capacity` entries.
+    pub fn with_capacity(space: &EmbeddingSpace, capacity: usize) -> CodeIndex {
         let words = (space.dims as usize).div_ceil(64);
-        let mut ix = CodeIndex {
+        CodeIndex {
             space: space.id,
             centre: space.code_center.clone(),
             words,
-            codes: Vec::with_capacity(rows.len() * words),
-            rids: Vec::with_capacity(rows.len()),
-            flags: Vec::with_capacity(rows.len()),
-            pos: HashMap::with_capacity(rows.len()),
+            codes: Vec::with_capacity(capacity * words),
+            rids: Vec::with_capacity(capacity),
+            flags: Vec::with_capacity(capacity),
             dead: 0,
-        };
+        }
+    }
+
+    /// Builds the index of `space` from its code rows.
+    pub fn build(space: &EmbeddingSpace, rows: Vec<CodeRow>) -> CodeIndex {
+        let mut ix = CodeIndex::with_capacity(space, rows.len());
         for r in rows {
-            ix.upsert(&r);
+            ix.add(r.rid, &r.code, r.flags);
         }
         ix
+    }
+
+    /// Builds the index of `space` straight from the store's code table (one sequential read, no
+    /// row allocated: storage §10.3's cold open).
+    pub fn load(space: &EmbeddingSpace, txn: &dyn ReadTxn) -> Result<CodeIndex, StoreError> {
+        let mut ix = CodeIndex::with_capacity(space, 0);
+        txn.scan_codes(space.id, &mut |rid, code, flags| ix.add(rid, code, flags))?;
+        Ok(ix)
     }
 
     pub fn space(&self) -> SpaceId {
@@ -84,28 +102,41 @@ impl CodeIndex {
         self.rids.len() == self.dead
     }
 
-    /// Adds an entry or replaces its code and flags.
-    pub fn upsert(&mut self, row: &CodeRow) {
-        let packed = pack(&row.code, self.words);
-        match self.pos.get(&row.rid) {
-            Some(&i) => {
-                self.codes[i * self.words..(i + 1) * self.words].copy_from_slice(&packed);
+    fn find(&self, rid: VecRid) -> Result<usize, usize> {
+        match self.rids.last() {
+            Some(last) if *last < rid => Err(self.rids.len()),
+            _ => self.rids.binary_search(&rid),
+        }
+    }
+
+    /// Adds an entry or replaces its code and flags; entries stay in `rid` order (appending a new
+    /// highest `rid`, the usual case, moves nothing).
+    pub fn add(&mut self, rid: VecRid, code: &[u8], flags: u8) {
+        let w = self.words;
+        match self.find(rid) {
+            Ok(i) => {
+                pack_into(code, &mut self.codes[i * w..(i + 1) * w]);
                 if self.flags[i] == DEAD {
                     self.dead -= 1;
                 }
-                self.flags[i] = row.flags;
+                self.flags[i] = flags;
             }
-            None => {
-                self.pos.insert(row.rid, self.rids.len());
-                self.rids.push(row.rid);
-                self.flags.push(row.flags);
-                self.codes.extend_from_slice(&packed);
+            Err(i) => {
+                let packed = pack(code, w);
+                self.rids.insert(i, rid);
+                self.flags.insert(i, flags);
+                self.codes.splice(i * w..i * w, packed);
             }
         }
     }
 
+    /// Adds an entry or replaces its code and flags.
+    pub fn upsert(&mut self, row: &CodeRow) {
+        self.add(row.rid, &row.code, row.flags);
+    }
+
     pub fn set_flags(&mut self, rid: VecRid, flags: u8) {
-        if let Some(&i) = self.pos.get(&rid) {
+        if let Ok(i) = self.find(rid) {
             if self.flags[i] == DEAD && flags != DEAD {
                 self.dead -= 1;
             }
@@ -115,7 +146,7 @@ impl CodeIndex {
 
     /// Flags an entry removed; the index compacts when removals pass 10 %.
     pub fn remove(&mut self, rid: VecRid) {
-        if let Some(&i) = self.pos.get(&rid) {
+        if let Ok(i) = self.find(rid) {
             if self.flags[i] != DEAD {
                 self.flags[i] = DEAD;
                 self.dead += 1;
@@ -136,7 +167,6 @@ impl CodeIndex {
         };
         for i in 0..self.rids.len() {
             if self.flags[i] != DEAD {
-                ix.pos.insert(self.rids[i], ix.rids.len());
                 ix.rids.push(self.rids[i]);
                 ix.flags.push(self.flags[i]);
                 ix.codes.extend_from_slice(&self.codes[i * w..(i + 1) * w]);
@@ -196,7 +226,10 @@ pub fn rerank(
     k: usize,
     f: &MemoryFilter,
 ) -> Result<Vec<(MemRid, f32)>, StoreError> {
-    let rows = txn.vectors(space, candidates)?;
+    // In `rid` order: neighbouring rows share the B-tree's pages and the disk's read-ahead.
+    let mut sorted = candidates.to_vec();
+    sorted.sort_unstable();
+    let rows = txn.vectors(space, &sorted)?;
     let mut scored: Vec<(MemRid, f32)> = rows
         .iter()
         .map(|r| (r.memory, r.vec.iter().zip(query).map(|(a, b)| a * b).sum::<f32>()))
@@ -328,7 +361,7 @@ impl Codes {
         {
             let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
             match g.as_mut() {
-                None => *g = Some(CodeIndex::build(&space, txn.codes(space.id)?)),
+                None => *g = Some(CodeIndex::load(&space, txn)?),
                 Some(ix) => {
                     for (_, row) in txn.codes_of(space.id, pending)? {
                         ix.set_flags(row.rid, row.flags);

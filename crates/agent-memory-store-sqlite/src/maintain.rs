@@ -151,6 +151,7 @@ pub fn requeue_dead(c: &Connection, now: Millis) -> Result<u64, StoreError> {
 }
 
 pub fn purge_all_content(c: &Connection, now: Millis, reason: &str) -> Result<u64, StoreError> {
+    crate::code_snapshot::remove_all(c);
     let run = |sql: &str| c.execute(sql, params![now, reason]).map_err(|e| err("purge_all_content", e));
     run("INSERT OR REPLACE INTO tombstones(id, kind, deleted_at, reason) SELECT id, 'memory', ?1, ?2 FROM memories")?;
     run("INSERT OR REPLACE INTO tombstones(id, kind, deleted_at, reason) SELECT id, 'episode', ?1, ?2 FROM episodes")?;

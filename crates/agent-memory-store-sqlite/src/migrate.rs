@@ -85,6 +85,14 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    // P2 C7c (round 45): the change log of the code snapshot files.
+    Step {
+        version: 9,
+        name: "0009_code_snapshots",
+        sql: include_str!("../../../migrations/sqlite/store/0009_code_snapshots.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

@@ -381,28 +381,56 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
     }
     let mut gates: Vec<(String, String, bool)> = Vec::new();
 
-    // Cold code index: the store's files dropped from the OS page cache, then a fresh backend.
+    // Cold code index: the store closed once (which writes its code snapshot, round 45), its files
+    // dropped from the OS page cache, then a fresh backend; measured from the table (snapshot set
+    // aside) and from the snapshot.
+    {
+        let eng = engine(&o.root, None)?;
+        let store = eng.store(AGENT).map_err(|e| e.to_string())?.ok_or("no store")?;
+        store.close().map_err(|e| e.to_string())?;
+    }
     let files: Vec<PathBuf> = walk(&o.root);
-    let dropped = files.iter().filter(|f| agent_memory_platform::fadvise_dontneed(f)).count();
-    let eng = engine(&o.root, None)?;
-    let store = eng.store(AGENT).map_err(|e| e.to_string())?.ok_or("no store")?;
-    let t = Instant::now();
-    let (built, n_codes) = {
+    let snaps: Vec<PathBuf> = files
+        .iter()
+        .filter(|f| f.file_name().is_some_and(|n| n.to_string_lossy().starts_with("codes-")))
+        .cloned()
+        .collect();
+    let cold = || -> Result<(Duration, usize, (usize, usize)), String> {
+        let now = walk(&o.root);
+        let dropped = (now.iter().filter(|f| agent_memory_platform::fadvise_dontneed(f)).count(), now.len());
+        let eng = engine(&o.root, None)?;
+        let store = eng.store(AGENT).map_err(|e| e.to_string())?.ok_or("no store")?;
+        let t = Instant::now();
         let txn = store.read().map_err(|e| e.to_string())?;
         let space = txn.spaces().map_err(|e| e.to_string())?.into_iter().next().ok_or("no space")?;
-        let ix = CodeIndex::build(&space, txn.codes(space.id).map_err(|e| e.to_string())?);
-        (t.elapsed(), ix.len())
+        let ix = CodeIndex::load(&space, txn.as_ref()).map_err(|e| e.to_string())?;
+        Ok((t.elapsed(), ix.len(), dropped))
     };
+    let aside = |from: &PathBuf, to: &PathBuf| std::fs::rename(from, to).map_err(|e| e.to_string());
+    for f in &snaps {
+        aside(f, &f.with_extension("off"))?;
+    }
+    let from_table = cold();
+    for f in &snaps {
+        aside(&f.with_extension("off"), f)?;
+    }
+    let (table_t, _, _) = from_table?;
+    let (built, n_codes, dropped) = cold()?;
     out.push_str(&format!(
-        "- cold code index: {n_codes} codes read and indexed in {:.0} ms ({dropped} of {} files dropped from the page cache first)\n",
+        "- cold code index: {n_codes} codes read and indexed in {:.0} ms from the code snapshot ({} file), {:.0} ms from the table ({} of {} files dropped from the page cache first)\n",
         ms(built),
-        files.len()
+        if snaps.is_empty() { "no" } else { "one" },
+        ms(table_t),
+        dropped.0,
+        dropped.1
     ));
     gates.push((
         "code index after a cold open".into(),
         format!("{:.0} ms (<= 1,000)", ms(built)),
         ms(built) <= 1_000.0,
     ));
+    let eng = engine(&o.root, None)?;
+    let store = eng.store(AGENT).map_err(|e| e.to_string())?.ok_or("no store")?;
 
     // Recall@50 of the code path against exact cosine.
     let centre = embedder.space().code_center.clone();
@@ -482,7 +510,22 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
     drop(store);
     drop(eng);
 
-    // Recall through the engine: lexical and graph (no embedder), then full.
+    // Recall through the engine: lexical and graph (no embedder), then full. "Warm" is a store in
+    // use: its files are read once into the page cache first (the cold-index step above dropped
+    // them), and the corpus's vectors leave the bench's memory.
+    drop(vecs);
+    let t = Instant::now();
+    let mut warmed = 0u64;
+    for f in &files {
+        if let Ok(mut h) = std::fs::File::open(f) {
+            warmed += std::io::copy(&mut h, &mut std::io::sink()).unwrap_or(0);
+        }
+    }
+    out.push_str(&format!(
+        "\n- warm-up: the store's files ({:.1} GB) read once in {:.0} s\n",
+        warmed as f64 / 1e9,
+        t.elapsed().as_secs_f64()
+    ));
     out.push_str(
         "\n| recall (warm, render none) | calls | p50 ms | p95 ms | p99 ms | vector late |\n| --- | ---: | ---: | ---: | ---: | ---: |\n",
     );

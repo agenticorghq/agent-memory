@@ -1,9 +1,12 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 45](#round-45-2026-12-10-p2-c7c-the-two-open-1m-gates) (both open 1M gates pass: full recall
+was measured on a cold store, and the code index now loads from a contiguous snapshot file), is
+first below, then
 [round 44](#round-44-2026-12-10-p2-c7b-one-million-memories) (the engine measured at 1M
 memories: three slow reads found and fixed, recall under budget except when the query is embedded),
-is first below, then
+then
 [round 43](#round-43-2026-12-10-p2-c8-tpm-device-keys-through-agent-memory-keys) (a device key can
 live in the TPM, used through a small helper so the light CLI links no TPM library), then
 [round 42](#round-42-2026-12-10-p2-c7a-lexical-indexing-leaves-the-acknowledgement) (a new memory
@@ -126,6 +129,47 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 45 (2026-12-10): P2 C7c, the two open 1M gates
+
+The two gates round 44 left open, closed in code on the same shared VM
+([results](../crates/agent-memory-testkit/external-results/p2-c7c/README.md); provisional, D2).
+Migration 0009 (store schema 9); no IDL change.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-129 | **The code index loads from a contiguous snapshot file, kept exact by a change log.** When a store closes or checkpoints, each space of at least 50,000 codes is copied in rid order to `codes-<space>.snap` beside the store file, with the `memory_codes_log` sequence number `S` and a BLAKE3 hash; `store_meta` records `S` and the hash in the transaction that prunes the log up to `S`. Only spaces with a snapshot log their code updates and deletions (migration 0009's triggers). A load uses the file when its `S` and hash are the ones in the reader's snapshot, rereads the logged rows and the rows above the file's top rid, and merges them in rid order; a long log, a logged top row (its rid may be reused below the top), a missing, foreign or damaged file read the table instead. The table stays the authority; the file goes with the content (`secure_cleanup`, purge). The resident index keeps no rid-to-slot hash map (rids arrive sorted: a binary search). |
+
+### Measured (1M memories; three runs)
+
+| gate | budget | round 44 | round 45 |
+| --- | ---: | ---: | ---: |
+| `recall` full p95 | ≤ 100 ms | 83-135 | 74-83: pass |
+| cold code index | ≤ 1 s | 0.67-1.55 s | 0.22-0.27 s (table: 1.13-1.34 s): pass |
+| other five gates | | pass | pass |
+
+Full recall needed no engine change: round 44's bench ran the "warm" recalls right after dropping
+the store from the page cache for the cold-index step, so every rerank read its vectors from disk.
+The bench now reads the store's files once first. Ranking candidates from the codes alone to read
+fewer vectors was tried and dropped (recall@50 about 0.86).
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| SQLite | migration `0009_code_snapshots`; new `code_snapshot.rs`; `ReadTxn::scan_codes` reads the snapshot or scans the table without copying rows; `close` and `checkpoint` write snapshots, `secure_cleanup` and purge remove them |
+| Core | `CodeIndex::load` builds from `scan_codes`; the index drops its hash map; the rerank reads its vectors in rid order |
+| Bench | `scale` closes the store before the cold step, measures it from the table and from the snapshot, and warms the store before the recall runs |
+| Docs | storage §10.3 (snapshots, the 1M results) and the DDL; plan p2 status |
+| Tests | `code_snapshot.rs` (exact after updates, deletions, new codes, a reused top rid, a foreign or damaged file, secure cleanup; no file for a small space); fleet and plan tests at schema 9 |
+
+### Open
+
+- The reference runner (D2) can confirm both numbers; the code path no longer depends on its disk.
+- A store that never closes or checkpoints keeps its log growing; past a quarter of the rows the load
+  reads the table, and the next close or checkpoint writes a new file.
 
 ## Round 44 (2026-12-10): P2 C7b, one million memories
 

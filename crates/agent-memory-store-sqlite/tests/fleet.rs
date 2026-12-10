@@ -219,7 +219,7 @@ fn migrate_on_a_current_store_applies_nothing() {
     let id = new_store(b.as_ref(), 0);
     let s = b.open(&id).unwrap();
     let rep = s.migrate(&MigrationPlan { max_steps: 0 }).unwrap();
-    assert_eq!((rep.from, rep.to, rep.remaining), (8, 8, 0));
+    assert_eq!((rep.from, rep.to, rep.remaining), (9, 9, 0));
     assert!(rep.applied.is_empty());
     let _ = std::fs::remove_dir_all(r);
 }

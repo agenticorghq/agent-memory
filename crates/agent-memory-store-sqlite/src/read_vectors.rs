@@ -54,6 +54,35 @@ impl Reads<'_> {
         it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("codes", e))
     }
 
+    /// [`Reads::codes`] without a row allocated: each row's code is lent to `f`, in `rid` order;
+    /// from the space's snapshot file and the changes since when it is usable (round 45,
+    /// [`crate::code_snapshot`]), else from the table.
+    pub fn scan_codes(&self, space: SpaceId, f: &mut dyn FnMut(VecRid, &[u8], u8)) -> Result<(), StoreError> {
+        if crate::code_snapshot::load(self.0, space, f)? {
+            return Ok(());
+        }
+        self.scan_range(space, i64::MIN, i64::MAX, f)
+    }
+
+    /// The rows of `rid` in `[from, to)`, in order, on this connection.
+    fn scan_range(&self, space: SpaceId, from: i64, to: i64, f: &mut dyn FnMut(VecRid, &[u8], u8)) -> Result<(), StoreError> {
+        let mut st = self
+            .0
+            .prepare_cached("SELECT rid, code, flags FROM memory_codes WHERE space_id = ?1 AND rid >= ?2 AND rid < ?3 ORDER BY rid")
+            .map_err(|e| err("codes", e))?;
+        let mut rows = st.query(params![space, from, to]).map_err(|e| err("codes", e))?;
+        while let Some(r) = rows.next().map_err(|e| err("codes", e))? {
+            let rid = VecRid(r.get::<_, i64>(0).map_err(|e| err("codes", e))? as u64);
+            let code = r
+                .get_ref(1)
+                .and_then(|v| v.as_blob().map_err(Into::into))
+                .map_err(|e| err("codes", e))?;
+            let flags = r.get::<_, i64>(2).map_err(|e| err("codes", e))? as u8;
+            f(rid, code, flags);
+        }
+        Ok(())
+    }
+
     pub fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError> {
         let mut st = self
             .0
