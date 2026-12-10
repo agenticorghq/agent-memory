@@ -170,6 +170,13 @@ fn hot_queries_use_their_indexes() {
             "SEARCH mentions USING",
         ),
         (
+            "H8/H9 ending later (C7b)",
+            "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_valid_to
+               JOIN mentions x ON x.memory_rid = m.rid
+             WHERE m.valid_to > ? AND m.status IN (2,3,4) AND x.current = 0 AND x.node_rid IN (?)",
+            "mem_valid_to",
+        ),
+        (
             "H8/H9 staged (C7b)",
             "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_staged
                JOIN mentions x ON x.memory_rid = m.rid

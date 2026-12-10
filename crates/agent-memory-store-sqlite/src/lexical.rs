@@ -17,12 +17,21 @@ pub const VOCAB_DDL: &str = "CREATE VIRTUAL TABLE IF NOT EXISTS temp.memory_fts_
 /// Document counts at least this large are cached ([`Reads::term_docs`]).
 pub const DOCS_CACHE_MIN: u64 = 5_000;
 /// How long a cached document count is reused at most.
-pub const DOCS_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+pub const DOCS_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 /// Cached counts kept at most (the cache is emptied when full).
 const DOCS_CACHE_CAP: usize = 4_096;
 
-/// (store file, details index, stem) -> (documents, the index's rows then, when).
-type DocsCache = std::collections::HashMap<(String, bool, String), (u64, u64, std::time::Instant)>;
+/// A cached document count: the count, the index's rows then, when, and the store's `store_id`.
+#[derive(Clone)]
+struct Cached {
+    docs: u64,
+    rows: u64,
+    at: std::time::Instant,
+    store: String,
+}
+
+/// (store file, details index, stem) -> its cached count.
+type DocsCache = std::collections::HashMap<(String, bool, String), Cached>;
 
 fn docs_cache() -> &'static std::sync::Mutex<DocsCache> {
     static CACHE: std::sync::OnceLock<std::sync::Mutex<DocsCache>> = std::sync::OnceLock::new();
@@ -81,45 +90,80 @@ impl Reads<'_> {
     }
 
     /// Document counts of the stems (`fts5vocab`, which walks the term's whole posting list: about
-    /// 5 ms for a term in 100,000 of 1M memories). A count of at least [`DOCS_CACHE_MIN`] is kept
-    /// per store file and reused while the index's row count stays within 1 % of the count's and
-    /// for at most [`DOCS_CACHE_TTL`]: such a term's idf moves by far less than the rounding of
-    /// its score in that time, and small stores, whose counts are exact, never use it.
+    /// 5 ms for a term in 100,000 of 1M memories). On a reader, a count of at least
+    /// [`DOCS_CACHE_MIN`] is kept per store (file and `store_id`) and reused for at most
+    /// [`DOCS_CACHE_TTL`] while the index's row count has moved by at most 2 % of the count: the
+    /// term's idf then moves by far less than the rounding of its score. Small stores, whose counts
+    /// stay exact, never reach the cache; the writer's transaction neither reads nor fills it.
     pub fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError> {
         let path = self.0.path().unwrap_or_default().to_string();
-        let rows = if path.is_empty() { 0 } else { self.lexical_stats(index)?.rows };
         let mut st = self
             .0
             .prepare_cached(&format!("SELECT doc FROM temp.{}_vocab WHERE term = ?", table(index)))
             .map_err(|e| err("term_docs", e))?;
+        // The store's identity and the index's rows, read once and only when the cache is used
+        // (`None` on the writer or an in-memory database).
+        let mut ctx: Option<Option<(String, u64)>> = None;
+        let context = |ctx: &mut Option<Option<(String, u64)>>| -> Result<Option<(String, u64)>, StoreError> {
+            if ctx.is_none() {
+                let (id, reader): (Option<String>, i64) = self
+                    .0
+                    .query_row(
+                        "SELECT (SELECT value FROM store_meta WHERE key = 'store_id'), (SELECT query_only FROM pragma_query_only())",
+                        [],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .map_err(|e| err("term_docs", e))?;
+                *ctx = Some(match (id, reader == 1 && !path.is_empty()) {
+                    (Some(id), true) => Some((id, self.lexical_stats(index)?.rows)),
+                    _ => None,
+                });
+            }
+            Ok(ctx.clone().flatten())
+        };
         let now = std::time::Instant::now();
-        stems
-            .iter()
-            .map(|s| {
-                let key = (path.clone(), index == LexIndex::Details, s.clone());
-                if rows > 0 {
-                    if let Some((docs, at_rows, at)) = docs_cache().lock().ok().and_then(|c| c.get(&key).copied()) {
-                        if now.duration_since(at) < DOCS_CACHE_TTL && rows.abs_diff(at_rows) * 100 <= at_rows {
-                            return Ok(docs.min(rows));
-                        }
+        let mut out = Vec::with_capacity(stems.len());
+        for s in stems {
+            let key = (path.clone(), index == LexIndex::Details, s.clone());
+            let cached = if path.is_empty() {
+                None
+            } else {
+                docs_cache().lock().ok().and_then(|c| c.get(&key).cloned())
+            };
+            if let Some(e) = cached {
+                if let Some((id, rows)) = context(&mut ctx)? {
+                    if e.store == id && now.duration_since(e.at) < DOCS_CACHE_TTL && rows.abs_diff(e.rows) * 50 <= e.docs {
+                        out.push(e.docs.min(rows));
+                        continue;
                     }
                 }
-                let docs = st
-                    .query_row([s], |r| r.get::<_, i64>(0))
-                    .optional()
-                    .map(|d| d.unwrap_or(0) as u64)
-                    .map_err(|e| err("term_docs", e))?;
-                if rows > 0 && docs >= DOCS_CACHE_MIN {
+            }
+            let docs = st
+                .query_row([s], |r| r.get::<_, i64>(0))
+                .optional()
+                .map(|d| d.unwrap_or(0) as u64)
+                .map_err(|e| err("term_docs", e))?;
+            if docs >= DOCS_CACHE_MIN {
+                if let Some((store, rows)) = context(&mut ctx)? {
                     if let Ok(mut c) = docs_cache().lock() {
                         if c.len() >= DOCS_CACHE_CAP {
                             c.clear();
                         }
-                        c.insert(key, (docs, rows, now));
+                        c.insert(
+                            key,
+                            Cached {
+                                docs,
+                                rows,
+                                at: now,
+                                store,
+                            },
+                        );
                     }
                 }
-                Ok(docs)
-            })
-            .collect()
+            }
+            out.push(docs);
+        }
+        Ok(out)
     }
 
     fn match_rows(&self, q: &LexQuery, n: u32) -> Result<Vec<(MemRid, f64)>, StoreError> {

@@ -1495,10 +1495,12 @@ Notes:
   reads at now without staged rows (staging arrives in P2), when the P1a bench needs it at 100k or
   1M. The memory backend keeps no such column. **Round 44 (AM-ADR-128) does so:** a read at now
   whose statuses are all current ones walks `current = 1` in the index's order until `limit` rows
-  pass the filter, reads the caller's own staged rows through `mem_staged`, and counts the fan from
-  the index (exactly, through the join, when the read has a trust floor or fewer statuses); reads
-  as of a time keep the exact shape. The rows are the exact shape's; the fan may also count a
-  current mention whose memory is not valid at now (a time-bounded one until the hourly purge).
+  pass the filter, adds the rows the filter admits outside `current` (a `valid_to` still ahead,
+  through `mem_valid_to`; the caller's own staged rows, through `mem_staged`), and counts the fan
+  exactly when no node filled its limit, else from the index (through the join for a trust floor or
+  fewer statuses); reads as of a time keep the exact shape. The rows are the exact shape's; a fan
+  from the index may also count a current mention whose memory is not valid at now (not valid yet,
+  or time-bounded until the hourly purge).
 - **Every foreign key whose parent rows are deleted in bulk has an index on its child column**
   (plain, or partial on `IS NOT NULL`, which an equality lookup can use), so a purge never scans a
   large table per deleted row: `memory_vectors(memory_rid)`, `memory_codes(rid)`,
@@ -1882,9 +1884,9 @@ Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached 
 **At 1M (round 44, AM-ADR-128).** On the pinned 1M fixture (1M Wikipedia sentences with real
 embeddings, 100k entities, 1.2M mentions) the binary codes keep recall@50 at 0.977 for sentences and
 0.969 for questions; H16 p95 is 33-35 ms mixed and 12-14 ms frequent-only; `recall` lexical + graph
-p95 38-43 ms. A document count of at least 5,000 is cached per store file while the index's rows stay
-within 1 % of the count's, for at most 10 minutes (`fts5vocab` reads a term's whole posting list:
-15-26 ms per question for frequent words). Full `recall` (83-135 ms p95) and the cold code index
+p95 38-43 ms. On a reader, a document count of at least 5,000 is cached per store (file and
+`store_id`) for at most 60 s, while the index's rows have moved by at most 2 % of the count
+(`fts5vocab` reads a term's whole posting list: 15-26 ms per question for frequent words). Full `recall` (83-135 ms p95) and the cold code index
 (0.7-1.5 s) stay open on the shared VM: the first is the rerank's 1,600 vector reads, the second the
 VM disk ([results](../crates/agent-memory-testkit/external-results/p2-c7b/README.md)).
 

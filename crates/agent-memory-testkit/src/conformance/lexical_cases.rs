@@ -318,6 +318,12 @@ pub(super) fn mentions_indexed_shape_matches_exact(kind: BackendKind) -> Result<
             valid_to: Some(Some(5 * DAY)),
             ..Default::default()
         },
+        // Ends after now: no longer `current` in the index, still valid now.
+        MemoryChange {
+            rid: rids[35],
+            valid_to: Some(Some(35 * DAY)),
+            ..Default::default()
+        },
         MemoryChange {
             rid: rids[25],
             status: Some(retired),

@@ -42,11 +42,12 @@ under each recall row.
    that pass the filter, and the fan is counted from the index (storage §7.4 had allowed this since
    round 15). Graph p95: 4-6 ms. A conformance case checks that this shape returns exactly what the
    exact shape returns (staging, retirement, supersession, adoption, probation, personal rows, ties,
-   a merged group, five filters, both orders, four limits).
+   a `valid_to` still ahead, a merged group, five filters, both orders, four limits).
 3. **Counting a common word's documents walked its posting list.** `fts5vocab` counts a term's
-   documents by reading its whole posting list: 15-26 ms per question for the frequent words. Counts
-   of at least 5,000 documents are cached per store file while the index's row count stays within
-   1 % and for at most 10 minutes. Frequent-only H16 p95: 37.5 to 14 ms.
+   documents by reading its whole posting list: 15-26 ms per question for the frequent words. On a
+   reader, counts of at least 5,000 documents are cached per store (file and `store_id`) for at most
+   60 s, while the index's row count has moved by at most 2 % of the count. Frequent-only H16 p95:
+   37.5 to 14 ms.
 4. **The vector step read every candidate's memory row.** It now checks the filter on the memory
    rows best first, a chunk at a time, until `k` pass.
 

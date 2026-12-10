@@ -4,14 +4,14 @@
 //! The exact shape joins every mention of the node to its memory and applies the read's filter to
 //! the rows; at 1M memories a node with 20,000 mentions costs about 30 ms per read and 55 ms for
 //! its count. A read at now over the current statuses (every recall) takes the indexed shape
-//! instead (storage §7.4 notes, round 15): `mentions.current = 1`, kept by `memory_mentions_au`,
-//! narrows the index range, the index carries the read's whole order, so a read stops after
-//! `limit` rows that pass the filter, and the fan is counted from the index alone (for the three
-//! current statuses and no trust floor; otherwise exactly). The caller's own
-//! staged rows, which are never `current`, are read through `mem_staged`. The rows returned are the
-//! exact shape's; the fan may also count a current mention whose memory the filter leaves out
-//! (a time-bounded memory past its `valid_to` until the hourly purge, one not valid yet), which
-//! only damps the node's spread a little more.
+//! instead (storage §7.4 notes, round 44): `mentions.current = 1`, kept by `memory_mentions_au`,
+//! narrows the index range and the index carries the read's whole order, so a read stops after
+//! `limit` rows that pass the filter. Memories outside `current` that the filter still admits are
+//! read apart: those whose `valid_to` is ahead (through `mem_valid_to`) and the caller's own staged
+//! rows (through `mem_staged`). The rows are the exact shape's. The fan is exact when no node
+//! filled its limit; otherwise it is counted from the index, which may also count a current
+//! mention whose memory is not valid at now (not valid yet, or time-bounded and past its
+//! `valid_to` until the hourly purge): that only damps a busy node's spread a little more.
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -93,8 +93,8 @@ impl Reads<'_> {
         Ok(n as u64)
     }
 
-    /// Every mention of the group joined to its memory, the filter on the rows.
-    fn mentions_exact(&self, group: &[i64], order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<(Vec<Row>, u64), StoreError> {
+    /// The exact shape's `FROM ... WHERE` and its arguments (the group, then the filter's).
+    fn exact_from(group: &[i64], f: &MemoryFilter) -> (String, Vec<rusqlite::types::Value>) {
         let mut filter = String::new();
         let mut args: Vec<rusqlite::types::Value> = group.iter().map(|g| rusqlite::types::Value::Integer(*g)).collect();
         filter_sql(f, &mut filter, &mut args);
@@ -103,13 +103,27 @@ impl Reads<'_> {
         } else {
             format!("x.node_rid IN ({})", marks(group.len()))
         };
-        let from = format!("FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE {target}{filter}");
-        let count_sql = if group.len() == 1 {
+        (
+            format!("FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE {target}{filter}"),
+            args,
+        )
+    }
+
+    /// The exact fan: the group's mentions whose memories pass the filter, once per memory and role.
+    fn exact_count(&self, group: &[i64], f: &MemoryFilter) -> Result<u64, StoreError> {
+        let (from, args) = Self::exact_from(group, f);
+        let sql = if group.len() == 1 {
             format!("SELECT count(*) {from}")
         } else {
             format!("SELECT count(*) FROM (SELECT DISTINCT x.memory_rid, x.role {from})")
         };
-        let total = self.count("mentions_of", &count_sql, &args)?;
+        self.count("mentions_of", &sql, &args)
+    }
+
+    /// Every mention of the group joined to its memory, the filter on the rows.
+    fn mentions_exact(&self, group: &[i64], order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<(Vec<Row>, u64), StoreError> {
+        let total = self.exact_count(group, f)?;
+        let (from, mut args) = Self::exact_from(group, f);
         let order_sql = match order {
             MentionOrder::Recent => "x.at DESC, x.memory_rid DESC, x.role",
             MentionOrder::Salient => "m.salience DESC, x.at DESC, x.memory_rid DESC, x.role",
@@ -127,8 +141,15 @@ impl Reads<'_> {
     }
 
     /// The indexed shape: per node, the current mentions in index order until `limit` pass the
-    /// filter, plus the caller's own staged rows; the fan from the index.
+    /// filter; the mentions of memories still valid but no longer `current` (a `valid_to` ahead on
+    /// a memory that is not time-bounded, as a supersession cut at a later `valid_from` leaves it);
+    /// the caller's own staged rows. When no node filled its limit every passing row was read and
+    /// the fan is their number; otherwise it comes from the index (exactly, through the join, for a
+    /// trust floor or fewer statuses).
     fn mentions_indexed(&self, group: &[i64], order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<(Vec<Row>, u64), StoreError> {
+        let TimeSel::Current(now) = f.at else {
+            return self.mentions_exact(group, order, f, limit);
+        };
         let mut filter = String::new();
         let mut fargs: Vec<rusqlite::types::Value> = Vec::new();
         filter_sql(f, &mut filter, &mut fargs);
@@ -142,58 +163,71 @@ impl Reads<'_> {
              WHERE x.node_rid = ? AND x.current = 1{filter} ORDER BY {order_sql} LIMIT ?"
         );
         let mut rows = Vec::new();
+        let mut full = false;
         for g in group {
             let mut args = vec![rusqlite::types::Value::Integer(*g)];
             args.extend(fargs.iter().cloned());
             args.push(rusqlite::types::Value::Integer(i64::from(limit)));
-            rows.extend(self.rows("mentions_of", &sql, &args)?);
+            let got = self.rows("mentions_of", &sql, &args)?;
+            full |= got.len() >= limit as usize;
+            rows.extend(got);
         }
+        let marks = marks(group.len());
+        let group_args = || group.iter().map(|g| rusqlite::types::Value::Integer(*g));
+        // Still valid, no longer `current`: few rows, through `mem_valid_to`.
+        let mut args = vec![rusqlite::types::Value::Integer(now)];
+        args.extend(group_args());
+        args.extend(fargs.iter().cloned());
+        let later = self.rows(
+            "mentions_of",
+            &format!(
+                "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_valid_to
+                   JOIN mentions x ON x.memory_rid = m.rid
+                 WHERE m.valid_to > ? AND m.status IN (2,3,4) AND x.current = 0 AND x.node_rid IN ({marks}){filter}"
+            ),
+            &args,
+        )?;
+        let mut extra: HashSet<(i64, i64)> = later.iter().map(|r| (r.memory, r.role)).collect();
+        rows.extend(later);
         // The caller's own staged rows (status 1, never `current`).
-        let mut staged = 0;
         if let Some(t) = &f.own_trajectory {
             let mut args = vec![rusqlite::types::Value::Text(t.clone())];
-            args.extend(group.iter().map(|g| rusqlite::types::Value::Integer(*g)));
+            args.extend(group_args());
             args.extend(fargs.iter().cloned());
-            let sql = format!(
-                "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_staged
-                   JOIN mentions x ON x.memory_rid = m.rid
-                 WHERE m.status = 1 AND m.trajectory_id = ? AND x.node_rid IN ({}){filter}",
-                marks(group.len())
-            );
-            let own = self.rows("mentions_of", &sql, &args)?;
-            staged = own.iter().map(|r| (r.memory, r.role)).collect::<HashSet<_>>().len() as u64;
+            let own = self.rows(
+                "mentions_of",
+                &format!(
+                    "SELECT x.memory_rid, x.role, x.at, x.salience FROM memories m INDEXED BY mem_staged
+                       JOIN mentions x ON x.memory_rid = m.rid
+                     WHERE m.status = 1 AND m.trajectory_id = ? AND x.node_rid IN ({marks}){filter}"
+                ),
+                &args,
+            )?;
+            extra.extend(own.iter().map(|r| (r.memory, r.role)));
             rows.extend(own);
         }
         rows.sort_by(|a, b| cmp(order, a, b));
         let mut seen = HashSet::new();
         rows.retain(|m| seen.insert((m.memory, m.role)));
-        rows.truncate(limit as usize);
-        let all_current = f.statuses.len() == 3;
-        let total = if f.min_trust.is_some() || !all_current {
-            // Trust and a narrower status set live on the memory only: count exactly.
-            self.mentions_exact(group, order, f, 0)?.1
+        let total = if !full {
+            rows.len() as u64
+        } else if f.min_trust.is_some() || f.statuses.len() != 3 {
+            // Trust and a narrower status set live on the memory only.
+            self.exact_count(group, f)?
         } else {
             let personal = if f.include_personal { "" } else { " AND sensitive = 0" };
-            let current = if group.len() == 1 {
-                self.count(
-                    "mentions_of",
-                    &format!("SELECT count(*) FROM mentions WHERE node_rid = ? AND current = 1{personal}"),
-                    &[rusqlite::types::Value::Integer(group[0])],
-                )?
+            let args: Vec<rusqlite::types::Value> = group_args().collect();
+            let sql = if group.len() == 1 {
+                format!("SELECT count(*) FROM mentions WHERE node_rid = ? AND current = 1{personal}")
             } else {
-                let args: Vec<rusqlite::types::Value> = group.iter().map(|g| rusqlite::types::Value::Integer(*g)).collect();
-                self.count(
-                    "mentions_of",
-                    &format!(
-                        "SELECT count(*) FROM (SELECT DISTINCT memory_rid, role FROM mentions
-                         WHERE node_rid IN ({}) AND current = 1{personal})",
-                        marks(group.len())
-                    ),
-                    &args,
-                )?
+                format!(
+                    "SELECT count(*) FROM (SELECT DISTINCT memory_rid, role FROM mentions
+                     WHERE node_rid IN ({marks}) AND current = 1{personal})"
+                )
             };
-            current + staged
+            self.count("mentions_of", &sql, &args)? + extra.len() as u64
         };
+        rows.truncate(limit as usize);
         Ok((rows, total))
     }
 }

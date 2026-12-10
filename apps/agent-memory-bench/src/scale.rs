@@ -282,14 +282,20 @@ fn stats(mut v: Vec<f64>) -> (f64, f64, f64) {
     (pct(&v, 0.50), pct(&v, 0.95), pct(&v, 0.99))
 }
 
-/// Where recall's time went, per branch, as (name, microseconds per call).
+/// Where recall's time went, per branch, as (name, milliseconds per call).
 type Branches = Vec<(&'static str, Vec<f64>)>;
 
 /// Warm `recall` latencies (ms), how many calls left the vector branch out, and the per-branch
 /// timing of each call.
 fn recalls(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize, Branches), String> {
-    let caller = Caller::agent(AGENT, "dev_scale");
     eng.set_recall_trace(true);
+    let r = traced(eng, qs);
+    eng.set_recall_trace(false);
+    r
+}
+
+fn traced(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize, Branches), String> {
+    let caller = Caller::agent(AGENT, "dev_scale");
     let one = |q: &str| {
         let t = Instant::now();
         let body = serde_json::json!({"meta": {"agent": AGENT, "render": "none"}, "input": {"query": q}}).to_string();
@@ -339,7 +345,6 @@ fn recalls(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize, Branches), S
             }
         }
     }
-    eng.set_recall_trace(false);
     Ok((out, late, br))
 }
 

@@ -138,7 +138,7 @@ VM, D2). Migration 0008 (store schema 8); no IDL change.
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-128 | **Reads that touch a busy entity or a common word cost what their limit costs, not what the store holds.** (1) `rules()` orders in the core, so SQLite uses `mem_rules` instead of walking `memories` (100 ms per recall at 1M). (2) H8/H9 at now over the current statuses walk `mentions_recent` / `mentions_salient` from `current = 1` in the read's own order (migration 0008 adds the tie breaks `memory_rid DESC, role`), stop after `limit` rows that pass the filter, add the caller's staged rows through `mem_staged`, and count the fan from the index, as storage §7.4 allowed since round 15; other reads keep the exact join. (3) Document counts of at least 5,000 are cached per store file while the index's rows stay within 1 % and for at most 10 minutes. (4) The vector rerank checks the filter on memory rows best first, a chunk at a time. |
+| AM-ADR-128 | **Reads that touch a busy entity or a common word cost what their limit costs, not what the store holds.** (1) `rules()` orders in the core, so SQLite uses `mem_rules` instead of walking `memories` (100 ms per recall at 1M). (2) H8/H9 at now over the current statuses walk `mentions_recent` / `mentions_salient` from `current = 1` in the read's own order (migration 0008 adds the tie breaks `memory_rid DESC, role`), stop after `limit` rows that pass the filter, add the rows the filter admits outside `current` (a `valid_to` still ahead, through `mem_valid_to`; the caller's staged rows, through `mem_staged`), and count the fan exactly when no node filled its limit, else from the index, as storage §7.4 allowed since round 15; other reads keep the exact join. (3) On a reader, document counts of at least 5,000 are cached per store (file and `store_id`) for at most 60 s, while the index's rows have moved by at most 2 % of the count. (4) The vector rerank checks the filter on memory rows best first, a chunk at a time. |
 
 ### Measured (1M memories, 100k entities, 1.2M mentions; four runs after the fixes)
 
@@ -159,7 +159,7 @@ VM, D2). Migration 0008 (store schema 8); no IDL change.
 | Core | `rerank` filters best first in chunks; `RecallTrace` gains `spot_us` and `walk_us` |
 | Bench | `scale` prints each recall's time per step; corpus manifest pins `wiki/c1m.f32` (optional in `verify`) |
 | Docs | storage §7.4 notes, the DDL comment, §10.3 and the H8/H9 rows; plan p2 status |
-| Tests | conformance `mentions_indexed_shape_matches_exact` (both backends); plan tests for the rules read, the fan counts, the staged read and the ordered mention reads; fleet and plan tests at schema 8 |
+| Tests | conformance `mentions_indexed_shape_matches_exact` (both backends); plan tests for the rules read, the fan counts, the staged and still-valid reads and the ordered mention reads; fleet and plan tests at schema 8 |
 
 ### Open
 
