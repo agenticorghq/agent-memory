@@ -52,7 +52,7 @@ fn policy(v: Option<i32>) -> Result<u8, ApiError> {
     })
 }
 
-fn hash_ok(h: &str) -> bool {
+pub(crate) fn hash_ok(h: &str) -> bool {
     !h.is_empty() && h.len() <= HASH_MAX && !h.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
@@ -63,6 +63,36 @@ fn anchored(txn: &dyn ReadTxn, s: SourceRid, anchor: &str, now: Millis) -> Resul
     q.anchor = Some(anchor.to_string());
     q.limit = ANCHORED_MAX;
     Ok(txn.query(&q)?.items)
+}
+
+/// Checks a manifest's chunks (at most 2,000; anchors once each, `#` reserved).
+pub fn manifest(input: &[agent_memory_proto::v1::ChunkRef], version: &Option<String>) -> Result<Vec<SourceChunk>, ApiError> {
+    if input.len() > CHUNKS_MAX {
+        return Err(ApiError::invalid("chunks", "at most 2,000 chunks"));
+    }
+    let mut chunks: Vec<SourceChunk> = Vec::with_capacity(input.len());
+    for (i, c) in input.iter().enumerate() {
+        let anchor = crate::write::sources::normalize_anchor(Some(&c.anchor));
+        if !source::valid_anchor(&anchor) || anchor == source::WHOLE {
+            return Err(ApiError::invalid(
+                format!("chunks[{i}].anchor"),
+                "a section anchor of 1 to 256 bytes, not #",
+            ));
+        }
+        if !hash_ok(&c.hash) {
+            return Err(ApiError::invalid(format!("chunks[{i}].hash"), "the blake3 of the chunk text"));
+        }
+        if chunks.iter().any(|x| x.anchor == anchor) {
+            return Err(ApiError::invalid(format!("chunks[{i}].anchor"), "each anchor once"));
+        }
+        chunks.push(SourceChunk {
+            anchor,
+            hash: c.hash.clone(),
+            seen_version: version.clone(),
+            state: 0,
+        });
+    }
+    Ok(chunks)
 }
 
 pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
@@ -88,31 +118,7 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         k => SourceKind::from_word(k).ok_or_else(|| ApiError::invalid("kind", "document, file, web or other"))?,
     };
     let (auth, rule_policy) = (authority(input.authority)?, policy(input.rule_policy)?);
-    if input.chunks.len() > CHUNKS_MAX {
-        return Err(ApiError::invalid("chunks", "at most 2,000 chunks"));
-    }
-    let mut chunks: Vec<SourceChunk> = Vec::with_capacity(input.chunks.len());
-    for (i, c) in input.chunks.iter().enumerate() {
-        let anchor = crate::write::sources::normalize_anchor(Some(&c.anchor));
-        if !source::valid_anchor(&anchor) || anchor == source::WHOLE {
-            return Err(ApiError::invalid(
-                format!("chunks[{i}].anchor"),
-                "a section anchor of 1 to 256 bytes, not #",
-            ));
-        }
-        if !hash_ok(&c.hash) {
-            return Err(ApiError::invalid(format!("chunks[{i}].hash"), "the blake3 of the chunk text"));
-        }
-        if chunks.iter().any(|x| x.anchor == anchor) {
-            return Err(ApiError::invalid(format!("chunks[{i}].anchor"), "each anchor once"));
-        }
-        chunks.push(SourceChunk {
-            anchor,
-            hash: c.hash.clone(),
-            seen_version: input.version.clone(),
-            state: 0,
-        });
-    }
+    let chunks = manifest(&input.chunks, &input.version)?;
     let (now, by) = (ctx.now, ctx.caller.credential.clone());
     let (source_id, node_id) = (ctx.engine.ids.uuid_v7(now), ctx.engine.ids.uuid_v7(now));
     let title = input.title.as_deref().map(str::trim).map(String::from);
@@ -145,6 +151,16 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
             }
         };
         let old_hash = s.content_hash.clone();
+        // A raised rule policy (or a new admin authority) re-projects the sections already read,
+        // so a document switched to `propose` or `adopt` yields its rules without a text change.
+        let raised = !first
+            && auth == SourceAuthority::Admin
+            && rule_policy > 0
+            && (s.authority != SourceAuthority::Admin || s.rule_policy != rule_policy);
+        // A lowered one (`ignore`, or no longer `admin`) ends the rules the document gave.
+        let lowered = !first
+            && crate::ingest::projection_rules::yields_rules(s.authority, s.rule_policy)
+            && !crate::ingest::projection_rules::yields_rules(auth, rule_policy);
         s.version = version.clone().or(s.version);
         s.content_hash = content_hash.clone();
         s.authority = auth;
@@ -155,70 +171,24 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         s.last_read_at = now;
         let rid = txn.put_source(&s)?;
         s.rid = rid;
-        // The diff against the chunks last read.
-        let before = txn.source_chunks(rid)?;
-        let live = |c: &&SourceChunk| c.state != 2;
-        let mut diff = SourceDiff::default();
-        let mut jobs: Vec<NewJob> = Vec::new();
-        let mut changes: Vec<MemoryChange> = Vec::new();
-        let mut put: Vec<SourceChunk> = Vec::new();
-        for c in &chunks {
-            match before.iter().filter(live).find(|b| b.anchor == c.anchor) {
-                None => diff.added.push(c.anchor.clone()),
-                Some(b) if b.hash != c.hash => {
-                    diff.changed.push(c.anchor.clone());
-                    for m in anchored(&*txn, rid, &c.anchor, now)? {
-                        if !m.stale {
-                            changes.push(MemoryChange {
-                                rid: m.rid,
-                                stale: Some(true),
-                                ..Default::default()
-                            });
-                        }
-                    }
-                }
-                Some(_) => continue,
-            }
-            jobs.push(project_job(rid, &c.anchor, now));
-            put.push(c.clone());
+        let mut diff = apply_manifest(txn, rid, &uri, &chunks, (first, &old_hash, &content_hash), true, now)?;
+        if lowered {
+            let prefix = crate::ingest::projection_rules::source_prefix(&uri);
+            crate::ingest::projection_rules::deprecate(txn, &prefix, "the source no longer yields rules", now)?;
         }
-        for b in before.iter().filter(live) {
-            if chunks.iter().any(|c| c.anchor == b.anchor) {
-                continue;
+        if raised {
+            let queued: Vec<&String> = diff.added.iter().chain(&diff.changed).collect();
+            let mut again: Vec<NewJob> = chunks
+                .iter()
+                .filter(|c| !queued.contains(&&c.anchor))
+                .map(|c| project_job(rid, &c.anchor, now))
+                .collect();
+            if old_hash == content_hash {
+                again.push(project_job(rid, source::WHOLE, now));
             }
-            diff.removed.push(b.anchor.clone());
-            for m in anchored(&*txn, rid, &b.anchor, now)? {
-                changes.push(MemoryChange {
-                    rid: m.rid,
-                    stale: Some(true),
-                    valid_to: Some(Some(m.valid_to.map_or(now, |t| t.min(now)))),
-                    ..Default::default()
-                });
-            }
-            put.push(SourceChunk { state: 2, ..b.clone() });
+            diff.jobs += again.len() as u32;
+            txn.enqueue(&again)?;
         }
-        // The whole document (`#`): on the first read, and again when its content hash changed.
-        if first {
-            jobs.push(project_job(rid, source::WHOLE, now));
-        } else if old_hash != content_hash {
-            for m in anchored(&*txn, rid, source::WHOLE, now)? {
-                if !m.stale {
-                    changes.push(MemoryChange {
-                        rid: m.rid,
-                        stale: Some(true),
-                        ..Default::default()
-                    });
-                }
-            }
-            jobs.push(project_job(rid, source::WHOLE, now));
-        }
-        diff.stale_memories = changes.len() as u32;
-        diff.jobs = jobs.len() as u32;
-        for ch in changes.chunks(500) {
-            txn.update_memories(ch)?;
-        }
-        txn.put_source_chunks(rid, &put)?;
-        txn.enqueue(&jobs)?;
         let node = txn.nodes(&[s.node])?.pop();
         txn.append_events(&[NewEvent {
             at: now,
@@ -255,6 +225,97 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         d.jobs
     ));
     Ok(o)
+}
+
+/// Applies a manifest to source `rid`: stale marks for changed anchors, ended memories for removed
+/// ones, the chunk rows, and, when `queue`, the `project` jobs (a changed anchor left unqueued keeps
+/// state `changed`, so the next `source read` projects it). `hashes` is (first read, old content
+/// hash, new content hash).
+pub fn apply_manifest(
+    txn: &mut dyn WriteTxn,
+    rid: SourceRid,
+    uri: &str,
+    chunks: &[SourceChunk],
+    hashes: (bool, &str, &str),
+    queue: bool,
+    now: Millis,
+) -> Result<SourceDiff, ApiError> {
+    let (first, old_hash, content_hash) = hashes;
+    // The diff against the chunks last read.
+    let before = txn.source_chunks(rid)?;
+    let live = |c: &&SourceChunk| c.state != 2;
+    let mut diff = SourceDiff::default();
+    let mut jobs: Vec<NewJob> = Vec::new();
+    let mut changes: Vec<MemoryChange> = Vec::new();
+    let mut put: Vec<SourceChunk> = Vec::new();
+    for c in chunks {
+        match before.iter().filter(live).find(|b| b.anchor == c.anchor) {
+            None => diff.added.push(c.anchor.clone()),
+            Some(b) if b.hash != c.hash || b.state == 1 => {
+                diff.changed.push(c.anchor.clone());
+                for m in anchored(&*txn, rid, &c.anchor, now)? {
+                    if !m.stale {
+                        changes.push(MemoryChange {
+                            rid: m.rid,
+                            stale: Some(true),
+                            ..Default::default()
+                        });
+                    }
+                }
+            }
+            Some(_) => continue,
+        }
+        jobs.push(project_job(rid, &c.anchor, now));
+        put.push(SourceChunk {
+            state: if queue { 0 } else { 1 },
+            ..c.clone()
+        });
+    }
+    for b in before.iter().filter(live) {
+        if chunks.iter().any(|c| c.anchor == b.anchor) {
+            continue;
+        }
+        diff.removed.push(b.anchor.clone());
+        for m in anchored(&*txn, rid, &b.anchor, now)? {
+            changes.push(MemoryChange {
+                rid: m.rid,
+                stale: Some(true),
+                valid_to: Some(Some(m.valid_to.map_or(now, |t| t.min(now)))),
+                ..Default::default()
+            });
+        }
+        put.push(SourceChunk { state: 2, ..b.clone() });
+        // The section's rules (suggestions included) go with it.
+        let prefix = crate::ingest::projection_rules::key_prefix(uri, &b.anchor);
+        crate::ingest::projection_rules::deprecate(txn, &prefix, "the section is gone from the source", now)?;
+    }
+    // The whole document (`#`): on the first read, and again when its content hash changed.
+    if first {
+        jobs.push(project_job(rid, source::WHOLE, now));
+    } else if old_hash != content_hash {
+        for m in anchored(&*txn, rid, source::WHOLE, now)? {
+            if !m.stale {
+                changes.push(MemoryChange {
+                    rid: m.rid,
+                    stale: Some(true),
+                    ..Default::default()
+                });
+            }
+        }
+        jobs.push(project_job(rid, source::WHOLE, now));
+    }
+    diff.stale_memories = changes.len() as u32;
+    diff.jobs = jobs.len() as u32;
+    for ch in changes.chunks(500) {
+        txn.update_memories(ch)?;
+    }
+    txn.put_source_chunks(rid, &put)?;
+    if queue {
+        txn.enqueue(&jobs)?;
+    } else {
+        diff.jobs = 0;
+    }
+    Ok(diff)
 }
 
 fn project_job(source: SourceRid, anchor: &str, now: Millis) -> NewJob {

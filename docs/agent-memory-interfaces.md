@@ -870,7 +870,10 @@ agent-memory does not store documents. Two ways an agent forms its projection
   and submits with `chunks: [{anchor, text}]`.
 - `source changed {uri, version, content_hash, chunks, reread?}` (host, fan-out): marks memories
   anchored to changed or removed chunks `stale` in every agent store that read the source
-  (`source_index`), and queues re-reading where the host asks for it.
+  (`source_index`), and queues re-reading where the host asks for it. Built in C4b (round 35): one
+  `AgentResult` per store that read the URI (`reread` or `marked`) and the total `stale_memories`.
+- `rule add --source uri#anchor` anchors a rule to a section (C4b); rules projected from an `admin`
+  source wait for `rule confirm` under policy `propose`.
 - Queries: `about <document>` (sections `profile` and `sources`: "what do I know from X"), `list
   --source X` ("which memories came from X"), `list --stale`.
 

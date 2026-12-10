@@ -25,7 +25,7 @@ use crate::text::{estimate_tokens, name_key, text_hash};
 pub const RULE_TEXT_MAX: usize = 500;
 pub const RULE_KEY_MAX: usize = 128;
 
-fn node(id: Uuid, name: &str, now: Millis) -> NewNode {
+pub(crate) fn node(id: Uuid, name: &str, now: Millis) -> NewNode {
     Node {
         rid: NodeRid(0),
         id,
@@ -72,9 +72,6 @@ pub fn draft(ctx: &Ctx, spec: &RuleSpec) -> Result<Draft, ApiError> {
     }
     if let Some(k) = &spec.key {
         check_len("rule.key", k, 1, RULE_KEY_MAX)?;
-    }
-    if spec.source.is_some() {
-        return Err(ApiError::unsupported("rules adopted from a source arrive with document projections (P2)").field("rule.source"));
     }
     let polarity = Polarity::from_wire(spec.polarity).ok_or_else(|| ApiError::invalid("rule.polarity", "forbid or require"))?;
     let scope = match spec.scope {
@@ -226,8 +223,20 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: RuleAddInput = decode_input(input)?;
     ctx.set_input(&input);
     let spec = input.rule.ok_or_else(|| ApiError::invalid("rule", "rule add needs a rule"))?;
-    let d = draft(ctx, &spec)?;
+    let mut d = draft(ctx, &spec)?;
     let now = ctx.now;
+    // C4b: `rule add --source` anchors the rule to the document it states (the source registered
+    // like a conscious read, its authority untouched).
+    let anchor = match &spec.source {
+        Some(a) => Some(super::sources::check(
+            a,
+            "rule.source",
+            ctx.engine.ids.uuid_v7(now),
+            ctx.engine.ids.uuid_v7(now),
+        )?),
+        None => None,
+    };
+    let by = ctx.caller.credential.clone();
     let budget = ctx.engine.cfg.rules_always_max_tokens;
     let key = spec.key.clone();
     let agent = ctx.agent()?.clone();
@@ -244,6 +253,13 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             if txn.rule_by_key(k)?.is_some() {
                 return Err(ApiError::conflict("a current rule already has this key (rule apply updates by key)").field("rule.key"));
             }
+        }
+        if let Some(a) = &anchor {
+            let who = super::entities::Asserter {
+                by: by.as_str(),
+                trust: Trust::Admin,
+            };
+            d.rule.source = Some(super::sources::register(txn, a, who, now)?.0);
         }
         let (rule_id, written) = place(txn, d, budget, now, None)?;
         Ok(Done {
@@ -338,5 +354,46 @@ pub fn retract(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let mut out = applied.output(revision);
     out.text = Some("ok\n".into());
+    Ok(out)
+}
+
+/// `rule confirm` (C4b): the admin turns a rule suggestion from a document (`proposed`) into an
+/// active rule.
+pub fn confirm(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
+    let input: agent_memory_proto::v1::RuleConfirmInput = decode_input(input)?;
+    ctx.set_input(&input);
+    let now = ctx.now;
+    let r = input.r#ref.clone();
+    let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
+        let m = super::intake::resolve(txn, &r, "ref")?;
+        if !m.is_rule() || m.status != Status::Proposed || m.valid_to.is_some() {
+            return Err(ApiError::conflict("not a rule suggestion: only a proposed rule is confirmed").field("ref"));
+        }
+        txn.update_memories(&[MemoryChange {
+            rid: m.rid,
+            status: Some((Status::Active, None, None)),
+            ..Default::default()
+        }])?;
+        txn.append_events(&[NewEvent {
+            at: now,
+            kind: EventKind::RuleChanged as i32,
+            subject: format!("m:{}", m.id.hyphenated()),
+            session: None,
+            data: vec![("change".into(), "confirmed".into())],
+        }])?;
+        let out = agent_memory_proto::v1::RuleConfirmOutput {
+            rule: Some(Written {
+                r#ref: m.r#ref.clone(),
+                stage: m.stage.to_wire(),
+                status: Status::Active.to_wire(),
+            }),
+        };
+        Ok(Done {
+            data: out.encode_to_vec(),
+            affected: vec![m.id.hyphenated()],
+        })
+    })?;
+    let mut out = applied.output(revision);
+    out.text = Some(format!("ok {}\n", input.r#ref));
     Ok(out)
 }

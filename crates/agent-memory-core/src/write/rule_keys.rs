@@ -93,6 +93,9 @@ pub fn apply(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .ok_or_else(|| ApiError::invalid("rule.key", "rule apply needs the rule's key"))?;
     let agents = agent_list("agents", &input.agents)?;
     // Validate once, before any store is touched.
+    if spec.source.is_some() {
+        return Err(ApiError::unsupported("rule apply takes no source: use rule add --source").field("rule.source"));
+    }
     draft(ctx, &spec)?;
     let budget = ctx.engine.cfg.rules_always_max_tokens;
     let now = ctx.now;

@@ -30,8 +30,11 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "EpochBump" => write::epochs::bump_handle(ctx, input),
         // C4a2
         "SourceRead" => write::source_read::handle(ctx, input),
+        "SourceChanged" => write::source_changed::handle(ctx, input),
         "RuleAdd" => write::rules::add(ctx, input),
         "RuleRetract" => write::rules::retract(ctx, input),
+        // C4b
+        "RuleConfirm" => write::rules::confirm(ctx, input),
         "RuleList" => read::rules::list(ctx, input),
         "Get" => read::get::handle(ctx, input),
         "List" => read::list::handle(ctx, input),
