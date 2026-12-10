@@ -41,6 +41,9 @@ pub struct EngineConfig {
     /// C5: the summed salience of unreflected consolidated memories that queues a background
     /// reflection (ingestion §8; with `extract_jobs` only, since a worker runs it).
     pub reflection_threshold: f32,
+    /// C5b: memories replayed per sleep cycle (model §5, the top 20 by `S × recency`); 0 turns
+    /// replay off.
+    pub replay_batch: usize,
     /// The agent's purpose as the extraction prompt shows it (ingestion §7.2); the self-model
     /// that would supply it is not built yet.
     pub extraction_purpose: String,
@@ -103,6 +106,7 @@ impl Default for EngineConfig {
             embed_background_threads: 1,
             extract_jobs: false,
             reflection_threshold: 5.0,
+            replay_batch: crate::pipeline::replay::BATCH,
             extraction_purpose: "Remember what the people it talks to say about themselves, their lives, plans, preferences and the things they ask for, so later conversations can build on it.".into(),
         }
     }

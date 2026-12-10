@@ -585,6 +585,7 @@ decay_base = 0.5
 cold_threshold = -2.3
 hot_window_hours = 72
 reflection_threshold = 5.0
+replay_batch = 20                           # memories replayed per sleep cycle (C5b); 0 = off
 
 [identity]                                  # emergent; no approvals (model §8)
 probation_days = 14

@@ -1,8 +1,10 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 39](#round-39-2026-12-10-p2-c5b-replay) (each sleep cycle revisits the most salient recent
+memories and links them to what happened since), is first below, then
 [round 38](#round-38-2026-12-10-p2-c5a-reflection) (an agent asks what to reflect on, and the
-server has a worker reflect for it once enough salient experience piles up), is first below, then
+server has a worker reflect for it once enough salient experience piles up), then
 [round 37](#round-37-2026-12-10-dogfooding-the-recall-log-the-scoreboard-and-replay) (dogfooding:
 the server logs the agents' memory use, a scoreboard scores it, and real conversations replay
 offline), then
@@ -113,6 +115,36 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 39 (2026-12-10): P2 C5b, replay
+
+The second half of C5 ([plan](plans/p2.md)): the sleep cycle's `replay` job of
+[ingestion §12](agent-memory-ingestion.md#12-maintenance-and-sleep-cycles) and
+[model §5](agent-memory-model.md#5-consolidation-sleep). No model call, no migration, no new job kind:
+like the decay sweep, replay runs in the sleep cycle's slot (kind 6 stays reserved).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-123 | **Replay**: each sleep cycle (before the reflection check) takes the top `model.replay_batch` (20; 0 = off) memories by `S × recency` (recency halves weekly) among the newest 1,000 current, linked memories: consolidated, salience above 0, at most 30 days old, not a rule, a reflection or an outcome event, not replayed before, with at least one later memory. Each is compared with the memories recorded after it: an outcome event of the same trajectory (else the same session) is linked `FOLLOWED_BY` (at most 4; F1: no signal, the agent judges); a later memory with the same claim from another session `SUPPORTS` it and it gains support; a later current value of the same single-valued predicate with another object (left current because trust or `supersede_extracted` kept it) `CONTRADICTS` it, with a surprise signal and a re-appraisal for the later memory; later memories within cosine 0.85 of its vector in the engine's space are `RELATED` (at most 8, weighted by the cosine). A pair already linked either way is left alone. Replay adds no use event (model §6.1). Replayed rids are kept in store meta `replayed`, pruned to the scan window, so each memory is replayed once; a failed replay never fails the cycle |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Core | `pipeline/replay.rs` (`step`, `score`, `Replay`); `pipeline::decay::replay_agent`, called by `sleep_cycle` before the reflection check; `EngineConfig.replay_batch` |
+| Server | `model.replay_batch` (0-200, applied) |
+| Docs | ingestion §12 as built; model §5 as built; architecture §12 sample |
+| Tests | `c5_replay` (both backends, a word-hash embedder: a late outcome of the trajectory is `FOLLOWED_BY` with no signal, the same claim from another session `SUPPORTS` with support + 1, a near restatement is `RELATED`, an unrelated memory is not linked, a second cycle links nothing new; a zero batch turns replay off and the sleep cycle runs it); `extraction` (with `supersede_extracted` off, replay links the newer place of residence `CONTRADICTS` the older) |
+
+### Open
+
+- The link stage's own `RELATED` links (model §5: cosine ≥ 0.85 at link time) are still not built;
+  replay adds them only for the memories it replays.
+- Replay's `S × recency` picks one batch per cycle; on a store busier than 20 salient memories per
+  cycle, the less salient ones age out of the 30-day window unreplayed (by design: replay is
+  prioritized).
+
 ## Round 38 (2026-12-10): P2 C5a, reflection
 
 The first half of C5 ([plan](plans/p2.md)): reflection as the agent's own prompt and as a
@@ -136,7 +168,7 @@ background job ([ingestion §8](agent-memory-ingestion.md#8-reflection-synthesis
 
 ### Open
 
-- C5b: replay (re-surface salient, low-activation memories each sleep cycle).
+- C5b: replay ([round 39](#round-39-2026-12-10-p2-c5b-replay)).
 - V18's one-memory-with-an-objective-outcome case, and `core_candidate`/`facet` (P3b).
 
 ## Round 37 (2026-12-10): dogfooding, the recall log, the scoreboard and replay

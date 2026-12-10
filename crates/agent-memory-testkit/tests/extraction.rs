@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use agent_memory_core::model::graph::Direction;
 use agent_memory_core::pipeline::PipelineControl;
 use agent_memory_core::ports::{SeqIds, VirtualClock};
 use agent_memory_core::proto::time::ms_timestamp;
@@ -696,7 +697,15 @@ fn the_i3_levers_can_be_switched_off_to_reproduce_i2() {
         });
         run_life(&f);
         let all = extracted(&f);
-        assert_eq!(find(&all, "lives in Seattle").valid_to, None, "both values stay current");
+        let (seattle, portland) = (find(&all, "lives in Seattle"), find(&all, "lives in Portland"));
+        assert_eq!(seattle.valid_to, None, "both values stay current");
+        // C5b: replay raises the contradiction the link stage left alone.
+        agent_memory_core::pipeline::decay::sleep_cycle(&f.engine, &AGENT.to_string()).unwrap();
+        let links = store(&f).read().unwrap().links(&[seattle.rid], Direction::In, None, 50).unwrap();
+        assert!(
+            links.iter().any(|l| l.from == portland.rid && l.kind == LinkType::Contradicts),
+            "{links:?}"
+        );
         let moved = find(&all, "moved to Portland two weeks ago");
         assert_eq!(
             moved.valid_from,

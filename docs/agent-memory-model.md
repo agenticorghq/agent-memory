@@ -438,6 +438,11 @@ for 2 minutes, at most every 30 minutes and at least daily, in time-boxed slices
 | Identity | Form, evolve and demote facets through their gates, end probations, record lineage (§8) |
 | Re-embed | Build a new embedding space after a model change, in batches, then switch atomically |
 
+Replay as built (C5b, round 39): the top 20 by `S × recency` (recency halves weekly) are linked
+to later outcomes of their trajectory (`FOLLOWED_BY`, no signal), later restatements of their claim
+(`SUPPORTS`), later contradicting values that did not supersede them (`CONTRADICTS`) and later
+memories within cosine 0.85 (`RELATED`); each memory is replayed once ([ingestion §12](agent-memory-ingestion.md#12-maintenance-and-sleep-cycles)).
+
 Reflection also runs **in the agent**: `reflect` without a lesson returns the most salient
 unreflected memories of the session with two questions; the agent answers with `reflect --lesson
 ... --from m-...`. That costs the memory server nothing and keeps the agent conscious of what it
