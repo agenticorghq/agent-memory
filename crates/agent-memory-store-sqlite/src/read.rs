@@ -119,10 +119,10 @@ macro_rules! read_impl {
                 self.reads().self_node()
             }
             fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
-                self.reads().nodes_fuzzy(name, only, except, limit)
+                crate::merges::nodes_fuzzy(self.reads().0, name, only, except, limit)
             }
             fn nodes_of_kinds(&self, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
-                self.reads().nodes_of_kinds(only, except, after, limit)
+                crate::merges::nodes_of_kinds(self.reads().0, only, except, after, limit)
             }
             fn merged_members(&self, node: NodeRid) -> Result<Vec<NodeRid>, StoreError> {
                 Ok(crate::merges::group(self.reads().0, node.0 as i64)?
@@ -699,59 +699,6 @@ impl Reads<'_> {
                 .into_iter()
                 .next(),
         )
-    }
-
-    /// Trigram candidates: each 3-character shingle of the name's key (with `_` and with a space
-    /// between words, since `node_names` holds the raw names) as an FTS5 phrase, OR'd, ranked by
-    /// bm25 over `node_names` (name and aliases); merged nodes and the self node left out.
-    pub fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
-        use rusqlite::types::Value;
-        let key = agent_memory_core::text::name_key(name);
-        let mut grams: Vec<String> = agent_memory_core::text::shingles(&key)
-            .into_iter()
-            .chain(agent_memory_core::text::shingles(&key.replace('_', " ")))
-            .filter(|g| !g.trim().is_empty())
-            .map(|g| format!("\"{}\"", g.replace('"', "\"\"")))
-            .collect();
-        grams.sort();
-        grams.dedup();
-        if grams.is_empty() {
-            return Ok(vec![]);
-        }
-        let mut sql = String::from(
-            "SELECT f.rowid FROM node_names f JOIN nodes n ON n.rid = f.rowid
-             WHERE node_names MATCH ? AND n.merged_into IS NULL AND n.is_self = 0",
-        );
-        let mut args = vec![Value::Text(grams.join(" OR "))];
-        if !only.is_empty() {
-            sql.push_str(&format!(" AND n.kind IN ({})", marks(only.len())));
-            args.extend(only.iter().map(|k| Value::Text((*k).to_string())));
-        }
-        if !except.is_empty() {
-            sql.push_str(&format!(" AND n.kind NOT IN ({})", marks(except.len())));
-            args.extend(except.iter().map(|k| Value::Text((*k).to_string())));
-        }
-        sql.push_str(" ORDER BY f.rank LIMIT ?");
-        args.push(Value::Integer(i64::from(limit)));
-        let rids = self.rid_list("nodes_fuzzy", &sql, params_from_iter(args))?;
-        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
-    }
-
-    pub fn nodes_of_kinds(&self, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
-        let mut sql = String::from("SELECT rid FROM nodes WHERE merged_into IS NULL AND rid > ?");
-        let mut args: Vec<rusqlite::types::Value> = vec![rusqlite::types::Value::Integer(after.map_or(0, |a| a.0 as i64))];
-        if !only.is_empty() {
-            sql.push_str(&format!(" AND kind IN ({})", marks(only.len())));
-            args.extend(only.iter().map(|k| rusqlite::types::Value::Text((*k).to_string())));
-        }
-        if !except.is_empty() {
-            sql.push_str(&format!(" AND kind NOT IN ({})", marks(except.len())));
-            args.extend(except.iter().map(|k| rusqlite::types::Value::Text((*k).to_string())));
-        }
-        sql.push_str(" ORDER BY rid LIMIT ?");
-        args.push(rusqlite::types::Value::Integer(i64::from(limit)));
-        let rids = self.rid_list("nodes_of_kinds", &sql, params_from_iter(args))?;
-        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }
 
     pub fn self_node(&self) -> Result<Option<Node>, StoreError> {

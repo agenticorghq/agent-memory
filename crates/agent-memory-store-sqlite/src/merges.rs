@@ -85,3 +85,65 @@ pub fn unmerge(c: &Connection, from: i64, moved: &[NodeRid], now: Millis) -> Res
     }
     Ok(())
 }
+
+fn rid_list(c: &Connection, op: &str, sql: &str, p: impl rusqlite::Params) -> Result<Vec<i64>, StoreError> {
+    let mut st = c.prepare_cached(sql).map_err(|e| err(op, e))?;
+    let v = st
+        .query_map(p, |r| r.get::<_, i64>(0))
+        .and_then(|it| it.collect::<Result<Vec<i64>, _>>())
+        .map_err(|e| err(op, e))?;
+    Ok(v)
+}
+
+/// Trigram candidates: each 3-character shingle of the name's key (with `_` and with a space
+/// between words, since `node_names` holds the raw names) as an FTS5 phrase, OR'd, ranked by
+/// bm25 over `node_names` (name and aliases); merged nodes and the self node left out.
+pub fn nodes_fuzzy(c: &Connection, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
+    use rusqlite::types::Value;
+    let key = agent_memory_core::text::name_key(name);
+    let mut grams: Vec<String> = agent_memory_core::text::shingles(&key)
+        .into_iter()
+        .chain(agent_memory_core::text::shingles(&key.replace('_', " ")))
+        .filter(|g| !g.trim().is_empty())
+        .map(|g| format!("\"{}\"", g.replace('"', "\"\"")))
+        .collect();
+    grams.sort();
+    grams.dedup();
+    if grams.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut sql = String::from(
+        "SELECT f.rowid FROM node_names f JOIN nodes n ON n.rid = f.rowid
+         WHERE node_names MATCH ? AND n.merged_into IS NULL AND n.is_self = 0",
+    );
+    let mut args = vec![Value::Text(grams.join(" OR "))];
+    if !only.is_empty() {
+        sql.push_str(&format!(" AND n.kind IN ({})", marks(only.len())));
+        args.extend(only.iter().map(|k| Value::Text((*k).to_string())));
+    }
+    if !except.is_empty() {
+        sql.push_str(&format!(" AND n.kind NOT IN ({})", marks(except.len())));
+        args.extend(except.iter().map(|k| Value::Text((*k).to_string())));
+    }
+    sql.push_str(" ORDER BY f.rank LIMIT ?");
+    args.push(Value::Integer(i64::from(limit)));
+    let rids = rid_list(c, "nodes_fuzzy", &sql, rusqlite::params_from_iter(args))?;
+    crate::rows::nodes(c, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
+}
+
+pub fn nodes_of_kinds(c: &Connection, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
+    let mut sql = String::from("SELECT rid FROM nodes WHERE merged_into IS NULL AND rid > ?");
+    let mut args: Vec<rusqlite::types::Value> = vec![rusqlite::types::Value::Integer(after.map_or(0, |a| a.0 as i64))];
+    if !only.is_empty() {
+        sql.push_str(&format!(" AND kind IN ({})", marks(only.len())));
+        args.extend(only.iter().map(|k| rusqlite::types::Value::Text((*k).to_string())));
+    }
+    if !except.is_empty() {
+        sql.push_str(&format!(" AND kind NOT IN ({})", marks(except.len())));
+        args.extend(except.iter().map(|k| rusqlite::types::Value::Text((*k).to_string())));
+    }
+    sql.push_str(" ORDER BY rid LIMIT ?");
+    args.push(rusqlite::types::Value::Integer(i64::from(limit)));
+    let rids = rid_list(c, "nodes_of_kinds", &sql, rusqlite::params_from_iter(args))?;
+    crate::rows::nodes(c, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
+}

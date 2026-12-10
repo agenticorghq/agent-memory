@@ -1884,7 +1884,7 @@ message SubscribeInput { repeated string agents = 1; bool all = 2; repeated Even
 
 Each method's option carries `cli`, `primary_field`, `role`, `writes`, `audience`, `phase` and the
 `fan_out`, `streaming` and `store_scoped` markers; `use_when` and `examples` are omitted here for brevity and come
-from §7 and §8. 79 methods. Each method's HTTP route is `POST /v1/` plus its `cli` words joined
+from §7 and §8. 80 methods. Each method's HTTP route is `POST /v1/` plus its `cli` words joined
 by `-` (`note append` → `/v1/note-append`), generated, never written by hand.
 
 ```proto

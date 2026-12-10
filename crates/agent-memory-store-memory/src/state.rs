@@ -6,6 +6,9 @@ use std::collections::{BTreeMap, HashMap};
 use agent_memory_core::ports::Uuid;
 use agent_memory_core::storage::*;
 
+/// A `kv` key and its new value (`None` deletes).
+pub type KvWrite = (String, Option<String>);
+
 /// A pipeline job row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Job {
@@ -156,6 +159,31 @@ impl State {
     /// C6b: the surviving node of `rid`, or itself.
     pub fn canon(&self, rid: NodeRid) -> NodeRid {
         self.merged(rid).unwrap_or(rid)
+    }
+
+    /// C6b: the `kv` writes of merging `from` into `into` (the nodes merged into `from` follow),
+    /// with those nodes; `None` when `from` is unknown or merged.
+    pub fn merge_writes(&self, from: NodeRid, into: NodeRid) -> Option<(Vec<NodeRid>, Vec<KvWrite>)> {
+        if !self.nodes.contains_key(&from) || self.merged(from).is_some() {
+            return None;
+        }
+        let moved: Vec<NodeRid> = self.group(from).into_iter().skip(1).collect();
+        let writes = moved
+            .iter()
+            .chain(std::iter::once(&from))
+            .map(|m| (format!("node_merged:{}", m.0), Some(into.0.to_string())))
+            .collect();
+        Some((moved, writes))
+    }
+
+    /// C6b: the `kv` writes undoing a merge of `from`; `None` when `from` is not merged.
+    pub fn unmerge_writes(&self, from: NodeRid, moved: &[NodeRid]) -> Option<Vec<KvWrite>> {
+        self.merged(from)?;
+        Some(
+            std::iter::once((format!("node_merged:{}", from.0), None))
+                .chain(moved.iter().map(|m| (format!("node_merged:{}", m.0), Some(from.0.to_string()))))
+                .collect(),
+        )
     }
 
     /// C6b: the node and the nodes merged into it.
