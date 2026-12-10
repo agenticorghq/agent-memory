@@ -94,6 +94,16 @@ pub struct Source {
     pub last_read_at: Millis,
 }
 
+/// One chunk of a source's manifest (`source_chunks`): no text, only its hash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceChunk {
+    pub anchor: String,
+    pub hash: String,
+    pub seen_version: Option<String>,
+    /// 0 current, 1 changed, 2 removed.
+    pub state: u8,
+}
+
 /// A memory's anchor in a source: the chunk it came from and the chunk's hash when read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemSource {

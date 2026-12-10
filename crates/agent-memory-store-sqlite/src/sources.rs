@@ -53,6 +53,39 @@ pub fn by_ref(c: &Connection, short: &str) -> Result<Vec<Source>, StoreError> {
     Ok(rows)
 }
 
+pub fn chunks(c: &Connection, source: SourceRid) -> Result<Vec<SourceChunk>, StoreError> {
+    let mut st = c
+        .prepare_cached("SELECT anchor, hash, seen_version, state FROM source_chunks WHERE source_rid = ?1 ORDER BY anchor")
+        .map_err(|e| err("source_chunks", e))?;
+    let rows = st
+        .query_map([source.0 as i64], |r| {
+            Ok(SourceChunk {
+                anchor: r.get(0)?,
+                hash: r.get(1)?,
+                seen_version: r.get(2)?,
+                state: r.get::<_, i64>(3)? as u8,
+            })
+        })
+        .and_then(|it| it.collect::<Result<Vec<_>, _>>())
+        .map_err(|e| err("source_chunks", e))?;
+    Ok(rows)
+}
+
+pub fn put_chunks(c: &Connection, source: SourceRid, chunks: &[SourceChunk]) -> Result<(), StoreError> {
+    let mut st = c
+        .prepare_cached(
+            "INSERT INTO source_chunks(source_rid, anchor, hash, seen_version, state) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(source_rid, anchor) DO UPDATE SET hash = excluded.hash, seen_version = excluded.seen_version,
+               state = excluded.state",
+        )
+        .map_err(|e| err("put_source_chunks", e))?;
+    for ch in chunks {
+        st.execute(params![source.0 as i64, ch.anchor, ch.hash, ch.seen_version, i64::from(ch.state)])
+            .map_err(|e| err("put_source_chunks", e))?;
+    }
+    Ok(())
+}
+
 pub fn by_node(c: &Connection, node: NodeRid) -> Result<Vec<Source>, StoreError> {
     let mut st = c
         .prepare_cached(&format!("{SELECT} WHERE node_rid = ?1 ORDER BY rid"))

@@ -563,8 +563,10 @@ document: its memories, the source reference, and chunk hashes
 C4a (round 33) builds the conscious path: `remember --source` registers the source (authority
 `none`) and anchors the memory, `list --source/--anchor`, `group_by source`, `about <document>`
 and `forget --source` read and act on the projection, and export carries the anchors. The
-assisted path (`source read`, `projection/1`, V17, trust caps and the quote check) is C4a2;
-`source changed`, stale marks and re-reading are C4b.
+assisted path is C4a2 (round 34): `source read`, `project` jobs (kind 13, target
+`p:<source rid><anchor>`) claimed with `extract claim --kinds projection`, `projection/1` and V17
+with the trust caps and the quote check for memories. Rules from documents (`ignore`, `propose`,
+`adopt`), `source changed` (the fan-out) and the built-in worker's workspace fetch are C4b.
 
 ### 9.2 Registration and diff
 
@@ -586,6 +588,10 @@ hash}]}` (≤ 2,000 chunks; anchors are section paths or heading slugs chosen by
 `source changed` is the same diff sent by the host when a document changes, applied to every store
 that read it (`source_index`); it queues re-reading only where the host asks (`reread: true`) and
 otherwise leaves the stale marks for the agent to act on.
+
+As built (C4a2): a removed anchor's chunk row stays with state `removed`, so a later manifest
+that lists it again counts it as new; the whole-document job verifies against the source's
+`content_hash`. `stale_memories` counts the memories a changed or removed anchor marked.
 
 ### 9.3 Projection job (`projection/1`)
 
@@ -639,6 +645,15 @@ Output:
   disappears from a changed chunk is retracted.
 - Never: a rule from a source that is not `admin`; a memory outside the job's anchors; text quoted beyond
   4 KiB per memory; document text stored anywhere else.
+
+As built (C4a2): the claim's `input_json` carries `source` (ref, URI, title, kind, version,
+authority), the one chunk `{anchor, hash}` of the job, `first_read`, and the current memories
+anchored to it as `c1`, `c2`, ... (at most 50; the mapping is stored with the lease). A chunk
+hash matches the blake3 of the submitted text as hex, optionally prefixed `b3:` or `blake3:`. A
+memory whose `quote` fails the check is kept at `agent` with a rejection on its `quote` path;
+`supersedes` takes only the claim's local ids, at most the writer's trust; `rules` are rejected
+until C4b; `importance` is not used yet; purpose, goals and known entities are not in the input
+yet.
 
 ### 9.5 Staleness and re-reading
 

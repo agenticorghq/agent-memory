@@ -29,7 +29,7 @@ fn rd_opt(s: &Option<String>) -> Option<String> {
 }
 
 /// The policy's answer for a record the store already holds.
-pub(super) fn existing(policy: ConflictPolicy, what: &str, id: &str) -> R<ImportEffect> {
+pub(crate) fn existing(policy: ConflictPolicy, what: &str, id: &str) -> R<ImportEffect> {
     match policy {
         ConflictPolicy::Fail => Err(err(StoreErrorKind::Conflict, format!("the store already holds {what} {id}"))),
         ConflictPolicy::Skip => Ok(ImportEffect::Skipped),
@@ -54,6 +54,7 @@ pub fn apply(txn: &mut dyn WriteTxn, r: &ExportRecord, policy: ConflictPolicy) -
         }
         ExportRecord::Node(n) => node(txn, n, policy),
         ExportRecord::Memory(m) => memory(txn, m, policy),
+        ExportRecord::Source(s) => crate::write::sources::import_source(txn, s, policy),
         ExportRecord::Supersede(s) => supersede(txn, s),
         ExportRecord::Signal(s) => signal(txn, s),
         ExportRecord::Link(l) => link(txn, l),
@@ -572,6 +573,9 @@ impl NodeMap {
                 if let Some(a) = &mut m.source {
                     map(&mut a.node);
                 }
+            }
+            ExportRecord::Source(s) => {
+                map(&mut s.node);
             }
             ExportRecord::Watchpoint(w) => {
                 if let Some(n) = &mut w.on_entity {

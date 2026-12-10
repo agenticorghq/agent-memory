@@ -76,19 +76,26 @@ pub fn normalize_anchor(a: Option<&str>) -> String {
 /// The entity of a new source: a `document` or `file` node of its own, never one that merely
 /// shares the name (a project `billing` is not the file `repo:acme/billing.rs`). A taken name gets
 /// a disambiguator from the URI.
-fn source_node(txn: &mut dyn WriteTxn, a: &Anchor, kind: SourceKind, by: Asserter<'_>, now: Millis) -> Result<NodeRid, ApiError> {
-    let name = source::node_name(&a.uri);
+pub(crate) fn source_node(
+    txn: &mut dyn WriteTxn,
+    uri: &str,
+    name: String,
+    node_id: Uuid,
+    kind: SourceKind,
+    trust: crate::model::enums::Trust,
+    now: Millis,
+) -> Result<NodeRid, ApiError> {
     let key = crate::text::name_key(&name);
     let taken = !txn.nodes_by_key(std::slice::from_ref(&key))?.is_empty();
     let disambig = if taken {
-        format!("src:{}", &blake3::hash(a.uri.as_bytes()).to_hex()[..12])
+        format!("src:{}", &blake3::hash(uri.as_bytes()).to_hex()[..12])
     } else {
         String::new()
     };
     let node = crate::model::memory::Node {
         rid: NodeRid(0),
-        id: a.node_id,
-        r#ref: short_ref(RefKind::Node, &a.node_id),
+        id: node_id,
+        r#ref: short_ref(RefKind::Node, &node_id),
         name,
         name_key: key,
         disambig,
@@ -97,7 +104,7 @@ fn source_node(txn: &mut dyn WriteTxn, a: &Anchor, kind: SourceKind, by: Asserte
         aliases: vec![],
         identities: vec![],
         summary: None,
-        trust: by.trust,
+        trust,
         created_at: now,
         updated_at: now,
     };
@@ -112,7 +119,7 @@ pub fn register(txn: &mut dyn WriteTxn, a: &Anchor, by: Asserter<'_>, now: Milli
         Some(s) => s,
         None => {
             let kind = SourceKind::of_uri(&a.uri);
-            let node = source_node(txn, a, kind, by, now)?;
+            let node = source_node(txn, &a.uri, source::node_name(&a.uri), a.node_id, kind, by.trust, now)?;
             Source {
                 rid: SourceRid(0),
                 id: a.source_id,
@@ -236,4 +243,47 @@ pub fn import_anchor(
         anchor: a.anchor.clone(),
         hash: a.hash.clone(),
     })
+}
+
+/// Import (C4a2): a source record. One the store holds (by URI) is kept unless the policy
+/// overwrites; its manifest is written either way only when the record is applied.
+pub fn import_source(
+    txn: &mut dyn WriteTxn,
+    r: &crate::model::export::SourceRec,
+    policy: crate::storage::ConflictPolicy,
+) -> Result<crate::storage::ImportEffect, crate::storage::StoreError> {
+    use crate::storage::{ImportEffect, StoreError, StoreErrorKind};
+    let what = format!("source {}", r.id.hyphenated());
+    let bad = r.chunks.iter().any(|c| !source::valid_anchor(&c.anchor) || c.hash.is_empty());
+    if !source::valid_uri(&r.uri) || bad || r.chunks.iter().filter(|c| c.state != 2).count() > crate::write::source_read::CHUNKS_MAX {
+        return Err(StoreError::new(StoreErrorKind::Integrity, format!("{what} is not a valid source")));
+    }
+    let effect = match txn.source_by_uri(&r.uri)? {
+        Some(_) => crate::write::import::existing(policy, "source", &r.id.hyphenated())?,
+        None => ImportEffect::Applied,
+    };
+    if effect == ImportEffect::Skipped {
+        return Ok(effect);
+    }
+    let node = crate::write::import::node_rid(&*txn, &r.node, &what)?;
+    let s = Source {
+        rid: SourceRid(0),
+        id: r.id,
+        r#ref: short_ref(RefKind::Source, &r.id),
+        node,
+        uri: r.uri.clone(),
+        kind: r.kind,
+        version: r.version.clone(),
+        content_hash: r.content_hash.clone(),
+        authority: r.authority,
+        rule_policy: r.rule_policy,
+        asserted_by: r.asserted_by.clone(),
+        state: r.state,
+        reads: r.reads,
+        first_read_at: r.first_read_at,
+        last_read_at: r.last_read_at,
+    };
+    let rid = txn.put_source(&s)?;
+    txn.put_source_chunks(rid, &r.chunks)?;
+    Ok(effect)
 }

@@ -3,6 +3,7 @@
 
 pub mod apply;
 pub mod input;
+pub mod projection;
 pub mod schema;
 pub mod validate;
 pub mod worker;

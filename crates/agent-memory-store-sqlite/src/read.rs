@@ -294,6 +294,9 @@ macro_rules! read_impl {
             fn sources_of_node(&self, node: NodeRid) -> Result<Vec<Source>, StoreError> {
                 crate::sources::by_node(self.reads().0, node)
             }
+            fn source_chunks(&self, source: SourceRid) -> Result<Vec<SourceChunk>, StoreError> {
+                crate::sources::chunks(self.reads().0, source)
+            }
             fn staged(&self, trajectory: Option<&str>, limit: u32) -> Result<Vec<MemRid>, StoreError> {
                 crate::appraisal::staged(self.reads().0, trajectory, limit)
             }
