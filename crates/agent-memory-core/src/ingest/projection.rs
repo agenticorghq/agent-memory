@@ -131,7 +131,7 @@ pub fn encode_refs(j: &Job, token: &str) -> String {
     json!({"token": token, "current": map}).to_string()
 }
 
-fn local_ids(stored: Option<&str>, token: &str) -> Vec<(String, Uuid)> {
+pub(crate) fn local_ids(stored: Option<&str>, token: &str) -> Vec<(String, Uuid)> {
     let Some(v) = stored.and_then(|s| serde_json::from_str::<Value>(s).ok()) else {
         return vec![];
     };

@@ -15,6 +15,8 @@ pub enum JobKind {
     /// The decay sweep (model §6, ingestion §12): the sweep itself runs in the sleep cycle's slot;
     /// the kind is reserved for jobs that name a memory to re-check.
     Decay = 9,
+    /// C5: a background reflection of the store's unreflected memories (ingestion §8); target `r:*`.
+    Reflect = 7,
     /// Adds the vector of a memory encoded without one (ingestion §3.2).
     Reembed = 11,
     /// C4a2: projection of one chunk of a source by a worker (ingestion §9.3); target
@@ -37,6 +39,7 @@ impl JobKind {
             3 => JobKind::Link,
             4 => JobKind::Extract,
             5 => JobKind::Reappraise,
+            7 => JobKind::Reflect,
             9 => JobKind::Decay,
             11 => JobKind::Reembed,
             13 => JobKind::Project,

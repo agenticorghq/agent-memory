@@ -149,11 +149,24 @@ pub fn sweep_agent(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
     }
 }
 
-/// The sleep cycle of one agent: the backfill of appraisal for an older store (decision D6), then
-/// the decay sweep.
+/// The sleep cycle of one agent: the backfill of appraisal for an older store (decision D6), the
+/// decay sweep, then (C5) the reflection check.
 pub fn sleep_cycle(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
     super::appraise::backfill_agent(engine, agent)?;
-    sweep_agent(engine, agent)
+    let step = sweep_agent(engine, agent)?;
+    // C5: a background reflection once the unreflected salience passes the threshold (only
+    // where a worker runs jobs).
+    #[cfg(feature = "extraction")]
+    if engine.cfg.extract_jobs {
+        // Best effort: a failed check never fails the cycle (the next one checks again).
+        if let Ok(Some((_, store))) = engine.stores.active(agent) {
+            let (now, threshold) = (engine.now(), engine.cfg.reflection_threshold);
+            let _ = engine.lanes.submit(agent, store, Priority::Maintenance, move |txn| {
+                crate::ingest::reflection::enqueue_if_due(txn, threshold, now)
+            });
+        }
+    }
+    Ok(step)
 }
 
 /// `Tier::Hot` as the tier of a memory not yet consolidated (the sweep never lowers those).

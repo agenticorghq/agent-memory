@@ -584,7 +584,9 @@ edge carries the link-type word (`SUPPORTS`, `SAME_EVENT`, ...) as `predicate`.
 
 Two modes. **Prompt** (no outcome, lesson or refs; P2): returns up to 8 salient unreflected memories
 of the session or trajectory and two questions ("What will matter next time? Which memory helped or
-misled you?"). **Record**:
+misled you?"). Built in C5 (round 38): the session's memories (else the trajectory's, else the
+last day's), most salient first, that no reflection or lesson cites yet (no outbound
+`EXEMPLIFIES`), rules left out; rendered as LIST lines and two `REFLECT` lines. **Record**:
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -602,8 +604,8 @@ self-report; `from` adds the `DERIVED_FROM` and `EXEMPLIFIES` links and a `refle
 the evidence. Without a lesson, a self-report needs `from`: it is attached to those memories as late
 evidence and they are re-appraised. `helped` gives a use event (1.0); `misled` and `irrelevant` add
 no activation and leave a feedback mark for any question (F1, §8.14); `helped` clears the marks;
-`feedback_applied` counts the memories judged. Prompt mode (no arguments) answers
-`unsupported` (P2), and so does `core` or `facet` (P3b's emergent identity).
+`feedback_applied` counts the memories judged. Prompt mode (no arguments) is built in C5; `core`
+or `facet` answers `unsupported` (P3b's emergent identity).
 
 ```json
 → { "input": { "outcome": "success", "lesson": "Run billing tests with RUST_TEST_THREADS=1 on macOS; rounding state leaks between threads",

@@ -136,9 +136,13 @@ fn dispatch_unknown_garbage_unbuilt_and_paths() {
         &agent("agt_a"),
         "agentmemory.v1.AgentMemory/Reflect",
         meta("agt_a"),
-        ReflectInput::default(),
+        ReflectInput {
+            lesson: Some("a lesson for an identity facet".into()),
+            core: true,
+            ..Default::default()
+        },
     );
-    assert_eq!(code(&r), Some(ErrorCode::Unsupported), "an operation not built yet is unsupported");
+    assert_eq!(code(&r), Some(ErrorCode::Unsupported), "a part not built yet is unsupported");
     let r = f.call(
         &agent("agt_a"),
         "agentmemory.v1.AgentMemory/Recall",

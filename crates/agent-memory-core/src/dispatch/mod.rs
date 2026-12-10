@@ -243,9 +243,9 @@ fn run(
         engine.stores.touch(&agent, ctx.now);
     }
     // rate limits on agent writes (ingestion §3.5)
-    rate_limit(&ctx)?;
-    // route (idempotency is applied inside the agent's lane by the write helper)
     let input = raw.input.unwrap_or_default();
+    rate_limit(&ctx, &input)?;
+    // route (idempotency is applied inside the agent's lane by the write helper)
     let out = route::route(&mut ctx, &input)?;
     if let Some(store) = ctx.store.as_ref().map(|(_, s)| s.clone()) {
         // The write is committed: a busy or failing read for `pending` and `revision` must not
@@ -293,12 +293,20 @@ const RATE_LIMITED: &[&str] = &[
     "WatchDone",
 ];
 
-fn rate_limit(ctx: &Ctx) -> Result<(), ApiError> {
+fn rate_limit(ctx: &Ctx, input: &[u8]) -> Result<(), ApiError> {
     let Some(rates) = ctx.engine.rates.as_ref() else {
         return Ok(());
     };
     if !RATE_LIMITED.contains(&ctx.spec.name) || ctx.meta.dry_run {
         return Ok(());
+    }
+    // C5: `reflect` with nothing to record is the reflection prompt, a read.
+    if ctx.spec.name == "Reflect" {
+        use prost::Message;
+        let r = agent_memory_proto::v1::ReflectInput::decode(input).unwrap_or_default();
+        if !crate::write::reflect::records(&r) {
+            return Ok(());
+        }
     }
     let Some(agent) = ctx.grant.agent.as_ref() else {
         return Ok(());

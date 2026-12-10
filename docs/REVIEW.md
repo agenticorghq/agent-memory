@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 38](#round-38-2026-12-10-p2-c5a-reflection) (an agent asks what to reflect on, and the
+server has a worker reflect for it once enough salient experience piles up), is first below, then
 [round 37](#round-37-2026-12-10-dogfooding-the-recall-log-the-scoreboard-and-replay) (dogfooding:
 the server logs the agents' memory use, a scoreboard scores it, and real conversations replay
-offline), is first below, then
+offline), then
 [round 36](#round-36-2026-12-10-p2-c4c-the-built-in-worker-reads-workspace-documents) (the server
 reads workspace documents itself, section by section, through one path validator), then
 [round 35](#round-35-2026-12-10-p2-c4b-rules-from-documents-and-changed-documents) (an admin
@@ -111,6 +113,32 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 38 (2026-12-10): P2 C5a, reflection
+
+The first half of C5 ([plan](plans/p2.md)): reflection as the agent's own prompt and as a
+background job ([ingestion §8](agent-memory-ingestion.md#8-reflection-synthesis)). Replay is C5b.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-121 | **`reflect` prompt mode** ([interfaces §8.5](agent-memory-interfaces.md#85-reflect)): `reflect` with nothing to record returns up to 8 of the session's memories (else the trajectory's, else the last day's), most salient first, that nothing cites as evidence yet (no outbound `EXEMPLIFIES`), and the agent's own lessons and reflections left out, and the two questions. A read: no write budget (the rate limit skips a `reflect` that records nothing), no idempotency record |
+| AM-ADR-122 | **Background reflection and V18**: with extraction jobs on, the sleep cycle queues one `reflect` job (kind 7, `r:*`) once the summed salience of consolidated, unreflected memories recorded after the store's reflection watermark passes `model.reflection_threshold` (5.0, now applied); the claim moves the watermark to the newest memory it takes, so nothing is reflected on twice and an empty answer is not repeated; a failed check never fails the sleep cycle. The worker gets `reflection/1` (up to 30 memories as local ids, 20 lessons; the new prompt and JSON Schema, also served by `schema`). V18 keeps at most 5 insights, each citing two or more of the job's current (not retired) memories, none personal or external, none repeating one memory; they are `agent` memories with origin `reflection`, `DERIVED_FROM` their evidence, which `EXEMPLIFIES` them and so leaves the next reflection's input |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Core | `write/reflect.rs` prompt mode; `ingest/reflection.rs` (candidates, the threshold, input, V18, apply); `JobKind::Reflect` (7, already allowed by the jobs table); `extract claim --kinds reflect`; `EngineConfig.reflection_threshold`; the sleep cycle's reflection check; `REFLECTION_1_SCHEMA` |
+| Extract | `REFLECTION_1_SYSTEM`; the worker also claims `reflect` jobs |
+| Server | `model.reflection_threshold` applied |
+| Tests | `reflect` (prompt mode: session memories, reflected ones drop out); `c5_reflection` (both backends: threshold, claim, V18 rejections of one-memory and invented evidence, links, origin and trust, no second job once reflected; an empty reflection is not repeated, new memories queue a new one) |
+
+### Open
+
+- C5b: replay (re-surface salient, low-activation memories each sleep cycle).
+- V18's one-memory-with-an-objective-outcome case, and `core_candidate`/`facet` (P3b).
+
 ## Round 37 (2026-12-10): dogfooding, the recall log, the scoreboard and replay
 
 The owner wants the team's agents on agent-memory every day, with a number that says how well
@@ -166,7 +194,7 @@ documents without a host, so an agent's repository docs become memory with no ex
 
 ### Open
 
-- C5: reflection and replay. Projection input still lacks the agent's purpose, goals and known
+- C5: reflection (round 38) and replay. Projection input still lacks the agent's purpose, goals and known
   entities, and `importance` is ignored.
 
 ## Round 35 (2026-12-10): P2 C4b, rules from documents and changed documents

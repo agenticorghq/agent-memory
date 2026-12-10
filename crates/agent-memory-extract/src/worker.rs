@@ -116,9 +116,9 @@ impl<'a> Worker<'a> {
             input: Some(ExtractClaimInput {
                 worker: self.name.clone(),
                 kinds: if self.workspace.is_some() {
-                    vec!["episode".into(), "workspace".into()]
+                    vec!["episode".into(), "workspace".into(), "reflect".into()]
                 } else {
-                    vec!["episode".into()]
+                    vec!["episode".into(), "reflect".into()]
                 },
                 agents: agents.to_vec(),
                 max: Some(max),
@@ -192,7 +192,14 @@ impl<'a> Worker<'a> {
         r.usage = resp.usage;
         r.proposed = serde_json::from_str::<serde_json::Value>(&resp.payload)
             .ok()
-            .and_then(|v| v.get("memories").and_then(|m| m.as_array()).map(|a| a.len() as u32))
+            .and_then(|v| {
+                let key = if job.schema == agent_memory_core::ingest::reflection::REFLECTION_1 {
+                    "insights"
+                } else {
+                    "memories"
+                };
+                v.get(key).and_then(|m| m.as_array()).map(|a| a.len() as u32)
+            })
             .unwrap_or(0);
         let q = ExtractSubmitRequest {
             meta: Some(RequestMeta::default()),
