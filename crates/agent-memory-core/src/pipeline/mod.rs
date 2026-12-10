@@ -15,6 +15,7 @@ pub mod decay;
 pub mod encode;
 pub mod jobs;
 pub mod link;
+pub mod replay;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};

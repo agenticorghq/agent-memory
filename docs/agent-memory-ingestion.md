@@ -792,9 +792,23 @@ yields the lane between batches.
 **As built in P1b** (round 21): the server's scheduler runs the sleep cycle every 30 minutes for the
 stores used in the last day and once a day for every store (no idle trigger yet); a cycle runs the
 appraisal backfill of decision D6 ([model §4.4](agent-memory-model.md#44-combination-tagging-and-re-appraisal)),
-then the decay sweep, a batch of 200 per lane transaction at maintenance priority. `replay`,
-`identity` and `consolidate_entities` are not built (P2, P3b); `reembed` after a model change is
+then the decay sweep, a batch of 200 per lane transaction at maintenance priority. `identity` and
+`consolidate_entities` are not built (P2, P3b); `reembed` after a model change is
 not built either ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model-upgrades-and-re-embedding)).
+
+**Replay as built** (C5b, round 39, AM-ADR-123): after the decay sweep and before the reflection
+check, one lane transaction takes the top `model.replay_batch` (20) unreplayed memories by
+`S × recency` (recency halves weekly) from the current memories recorded in the last 30 days (at
+most the newest 1,000; consolidated, salience above 0, not a rule, a reflection or an outcome
+event, with a later memory) and links each to what was recorded after it: an outcome event of its
+trajectory (else, when either has none, its session) `FOLLOWED_BY` (no signal: F1), the same claim
+from another session `SUPPORTS` (support + 1; reflections and outcome events are not witnesses), a
+current other value of a single-valued predicate `CONTRADICTS` (one surprise signal and a
+re-appraisal for the later memory), and vectors within cosine 0.85 `RELATED` (at most 8). An
+outcome that arrives after its memories were replayed is linked back by the next cycle (store meta
+`replay_outcomes`). Pairs already linked are skipped; no use event is added; store meta `replayed`
+keeps each memory to one replay. The re-appraisals run as jobs, so a later cycle's reflection check
+sees them.
 
 ## 13. Trajectories (staging)
 

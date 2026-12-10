@@ -150,10 +150,12 @@ pub fn sweep_agent(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
 }
 
 /// The sleep cycle of one agent: the backfill of appraisal for an older store (decision D6), the
-/// decay sweep, then (C5) the reflection check.
+/// decay sweep, then (C5) replay and the reflection check.
 pub fn sleep_cycle(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
     super::appraise::backfill_agent(engine, agent)?;
     let step = sweep_agent(engine, agent)?;
+    // C5b: replay, best effort like the reflection check (the next cycle tries again).
+    let _ = replay_agent(engine, agent);
     // C5: a background reflection once the unreflected salience passes the threshold (only
     // where a worker runs jobs).
     #[cfg(feature = "extraction")]
@@ -167,6 +169,23 @@ pub fn sleep_cycle(engine: &Engine, agent: &AgentId) -> Result<Step, ApiError> {
         }
     }
     Ok(step)
+}
+
+/// C5b: one replay of the agent's store ([`super::replay`]) at maintenance priority.
+pub fn replay_agent(engine: &Engine, agent: &AgentId) -> Result<super::replay::Replay, ApiError> {
+    let batch = engine.cfg.replay_batch;
+    let Some((_, store)) = engine.stores.active(agent)? else {
+        return Ok(Default::default());
+    };
+    if batch == 0 {
+        return Ok(Default::default());
+    }
+    let space = engine.embedder().map(|e| e.space().space_name());
+    let now = engine.now();
+    let (r, _) = engine.lanes.submit(agent, store, Priority::Maintenance, move |txn| {
+        super::replay::step(txn, space.as_deref(), batch, now)
+    })?;
+    Ok(r)
 }
 
 /// `Tier::Hot` as the tier of a memory not yet consolidated (the sweep never lowers those).

@@ -106,6 +106,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("model.cold_threshold", Kind::Float(-1e6, 1e6), false),
     ("model.hot_window_hours", Kind::Int(0, 1 << 20), false),
     ("model.reflection_threshold", Kind::Float(0.0, 1e6), true),
+    ("model.replay_batch", Kind::Int(0, 200), true),
     ("identity.probation_days", Kind::Int(0, 3650), false),
     ("identity.probation_days_value_purpose", Kind::Int(0, 3650), false),
     ("identity.max_changes_per_day", Kind::Int(0, 1000), false),
@@ -521,6 +522,9 @@ impl FileConfig {
     pub fn apply_engine(&self, e: &mut agent_memory_core::EngineConfig) {
         if let Some(t) = self.float("model.reflection_threshold") {
             e.reflection_threshold = t as f32;
+        }
+        if let Some(n) = self.int("model.replay_batch") {
+            e.replay_batch = n as usize;
         }
         let r = &mut e.recall;
         if let Some(n) = self.int("recall.deadline_ms") {
