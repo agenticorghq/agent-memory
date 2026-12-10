@@ -151,11 +151,16 @@ pub fn requeue_dead(c: &Connection, now: Millis) -> Result<u64, StoreError> {
 }
 
 pub fn purge_all_content(c: &Connection, now: Millis, reason: &str) -> Result<u64, StoreError> {
+    // The snapshot records go first, so the deletes below log nothing; the files go with them (a
+    // rolled back purge finds its records and no files, and reads the table until the next close).
+    let plain = |sql: &str| c.execute(sql, []).map_err(|e| err("purge_all_content", e));
+    plain("DELETE FROM store_meta WHERE key LIKE 'codes_snapshot:%'")?;
+    plain("DELETE FROM memory_codes_log")?;
+    crate::code_snapshot::remove_all(c);
     let run = |sql: &str| c.execute(sql, params![now, reason]).map_err(|e| err("purge_all_content", e));
     run("INSERT OR REPLACE INTO tombstones(id, kind, deleted_at, reason) SELECT id, 'memory', ?1, ?2 FROM memories")?;
     run("INSERT OR REPLACE INTO tombstones(id, kind, deleted_at, reason) SELECT id, 'episode', ?1, ?2 FROM episodes")?;
     run("INSERT OR REPLACE INTO tombstones(id, kind, deleted_at, reason) SELECT id, 'watchpoint', ?1, ?2 FROM watchpoints")?;
-    let plain = |sql: &str| c.execute(sql, []).map_err(|e| err("purge_all_content", e));
     plain("DELETE FROM store_meta WHERE key LIKE 'job_payload:%'")?;
     plain("DELETE FROM pipeline_jobs")?;
     let n = plain("DELETE FROM memories")?;

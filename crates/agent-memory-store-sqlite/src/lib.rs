@@ -13,6 +13,8 @@
 mod activation;
 mod appraisal;
 mod attach;
+#[doc(hidden)]
+pub mod code_snapshot;
 mod commit;
 mod credentials;
 mod episode_search;

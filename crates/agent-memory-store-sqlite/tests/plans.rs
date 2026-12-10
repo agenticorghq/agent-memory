@@ -252,8 +252,8 @@ fn schema_v1_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (8, agent_memory_store_sqlite::APPLICATION_ID),
-        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b), 0007 (lexical queue, C7a) and 0008 (mention order, C7b)"
+        (9, agent_memory_store_sqlite::APPLICATION_ID),
+        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b), 0007 (lexical queue, C7a), 0008 (mention order, C7b) and 0009 (code snapshots, C7c)"
     );
     assert!(count("table") >= 33, "tables: {}", count("table"));
     assert!(count("trigger") >= 12, "triggers: {}", count("trigger"));

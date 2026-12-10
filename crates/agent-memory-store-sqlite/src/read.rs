@@ -152,6 +152,9 @@ macro_rules! read_impl {
             fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError> {
                 self.reads().codes(space)
             }
+            fn scan_codes(&self, space: SpaceId, f: &mut dyn FnMut(VecRid, &[u8], u8)) -> Result<(), StoreError> {
+                self.reads().scan_codes(space, f)
+            }
             fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError> {
                 self.reads().codes_of(space, memories)
             }

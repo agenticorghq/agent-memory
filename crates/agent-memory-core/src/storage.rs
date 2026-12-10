@@ -377,6 +377,14 @@ pub trait ReadTxn {
     fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError>;
     /// The whole code table of a space: the resident code index's source, one sequential read.
     fn codes(&self, space: SpaceId) -> Result<Vec<CodeRow>, StoreError>;
+    /// The same rows in `rid` order, handed to `f` one at a time without a row allocated (the
+    /// cold open of a large store, round 45).
+    fn scan_codes(&self, space: SpaceId, f: &mut dyn FnMut(VecRid, &[u8], u8)) -> Result<(), StoreError> {
+        for r in self.codes(space)? {
+            f(r.rid, &r.code, r.flags);
+        }
+        Ok(())
+    }
     /// The code rows of the given memories (to refresh resident flags after a change).
     fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError>;
     /// Canonical vectors by primary key (the exact rerank of H17).

@@ -438,8 +438,10 @@ impl Store for SqliteStore {
     }
 
     fn close(&self) -> Result<(), StoreError> {
-        // Connections close when the last handle drops; checkpoint the WAL now (idle close).
+        // Connections close when the last handle drops; checkpoint the WAL now (idle close). The
+        // code snapshots are written first (best effort: without one the next open reads the table).
         let c = self.writer.take()?;
+        let _ = crate::code_snapshot::write_all(&c);
         let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
         self.writer.put(c);
         r
@@ -469,6 +471,7 @@ impl Store for SqliteStore {
 
     fn secure_cleanup(&self) -> Result<(), StoreError> {
         let c = self.writer.take()?;
+        crate::code_snapshot::remove_all(&c);
         let r = crate::forget::optimize_indexes(&c)
             .and_then(|_| c.execute_batch("VACUUM").map_err(|e| err("secure cleanup", e)))
             .and_then(|_| {
@@ -481,6 +484,7 @@ impl Store for SqliteStore {
 
     fn checkpoint(&self) -> Result<(), StoreError> {
         let c = self.writer.take()?;
+        let _ = crate::code_snapshot::write_all(&c);
         let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
         self.writer.put(c);
         r

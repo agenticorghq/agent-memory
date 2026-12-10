@@ -1175,6 +1175,18 @@ CREATE TABLE memory_codes (                             -- derived: the resident
 -- and the flags trigger finds the codes by vector rid.
 CREATE INDEX memory_vectors_memory ON memory_vectors(memory_rid);
 CREATE INDEX memory_codes_rid      ON memory_codes(rid);
+-- Round 45 (migration 0009, AM-ADR-129): the change log behind the code snapshot files (§10.3).
+-- Only a space with a snapshot (its store_meta key `codes_snapshot:<space>` holds the file's
+-- sequence number) logs its code updates and deletions; new codes are not logged (they sort above
+-- the file's top rid).
+CREATE TABLE memory_codes_log (
+  seq      INTEGER PRIMARY KEY AUTOINCREMENT,           -- never reused after the log is pruned
+  space_id INTEGER NOT NULL,
+  rid      INTEGER NOT NULL
+);
+CREATE INDEX memory_codes_log_space ON memory_codes_log(space_id, seq);
+-- Triggers memory_codes_log_au / memory_codes_log_ad: AFTER UPDATE / DELETE ON memory_codes, WHEN
+-- the space has a snapshot, insert (space_id, rid).
 -- The codes' flags mirror the memory in the same transaction as the change.
 CREATE TRIGGER memory_codes_au AFTER UPDATE OF status, tier, valid_to ON memories BEGIN
   UPDATE memory_codes SET flags = (new.tier | (new.status << 2) | ((new.valid_to IS NOT NULL) << 5))
@@ -1886,9 +1898,17 @@ embeddings, 100k entities, 1.2M mentions) the binary codes keep recall@50 at 0.9
 0.969 for questions; H16 p95 is 33-35 ms mixed and 12-15 ms frequent-only; `recall` lexical + graph
 p95 38-43 ms. On a reader, a document count of at least 5,000 is cached per store (file and
 `store_id`) for at most 60 s, while the index's rows have moved by at most 2 % of the count
-(`fts5vocab` reads a term's whole posting list: 15-26 ms per question for frequent words). Full `recall` (83-135 ms p95) and the cold code index
-(0.7-1.5 s) stay open on the shared VM: the first is the rerank's 1,600 vector reads, the second the
-VM disk ([results](../crates/agent-memory-testkit/external-results/p2-c7b/README.md)).
+(`fts5vocab` reads a term's whole posting list: 15-26 ms per question for frequent words)
+([results](../crates/agent-memory-testkit/external-results/p2-c7b/README.md)).
+
+**Both open 1M gates closed (round 45, AM-ADR-129).** Full `recall` p95 is 74-83 ms with the
+store's pages in the OS cache: round 44's 83-135 ms were measured right after the cold-index step
+had dropped them, so each rerank read its 1,600 vectors from disk. The bench now reads the store's
+files once before the warm runs. The cold code index loads from a **code snapshot** in 0.18-0.27
+s (0.97-1.34 s from the table): `memory_codes` was written in rid order among the other tables'
+pages, so a full scan of it reads scattered pages of a 2.8 GB file; the snapshot is the same rows in
+one contiguous file (below). The resident index keeps no hash map from rid to slot: rids arrive
+sorted, so a lookup is a binary search ([results](../crates/agent-memory-testkit/external-results/p2-c7c/README.md)).
 
 **The lexical queue (round 42, AM-ADR-126).** A new memory is not indexed by its own commit: it
 waits in `memory_lex_pending`, and each pipeline round indexes up to 256 queued memories in one
@@ -2052,6 +2072,17 @@ and the codes in a table of their own.**
   60 MB at 0.1-0.4 s). While it builds, that store's vector generator is skipped
   (`meta.degraded: ["vector_index_loading"]`); lexical and graph retrieval work at once, so the first
   request to a closed store keeps its open-cost budget.
+- **Code snapshots (round 45, AM-ADR-129)**: when a store closes or checkpoints, each space of at
+  least 50,000 codes whose file is missing, foreign or out of date (a code it holds was deleted, or
+  the logged changes and newer codes pass 2 % of its rows, at least 1,000) is copied to `codes-<space>.snap` beside the store file (header with the space
+  and a `memory_codes_log` sequence number `S`, then `rid`, flags and code per row in rid order, then
+  a BLAKE3 hash), and `store_meta` records `S` and the file's hash in the transaction that prunes the log up to
+  `S`. A load uses the file only when its `S` and hash are the ones in the reader's own snapshot and
+  its content matches the hash; it then rereads the rows logged after `S` (flag changes, deletions) and the rows above the
+  file's top rid (new codes), and merges them in rid order. More changes than a quarter of the
+  rows (at least 50,000), a logged top row (its rid may have been reused below the top), a missing
+  or damaged file all fall back to the table. The table stays the authority; the file goes with the
+  content (`secure_cleanup`, purge) and is skipped by backup and export.
 - **Maintained by the writer lane** after each commit that adds or removes vectors or changes a tier
   or status (append, tombstone flag, tier flag); `memory_codes` rows (code and flags) are written in
   the same transaction as the change they mirror; the resident index is compacted when tombstones
