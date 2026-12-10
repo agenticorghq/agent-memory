@@ -179,7 +179,7 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         Ok(p) => p,
         Err(e) => return print_failure(io, g.json, &Failure::new("internal", e, "")),
     };
-    let key = match agent_memory_platform::keystore::load(&pending) {
+    let key = match agent_memory_platform::signer::load(&pending) {
         Ok(k) => k,
         Err(e) => return print_failure(io, g.json, &Failure::new("internal", e.to_string(), "")),
     };
@@ -343,11 +343,11 @@ pub fn login(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     let key_path = keys::key_path(env, &identity.server_id, &identity.agent_id);
     // A key without a device id is an enrollment that was never approved: reuse it.
     if !key_path.exists() {
-        if let Err(e) = agent_memory_platform::keystore::create(&key_path) {
-            return print_failure(io, g.json, &Failure::new("internal", format!("creating the device key: {e}"), ""));
+        if let Err(e) = keys::create_key(env, &key_path) {
+            return print_failure(io, g.json, &Failure::new("internal", e, ""));
         }
     }
-    let key = match agent_memory_platform::keystore::load(&key_path) {
+    let key = match agent_memory_platform::signer::load(&key_path) {
         Ok(k) => k,
         Err(e) => {
             return print_failure(

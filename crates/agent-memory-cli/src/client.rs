@@ -6,7 +6,7 @@
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
 
-use agent_memory_platform::keystore::Key;
+use agent_memory_platform::signer::Signer;
 use agent_memory_proto::frame::{self, FrameError, HELLO_WAIT_MS, PREFACE};
 use agent_memory_proto::proof;
 use agent_memory_proto::time::ms_timestamp;
@@ -30,10 +30,10 @@ pub enum Who<'a> {
     Device {
         agent_id: &'a str,
         device_id: &'a str,
-        key: &'a Key,
+        key: &'a Signer,
     },
     /// An admin key: a proof every time, the token never cached.
-    Admin { credential_id: &'a str, key: &'a Key },
+    Admin { credential_id: &'a str, key: &'a Signer },
 }
 
 /// What a call needs to reach a server.

@@ -263,8 +263,15 @@ fn the_embed_exception_stays_in_agent_memory_embed() {
     );
     // The codegen tool (never shipped) has its own regex through prost-build and protox (E0).
     let tool = closure(&graph, "agent-memory-codegen");
+    // The key helper (P2 C8, feature `tpm`) gets `regex` through tss-esapi; it is its own binary,
+    // never linked by the light CLI or the server (`light_cli_closure_budget` bans it).
+    let keys = closure(&graph, "agent-memory-keys");
     for krate in graph.keys().filter(|k| k.starts_with("agent-memory")) {
-        if krate == "agent-memory-embed" || krate == "agent-memory-codegen" || closure(&graph, krate).contains("agent-memory-embed") {
+        if krate == "agent-memory-embed"
+            || krate == "agent-memory-codegen"
+            || krate == "agent-memory-keys"
+            || closure(&graph, krate).contains("agent-memory-embed")
+        {
             continue;
         }
         let c = closure(&graph, krate);
@@ -279,7 +286,7 @@ fn the_embed_exception_stays_in_agent_memory_embed() {
     for (pkg, deps) in &graph {
         if deps.iter().any(|d| EMBED_EXCEPTION.contains(&d.as_str())) {
             assert!(
-                embed.contains(pkg) || tool.contains(pkg),
+                embed.contains(pkg) || tool.contains(pkg) || keys.contains(pkg),
                 "{pkg} depends on {:?} outside agent-memory-embed",
                 deps.iter().filter(|d| EMBED_EXCEPTION.contains(&d.as_str())).collect::<Vec<_>>()
             );
@@ -330,6 +337,8 @@ fn http_and_tls_stay_in_agent_memory_extract() {
         "agent-memory-server",
         "agent-memory",
         "agent-memoryd",
+        // P2 C8: the key helper hashes with `ring`, as the platform crate does.
+        "agent-memory-keys",
     ];
     for krate in graph.keys().filter(|k| {
         k.starts_with("agent-memory")
@@ -425,6 +434,8 @@ fn light_cli_closure_budget() {
         "dbus",
         "libdbus-sys",
         "tss-esapi",
+        "tss-esapi-sys",
+        "agent-memory-keys",
         "libfido2-sys",
         "hidapi",
         "clap",

@@ -3,7 +3,7 @@
 //! token, the device key, or the admin key). Failures are the CLI's own errors, raised before any
 //! call (`ambiguous_agent`, `forbidden`, no credential), with the fix in the hint.
 
-use agent_memory_platform::keystore::Key;
+use agent_memory_platform::signer::Signer;
 use agent_memory_proto::proof::parse_pin;
 
 use crate::client::Who;
@@ -42,8 +42,8 @@ impl Failure {
 pub enum Cred {
     Anonymous,
     Host(String),
-    Device { agent_id: String, device_id: String, key: Key },
-    Admin { credential_id: String, key: Key },
+    Device { agent_id: String, device_id: String, key: Signer },
+    Admin { credential_id: String, key: Signer },
 }
 
 impl Cred {

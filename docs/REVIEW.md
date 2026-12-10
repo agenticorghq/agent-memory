@@ -1,9 +1,12 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 43](#round-43-2026-12-10-p2-c8-tpm-device-keys-through-agent-memory-keys) (a device key can
+live in the TPM, used through a small helper so the light CLI links no TPM library), is first
+below, then
 [round 42](#round-42-2026-12-10-p2-c7a-lexical-indexing-leaves-the-acknowledgement) (a new memory
 waits in a queue for the full-text index, so writes are about a quarter faster, and recall still
-finds it by its words at once), is first below, then
+finds it by its words at once), then
 [round 41](#round-41-2026-12-10-p2-c6b-entity-merges) (the admin merges two entities and can undo
 it, reads follow the merge, and near duplicates that are not people merge daily), then
 [round 40](#round-40-2026-12-10-p2-c6a-near-names-and-review) (a near spelling of a known name
@@ -121,6 +124,38 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 43 (2026-12-10): P2 C8, TPM device keys through agent-memory-keys
+
+C8 of the [plan](plans/p2.md) (A2-7): the Linux TPM row of
+[access §6.2](agent-memory-access.md#62-device-keys), built as spike S-5 measured it. No migration,
+no IDL change (`KeyProtection.TPM` existed).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-127 | **TPM keys live behind a helper binary, chosen when it works**: the new `agent-memory-keys` binary (tss-esapi 7.7.0 behind its feature `tpm`, so the workspace builds without `libtss2`) creates a non-exportable ECDSA P-256 key (fixedTPM, fixedParent, sensitiveDataOrigin, userWithAuth, sign) under an owner storage primary re-derived with `CreatePrimary` from a fixed template on every call (no persistent handle to provision; spike S-5: about 1 ms more than a persistent SRK), signs stdin and flushes everything. The key file is format version 2 of the keystore file (`AMKEY\x02`: template, wrapped public and private, the public point, SHA-256), with the file key's `0600` checks. The platform crate gains one `Signer` (file key or TPM key) used for every proof: it reads the point itself, spawns the helper to sign, and verifies each signature against the point. The CLI creates a TPM key when the helper (next to the CLI, or `AGENT_MEMORY_KEYS`) answers `probe` (the same `CreatePrimary` that `create` needs) on `/dev/tpmrm0` (or `AGENT_MEMORY_TPM_TCTI`) and takes the key, else the file key; `AGENT_MEMORY_KEYSTORE=file` or `tpm` chooses, and `tpm` fails rather than fall back. A probe that takes over 5 s counts as no TPM, and a create or signature over 15 s fails: a TCTI that never answers does not hang the CLI. The helper flushes every object on error paths too (a direct TCTI has no resource manager). Its `duplicate` check reports a refusal only when `Duplicate` fails and the TPM reports the loaded key fixedTPM and fixedParent. Enrollment reports protection `tpm`, which `whoami` shows. Admin keys stay file keys. **Measured on swtpm**: a fresh-process signature through the helper 10.8-11.4 / 13.7-16.0 ms p50 / p95 (two runs, the VM busy embedding); hardware latency stays open (D3) |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Helper | `apps/agent-memory-keys` (`probe`, `create`, `sign`, `public`, `duplicate`); budget note for `tss-esapi` in the workspace manifest |
+| Platform | `signer.rs`: the version-2 key file, `Signer`, `TpmKey`, `create_tpm`, `tpm_available`, `load` of either kind; `KeyError::Helper` |
+| CLI | device keys are `Signer`s; `keys::create_key` picks the keystore; enrollment sends the key's protection |
+| Docs | access §6.2 (the TPM row as built, the version-2 file), plan p2 status |
+| Tests | `agent-memory-keys/tests/swtpm.rs` (feature `tpm`, skipped without `swtpm`: create, sign through the CLI's `Signer` and verify, `0600`/`0700`, never replaces a key, `Duplicate` refused, the blob fails on a second swtpm, a damaged blob refused); platform format tests (round trip, every flip and truncation caught, the file keystore refuses version 2, `load` tells the kinds apart); CLI keystore choice; the engineering closure tests (the light CLI links neither `tss-esapi` nor `tss-esapi-sys` nor the helper; the helper's `regex` stays out of every shipped closure) |
+
+### Open
+
+- TPM latency on hardware (D3), and whether a persistent SRK is worth provisioning there.
+- A negative control for the export check (a key with a duplication policy that does export)
+  needs a policy session; the check relies on the TPM-reported attributes instead.
+- The CLI's own end-to-end enrollment with a TPM key runs only where the helper and a TPM meet;
+  the swtpm test drives the same `Signer` the CLI uses.
+- Packaging: the helper must be built with `--features tpm` on a machine with `libtss2-dev` and
+  installed next to `agent-memory`.
 
 ## Round 42 (2026-12-10): P2 C7a, lexical indexing leaves the acknowledgement
 

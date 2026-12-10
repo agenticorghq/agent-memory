@@ -62,7 +62,7 @@ fn self_approve(
     env: &Env,
     s: &Session,
     start_input: &v1::EnrollStartInput,
-    key: &agent_memory_platform::keystore::Key,
+    key: &agent_memory_platform::signer::Signer,
 ) -> Option<Result<SelfApproval, Failure>> {
     let (server_id, cred_id, admin) = keys::owner_admin_key(env, &s.server_id)?;
     let route = Route {
@@ -144,7 +144,7 @@ pub(crate) fn enroll(
     io: &mut Io,
     s: &Session,
     g: &request::Globals,
-    key: &agent_memory_platform::keystore::Key,
+    key: &agent_memory_platform::signer::Signer,
     target: v1::enroll_start_input::Target,
     no_wait: bool,
 ) -> Result<(String, String, v1::AgentIdentity), Failure> {
@@ -154,7 +154,7 @@ pub(crate) fn enroll(
         device_name: device_name(env),
         platform: platform().into(),
         public_key: spki,
-        protection: KeyProtection::File as i32,
+        protection: if key.hardware() { KeyProtection::Tpm } else { KeyProtection::File } as i32,
         fido2_credential: None,
         target: Some(target),
     };

@@ -9,7 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use agent_memory_platform::fs as pfs;
-use agent_memory_platform::keystore::{self, Key, KeyError};
+use agent_memory_platform::keystore::{self, KeyError};
+use agent_memory_platform::signer::{self, Signer};
 
 use crate::env::Env;
 
@@ -38,7 +39,7 @@ pub fn device_path(env: &Env, server_id: &str, agent_id: &str) -> PathBuf {
 
 /// A device key and the id the server gave it.
 pub struct DeviceKey {
-    pub key: Key,
+    pub key: Signer,
     pub device_id: String,
 }
 
@@ -49,7 +50,7 @@ pub fn load_device(env: &Env, server_id: &str, agent_id: &str) -> Result<Option<
     if !kp.exists() || !dp.exists() {
         return Ok(None);
     }
-    let key = keystore::load(&kp).map_err(|e| format!("{}: {e}", kp.display()))?;
+    let key = signer::load(&kp).map_err(|e| format!("{}: {e}", kp.display()))?;
     let device_id = pfs::read_private(&dp, 256).map_err(|e| format!("{}: {e}", dp.display()))?;
     let device_id = String::from_utf8_lossy(&device_id).trim().to_string();
     if !device_id.starts_with("dev_") {
@@ -67,8 +68,26 @@ pub fn has_key(env: &Env, server_id: &str, agent_id: &str) -> bool {
 /// point. The caller moves it into place once the server has named the agent and the device.
 pub fn create_pending(env: &Env, tag: &str) -> Result<(PathBuf, Vec<u8>), String> {
     let path = env.config_dir.join("keys").join("pending").join(format!("{tag}.key"));
-    let point = keystore::create(&path).map_err(|e| format!("creating the device key: {e}"))?;
+    let point = create_key(env, &path)?;
     Ok((path, point))
+}
+
+/// Creates a device key at `path` in the keystore this machine uses (access §6.2): a TPM key
+/// through the `agent-memory-keys` helper when it is installed, reaches a TPM and creates the key,
+/// else the `0600` file key. `AGENT_MEMORY_KEYSTORE=file` or `tpm` chooses; `tpm` fails rather than fall back.
+pub fn create_key(env: &Env, path: &Path) -> Result<Vec<u8>, String> {
+    let file = |path: &Path| keystore::create(path).map_err(|e| format!("creating the device key: {e}"));
+    match env.var("AGENT_MEMORY_KEYSTORE") {
+        Some("file") => file(path),
+        Some("tpm") => signer::create_tpm(path).map_err(|e| format!("creating the device key in the TPM: {e}")),
+        Some(other) => Err(format!("AGENT_MEMORY_KEYSTORE={other}: expected file or tpm")),
+        // Unset: the TPM when it answers and takes the key (an owner password or a lockout refuses
+        // it), else the file key.
+        None => match signer::tpm_available().then(|| signer::create_tpm(path)) {
+            Some(Ok(point)) => Ok(point),
+            _ => file(path),
+        },
+    }
 }
 
 /// Moves a pending key to its final place and records the device id. Never replaces a key.
@@ -134,12 +153,12 @@ pub fn server_of_agent(env: &Env, agent_id: &str) -> Option<String> {
 }
 
 /// The admin key of this server on this machine (`<adm id>.key`), with its credential id.
-pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Key)>, String> {
+pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Signer)>, String> {
     // A host's service key: AGENT_MEMORY_ADMIN_KEY names the file; its id is in `<file>.id` or is the
     // file's name (`adm_<ulid>.key`).
     if let Some(path) = env.var("AGENT_MEMORY_ADMIN_KEY") {
         let path = Path::new(path);
-        let key = keystore::load(path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?;
+        let key = Signer::File(keystore::load(path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?);
         let mut side = path.as_os_str().to_os_string();
         side.push(".id");
         let id = match pfs::read_private(Path::new(&side), 256) {
@@ -166,7 +185,7 @@ pub fn admin_key(env: &Env, server_id: &str) -> Result<Option<(String, Key)>, St
     names.sort();
     let Some(name) = names.pop() else { return Ok(None) };
     let path = dir(env, server_id).join(&name);
-    let key = keystore::load(&path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?;
+    let key = Signer::File(keystore::load(&path).map_err(|e: KeyError| format!("{}: {e}", path.display()))?);
     Ok(Some((name.trim_end_matches(".key").to_string(), key)))
 }
 
@@ -179,8 +198,8 @@ pub fn admin_key_path(env: &Env, server_id: &str, id: &str) -> PathBuf {
 /// (`init` on a fresh clone), for the only server it holds one for: (server id, credential id,
 /// key). A file that is unsafe or corrupt is no key (the self-approval then simply does not
 /// happen; `agent-memory whoami`-style commands report the file).
-pub fn owner_admin_key(env: &Env, server_id: &str) -> Option<(String, String, Key)> {
-    let try_server = |sid: &str| -> Option<(String, String, Key)> {
+pub fn owner_admin_key(env: &Env, server_id: &str) -> Option<(String, String, Signer)> {
+    let try_server = |sid: &str| -> Option<(String, String, Signer)> {
         let (id, key) = admin_key(env, sid).ok().flatten()?;
         Some((sid.to_string(), id, key))
     };
@@ -289,5 +308,31 @@ pub fn cache_remove(env: &Env, server_id: &str, who: &str) {
     }
     if let Some(path) = cache_file(env, server_id, who) {
         let _ = std::fs::remove_file(path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_keystore_choice() {
+        let root = std::env::temp_dir().join(format!("am-cli-keystore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut env = Env::isolated(&root, root.clone());
+        env.set("AGENT_MEMORY_KEYSTORE", "file");
+        let p = root.join("keys").join("a.key");
+        assert_eq!(create_key(&env, &p).unwrap().len(), 65);
+        assert!(!signer::load(&p).unwrap().hardware());
+        env.set("AGENT_MEMORY_KEYSTORE", "tpm");
+        // No helper next to a test binary: `tpm` fails instead of falling back to a file.
+        if signer::helper_path().is_none() {
+            assert!(create_key(&env, &root.join("keys").join("b.key")).is_err());
+        }
+        env.set("AGENT_MEMORY_KEYSTORE", "secure");
+        assert!(create_key(&env, &root.join("keys").join("c.key"))
+            .unwrap_err()
+            .contains("expected file or tpm"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

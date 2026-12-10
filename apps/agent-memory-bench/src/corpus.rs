@@ -27,9 +27,9 @@ use agent_memory_testkit::embed::{EmbedConfig, GraniteEmbedder, GRANITE_R2};
 use agent_memory_testkit::BackendKind;
 use serde_json::Value;
 
-const DIMS: usize = 384;
+pub(crate) const DIMS: usize = 384;
 
-fn jsonl(path: &Path) -> Result<Vec<Value>, String> {
+pub(crate) fn jsonl(path: &Path) -> Result<Vec<Value>, String> {
     let f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     std::io::BufReader::new(f)
         .lines()
@@ -132,7 +132,7 @@ pub fn embed(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), St
     Ok(())
 }
 
-fn read_f32(p: &Path) -> Result<Vec<Vec<f32>>, String> {
+pub(crate) fn read_f32(p: &Path) -> Result<Vec<Vec<f32>>, String> {
     let b = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
     if b.len() % (DIMS * 4) != 0 {
         return Err(format!("{}: not a whole number of {DIMS}-dim rows", p.display()));
@@ -156,15 +156,15 @@ fn top_k(scores: impl Iterator<Item = (usize, f32)>, k: usize) -> Vec<usize> {
     v.into_iter().map(|x| x.0).collect()
 }
 
-struct CodeRecall {
-    mean: f64,
-    worst5: f64,
-    queries: usize,
+pub(crate) struct CodeRecall {
+    pub mean: f64,
+    pub worst5: f64,
+    pub queries: usize,
 }
 
 /// Recall@50 of the engine's code path (centred codes, `k' = mult x k`, exact rerank) against the
 /// exact top 50, for each query.
-fn code_recall(corpus: &[Vec<f32>], queries: &[Vec<f32>], ix: &CodeIndex, k: usize, mult: usize) -> CodeRecall {
+pub(crate) fn code_recall(corpus: &[Vec<f32>], queries: &[Vec<f32>], ix: &CodeIndex, k: usize, mult: usize) -> CodeRecall {
     let per: Vec<f64> = std::thread::scope(|s| {
         let chunks: Vec<_> = queries.chunks(queries.len().div_ceil(4).max(1)).collect();
         let hs: Vec<_> = chunks

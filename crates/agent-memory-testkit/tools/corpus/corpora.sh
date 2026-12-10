@@ -9,7 +9,8 @@
 #                        Simple English Wikipedia sentences (the 100k set is every 10th row)
 #   corpora.sh embed     embed the wiki 100k set and the query sets with the pinned model
 #                        (agent-memory-bench corpus-embed); long: about 15-40 minutes on 4 cores
-#   corpora.sh embed-1m  the 1M sentences (about 1.8 h), resumable; not part of `all`
+#   corpora.sh embed-1m  the 1M sentences (the 900k not in the 100k set, about 3.5 h), resumable;
+#                        not part of `all`
 #   corpora.sh verify    check every file against manifest.json
 #   corpora.sh all       fetch, prep, embed, verify
 #
@@ -65,8 +66,25 @@ embed() {
 }
 
 embed_1m() {
-  # The 1M real-embedding set (about 1.8 h on a quiet 4-vCPU machine); reported at A1a-8, not gated.
-  "$BENCH" corpus-embed --model "$MODEL" --in "$D/wiki/corpus.jsonl" --out "$D/wiki/c1m.f32"
+  # The 1M real-embedding set for the C7b scale bench (`agent-memory-bench scale`). The 100k set is
+  # every 10th row of it and already embedded, so only the other 900k rows are (about 3.5 h on a
+  # 4-vCPU VM, resumable), then the two files are interleaved back into corpus order.
+  awk 'NR % 10 != 1' "$D/wiki/corpus.jsonl" >"$D/wiki/corpus_rest.jsonl"
+  "$BENCH" corpus-embed --model "$MODEL" --in "$D/wiki/corpus_rest.jsonl" --out "$D/wiki/crest.f32"
+  "$PY" -I - "$D/wiki/c100k.f32" "$D/wiki/crest.f32" "$D/wiki/c1m.f32" <<'PYEOF'
+import sys
+row = 384 * 4
+with open(sys.argv[1], "rb") as a, open(sys.argv[2], "rb") as b, open(sys.argv[3] + ".part", "wb") as out:
+    n = 0
+    while True:
+        r = a.read(row) if n % 10 == 0 else b.read(row)
+        if not r:
+            break
+        out.write(r)
+        n += 1
+print(f"{n} rows")
+PYEOF
+  mv "$D/wiki/c1m.f32.part" "$D/wiki/c1m.f32"
 }
 
 verify() {

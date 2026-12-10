@@ -17,6 +17,7 @@ members = [
     "apps/agent-memory-bench",
     "apps/agent-memory",
     "apps/agent-memoryd",
+    "apps/agent-memory-keys",
 ]
 exclude = ["spikes"]
 
@@ -80,6 +81,10 @@ ring = { version = "=0.17.14", default-features = false }
 # rustls 0.23 with the ring provider, TLS 1.3 only (no `tls12` feature), blocking I/O: the light
 # CLI's client and the server's listener. The lock already holds this version through ureq.
 rustls = { version = "=0.23.47", default-features = false, features = ["std", "ring"] }
+# Budget note (P2 C8): TPM 2.0 device keys, the `agent-memory-keys` helper only (feature `tpm`,
+# never the light CLI, whose closure test bans it), as measured by spike S-5: 23 crates and
+# 1.25 MB, linking libtss2-esys and OpenSSL's libcrypto from the system.
+tss-esapi = { version = "=7.7.0", default-features = false }
 # lexopt: the light CLI's argument parser (not clap, S-1).
 lexopt = "=0.3.2"
 # rcgen: the server's self-signed ECDSA P-256 certificate at `agentmemoryd init`; never in the CLI.

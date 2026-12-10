@@ -1,0 +1,25 @@
+[package]
+name = "agent-memory-keys"
+description = "The agent-memory key helper: TPM 2.0 device keys for the light CLI, which links no TPM library (access §6.2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The TPM backend links libtss2-esys and OpenSSL's libcrypto (C): opt in where the build machine
+# has them (`libtss2-dev`); without it every command says so and exits 2.
+default = []
+tpm = ["dep:tss-esapi"]
+
+[dependencies]
+agent-memory-platform.workspace = true
+ring.workspace = true
+tss-esapi = { workspace = true, optional = true }
+
+[[bin]]
+name = "agent-memory-keys"
+path = "src/main.rs"
