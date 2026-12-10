@@ -24,6 +24,7 @@ pub mod rule_keys;
 pub mod rules;
 pub mod source_changed;
 pub mod source_read;
+pub mod source_rules;
 pub mod sources;
 pub mod threads;
 pub mod trajectory;

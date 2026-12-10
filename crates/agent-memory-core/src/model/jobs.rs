@@ -24,6 +24,9 @@ pub enum JobKind {
     ForgetPerson = 14,
     /// The fourth stage (ingestion §6), numbered last so kinds 1-14 keep their values (round 13).
     Consolidate = 15,
+    /// C4c: a projection of a workspace document whose manifest the server computed; the built-in
+    /// worker claims these (`kinds: ["workspace"]`), any worker asking for `projection` too.
+    ProjectWorkspace = 16,
 }
 
 impl JobKind {
@@ -39,6 +42,7 @@ impl JobKind {
             13 => JobKind::Project,
             14 => JobKind::ForgetPerson,
             15 => JobKind::Consolidate,
+            16 => JobKind::ProjectWorkspace,
             _ => return None,
         })
     }

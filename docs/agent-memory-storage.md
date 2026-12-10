@@ -1250,12 +1250,15 @@ ALTER TABLE episode_messages ADD COLUMN hash INTEGER;
 CREATE INDEX episode_messages_hash ON episode_messages(hash) WHERE hash IS NOT NULL;
 CREATE INDEX episodes_ref ON episodes(ref);
 
+-- Schema version 5 (P2 C4c, round 36, migration 0005_project_workspace): job kind 16,
+-- `project_workspace`; the jobs table is rebuilt (same columns, rows and indexes) to widen its CHECK.
 CREATE TABLE pipeline_jobs (
   rid              INTEGER PRIMARY KEY,
-  kind             INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 15),
+  kind             INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 16),
     -- 1 encode 2 appraise 3 link 4 extract 5 reappraise 6 replay 7 reflect
     -- 8 consolidate_entities 9 decay 10 identity 11 reembed 12 purge 13 project 14 forget_person
     -- 15 consolidate (the fourth stage, ingestion §6; numbered last so 1-14 keep their values)
+    -- 16 project_workspace (a projection of a workspace document the server read itself)
   target           TEXT NOT NULL,                       -- 'm:<rid>' | 'e:<rid>' | 's:<source rid>' | 't:<trajectory>' | '*'
   priority         INTEGER NOT NULL,                    -- higher first; model §4.6
   state            INTEGER NOT NULL CHECK (state IN (0,1,3)),  -- ready leased dead (done rows are deleted)

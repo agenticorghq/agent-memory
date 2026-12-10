@@ -70,6 +70,9 @@ impl WorkerStats {
     }
 }
 
+/// C4c: the most chunk text a projection prompt carries.
+const MODEL_TEXT_MAX: usize = 24 * 1024;
+
 pub struct Worker<'a> {
     pub engine: &'a Engine,
     pub extractor: &'a dyn Extractor,
@@ -79,6 +82,9 @@ pub struct Worker<'a> {
     pub lease_ms: u32,
     /// The prompt profile (`prompt_profile`): the agent prompt of §7.3 unless asked otherwise.
     pub profile: prompt::Profile,
+    /// C4c: with a workspace the worker also claims `projection` jobs and reads their documents
+    /// through it (only `file:` and `repo:` URIs under its roots).
+    pub workspace: Option<std::sync::Arc<dyn agent_memory_core::workspace::Workspace>>,
 }
 
 impl<'a> Worker<'a> {
@@ -90,6 +96,7 @@ impl<'a> Worker<'a> {
             name: name.to_string(),
             lease_ms: 300_000,
             profile: prompt::Profile::Agent,
+            workspace: None,
         }
     }
 
@@ -108,7 +115,11 @@ impl<'a> Worker<'a> {
             meta: Some(RequestMeta::default()),
             input: Some(ExtractClaimInput {
                 worker: self.name.clone(),
-                kinds: vec!["episode".into()],
+                kinds: if self.workspace.is_some() {
+                    vec!["episode".into(), "workspace".into()]
+                } else {
+                    vec!["episode".into()]
+                },
                 agents: agents.to_vec(),
                 max: Some(max),
                 lease_ms: Some(self.lease_ms),
@@ -149,11 +160,16 @@ impl<'a> Worker<'a> {
         let system = prompt::system_for(&job.schema, self.profile)
             .ok_or_else(|| Error::new(format!("no prompt for schema {}", job.schema), false))?;
         let schema_json = agent_memory_core::ingest::schema::text_of(&job.schema).unwrap_or_default();
+        let (input_json, chunks) = if job.schema == agent_memory_core::ingest::projection::PROJECTION_1 {
+            self.with_chunk(&job.input_json)?
+        } else {
+            (job.input_json.clone(), vec![])
+        };
         let req = Request {
             schema_id: &job.schema,
             schema_json,
             system,
-            input_json: &job.input_json,
+            input_json: &input_json,
         };
         r.key = req.key();
         let renew = |_: ()| {
@@ -188,7 +204,7 @@ impl<'a> Worker<'a> {
                     model: resp.model,
                     version: resp.version,
                 }),
-                chunks: vec![],
+                chunks,
             }),
         };
         let out: ExtractSubmitOutput = self.call("ExtractSubmit", q.encode_to_vec())?;
@@ -198,6 +214,47 @@ impl<'a> Worker<'a> {
         r.rejected = out.rejected.into_iter().map(|x| (x.path, x.reason)).collect();
         r.invalid_payload = r.rejected.iter().any(|(_, why)| why.starts_with("invalid_payload"));
         Ok(())
+    }
+
+    /// C4c: a projection job's input with its chunk's text, read through the workspace and checked
+    /// against the registered hash (a document changed since `source read` fails the job for good:
+    /// the next `source read` registers the new sections).
+    fn with_chunk(&self, input_json: &str) -> Result<(String, Vec<agent_memory_proto::v1::ChunkText>), Error> {
+        use agent_memory_core::workspace;
+        let ws = self
+            .workspace
+            .as_ref()
+            .ok_or_else(|| Error::new("a projection job needs a workspace", false))?;
+        let mut v: serde_json::Value = serde_json::from_str(input_json).map_err(|_| Error::new("an unreadable projection input", false))?;
+        let uri = v["source"]["uri"].as_str().unwrap_or("").to_string();
+        let anchor = v["chunks"][0]["anchor"].as_str().unwrap_or("").to_string();
+        let want = v["chunks"][0]["hash"].as_str().unwrap_or("").to_string();
+        let text = ws
+            .read(&uri)
+            .map_err(|e| Error::new(format!("workspace: {}", e.message), e.retryable))?
+            .ok_or_else(|| Error::new("the workspace does not serve this document", false))?;
+        let chunk = if anchor == "#" {
+            text
+        } else {
+            workspace::sections(&uri, &text)
+                .into_iter()
+                .find(|(a, _)| *a == anchor)
+                .map(|(_, t)| t)
+                .ok_or_else(|| Error::new(format!("the section {anchor} is gone; read the document again"), false))?
+        };
+        if !agent_memory_core::ingest::projection::hash_matches(&want, &chunk) {
+            return Err(Error::new(
+                format!("the section {anchor} changed since it was read; read the document again"),
+                false,
+            ));
+        }
+        // The model reads at most the first 24 KiB; the submit carries the whole verified text.
+        let mut cut = chunk.len().min(MODEL_TEXT_MAX);
+        while !chunk.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        v["chunks"][0]["text"] = serde_json::Value::from(&chunk[..cut]);
+        Ok((v.to_string(), vec![agent_memory_proto::v1::ChunkText { anchor, text: chunk }]))
     }
 
     /// Runs jobs with `threads` workers until a claim finds none; returns every job's report.

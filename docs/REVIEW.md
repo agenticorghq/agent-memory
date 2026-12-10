@@ -1,9 +1,12 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 36](#round-36-2026-12-10-p2-c4c-the-built-in-worker-reads-workspace-documents) (the server
+reads workspace documents itself, section by section, through one path validator), is first
+below, then
 [round 35](#round-35-2026-12-10-p2-c4b-rules-from-documents-and-changed-documents) (an admin
 document yields rules only with a verified quote, and a changed document marks every reader's
-memories stale), is first below, then
+memories stale), then
 [round 34](#round-34-2026-12-10-p2-c4a2-documents-read-for-the-agent) (a host registers a
 document's sections and a worker projects them into the agent's memories, at capped trust), then
 [round 33](#round-33-2026-12-09-p2-c4a1-reading-a-document-consciously) (an agent that reads a
@@ -106,6 +109,33 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 36 (2026-12-10): P2 C4c, the built-in worker reads workspace documents
+
+The last part of C4: `source read` and the server's own worker read `file:` and `repo:`
+documents without a host, so an agent's repository docs become memory with no external worker.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-117 | **The workspace port and its one path validator** ([ingestion §9.1](agent-memory-ingestion.md#91-two-ways-to-read)): `[workspace] roots` names directories; `repo:<dir name>/<path>` and `file:///<path>` resolve under them only, after `..` (also percent-encoded) is refused and links are resolved; directories, files over 4 MiB and non-UTF-8 text are refused, and two roots with one name are a start error. Nothing else in the server reads workspace files for documents |
+| AM-ADR-118 | **`source read` without a manifest, and the worker's fetch**: for a workspace URI with no `content_hash` and no `chunks`, the server hashes the file and registers Markdown sections by heading slug (`#top` before the first heading; other files only `#`). Their jobs have kind 16 `project_workspace` (migration 0005, store schema 5): the built-in worker claims only those (`extract claim --kinds workspace`), so a host's `projection` jobs stay with the host's worker, and a worker asking for `projection` gets both. The worker verifies each section's hash (a changed file or a gone section fails the job for good; a read error is retried), sends the model at most 24 KiB with the new `projection/1` prompt and JSON Schema (also served by `schema`), and submits the whole verified text |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| Storage | Migration `0005_project_workspace` (store schema 5): the jobs table rebuilt with kind 16 allowed |
+| Core | `workspace.rs` (`Workspace`, `Roots`, `sections`, `hash`); `Engine::with_workspace`; `source read` fills the manifest; job kind `ProjectWorkspace`; `ingest/schema.rs` `PROJECTION_1_SCHEMA`; the rule-key helpers move to `write/source_rules.rs` so the core builds without the `extraction` feature again |
+| Extract | `PROJECTION_1_SYSTEM`; `Worker.workspace`, the projection fetch and hash check |
+| Server | `[workspace] roots` (validated at start); the built-in worker gets the workspace; the settings table lists `[worker]` as applied (since C1) |
+| Tests | core unit tests (sections with clashing slugs, fences and long headings; path escapes, encoded `..`, links, duplicate roots); `c4c_workspace` (both backends: a `repo:` Markdown document registered and projected by the worker with a `system` quote and the whole-document memory; a file changed after the read fails its jobs; `..` refused) |
+
+### Open
+
+- C5: reflection and replay. Projection input still lacks the agent's purpose, goals and known
+  entities, and `importance` is ignored.
+
 ## Round 35 (2026-12-10): P2 C4b, rules from documents and changed documents
 
 The rest of [ingestion §9](agent-memory-ingestion.md#9-document-projections) except the built-in
@@ -131,7 +161,7 @@ document when it changed.
 ### Open
 
 - The built-in worker reading `repo:` and `file:` URIs through the path-validated workspace port
-  (C4c), so `source read` needs no external worker for workspace documents.
+  (C4c, done in round 36).
 - A registry `source_index` for `source changed` when a fleet's store count makes the scan show.
 - The projection input still lacks the agent's purpose, goals and known entities; `importance` is
   ignored; no `projection/1` JSON Schema behind `schema` yet.

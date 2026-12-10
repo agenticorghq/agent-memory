@@ -567,7 +567,20 @@ assisted path is C4a2 (round 34): `source read`, `project` jobs (kind 13, target
 `p:<source rid><anchor>`) claimed with `extract claim --kinds projection`, `projection/1` and V17
 with the trust caps and the quote check for memories. Rules from documents (`ignore`, `propose`,
 `adopt`) and `source changed` (the fan-out) are C4b (round 35); the built-in worker's workspace
-fetch is C4c.
+fetch is C4c (round 36).
+
+As built (C4c): with `[workspace] roots`, `source read` of a `file:` or `repo:` URI that gives
+neither `content_hash` nor `chunks` reads the document through the workspace port and registers
+it: the content hash is the blake3 of the file, and a Markdown file (`.md`, `.markdown`, `.mdx`)
+gets one section per ATX heading outside code fences, anchored by its GitHub slug (`-1`, `-2` for
+repeats; text before the first heading is `#top`); other files have only `#`. `repo:<name>/<path>`
+resolves under the root whose directory name is `<name>`, `file:///<path>` must lie under a root;
+`..`, links that leave the root, directories, files over 4 MiB and non-UTF-8 text are refused. The
+jobs of such a read have kind 16 (`project_workspace`); the built-in worker claims only those
+(`kinds: ["workspace"]`; a worker asking for `projection` gets both kinds), reads the section
+through the same port, fails the job for good when its hash no longer matches or the section is
+gone (the next `source read` registers the new sections; a read error is retried), sends the model at most 24 KiB of it with the `projection/1` prompt and schema, and
+submits the whole verified text.
 
 ### 9.2 Registration and diff
 

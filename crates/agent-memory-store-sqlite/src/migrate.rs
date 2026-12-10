@@ -53,6 +53,14 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    // P2 C4c (round 36): job kind 16; the jobs table is rebuilt to widen its CHECK.
+    Step {
+        version: 5,
+        name: "0005_project_workspace",
+        sql: include_str!("../../../migrations/sqlite/store/0005_project_workspace.sql"),
+        servable_before: false,
+        rewrites_rows: true,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).
