@@ -1,6 +1,6 @@
 # Dogfood runbook: running agent-memory for the team
 
-Status: P1a exit (A13). Every command below was run once against the binaries of this branch
+Status: P1a exit (A13); section 7, daily dogfooding with Claude Code and its scoreboard, round 37. Every command below was run once against the binaries of this branch
 (`agent-memoryd`, `agent-memory`), on Linux. Outputs are abbreviated; ids and pins differ on your
 machine. Admin is whoever holds an admin key file: there is no root step and no polkit.
 
@@ -136,3 +136,108 @@ the configuration). The time of the last rotation is kept in `<data root>/server
   idempotency key at the next successful call (`agent-memory spool list`, `agent-memory spool flush`).
 - Triage issues from the week of use against the exit criterion in the P1a plan (daily use over the Unix
   socket and TLS).
+
+## 7. Daily dogfooding with Claude Code, and the scoreboard (round 37)
+
+The point of dogfooding is a number that moves: how often memory gave the agent what it needed.
+One always-on machine runs the server; every Claude Code session in the repositories you work in
+captures its turns and recalls through it; the server logs what happened; once a week
+`dogfood report` turns the log into a scoreboard. Nothing in this section calls a paid service.
+
+**1. Install and start the server under the user's supervisor.**
+
+```sh
+cargo install --locked --path apps/agent-memoryd --features embed
+cargo install --locked --path apps/agent-memory
+agent-memoryd init                     # once; Unix socket only is fine for one machine
+```
+
+`~/.config/agent-memory/config.toml` (macOS: `~/Library/Application Support/agent-memory/config.toml`):
+
+```toml
+[dogfood]
+log = true          # <data root>/dogfood.jsonl, 0600
+
+# Optional: extraction through Claude Code's own login (no API key). Leave it out to start with:
+# recall then finds what the agent remembered itself.
+# [worker]
+# extractor = "command"
+# command = ["python3", "/path/to/agent-memory/tools/dogfood/claude-extract.py"]
+```
+
+macOS, `~/Library/LaunchAgents/dev.agent-memory.server.plist` (then `launchctl load -w` it):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>dev.agent-memory.server</string>
+  <key>ProgramArguments</key><array><string>/Users/YOU/.cargo/bin/agent-memoryd</string><string>serve</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>/tmp/agent-memoryd.log</string>
+</dict></plist>
+```
+
+Linux, `~/.config/systemd/user/agent-memoryd.service` (then `systemctl --user enable --now agent-memoryd`
+and `loginctl enable-linger $USER`):
+
+```ini
+[Unit]
+Description=agent-memory server
+[Service]
+ExecStart=%h/.cargo/bin/agent-memoryd serve
+Restart=on-failure
+[Install]
+WantedBy=default.target
+```
+
+**2. Give each repository the agent and the hooks.**
+
+```sh
+cd ~/src/my-repo
+agent-memory init dev --name "Vitor's dev agent"     # the same handle in every repository: one memory
+agent-memoryd setup --harness claude-code --scope local
+```
+
+and add to the repository's `CLAUDE.md` (or `~/.claude/CLAUDE.md` for every repository):
+
+```
+Your long-term memory is agent-memory: run `agent-memory primer` once per session, then remember
+and recall as it says. Recall before you start a task. When a recalled memory did not fit the
+question, run `agent-memory feedback <ref> --verdict irrelevant --query "<the question>"`; when it
+helped, `--verdict helpful`.
+```
+
+The hooks record every turn's prompt in the dogfood log; the agent's own `recall`, `remember`,
+`feedback` and `reflect` calls are logged with their latency.
+
+**3. Read the scoreboard.**
+
+```sh
+agent-memoryd dogfood report --days 7          # Markdown; --json for the numbers
+```
+
+| Number | What it says |
+| --- | --- |
+| Hit rate | recalls that returned something, were not marked not relevant, and were not followed by the agent learning the answer elsewhere |
+| Misses | empty recalls, and recalls followed within 30 minutes by a `remember` covering at least half of the query's terms ("learned after") |
+| Marked not relevant / helpful | recalls whose memories got that verdict within the hour (`feedback` or `reflect --misled/--helped`) |
+| Re-asks | prompts that repeat a prompt of an earlier session (content-term Jaccard at least 0.5, three shared terms): what memory should have carried. Its examples are listed for reading |
+| Recall latency | p50, p95 and p99 of the server's time per recall; degraded recalls counted |
+
+**4. Replay real conversations before a change ships.** Claude Code keeps each session's
+transcript under `~/.claude/projects/<project>/`. The replay feeds every person prompt, oldest
+first, to a fresh in-process engine: recall with the prompt, then remember it. It writes a dogfood
+log and prints its scoreboard, plus **re-ask recall@k**: for a prompt that repeats an earlier
+session's, whether the recall returned the earlier prompt.
+
+```sh
+agent-memoryd dogfood replay --transcripts ~/.claude/projects/-Users-you-src-my-repo \
+  --model-dir ~/.local/share/agent-memory/models/<model> --out /tmp/replay.jsonl
+```
+
+Run it on main and on the branch, and compare. The ground truth is lexical (repeats found by shared
+terms), so it rewards the lexical branch; read the listed examples, and keep it as a regression
+check rather than a quality claim. Transcripts and replay logs hold your conversations: keep them
+out of the repository.

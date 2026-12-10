@@ -14,6 +14,7 @@ pub mod auth;
 pub mod config_file;
 pub mod conn;
 pub mod daemon;
+pub mod dogfood;
 pub mod export_json;
 pub mod extract_worker;
 pub mod fleet;
