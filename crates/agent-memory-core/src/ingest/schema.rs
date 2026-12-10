@@ -98,9 +98,46 @@ pub fn property(name: &str) -> Option<&'static Value> {
     schema().get("properties")?.get(name)
 }
 
+/// C4c: the `projection/1` output schema (ingestion §9.3). The validator is V17 in
+/// `projection.rs` and `projection_rules.rs`; this text is what an extractor constrains its output to.
+pub const PROJECTION_1_SCHEMA: &str = r#"{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "projection/1",
+  "type": "object", "additionalProperties": false,
+  "required": ["memories"],
+  "properties": {
+    "document": { "type": "object", "additionalProperties": false, "required": ["text"],
+      "properties": { "text": { "type": "string", "minLength": 8, "maxLength": 2000 } } },
+    "memories": { "type": "array", "maxItems": 8, "items": {
+      "type": "object", "additionalProperties": false, "required": ["text"],
+      "properties": {
+        "anchor": { "type": "string" },
+        "kind": { "enum": ["fact", "event", "lesson", "preference"] },
+        "text": { "type": "string", "minLength": 8, "maxLength": 2000 },
+        "about": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 128 } },
+        "quote": { "type": "string", "maxLength": 4096 },
+        "detail_excerpt": { "type": "string", "maxLength": 4096 },
+        "supersedes": { "type": "array", "maxItems": 8, "items": { "type": "string" } },
+        "importance": { "type": "number", "minimum": 0, "maximum": 1 } } } },
+    "rules": { "type": "array", "maxItems": 8, "items": {
+      "type": "object", "additionalProperties": false, "required": ["text", "polarity", "target", "quote"],
+      "properties": {
+        "anchor": { "type": "string" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "polarity": { "enum": ["forbid", "require"] },
+        "target": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "applies_to": { "type": "string", "maxLength": 128 },
+        "quote": { "type": "string", "minLength": 12, "maxLength": 4096 } } } }
+  }
+}"#;
+
 /// The schema text for the `schema` operation and the extractors; `None` for an unknown id.
 pub fn text_of(id: &str) -> Option<&'static str> {
-    (id == EPISODE_EXTRACTION_1).then_some(EPISODE_EXTRACTION_1_SCHEMA)
+    match id {
+        EPISODE_EXTRACTION_1 => Some(EPISODE_EXTRACTION_1_SCHEMA),
+        super::projection::PROJECTION_1 => Some(PROJECTION_1_SCHEMA),
+        _ => None,
+    }
 }
 
 /// The three patterns of the schema, matched without a regex engine (no regex in the shipped
@@ -221,6 +258,12 @@ pub fn check(schema: &Value, v: &Value, path: &str, out: &mut Vec<(String, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_projection_schema_parses() {
+        let v: Value = serde_json::from_str(PROJECTION_1_SCHEMA).unwrap();
+        assert_eq!(v["$id"], "projection/1");
+    }
 
     #[test]
     fn the_schema_parses_and_checks() {

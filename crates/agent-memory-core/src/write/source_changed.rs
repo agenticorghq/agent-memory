@@ -85,7 +85,15 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 });
             };
             let old_hash = s.content_hash.clone();
-            let diff: SourceDiff = apply_manifest(txn, s.rid, &u, &ch, (false, &old_hash, &content_hash), reread, now)?;
+            let diff: SourceDiff = apply_manifest(
+                txn,
+                s.rid,
+                &u,
+                &ch,
+                (false, &old_hash, &content_hash),
+                reread.then_some(JobKind::Project),
+                now,
+            )?;
             if reread {
                 s.version = version.or(s.version);
                 s.content_hash = content_hash;

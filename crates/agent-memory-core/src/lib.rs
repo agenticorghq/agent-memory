@@ -32,6 +32,7 @@ pub mod runtime;
 pub mod sanitize;
 pub mod storage;
 pub mod text;
+pub mod workspace;
 pub mod write;
 
 pub use agent_memory_proto as proto;

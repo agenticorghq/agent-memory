@@ -55,7 +55,9 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let want_episode = inp.kinds.is_empty() || inp.kinds.iter().any(|k| k == "episode");
     // C4a2: `projection` jobs only when asked for by name (an episode-only worker never gets one).
     let want_projection = inp.kinds.iter().any(|k| k == "projection");
-    if !want_episode && !want_projection {
+    // C4c: `workspace` asks only for projections of documents the server read from its workspace.
+    let want_workspace = want_projection || inp.kinds.iter().any(|k| k == "workspace");
+    if !want_episode && !want_workspace {
         return Ok(Output::new(&ExtractClaimOutput { jobs: vec![] }));
     }
     let max = inp.max.unwrap_or(1).clamp(1, 8);
@@ -79,12 +81,16 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         let (claimed, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
             let mut claimed = Vec::new();
             let mut projected = Vec::new();
-            let kinds: Vec<JobKind> = [(want_episode, JobKind::Extract), (want_projection, JobKind::Project)]
-                .into_iter()
-                .filter_map(|(w, k)| w.then_some(k))
-                .collect();
+            let kinds: Vec<JobKind> = [
+                (want_episode, JobKind::Extract),
+                (want_projection, JobKind::Project),
+                (want_workspace, JobKind::ProjectWorkspace),
+            ]
+            .into_iter()
+            .filter_map(|(w, k)| w.then_some(k))
+            .collect();
             for l in txn.claim(&worker, &kinds, now, i64::from(lease_ms), left as u32)? {
-                if l.kind == JobKind::Project {
+                if matches!(l.kind, JobKind::Project | JobKind::ProjectWorkspace) {
                     match projection::job(&*txn, &l.target, now)? {
                         Some(j) => {
                             if !txn.set_job_payload(l.job, &l.token, &projection::encode_refs(&j, &l.token))? {
@@ -195,9 +201,9 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let (done, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
         let lease = txn
             .leased_job(job)?
-            .filter(|l| l.token == token && matches!(l.kind, JobKind::Extract | JobKind::Project))
+            .filter(|l| l.token == token && matches!(l.kind, JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace))
             .ok_or_else(|| ApiError::conflict("the lease was lost").field("lease"))?;
-        if lease.kind == JobKind::Project {
+        if matches!(lease.kind, JobKind::Project | JobKind::ProjectWorkspace) {
             return project_submit(
                 txn,
                 &lease,
@@ -342,7 +348,12 @@ fn projection_keys(store: &dyn Store, job: JobRid, payload: &str) -> Vec<String>
         return vec![];
     };
     let Ok(txn) = store.read() else { return vec![] };
-    let Some(lease) = txn.leased_job(job).ok().flatten().filter(|l| l.kind == JobKind::Project) else {
+    let Some(lease) = txn
+        .leased_job(job)
+        .ok()
+        .flatten()
+        .filter(|l| matches!(l.kind, JobKind::Project | JobKind::ProjectWorkspace))
+    else {
         return vec![];
     };
     let Some((rid, anchor)) = crate::write::source_read::parse_target(&lease.target) else {

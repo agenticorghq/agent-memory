@@ -21,10 +21,22 @@ const IDLE: Duration = Duration::from_secs(1);
 pub const TIMEOUT_S: i64 = 120;
 
 /// What `[worker]` asks for.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct WorkerPlan {
     pub extractor: CommandExtractor,
     pub profile: Profile,
+    /// C4c: `[workspace] roots`, so the worker also projects workspace documents.
+    pub workspace: Option<Arc<dyn agent_memory_core::workspace::Workspace>>,
+}
+
+impl std::fmt::Debug for WorkerPlan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkerPlan")
+            .field("extractor", &self.extractor)
+            .field("profile", &self.profile)
+            .field("workspace", &self.workspace.is_some())
+            .finish()
+    }
 }
 
 /// Reads `[worker]`: `None` without an extractor, an error for one this build cannot run.
@@ -39,7 +51,11 @@ pub fn plan(file: &FileConfig) -> Result<Option<WorkerPlan>, String> {
                 Some("conversation") => Profile::Conversation,
                 _ => Profile::Agent,
             };
-            Ok(Some(WorkerPlan { extractor, profile }))
+            Ok(Some(WorkerPlan {
+                extractor,
+                profile,
+                workspace: None,
+            }))
         }
         other => Err(format!(
             "worker.extractor = {other:?}: this build runs only the command extractor (or none)"
@@ -62,6 +78,7 @@ impl ExtractWorker {
             .spawn(move || {
                 let mut worker = Worker::new(&engine, &plan.extractor, "builtin");
                 worker.profile = plan.profile;
+                worker.workspace = plan.workspace.clone();
                 while !flag.load(Ordering::Relaxed) {
                     let (stats, reports) = worker.run(1, &[]);
                     for r in reports.iter().filter(|r| r.error.is_some()) {

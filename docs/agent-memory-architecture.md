@@ -571,6 +571,9 @@ prompt_profile = "agent"                    # agent | conversation (ingestion §
 command = ["my-extractor", "--json"]        # stdin: {schema, schema_json, system, input}; stdout: payload JSON
 timeout_s = 120
 
+[workspace]                                 # C4c: documents source read and the built-in worker may read
+roots = []                                  # directories; repo:<dir name>/<path> and file:///<path> under them only
+
 [model]                                     # memory model defaults (model §10); calibrated by S3, S6-S9
 salience_weights = { feedback = 0.9, outcome = 0.8, stakes = 0.6, surprise = 0.6, tag = 0.5,
                      goal = 0.4, repetition = 0.4, social = 0.3, novelty = 0.3, self_report = 0.3 }

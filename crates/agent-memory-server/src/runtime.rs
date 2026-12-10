@@ -242,6 +242,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     }
     #[allow(unused_mut)]
     let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
+    // C4c: `[workspace] roots` lets `source read` and the built-in worker read `file:` and
+    // `repo:` documents under those directories (and nowhere else).
+    let workspace: Option<Arc<dyn agent_memory_core::workspace::Workspace>> = match cfg.file.strs("workspace.roots") {
+        Some(dirs) if !dirs.is_empty() => Some(Arc::new(agent_memory_core::workspace::Roots::new(&dirs)?)),
+        _ => None,
+    };
+    if let Some(ws) = &workspace {
+        engine = engine.with_workspace(ws.clone());
+    }
     #[cfg(feature = "embed")]
     if let Some(dir) = &cfg.model_dir {
         engine = engine.with_embedder(load_embedder(dir)?);
@@ -291,7 +300,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         agent_memory_platform::malloc_trim();
     })));
     let housekeeper = crate::fleet::Housekeeper::start(engine.clone(), Some(layout.root.clone()));
-    let extract_worker = worker_plan.map(|p| crate::extract_worker::ExtractWorker::start(engine.clone(), p));
+    let extract_worker = worker_plan.map(|mut p| {
+        p.workspace = workspace.clone();
+        crate::extract_worker::ExtractWorker::start(engine.clone(), p)
+    });
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
     let auth = Arc::new(Auth::open(
         backend.clone(),

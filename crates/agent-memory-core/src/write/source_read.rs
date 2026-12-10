@@ -96,11 +96,29 @@ pub fn manifest(input: &[agent_memory_proto::v1::ChunkRef], version: &Option<Str
 }
 
 pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
-    let input: SourceReadInput = decode_input(raw)?;
+    let mut input: SourceReadInput = decode_input(raw)?;
     ctx.set_input(&input);
     let uri = input.uri.trim().to_string();
     if !source::valid_uri(&uri) {
         return Err(ApiError::invalid("uri", "a URI of 1 to 1,024 bytes without spaces"));
+    }
+    // C4c: a workspace document without a manifest is read here and its sections registered; its
+    // jobs are the built-in worker's (`ProjectWorkspace`).
+    let mut job_kind = JobKind::Project;
+    if input.content_hash.is_empty() && input.chunks.is_empty() {
+        if let Some(ws) = ctx.engine.workspace.clone() {
+            if let Some(text) = ws.read(&uri).map_err(|e| ApiError::invalid("uri", e.message))? {
+                input.content_hash = crate::workspace::hash(&text);
+                input.chunks = crate::workspace::sections(&uri, &text)
+                    .into_iter()
+                    .map(|(anchor, t)| agent_memory_proto::v1::ChunkRef {
+                        hash: crate::workspace::hash(&t),
+                        anchor,
+                    })
+                    .collect();
+                job_kind = JobKind::ProjectWorkspace;
+            }
+        }
     }
     if !hash_ok(&input.content_hash) {
         return Err(ApiError::invalid("content_hash", "the blake3 of the version read"));
@@ -159,8 +177,8 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
             && (s.authority != SourceAuthority::Admin || s.rule_policy != rule_policy);
         // A lowered one (`ignore`, or no longer `admin`) ends the rules the document gave.
         let lowered = !first
-            && crate::ingest::projection_rules::yields_rules(s.authority, s.rule_policy)
-            && !crate::ingest::projection_rules::yields_rules(auth, rule_policy);
+            && crate::write::source_rules::yields_rules(s.authority, s.rule_policy)
+            && !crate::write::source_rules::yields_rules(auth, rule_policy);
         s.version = version.clone().or(s.version);
         s.content_hash = content_hash.clone();
         s.authority = auth;
@@ -171,20 +189,20 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         s.last_read_at = now;
         let rid = txn.put_source(&s)?;
         s.rid = rid;
-        let mut diff = apply_manifest(txn, rid, &uri, &chunks, (first, &old_hash, &content_hash), true, now)?;
+        let mut diff = apply_manifest(txn, rid, &uri, &chunks, (first, &old_hash, &content_hash), Some(job_kind), now)?;
         if lowered {
-            let prefix = crate::ingest::projection_rules::source_prefix(&uri);
-            crate::ingest::projection_rules::deprecate(txn, &prefix, "the source no longer yields rules", now)?;
+            let prefix = crate::write::source_rules::source_prefix(&uri);
+            crate::write::source_rules::deprecate(txn, &prefix, "the source no longer yields rules", now)?;
         }
         if raised {
             let queued: Vec<&String> = diff.added.iter().chain(&diff.changed).collect();
             let mut again: Vec<NewJob> = chunks
                 .iter()
                 .filter(|c| !queued.contains(&&c.anchor))
-                .map(|c| project_job(rid, &c.anchor, now))
+                .map(|c| project_job(rid, &c.anchor, job_kind, now))
                 .collect();
             if old_hash == content_hash {
-                again.push(project_job(rid, source::WHOLE, now));
+                again.push(project_job(rid, source::WHOLE, job_kind, now));
             }
             diff.jobs += again.len() as u32;
             txn.enqueue(&again)?;
@@ -237,10 +255,11 @@ pub fn apply_manifest(
     uri: &str,
     chunks: &[SourceChunk],
     hashes: (bool, &str, &str),
-    queue: bool,
+    queue: Option<JobKind>,
     now: Millis,
 ) -> Result<SourceDiff, ApiError> {
     let (first, old_hash, content_hash) = hashes;
+    let kind = queue.unwrap_or(JobKind::Project);
     // The diff against the chunks last read.
     let before = txn.source_chunks(rid)?;
     let live = |c: &&SourceChunk| c.state != 2;
@@ -265,9 +284,9 @@ pub fn apply_manifest(
             }
             Some(_) => continue,
         }
-        jobs.push(project_job(rid, &c.anchor, now));
+        jobs.push(project_job(rid, &c.anchor, kind, now));
         put.push(SourceChunk {
-            state: if queue { 0 } else { 1 },
+            state: if queue.is_some() { 0 } else { 1 },
             ..c.clone()
         });
     }
@@ -286,12 +305,12 @@ pub fn apply_manifest(
         }
         put.push(SourceChunk { state: 2, ..b.clone() });
         // The section's rules (suggestions included) go with it.
-        let prefix = crate::ingest::projection_rules::key_prefix(uri, &b.anchor);
-        crate::ingest::projection_rules::deprecate(txn, &prefix, "the section is gone from the source", now)?;
+        let prefix = crate::write::source_rules::key_prefix(uri, &b.anchor);
+        crate::write::source_rules::deprecate(txn, &prefix, "the section is gone from the source", now)?;
     }
     // The whole document (`#`): on the first read, and again when its content hash changed.
     if first {
-        jobs.push(project_job(rid, source::WHOLE, now));
+        jobs.push(project_job(rid, source::WHOLE, kind, now));
     } else if old_hash != content_hash {
         for m in anchored(&*txn, rid, source::WHOLE, now)? {
             if !m.stale {
@@ -302,7 +321,7 @@ pub fn apply_manifest(
                 });
             }
         }
-        jobs.push(project_job(rid, source::WHOLE, now));
+        jobs.push(project_job(rid, source::WHOLE, kind, now));
     }
     diff.stale_memories = changes.len() as u32;
     diff.jobs = jobs.len() as u32;
@@ -310,7 +329,7 @@ pub fn apply_manifest(
         txn.update_memories(ch)?;
     }
     txn.put_source_chunks(rid, &put)?;
-    if queue {
+    if queue.is_some() {
         txn.enqueue(&jobs)?;
     } else {
         diff.jobs = 0;
@@ -318,9 +337,9 @@ pub fn apply_manifest(
     Ok(diff)
 }
 
-fn project_job(source: SourceRid, anchor: &str, now: Millis) -> NewJob {
+fn project_job(source: SourceRid, anchor: &str, kind: JobKind, now: Millis) -> NewJob {
     NewJob {
-        kind: JobKind::Project,
+        kind,
         target: job_target(source, anchor),
         priority: 100,
         next_attempt_at: now,

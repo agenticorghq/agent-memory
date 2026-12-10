@@ -133,6 +133,8 @@ pub struct Engine {
     pub(crate) reranker: Option<Arc<dyn Reranker>>,
     /// The best cross-encoder, used when the call's deadline leaves its budget.
     pub(crate) reranker_best: Option<Arc<dyn Reranker>>,
+    /// C4c: where `source read` fetches `file:` and `repo:` documents itself.
+    pub(crate) workspace: Option<Arc<dyn crate::workspace::Workspace>>,
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
     pub(crate) query_vectors: QueryVectors,
@@ -182,6 +184,7 @@ impl Engine {
             embedder: None,
             reranker: None,
             reranker_best: None,
+            workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             context_sessions: Mutex::new(Default::default()),
@@ -207,6 +210,18 @@ impl Engine {
     pub fn with_reranker_best(mut self, reranker: Arc<dyn Reranker>) -> Engine {
         self.reranker_best = Some(reranker);
         self
+    }
+
+    /// Sets the workspace (C4c): `source read` of a `file:` or `repo:` URI without a manifest reads
+    /// the document through it and registers the sections itself.
+    pub fn with_workspace(mut self, workspace: Arc<dyn crate::workspace::Workspace>) -> Engine {
+        self.workspace = Some(workspace);
+        self
+    }
+
+    /// The workspace, if one is configured.
+    pub fn workspace(&self) -> Option<&Arc<dyn crate::workspace::Workspace>> {
+        self.workspace.as_ref()
     }
 
     /// Sets the fast cross-encoder; recall uses it when `recall.rerank_top` is above 0.
