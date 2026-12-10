@@ -39,6 +39,8 @@ pub enum KeyError {
     Corrupt(&'static str),
     /// `ring` refused the key.
     Rejected,
+    /// The `agent-memory-keys` helper (a TPM key) is missing or failed.
+    Helper(String),
 }
 
 impl std::fmt::Display for KeyError {
@@ -49,6 +51,7 @@ impl std::fmt::Display for KeyError {
             KeyError::Permissions(s) => write!(f, "unsafe permissions: {s}"),
             KeyError::Corrupt(s) => write!(f, "corrupt key file: {s}"),
             KeyError::Rejected => f.write_str("the key was rejected"),
+            KeyError::Helper(s) => f.write_str(s),
         }
     }
 }
@@ -65,7 +68,14 @@ impl From<FsError> for KeyError {
     }
 }
 
-fn sha256(bytes: &[u8]) -> [u8; 32] {
+impl From<std::io::Error> for KeyError {
+    fn from(e: std::io::Error) -> Self {
+        KeyError::Io(e)
+    }
+}
+
+/// SHA-256 (the key files' checksum).
+pub fn sha256(bytes: &[u8]) -> [u8; 32] {
     let d = ring::digest::digest(&ring::digest::SHA256, bytes);
     let mut out = [0u8; 32];
     out.copy_from_slice(d.as_ref());

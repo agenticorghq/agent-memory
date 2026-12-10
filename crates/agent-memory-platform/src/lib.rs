@@ -10,6 +10,7 @@ pub mod dirs;
 pub mod fs;
 pub mod keystore;
 pub mod lock;
+pub mod signer;
 mod sys;
 
 use std::io;
