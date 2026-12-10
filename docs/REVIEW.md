@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 44](#round-44-2026-12-10-p2-c7b-one-million-memories) (the engine measured at 1M
+memories: three slow reads found and fixed, recall under budget except when the query is embedded),
+is first below, then
 [round 43](#round-43-2026-12-10-p2-c8-tpm-device-keys-through-agent-memory-keys) (a device key can
-live in the TPM, used through a small helper so the light CLI links no TPM library), is first
-below, then
+live in the TPM, used through a small helper so the light CLI links no TPM library), then
 [round 42](#round-42-2026-12-10-p2-c7a-lexical-indexing-leaves-the-acknowledgement) (a new memory
 waits in a queue for the full-text index, so writes are about a quarter faster, and recall still
 finds it by its words at once), then
@@ -124,6 +126,48 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 44 (2026-12-10): P2 C7b, one million memories
+
+C7 of the [plan](plans/p2.md) (A2-5), its second half: the pinned 1M fixture built with real
+embeddings and the engine measured on it
+([results](../crates/agent-memory-testkit/external-results/p2-c7b/README.md); provisional, shared
+VM, D2). Migration 0008 (store schema 8); no IDL change.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-128 | **Reads that touch a busy entity or a common word cost what their limit costs, not what the store holds.** (1) `rules()` orders in the core, so SQLite uses `mem_rules` instead of walking `memories` (100 ms per recall at 1M). (2) H8/H9 at now over the current statuses walk `mentions_recent` / `mentions_salient` from `current = 1` in the read's own order (migration 0008 adds the tie breaks `memory_rid DESC, role`), stop after `limit` rows that pass the filter, add the caller's staged rows through `mem_staged`, and count the fan from the index, as storage §7.4 allowed since round 15; other reads keep the exact join. (3) Document counts of at least 5,000 are cached per store file while the index's rows stay within 1 % and for at most 10 minutes. (4) The vector rerank checks the filter on memory rows best first, a chunk at a time. |
+
+### Measured (1M memories, 100k entities, 1.2M mentions; four runs after the fixes)
+
+| gate | budget | before | after |
+| --- | ---: | ---: | ---: |
+| recall@50, sentences / questions | ≥ 0.95 | 0.977 / 0.969 | same |
+| H16 mixed p95 | ≤ 70 ms | 60.6 | 33-35 |
+| H16 frequent-only p95 | ≤ 25 ms | 37.5 | 12-14 |
+| `recall` lexical + graph p95 | ≤ 80 ms | 237 | 38-43 |
+| `recall` full p95 | ≤ 100 ms | 359 | 83-135: open |
+| cold code index | ≤ 1 s | 1.38 s | 0.67-1.55 s: open |
+
+### What changed
+
+| Where | Change |
+| --- | --- |
+| SQLite | migration `0008_mention_order`; new `mentions.rs` (the indexed and exact H8/H9 shapes); `rules()` sorts after the read; `term_docs` caches large counts |
+| Core | `rerank` filters best first in chunks; `RecallTrace` gains `spot_us` and `walk_us` |
+| Bench | `scale` prints each recall's time per step; corpus manifest pins `wiki/c1m.f32` (optional in `verify`) |
+| Docs | storage §7.4 notes, the DDL comment, §10.3 and the H8/H9 rows; plan p2 status |
+| Tests | conformance `mentions_indexed_shape_matches_exact` (both backends); plan tests for the rules read, the fan counts, the staged read and the ordered mention reads; fleet and plan tests at schema 8 |
+
+### Open
+
+- Full `recall` at 1M: the rerank reads 1,600 stored vectors (25-50 ms of random reads here). The
+  f16 rerank copy (plan C7) or a smaller candidate count for recall, measured on the reference
+  runner.
+- The cold code index: disk-bound on the VM; to judge on the reference runner's NVMe.
+- `--deep` (cold entries) at 1M was not measured.
 
 ## Round 43 (2026-12-10): P2 C8, TPM device keys through agent-memory-keys
 

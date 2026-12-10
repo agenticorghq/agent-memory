@@ -14,6 +14,21 @@ use crate::rows::err;
 pub const VOCAB_DDL: &str = "CREATE VIRTUAL TABLE IF NOT EXISTS temp.memory_fts_vocab USING fts5vocab(main, memory_fts, row);
      CREATE VIRTUAL TABLE IF NOT EXISTS temp.detail_fts_vocab USING fts5vocab(main, detail_fts, row);";
 
+/// Document counts at least this large are cached ([`Reads::term_docs`]).
+pub const DOCS_CACHE_MIN: u64 = 5_000;
+/// How long a cached document count is reused at most.
+pub const DOCS_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+/// Cached counts kept at most (the cache is emptied when full).
+const DOCS_CACHE_CAP: usize = 4_096;
+
+/// (store file, details index, stem) -> (documents, the index's rows then, when).
+type DocsCache = std::collections::HashMap<(String, bool, String), (u64, u64, std::time::Instant)>;
+
+fn docs_cache() -> &'static std::sync::Mutex<DocsCache> {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<DocsCache>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
 fn table(index: LexIndex) -> &'static str {
     match index {
         LexIndex::Memories => "memory_fts",
@@ -65,18 +80,44 @@ impl Reads<'_> {
         Ok(LexStats { rows, tokens })
     }
 
+    /// Document counts of the stems (`fts5vocab`, which walks the term's whole posting list: about
+    /// 5 ms for a term in 100,000 of 1M memories). A count of at least [`DOCS_CACHE_MIN`] is kept
+    /// per store file and reused while the index's row count stays within 1 % of the count's and
+    /// for at most [`DOCS_CACHE_TTL`]: such a term's idf moves by far less than the rounding of
+    /// its score in that time, and small stores, whose counts are exact, never use it.
     pub fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError> {
+        let path = self.0.path().unwrap_or_default().to_string();
+        let rows = if path.is_empty() { 0 } else { self.lexical_stats(index)?.rows };
         let mut st = self
             .0
             .prepare_cached(&format!("SELECT doc FROM temp.{}_vocab WHERE term = ?", table(index)))
             .map_err(|e| err("term_docs", e))?;
+        let now = std::time::Instant::now();
         stems
             .iter()
             .map(|s| {
-                st.query_row([s], |r| r.get::<_, i64>(0))
+                let key = (path.clone(), index == LexIndex::Details, s.clone());
+                if rows > 0 {
+                    if let Some((docs, at_rows, at)) = docs_cache().lock().ok().and_then(|c| c.get(&key).copied()) {
+                        if now.duration_since(at) < DOCS_CACHE_TTL && rows.abs_diff(at_rows) * 100 <= at_rows {
+                            return Ok(docs.min(rows));
+                        }
+                    }
+                }
+                let docs = st
+                    .query_row([s], |r| r.get::<_, i64>(0))
                     .optional()
                     .map(|d| d.unwrap_or(0) as u64)
-                    .map_err(|e| err("term_docs", e))
+                    .map_err(|e| err("term_docs", e))?;
+                if rows > 0 && docs >= DOCS_CACHE_MIN {
+                    if let Ok(mut c) = docs_cache().lock() {
+                        if c.len() >= DOCS_CACHE_CAP {
+                            c.clear();
+                        }
+                        c.insert(key, (docs, rows, now));
+                    }
+                }
+                Ok(docs)
             })
             .collect()
     }
@@ -228,66 +269,6 @@ impl Reads<'_> {
             .collect::<rusqlite::Result<Vec<i64>>>()
             .map_err(|e| err(op, e))?;
         Ok(v.into_iter().map(|r| MemRid(r as u64)).collect())
-    }
-
-    /// H8 / H9: an entity's mentions joined to their memories, the filter applied to the rows.
-    // SPEC: `mentions.current` is set at insert and not maintained on supersession, retraction or
-    // restore (E1a); the shapes filter through the join on `memories` instead of on `current`.
-    pub fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError> {
-        let mut filter = String::new();
-        // C6b: the node and the nodes merged into it (the single-node shape is the hot one).
-        let group = crate::merges::group(self.0, node.0 as i64)?;
-        let mut args: Vec<rusqlite::types::Value> = group.iter().map(|g| rusqlite::types::Value::Integer(*g)).collect();
-        filter_sql(f, &mut filter, &mut args);
-        let target = if group.len() == 1 {
-            "x.node_rid = ?".to_string()
-        } else {
-            format!("x.node_rid IN ({})", crate::rows::marks(group.len()))
-        };
-        let from = format!("FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE {target}{filter}");
-        let count_sql = if group.len() == 1 {
-            format!("SELECT count(*) {from}")
-        } else {
-            format!("SELECT count(*) FROM (SELECT DISTINCT x.memory_rid, x.role {from})")
-        };
-        let total: i64 = self
-            .0
-            .prepare_cached(&count_sql)
-            .and_then(|mut st| st.query_row(rusqlite::params_from_iter(args.iter()), |r| r.get(0)))
-            .map_err(|e| err("mentions_of", e))?;
-        let order_sql = match order {
-            MentionOrder::Recent => "x.at DESC, x.memory_rid DESC, x.role",
-            MentionOrder::Salient => "m.salience DESC, x.at DESC, x.memory_rid DESC, x.role",
-        };
-        args.push(rusqlite::types::Value::Integer(i64::from(limit) * group.len() as i64));
-        let mut st = self
-            .0
-            .prepare_cached(&format!("SELECT x.memory_rid, x.role, x.at {from} ORDER BY {order_sql} LIMIT ?"))
-            .map_err(|e| err("mentions_of", e))?;
-        let mut items = st
-            .query_map(rusqlite::params_from_iter(args.iter()), |r| {
-                Ok(Mention {
-                    node,
-                    memory: MemRid(r.get::<_, i64>(0)? as u64),
-                    role: r.get::<_, i64>(1)? as i32,
-                    at: r.get(2)?,
-                })
-            })
-            .map_err(|e| err("mentions_of", e))?
-            .collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(|e| err("mentions_of", e))?;
-        if group.len() > 1 {
-            // A memory that mentioned two merged nodes counts once per role.
-            let mut seen = std::collections::HashSet::new();
-            items.retain(|m| seen.insert((m.memory, m.role)));
-            items.truncate(limit as usize);
-        }
-        let next_offset = ((items.len() as i64) < total).then_some(items.len() as u32);
-        Ok(Page {
-            items,
-            total: total as u64,
-            next_offset,
-        })
     }
 }
 

@@ -100,6 +100,8 @@ for group in ("sources", "prepared", "embeddings"):
             print(f"{group}/{name}: not pinned yet"); continue
         p = os.path.join(root, rel)
         if not os.path.isfile(p):
+            if e.get("optional"):
+                print(f"{group}/{name}: not built (optional)"); continue
             print(f"{group}/{name}: MISSING {p}"); bad += 1; continue
         h = hashlib.sha256()
         with open(p, "rb") as f:

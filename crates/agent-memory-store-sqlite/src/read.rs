@@ -484,15 +484,19 @@ impl Reads<'_> {
         it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err(op, e))
     }
 
+    /// Rules in `rid` order. The order is applied here: an `ORDER BY m.rid` makes SQLite walk the
+    /// whole table by rowid instead of the `mem_rules` partial index (about 100 ms at 1M memories).
     pub fn rules(&self, scope: Option<RuleScope>) -> Result<Vec<Memory>, StoreError> {
-        match scope {
+        let mut v = match scope {
             Some(s) => self.memories_where(
                 "rules",
-                "m.authority = 4 AND m.rule_scope = ? ORDER BY m.rid",
+                "m.authority = 4 AND m.rule_scope = ?",
                 vec![rusqlite::types::Value::Integer(s.as_int())],
-            ),
-            None => self.memories_where("rules", "m.authority = 4 ORDER BY m.rid", vec![]),
-        }
+            )?,
+            None => self.memories_where("rules", "m.authority = 4", vec![])?,
+        };
+        v.sort_by_key(|m| m.rid);
+        Ok(v)
     }
 
     pub fn rule_by_key(&self, key: &str) -> Result<Option<Memory>, StoreError> {

@@ -38,9 +38,10 @@
   "embeddings": {
     "wiki_100k": {"path": "wiki/c100k.f32", "sha256": "aa3a0398a0badd81831e6b511bc451272c1b3ce0e3c5cb5f3718ab22ad9a19f8", "rows": 100000, "dims": 384},
     "wiki_queries": {"path": "wiki/queries.f32", "sha256": "a259cee63ecdd6b2cffa4bb06ff2721cf1b831d41999932d4028bc0bd1132a3c", "rows": 1000, "dims": 384},
-    "nq_queries": {"path": "nq/queries.f32", "sha256": "1016ca9fda176f361804ab9bb112ccf9f861479dd578d5b62f3262c7f443beaf", "rows": 3452, "dims": 384}
+    "nq_queries": {"path": "nq/queries.f32", "sha256": "1016ca9fda176f361804ab9bb112ccf9f861479dd578d5b62f3262c7f443beaf", "rows": 3452, "dims": 384},
+    "wiki_1m": {"path": "wiki/c1m.f32", "sha256": "6bfbaddda6735b6880dc8d74220a25efb68013cda06e0db9d5e2d865e7dd5eb4", "rows": 1000000, "dims": 384, "optional": true}
   },
-  "embeddings_note": "Made by agent-memory-bench corpus-embed (our candle f32 embedder, release build, 3 threads); against S-6's ONNX Runtime vectors of the same rows the cosine is >= 0.9999996 for all 100,000 sentences and all 3,452 questions. The 1M embeddings (about 1.8 h) are `corpora.sh embed-1m`, not pinned here.",
+  "embeddings_note": "Made by agent-memory-bench corpus-embed (our candle f32 embedder, release build, 3 threads); against S-6's ONNX Runtime vectors of the same rows the cosine is >= 0.9999996 for all 100,000 sentences and all 3,452 questions. The 1M embeddings are `corpora.sh embed-1m`: the 900,000 rows outside the 100k set embedded and interleaved with `c100k.f32` (round 44: about 4 h at 60-68 rows/s on the shared 4-vCPU VM); their sha256 is pinned as `wiki_1m`.",
   "gates": {
     "binary_code_recall_at_50": {"min": 0.95, "set": "wiki_100k", "queries": ["wiki_queries", "nq_queries"], "k_prime": "32k"},
     "frequent_term_shape_ndcg10": {"within_points": 1.0, "set": "nq_100k", "queries": "nq_queries", "against": "unwindowed"}

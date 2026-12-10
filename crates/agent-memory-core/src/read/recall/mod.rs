@@ -355,6 +355,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             set.add(n, 1.0);
         }
     }
+    let spot_started = Instant::now();
     resolve_all(txn, &about_names, 1.0, &mut set)?;
     for s in spot(txn, &query)? {
         set.add(s.node, s.weight);
@@ -380,13 +381,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     weak.retain(|w| !rule_seeds.contains(&w.0));
 
+    tr.spot_us = trace::us(spot_started.elapsed());
     // Rules and conflicts by the walk from the seeds.
+    let walk_started = Instant::now();
     let rules = walk::rules_at(txn, t)?;
     let starts: Vec<(Key, String)> = set.seeds.iter().map(|(n, _)| (Key::Node(n.rid), n.name.clone())).collect();
     let mut walk_filter = MemoryFilter::current(ctx.now);
     walk_filter.at = filter.at;
     let w = walk::walk(txn, &walk_filter, &starts, &[], 3)?;
     let delivered = walk::deliver(&rules, &rule_seeds, &w);
+    tr.walk_us = trace::us(walk_started.elapsed());
     let conflicts = if inc_conflicts { walk::conflicts(&rules, &w) } else { vec![] };
     let mut warnings = Vec::new();
     let contradiction = delivered.iter().any(|a| {

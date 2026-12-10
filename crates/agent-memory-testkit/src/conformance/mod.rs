@@ -37,6 +37,7 @@ pub const CASES: &[(&str, Case)] = &[
     ("lexical_stats_docs_and_shapes", lexical_stats_docs_and_shapes),
     ("lexical_oversampling_retries", lexical_oversampling_retries),
     ("mentions_recent_salient_and_filtered", mentions_recent_salient_and_filtered),
+    ("mentions_indexed_shape_matches_exact", mentions_indexed_shape_matches_exact),
     ("recent_and_salient", recent_and_salient),
     // P1a-A2
     ("release_leases_returns_jobs_to_ready", release_leases_returns_jobs_to_ready),

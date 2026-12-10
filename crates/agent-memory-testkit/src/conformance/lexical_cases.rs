@@ -250,3 +250,133 @@ pub(super) fn recent_and_salient(kind: BackendKind) -> Result<(), String> {
     ensure!(low == [rids[1], rids[2], rids[4], rids[0]], "below the partial index: {low:?}");
     Ok(())
 }
+
+/// C7b: reads at now take the SQLite backend's indexed shape (`current = 1`, the index's order,
+/// the fan from the index); the same read as of now takes the exact shape. Both return the same
+/// rows and fan through staging, retirement, restore, supersession, probation, personal rows,
+/// ties in time and salience, and a merged group.
+pub(super) fn mentions_indexed_shape_matches_exact(kind: BackendKind) -> Result<(), String> {
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let nodes = s(w.put_nodes(&[node(&f.ids, "Ledger_Service", "service"), node(&f.ids, "Ledger_Svc", "service")]))?;
+    let mut rows = Vec::new();
+    for i in 0..40i64 {
+        // Ties: four memories share each `at`, salience takes three values.
+        let mut m = mem(&f.ids, &format!("Ledger_Service fact number {i}."), Kind::Fact, (i / 4) * DAY);
+        m.memory.appraisal.salience = [0.3f32, 0.6, 0.6][(i % 3) as usize];
+        match i % 10 {
+            1 => {
+                m.memory.status = Status::Staged;
+                m.memory.trajectory = Some("trj_a".into());
+            }
+            2 => {
+                m.memory.status = Status::Staged;
+                m.memory.trajectory = Some("trj_b".into());
+            }
+            3 => m.memory.status = Status::Probation,
+            4 => m.memory.sensitivity = Sensitivity::Personal,
+            _ => {}
+        }
+        rows.push(m);
+    }
+    let rids = s(w.insert_memories(&rows))?;
+    let mut mentions = Vec::new();
+    for (i, rid) in rids.iter().enumerate() {
+        let at = (i as i64 / 4) * DAY;
+        mentions.push(Mention {
+            node: nodes[0],
+            memory: *rid,
+            role: if i % 5 == 0 { 1 } else { 3 },
+            at,
+        });
+        if i % 6 == 0 {
+            // The same memory names the other node, in the same and in another role.
+            mentions.push(Mention {
+                node: nodes[1],
+                memory: *rid,
+                role: 3,
+                at,
+            });
+            mentions.push(Mention {
+                node: nodes[1],
+                memory: *rid,
+                role: 2,
+                at,
+            });
+        }
+    }
+    s(w.put_mentions(&mentions))?;
+    let retired = (Status::Retired, Some(RetiredReason::Retracted), Some(DAY));
+    s(w.update_memories(&[
+        MemoryChange {
+            rid: rids[5],
+            status: Some(retired),
+            ..Default::default()
+        },
+        MemoryChange {
+            rid: rids[15],
+            valid_to: Some(Some(5 * DAY)),
+            ..Default::default()
+        },
+        MemoryChange {
+            rid: rids[25],
+            status: Some(retired),
+            ..Default::default()
+        },
+    ]))?;
+    // Restored: retired, then active again.
+    s(w.update_memories(&[MemoryChange {
+        rid: rids[25],
+        status: Some((Status::Active, None, None)),
+        ..Default::default()
+    }]))?;
+    s(w.commit())?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    s(w.merge_node(nodes[1], nodes[0], DAY))?;
+    s(w.commit())?;
+    let r = s(f.store.read())?;
+    let now = 30 * DAY;
+    let filters = [
+        MemoryFilter::current(now),
+        MemoryFilter {
+            own_trajectory: Some("trj_a".into()),
+            ..MemoryFilter::current(now)
+        },
+        MemoryFilter {
+            include_personal: false,
+            ..MemoryFilter::current(now)
+        },
+        MemoryFilter {
+            statuses: [Status::Active].into_iter().collect(),
+            ..MemoryFilter::current(now)
+        },
+        MemoryFilter {
+            min_trust: Some(Trust::Agent),
+            ..MemoryFilter::current(now)
+        },
+    ];
+    for (fi, fl) in filters.iter().enumerate() {
+        let exact = MemoryFilter {
+            at: TimeSel::AsOf(now),
+            ..fl.clone()
+        };
+        for n in [nodes[0], nodes[1]] {
+            for order in [MentionOrder::Recent, MentionOrder::Salient] {
+                for limit in [1, 3, 7, 100] {
+                    let a = s(r.mentions_of(n, order, fl, limit))?;
+                    let b = s(r.mentions_of(n, order, &exact, limit))?;
+                    let key = |p: &Page<Mention>| p.items.iter().map(|m| (m.memory, m.role, m.at)).collect::<Vec<_>>();
+                    ensure!(
+                        key(&a) == key(&b) && a.total == b.total && a.next_offset == b.next_offset,
+                        "filter {fi}, {order:?}, limit {limit}: {:?} ({}) vs {:?} ({})",
+                        key(&a),
+                        a.total,
+                        key(&b),
+                        b.total
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}

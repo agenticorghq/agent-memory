@@ -282,9 +282,14 @@ fn stats(mut v: Vec<f64>) -> (f64, f64, f64) {
     (pct(&v, 0.50), pct(&v, 0.95), pct(&v, 0.99))
 }
 
-/// Warm `recall` latencies (ms) and how many calls left the vector branch out.
-fn recalls(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize), String> {
+/// Where recall's time went, per branch, as (name, microseconds per call).
+type Branches = Vec<(&'static str, Vec<f64>)>;
+
+/// Warm `recall` latencies (ms), how many calls left the vector branch out, and the per-branch
+/// timing of each call.
+fn recalls(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize, Branches), String> {
     let caller = Caller::agent(AGENT, "dev_scale");
+    eng.set_recall_trace(true);
     let one = |q: &str| {
         let t = Instant::now();
         let body = serde_json::json!({"meta": {"agent": AGENT, "render": "none"}, "input": {"query": q}}).to_string();
@@ -298,14 +303,44 @@ fn recalls(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize), String> {
     for q in qs.iter().take(5) {
         one(q)?;
     }
+    let _ = eng.take_recall_trace();
     let mut out = Vec::with_capacity(qs.len());
     let mut late = 0;
+    let mut br: Branches = [
+        "before embedding",
+        "  spotting",
+        "  rules walk",
+        "lexical",
+        "graph",
+        "vector search",
+        "wait",
+        "fuse and pack",
+    ]
+    .into_iter()
+    .map(|n| (n, Vec::with_capacity(qs.len())))
+    .collect();
     for q in qs {
         let (d, l) = one(q)?;
         out.push(d);
         late += usize::from(l);
+        if let Some(t) = eng.take_recall_trace() {
+            let v = [
+                t.pre_embed_us,
+                t.spot_us,
+                t.walk_us,
+                t.lexical_us,
+                t.graph_us,
+                t.v_search_us,
+                t.wait_us,
+                t.fuse_pack_us,
+            ];
+            for (b, x) in br.iter_mut().zip(v) {
+                b.1.push(x as f64 / 1000.0);
+            }
+        }
     }
-    Ok((out, late))
+    eng.set_recall_trace(false);
+    Ok((out, late, br))
 }
 
 /// `scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--out <file>]`.
@@ -451,10 +486,16 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         ("full (query embedded)", Some(embedder.clone()), 100.0),
     ] {
         let eng = engine(&o.root, emb)?;
-        let (ds, late) = recalls(&eng, &nq)?;
+        let (ds, late, br) = recalls(&eng, &nq)?;
         let n = ds.len();
         let (p50, p95, p99) = stats(ds);
         out.push_str(&format!("| {name} | {n} | {p50:.1} | {p95:.1} | {p99:.1} | {late} |\n"));
+        for (b, v) in br {
+            if v.iter().any(|x| *x > 0.0) {
+                let (b50, b95, b99) = stats(v);
+                out.push_str(&format!("| &nbsp;&nbsp;{b} | | {b50:.1} | {b95:.1} | {b99:.1} | |\n"));
+            }
+        }
         gates.push((format!("recall, {name}"), format!("p95 {p95:.1} ms (<= {budget})"), p95 <= budget));
     }
     out.push_str("\n| gate | measured | verdict |\n| --- | --- | --- |\n");
