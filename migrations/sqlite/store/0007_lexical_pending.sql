@@ -18,10 +18,9 @@ WHEN NOT EXISTS (SELECT 1 FROM memory_lex_pending WHERE rid = old.rid) BEGIN
     SELECT new.rid, new.text, new.search_extra WHERE new.status <> 5;
 END;
 DROP TRIGGER memory_fts_ad;
-CREATE TRIGGER memory_fts_ad AFTER DELETE ON memories
-WHEN NOT EXISTS (SELECT 1 FROM memory_lex_pending WHERE rid = old.rid) BEGIN
-  DELETE FROM memory_fts WHERE rowid = old.rid;
-END;
-CREATE TRIGGER memory_lex_pending_ad AFTER DELETE ON memories BEGIN
+-- One trigger, in this order: the index delete only for a memory that left the queue earlier.
+CREATE TRIGGER memory_fts_ad AFTER DELETE ON memories BEGIN
+  DELETE FROM memory_fts
+   WHERE rowid = (SELECT old.rid WHERE NOT EXISTS (SELECT 1 FROM memory_lex_pending WHERE rid = old.rid));
   DELETE FROM memory_lex_pending WHERE rid = old.rid;
 END;

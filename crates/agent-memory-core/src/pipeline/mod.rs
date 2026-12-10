@@ -85,8 +85,9 @@ fn claimable(engine: &Engine) -> Vec<JobKind> {
     kinds
 }
 
-/// Queued memories indexed lexically per round at most (P2 C7a).
-pub const LEX_BATCH: u32 = 5_000;
+/// Queued memories indexed lexically per round at most (P2 C7a), small enough for one short lane
+/// operation (about 5 ms on the shared VM).
+pub const LEX_BATCH: u32 = 256;
 
 /// Runs an agent's ready stage jobs until none is left; returns how many ran. A paused agent runs
 /// nothing unless `drain` (the explicit barrier) asks.
@@ -101,32 +102,36 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
     }
 }
 
-/// One round for an agent: claims up to [`CLAIM_BATCH`] ready jobs and applies them. Returns how
-/// many were claimed (0: nothing was ready). The worker pool calls this once per turn of an
+/// One round for an agent: indexes up to [`LEX_BATCH`] queued memories, then claims up to
+/// [`CLAIM_BATCH`] ready jobs and applies them. Returns how many jobs were claimed plus memories
+/// indexed (0: nothing was ready). The worker pool calls this once per turn of an
 /// agent, so a busy agent yields to the others between rounds (ingestion §3.5).
 ///
 /// The applying lane operation is sliced (storage §7.3): while foreground writes wait, it commits
 /// in 5 ms slices.
 pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
-    if !drain && engine.pipeline.is_paused(agent) {
-        return Ok(0);
-    }
     let Some((_, store)) = engine.stores.active(agent)? else {
         return Ok(0);
     };
+    // P2 C7a: the memories queued since the last round enter the lexical index in small batches
+    // (one short lane operation each), paused or not: indexing is not a stage.
+    let (indexed, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+        Ok(txn.index_pending(LEX_BATCH)?)
+    })?;
+    if !drain && engine.pipeline.is_paused(agent) {
+        return Ok(indexed);
+    }
     let now = engine.now();
     // Forgetting a person runs one step per round, apart from the stages (P1b B7).
     let forgot = crate::forget_person::run_round(engine, agent)?;
     let kinds = claimable(engine);
     let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-        // P2 C7a: the memories queued since the last round enter the lexical index in one batch.
-        txn.index_pending(LEX_BATCH)?;
         Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
     })?;
     if leases.is_empty() {
-        return Ok(forgot);
+        return Ok(forgot + indexed);
     }
-    let claimed = leases.len() as u64 + forgot;
+    let claimed = leases.len() as u64 + forgot + indexed;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
     let ctx = StageCtx {
         now,

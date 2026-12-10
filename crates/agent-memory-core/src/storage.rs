@@ -610,8 +610,9 @@ pub trait WriteTxn: ReadTxn {
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError>;
-    /// P2 C7a: indexes up to `max` queued memories (oldest first) in one batch; returns how many.
-    /// A backend that indexes on write has none.
+    /// P2 C7a: takes up to `max` queued memories (oldest first) off the queue and indexes them in
+    /// one batch (a retired one is not indexed); returns how many left the queue. A backend that
+    /// indexes on write has none.
     fn index_pending(&mut self, max: u32) -> Result<u64, StoreError> {
         let _ = max;
         Ok(0)

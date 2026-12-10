@@ -1871,7 +1871,7 @@ Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached 
 ### 10.3 Search at 1M memories: frequent terms and binary codes (S-3)
 
 **The lexical queue (round 42, AM-ADR-126).** A new memory is not indexed by its own commit: it
-waits in `memory_lex_pending`, and each pipeline round indexes up to 5,000 queued memories in one
+waits in `memory_lex_pending`, and each pipeline round indexes up to 256 queued memories in one
 statement (one FTS5 segment). The lexical generator scores up to 1,000 queued memories that pass
 the read's filter in the core, with FTS5's formula and the statistics the index will have, and
 counts them in each term's document count, so a memory is found by its words at once and scores as

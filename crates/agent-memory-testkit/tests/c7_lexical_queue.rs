@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use agent_memory_core::model::enums::Status;
+use agent_memory_core::pipeline::PipelineControl;
 use agent_memory_core::ports::{SeqIds, VirtualClock};
 use agent_memory_core::read::lexical::{search, LexConfig};
 use agent_memory_core::storage::*;
@@ -124,10 +125,13 @@ fn queued_memories_are_found_by_their_words_before_and_after_their_round() {
         let after = f.lexical("zanzibar ledger");
         let order = |h: &[(String, f64)]| h.iter().map(|x| x.0.clone()).collect::<Vec<_>>();
         assert_eq!(order(&before), order(&after), "{kind:?}: the same order once indexed");
-        // The core's scores equal FTS5's once both count the same rows.
-        let again = f.lexical("zanzibar ledger");
-        for (a, b) in after.iter().zip(&again) {
-            assert!((a.1 - b.1).abs() < 1e-9);
+        if kind == BackendKind::SqliteNormal {
+            // Queued, the core scores them as FTS5 does once they are indexed (the indexed rows'
+            // own scores move: the index's statistics now count the queue).
+            for r in [&fresh, &other] {
+                let score = |h: &[(String, f64)]| h.iter().find(|x| &x.0 == r).unwrap().1;
+                assert!((score(&before) - score(&after)).abs() < 1e-9, "{before:?} {after:?}");
+            }
         }
     }
 }
@@ -184,4 +188,23 @@ fn a_queued_memory_retracted_before_its_round_is_never_indexed() {
         let m = txn.memories(&[rid]).unwrap().remove(0);
         assert_eq!(m.status, Status::Retired, "{kind:?}");
     }
+}
+
+#[test]
+fn a_paused_pipeline_still_indexes_and_a_drain_empties_a_long_queue() {
+    let f = fx(BackendKind::SqliteNormal);
+    let agent = AGENT.to_string();
+    f.engine.pause(Some(&agent));
+    f.remember("The nightly export writes to the Osprey bucket.");
+    assert_eq!(f.queued(), 1);
+    assert_eq!(agent_memory_core::pipeline::run_round(&f.engine, &agent, false).unwrap(), 1);
+    assert_eq!(f.queued(), 0, "indexing is not a stage: a paused agent's queue still drains");
+    f.engine.resume(Some(&agent));
+    // More than one round's batch, with every stage job done first: the drain still empties it.
+    for i in 0..(agent_memory_core::pipeline::LEX_BATCH as usize + 40) {
+        f.remember(&format!("Batch note {i} about the Osprey bucket rotation."));
+    }
+    f.settle();
+    assert_eq!(f.queued(), 0);
+    assert_eq!(f.lexical("osprey").len(), 10);
 }

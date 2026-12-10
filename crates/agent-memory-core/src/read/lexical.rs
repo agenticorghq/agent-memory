@@ -111,7 +111,8 @@ fn search_index(
 ) -> Result<(Vec<(MemRid, f64)>, bool), StoreError> {
     let Searched { index, docs, pending } = target;
     let stats = txn.lexical_stats(index)?;
-    // The statistics the index will have once the queue is in it, for the queued memories' scores.
+    // The statistics the index will have once the queue is in it: the document counts include the
+    // queue, so the threshold and every core score use them (a count above the rows would be NaN).
     let all = LexStats {
         rows: stats.rows + pending.extra.rows,
         tokens: stats.tokens + pending.extra.tokens,
@@ -125,7 +126,7 @@ fn search_index(
     if present.is_empty() {
         return Ok((vec![], false));
     }
-    let threshold = ((cfg.frequent_docs * stats.rows as f64) as u64).max(cfg.floor);
+    let threshold = ((cfg.frequent_docs * all.rows as f64) as u64).max(cfg.floor);
     let frequent = |i: usize| !cfg.unwindowed && docs[i] > threshold;
     let rare: Vec<&(usize, &Term)> = present.iter().filter(|(i, _)| !frequent(*i)).collect();
     let freq: Vec<&(usize, &Term)> = present.iter().filter(|(i, _)| frequent(*i)).collect();
@@ -172,7 +173,7 @@ fn search_index(
     for h in hits {
         let cols: Vec<&str> = h.columns.iter().map(String::as_str).collect();
         let (freq, len) = row_frequencies(&cols, index.weights(), &stems);
-        out.push((h.rid, h.score + bm25(&stats, &sdocs, &freq, len)));
+        out.push((h.rid, h.score + bm25(&all, &sdocs, &freq, len)));
     }
     out.extend(queued);
     Ok((out, windowed))
