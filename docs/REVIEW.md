@@ -125,13 +125,13 @@ newest marks and the advice weight for answer quality), then
 The second half of C6 ([plan](plans/p2.md)): merges of
 [ingestion §11](agent-memory-ingestion.md#11-entity-resolution), `entity merge` and the new
 `entity unmerge` ([interfaces §8.15](agent-memory-interfaces.md#815-identity-and-review)), and the
-A2-4 precision gate. Migration 0006 (store schema 6) adds the `nodes_merged` index.
+A2-4 precision gate. Migration 0006 (store schema 6) adds the `nodes_merged` index (members of a survivor) and `nodes_merged_key` (a merged node's name).
 
 ### Decisions
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-125 | **Merges follow at read, undo from lineage**: a merge sets `merged_into` on the duplicate and re-points what was merged into it, so merges stay one level deep; no edge, mention or alias row is rewritten (as ingestion §11 asked). Storage answers for merges: names, aliases, `n-` refs and identities of a merged node resolve to its survivor; `edges`, `mentions_of`, `spans_of` and `query`'s entity filters gather the survivor's merged nodes through the new index, and edges and `mentions_in` name survivors; `nodes` and a memory's claim rids stay as written. `entity merge {from, into, reason}` (admin): both resolve to distinct unmerged nodes, not the agent itself; kinds agree or one is `concept` (which then takes the other's kind); two nodes that each hold identities and share none are refused (`conflict`); an `entity_merged` event records the survivor, the reason and who merged. **`entity unmerge {entity, reason}`** (new, admin) undoes the merge of the duplicate named by its `n-` ref from store meta `merged_ref:<ref>`, unless a later merge changed it (`conflict`). The daily `consolidate_entities` (sleep cycle, 500 nodes per cycle, once a day per store) merges pairs of one kind, not people or agents, within shingle Jaccard 0.82 that identities do not tell apart, the newer node into the older. **Precision gate**: on a hand-written set of 40 name variants and 40 hard near-misses, the fuzzy rule's precision is 0.972 (recall 0.875; the one false positive is `Search_Indexer` / `Search_Index`); the test fails under 0.95 |
+| AM-ADR-125 | **Merges follow at read, undo from lineage**: a merge sets `merged_into` on the duplicate and re-points what was merged into it, so merges stay one level deep; no edge, mention or alias row is rewritten (as ingestion §11 asked). Storage answers for merges: names, aliases, `n-` refs and identities of a merged node resolve to its survivor; `edges`, `mentions_of`, `spans_of` and `query`'s entity filters gather the survivor's merged nodes through the new index, and edges and `mentions_in` name survivors; `nodes` and a memory's claim rids stay as written. `entity merge {from, into, reason}` (admin): both resolve to distinct unmerged nodes, not the agent itself; kinds agree or one is `concept` (which then takes the other's kind); two nodes that each hold identities and share none are refused (`conflict`), counting the identities of the nodes already merged into either; an `entity_merged` event records the survivor, the reason and who merged. **`entity unmerge {entity, reason}`** (new, admin) undoes the merge of the duplicate named by its `n-` ref from store meta `merged_ref:<ref>` (restoring a `concept` survivor's kind), unless a later merge changed it (`conflict`). A write of a merged node's name (`put_nodes`) lands on the survivor. The daily `consolidate_entities` (sleep cycle, 500 nodes per cycle, once a day per store) merges pairs of one kind, not people or agents, within shingle Jaccard 0.82 that identities do not tell apart, the newer node into the older. **Precision gate**: on a hand-written set of 40 name variants and 40 hard near-misses, the fuzzy rule's precision is 0.972 (recall 0.875; the one false positive is `Search_Indexer` / `Search_Index`); the test fails under 0.95 |
 
 ### What changed
 
@@ -147,6 +147,8 @@ A2-4 precision gate. Migration 0006 (store schema 6) adds the `nodes_merged` ind
 
 - Name-embedding cosine (≥ 0.88) as a second merge condition, and the `MERGED_INTO` claim.
 - The precision set is hand-written (a regression gate, not an external benchmark).
+- A failed daily pass is dropped silently (no logger in the core); a pair that cannot merge is
+  skipped so the pass moves on.
 - Recall's entity focus and `about` show the survivor; the merged node's own name appears only
   through its memories' text.
 

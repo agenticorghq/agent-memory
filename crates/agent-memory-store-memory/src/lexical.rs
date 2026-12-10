@@ -182,6 +182,9 @@ pub fn mentions_of(st: &State, node: NodeRid, order: MentionOrder, f: &MemoryFil
                 .then(a.0.role.cmp(&b.0.role))
         }
     });
+    // A memory that mentioned two merged nodes counts once per role.
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|(x, _)| seen.insert((x.memory, x.role)));
     let total = all.len() as u64;
     let items: Vec<Mention> = all
         .iter()

@@ -4,8 +4,9 @@
 //! mentions and spans). `entity unmerge` undoes one merge from its lineage. The sleep cycle's
 //! daily `consolidate_entities` merges near duplicates of one kind that are not people or agents.
 //!
-//! Lineage: store meta `merged_ref:<n- ref of the duplicate>` = `<from rid> <into rid> <moved…>`
-//! (the nodes that had been merged into the duplicate and were re-pointed to the survivor), and an
+//! Lineage: store meta `merged_ref:<n- ref of the duplicate>` = `<from rid> <into rid> k:<kind>
+//! <moved…>` (the survivor's kind before the merge when the merge changed it, and the nodes that
+//! had been merged into the duplicate and were re-pointed to the survivor), and an
 //! `entity_merged` event on the duplicate with the survivor, the reason and who merged.
 
 use agent_memory_proto::v1::{EntityMergeInput, EntityMergeOutput, EntityUnmergeInput, EntityUnmergeOutput, EventKind};
@@ -15,7 +16,7 @@ use crate::dispatch::{check_len, decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::node_to_wire;
 use crate::read::entities::{ambiguous, resolve, Resolved};
-use crate::read::review::{identities_allow, similarity, GUARDED};
+use crate::read::review::{identities_allow, similarity, with_group_identities, GUARDED};
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 use crate::text::FUZZY_MIN;
@@ -45,12 +46,16 @@ pub fn mergeable(a: &Node, b: &Node) -> Result<(), ApiError> {
 /// Merges `from` into `into` and records the lineage; a `concept` survivor takes the duplicate's
 /// more specific kind.
 pub fn merge(txn: &mut dyn WriteTxn, from: &Node, into: &Node, reason: &str, by: &str, now: Millis) -> Result<(), ApiError> {
-    mergeable(from, into)?;
+    // The identities of what was merged into either side count too.
+    mergeable(&with_group_identities(&*txn, from)?, &with_group_identities(&*txn, into)?)?;
     let moved = txn.merge_node(from.rid, into.rid, now)?;
+    // The survivor's kind before, when the merge changed it (restored by an unmerge).
+    let mut kind_before = String::from("k:");
     if into.kind == "concept" && from.kind != "concept" {
         txn.set_node_kind(into.rid, &from.kind, now)?;
+        kind_before.push_str(&into.kind);
     }
-    let mut record = vec![from.rid.0.to_string(), into.rid.0.to_string()];
+    let mut record = vec![from.rid.0.to_string(), into.rid.0.to_string(), kind_before];
     record.extend(moved.iter().map(|m| m.0.to_string()));
     txn.set_meta_value(&lineage_key(&from.r#ref), &record.join(" "))?;
     txn.append_events(&[NewEvent {
@@ -110,6 +115,11 @@ pub fn unmerge_handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let (now, by) = (ctx.now, ctx.caller.credential.clone());
     let result = idempotency::write(ctx, Priority::Ack, move |txn| {
         let record = txn.meta_value(&lineage_key(&entity))?.unwrap_or_default();
+        let kind_before = record
+            .split_whitespace()
+            .find_map(|x| x.strip_prefix("k:"))
+            .unwrap_or("")
+            .to_string();
         let rids: Vec<NodeRid> = record.split_whitespace().filter_map(|x| x.parse().ok().map(NodeRid)).collect();
         let (Some(from), Some(into)) = (rids.first().copied(), rids.get(1).copied()) else {
             return Err(ApiError::not_found("no merge of this entity (give the merged entity's n- ref)").field("entity"));
@@ -118,6 +128,9 @@ pub fn unmerge_handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             return Err(ApiError::conflict("this merge was changed since; unmerge the later merge first").field("entity"));
         }
         txn.unmerge_node(from, &rids[2..], now)?;
+        if !kind_before.is_empty() {
+            txn.set_node_kind(into, &kind_before, now)?;
+        }
         txn.set_meta_value(&lineage_key(&entity), "")?;
         let node = txn
             .nodes(&[from])?
@@ -182,7 +195,9 @@ pub fn consolidate(txn: &mut dyn WriteTxn, now: Millis) -> Result<u32, ApiError>
                 continue;
             }
             let (from, into) = if a.rid > b.rid { (a, &b) } else { (&b, a) };
-            if !txn.merged_into(&[from.rid, into.rid])?.is_empty() {
+            if !txn.merged_into(&[from.rid, into.rid])?.is_empty()
+                || mergeable(&with_group_identities(&*txn, from)?, &with_group_identities(&*txn, into)?).is_err()
+            {
                 continue;
             }
             merge(txn, from, into, "consolidate_entities", "engine", now)?;

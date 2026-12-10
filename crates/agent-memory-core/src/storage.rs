@@ -359,6 +359,8 @@ pub trait ReadTxn {
     /// filters of `query` gather the nodes merged into a node; `edges` and `mentions_in` name
     /// survivors. `nodes` and a memory's claim rids stay as written.
     fn merged_into(&self, rids: &[NodeRid]) -> Result<Vec<(NodeRid, NodeRid)>, StoreError>;
+    /// C6b: the nodes merged into `node`, by rid.
+    fn merged_members(&self, node: NodeRid) -> Result<Vec<NodeRid>, StoreError>;
     /// An external identity `ns:id` (H3).
     fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError>;
     fn self_node(&self) -> Result<Option<Node>, StoreError>;

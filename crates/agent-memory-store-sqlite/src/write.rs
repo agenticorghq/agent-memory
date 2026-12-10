@@ -321,7 +321,8 @@ impl WriteTxn for SqliteWriteTxn {
                 .c()
                 .prepare_cached(
                     "SELECT rid FROM nodes WHERE name_key = ?1 AND disambig = ?2 AND merged_into IS NULL
-                     UNION SELECT n.rid FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid
+                     UNION SELECT merged_into FROM nodes WHERE name_key = ?1 AND disambig = ?2 AND merged_into IS NOT NULL
+                     UNION SELECT COALESCE(n.merged_into, n.rid) FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid
                        WHERE a.alias_key = ?1 AND n.disambig = ?2 ORDER BY 1 LIMIT 1",
                 )
                 .and_then(|mut st| st.query_row(params![node.name_key, node.disambig], |r| r.get(0)).optional())

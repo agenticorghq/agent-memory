@@ -124,6 +124,13 @@ macro_rules! read_impl {
             fn nodes_of_kinds(&self, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
                 self.reads().nodes_of_kinds(only, except, after, limit)
             }
+            fn merged_members(&self, node: NodeRid) -> Result<Vec<NodeRid>, StoreError> {
+                Ok(crate::merges::group(self.reads().0, node.0 as i64)?
+                    .into_iter()
+                    .skip(1)
+                    .map(|r| NodeRid(r as u64))
+                    .collect())
+            }
             fn merged_into(&self, rids: &[NodeRid]) -> Result<Vec<(NodeRid, NodeRid)>, StoreError> {
                 let ids: Vec<i64> = rids.iter().map(|r| r.0 as i64).collect();
                 let mut v: Vec<(NodeRid, NodeRid)> = crate::merges::canon(self.reads().0, &ids)?
@@ -660,11 +667,12 @@ impl Reads<'_> {
         }
         let m = marks(keys.len());
         let sql = format!(
-            "SELECT COALESCE(merged_into, rid) FROM nodes WHERE name_key IN ({m})
+            "SELECT rid FROM nodes WHERE name_key IN ({m}) AND merged_into IS NULL
+             UNION SELECT merged_into FROM nodes WHERE name_key IN ({m}) AND merged_into IS NOT NULL
              UNION SELECT COALESCE(n.merged_into, n.rid) FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid
              WHERE a.alias_key IN ({m}) ORDER BY 1"
         );
-        let args: Vec<&str> = keys.iter().chain(keys.iter()).map(String::as_str).collect();
+        let args: Vec<&str> = keys.iter().chain(keys.iter()).chain(keys.iter()).map(String::as_str).collect();
         let rids = self.rid_list("nodes_by_key", &sql, params_from_iter(args))?;
         rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }

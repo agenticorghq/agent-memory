@@ -13,7 +13,8 @@ use crate::rows::err;
 
 /// The nodes a name key names: by name or alias, followed to the surviving node of a merge, with
 /// the nodes merged into it (C6b).
-const NODE_KEY: &str = "(WITH k(c) AS (SELECT COALESCE(merged_into, rid) FROM nodes WHERE name_key = ?
+const NODE_KEY: &str = "(WITH k(c) AS (SELECT rid FROM nodes WHERE name_key = ? AND merged_into IS NULL
+     UNION SELECT merged_into FROM nodes WHERE name_key = ? AND merged_into IS NOT NULL
      UNION SELECT COALESCE(n.merged_into, n.rid) FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid WHERE a.alias_key = ?)
    SELECT c FROM k UNION SELECT rid FROM nodes WHERE merged_into IN (SELECT c FROM k))";
 
@@ -41,7 +42,7 @@ fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
         args.push(Value::Integer(q.graph_min_stage.as_int()));
         if let Some(k) = &q.subject {
             sql.push_str(&format!(" AND m.subject_rid IN {NODE_KEY}"));
-            args.extend([Value::Text(k.clone()), Value::Text(k.clone())]);
+            args.extend([Value::Text(k.clone()), Value::Text(k.clone()), Value::Text(k.clone())]);
         }
         if let Some(p) = &q.predicate {
             sql.push_str(" AND m.predicate = ?");
@@ -49,13 +50,13 @@ fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
         }
         if let Some(k) = &q.object {
             sql.push_str(&format!(" AND m.object_rid IN {NODE_KEY}"));
-            args.extend([Value::Text(k.clone()), Value::Text(k.clone())]);
+            args.extend([Value::Text(k.clone()), Value::Text(k.clone()), Value::Text(k.clone())]);
         }
         if let Some(k) = &q.about {
             sql.push_str(&format!(
                 " AND m.rid IN (SELECT memory_rid FROM mentions WHERE node_rid IN {NODE_KEY})"
             ));
-            args.extend([Value::Text(k.clone()), Value::Text(k.clone())]);
+            args.extend([Value::Text(k.clone()), Value::Text(k.clone()), Value::Text(k.clone())]);
         }
     }
     if let Some((from, to)) = q.valid_from_in {

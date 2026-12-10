@@ -295,7 +295,8 @@ impl WriteTxn for Txn<'_> {
                 .into_iter()
                 .find(|r| self.st().nodes.get(r).is_some_and(|x| x.disambig == node.disambig))
             {
-                out.push(rid);
+                // C6b: a merged node's name lands on its survivor.
+                out.push(self.st().canon(rid));
                 continue;
             }
             let rid = {

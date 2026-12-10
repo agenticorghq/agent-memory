@@ -201,6 +201,9 @@ macro_rules! read_impl {
                     .cloned()
                     .collect())
             }
+            fn merged_members(&self, node: NodeRid) -> Result<Vec<NodeRid>, StoreError> {
+                Ok(self.st().group(node).into_iter().skip(1).collect())
+            }
             fn merged_into(&self, rids: &[NodeRid]) -> Result<Vec<(NodeRid, NodeRid)>, StoreError> {
                 let mut v: Vec<(NodeRid, NodeRid)> = rids.iter().filter_map(|r| self.st().merged(*r).map(|m| (*r, m))).collect();
                 v.sort();

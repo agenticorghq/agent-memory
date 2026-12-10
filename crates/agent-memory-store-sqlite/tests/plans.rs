@@ -55,6 +55,16 @@ fn hot_queries_use_their_indexes() {
             "SELECT rid FROM nodes WHERE name_key IN (?) AND merged_into IS NULL",
             "nodes_key",
         ),
+        (
+            "H1 merged (C6b)",
+            "SELECT merged_into FROM nodes WHERE name_key IN (?) AND merged_into IS NOT NULL",
+            "nodes_merged_key",
+        ),
+        (
+            "merge group (C6b)",
+            "SELECT rid FROM nodes WHERE merged_into = ? ORDER BY rid",
+            "nodes_merged",
+        ),
         ("H2", "SELECT node_rid FROM node_aliases WHERE alias_key IN (?)", "PRIMARY KEY"),
         (
             "H3",
