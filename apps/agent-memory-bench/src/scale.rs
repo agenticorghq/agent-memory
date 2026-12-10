@@ -489,7 +489,7 @@ mod tests {
     fn names_are_runs_of_capitalised_words_after_the_first() {
         assert_eq!(
             super::names("The Battle of Hastings was fought in East Sussex by William the Conqueror."),
-            ["Battle", "East Sussex", "Hastings", "William"]
+            ["Battle", "Conqueror", "East Sussex", "Hastings", "William"]
         );
         assert_eq!(super::names("Paris is in France."), ["France"]);
     }
