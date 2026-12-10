@@ -517,6 +517,10 @@ impl WriteTxn for SqliteWriteTxn {
         crate::lease::claim(self.c(), w, kinds, now, lease, max)
     }
 
+    fn index_pending(&mut self, max: u32) -> Result<u64, StoreError> {
+        crate::lexical::index_pending(self.c(), max)
+    }
+
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError> {
         crate::lease::finish(self.c(), job, token, outcome)
     }

@@ -93,17 +93,29 @@ pub struct LexResult {
 /// Terms picked for the `MATCH` or for core scoring, with their positions.
 type Picked<'a> = Vec<&'a (usize, &'a Term)>;
 
+/// The index searched, its terms' document counts and the queued memories scored with it.
+struct Searched<'a> {
+    index: LexIndex,
+    docs: &'a [u64],
+    pending: &'a Pending,
+}
+
 /// Searches one index with the frequent-term shape; returns `(memory, score)` candidates.
 fn search_index(
     txn: &dyn ReadTxn,
     f: &MemoryFilter,
-    index: LexIndex,
+    target: Searched,
     terms: &[&Term],
-    docs: &[u64],
     limit: u32,
     cfg: &LexConfig,
 ) -> Result<(Vec<(MemRid, f64)>, bool), StoreError> {
+    let Searched { index, docs, pending } = target;
     let stats = txn.lexical_stats(index)?;
+    // The statistics the index will have once the queue is in it, for the queued memories' scores.
+    let all = LexStats {
+        rows: stats.rows + pending.extra.rows,
+        tokens: stats.tokens + pending.extra.tokens,
+    };
     let present: Vec<(usize, &Term)> = terms
         .iter()
         .enumerate()
@@ -130,8 +142,28 @@ fn search_index(
     };
     let hits = txn.lexical(f, &q, limit)?;
     let windowed = matches!(shape, LexShape::Newest(n) if hits.len() >= n as usize);
+    // P2 C7a: queued memories are scored in the core on every present term (FTS5's formula), the
+    // `MATCH` terms as FTS5 would and the frequent ones as below; newest-only shapes score 0 on
+    // the `MATCH` terms like the window does.
+    let ranked = matches!(shape, LexShape::Ranked);
+    let queued = pending
+        .rows
+        .iter()
+        .filter(|p| match_terms.iter().any(|(i, _)| p.freq[*i] > 0.0))
+        .map(|p| {
+            let pick = |set: &Picked| {
+                let d: Vec<u64> = set.iter().map(|(i, _)| docs[*i]).collect();
+                let fr: Vec<f64> = set.iter().map(|(i, _)| p.freq[*i]).collect();
+                bm25(&all, &d, &fr, p.len)
+            };
+            (
+                p.rid,
+                if ranked { pick(&match_terms) } else { 0.0 } + if scored.is_empty() { 0.0 } else { pick(&scored) },
+            )
+        });
+    let queued: Vec<(MemRid, f64)> = queued.collect();
     if scored.is_empty() {
-        return Ok((hits.into_iter().map(|h| (h.rid, h.score)).collect(), windowed));
+        return Ok((hits.into_iter().map(|h| (h.rid, h.score)).chain(queued).collect(), windowed));
     }
     // The core's contributions of the terms left out of the `MATCH` (FTS5's formula).
     let stems: Vec<String> = scored.iter().map(|(_, t)| t.stem.clone()).collect();
@@ -142,7 +174,46 @@ fn search_index(
         let (freq, len) = row_frequencies(&cols, index.weights(), &stems);
         out.push((h.rid, h.score + bm25(&stats, &sdocs, &freq, len)));
     }
+    out.extend(queued);
     Ok((out, windowed))
+}
+
+/// Queued memories scanned per search at most (P2 C7a): the pipeline indexes the queue every
+/// round, so it holds the memories of the last moments; beyond this many, the older ones are found
+/// by vector until their round.
+pub const PENDING_SCAN: u32 = 1_000;
+
+/// The queued memories that hold a query term, and the rows and tokens of all those scanned.
+#[derive(Default)]
+struct Pending {
+    rows: Vec<Queued>,
+    extra: LexStats,
+}
+
+/// A queued memory's weighted frequency of each query term and its length.
+struct Queued {
+    rid: MemRid,
+    freq: Vec<f64>,
+    len: u64,
+}
+
+/// The queued memories that hold a query term; each term's document count gains them.
+fn queued(txn: &dyn ReadTxn, f: &MemoryFilter, stems: &[String], docs: &mut [u64]) -> Result<Pending, StoreError> {
+    let mut out = Pending::default();
+    for h in txn.lexical_pending(f, true, PENDING_SCAN)? {
+        let cols: Vec<&str> = h.columns.iter().map(String::as_str).collect();
+        let (freq, len) = row_frequencies(&cols, LexIndex::Memories.weights(), stems);
+        out.extra.rows += 1;
+        out.extra.tokens += len;
+        if freq.iter().all(|x| *x == 0.0) {
+            continue;
+        }
+        for (d, x) in docs.iter_mut().zip(&freq) {
+            *d += u64::from(*x > 0.0);
+        }
+        out.rows.push(Queued { rid: h.rid, freq, len });
+    }
+    Ok(out)
 }
 
 /// Runs L: up to `limit` memories (never rules) best first.
@@ -152,7 +223,8 @@ pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg:
         return Ok(LexResult::default());
     }
     let stems: Vec<String> = terms.iter().map(|t| t.stem.clone()).collect();
-    let mem_docs = txn.term_docs(LexIndex::Memories, &stems)?;
+    let mut mem_docs = txn.term_docs(LexIndex::Memories, &stems)?;
+    let mut pending = queued(txn, f, &stems, &mut mem_docs)?;
     let det_docs = txn.term_docs(LexIndex::Details, &stems)?;
     let (terms, mem_docs, det_docs, unmatched_all) = if terms.len() > cfg.max_terms {
         // Keep the `max_terms` terms in the fewest memories; the terms no memory has stay reported.
@@ -166,6 +238,9 @@ pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg:
         idx.sort_by_key(|i| (mem_docs[*i] + det_docs[*i], *i));
         idx.truncate(cfg.max_terms);
         idx.sort();
+        for p in pending.rows.iter_mut() {
+            p.freq = idx.iter().map(|i| p.freq[*i]).collect();
+        }
         (
             idx.iter().map(|i| terms[*i].clone()).collect::<Vec<_>>(),
             idx.iter().map(|i| mem_docs[*i]).collect::<Vec<_>>(),
@@ -184,8 +259,30 @@ pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg:
             .collect()
     });
     let refs: Vec<&Term> = terms.iter().collect();
-    let (gist, w1) = search_index(txn, f, LexIndex::Memories, &refs, &mem_docs, limit, cfg)?;
-    let (detail, w2) = search_index(txn, f, LexIndex::Details, &refs, &det_docs, limit, cfg)?;
+    let (gist, w1) = search_index(
+        txn,
+        f,
+        Searched {
+            index: LexIndex::Memories,
+            docs: &mem_docs,
+            pending: &pending,
+        },
+        &refs,
+        limit,
+        cfg,
+    )?;
+    let (detail, w2) = search_index(
+        txn,
+        f,
+        Searched {
+            index: LexIndex::Details,
+            docs: &det_docs,
+            pending: &Pending::default(),
+        },
+        &refs,
+        limit,
+        cfg,
+    )?;
     // SPEC: recall §3.1 searches details "while they are in the hot set" without saying how the
     // two lists merge; E1b scores a memory by the better of its gist's and its detail's BM25.
     let mut best: HashMap<MemRid, f64> = HashMap::new();

@@ -78,6 +78,9 @@ macro_rules! read_impl {
             fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError> {
                 self.reads().lexical(f, q, limit)
             }
+            fn lexical_pending(&self, f: &MemoryFilter, exclude_rules: bool, limit: u32) -> Result<Vec<LexHit>, StoreError> {
+                self.reads().lexical_pending(f, exclude_rules, limit)
+            }
             fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError> {
                 self.reads().mentions_of(node, order, f, limit)
             }

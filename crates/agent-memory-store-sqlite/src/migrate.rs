@@ -69,6 +69,14 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    // P2 C7a (round 42): new memories queue for lexical indexing instead of indexing on commit.
+    Step {
+        version: 7,
+        name: "0007_lexical_pending",
+        sql: include_str!("../../../migrations/sqlite/store/0007_lexical_pending.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

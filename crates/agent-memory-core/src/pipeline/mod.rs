@@ -85,6 +85,9 @@ fn claimable(engine: &Engine) -> Vec<JobKind> {
     kinds
 }
 
+/// Queued memories indexed lexically per round at most (P2 C7a).
+pub const LEX_BATCH: u32 = 5_000;
+
 /// Runs an agent's ready stage jobs until none is left; returns how many ran. A paused agent runs
 /// nothing unless `drain` (the explicit barrier) asks.
 pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
@@ -116,6 +119,8 @@ pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, A
     let forgot = crate::forget_person::run_round(engine, agent)?;
     let kinds = claimable(engine);
     let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+        // P2 C7a: the memories queued since the last round enter the lexical index in one batch.
+        txn.index_pending(LEX_BATCH)?;
         Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
     })?;
     if leases.is_empty() {

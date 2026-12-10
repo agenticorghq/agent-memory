@@ -314,6 +314,13 @@ pub trait ReadTxn {
     /// filter; for `Newest(n)`, the newest `n` matches without BM25. Every candidate that passes
     /// the filter is returned, best (or newest) first.
     fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError>;
+    /// P2 C7a: the memories queued for lexical indexing (not yet in the memory index) that pass the
+    /// filter, newest first, at most `limit`, with their text columns (`text`, `search_extra`) and
+    /// score 0; rules left out when `exclude_rules`. Empty for a backend that indexes on write.
+    fn lexical_pending(&self, f: &MemoryFilter, exclude_rules: bool, limit: u32) -> Result<Vec<LexHit>, StoreError> {
+        let _ = (f, exclude_rules, limit);
+        Ok(vec![])
+    }
     // graph
     // SPEC: storage §5's `mentions_of(node, order, &MentionFilter, PageReq)`; E1b takes the read's
     // `MemoryFilter` (applied to the memory rows) and a limit, and returns the total in the page.
@@ -603,6 +610,12 @@ pub trait WriteTxn: ReadTxn {
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;
     fn claim(&mut self, w: &WorkerId, kinds: &[JobKind], now: Millis, lease: Millis, max: u32) -> Result<Vec<Lease>, StoreError>;
+    /// P2 C7a: indexes up to `max` queued memories (oldest first) in one batch; returns how many.
+    /// A backend that indexes on write has none.
+    fn index_pending(&mut self, max: u32) -> Result<u64, StoreError> {
+        let _ = max;
+        Ok(0)
+    }
     /// False when the lease was lost: the caller must apply nothing.
     fn finish(&mut self, job: JobRid, token: &LeaseToken, outcome: &JobOutcome) -> Result<bool, StoreError>;
     /// Extends a held lease to `now + lease`; `None` when the lease was lost.
