@@ -24,9 +24,23 @@ const CANDIDATES: u32 = 50;
 pub const GUARDED: [&str; 2] = ["person", "agent"];
 
 /// Whether `a` and `b` may be the same entity by their identities: unless both hold some and
-/// share none.
+/// share none. Give nodes [`with_group_identities`] where merges may have gathered identities.
 pub fn identities_allow(a: &Node, b: &Node) -> bool {
     a.identities.is_empty() || b.identities.is_empty() || a.identities.iter().any(|i| b.identities.contains(i))
+}
+
+/// `n` with the identities of the nodes merged into it too (C6b: a survivor holds them all).
+pub fn with_group_identities(txn: &dyn ReadTxn, n: &Node) -> Result<Node, StoreError> {
+    let members = txn.merged_members(n.rid)?;
+    let mut out = n.clone();
+    if !members.is_empty() {
+        for m in txn.nodes(&members)? {
+            out.identities.extend(m.identities);
+        }
+        out.identities.sort();
+        out.identities.dedup();
+    }
+    Ok(out)
 }
 
 /// The best similarity of two nodes' names and aliases.
@@ -51,6 +65,7 @@ fn twins(txn: &dyn ReadTxn, a: &Node) -> Result<Vec<(Node, f32)>, StoreError> {
     let mut out: Vec<(Node, f32)> = Vec::new();
     for name in std::iter::once(&a.name).chain(&a.aliases) {
         for b in txn.nodes_fuzzy(name, &[a.kind.as_str()], &[], CANDIDATES)? {
+            let b = with_group_identities(txn, &b)?;
             if b.rid == a.rid || b.is_self || b.kind != a.kind || !identities_allow(a, &b) || out.iter().any(|(x, _)| x.rid == b.rid) {
                 continue;
             }
@@ -67,7 +82,11 @@ fn twins(txn: &dyn ReadTxn, a: &Node) -> Result<Vec<(Node, f32)>, StoreError> {
 /// more remain. A pair is reported once: from its older node, or from the newer one when the
 /// older node's own search does not find it.
 pub fn candidates(txn: &dyn ReadTxn, after: Option<NodeRid>) -> Result<(Vec<Pair>, Option<NodeRid>), StoreError> {
-    let page = txn.nodes_of_kinds(&GUARDED, after, PAGE)?;
+    let page: Vec<Node> = txn
+        .nodes_of_kinds(&GUARDED, &[], after, PAGE)?
+        .iter()
+        .map(|n| with_group_identities(txn, n))
+        .collect::<Result<_, _>>()?;
     let more = page.len() as u32 == PAGE;
     let mut out = Vec::new();
     for a in page.iter().filter(|a| !a.is_self) {

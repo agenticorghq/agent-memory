@@ -3,15 +3,14 @@
 
 use agent_memory_core::model::query::{compare, group_counts, text_matches};
 use agent_memory_core::storage::*;
-use agent_memory_core::text::name_key;
 
 use crate::state::State;
 
-/// Whether node `rid` has the name key `key` (its name or an alias).
+/// Whether node `rid` has the name key `key` (its name or an alias), merges followed (C6b): a
+/// node merged with one that has the key has it.
 fn node_has_key(st: &State, rid: NodeRid, key: &str) -> bool {
-    st.nodes
-        .get(&rid)
-        .is_some_and(|n| n.name_key == key || n.aliases.iter().any(|a| name_key(a) == key))
+    let c = st.canon(rid);
+    st.node_keys.get(key).is_some_and(|v| v.iter().any(|n| st.canon(*n) == c))
 }
 
 fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {

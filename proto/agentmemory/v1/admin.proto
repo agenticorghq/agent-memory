@@ -74,6 +74,8 @@ message ReviseInput { string ref = 1; ReviseAction action = 2; optional Remember
 message ReviseOutput { optional Written replacement = 1; Status status = 2; }
 message EntityMergeInput { string from = 1; string into = 2; string reason = 3; }
 message EntityMergeOutput { Node node = 1; }
+message EntityUnmergeInput { string entity = 1; string reason = 2; }
+message EntityUnmergeOutput { Node node = 1; }
 
 // models, maintenance, search
 message ModelInfo { string name = 1; string weights_hash = 2; uint32 dims = 3; string state = 4; string licence = 5;

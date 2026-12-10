@@ -1,0 +1,405 @@
+{
+ "description": "C6b precision gate: name variants of one entity (same) and hard near-misses of different entities (different), keys compared by the link stage's fuzzy rule. Hand-written regression set, not an external benchmark.",
+ "pairs": [
+  {
+   "a": "Kubernetes_Cluster",
+   "b": "Kubernetes Clusters",
+   "same": true
+  },
+  {
+   "a": "Billing_Service",
+   "b": "billing-service",
+   "same": true
+  },
+  {
+   "a": "Billing_Service",
+   "b": "Billing Services",
+   "same": true
+  },
+  {
+   "a": "PostgreSQL_Database",
+   "b": "Postgresql database",
+   "same": true
+  },
+  {
+   "a": "Engineering_Handbook",
+   "b": "Engineering Handbook.",
+   "same": true
+  },
+  {
+   "a": "GitHub_Actions",
+   "b": "Github actions",
+   "same": true
+  },
+  {
+   "a": "Payment_Gateway",
+   "b": "Payments Gateway",
+   "same": true
+  },
+  {
+   "a": "Ledger_Service",
+   "b": "Ledger-Services",
+   "same": true
+  },
+  {
+   "a": "Customer_Portal",
+   "b": "Customer Portals",
+   "same": true
+  },
+  {
+   "a": "Release_Checklist",
+   "b": "Release check-list",
+   "same": true
+  },
+  {
+   "a": "Onboarding_Guide",
+   "b": "Onboarding Guides",
+   "same": true
+  },
+  {
+   "a": "Search_Indexer",
+   "b": "Search Indexers",
+   "same": true
+  },
+  {
+   "a": "Notification_Service",
+   "b": "Notifications Service",
+   "same": true
+  },
+  {
+   "a": "Data_Warehouse",
+   "b": "Data Warehouses",
+   "same": true
+  },
+  {
+   "a": "Feature_Flags",
+   "b": "Feature Flag",
+   "same": true
+  },
+  {
+   "a": "Incident_Runbook",
+   "b": "Incident Runbooks",
+   "same": true
+  },
+  {
+   "a": "Rate_Limiter",
+   "b": "Rate-Limiters",
+   "same": true
+  },
+  {
+   "a": "Message_Queue",
+   "b": "Message Queues",
+   "same": true
+  },
+  {
+   "a": "Authentication_Service",
+   "b": "Authentication service",
+   "same": true
+  },
+  {
+   "a": "Design_System",
+   "b": "Design-System",
+   "same": true
+  },
+  {
+   "a": "Python_Runtime",
+   "b": "Python runtime",
+   "same": true
+  },
+  {
+   "a": "Server_Sent_Events",
+   "b": "Server-Sent Events",
+   "same": true
+  },
+  {
+   "a": "Lisbon_Office",
+   "b": "Lisbon office",
+   "same": true
+  },
+  {
+   "a": "Project_Atlas",
+   "b": "Project-Atlas",
+   "same": true
+  },
+  {
+   "a": "Team_Backend",
+   "b": "Team backend",
+   "same": true
+  },
+  {
+   "a": "Code_Review",
+   "b": "Code Reviews",
+   "same": true
+  },
+  {
+   "a": "Docling_Parser",
+   "b": "Docling Parsers",
+   "same": true
+  },
+  {
+   "a": "Kafka_Consumer",
+   "b": "Kafka Consumers",
+   "same": true
+  },
+  {
+   "a": "Monitoring_Dashboard",
+   "b": "Monitoring Dashboards",
+   "same": true
+  },
+  {
+   "a": "Agentic_Org",
+   "b": "Agentic-Org",
+   "same": true
+  },
+  {
+   "a": "Prod_Postgres_16",
+   "b": "prod postgres 16",
+   "same": true
+  },
+  {
+   "a": "Terraform_Modules",
+   "b": "Terraform Module",
+   "same": true
+  },
+  {
+   "a": "Billing_Repository",
+   "b": "Billing Repositories",
+   "same": true
+  },
+  {
+   "a": "Integration_Tests",
+   "b": "Integration Test",
+   "same": true
+  },
+  {
+   "a": "Deployment_Pipeline",
+   "b": "Deployment Pipelines",
+   "same": true
+  },
+  {
+   "a": "Cache_Invalidation",
+   "b": "Cache Invalidations",
+   "same": true
+  },
+  {
+   "a": "Error_Budget",
+   "b": "Error Budgets",
+   "same": true
+  },
+  {
+   "a": "Retry_Policy",
+   "b": "Retry Policies",
+   "same": true
+  },
+  {
+   "a": "Vector_Index",
+   "b": "Vector Indexes",
+   "same": true
+  },
+  {
+   "a": "Memory_Server",
+   "b": "Memory Servers",
+   "same": true
+  },
+  {
+   "a": "Project_Alpha_2",
+   "b": "Project_Alpha_3",
+   "same": false
+  },
+  {
+   "a": "Python_Runtime_3_11",
+   "b": "Python_Runtime_3_12",
+   "same": false
+  },
+  {
+   "a": "Billing_Service",
+   "b": "Ledger_Service",
+   "same": false
+  },
+  {
+   "a": "Payment_Gateway",
+   "b": "Payment_Gateways_v2",
+   "same": false
+  },
+  {
+   "a": "Postgres_15",
+   "b": "Postgres_16",
+   "same": false
+  },
+  {
+   "a": "Release_2024",
+   "b": "Release_2025",
+   "same": false
+  },
+  {
+   "a": "Team_Backend",
+   "b": "Team_Frontend",
+   "same": false
+  },
+  {
+   "a": "Search_Indexer",
+   "b": "Search_Index",
+   "same": false
+  },
+  {
+   "a": "Data_Warehouse",
+   "b": "Data_Lakehouse",
+   "same": false
+  },
+  {
+   "a": "Rate_Limiter",
+   "b": "Rate_Limit",
+   "same": false
+  },
+  {
+   "a": "Kafka_Consumer",
+   "b": "Kafka_Producer",
+   "same": false
+  },
+  {
+   "a": "Integration_Tests",
+   "b": "Integration_Testing_Guide",
+   "same": false
+  },
+  {
+   "a": "Lisbon_Office",
+   "b": "London_Office",
+   "same": false
+  },
+  {
+   "a": "Code_Review",
+   "b": "Code_Reviewer_Bot",
+   "same": false
+  },
+  {
+   "a": "Customer_Portal",
+   "b": "Partner_Portal",
+   "same": false
+  },
+  {
+   "a": "Billing_Repository",
+   "b": "Billing_Report",
+   "same": false
+  },
+  {
+   "a": "Error_Budget",
+   "b": "Error_Badge",
+   "same": false
+  },
+  {
+   "a": "Memory_Server",
+   "b": "Memory_Service",
+   "same": false
+  },
+  {
+   "a": "Design_System",
+   "b": "Design_Systems_Team",
+   "same": false
+  },
+  {
+   "a": "Cache_Invalidation",
+   "b": "Cache_Initialization",
+   "same": false
+  },
+  {
+   "a": "Retry_Policy",
+   "b": "Retention_Policy",
+   "same": false
+  },
+  {
+   "a": "Vector_Index",
+   "b": "Vector_Indexer_Job",
+   "same": false
+  },
+  {
+   "a": "Deployment_Pipeline",
+   "b": "Deployment_Plan",
+   "same": false
+  },
+  {
+   "a": "Feature_Flags",
+   "b": "Feature_Flagging_RFC",
+   "same": false
+  },
+  {
+   "a": "Incident_Runbook",
+   "b": "Incident_Report",
+   "same": false
+  },
+  {
+   "a": "Message_Queue",
+   "b": "Message_Queue_Dead_Letter",
+   "same": false
+  },
+  {
+   "a": "Onboarding_Guide",
+   "b": "Offboarding_Guide",
+   "same": false
+  },
+  {
+   "a": "Notification_Service",
+   "b": "Notification_Settings",
+   "same": false
+  },
+  {
+   "a": "Authentication_Service",
+   "b": "Authorization_Service",
+   "same": false
+  },
+  {
+   "a": "Server_Sent_Events",
+   "b": "Server_Side_Events_Log",
+   "same": false
+  },
+  {
+   "a": "Monitoring_Dashboard",
+   "b": "Monitoring_Dashboard_v2",
+   "same": false
+  },
+  {
+   "a": "Terraform_Modules",
+   "b": "Terraform_Models",
+   "same": false
+  },
+  {
+   "a": "GitHub_Actions",
+   "b": "GitHub_Apps",
+   "same": false
+  },
+  {
+   "a": "Agentic_Org",
+   "b": "Agentic_Orgs_Archive",
+   "same": false
+  },
+  {
+   "a": "Project_Atlas",
+   "b": "Project_Athena",
+   "same": false
+  },
+  {
+   "a": "Docling_Parser",
+   "b": "Docling_Parser_Bench",
+   "same": false
+  },
+  {
+   "a": "Engineering_Handbook",
+   "b": "Engineering_Handover",
+   "same": false
+  },
+  {
+   "a": "Kubernetes_Cluster",
+   "b": "Kubernetes_Cluster_Autoscaler",
+   "same": false
+  },
+  {
+   "a": "PostgreSQL_Database",
+   "b": "PostgreSQL_Databank",
+   "same": false
+  },
+  {
+   "a": "Ledger_Service",
+   "b": "Ledger_Server",
+   "same": false
+  }
+ ]
+}

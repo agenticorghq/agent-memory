@@ -55,6 +55,16 @@ fn hot_queries_use_their_indexes() {
             "SELECT rid FROM nodes WHERE name_key IN (?) AND merged_into IS NULL",
             "nodes_key",
         ),
+        (
+            "H1 merged (C6b)",
+            "SELECT merged_into FROM nodes WHERE name_key IN (?) AND merged_into IS NOT NULL",
+            "nodes_merged_key",
+        ),
+        (
+            "merge group (C6b)",
+            "SELECT rid FROM nodes WHERE merged_into = ? ORDER BY rid",
+            "nodes_merged",
+        ),
         ("H2", "SELECT node_rid FROM node_aliases WHERE alias_key IN (?)", "PRIMARY KEY"),
         (
             "H3",
@@ -195,8 +205,8 @@ fn schema_v1_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (5, agent_memory_store_sqlite::APPLICATION_ID),
-        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1) and 0005 (job kind 16, C4c)"
+        (6, agent_memory_store_sqlite::APPLICATION_ID),
+        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c) and 0006 (node merges, C6b)"
     );
     assert!(count("table") >= 33, "tables: {}", count("table"));
     assert!(count("trigger") >= 12, "triggers: {}", count("trigger"));

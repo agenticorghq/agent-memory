@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn catalogue_shape() {
-        assert_eq!(METHODS.len(), 79, "interfaces §14.8: 79 methods");
+        assert_eq!(METHODS.len(), 80, "interfaces §14.8: 80 methods");
         let none: Vec<_> = METHODS.iter().filter(|m| m.role == Role::None).map(|m| m.cli).collect();
         assert_eq!(none, ["hello", "schema", "enroll start", "enroll poll"], "I-16");
         assert!(METHODS.iter().all(|m| m.role != Role::Unspecified), "I-16: every method has a role");
@@ -83,7 +83,7 @@ mod tests {
         assert_eq!(by_cli("note append").map(|m| m.route()), Some("/v1/note-append".to_string()));
         assert!(by_method("other.Service/RuleAdd").is_none());
         let scoped: Vec<_> = METHODS.iter().filter(|m| m.store_scoped).map(|m| m.name).collect();
-        assert_eq!(scoped.len(), 11, "round 13: eleven store-scoped admin methods");
+        assert_eq!(scoped.len(), 12, "round 13 + C6b entity unmerge: twelve store-scoped admin methods");
         assert!(scoped.contains(&"IngestManifests"));
         assert!(METHODS.iter().filter(|m| m.store_scoped).all(|m| m.role == Role::Admin));
     }

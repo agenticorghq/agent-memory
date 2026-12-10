@@ -119,10 +119,26 @@ macro_rules! read_impl {
                 self.reads().self_node()
             }
             fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
-                self.reads().nodes_fuzzy(name, only, except, limit)
+                crate::merges::nodes_fuzzy(self.reads().0, name, only, except, limit)
             }
-            fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
-                self.reads().nodes_of_kinds(kinds, after, limit)
+            fn nodes_of_kinds(&self, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
+                crate::merges::nodes_of_kinds(self.reads().0, only, except, after, limit)
+            }
+            fn merged_members(&self, node: NodeRid) -> Result<Vec<NodeRid>, StoreError> {
+                Ok(crate::merges::group(self.reads().0, node.0 as i64)?
+                    .into_iter()
+                    .skip(1)
+                    .map(|r| NodeRid(r as u64))
+                    .collect())
+            }
+            fn merged_into(&self, rids: &[NodeRid]) -> Result<Vec<(NodeRid, NodeRid)>, StoreError> {
+                let ids: Vec<i64> = rids.iter().map(|r| r.0 as i64).collect();
+                let mut v: Vec<(NodeRid, NodeRid)> = crate::merges::canon(self.reads().0, &ids)?
+                    .into_iter()
+                    .map(|(a, b)| (NodeRid(a as u64), NodeRid(b as u64)))
+                    .collect();
+                v.sort();
+                Ok(v)
             }
             fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
                 self.reads().spans_of(node)
@@ -518,26 +534,54 @@ impl Reads<'_> {
             }
             let mut st = self.0.prepare_cached(&sql).map_err(|e| err("edges", e))?;
             for node in nodes {
-                let mut args = vec![Value::Integer(node.0 as i64)];
-                args.extend(tail.iter().cloned());
-                let it = st
-                    .query_map(params_from_iter(args), |r| {
-                        Ok(Edge {
-                            memory: MemRid(r.get::<_, i64>(0)? as u64),
-                            subject: NodeRid(r.get::<_, i64>(1)? as u64),
-                            predicate: r.get(2)?,
-                            object: NodeRid(r.get::<_, i64>(3)? as u64),
-                            valid_from: r.get(4)?,
-                            valid_to: r.get(5)?,
-                            recorded_at: r.get(6)?,
-                            trust: Trust::from_int(r.get(7)?).unwrap_or(Trust::External),
-                            status: Status::from_int(r.get(8)?).unwrap_or(Status::Active),
+                let group = crate::merges::group(self.0, node.0 as i64)?;
+                let mut v = Vec::new();
+                for member in &group {
+                    let mut args = vec![Value::Integer(*member)];
+                    args.extend(tail.iter().cloned());
+                    let it = st
+                        .query_map(params_from_iter(args), |r| {
+                            Ok(Edge {
+                                memory: MemRid(r.get::<_, i64>(0)? as u64),
+                                subject: NodeRid(r.get::<_, i64>(1)? as u64),
+                                predicate: r.get(2)?,
+                                object: NodeRid(r.get::<_, i64>(3)? as u64),
+                                valid_from: r.get(4)?,
+                                valid_to: r.get(5)?,
+                                recorded_at: r.get(6)?,
+                                trust: Trust::from_int(r.get(7)?).unwrap_or(Trust::External),
+                                status: Status::from_int(r.get(8)?).unwrap_or(Status::Active),
+                            })
                         })
-                    })
-                    .map_err(|e| err("edges", e))?;
-                for e in it {
-                    out.push(e.map_err(|e| err("edges", e))?);
+                        .map_err(|e| err("edges", e))?;
+                    for e in it {
+                        v.push(e.map_err(|e| err("edges", e))?);
+                    }
                 }
+                if group.len() > 1 {
+                    // C6b: the nodes merged into this one answer as it, in the one order and limit.
+                    v.sort_by(|a, b| {
+                        a.predicate
+                            .cmp(&b.predicate)
+                            .then(b.valid_from.cmp(&a.valid_from))
+                            .then(b.memory.cmp(&a.memory))
+                    });
+                    v.dedup_by_key(|e| e.memory);
+                    if let Some(l) = limit {
+                        v.truncate(l as usize);
+                    }
+                }
+                out.extend(v);
+            }
+        }
+        // C6b: both ends name surviving nodes.
+        let ends: Vec<i64> = out.iter().flat_map(|e| [e.subject.0 as i64, e.object.0 as i64]).collect();
+        let canon = crate::merges::canon(self.0, &ends)?;
+        if !canon.is_empty() {
+            for e in &mut out {
+                let c = |n: NodeRid| canon.get(&(n.0 as i64)).map_or(n, |x| NodeRid(*x as u64));
+                e.subject = c(e.subject);
+                e.object = c(e.object);
             }
         }
         Ok(out)
@@ -563,6 +607,17 @@ impl Reads<'_> {
             for x in it {
                 out.push(x.map_err(|e| err("mentions_in", e))?);
             }
+        }
+        // C6b: a mention of a merged node is a mention of its survivor.
+        let canon = crate::merges::canon(self.0, &out.iter().map(|m| m.node.0 as i64).collect::<Vec<_>>())?;
+        if !canon.is_empty() {
+            for m in &mut out {
+                if let Some(c) = canon.get(&(m.node.0 as i64)) {
+                    m.node = NodeRid(*c as u64);
+                }
+            }
+            let mut seen = std::collections::HashSet::new();
+            out.retain(|m| seen.insert((m.memory, m.node, m.role)));
         }
         Ok(out)
     }
@@ -613,15 +668,21 @@ impl Reads<'_> {
         let m = marks(keys.len());
         let sql = format!(
             "SELECT rid FROM nodes WHERE name_key IN ({m}) AND merged_into IS NULL
-             UNION SELECT node_rid FROM node_aliases WHERE alias_key IN ({m}) ORDER BY 1"
+             UNION SELECT merged_into FROM nodes WHERE name_key IN ({m}) AND merged_into IS NOT NULL
+             UNION SELECT COALESCE(n.merged_into, n.rid) FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid
+             WHERE a.alias_key IN ({m}) ORDER BY 1"
         );
-        let args: Vec<&str> = keys.iter().chain(keys.iter()).map(String::as_str).collect();
+        let args: Vec<&str> = keys.iter().chain(keys.iter()).chain(keys.iter()).map(String::as_str).collect();
         let rids = self.rid_list("nodes_by_key", &sql, params_from_iter(args))?;
         rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }
 
     pub fn node_by_ref(&self, short: &str) -> Result<Vec<Node>, StoreError> {
-        let rids = self.rid_list("node_by_ref", "SELECT rid FROM nodes WHERE ref = ? ORDER BY rid", [short])?;
+        let rids = self.rid_list(
+            "node_by_ref",
+            "SELECT DISTINCT COALESCE(merged_into, rid) FROM nodes WHERE ref = ? ORDER BY 1",
+            [short],
+        )?;
         rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }
 
@@ -629,7 +690,8 @@ impl Reads<'_> {
         let Some((ns, ext)) = id.split_once(':') else { return Ok(None) };
         let rids = self.rid_list(
             "node_by_identity",
-            "SELECT node_rid FROM node_identities WHERE namespace = ? AND external_id = ?",
+            "SELECT COALESCE(n.merged_into, n.rid) FROM node_identities i JOIN nodes n ON n.rid = i.node_rid
+             WHERE i.namespace = ? AND i.external_id = ?",
             params![ns, ext],
         )?;
         Ok(
@@ -637,57 +699,6 @@ impl Reads<'_> {
                 .into_iter()
                 .next(),
         )
-    }
-
-    /// Trigram candidates: each 3-character shingle of the name's key (with `_` and with a space
-    /// between words, since `node_names` holds the raw names) as an FTS5 phrase, OR'd, ranked by
-    /// bm25 over `node_names` (name and aliases); merged nodes and the self node left out.
-    pub fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError> {
-        use rusqlite::types::Value;
-        let key = agent_memory_core::text::name_key(name);
-        let mut grams: Vec<String> = agent_memory_core::text::shingles(&key)
-            .into_iter()
-            .chain(agent_memory_core::text::shingles(&key.replace('_', " ")))
-            .filter(|g| !g.trim().is_empty())
-            .map(|g| format!("\"{}\"", g.replace('"', "\"\"")))
-            .collect();
-        grams.sort();
-        grams.dedup();
-        if grams.is_empty() {
-            return Ok(vec![]);
-        }
-        let mut sql = String::from(
-            "SELECT f.rowid FROM node_names f JOIN nodes n ON n.rid = f.rowid
-             WHERE node_names MATCH ? AND n.merged_into IS NULL AND n.is_self = 0",
-        );
-        let mut args = vec![Value::Text(grams.join(" OR "))];
-        if !only.is_empty() {
-            sql.push_str(&format!(" AND n.kind IN ({})", marks(only.len())));
-            args.extend(only.iter().map(|k| Value::Text((*k).to_string())));
-        }
-        if !except.is_empty() {
-            sql.push_str(&format!(" AND n.kind NOT IN ({})", marks(except.len())));
-            args.extend(except.iter().map(|k| Value::Text((*k).to_string())));
-        }
-        sql.push_str(" ORDER BY f.rank LIMIT ?");
-        args.push(Value::Integer(i64::from(limit)));
-        let rids = self.rid_list("nodes_fuzzy", &sql, params_from_iter(args))?;
-        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
-    }
-
-    pub fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError> {
-        if kinds.is_empty() {
-            return Ok(vec![]);
-        }
-        let sql = format!(
-            "SELECT rid FROM nodes WHERE kind IN ({}) AND merged_into IS NULL AND rid > ? ORDER BY rid LIMIT ?",
-            marks(kinds.len())
-        );
-        let mut args: Vec<rusqlite::types::Value> = kinds.iter().map(|k| rusqlite::types::Value::Text((*k).to_string())).collect();
-        args.push(rusqlite::types::Value::Integer(after.map_or(0, |a| a.0 as i64)));
-        args.push(rusqlite::types::Value::Integer(i64::from(limit)));
-        let rids = self.rid_list("nodes_of_kinds", &sql, params_from_iter(args))?;
-        rows::nodes(self.0, &rids.into_iter().map(|r| NodeRid(r as u64)).collect::<Vec<_>>())
     }
 
     pub fn self_node(&self) -> Result<Option<Node>, StoreError> {
@@ -699,7 +710,16 @@ impl Reads<'_> {
         )
     }
 
+    /// The spans of the node and of the nodes merged into it (C6b), each with its own node.
     pub fn spans_of(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
+        let mut out = Vec::new();
+        for member in crate::merges::group(self.0, node.0 as i64)? {
+            out.extend(self.spans_of_one(NodeRid(member as u64))?);
+        }
+        Ok(out)
+    }
+
+    fn spans_of_one(&self, node: NodeRid) -> Result<Vec<MentionSpan>, StoreError> {
         let mut st = self
             .0
             .prepare_cached(

@@ -56,6 +56,7 @@ service AgentMemory {
   rpc Review(ReviewRequest) returns (ReviewResponse) { option (op) = { cli: "review" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   rpc Revise(ReviseRequest) returns (ReviseResponse) { option (op) = { cli: "revise" primary_field: "ref" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1a" }; }
   rpc EntityMerge(EntityMergeRequest) returns (EntityMergeResponse) { option (op) = { cli: "entity merge" primary_field: "from" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
+  rpc EntityUnmerge(EntityUnmergeRequest) returns (EntityUnmergeResponse) { option (op) = { cli: "entity unmerge" primary_field: "entity" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }
   // admin management API
   rpc AgentCreate(AgentCreateRequest) returns (AgentCreateResponse) { option (op) = { cli: "agent create" primary_field: "display_name" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P0" }; }
   rpc AgentList(AgentListRequest) returns (AgentListResponse) { option (op) = { cli: "agent list" role: ROLE_ADMIN audience: AUDIENCE_ADMIN phase: "P0" }; }

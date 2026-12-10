@@ -295,7 +295,8 @@ impl WriteTxn for Txn<'_> {
                 .into_iter()
                 .find(|r| self.st().nodes.get(r).is_some_and(|x| x.disambig == node.disambig))
             {
-                out.push(rid);
+                // C6b: a merged node's name lands on its survivor.
+                out.push(self.st().canon(rid));
                 continue;
             }
             let rid = {
@@ -699,6 +700,18 @@ impl WriteTxn for Txn<'_> {
     fn put_self_report_stats(&mut self, model: &str, dimension: &str, s: &SelfReportStat) -> Result<(), StoreError> {
         let (k, v) = crate::appraisal::stat_entry(model, dimension, s);
         self.log(|st| st.set_kv(k, Some(v)));
+        Ok(())
+    }
+
+    fn merge_node(&mut self, from: NodeRid, into: NodeRid, _now: Millis) -> Result<Vec<NodeRid>, StoreError> {
+        let (moved, writes) = self.st().merge_writes(from, into).ok_or_else(|| not_found("unmerged node"))?;
+        writes.into_iter().for_each(|(k, v)| self.log(|st| st.set_kv(k, v)));
+        Ok(moved)
+    }
+
+    fn unmerge_node(&mut self, from: NodeRid, moved: &[NodeRid], _now: Millis) -> Result<(), StoreError> {
+        let writes = self.st().unmerge_writes(from, moved).ok_or_else(|| not_found("merged node"))?;
+        writes.into_iter().for_each(|(k, v)| self.log(|st| st.set_kv(k, v)));
         Ok(())
     }
 

@@ -350,8 +350,17 @@ pub trait ReadTxn {
     /// `only` (any when empty) and not in `except`, best first, at most `limit` (the caller scores
     /// them exactly with [`crate::text::name_similarity`]).
     fn nodes_fuzzy(&self, name: &str, only: &[&str], except: &[&str], limit: u32) -> Result<Vec<Node>, StoreError>;
-    /// C6: unmerged nodes of the given kinds after `after`, by rid (`review`'s scan).
-    fn nodes_of_kinds(&self, kinds: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError>;
+    /// C6: unmerged nodes of a kind in `only` (any when empty) and not in `except`, after `after`,
+    /// by rid (`review`'s and `consolidate_entities`' scans).
+    fn nodes_of_kinds(&self, only: &[&str], except: &[&str], after: Option<NodeRid>, limit: u32) -> Result<Vec<Node>, StoreError>;
+    /// C6b: the surviving node of each merged node among `rids` (unmerged ones are left out),
+    /// by rid. Reads follow merges themselves: `nodes_by_key`, `node_by_ref` and
+    /// `node_by_identity` answer the survivor; `edges`, `mentions_of`, `spans_of` and the key
+    /// filters of `query` gather the nodes merged into a node; `edges` and `mentions_in` name
+    /// survivors. `nodes` and a memory's claim rids stay as written.
+    fn merged_into(&self, rids: &[NodeRid]) -> Result<Vec<(NodeRid, NodeRid)>, StoreError>;
+    /// C6b: the nodes merged into `node`, by rid.
+    fn merged_members(&self, node: NodeRid) -> Result<Vec<NodeRid>, StoreError>;
     /// An external identity `ns:id` (H3).
     fn node_by_identity(&self, id: &str) -> Result<Option<Node>, StoreError>;
     fn self_node(&self) -> Result<Option<Node>, StoreError>;
@@ -654,6 +663,11 @@ pub trait WriteTxn: ReadTxn {
     // P1b-B5: entity links (storage §5, ingestion §11)
     /// Adds aliases to nodes (idempotent by alias key and node); the node's trigram names follow.
     fn put_aliases(&mut self, a: &[AliasWrite]) -> Result<(), StoreError>;
+    /// C6b: merges `from` (unmerged) into `into` (unmerged) by setting `merged_into`; the nodes
+    /// merged into `from` are re-pointed to `into` and returned for an undo. Nothing else changes.
+    fn merge_node(&mut self, from: NodeRid, into: NodeRid, now: Millis) -> Result<Vec<NodeRid>, StoreError>;
+    /// C6b: undoes [`WriteTxn::merge_node`]: `from` is unmerged and `moved` point to it again.
+    fn unmerge_node(&mut self, from: NodeRid, moved: &[NodeRid], now: Millis) -> Result<(), StoreError>;
     /// Links external identities to nodes. An identity another node holds answers `conflict`;
     /// the same node again is a no-op.
     fn put_identities(&mut self, i: &[IdentityLink]) -> Result<(), StoreError>;

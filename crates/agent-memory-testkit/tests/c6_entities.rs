@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use agent_memory_core::model::graph::Direction;
 use agent_memory_core::ports::{SeqIds, VirtualClock};
 use agent_memory_core::storage::*;
 use agent_memory_core::{Caller, Engine, EngineConfig};
@@ -155,4 +156,162 @@ fn people_are_never_fuzzed_and_review_lists_the_pair() {
         let denied = f.call(&Caller::agent(AGENT, "dev"), "Review", json!({"agent": AGENT}), json!({}));
         assert!(!denied["error"].is_null(), "{kind:?}: {denied}");
     }
+}
+
+fn node_by_name(f: &Fx, name: &str) -> Node {
+    let s = f.store();
+    let txn = s.read().unwrap();
+    txn.nodes_by_key(&[agent_memory_core::text::name_key(name)]).unwrap().remove(0)
+}
+
+#[test]
+fn the_admin_merges_two_people_reads_follow_and_unmerge_restores_them() {
+    for kind in [BackendKind::Memory, BackendKind::SqliteNormal] {
+        let f = fx(kind);
+        let a = f.remember(json!({"text": "Katherine Johnson reviews the orbit code", "kind": "fact",
+                                  "about": ["Katherine_Johnson"], "entity_kinds": {"Katherine_Johnson": "person"}}));
+        let b = f.remember(json!({"text": "The junior approved the release", "kind": "event",
+                                  "about": ["Katherine_Johnson_Jr"], "entity_kinds": {"Katherine_Johnson_Jr": "person"},
+                                  "triple": {"subject": "Katherine_Johnson_Jr", "predicate": "WORKS_ON", "object": "Orbit_Code"}}));
+        let (ka, kb) = (node_by_name(&f, "Katherine_Johnson"), node_by_name(&f, "Katherine_Johnson_Jr"));
+        assert_ne!(ka.rid, kb.rid);
+        let meta = json!({"agent": AGENT});
+        let r = f.admin(
+            "EntityMerge",
+            meta.clone(),
+            json!({"from": kb.r#ref, "into": "Katherine_Johnson", "reason": "same person"}),
+        );
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        assert_eq!(r["data"]["node"]["ref"], ka.r#ref.as_str(), "{kind:?}");
+        // Names, refs and mentions answer as the survivor; its edges and mentions gather both.
+        assert_eq!(node_by_name(&f, "Katherine_Johnson_Jr").rid, ka.rid, "{kind:?}");
+        assert_eq!(f.about(&b)[0].rid, ka.rid, "{kind:?}");
+        {
+            let s = f.store();
+            let txn = s.read().unwrap();
+            assert_eq!(txn.node_by_ref(&kb.r#ref).unwrap()[0].rid, ka.rid, "{kind:?}");
+            assert_eq!(txn.merged_into(&[kb.rid, ka.rid]).unwrap(), vec![(kb.rid, ka.rid)], "{kind:?}");
+            let now = agent_memory_core::model::query::MemoryFilter::current(T0);
+            let page = txn.mentions_of(ka.rid, MentionOrder::Recent, &now, 10).unwrap();
+            let mut mems: Vec<MemRid> = page.items.iter().map(|m| m.memory).collect();
+            mems.dedup();
+            assert_eq!(mems.len(), 2, "{kind:?}: {:?}", page.items);
+            assert!(page.items.iter().all(|m| m.node == ka.rid), "{kind:?}");
+            let edges = txn.edges(&now, &[ka.rid], None, Direction::Out, None).unwrap();
+            assert!(
+                edges.len() == 1 && edges[0].subject == ka.rid && edges[0].predicate == "WORKS_ON",
+                "{kind:?}: {edges:?}"
+            );
+        }
+        let about = f.call(
+            &Caller::agent(AGENT, "dev"),
+            "About",
+            json!({"agent": AGENT}),
+            json!({"entity": "Katherine_Johnson"}),
+        );
+        assert!(about["error"].is_null(), "{kind:?}: {about}");
+        // The review no longer lists the pair; a merged entity is not merged again.
+        assert!(
+            f.review()["data"]["merge_candidates"].as_array().is_none_or(|v| v.is_empty()),
+            "{kind:?}"
+        );
+        let again = f.admin(
+            "EntityMerge",
+            meta.clone(),
+            json!({"from": kb.r#ref, "into": ka.r#ref, "reason": "twice"}),
+        );
+        assert!(!again["error"].is_null(), "{kind:?}: {again}");
+        // Undo: each stands alone again.
+        let u = f.admin(
+            "EntityUnmerge",
+            meta.clone(),
+            json!({"entity": kb.r#ref, "reason": "different people"}),
+        );
+        assert!(u["error"].is_null(), "{kind:?}: {u}");
+        assert_eq!(node_by_name(&f, "Katherine_Johnson_Jr").rid, kb.rid, "{kind:?}");
+        assert_eq!(f.about(&b)[0].rid, kb.rid, "{kind:?}");
+        assert_eq!(f.about(&a)[0].rid, ka.rid, "{kind:?}");
+        let twice = f.admin("EntityUnmerge", meta.clone(), json!({"entity": kb.r#ref, "reason": "again"}));
+        assert_eq!(twice["error"]["code"], "not_found", "{kind:?}: {twice}");
+        // Different identities are never merged.
+        for (id, name) in [("github:kj", "Katherine_Johnson"), ("github:kjjr", "Katherine_Johnson_Jr")] {
+            let l = f.admin("EntityLink", meta.clone(), json!({"identity": id, "name": name, "kind": "person"}));
+            assert!(l["error"].is_null(), "{kind:?}: {l}");
+        }
+        let refused = f.admin(
+            "EntityMerge",
+            meta.clone(),
+            json!({"from": kb.r#ref, "into": ka.r#ref, "reason": "x"}),
+        );
+        assert_eq!(refused["error"]["code"], "conflict", "{kind:?}: {refused}");
+        // An agent may not merge.
+        let denied = f.call(
+            &Caller::agent(AGENT, "dev"),
+            "EntityMerge",
+            meta,
+            json!({"from": kb.r#ref, "into": ka.r#ref, "reason": "x"}),
+        );
+        assert!(!denied["error"].is_null(), "{kind:?}: {denied}");
+    }
+}
+
+#[test]
+fn the_daily_consolidation_merges_near_duplicates_of_one_kind() {
+    for kind in [BackendKind::Memory, BackendKind::SqliteNormal] {
+        let f = fx(kind);
+        f.remember(json!({"text": "The billing service owns charges", "kind": "fact",
+                          "about": ["Billing_Service"], "entity_kinds": {"Billing_Service": "service"}}));
+        let y = f.remember(json!({"text": "Billing svc was paged", "kind": "event",
+                                  "about": ["Billing_Svc"], "entity_kinds": {"Billing_Svc": "service"}}));
+        let (x, ys) = (node_by_name(&f, "Billing_Service"), node_by_name(&f, "Billing_Svc"));
+        assert_ne!(x.rid, ys.rid, "{kind:?}: too far apart to fuzz at link time");
+        // An alias brings them within reach of the daily pass.
+        let l = f.admin(
+            "EntityLink",
+            json!({"agent": AGENT}),
+            json!({"entity": "Billing_Svc", "aliases": ["Billing Services"]}),
+        );
+        assert!(l["error"].is_null(), "{kind:?}: {l}");
+        agent_memory_core::pipeline::decay::sleep_cycle(&f.engine, &AGENT.to_string()).unwrap();
+        assert_eq!(f.about(&y)[0].rid, x.rid, "{kind:?}: the newer node merged into the older");
+        // People are left to the admin.
+        let p = f.remember(
+            json!({"text": "Ana Ruiz leads the team", "kind": "fact", "about": ["Ana_Ruizz"], "entity_kinds": {"Ana_Ruizz": "person"}}),
+        );
+        let q = f
+            .remember(json!({"text": "Ana leads planning", "kind": "fact", "about": ["Ana_Ruiz"], "entity_kinds": {"Ana_Ruiz": "person"}}));
+        let s = f.store();
+        let txn = s.read().unwrap();
+        txn.meta_value("entities_consolidated_at").unwrap();
+        drop(txn);
+        assert_ne!(f.about(&p)[0].rid, f.about(&q)[0].rid, "{kind:?}");
+    }
+}
+
+/// The precision gate of A2-4 (plan C6): the fuzzy rule's precision on a name-variant set.
+#[test]
+fn fuzzy_resolution_precision_on_name_variants_is_at_least_0_95() {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/name_variants.json");
+    let set: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let (mut tp, mut fp, mut fneg) = (0u32, 0u32, 0u32);
+    let mut wrong = Vec::new();
+    for pair in set["pairs"].as_array().unwrap() {
+        let key = |f: &str| agent_memory_core::text::name_key(pair[f].as_str().unwrap());
+        let sim = agent_memory_core::text::name_similarity(&key("a"), &key("b"));
+        let said = sim >= agent_memory_core::text::FUZZY_MIN;
+        match (said, pair["same"].as_bool().unwrap()) {
+            (true, true) => tp += 1,
+            (true, false) => {
+                fp += 1;
+                wrong.push((pair.clone(), sim));
+            }
+            (false, true) => fneg += 1,
+            _ => {}
+        }
+    }
+    let precision = f64::from(tp) / f64::from(tp + fp).max(1.0);
+    let recall = f64::from(tp) / f64::from(tp + fneg).max(1.0);
+    println!("precision {precision:.3} recall {recall:.3} (tp {tp}, fp {fp}, fn {fneg}); false positives {wrong:?}");
+    assert!(precision >= 0.95, "precision {precision:.3}: {wrong:?}");
+    assert!(recall >= 0.5, "recall {recall:.3}");
 }

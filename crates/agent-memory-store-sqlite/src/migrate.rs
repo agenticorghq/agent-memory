@@ -61,6 +61,14 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: true,
     },
+    // P2 C6b (round 41): the index reads use to gather the nodes merged into one.
+    Step {
+        version: 6,
+        name: "0006_node_merges",
+        sql: include_str!("../../../migrations/sqlite/store/0006_node_merges.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

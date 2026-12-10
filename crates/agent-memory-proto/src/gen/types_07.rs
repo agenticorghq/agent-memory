@@ -699,6 +699,38 @@ impl ::prost::Name for EntityMergeOutput {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EntityUnmergeInput {
+    #[prost(string, tag = "1")]
+    pub entity: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub reason: ::prost::alloc::string::String,
+}
+impl ::prost::Name for EntityUnmergeInput {
+    const NAME: &'static str = "EntityUnmergeInput";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.EntityUnmergeInput".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.EntityUnmergeInput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EntityUnmergeOutput {
+    #[prost(message, optional, tag = "1")]
+    pub node: ::core::option::Option<Node>,
+}
+impl ::prost::Name for EntityUnmergeOutput {
+    const NAME: &'static str = "EntityUnmergeOutput";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.EntityUnmergeOutput".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.EntityUnmergeOutput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ModelInfo {
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
@@ -863,32 +895,4 @@ impl ::prost::Name for MaintainInput {
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.MaintainInput".into()
     }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct MaintainOutput {
-    #[prost(string, tag = "1")]
-    pub report: ::prost::alloc::string::String,
-}
-impl ::prost::Name for MaintainOutput {
-    const NAME: &'static str = "MaintainOutput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.MaintainOutput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.MaintainOutput".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct AdminSearchInput {
-    #[prost(string, repeated, tag = "1")]
-    pub agents: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(bool, tag = "2")]
-    pub all: bool,
-    #[prost(string, tag = "3")]
-    pub query: ::prost::alloc::string::String,
-    #[prost(uint32, optional, tag = "4")]
-    pub per_agent_ms: ::core::option::Option<u32>,
-    #[prost(uint32, optional, tag = "5")]
-    pub k: ::core::option::Option<u32>,
 }

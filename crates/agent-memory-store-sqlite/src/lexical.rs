@@ -210,37 +210,53 @@ impl Reads<'_> {
     // restore (E1a); the shapes filter through the join on `memories` instead of on `current`.
     pub fn mentions_of(&self, node: NodeRid, order: MentionOrder, f: &MemoryFilter, limit: u32) -> Result<Page<Mention>, StoreError> {
         let mut filter = String::new();
-        let mut args = vec![rusqlite::types::Value::Integer(node.0 as i64)];
+        // C6b: the node and the nodes merged into it (the single-node shape is the hot one).
+        let group = crate::merges::group(self.0, node.0 as i64)?;
+        let mut args: Vec<rusqlite::types::Value> = group.iter().map(|g| rusqlite::types::Value::Integer(*g)).collect();
         filter_sql(f, &mut filter, &mut args);
-        let from = format!("FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE x.node_rid = ?{filter}");
+        let target = if group.len() == 1 {
+            "x.node_rid = ?".to_string()
+        } else {
+            format!("x.node_rid IN ({})", crate::rows::marks(group.len()))
+        };
+        let from = format!("FROM mentions x JOIN memories m ON m.rid = x.memory_rid WHERE {target}{filter}");
+        let count_sql = if group.len() == 1 {
+            format!("SELECT count(*) {from}")
+        } else {
+            format!("SELECT count(*) FROM (SELECT DISTINCT x.memory_rid, x.role {from})")
+        };
         let total: i64 = self
             .0
-            .prepare_cached(&format!("SELECT count(*) {from}"))
+            .prepare_cached(&count_sql)
             .and_then(|mut st| st.query_row(rusqlite::params_from_iter(args.iter()), |r| r.get(0)))
             .map_err(|e| err("mentions_of", e))?;
         let order_sql = match order {
             MentionOrder::Recent => "x.at DESC, x.memory_rid DESC, x.role",
             MentionOrder::Salient => "m.salience DESC, x.at DESC, x.memory_rid DESC, x.role",
         };
-        args.push(rusqlite::types::Value::Integer(i64::from(limit)));
+        args.push(rusqlite::types::Value::Integer(i64::from(limit) * group.len() as i64));
         let mut st = self
             .0
-            .prepare_cached(&format!(
-                "SELECT x.node_rid, x.memory_rid, x.role, x.at {from} ORDER BY {order_sql} LIMIT ?"
-            ))
+            .prepare_cached(&format!("SELECT x.memory_rid, x.role, x.at {from} ORDER BY {order_sql} LIMIT ?"))
             .map_err(|e| err("mentions_of", e))?;
-        let items = st
+        let mut items = st
             .query_map(rusqlite::params_from_iter(args.iter()), |r| {
                 Ok(Mention {
-                    node: NodeRid(r.get::<_, i64>(0)? as u64),
-                    memory: MemRid(r.get::<_, i64>(1)? as u64),
-                    role: r.get::<_, i64>(2)? as i32,
-                    at: r.get(3)?,
+                    node,
+                    memory: MemRid(r.get::<_, i64>(0)? as u64),
+                    role: r.get::<_, i64>(1)? as i32,
+                    at: r.get(2)?,
                 })
             })
             .map_err(|e| err("mentions_of", e))?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(|e| err("mentions_of", e))?;
+        if group.len() > 1 {
+            // A memory that mentioned two merged nodes counts once per role.
+            let mut seen = std::collections::HashSet::new();
+            items.retain(|m| seen.insert((m.memory, m.role)));
+            items.truncate(limit as usize);
+        }
         let next_offset = ((items.len() as i64) < total).then_some(items.len() as u32);
         Ok(Page {
             items,
