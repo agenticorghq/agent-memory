@@ -42,3 +42,28 @@ Reproduce: the round-28 recipe with `--k 100 --no-aside-keys --tune b30:rr=30`, 
 `lme_i1_eval.py ... --budget 10:6000 --budget S2f:12000 --budget S2f:16000 --budget S3f:20000
 --budget S4f:30000 --budget 60:30000 b30=<rankings_b30_turn.jsonl>` (the split from `../results.json`,
 `calibration.split.fit_ids` / `confirm_ids`).
+
+## Reader run: Haiku on a 118-question sample (2026-12-11)
+
+A fixed, type-stratified sample of 118 confirm-half questions (`qa_sample_ids.json`, seed 20261211).
+Claude Haiku 5.5 sub-agents read each packed context (official chain-of-note prompt, one question per
+agent) and Haiku sub-agents graded each answer with the official per-type `get_anscheck_prompt`
+templates. The grader is not the official GPT-4o judge, so compare the two budgets with each other,
+not with published numbers.
+
+| question type | n | 12k (S2f:12000) | 30k (S4f:30000) |
+| --- | ---: | ---: | ---: |
+| knowledge-update | 18 | 18 | 17 |
+| multi-session | 32 | 26 | 26 |
+| single-session-assistant | 14 | 14 | 14 |
+| single-session-preference | 7 | 5 | 6 |
+| single-session-user | 16 | 16 | 16 |
+| temporal-reasoning | 31 | 28 | 29 |
+| **all** | **118** | **107 (90.7 %)** | **108 (91.5 %)** |
+
+30k fixed 4 answers and broke 3: within noise on 118 questions. Of the 10 misses at 30k, 6 are
+counting or summing across sessions (the evidence was in context; the reader miscounted, double counted
+or kept a superseded item), 2 are date arithmetic, 1 is a knowledge update read as "stated count plus
+additions", 1 is a preference answer that ignored the user's field. So at Haiku, more context no longer
+helps; the next gains are aggregation (a deduplicated per-topic list) and computed dates, not budget.
+For reference, Haiku with perfect retrieval scored 90.6 % in the 2026-12-03 runs (full half, other grader).
