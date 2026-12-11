@@ -142,7 +142,8 @@ pub fn tuned_conditions(specs: &[String]) -> Result<Vec<Condition>, String> {
 /// boost), `to=X` (ordering weight), `av=X` / `al=X` (advice: vector / lexical scale), `nb=N@X`
 /// (neighbours of the top N hits at X times their score), `ni=1` / `nr=1` (rank without the
 /// salience factor `I` / the activation factor `R`), `rr=N` (the cross-encoder reorders the top N;
-/// needs `--rerank`).
+/// needs `--rerank`), `fw=X` / `fs=N` (question facets: sub-query weight / an aggregate's memories per
+/// session first).
 pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
     let (name, rest) = spec
         .split_once(':')
@@ -162,6 +163,8 @@ pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
             "al" => t.advice.lexical_scale = f(v)?,
             "fg" => t.facts.generator_size = f(v)? as usize,
             "rr" => t.rerank_top = Some(f(v)? as usize),
+            "fw" => t.facets.sub_weight = f(v)?,
+            "fs" => t.facets.session_first = f(v)? as usize,
             "ni" => t.factors.no_salience = f(v)? != 0.0,
             "nr" => t.factors.no_activation = f(v)? != 0.0,
             "nb" => {

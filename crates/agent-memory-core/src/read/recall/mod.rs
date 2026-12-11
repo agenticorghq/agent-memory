@@ -11,6 +11,7 @@
 
 pub mod dates;
 pub mod episodes;
+pub mod facets;
 pub mod focus;
 pub mod graph;
 pub mod pack;
@@ -45,9 +46,9 @@ use graph::Seed;
 /// Candidates per generator (recall §3.1).
 pub const GENERATOR_SIZE: usize = 50;
 pub const DEFAULT_MAX_TOKENS: u32 = 1_000;
-pub const MAX_MAX_TOKENS: u32 = 8_000;
+pub const MAX_MAX_TOKENS: u32 = 32_000;
 pub const DEFAULT_K: u32 = 20;
-pub const MAX_K: u32 = 100;
+pub const MAX_K: u32 = 200;
 pub const MAX_QUERY: usize = 2_000;
 pub const MAX_ABOUT: usize = 32;
 /// The end-to-end recall target (round 18): a recall without its own deadline may rerank until then.
@@ -293,11 +294,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
     if max_tokens == 0 || max_tokens > MAX_MAX_TOKENS {
-        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 8,000"));
+        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 32,000"));
     }
     let k = input.k.unwrap_or(DEFAULT_K);
     if k == 0 || k > MAX_K {
-        return Err(ApiError::invalid("k", "k is 1 to 100"));
+        return Err(ApiError::invalid("k", "k is 1 to 200"));
     }
     let mut kinds = Vec::new();
     for (i, w) in input.kinds.iter().enumerate() {
@@ -425,11 +426,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     tr.cut_us = vb.cut_us;
     let lex_started = Instant::now();
+    let mut lc = ctx.engine.lexical_config();
+    if let Some(n) = rc.lexical_max_terms {
+        lc.max_terms = n.clamp(1, lexical::MAX_TERMS);
+    }
     let lex = if gens.lexical && !query.trim().is_empty() {
-        let mut lc = ctx.engine.lexical_config();
-        if let Some(n) = rc.lexical_max_terms {
-            lc.max_terms = n.clamp(1, lexical::MAX_TERMS);
-        }
         lexical::search(txn, &filter, &query, gsize as u32, &lc)?
     } else {
         lexical::LexResult::default()
@@ -443,6 +444,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for (m, _) in &lex.hits {
         rows.insert(m.rid, m.clone());
     }
+    let (facets, sub_lists) = facets::gather(txn, &filter, &query, gens.lexical && tuning.facets.sub_weight > 0.0, gsize as u32, &lc, &mut rows)?;
     if let Some(d) = ctx.engine.recall_delay() {
         std::thread::sleep(d);
     }
@@ -545,7 +547,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         temporal::TimeCues::default()
     };
-    let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
+    let mut lists: Vec<(&[MemRid], f64)> = vec![(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)];
+    lists.extend(sub_lists.iter().map(|l| (l.as_slice(), cfg.w_lexical * tuning.facets.sub_weight)));
+    let fused = rank::rrf(&lists, &cfg);
     // `R` reads the activation columns of the candidates only (one query).
     let mut acts: HashMap<MemRid, crate::model::activation::Activation> = {
         let rids: Vec<MemRid> = fused.keys().copied().collect();
@@ -650,6 +654,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             rerank::Outcome::Unavailable => degraded.push("rerank_unavailable".to_string()),
             rerank::Outcome::Done { .. } | rerank::Outcome::Skipped => {}
         }
+    }
+    if facets.aggregate && tuning.facets.session_first > 0 {
+        ranked = tuning::diversify(ranked, &tuning::Diversity::SessionCap { cap: tuning.facets.session_first });
     }
     // T1-A6: a memory learned in another thread names it (after the cross-encoder, so the top `k` is final).
     if rc.source_tag {
