@@ -48,6 +48,10 @@ struct Options {
     queries: usize,
     reuse: bool,
     out: Option<PathBuf>,
+    /// Extra full-recall rows at these (max_tokens, k) budgets, rendered as text.
+    budgets: Vec<(usize, usize)>,
+    /// The fast cross-encoder's model directory for the budget rows (as the server runs it).
+    rerank: Option<PathBuf>,
 }
 
 fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options, String> {
@@ -59,6 +63,8 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
         queries: 300,
         reuse: false,
         out: None,
+        budgets: Vec::new(),
+        rerank: None,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or_else(|| usage.to_string());
@@ -71,10 +77,22 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
             "--queries" => o.queries = num(val()?)?,
             "--reuse" => o.reuse = true,
             "--out" => o.out = Some(val()?.into()),
+            "--rerank" => o.rerank = Some(val()?.into()),
+            "--budgets" => o.budgets = budgets(&val()?).ok_or_else(|| usage.to_string())?,
             _ => return Err(usage.to_string()),
         }
     }
     Ok(o)
+}
+
+/// `1000:20,12000:200` as (max_tokens, k) pairs.
+fn budgets(text: &str) -> Option<Vec<(usize, usize)>> {
+    text.split(',')
+        .map(|p| {
+            let (t, k) = p.split_once(':')?;
+            Some((t.trim().parse().ok()?, k.trim().parse().ok()?))
+        })
+        .collect()
 }
 
 /// Runs of capitalised words (at most three) that do not open the sentence, 4 bytes or more: the
@@ -108,15 +126,14 @@ fn names(text: &str) -> Vec<String> {
 }
 
 fn engine(root: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Engine, String> {
+    engine_with(root, embedder, EngineConfig::default())
+}
+
+fn engine_with(root: &Path, embedder: Option<Arc<dyn Embedder>>, config: EngineConfig) -> Result<Engine, String> {
     let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(root.to_path_buf());
     cfg.durability = agent_memory_store_sqlite::Durability::Normal;
     let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| e.to_string())?;
-    let e = Engine::open(
-        EngineConfig::default(),
-        Arc::new(backend),
-        Arc::new(SystemClock),
-        Arc::new(SeqIds::new(13)),
-    );
+    let e = Engine::open(config, Arc::new(backend), Arc::new(SystemClock), Arc::new(SeqIds::new(13)));
     Ok(match embedder {
         Some(m) => e.with_embedder(m),
         None => e,
@@ -287,18 +304,24 @@ type Branches = Vec<(&'static str, Vec<f64>)>;
 
 /// Warm `recall` latencies (ms), how many calls left the vector branch out, and the per-branch
 /// timing of each call.
-fn recalls(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize, Branches), String> {
+fn recalls(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec<f64>, usize, Branches), String> {
     eng.set_recall_trace(true);
-    let r = traced(eng, qs);
+    let r = traced(eng, qs, extra);
     eng.set_recall_trace(false);
     r
 }
 
-fn traced(eng: &Engine, qs: &[String]) -> Result<(Vec<f64>, usize, Branches), String> {
+/// `extra` holds `render` and recall input fields beside the query, such as `max_tokens` and `k`.
+fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec<f64>, usize, Branches), String> {
     let caller = Caller::agent(AGENT, "dev_scale");
+    let render = extra.get("render").cloned().unwrap_or_else(|| "none".into());
     let one = |q: &str| {
         let t = Instant::now();
-        let body = serde_json::json!({"meta": {"agent": AGENT, "render": "none"}, "input": {"query": q}}).to_string();
+        let mut input = serde_json::json!({"query": q});
+        if let (Some(i), Some(e)) = (input.as_object_mut(), extra.as_object()) {
+            i.extend(e.iter().filter(|(k, _)| *k != "render").map(|(k, v)| (k.clone(), v.clone())));
+        }
+        let body = serde_json::json!({"meta": {"agent": AGENT, "render": render}, "input": input}).to_string();
         let r = eng.handle_json(&caller, "Recall", &body);
         let took = ms(t.elapsed());
         if !r.ok() {
@@ -545,7 +568,7 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         ("full (query embedded)", Some(embedder.clone()), 100.0),
     ] {
         let eng = engine(&o.root, emb)?;
-        let (ds, late, br) = recalls(&eng, &nq)?;
+        let (ds, late, br) = recalls(&eng, &nq, &serde_json::json!({}))?;
         let n = ds.len();
         let (p50, p95, p99) = stats(ds);
         out.push_str(&format!("| {name} | {n} | {p50:.1} | {p95:.1} | {p99:.1} | {late} |\n"));
@@ -557,6 +580,38 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         }
         gates.push((format!("recall, {name}"), format!("p95 {p95:.1} ms (<= {budget})"), p95 <= budget));
     }
+    if !o.budgets.is_empty() {
+        // Larger reader budgets (no gate): full recall rendered as text, with the context's size.
+        // One engine at a time on the store: without a cross-encoder, then with the fast one.
+        let mut modes = vec![("none", None)];
+        if let Some(d) = &o.rerank {
+            modes.push(("fast", Some(agent_memory_testkit::load_reranker(d)?)));
+            out.push_str(&format!("\n- fast cross-encoder: {}\n", d.display()));
+        }
+        out.push_str(
+            "\n| full recall, render text | cross-encoder | calls | p50 ms | p95 ms | p99 ms | mean reply bytes |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n",
+        );
+        for (ce, r) in modes {
+            for &(max_tokens, k) in &o.budgets {
+                // A fresh engine per row, so no row finds the questions' vectors in the query
+                // cache. With a cross-encoder, the server's default: it reorders the top 20.
+                let mut config = EngineConfig::default();
+                config.recall.rerank_top = if r.is_some() { 20 } else { 0 };
+                let mut eng = engine_with(&o.root, Some(embedder.clone()), config)?;
+                if let Some(r) = &r {
+                    eng = eng.with_reranker(r.clone());
+                }
+                let extra = serde_json::json!({"render": "text", "max_tokens": max_tokens, "k": k});
+                let (ds, _, _) = recalls(&eng, &nq, &extra)?;
+                let bytes = reply_bytes(&eng, &nq, &extra)?;
+                let n = ds.len();
+                let (p50, p95, p99) = stats(ds);
+                out.push_str(&format!(
+                    "| {max_tokens} tokens, k {k} | {ce} | {n} | {p50:.1} | {p95:.1} | {p99:.1} | {bytes:.0} |\n"
+                ));
+            }
+        }
+    }
     out.push_str("\n| gate | measured | verdict |\n| --- | --- | --- |\n");
     for (g, m, ok) in &gates {
         out.push_str(&format!("| {g} | {m} | {} |\n", if *ok { "pass" } else { "FAIL (provisional)" }));
@@ -567,6 +622,28 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         std::fs::write(p, &out).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Mean size in bytes of the recall reply (rendered context included) over the first 50 questions.
+fn reply_bytes(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<f64, String> {
+    let caller = Caller::agent(AGENT, "dev_scale");
+    let mut input = extra.clone();
+    let render = input
+        .as_object_mut()
+        .and_then(|m| m.remove("render"))
+        .unwrap_or_else(|| "text".into());
+    let mut total = 0usize;
+    let qs = &qs[..qs.len().min(50)];
+    for q in qs {
+        input["query"] = q.as_str().into();
+        let body = serde_json::json!({"meta": {"agent": AGENT, "render": render}, "input": input}).to_string();
+        let r = eng.handle_json(&caller, "Recall", &body);
+        if !r.ok() {
+            return Err(format!("recall: {:?}", r.raw().error));
+        }
+        total += r.raw().data.as_ref().map_or(0, Vec::len);
+    }
+    Ok(total as f64 / qs.len().max(1) as f64)
 }
 
 /// Every file below `dir`.
