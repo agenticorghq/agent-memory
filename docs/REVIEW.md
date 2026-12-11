@@ -180,7 +180,9 @@ memory. They wait for a run with aside keys on, which cover part of the same gro
   the fuller context now holds, which for a real user would be right. 12k is the budget to use.
 - Still missing at 12k: 2 multi-session questions (evidence ranked 126 and 166). At 6k: 15, mostly
   counts across sessions whose instances do not share the question's category word.
-- Recall at 1M with `k = 200`: timed by the 1M run of the 12k and 30k calls.
+- Recall at 1M with `k = 200` ([r47-1m-budgets](../crates/agent-memory-testkit/external-results/r47-1m-budgets/README.md)):
+  a 12k or 30k call costs about 10 ms more than the default at p50 and stays under 100 ms p95 with
+  the fast cross-encoder (85-89 ms over two runs; the default call: 74-85 ms).
 
 ## Round 46 (2026-12-11): a bigger reader budget
 
