@@ -169,6 +169,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                         k: 2,
                         filter: &f,
                         deep: false,
+                        max_candidates: 0,
                     };
                     if let Ok(Some(hits)) = engine.codes.search(store.agent(), snap.as_ref(), &q) {
                         let best = hits.iter().filter(|h| h.0 != m.rid).map(|h| h.1).fold(0.0f32, f32::max);

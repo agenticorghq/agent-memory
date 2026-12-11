@@ -13,6 +13,9 @@
 //!   user's tastes and situation rather than the question's words, so the vector weight is scaled.
 //! - **Neighbours**: the memories written right before and after a top hit in the same session join
 //!   the candidates at a fraction of the hit's score.
+//! - **Vector depth** (round 47): a call that asks for more memories than a generator's 50 gets up
+//!   to that many from the vector generator, out of the code candidates it already scores exactly;
+//!   the hits past 50 join as a tail and the list is fused again at `vector_extra` of its weight.
 
 use std::collections::HashMap;
 
@@ -94,6 +97,12 @@ pub struct RecallTuning {
     pub neighbours: NeighbourTuning,
     /// Bench lever: `recall.rerank_top` for this condition (`None`: the configuration's).
     pub rerank_top: Option<usize>,
+    /// The vector generator's most candidates when the call's `k` is above the generators' 50
+    /// (round 47, AM-ADR-131): `min(k, vector_depth)`; 0 (or 50 and below): always 50.
+    pub vector_depth: usize,
+    /// A deep call's second vector share (round 47, AM-ADR-131): the whole vector list fused again at
+    /// `vector_extra` times its weight when the call asks for more than the generators' 50 (0: off).
+    pub vector_extra: f64,
 }
 
 impl RecallTuning {
@@ -103,6 +112,15 @@ impl RecallTuning {
 
     pub fn temporal_active(&self) -> bool {
         self.temporal.window > 0.0 || self.temporal.order > 0.0
+    }
+
+    /// The vector generator's size for a call of `k` memories whose other generators return `size`.
+    pub fn vector_size(&self, size: usize, k: usize) -> usize {
+        if self.vector_depth > size {
+            size.max(k.min(self.vector_depth))
+        } else {
+            size
+        }
     }
 }
 
@@ -311,5 +329,18 @@ mod tests {
         assert_eq!(t.diversity, Diversity::Off);
         assert_eq!(t.neighbours.top, 0);
         assert_eq!(t.facts.generator_size, 0);
+        assert_eq!(t.vector_size(50, 200), 50);
+    }
+
+    #[test]
+    fn the_vector_depth_follows_k() {
+        let t = RecallTuning {
+            vector_depth: 200,
+            ..Default::default()
+        };
+        assert_eq!(t.vector_size(50, 20), 50, "a small call is unchanged");
+        assert_eq!(t.vector_size(50, 120), 120);
+        assert_eq!(t.vector_size(50, 200), 200);
+        assert_eq!(t.vector_size(300, 200), 300, "a deeper facts generator is kept");
     }
 }

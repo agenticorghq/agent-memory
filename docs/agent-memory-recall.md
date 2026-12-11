@@ -106,7 +106,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
 | Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem, at most 24, quoted and OR-ed; terms that occur in no memory dropped first and returned as `unmatched_terms`; frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The FTS subquery takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)); as built in P1b, archived details stay searchable and `deep` changes nothing for them (AM-ADR-89) | 50; **never fewer** (AM-ADR-82: the frequent-term shape is within 1 point of the unwindowed one at 50 candidates, -0.38 on NQ, and fails at 10, -1.60) | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
-| Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 by Hamming distance; `deep` includes the cold entries (H32), with its own budget | 50 | Exact cosine after the primary-key rerank |
+| Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 = 1,600 by Hamming distance, also when V returns more than 50; `deep` includes the cold entries (H32), with its own budget | 50; a recall that asks for more (`k` > 50) gets min(`k`, 200), fused as a tail and a second vector share (§3.2; round 47, AM-ADR-131) | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by an explicit, spotted or touched person or agent (never a weak seed) are boosted; capture records a message's author when it resolves to a node (round 22) | 10 | BM25, author boost ×1.5 |
 
@@ -139,6 +139,17 @@ Weighted reciprocal rank fusion over L, V and G (ranks from 1, `k = 20`):
 rrf(d)   = Σ_g  w_g / (k + rank_g(d))           defaults: w_L = 1.0, w_V = 0.75, w_G = 0.75, k = 20
 final(d) = rrf(d) · T · C · U · S · B · X · R · I · D
 ```
+
+**Deep calls (round 47, AM-ADR-131).** A call that asks for more than 50 memories gets a vector list
+of min(`k`, 200) (§3.1), fused in two ways. Its first 50 ranks count at `w_V` exactly as above, and a
+hit past rank 50 that L and G did not find joins with the same share, `w_V / (k + rank)`; then the
+whole list is fused a second time at 0.67 of `w_V` (`RecallTuning.vector_extra`), so a memory the
+embedding ranks well anywhere in the 200 gains on one that only a word or an entity found. A call of
+50 memories or fewer fuses exactly as above. On LongMemEval-S (round 47) the tail alone fills a 12k
+context with every evidence turn for 99.5 % of the questions (98.1 % from the 50-deep lists), and the
+second share lifts a 6k context from 95.5 % to 96.4 % while all evidence in the top 10 stays at
+87.4 %. Putting the 200-deep list straight into the fusion instead reordered that top and cost the
+6k context a point (94.5 %).
 
 | Factor | Values | Meaning |
 | --- | --- | --- |
@@ -335,14 +346,16 @@ about 40 to 50 ms.
 
 The improvement cycles I1 and I3 ([I1](plans/i1-answer-quality.md), [I3](plans/i3-fixes.md)) added
 levers to the engine's configuration (`EngineConfig.tuning`, `RecallTuning`). They are **off by
-default** (except the advice weight, on since round 25), so recall behaves as calibrated above until a configuration turns one on; they are not
+default** (except the advice weight, on since round 25, and the time window and vector depth, on since
+round 47), so recall behaves as calibrated above until a configuration turns one on; they are not
 keys of the configuration file yet, and the bench sets them per run (round 19, folding the cycles'
 `SPEC:` notes).
 
 | Lever | What it does | Default |
 | --- | --- | --- |
 | Session diversity | After fusion, either at most `cap` memories per session ahead of the rest, or a greedy re-rank where each further memory of an already chosen session counts `decay` times less, so a question that needs several sessions is not answered by many hits of one | Off |
-| Time-aware ranking | The question's time expressions (the deterministic temporal spotter: relative dates, months, ordinals, "before" and "after") boost memories valid inside the named window (`window`), and an ordering cue (`earliest`, `most recent`) favours older or newer candidates (`order`) | Off (0, 0) |
+| Time-aware ranking | The question's time expressions (the deterministic temporal spotter: relative dates, months, ordinals, "before" and "after") boost memories valid inside the named window (`window`), and an ordering cue (`earliest`, `most recent`) favours older or newer candidates (`order`). The window boost is `1 + window` inside a window, falling to 1 over a margin as wide as the window outside it, applied to the fused scores before the cross-encoder, so it decides what the cross-encoder reads and how the rest is ordered | **Window on since round 47: 1.0**, order off (AM-ADR-132) |
+| Vector depth | V returns min(`k`, `vector_depth`) memories instead of 50 when the recall asks for more than 50, from the same 1,600 code candidates, so a large recall is filled from deeper in the vector list rather than from the tails of the other generators; the hits past 50 join fusion as a tail and the whole list is fused again at `vector_extra` times its weight (§3.2) | **On since round 47: depth 200, extra 0.67** (AM-ADR-131; depth 0 keeps 50, extra 0 drops the second share) |
 | Advice requests | A question that asks for suggestions, tips or recommendations scales the vector and lexical weights (`vector_scale`, `lexical_scale`), since such questions are about the person's tastes rather than the words | **On since round 25: vector ×2**, lexical ×1 (I1: LongMemEval preference turn NDCG@10 0.629 to 0.680 fit, 0.505 to 0.569 confirm, no other type changed; the bench's `av=1` turns it off) |
 | Neighbours | The memories written just before and after one of the `top` fused hits in the same session join the candidates at `decay` times the hit's score | Off (`top` 0) |
 | Facts generator (I3) | A recall that names `kinds` asks every generator for `generator_size` candidates before the kinds filter (instead of 50), so a facts-only recall is not limited to the facts that happen to be in each list's top 50 | Off (0) |

@@ -93,6 +93,13 @@ impl Default for EngineConfig {
                     vector_scale: 2.0,
                     lexical_scale: 1.0,
                 },
+                // Round 47 (AM-ADR-132): a memory dated inside a window the question names ("four
+                // weeks ago", "last Saturday") gets up to twice its fused score.
+                temporal: crate::read::recall::tuning::TemporalTuning { window: 1.0, order: 0.0 },
+                // Round 47 (AM-ADR-131): a call of more than 50 memories reads the vector list up to
+                // 200 deep, as a tail and a second vector share at 0.67 of its weight.
+                vector_depth: 200,
+                vector_extra: 0.67,
                 ..Default::default()
             },
             date_events: true,
