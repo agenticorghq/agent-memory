@@ -45,9 +45,9 @@ use graph::Seed;
 /// Candidates per generator (recall §3.1).
 pub const GENERATOR_SIZE: usize = 50;
 pub const DEFAULT_MAX_TOKENS: u32 = 1_000;
-pub const MAX_MAX_TOKENS: u32 = 8_000;
+pub const MAX_MAX_TOKENS: u32 = 32_000;
 pub const DEFAULT_K: u32 = 20;
-pub const MAX_K: u32 = 100;
+pub const MAX_K: u32 = 200;
 pub const MAX_QUERY: usize = 2_000;
 pub const MAX_ABOUT: usize = 32;
 /// The end-to-end recall target (round 18): a recall without its own deadline may rerank until then.
@@ -293,11 +293,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
     if max_tokens == 0 || max_tokens > MAX_MAX_TOKENS {
-        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 8,000"));
+        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 32,000"));
     }
     let k = input.k.unwrap_or(DEFAULT_K);
     if k == 0 || k > MAX_K {
-        return Err(ApiError::invalid("k", "k is 1 to 100"));
+        return Err(ApiError::invalid("k", "k is 1 to 200"));
     }
     let mut kinds = Vec::new();
     for (i, w) in input.kinds.iter().enumerate() {

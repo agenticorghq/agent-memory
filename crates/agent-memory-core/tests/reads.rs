@@ -235,12 +235,12 @@ fn recall_budget_cuts_memories_never_rules() {
         ..q("Billing_Service invoices")
     });
     assert!(out.memories.is_empty() && out.text.contains("FACTS\n- m-"));
-    let r = f.agent("Recall", RecallInput { k: Some(101), ..q("x") });
+    let r = f.agent("Recall", RecallInput { k: Some(201), ..q("x") });
     assert_eq!(r.code, Some(ErrorCode::InvalidInput));
     let r = f.agent(
         "Recall",
         RecallInput {
-            max_tokens: Some(8001),
+            max_tokens: Some(32_001),
             ..q("x")
         },
     );

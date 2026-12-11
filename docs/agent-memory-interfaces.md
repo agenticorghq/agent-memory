@@ -417,8 +417,8 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `query?` | str ≤ 2,000 bytes | At least one of `query`, `about` |
 | `about?` | [entity] ≤ 32 | Explicit seeds: graph expansion, on-match rules, relationship memories |
 | `touched?` | `{entities?, files?, tools?}` | Fires watchpoints; weak seeds |
-| `max_tokens?` | int, default 1,000, max 8,000 | Rules and conflicts are never dropped |
-| `k?` | int, default 20, max 100 | |
+| `max_tokens?` | int, default 1,000, max 32,000 (round 46; was 8,000) | Rules and conflicts are never dropped |
+| `k?` | int, default 20, max 200 (round 46; was 100) | |
 | `kinds?` | [`MemoryKind`] | Filter |
 | `as_of?` | time | History mode (valid time); vector generator off |
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
