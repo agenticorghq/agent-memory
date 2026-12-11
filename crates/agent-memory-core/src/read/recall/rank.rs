@@ -203,6 +203,25 @@ pub fn rrf(lists: &[(&[MemRid], f64)], cfg: &FusionConfig) -> HashMap<MemRid, f6
     out
 }
 
+/// The fusion of a recall (round 47, AM-ADR-131): L, the vector list's first `size` hits and G as
+/// [`rrf`] always fused them; the vector hits past `size` (a deep call) join as a tail with their
+/// own share, only when no list of the head found them; and `extra` (0: off) fuses the whole vector
+/// list a second time at `extra` times its weight.
+pub fn rrf_deep(l: &[MemRid], v: &[MemRid], g: &[MemRid], size: usize, extra: f64, cfg: &FusionConfig) -> HashMap<MemRid, f64> {
+    let head = v.len().min(size);
+    let mut fused = rrf(&[(l, cfg.w_lexical), (&v[..head], cfg.w_vector), (g, cfg.w_graph)], cfg);
+    for (i, rid) in v.iter().enumerate() {
+        let share = cfg.w_vector / (cfg.k + (i + 1) as f64);
+        if i >= head {
+            fused.entry(*rid).or_insert(share);
+        }
+        if extra > 0.0 {
+            *fused.entry(*rid).or_default() += extra * share;
+        }
+    }
+    fused
+}
+
 /// The collapse key of a single-valued claim: its subject (node, or name key before the link
 /// stage) and predicate.
 fn claim_key(m: &Memory) -> Option<(String, String)> {
@@ -271,6 +290,26 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+    }
+
+    #[test]
+    fn the_vector_tail_adds_without_reordering() {
+        let cfg = FusionConfig::default();
+        let (l, g) = ([MemRid(1), MemRid(2)], [MemRid(5)]);
+        let deep = [MemRid(2), MemRid(3), MemRid(1), MemRid(4)];
+        let head = rrf(&[(&l, cfg.w_lexical), (&deep[..2], cfg.w_vector), (&g, cfg.w_graph)], &cfg);
+        assert_eq!(
+            rrf_deep(&l, &deep[..2], &g, 50, 0.0, &cfg),
+            head,
+            "a call of 50 or fewer fuses as before"
+        );
+        let fused = rrf_deep(&l, &deep, &g, 2, 0.0, &cfg);
+        near(fused[&MemRid(1)], head[&MemRid(1)]);
+        near(fused[&MemRid(4)], cfg.w_vector / (cfg.k + 4.0));
+        assert_eq!(fused.len(), 5);
+        let twice = rrf_deep(&l, &deep, &g, 2, 1.0, &cfg);
+        near(twice[&MemRid(2)], head[&MemRid(2)] + cfg.w_vector / (cfg.k + 1.0));
+        near(twice[&MemRid(1)], head[&MemRid(1)] + cfg.w_vector / (cfg.k + 3.0));
     }
 
     #[test]

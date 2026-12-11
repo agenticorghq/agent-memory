@@ -363,12 +363,14 @@ mod tests {
             agent_memory_core::read::recall::tuning::Diversity::SessionCap { cap: 2 }
         );
         assert!(agent::parse_tuning("x:bogus=1").is_err());
-        // An empty spec is the engine's defaults (round 25: the advice weight on); `av=1` is I1's off.
+        // An empty spec is the engine's defaults (round 25: the advice weight on; round 47: the time
+        // window and the deep vector list); `av=1,tw=0,vd=0,vx=0` turns them all off.
         assert_eq!(
             agent::parse_tuning("dflt:").unwrap().1,
             agent_memory_core::engine::EngineConfig::default().tuning
         );
-        assert_eq!(agent::parse_tuning("off:av=1").unwrap().1, Default::default());
+        assert_eq!(agent::parse_tuning("off:av=1,tw=0,vd=0,vx=0").unwrap().1, Default::default());
+        assert_eq!(agent::parse_tuning("vd:vd=120").unwrap().1.vector_depth, 120);
     }
 
     #[test]

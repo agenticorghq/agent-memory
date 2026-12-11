@@ -4,7 +4,7 @@ Builds, for the **confirm half only**, the reader batches of several conditions 
 with the spike's own template and builder (`make_batches.hybrid_items` for rounds; whole-session
 packing for lever 6, `lme_i1_pack.py`). A condition is `--cond name=<ranking.jsonl>:<spec>` with the
 spec of `lme_i1_pack` (`20:11800` rounds and cap; `S2f:16000` the 2 best sessions whole plus rounds
-to fill the cap). The first `--cond` is the baseline.
+to fill the cap; `D3c:12000` dense, round 47). The first `--cond` is the baseline.
 
 The question set is the confirm half of the adapter's stratified split (seed 20261203; scored
 questions) plus the confirm half of the questions the retrieval metrics skip (abstention, and the
@@ -170,7 +170,7 @@ def main():
             "approx_tokens_per_prompt": {"min": min(toks_all), "median": sorted(toks_all)[n // 2], "mean": round(sum(toks_all) / n), "max": max(toks_all)},
             "est_output_tokens": {"planning_mean": n * MB.READER_OUT_MEAN, "max": n * MB.READER_OUT_MAX},
             "est_cost_usd_one_call_per_question_haiku": MB.cost(toks_all, MB.READER_OUT_MEAN),
-            "selection": {"packing": p["spec"], "granularity": "whole sessions (best first, date order) then rounds" if p["kind"] == "sessions" else "round (retrieved user turn + next turn)",
+            "selection": {"packing": p["spec"], "granularity": {"sessions": "whole sessions (best first, date order) then rounds", "dense": "retrieved user turns grouped per session (the top hits as rounds)"}.get(p["kind"], "round (retrieved user turn + next turn)"),
                           "history_cap_tokens": p["cap"],
                           "ranking": str(pathlib.Path(ranking_path).resolve()),
                           "rounds_or_sessions_per_question_mean": round(sum(i["rounds"] for i in infos.values()) / n, 2),
@@ -196,8 +196,9 @@ def main():
 
 
 def check_session_prompt(R, VP, T, C, r, tk, q, ranked, p):
-    """The checks of `check_prompt` for a whole-session packing: every block is a session of the
-    question's history (whole, or its turns in order for a round fill), verbatim, in date order."""
+    """The checks of `check_prompt` for a whole-session or dense packing: every block is a session of
+    the question's history (whole, or its turns in order for a round fill or a dense block), verbatim,
+    in date order."""
     qid, pr = r["question_id"], r["prompt"]
     tag = f"{p['spec']}/{qid}"
     R.check(r["question_type"] == q["question_type"], f"{tag}: question_type")

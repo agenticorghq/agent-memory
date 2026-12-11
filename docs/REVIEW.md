@@ -1,9 +1,13 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 47](#round-47-2026-12-11-the-evidence-fits-a-12k-context) (a deep recall reads the vector
+list 200 deep and dates in the question count by default; with the retrieved user turns packed
+densely, a 12k context holds all the evidence for 99.5 % of LongMemEval questions and a 6k one for
+96.4 %, against 92.6 % and 86.6 %; the Sonnet reader scores 114 of 118 at 12k), is first below, then
 [round 46](#round-46-2026-12-11-a-bigger-reader-budget) (`recall` takes up to 32,000 tokens and 200
 memories, since a 30k context holds all the evidence for 96.9 % of LongMemEval questions against
-92.6 % at 12k; question sub-queries were tried and dropped), is first below, then
+92.6 % at 12k; question sub-queries were tried and dropped), then
 [round 45](#round-45-2026-12-10-p2-c7c-the-two-open-1m-gates) (both open 1M gates pass: full recall
 was measured on a cold store, and the code index now loads from a contiguous snapshot file), then
 [round 44](#round-44-2026-12-10-p2-c7b-one-million-memories) (the engine measured at 1M
@@ -131,6 +135,52 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 47 (2026-12-11): the evidence fits a 12k context
+
+The owner's bar for retrieval is "not good, GREAT" (2026-12-11): every evidence turn in the reader's
+context, at 6k to 12k tokens, without an LLM on the read path and without slowing recall. A study of
+the misses over all 419 scored LongMemEval-S questions
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round47/README.md)) found
+the biggest loss in the packing, not the ranking: each retrieved user turn was shown with the
+assistant reply after it, and replies were about 87 % of the context. Of the 28 questions with an
+evidence turn past rank 30, 11 count instances of a category the question names ("how many model
+kits"), 7 name a relative date the ranking ignored, 4 hide the fact in passing, 3 are preferences, 2
+order date ranges and 1 is a label error. No migration, no IDL change.
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-131 | **A deep recall reads the vector list 200 deep** ([recall §3.1, §3.2](agent-memory-recall.md#32-fusion-and-multipliers)). A call of more than 50 memories gets min(`k`, 200) from V, out of the same 1,600 code candidates (so no more vector reads); its first 50 fuse as before, a hit past 50 that L and G did not find joins with its own share, and the whole list fuses a second time at 0.67 of `w_V` (`RecallTuning.vector_depth` 200, `vector_extra` 0.67). A call of 50 or fewer is unchanged. With the 50-deep lists a 200-memory call held only their union, about 83 memories. On LongMemEval-S with dense packing and the best cross-encoder: 12k 98.1 → 99.5 %, 6k 95.2 → 96.4 %, all evidence in the top 10 unchanged (87.4 %); with the fast one, the same 96.4 and 99.5 % (was 95.2 and 98.1 %). The 200-deep list put straight into the fusion reordered the top 10 (87.4 → 85.9 %) and cost 6k a point; it was replaced by the tail and second share. |
+| AM-ADR-132 | **The time window ranks by default** ([recall §3.6](agent-memory-recall.md#36-optional-levers-from-the-improvement-cycles)): `TemporalTuning.window` 1.0, so a memory dated inside a window the question names ("four weeks ago", "last Saturday", "in May") gets up to twice its fused score before the cross-encoder; the ordering cue stays off. With the shipped fusion and the fast cross-encoder: 6k 96.2 → 96.4 %, 12k 99.3 → 99.5 %, temporal 6k 95.3 → 96.1 %; the top 10 does not lose (85.4 → 85.9 %). |
+
+The bench packs the reader context densely (`tools/lme_i1_pack.py` spec `D3c:CAP`): every retrieved
+user turn alone, grouped under one block per session in date order, the top 3 with their reply (the
+top 10 when the question asks what the assistant said), a turn that does not fit skipped and the next
+one tried, as `recall` itself packs memory lines (recall §10). The same ranking packed this way goes
+from 86.6 to 95.2 % at 6k and from 92.6 to 98.1 % at 12k. `tools/test_lme_dense.py` checks it on a
+synthetic question. The bench report now prints the run's own `k` and `max_tokens`.
+
+### Tried and dropped
+
+The 200-deep vector list inside the fusion (above). In the offline prototype (Python over the
+spike's embeddings, reproducing round 46's ranking exactly): a pseudo-relevance feedback query and a
+fast-100 → best-30 cascade, nothing once the deep list and the window were in; sentence keys (one
+vector per sentence, a memory scored by its best one) took vector-only all evidence @10 from 72.1 to
+83.1 % but the final 12k context only from 99.5 to 99.8 % and 6k not at all, at about 2.4 vectors per
+memory. They wait for a run with aside keys on, which cover part of the same ground.
+
+### Open
+
+- Reader check (Sonnet 5.5, Haiku grader, the 118-question sample): the shipped ranking packed densely
+  scores **114 of 118 at 12k (96.6 %)**, the best so far (round 46's rounds packing: 113; Haiku: 107),
+  and 109 at 6k (110 with the fast cross-encoder). Of the 4 left at 12k one is a label error; the two
+  answers it breaks against round 46 over-count with a turn from another user's filler session that
+  the fuller context now holds, which for a real user would be right. 12k is the budget to use.
+- Still missing at 12k: 2 multi-session questions (evidence ranked 126 and 166). At 6k: 15, mostly
+  counts across sessions whose instances do not share the question's category word.
+- Recall at 1M with `k = 200`: timed by the 1M run of the 12k and 30k calls.
 
 ## Round 46 (2026-12-11): a bigger reader budget
 

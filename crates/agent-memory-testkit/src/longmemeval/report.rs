@@ -400,7 +400,7 @@ pub fn write(c: &Context) -> Result<Summary, String> {
             "engine_commit": commit, "worktree_modified": dirty,
             "backend": o.backend.name(), "model_dir": o.model_dir.display().to_string(),
             "embedding": c.embedder, "cache": c.cache_stats,
-            "recall": {"k": super::agent::K, "max_tokens": super::agent::MAX_TOKENS, "as_of": "none: clock = question date (or the last write when later)"},
+            "recall": {"k": o.k, "max_tokens": o.max_tokens, "as_of": "none: clock = question date (or the last write when later)"},
             "time_zone": "haystack_dates and question_date read as UTC",
         },
         "data": facts,
@@ -420,14 +420,16 @@ pub fn write(c: &Context) -> Result<Summary, String> {
     let _ = writeln!(md, "# LongMemEval-S retrieval through the engine\n");
     let _ = writeln!(
         md,
-        "Backend {}, {} questions ({} scored), engine {}{}, data revision {} (file pinned: {}). Recall k = 50, max_tokens = 8,000, no `as_of`.\n",
+        "Backend {}, {} questions ({} scored), engine {}{}, data revision {} (file pinned: {}). Recall k = {}, max_tokens = {}, no `as_of`.\n",
         o.backend.name(),
         qs.len(),
         scored.len(),
         commit.get(..12).unwrap_or(""),
         if dirty { " (modified)" } else { "" },
         &super::data::HF_REVISION[..12],
-        c.check.pinned
+        c.check.pinned,
+        o.k,
+        o.max_tokens
     );
     let row = |m: &Mean| {
         format!(

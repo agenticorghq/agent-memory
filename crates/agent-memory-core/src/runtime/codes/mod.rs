@@ -261,6 +261,22 @@ pub struct VectorQuery<'a> {
     pub k: usize,
     pub filter: &'a MemoryFilter,
     pub deep: bool,
+    /// The most code candidates scored exactly (0: `k` × [`CODE_CANDIDATES`]). Recall's deep vector
+    /// list (round 47) keeps the 50-deep search's 1,600, so 200 memories cost no more reads.
+    pub max_candidates: usize,
+}
+
+impl VectorQuery<'_> {
+    /// The code candidates this search scores exactly: `k` × [`CODE_CANDIDATES`], at most
+    /// `max_candidates` when set, and never fewer than `k`.
+    pub fn candidates(&self) -> usize {
+        let want = self.k.saturating_mul(CODE_CANDIDATES);
+        if self.max_candidates == 0 {
+            want
+        } else {
+            want.min(self.max_candidates.max(self.k))
+        }
+    }
 }
 
 /// The resident indexes of the open stores, by agent and space name.
@@ -353,7 +369,7 @@ impl Codes {
         q: &VectorQuery<'_>,
         pending: &[MemRid],
     ) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
-        let (space_name, query, k, f, deep) = (q.space, q.vector, q.k, q.filter, q.deep);
+        let (space_name, query, k, f, deep, k_prime) = (q.space, q.vector, q.k, q.filter, q.deep, q.candidates());
         let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == space_name) else {
             return Ok(None);
         };
@@ -371,7 +387,7 @@ impl Codes {
         }
         let g = slot.read().unwrap_or_else(|e| e.into_inner());
         let Some(ix) = g.as_ref() else { return Ok(None) };
-        let cands = ix.candidates(query, k.saturating_mul(CODE_CANDIDATES), |fl| admits_flags(f, deep, fl));
+        let cands = ix.candidates(query, k_prime, |fl| admits_flags(f, deep, fl));
         Ok(Some(rerank(txn, space.id, query, &cands, k, f)?))
     }
 }
@@ -437,6 +453,7 @@ impl crate::Engine {
             k,
             filter: f,
             deep,
+            max_candidates: 0,
         };
         Ok(match self.codes.search(agent, txn.as_ref(), &q)? {
             Some(hits) => Knn::Hits(hits),
@@ -587,5 +604,23 @@ mod tests {
         ix.remove(VecRid(2));
         assert_eq!(ix.candidates(&q, 5, adm), vec![VecRid(3)]);
         assert_eq!(ix.len(), 2, "compacted after removals passed 10 %");
+    }
+
+    #[test]
+    fn a_deeper_list_reads_no_more_code_candidates() {
+        let f = MemoryFilter::current(0);
+        let q = |k, max_candidates| VectorQuery {
+            space: "s",
+            vector: &[],
+            k,
+            filter: &f,
+            deep: false,
+            max_candidates,
+        };
+        assert_eq!(q(50, 0).candidates(), 1_600);
+        assert_eq!(q(200, 0).candidates(), 6_400);
+        assert_eq!(q(200, 1_600).candidates(), 1_600, "round 47: 200 deep from the 50-deep candidates");
+        assert_eq!(q(20, 1_600).candidates(), 640);
+        assert_eq!(q(2_000, 1_600).candidates(), 2_000, "never fewer than k");
     }
 }

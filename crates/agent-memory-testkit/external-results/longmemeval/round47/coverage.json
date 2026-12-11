@@ -1,0 +1,1831 @@
+{
+ "metric": "all evidence turns inside the packed context (fraction), 419 scored questions; packing specs of tools/lme_i1_pack.py",
+ "runs": {
+  "first_build": {
+   "b30": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8894,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.8167,
+      "temporal-reasoning": 0.873,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5622
+     },
+     "confirm": {
+      "ALL": 0.8436,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7377,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5784
+     },
+     "all": {
+      "ALL": 0.8663,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7769,
+      "temporal-reasoning": 0.8346,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5704
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9519,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9167,
+      "temporal-reasoning": 0.9365,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12060
+     },
+     "confirm": {
+      "ALL": 0.9005,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8033,
+      "temporal-reasoning": 0.875,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12062
+     },
+     "all": {
+      "ALL": 0.926,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8595,
+      "temporal-reasoning": 0.9055,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12061
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.976,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6090
+     },
+     "confirm": {
+      "ALL": 0.9289,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8525,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6094
+     },
+     "all": {
+      "ALL": 0.9523,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9174,
+      "temporal-reasoning": 0.9449,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6092
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9856,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9841,
+      "knowledge-update": 1.0,
+      "tokens_mean": 8955
+     },
+     "confirm": {
+      "ALL": 0.9763,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9508,
+      "temporal-reasoning": 0.9688,
+      "knowledge-update": 1.0,
+      "tokens_mean": 9293
+     },
+     "all": {
+      "ALL": 0.9809,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9667,
+      "multi-session": 0.9669,
+      "temporal-reasoning": 0.9764,
+      "knowledge-update": 1.0,
+      "tokens_mean": 9125
+     }
+    }
+   },
+   "vd": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8654,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7333,
+      "temporal-reasoning": 0.873,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5648
+     },
+     "confirm": {
+      "ALL": 0.8389,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7213,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5788
+     },
+     "all": {
+      "ALL": 0.852,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7273,
+      "temporal-reasoning": 0.8346,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5719
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9279,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.85,
+      "temporal-reasoning": 0.9206,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12075
+     },
+     "confirm": {
+      "ALL": 0.9005,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.8906,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12071
+     },
+     "all": {
+      "ALL": 0.9141,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8182,
+      "temporal-reasoning": 0.9055,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12073
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9615,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9333,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "confirm": {
+      "ALL": 0.9242,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8525,
+      "temporal-reasoning": 0.9219,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9427,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.8926,
+      "temporal-reasoning": 0.937,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9905,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 0.9844,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9928,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 0.9921,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "p1": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8654,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7333,
+      "temporal-reasoning": 0.873,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5647
+     },
+     "confirm": {
+      "ALL": 0.8341,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7213,
+      "temporal-reasoning": 0.7812,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5789
+     },
+     "all": {
+      "ALL": 0.8496,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7273,
+      "temporal-reasoning": 0.8268,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5719
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9327,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.85,
+      "temporal-reasoning": 0.9365,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12074
+     },
+     "confirm": {
+      "ALL": 0.8957,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.875,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12071
+     },
+     "all": {
+      "ALL": 0.9141,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8182,
+      "temporal-reasoning": 0.9055,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12073
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9663,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9333,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9242,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8525,
+      "temporal-reasoning": 0.9219,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9451,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.8926,
+      "temporal-reasoning": 0.9449,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "hybrid": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8269,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.6667,
+      "temporal-reasoning": 0.8413,
+      "knowledge-update": 0.9444,
+      "tokens_mean": 5665
+     },
+     "confirm": {
+      "ALL": 0.8009,
+      "single-session-user": 0.9688,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8,
+      "multi-session": 0.6885,
+      "temporal-reasoning": 0.7188,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5729
+     },
+     "all": {
+      "ALL": 0.8138,
+      "single-session-user": 0.9844,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.6777,
+      "temporal-reasoning": 0.7795,
+      "knowledge-update": 0.9583,
+      "tokens_mean": 5697
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.899,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8,
+      "temporal-reasoning": 0.8889,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12073
+     },
+     "confirm": {
+      "ALL": 0.8957,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.8906,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12073
+     },
+     "all": {
+      "ALL": 0.8974,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.7934,
+      "temporal-reasoning": 0.8898,
+      "knowledge-update": 0.9861,
+      "tokens_mean": 12073
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9615,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9167,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9336,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8689,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9475,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.8926,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 1.0,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 1.0,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9976,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9917,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   }
+  },
+  "best": {
+   "p1": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8894,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.8167,
+      "temporal-reasoning": 0.873,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5615
+     },
+     "confirm": {
+      "ALL": 0.8436,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7377,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5785
+     },
+     "all": {
+      "ALL": 0.8663,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7769,
+      "temporal-reasoning": 0.8346,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5701
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9567,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9167,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12072
+     },
+     "confirm": {
+      "ALL": 0.9052,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8033,
+      "temporal-reasoning": 0.8906,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12073
+     },
+     "all": {
+      "ALL": 0.9308,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8595,
+      "temporal-reasoning": 0.9213,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12072
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9808,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9289,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8525,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9547,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9174,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "p1x5": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8894,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.8333,
+      "temporal-reasoning": 0.8571,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5573
+     },
+     "confirm": {
+      "ALL": 0.8483,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7541,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5704
+     },
+     "all": {
+      "ALL": 0.8687,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7934,
+      "temporal-reasoning": 0.8268,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5639
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9615,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9333,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12074
+     },
+     "confirm": {
+      "ALL": 0.9052,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8197,
+      "temporal-reasoning": 0.875,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12072
+     },
+     "all": {
+      "ALL": 0.9332,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.876,
+      "temporal-reasoning": 0.9134,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12073
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9856,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9431,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.9016,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9642,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9421,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "p1x10": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8846,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.8167,
+      "temporal-reasoning": 0.8571,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5550
+     },
+     "confirm": {
+      "ALL": 0.8483,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7541,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5678
+     },
+     "all": {
+      "ALL": 0.8663,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7851,
+      "temporal-reasoning": 0.8268,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5615
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9567,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9167,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12071
+     },
+     "confirm": {
+      "ALL": 0.9052,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8197,
+      "temporal-reasoning": 0.875,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12072
+     },
+     "all": {
+      "ALL": 0.9308,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.8678,
+      "temporal-reasoning": 0.9134,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12071
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9808,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9479,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.918,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9642,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9504,
+      "temporal-reasoning": 0.9449,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "hybrid": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8365,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.6833,
+      "temporal-reasoning": 0.8571,
+      "knowledge-update": 0.9444,
+      "tokens_mean": 5653
+     },
+     "confirm": {
+      "ALL": 0.7962,
+      "single-session-user": 0.9688,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8,
+      "multi-session": 0.6721,
+      "temporal-reasoning": 0.7188,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5735
+     },
+     "all": {
+      "ALL": 0.8162,
+      "single-session-user": 0.9844,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.6777,
+      "temporal-reasoning": 0.7874,
+      "knowledge-update": 0.9583,
+      "tokens_mean": 5694
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.8942,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8,
+      "temporal-reasoning": 0.8889,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12072
+     },
+     "confirm": {
+      "ALL": 0.8768,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.7705,
+      "temporal-reasoning": 0.8594,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12075
+     },
+     "all": {
+      "ALL": 0.8854,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.7851,
+      "temporal-reasoning": 0.874,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12074
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9712,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.95,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9336,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8689,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9523,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9091,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   }
+  },
+  "fast": {
+   "f20": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8413,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.6667,
+      "multi-session": 0.7167,
+      "temporal-reasoning": 0.8254,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5805
+     },
+     "confirm": {
+      "ALL": 0.8389,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7377,
+      "temporal-reasoning": 0.8125,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5879
+     },
+     "all": {
+      "ALL": 0.8401,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7,
+      "multi-session": 0.7273,
+      "temporal-reasoning": 0.8189,
+      "knowledge-update": 0.9861,
+      "tokens_mean": 5842
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9038,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8,
+      "multi-session": 0.8,
+      "temporal-reasoning": 0.9206,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12059
+     },
+     "confirm": {
+      "ALL": 0.8863,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.8438,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12064
+     },
+     "all": {
+      "ALL": 0.895,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.7934,
+      "temporal-reasoning": 0.8819,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12061
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9712,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9667,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6090
+     },
+     "confirm": {
+      "ALL": 0.9336,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8689,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6094
+     },
+     "all": {
+      "ALL": 0.9523,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9174,
+      "temporal-reasoning": 0.9449,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6092
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9856,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9841,
+      "knowledge-update": 1.0,
+      "tokens_mean": 8943
+     },
+     "confirm": {
+      "ALL": 0.9763,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9508,
+      "temporal-reasoning": 0.9688,
+      "knowledge-update": 1.0,
+      "tokens_mean": 9322
+     },
+     "all": {
+      "ALL": 0.9809,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9667,
+      "multi-session": 0.9669,
+      "temporal-reasoning": 0.9764,
+      "knowledge-update": 1.0,
+      "tokens_mean": 9134
+     }
+    }
+   },
+   "p1f": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8365,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.6667,
+      "multi-session": 0.7167,
+      "temporal-reasoning": 0.8095,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5806
+     },
+     "confirm": {
+      "ALL": 0.8341,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7377,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5876
+     },
+     "all": {
+      "ALL": 0.8353,
+      "single-session-user": 1.0,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7,
+      "multi-session": 0.7273,
+      "temporal-reasoning": 0.8031,
+      "knowledge-update": 0.9861,
+      "tokens_mean": 5841
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9087,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8,
+      "temporal-reasoning": 0.9206,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12075
+     },
+     "confirm": {
+      "ALL": 0.8815,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.8281,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12075
+     },
+     "all": {
+      "ALL": 0.895,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.7934,
+      "temporal-reasoning": 0.874,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12075
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.976,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9667,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6099
+     },
+     "confirm": {
+      "ALL": 0.9384,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8689,
+      "temporal-reasoning": 0.9531,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.957,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9174,
+      "temporal-reasoning": 0.9606,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "p1fx5": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8654,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7667,
+      "temporal-reasoning": 0.8413,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5764
+     },
+     "confirm": {
+      "ALL": 0.8341,
+      "single-session-user": 0.9688,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7541,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 0.9444,
+      "tokens_mean": 5851
+     },
+     "all": {
+      "ALL": 0.8496,
+      "single-session-user": 0.9844,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.7603,
+      "temporal-reasoning": 0.8189,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5808
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9375,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8833,
+      "temporal-reasoning": 0.9365,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12071
+     },
+     "confirm": {
+      "ALL": 0.8768,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.8281,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12072
+     },
+     "all": {
+      "ALL": 0.9069,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.8347,
+      "temporal-reasoning": 0.8819,
+      "knowledge-update": 0.9861,
+      "tokens_mean": 12072
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9808,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6099
+     },
+     "confirm": {
+      "ALL": 0.9479,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.9016,
+      "temporal-reasoning": 0.9531,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9642,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9421,
+      "temporal-reasoning": 0.9606,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12096
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12096
+     }
+    }
+   },
+   "p1fx10": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.875,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.6667,
+      "multi-session": 0.7833,
+      "temporal-reasoning": 0.873,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5747
+     },
+     "confirm": {
+      "ALL": 0.8341,
+      "single-session-user": 0.9688,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7541,
+      "temporal-reasoning": 0.7969,
+      "knowledge-update": 0.9444,
+      "tokens_mean": 5833
+     },
+     "all": {
+      "ALL": 0.8544,
+      "single-session-user": 0.9844,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7686,
+      "temporal-reasoning": 0.8346,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5791
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9327,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8,
+      "multi-session": 0.8833,
+      "temporal-reasoning": 0.9365,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12073
+     },
+     "confirm": {
+      "ALL": 0.8768,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8033,
+      "temporal-reasoning": 0.8281,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12073
+     },
+     "all": {
+      "ALL": 0.9045,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8333,
+      "multi-session": 0.843,
+      "temporal-reasoning": 0.8819,
+      "knowledge-update": 0.9861,
+      "tokens_mean": 12073
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9712,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9524,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9526,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.918,
+      "temporal-reasoning": 0.9531,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9618,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.9504,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12096
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12098
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   },
+   "p1fx5n": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8558,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.6667,
+      "multi-session": 0.7667,
+      "temporal-reasoning": 0.8254,
+      "knowledge-update": 1.0,
+      "tokens_mean": 5770
+     },
+     "confirm": {
+      "ALL": 0.8389,
+      "single-session-user": 0.9688,
+      "single-session-assistant": 0.6667,
+      "single-session-preference": 0.8,
+      "multi-session": 0.7541,
+      "temporal-reasoning": 0.8125,
+      "knowledge-update": 0.9444,
+      "tokens_mean": 5850
+     },
+     "all": {
+      "ALL": 0.8473,
+      "single-session-user": 0.9844,
+      "single-session-assistant": 0.8,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.7603,
+      "temporal-reasoning": 0.8189,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5811
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.9279,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8,
+      "multi-session": 0.8833,
+      "temporal-reasoning": 0.9206,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12072
+     },
+     "confirm": {
+      "ALL": 0.8768,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.7869,
+      "temporal-reasoning": 0.8281,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12072
+     },
+     "all": {
+      "ALL": 0.9021,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8347,
+      "temporal-reasoning": 0.874,
+      "knowledge-update": 0.9861,
+      "tokens_mean": 12072
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9808,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9431,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.9016,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9618,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9421,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12096
+     },
+     "confirm": {
+      "ALL": 0.9905,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 0.9844,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9928,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 0.9921,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12096
+     }
+    }
+   },
+   "hybrid": {
+    "10:6000": {
+     "fit": {
+      "ALL": 0.8365,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7333,
+      "multi-session": 0.6833,
+      "temporal-reasoning": 0.8571,
+      "knowledge-update": 0.9444,
+      "tokens_mean": 5653
+     },
+     "confirm": {
+      "ALL": 0.7962,
+      "single-session-user": 0.9688,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8,
+      "multi-session": 0.6721,
+      "temporal-reasoning": 0.7188,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 5735
+     },
+     "all": {
+      "ALL": 0.8162,
+      "single-session-user": 0.9844,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.7667,
+      "multi-session": 0.6777,
+      "temporal-reasoning": 0.7874,
+      "knowledge-update": 0.9583,
+      "tokens_mean": 5694
+     }
+    },
+    "S2f:12000": {
+     "fit": {
+      "ALL": 0.8942,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8,
+      "temporal-reasoning": 0.8889,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12072
+     },
+     "confirm": {
+      "ALL": 0.8768,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.7705,
+      "temporal-reasoning": 0.8594,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12075
+     },
+     "all": {
+      "ALL": 0.8854,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.7851,
+      "temporal-reasoning": 0.874,
+      "knowledge-update": 0.9722,
+      "tokens_mean": 12074
+     }
+    },
+    "D3c:6000": {
+     "fit": {
+      "ALL": 0.9712,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9333,
+      "multi-session": 0.95,
+      "temporal-reasoning": 0.9683,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     },
+     "confirm": {
+      "ALL": 0.9336,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.8667,
+      "multi-session": 0.8689,
+      "temporal-reasoning": 0.9375,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6097
+     },
+     "all": {
+      "ALL": 0.9523,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 0.9,
+      "multi-session": 0.9091,
+      "temporal-reasoning": 0.9528,
+      "knowledge-update": 1.0,
+      "tokens_mean": 6098
+     }
+    },
+    "D3c:12000": {
+     "fit": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9833,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "confirm": {
+      "ALL": 0.9953,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9836,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     },
+     "all": {
+      "ALL": 0.9952,
+      "single-session-user": 1.0,
+      "single-session-assistant": 1.0,
+      "single-session-preference": 1.0,
+      "multi-session": 0.9835,
+      "temporal-reasoning": 1.0,
+      "knowledge-update": 1.0,
+      "tokens_mean": 12097
+     }
+    }
+   }
+  }
+ }
+}

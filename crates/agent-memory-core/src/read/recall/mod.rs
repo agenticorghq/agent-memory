@@ -244,7 +244,8 @@ fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
 /// A vector hit: the memory and its cosine.
 type VectorHit = (MemRid, f64);
 
-/// The vector generator over the query vector: up to `size` memory rids by exact cosine.
+/// The vector generator over the query vector: up to `sizes.1` memory rids by exact cosine, from
+/// the code candidates of a `sizes.0`-deep search (the generator size; round 47).
 fn vector_search(
     ctx: &Ctx,
     txn: &dyn ReadTxn,
@@ -252,15 +253,17 @@ fn vector_search(
     space: &str,
     v: &[f32],
     deep: bool,
-    size: usize,
+    sizes: (usize, usize),
 ) -> Result<Result<Vec<VectorHit>, &'static str>, ApiError> {
     let agent = ctx.agent()?.clone();
     let q = VectorQuery {
         space,
         vector: v,
-        k: size,
+        k: sizes.1,
         filter: f,
         deep,
+        // A deeper list (round 47) reads no more code candidates than the generator size does.
+        max_candidates: sizes.0.saturating_mul(crate::runtime::codes::CODE_CANDIDATES),
     };
     Ok(match ctx.engine.codes.search_keys(&agent, txn, &q)? {
         Some(hits) => Ok(hits.into_iter().map(|h| (h.0, f64::from(h.1))).collect()),
@@ -413,6 +416,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         GENERATOR_SIZE
     };
+    // A call that asks for more memories than 50 gets as many from the vector generator (round 47).
+    let vsize = tuning.vector_size(gsize, k as usize);
     // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
     // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
     let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
@@ -458,7 +463,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             Embedded::Ready(v) => {
                 tr.embed_ready_after_l = true;
                 let t = Instant::now();
-                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
+                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, (gsize, vsize))? {
                     Ok(list) => {
                         v_list = list.iter().map(|x| x.0).collect();
                         v_hits = list;
@@ -486,7 +491,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
         // Vector-seeded entities: those mentioned by the top 5 of L ∪ V, at 0.3 (they rank only).
-        let fused = rank::rrf(&[(&l_list, 1.0), (&v_list, 1.0)], &ctx.engine.fusion_config());
+        let head = &v_list[..v_list.len().min(gsize)];
+        let fused = rank::rrf(&[(&l_list, 1.0), (head, 1.0)], &ctx.engine.fusion_config());
         let mut top: Vec<(MemRid, f64)> = fused.into_iter().collect();
         top.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         let top: Vec<MemRid> = top.into_iter().take(5).map(|x| x.0).collect();
@@ -510,7 +516,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         match embedded(&vb, cutoff) {
             Embedded::Ready(v) => {
                 let t = Instant::now();
-                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, gsize)? {
+                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, (gsize, vsize))? {
                     Ok(list) => {
                         v_list = list.iter().map(|x| x.0).collect();
                         v_hits = list;
@@ -545,7 +551,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         temporal::TimeCues::default()
     };
-    let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
+    // A deep call (round 47): the vector hits past the generators' size join as a tail, and the whole
+    // list is fused again at `vector_extra` of its weight. A call of 50 or fewer fuses as before.
+    let extra = if vsize > gsize { tuning.vector_extra } else { 0.0 };
+    let fused = rank::rrf_deep(&l_list, &v_list, &g_list, gsize, extra, &cfg);
     // `R` reads the activation columns of the candidates only (one query).
     let mut acts: HashMap<MemRid, crate::model::activation::Activation> = {
         let rids: Vec<MemRid> = fused.keys().copied().collect();
@@ -559,7 +568,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // Importance breaks near-ties only (recall §3.2): RRF keeps ranks, not margins, so `I` is
     // scaled by how close the memory's own lexical or vector score is to the best of its list.
     let lex_scores: Vec<(MemRid, f64)> = lex.hits.iter().map(|(m, s)| (m.rid, *s)).collect();
-    let closeness = rank::closeness(&lex_scores, &v_hits);
+    let closeness = rank::closeness(&lex_scores, &v_hits[..v_hits.len().min(gsize)]);
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
     let mut seen = HashSet::new();
     for (rid, r) in fused {
