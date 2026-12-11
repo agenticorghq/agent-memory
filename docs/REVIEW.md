@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 46](#round-46-2026-12-11-a-bigger-reader-budget) (`recall` takes up to 32,000 tokens and 200
+memories, since a 30k context holds all the evidence for 96.9 % of LongMemEval questions against
+92.6 % at 12k; question sub-queries were tried and dropped), is first below, then
 [round 45](#round-45-2026-12-10-p2-c7c-the-two-open-1m-gates) (both open 1M gates pass: full recall
-was measured on a cold store, and the code index now loads from a contiguous snapshot file), is
-first below, then
+was measured on a cold store, and the code index now loads from a contiguous snapshot file), then
 [round 44](#round-44-2026-12-10-p2-c7b-one-million-memories) (the engine measured at 1M
 memories: three slow reads found and fixed, recall under budget except when the query is embedded),
 then
@@ -129,6 +131,32 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 46 (2026-12-11): a bigger reader budget
+
+Toward the owner's QA target, now "well past 90 %" (2026-12-11), with free metrics only
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round46/README.md)). No
+migration, no IDL change (the limits are checked in the core).
+
+### Decisions
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-130 | **`recall` accepts `max_tokens` up to 32,000 and `k` up to 200** (were 8,000 and 100; defaults unchanged). On LongMemEval-S with the best cross-encoder, every evidence turn ranks within the top 100 for 98.1 % of the questions but fits a 12k context for 92.6 %; 20k gives 95.2 % and 30k (4 sessions plus rounds) 96.9 % (multi-session 86.0 → 93.4, temporal 90.6 → 96.1). A host whose reader has the room asks for it. [Interfaces §8.2](agent-memory-interfaces.md#82-recall) |
+
+### Tried and dropped
+
+Question facets: an aggregate's topic ("how many …" without the question words) and each option of a
+choice ("…, A or B?") searched again on the lexical generator and fused, optionally with each session's
+best memory first. All evidence in the top 20: 93.1 % without, 91.9 % with (multi-session 88.4 → 84.3);
+with the session reordering 78.5 %. Nothing shipped.
+
+### Open
+
+- Past about 97 % of the evidence in context, what the reader does with it decides the score: the
+  2026-12-03 runs scored 90.6 % (Haiku) with perfect retrieval. A reader run (owner's decision) is the
+  only way to measure the next steps: dated notes from extraction in the 30k context, date arithmetic
+  in the packed headers (`tools/lme_i4_pack.py` rel/marks), a profile block for preference questions.
 
 ## Round 45 (2026-12-10): P2 C7c, the two open 1M gates
 

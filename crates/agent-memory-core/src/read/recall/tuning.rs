@@ -83,15 +83,6 @@ pub struct FactorTuning {
     pub no_activation: bool,
 }
 
-/// Question facets (recall §3.8, round 46): the sub-queries of an aggregate or a choice join the
-/// fusion at `sub_weight` times the lexical weight (0: off), and an aggregate's final list puts at
-/// most `session_first` memories of each session ahead of the rest (0: no reordering).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct FacetTuning {
-    pub sub_weight: f64,
-    pub session_first: usize,
-}
-
 /// The levers of one `recall`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct RecallTuning {
@@ -101,7 +92,6 @@ pub struct RecallTuning {
     pub temporal: TemporalTuning,
     pub advice: AdviceTuning,
     pub neighbours: NeighbourTuning,
-    pub facets: FacetTuning,
     /// Bench lever: `recall.rerank_top` for this condition (`None`: the configuration's).
     pub rerank_top: Option<usize>,
 }

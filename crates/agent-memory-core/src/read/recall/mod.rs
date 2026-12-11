@@ -11,7 +11,6 @@
 
 pub mod dates;
 pub mod episodes;
-pub mod facets;
 pub mod focus;
 pub mod graph;
 pub mod pack;
@@ -426,11 +425,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     tr.cut_us = vb.cut_us;
     let lex_started = Instant::now();
-    let mut lc = ctx.engine.lexical_config();
-    if let Some(n) = rc.lexical_max_terms {
-        lc.max_terms = n.clamp(1, lexical::MAX_TERMS);
-    }
     let lex = if gens.lexical && !query.trim().is_empty() {
+        let mut lc = ctx.engine.lexical_config();
+        if let Some(n) = rc.lexical_max_terms {
+            lc.max_terms = n.clamp(1, lexical::MAX_TERMS);
+        }
         lexical::search(txn, &filter, &query, gsize as u32, &lc)?
     } else {
         lexical::LexResult::default()
@@ -444,7 +443,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for (m, _) in &lex.hits {
         rows.insert(m.rid, m.clone());
     }
-    let (facets, sub_lists) = facets::gather(txn, &filter, &query, gens.lexical && tuning.facets.sub_weight > 0.0, gsize as u32, &lc, &mut rows)?;
     if let Some(d) = ctx.engine.recall_delay() {
         std::thread::sleep(d);
     }
@@ -547,9 +545,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         temporal::TimeCues::default()
     };
-    let mut lists: Vec<(&[MemRid], f64)> = vec![(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)];
-    lists.extend(sub_lists.iter().map(|l| (l.as_slice(), cfg.w_lexical * tuning.facets.sub_weight)));
-    let fused = rank::rrf(&lists, &cfg);
+    let fused = rank::rrf(&[(&l_list, cfg.w_lexical), (&v_list, cfg.w_vector), (&g_list, cfg.w_graph)], &cfg);
     // `R` reads the activation columns of the candidates only (one query).
     let mut acts: HashMap<MemRid, crate::model::activation::Activation> = {
         let rids: Vec<MemRid> = fused.keys().copied().collect();
@@ -654,9 +650,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             rerank::Outcome::Unavailable => degraded.push("rerank_unavailable".to_string()),
             rerank::Outcome::Done { .. } | rerank::Outcome::Skipped => {}
         }
-    }
-    if facets.aggregate && tuning.facets.session_first > 0 {
-        ranked = tuning::diversify(ranked, &tuning::Diversity::SessionCap { cap: tuning.facets.session_first });
     }
     // T1-A6: a memory learned in another thread names it (after the cross-encoder, so the top `k` is final).
     if rc.source_tag {
