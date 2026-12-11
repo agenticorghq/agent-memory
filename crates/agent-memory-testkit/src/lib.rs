@@ -77,6 +77,12 @@ pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
     }
 }
 
+/// Loads a cross-encoder from `dir` as the server does (pairs cut at 256 tokens, 2 threads).
+pub fn load_reranker(dir: &std::path::Path) -> Result<std::sync::Arc<dyn agent_memory_core::ports::Reranker>, String> {
+    let r = agent_memory_embed::rerank::BertReranker::load(dir, 256, 2).map_err(|e| e.to_string())?;
+    Ok(std::sync::Arc::new(r))
+}
+
 /// Runs one trace in each of its modes on the memory backend.
 pub fn run_trace(t: &trace::Trace, schema: &schema::Schema) -> FileResult {
     run_trace_on(t, schema, BackendKind::Memory)
