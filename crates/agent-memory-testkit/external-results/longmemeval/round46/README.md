@@ -67,3 +67,20 @@ or kept a superseded item), 2 are date arithmetic, 1 is a knowledge update read 
 additions", 1 is a preference answer that ignored the user's field. So at Haiku, more context no longer
 helps; the next gains are aggregation (a deduplicated per-topic list) and computed dates, not budget.
 For reference, Haiku with perfect retrieval scored 90.6 % in the 2026-12-03 runs (full half, other grader).
+
+## Reader hints and a stronger reader (2026-12-11, same sample, same Haiku grader)
+
+| condition | correct of 118 | multi-session (32) | preference (7) | temporal (31) |
+| --- | ---: | ---: | ---: | ---: |
+| Haiku, 12k (baseline above) | 107 (90.7 %) | 26 | 5 | 28 |
+| Haiku, 12k + relative dates + counting note | 106 (89.8 %) | 26 | 5 | 28 |
+| **Sonnet 5.5, 12k** (same packed contexts) | **113 (95.8 %)** | 30 | 7 | 28 |
+
+Relative dates on each session header ("(16 days before the current date)") and a note before the
+question ("list every distinct instance once, drop what was cancelled or replaced, use the latest
+value, then count") changed nothing: Haiku missed almost exactly the same questions, so its misses are
+reasoning, not presentation. Sonnet on the identical 12k contexts fixed 6 of Haiku's 11 misses and
+broke none. The 5 left: 3 temporal (date arithmetic over two events) and 2 multi-session counts
+(one where the evidence names a subscription the user only discussed). Retrieval at 12k carries
+95 %+ with a strong reader; the reader model is now the lever. Sample of 118: about ±4 points at 95 %
+confidence, and the grader is Haiku, not GPT-4o, so this is not a leaderboard number.

@@ -158,6 +158,10 @@ with the session reordering 78.5 %. Nothing shipped.
   longer moves the score at Haiku. 6 of the 10 misses at 30k are counting across sessions with the
   evidence in context, 2 are date arithmetic. Next: a deduplicated per-topic list for aggregate questions
   and computed dates in the packed headers (`tools/lme_i4_pack.py` rel/marks), measured on the same sample.
+- Same sample, same grader (2026-12-11): relative dates plus a counting note gave Haiku 106/118 (no
+  gain); Sonnet 5.5 on the same 12k contexts scored 113/118 (95.8 %), fixing 6 of Haiku's 11 misses and
+  breaking none. The reader model, not retrieval or packing, now decides; 3 of the 5 left are date
+  arithmetic.
 
 ## Round 45 (2026-12-10): P2 C7c, the two open 1M gates
 
