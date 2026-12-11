@@ -153,10 +153,11 @@ with the session reordering 78.5 %. Nothing shipped.
 
 ### Open
 
-- Past about 97 % of the evidence in context, what the reader does with it decides the score: the
-  2026-12-03 runs scored 90.6 % (Haiku) with perfect retrieval. A reader run (owner's decision) is the
-  only way to measure the next steps: dated notes from extraction in the 30k context, date arithmetic
-  in the packed headers (`tools/lme_i4_pack.py` rel/marks), a profile block for preference questions.
+- Reader run (owner chose Haiku sub-agents on a fixed 118-question sample, 2026-12-11): 90.7 % at 12k,
+  91.5 % at 30k (Haiku grader with the official templates; 4 fixed, 3 broke). Past 12k the budget no
+  longer moves the score at Haiku. 6 of the 10 misses at 30k are counting across sessions with the
+  evidence in context, 2 are date arithmetic. Next: a deduplicated per-topic list for aggregate questions
+  and computed dates in the packed headers (`tools/lme_i4_pack.py` rel/marks), measured on the same sample.
 
 ## Round 45 (2026-12-10): P2 C7c, the two open 1M gates
 
