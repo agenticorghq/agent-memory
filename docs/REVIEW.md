@@ -159,7 +159,9 @@ questions, so the reader is what is left. Cost about $21.
 ### Open
 
 - The reader is the gap: date arithmetic and over-abstention account for most of the gpt-5.4-mini
-  misses. Next: computed dates in the packed headers (`lme_i4_pack.py` rel), measured on this run.
+  misses. Computed dates in the session headers (`lme_rel_dates.py`) were tried with gpt-5.4-mini:
+  447 / 500 against 443, with 17 fixed and 13 broken and temporal unchanged at 16 misses. That is
+  noise, so nothing ships, as with Haiku in round 46. A stronger reader is what moves the score.
 
 ## Round 47 (2026-12-11): the evidence fits a 12k context
 

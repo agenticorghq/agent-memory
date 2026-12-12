@@ -40,6 +40,17 @@ three trips wrongly. Several knowledge-update and abstention misses go the other
 history does not hold an answer that it does hold, or it answers an unanswerable question. At this
 budget the Sonnet 5.5 reader scored 114 of 118 on the round-46 sample, against the Haiku grader.
 
+## Tried: dates relative to the question (no gain)
+
+Each `Session Date:` line was given its age at the question date, for example `2023/05/20 (Sat)
+02:57 (10 days before the current date)`, with `tools/lme_rel_dates.py` (`lme_i4_pack.rel_date`).
+The prompts were otherwise the same, and the reader was gpt-5.4-mini at medium effort again. The
+result was **447 / 500 (89.4 %)** against 443: 17 questions fixed and 13 broken, spread over the
+types (temporal 5 fixed, 5 broken). Temporal misses stay at 16, and abstention misses rise from 10
+to 15. That is within run-to-run noise, the same finding as round 46 with Haiku, so nothing ships.
+The date errors are reasoning errors, not a missing number. Labels: `labels_mini_rel.jsonl`. Cost
+$5.51.
+
 ## Cost (list prices)
 
 | run | input tokens | output tokens | cost |
@@ -47,7 +58,8 @@ budget the Sonnet 5.5 reader scored 114 of 118 on the round-46 sample, against t
 | gpt-5.4-mini reader ($0.75 / $4.50 per M) | 5.69 M | 0.18 M | $5.09 |
 | gpt-4o judge for it ($2.50 / $10) | 0.15 M | <0.01 M | $0.38 |
 | gpt-4o reader and its judge | 5.88 M | 0.12 M | $15.91 |
-| total | | | about $21.40 |
+| dated prompts, gpt-5.4-mini reader and judge | 5.98 M | 0.18 M | $5.51 |
+| total | | | about $26.90 |
 
 ## Reproduce
 
