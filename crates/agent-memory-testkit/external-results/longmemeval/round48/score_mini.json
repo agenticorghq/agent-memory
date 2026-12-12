@@ -1,0 +1,52 @@
+{
+ "judged": 500,
+ "correct": 443,
+ "accuracy": 0.886,
+ "by_type": {
+  "(abstention subset)": {
+   "n": 30,
+   "correct": 20,
+   "missed": 10
+  },
+  "knowledge-update": {
+   "n": 78,
+   "correct": 66,
+   "missed": 12
+  },
+  "multi-session": {
+   "n": 133,
+   "correct": 113,
+   "missed": 20
+  },
+  "single-session-assistant": {
+   "n": 56,
+   "correct": 52,
+   "missed": 4
+  },
+  "single-session-preference": {
+   "n": 30,
+   "correct": 27,
+   "missed": 3
+  },
+  "single-session-user": {
+   "n": 70,
+   "correct": 68,
+   "missed": 2
+  },
+  "temporal-reasoning": {
+   "n": 133,
+   "correct": 117,
+   "missed": 16
+  }
+ },
+ "tokens": {
+  "gpt-5.4-mini": {
+   "in": 5689920,
+   "out": 181485
+  },
+  "gpt-4o-2024-08-06": {
+   "in": 148958,
+   "out": 847
+  }
+ }
+}

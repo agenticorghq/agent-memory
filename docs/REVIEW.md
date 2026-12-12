@@ -1,6 +1,9 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 48](#round-48-2026-12-12-the-full-longmemeval-qa-with-gpt-readers) (the first paid run over
+all 500 questions: 88.6 % with gpt-5.4-mini and 85.0 % with gpt-4o, graded by the official GPT-4o
+judge), is first below, then
 [round 47](#round-47-2026-12-11-the-evidence-fits-a-12k-context) (a deep recall reads the vector
 list 200 deep and dates in the question count by default; with the retrieved user turns packed
 densely, a 12k context holds all the evidence for 99.5 % of LongMemEval questions and a 6k one for
@@ -135,6 +138,28 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 48 (2026-12-12): the full LongMemEval QA with GPT readers
+
+A paid run (owner's approval of 2026-12-12) over all 500 LongMemEval-S questions. The readers got the
+round-47 shipped ranking packed densely at 12k, in the official reader template, and the official
+GPT-4o judge (`gpt-4o-2024-08-06`, official templates) graded every answer
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round48/README.md)). No code
+change, no decision.
+
+| reader | correct | reference |
+| --- | ---: | --- |
+| gpt-5.4-mini, medium effort | 443 / 500 (88.6 %) | Mastra, gpt-5-mini: 94.9 % (gpt-5-mini is now retired at OpenAI) |
+| gpt-4o-2024-08-06, official settings | 425 / 500 (85.0 %) | Mastra, gpt-4o: 84.2 %; ours in I2: 85.3 % |
+
+Misses (gpt-5.4-mini / gpt-4o): multi-session 20 / 28, temporal 16 / 23, knowledge-update 12 / 8,
+preference 3 / 9, assistant 4 / 5, user 2 / 2. Evidence is in the context for 99.5 % of the scored
+questions, so the reader is what is left. Cost about $21.
+
+### Open
+
+- The reader is the gap: date arithmetic and over-abstention account for most of the gpt-5.4-mini
+  misses. Next: computed dates in the packed headers (`lme_i4_pack.py` rel), measured on this run.
 
 ## Round 47 (2026-12-11): the evidence fits a 12k context
 
