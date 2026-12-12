@@ -1,0 +1,202 @@
+[
+ {
+  "question_id": "2ce6a0f2",
+  "baseline": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "timeline": [
+   true,
+   false,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   false,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "76d63226",
+  "baseline": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "timeline": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "9aaed6a3",
+  "baseline": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "timeline": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "a3838d2b",
+  "baseline": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "timeline": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "d851d5ba",
+  "baseline": [
+   false,
+   false,
+   false,
+   true
+  ],
+  "timeline": [
+   true,
+   false,
+   false,
+   false
+  ],
+  "timeline_reworded_3_runs": [
+   false,
+   false,
+   true
+  ]
+ },
+ {
+  "question_id": "15745da0",
+  "baseline": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "timeline": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "73d42213",
+  "baseline": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "timeline": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "timeline_reworded_3_runs": [
+   false,
+   false,
+   false
+  ]
+ },
+ {
+  "question_id": "75832dbd",
+  "baseline": [
+   true,
+   false,
+   true,
+   true
+  ],
+  "timeline": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "gpt4_21adecb5",
+  "baseline": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "timeline": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "timeline_reworded_3_runs": [
+   true,
+   true,
+   true
+  ]
+ },
+ {
+  "question_id": "gpt4_ab202e7f",
+  "baseline": [
+   true,
+   false,
+   true,
+   true
+  ],
+  "timeline": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "timeline_reworded_3_runs": [
+   false,
+   true,
+   false
+  ]
+ }
+]
