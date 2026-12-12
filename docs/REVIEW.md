@@ -139,6 +139,18 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 49 (2026-12-12): a dated-event timeline for the reader (no gain)
+
+Every dated mention in the user messages of the context ("on July 17th", "last Thursday", "two
+weeks ago") was resolved to a calendar date and listed after the history, oldest first, with no
+LLM (`tools/lme_timeline.py`). On the 118-question sample with Haiku 5.5 readers and a Sonnet
+grader (the OpenAI account had no credits for the GPT-4o judge), it scored 109 against 109. In
+repeat runs of the 10 questions that changed, it was 25 of 40 against 28. It reliably fixes one
+question and reliably breaks two: the reader takes the list as the whole record, abstaining when
+the answer is not on it and counting only listed items. Nothing ships
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round49/README.md)). No
+code change, no decision.
+
 ## Round 48 (2026-12-12): the full LongMemEval QA with GPT readers
 
 A paid run (owner's approval of 2026-12-12) over all 500 LongMemEval-S questions. The readers got the
