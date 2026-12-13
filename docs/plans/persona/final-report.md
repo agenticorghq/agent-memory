@@ -198,11 +198,19 @@ The 31 M6 Recall calls include a historical lookup that M1 could not execute.
 | 100k | Off | 15/16 → 17/17 | .8926 | 2.66 / 7.31 / 651.76 | 415,548 |
 | 1k | Real | 16/16 → 17/17 | .9091 | 43.80 / 91.03 / 91.76 | 401,336 |
 | 10k | Real | 16/16 → 17/17 | .9014 | 17.53 / 26.24 / 54.87 | 444,088 |
+| 100k | Real | Unmeasured → 17/17 | .9014 | 21.72 / 48.67 / 362.21 | 816,016 |
 
 The vectors-off series regained the missing second hop at 100k. The explicit
 historical query took 651.76 ms at that size. The other 30 Recall calls all
 finished within 7.31 ms. These are small diagnostic samples. The 1k real-vector
 run shared the machine with other jobs.
+
+With real embeddings the 100k fit profile passed **44/44**. The 30 requests
+without an explicit revision measured 21.28 / 47.84 / 48.67 ms. The revision
+lookup took 362.21 ms and accounts for the higher overall p99. The
+[historical SQL experiment](history-profile.md) found repeated work in the
+closed-version scan. The alternative query remains experimental. This
+one-profile scale check does not change the reserved split's score.
 
 The [mixed-load comparison](m6-results.md#25-arrivals-per-second-at-100k)
 uses synthetic stored vectors and real query embeddings. At 25 arrivals/s

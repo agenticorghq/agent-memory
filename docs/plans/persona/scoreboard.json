@@ -3733,6 +3733,50 @@
           "p99": 26244,
           "slowest": "c-private-after"
         }
+      },
+      "model100k": {
+        "passed": 44,
+        "completed": 44,
+        "unsupported": 0,
+        "blocked": 0,
+        "errors": 0,
+        "injected": 0,
+        "primary_at_10": {
+          "complete": 17,
+          "complete_rate": 1.0,
+          "f1": 0.44334097275273743,
+          "mrr": 0.8627450980392157,
+          "n": 17,
+          "ndcg": 0.9014327151287487,
+          "precision": 0.3333333333333333,
+          "recall": 1.0
+        },
+        "engine_git_sha": "bc1483187e078d4a25fb1b0d1dd30ed66015c8f98aa79417e3a01538eb800f2b",
+        "size": 100000,
+        "vectors": true,
+        "benchmark_peak_kib": 816016,
+        "negative_recall_probes": 11,
+        "recall_us": {
+          "n": 31,
+          "p50": 21720,
+          "p95": 48674,
+          "p99": 362211,
+          "slowest": "c-revision-known-at"
+        },
+        "recall_tokens": {
+          "n": 31,
+          "mean": 200.484,
+          "p50": 107,
+          "p95": 423,
+          "p99": 452
+        },
+        "current_recall_us": {
+          "n": 30,
+          "p50": 21280,
+          "p95": 47843,
+          "p99": 48674,
+          "slowest": "c-injected-untrusted-off"
+        }
       }
     }
   },

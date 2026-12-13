@@ -79,7 +79,8 @@ and transport. The optional CLI memory assertion needs GNU `/usr/bin/time`.
 Use the daemon and corpus tests for full retrieval latency.
 
 Run each archive size in its own process for independent peak RSS. The first
-three use lexical and graph retrieval. The last two also embed every stored row.
+series uses lexical and graph retrieval. The second also embeds every stored
+row. M6 added the 100k real-embedding run, which took about 34 minutes here.
 Each archive uses one profile. Report the four-profile fit, confirmation and
 reopen runs separately.
 
@@ -88,7 +89,7 @@ for n in 1000 10000 100000
 do
   "$bench" persona --backend sqlite --server --vectors off --sizes "$n" --out "$out/archive$n.json"
 done
-for n in 1000 10000
+for n in 1000 10000 100000
 do
   "$bench" persona --backend sqlite --server --vectors on --sizes "$n" --out "$out/model$n.json"
 done

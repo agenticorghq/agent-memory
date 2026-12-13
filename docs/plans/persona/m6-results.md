@@ -258,6 +258,18 @@ The 1k process peaked at 401,336 KiB and measured 43.80 / 91.03 / 91.76 ms
 while sharing the host with other work. Use the dedicated timing runs for
 latency comparisons.
 
+The supplemental **100k real-embedding** run completed in 2,029.87 seconds
+with a peak of 816,016 KiB for the full benchmark process, including model,
+archive and harness. The single fit profile passed 44/44, with 17/17 primary
+groups, .9014 NDCG, .8627 MRR and no injections on the 11 factual negatives.
+The 31 Recall calls averaged 200.48 estimated tokens. Their p50 / p95 / p99
+was 21.72 / 48.67 / 362.21 ms. The longest call requested a knowledge revision.
+Excluding that one call gives 21.28 / 47.84 / 48.67 ms. The 10k and 100k
+real-vector runs had equal primary coverage and NDCG. M1 and M5 stopped at
+10k real embeddings, so there is no corresponding earlier 100k measurement.
+The [historical SQL study](history-profile.md) used two read-only copies
+taken during background loading, before the foreground checks.
+
 The separate fleet test used 20 agents with 1,000 memories each, eight open
 slots, two clients and 1,000 requests per row. The load was 90% lexical Recall
 and 10% Remember. All 3,000 requests succeeded.
