@@ -39,7 +39,10 @@ message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string au
 // memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
-                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8; }
+                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8;
+                       RecallEventSpan event_span = 9; }
+// Elapsed UTC calendar days between two packed events, in chronological order.
+message RecallEventSpan { string first_ref = 1; string last_ref = 2; optional uint32 calendar_days = 3; }
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }

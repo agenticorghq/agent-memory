@@ -463,6 +463,14 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 **Typed results** (they carry what `data.text` renders, so a host using `render: none` loses nothing):
 
 - `knowledge_revision` identifies the assertion snapshot used for this response. Reuse it with `as_of` to distinguish what was known at the time from later corrections. Historical search uses stored assertions, without unversioned ranking signals, relationship summaries or vector expansion. Erasure and active always-rules apply at read time.
+- `event_span` is present for a supported two-event comparison when both
+  chronological endpoints fit and structured memories are enabled. Its
+  `first_ref` and `last_ref` identify two distinct returned events.
+  `calendar_days` counts UTC date boundaries between their effective
+  timestamps. Zero means the same UTC day. This read-time calculation
+  leaves the stored records unchanged. Older servers may omit it.
+  An unsatisfied comparison returns no span. An explicit `as_of` anchors
+  relative dates. Otherwise the request clock is the anchor.
 - `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
 - `rules`: every delivered rule ([recall §8](agent-memory-recall.md#8-rules-delivery)), in delivery
   order, with `via` (`always`, `target`, `applies_to`, `path`) and the walk path; never dropped.
@@ -1641,7 +1649,10 @@ message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string au
 // memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
-                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8; }
+                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8;
+                       RecallEventSpan event_span = 9; }
+// Elapsed UTC calendar days between two packed events, in chronological order.
+message RecallEventSpan { string first_ref = 1; string last_ref = 2; optional uint32 calendar_days = 3; }
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }
