@@ -32,14 +32,14 @@ message RememberOutput { repeated Written written = 1; repeated string supersede
 message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
-                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11; }
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
 message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
                           string text = 6; }
 // memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
-                       repeated string unmatched_terms = 6; }   // query terms no memory contains (storage §10.3); round 11
+                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8; }
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }

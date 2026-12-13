@@ -583,6 +583,20 @@ pub fn generate(seed: u64, split: Split, persona: usize, size: usize) -> (Histor
         );
     }
 
+    // Repeat the exact valid-time question after correction using the knowledge
+    // snapshot returned before the report. Bind the real revision, never a clock guess.
+    d.recall(
+        10,
+        review,
+        json!({"query": ask_residence, "about": [name], "as_of": d.stamp(4),
+            "known_at_revision":{"$revision":"residence-before-report"}}),
+        Gold {
+            required_text: vec![old_home.into()],
+            forbidden_text: vec![new_home.into()],
+            forbidden: vec!["residence-corrected".into()],
+            ..evidence("c-revision-known-at", "temporal_revision", &[&["residence-original"]])
+        },
+    );
     super::continuity::append(&mut d.steps, &mut d.gold, start + 12 * DAY, split);
     append_capacity(&mut d, split);
     (

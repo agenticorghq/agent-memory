@@ -20,6 +20,7 @@ pub struct SqliteWriteTxn {
     pub(crate) slot: Arc<WriterSlot>,
     pub(crate) background: bool,
     next_sp: u64,
+    pub(crate) knowledge_clock: bool,
     /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
     pub(crate) stage: Option<Arc<WalStage>>,
     /// The pipeline backlog counter's change, applied when the commit succeeds.
@@ -35,6 +36,7 @@ impl SqliteWriteTxn {
         full: bool,
         stage: Option<Arc<WalStage>>,
         pending: Pending,
+        schema_version: u32,
     ) -> Result<Self, StoreError> {
         let sync = if full && !background { "FULL" } else { "NORMAL" };
         let r = conn.execute_batch(&format!("PRAGMA synchronous = {sync}; BEGIN IMMEDIATE"));
@@ -42,11 +44,22 @@ impl SqliteWriteTxn {
             slot.put(conn);
             return Err(err("begin", e));
         }
+        let version = match crate::migrate::user_version(&conn) {
+            Ok(version) if version <= schema_version => version,
+            result => {
+                let _ = conn.execute_batch("ROLLBACK");
+                slot.put(conn);
+                return Err(result
+                    .err()
+                    .unwrap_or_else(|| StoreError::new(StoreErrorKind::VersionUnsupported, "the store schema is newer than this writer")));
+            }
+        };
         Ok(Self {
             conn: Some(conn),
             slot,
             background,
             next_sp: 0,
+            knowledge_clock: version >= crate::history::SCHEMA_VERSION,
             stage,
             tally: Tally::new(pending),
         })
@@ -279,6 +292,13 @@ impl WriteTxn for SqliteWriteTxn {
             n += 1;
         }
         Ok(n)
+    }
+
+    fn invalidate_assertion_history(&mut self, rids: &[MemRid]) -> Result<(), StoreError> {
+        for rid in rids {
+            crate::history::invalidate_memory(self.c(), rid.0 as i64)?;
+        }
+        Ok(())
     }
 
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError> {
@@ -569,38 +589,14 @@ impl WriteTxn for SqliteWriteTxn {
     }
 
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError> {
-        let idem = match (&e.idempotency_key, &e.input_hash, &e.response) {
-            (Some(k), Some(h), Some(r)) => Some((k.clone(), h.clone(), r.clone())),
-            _ => None,
-        };
-        let seq: i64 = self
-            .c()
-            .prepare_cached(
-                "INSERT INTO ops_log(at, op, caller, session_id, affected, idempotency_key, input_hash, result, response)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq",
-            )
-            .and_then(|mut st| {
-                st.query_row(
-                    params![
-                        e.at,
-                        e.op,
-                        e.caller,
-                        e.session,
-                        json::array(&e.affected),
-                        idem.as_ref().map(|i| i.0.clone()),
-                        idem.as_ref().map(|i| i.1.clone()),
-                        e.result,
-                        idem.as_ref().map(|i| i.2.clone())
-                    ],
-                    |r| r.get(0),
-                )
-            })
-            .map_err(|e| err("append_ops", e))?;
-        Ok(Revision(seq as u64))
+        crate::ops::append(self.c(), e)
     }
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         let rev = self.reads().revision()?;
+        if self.knowledge_clock {
+            crate::history::advance(self.c())?;
+        }
         let Some(c) = self.conn.take() else {
             return Err(rows::integrity("transaction"));
         };
@@ -713,6 +709,9 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
         self.tally.purge(self.conn.as_ref().expect("open"))?;
+        if self.knowledge_clock {
+            crate::history::purge(self.c())?;
+        }
         crate::maintain::purge_all_content(self.c(), now, reason)
     }
 

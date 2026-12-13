@@ -21,11 +21,12 @@ use agent_memory_proto::v1::{self as wire, AboutInput, AboutItem, AboutOutput, A
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{Kind, Trust};
+use crate::model::identity::{CoreStatus, LineageRole};
 use crate::model::{node_to_wire, predicates};
 use crate::read::entities::{ambiguous, resolve, Resolved};
 use crate::read::recall::{pack, rank};
 use crate::read::walk::{self, Key};
-use crate::read::{about_sections, about_sources};
+use crate::read::{about_sections, about_sources, privacy::Privacy, trace};
 use crate::render::Text;
 use crate::sanitize::for_render;
 use crate::storage::*;
@@ -35,6 +36,86 @@ pub const DEFAULT_MAX_TOKENS: u32 = 800;
 pub const DEFAULT_PER_SECTION: u32 = 5;
 /// Mentions read per entity for its sections.
 const MENTIONS: u32 = 2_000;
+
+fn admitted_memories(
+    txn: &dyn ReadTxn,
+    mut memories: Vec<Memory>,
+    filter: &MemoryFilter,
+    scope: EpisodeEvidenceScope,
+    privacy: &Privacy,
+) -> Result<Vec<Memory>, StoreError> {
+    memories.retain(|m| !m.is_rule() && filter.admits(m) && m.valid_from <= scope.effective_at);
+    let rids: Vec<MemRid> = memories.iter().map(|m| m.rid).collect();
+    let private = privacy.hidden_memories(txn, &rids)?;
+    let unsupported = trace::unsupported_memories(txn, &memories, scope, privacy)?;
+    let mut sources: Vec<SourceRid> = memories.iter().filter_map(|m| m.source.as_ref().map(|s| s.source)).collect();
+    sources.sort_unstable();
+    sources.dedup();
+    let available: std::collections::HashSet<SourceRid> = txn
+        .sources(&sources)?
+        .into_iter()
+        .filter(|s| s.first_read_at <= scope.effective_at && s.state != 2 && !privacy.hides_node(s.node) && !privacy.hides_text(&s.uri))
+        .map(|s| s.rid)
+        .collect();
+    memories.retain(|m| {
+        !private.contains(&m.rid) && !unsupported.contains(&m.rid) && m.source.as_ref().is_none_or(|s| available.contains(&s.source))
+    });
+    Ok(memories)
+}
+
+fn admitted_cores(
+    txn: &dyn ReadTxn,
+    mut cores: Vec<CoreMemory>,
+    filter: &MemoryFilter,
+    scope: EpisodeEvidenceScope,
+    privacy: &Privacy,
+) -> Result<Vec<CoreMemory>, StoreError> {
+    cores.retain(|c| {
+        c.status.in_self_model()
+            && c.proposed_at <= scope.effective_at
+            && c.activated_at.is_none_or(|t| t <= scope.effective_at)
+            && c.counterpart.is_none_or(|n| !privacy.hides_node(n))
+    });
+    let mut admitted = Vec::new();
+    for c in cores {
+        let mut rids = vec![c.memory];
+        if let Some(seq) = c.last_change {
+            if txn.identity_change(seq)?.is_some_and(|change| change.at > scope.effective_at) {
+                continue;
+            }
+            let support: Vec<_> = txn
+                .identity_lineage(seq)?
+                .into_iter()
+                .filter(|l| l.role == LineageRole::Support)
+                .collect();
+            for l in &support {
+                rids.extend(txn.by_id(&l.memory_id)?);
+            }
+            if rids.len() != 1 + support.len() {
+                continue;
+            }
+        }
+        let rows = admitted_memories(txn, txn.memories(&rids)?, filter, scope, privacy)?;
+        if rids.iter().all(|rid| rows.iter().any(|m| m.rid == *rid)) {
+            admitted.push(c);
+        }
+    }
+    Ok(admitted)
+}
+
+fn redact_node_view(node: &mut Node, at: Millis, privacy: &Privacy) {
+    if node.updated_at > at {
+        node.aliases.clear();
+        node.identities.clear();
+        node.summary = None;
+    } else {
+        node.aliases.retain(|s| !privacy.hides_text(s));
+        node.identities.retain(|s| !privacy.hides_text(s));
+        if node.summary.as_ref().is_some_and(|s| privacy.hides_text(s)) {
+            node.summary = None;
+        }
+    }
+}
 
 /// A section's family (claims in `social` and `work` are relations only).
 fn relation_family(pred: &str) -> bool {
@@ -212,6 +293,15 @@ fn side_effects(ctx: &Ctx, input: &AboutInput, node: &Node, shown: &[(MemRid, St
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: AboutInput = decode_input(input)?;
+    for _ in 0..2 {
+        if let Some(output) = read(ctx, &input)? {
+            return Ok(output);
+        }
+    }
+    Err(ApiError::busy_because("privacy state changed during read", 100))
+}
+
+fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
     if max_tokens == 0 || max_tokens > 8_000 {
         return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 8,000"));
@@ -246,41 +336,104 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if input.as_of.is_some() {
         filter.at = TimeSel::AsOf(t);
     }
+    filter.min_trust = Some(Trust::Agent);
     filter.own_trajectory = ctx.meta.trajectory.clone();
     let store = ctx.store()?.clone();
-    let txn = store.read()?;
-    let txn = txn.as_ref();
-    let (node, by) = match resolve(txn, &input.entity)? {
-        Resolved::One(n, by) => (*n, by),
-        Resolved::Ambiguous(ns) => return Err(ambiguous(txn, &input.entity, &ns, "entity", ctx.now)?),
-        Resolved::NotFound => {
-            return Err(ApiError::not_found(format!("no entity \"{}\" in this memory", for_render(&input.entity))).field("entity"))
-        }
+    let snapshot = store.read()?;
+    let txn = snapshot.as_ref();
+    let privacy = Privacy::load(txn)?;
+    let episode_scope = EpisodeEvidenceScope {
+        effective_at: t,
+        knowledge_revision: txn.knowledge_revision()?,
+        include_untrusted: false,
     };
+    let not_found = || ApiError::not_found(format!("no entity \"{}\" in this memory", for_render(&input.entity))).field("entity");
+    let available_node =
+        |n: &Node| n.created_at <= t && n.trust != Trust::External && !privacy.hides_node(n.rid) && !privacy.hides_text(&n.name);
+    let (mut node, by, inspecting_placeholder) = match resolve(txn, &input.entity)? {
+        Resolved::One(n, by) => {
+            let inspecting = input.as_of.is_none()
+                && matches!(by, wire::ResolvedBy::Name | wire::ResolvedBy::Ref)
+                && privacy.is_completed_placeholder(n.rid);
+            let uncertain_alias = n.updated_at > t && matches!(by, wire::ResolvedBy::Alias | wire::ResolvedBy::Identity);
+            if !(available_node(&n) || inspecting) || uncertain_alias {
+                return Err(not_found());
+            }
+            (*n, by, inspecting)
+        }
+        Resolved::Ambiguous(mut ns) => {
+            ns.retain(|n| available_node(n) && n.updated_at <= t);
+            match ns.len() {
+                0 => return Err(not_found()),
+                1 => {
+                    let n = ns.remove(0);
+                    let by = if input.entity.trim() == n.r#ref {
+                        wire::ResolvedBy::Ref
+                    } else if crate::text::name_key(&input.entity) == n.name_key {
+                        wire::ResolvedBy::Name
+                    } else {
+                        wire::ResolvedBy::Alias
+                    };
+                    (n, by, false)
+                }
+                _ => {
+                    for n in &mut ns {
+                        n.summary = Some(String::new());
+                    }
+                    let error = ambiguous(txn, &input.entity, &ns, "entity", t)?;
+                    drop(snapshot);
+                    return if privacy.is_current(store.read()?.as_ref())? {
+                        Err(error)
+                    } else {
+                        Ok(None)
+                    };
+                }
+            }
+        }
+        Resolved::NotFound => return Err(not_found()),
+    };
+    let inspection_privacy = inspecting_placeholder.then(|| privacy.for_placeholder_inspection(node.rid));
+    let visible = inspection_privacy.as_ref().unwrap_or(&privacy);
+    redact_node_view(&mut node, t, visible);
 
     // Rules: the entity as target or applies_to, and the walk's targets.
     let mut delivered = Vec::new();
     if want(AboutSection::Rules) {
-        let rules = walk::rules_at(txn, t)?;
-        let w = walk::walk(txn, &filter, &[(Key::Node(node.rid), node.name.clone())], &[], 3)?;
+        let rules = visible.filter_rules(txn, walk::rules_at(txn, ctx.now)?)?;
+        let depth = if input.as_of.is_some() { 0 } else { 3 };
+        let w = walk::walk_scoped(txn, &filter, &[(Key::Node(node.rid), node.name.clone())], &[], depth, visible)?;
         delivered = walk::deliver(&rules, &[node.rid], &w);
+        for rule in &rules {
+            if rule.rule.rule_scope == Some(crate::model::enums::RuleScope::Always)
+                && rule.rule.status == crate::model::enums::Status::Active
+                && !delivered.iter().any(|d| d.rule.rule.rid == rule.rule.rid)
+            {
+                delivered.push(walk::Delivery {
+                    rule: rule.clone(),
+                    via: wire::RuleVia::Always,
+                    path: vec![],
+                });
+            }
+        }
     }
 
     // The entity's memories (every role), then the sections they fall in.
     let mentions = txn.mentions_of(node.rid, MentionOrder::Recent, &filter, MENTIONS)?;
+    let mut candidates_exhausted = mentions.next_offset.is_some();
     let mut seen = std::collections::HashSet::new();
     let rids: Vec<MemRid> = mentions.items.iter().map(|m| m.memory).filter(|r| seen.insert(*r)).collect();
-    let mems: Vec<Memory> = txn
-        .memories(&rids)?
-        .into_iter()
-        .filter(|m| !m.is_rule() && filter.admits(m))
-        .collect();
+    let mems = admitted_memories(txn, txn.memories(&rids)?, &filter, episode_scope, visible)?;
+    let scoped_stats = input.as_of.is_some() || !visible.is_empty() || rids.len() != mems.len();
+    let stats = if want(AboutSection::Relationship) || want(AboutSection::Appraisal) {
+        about_sections::stats_of(txn, &node, &mems, scoped_stats)?
+    } else {
+        Default::default()
+    };
     // C4a: a document's anchored memories show in its sources section, not in facts or episodes.
-    let srcs = about_sources::build(txn, &node, &mems)?;
+    let srcs = about_sources::build(txn, &node, &mems, t, visible)?;
     let mems: Vec<Memory> = if about_sources::is_document(&node) {
-        let own: Vec<SourceRid> = srcs.sources.iter().map(|s| s.rid).collect();
         mems.into_iter()
-            .filter(|m| !m.source.as_ref().is_some_and(|s| own.contains(&s.source)))
+            .filter(|m| !m.source.as_ref().is_some_and(|s| srcs.own.contains(&s.source)))
             .collect()
     } else {
         mems
@@ -328,8 +481,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .collect();
     others.sort();
     others.dedup();
-    let other_nodes = txn.nodes(&others)?;
-    let edge_mems = txn.memories(&edges.iter().map(|e| e.memory).collect::<Vec<_>>())?;
+    let mut other_nodes = txn.nodes(&others)?;
+    other_nodes.retain(|n| n.created_at <= t && n.trust != Trust::External && !visible.hides_node(n.rid) && !visible.hides_text(&n.name));
+    for n in &mut other_nodes {
+        redact_node_view(n, t, visible);
+    }
+    let edge_mems = admitted_memories(
+        txn,
+        txn.memories(&edges.iter().map(|e| e.memory).collect::<Vec<_>>())?,
+        &filter,
+        episode_scope,
+        visible,
+    )?;
     let mut relations: Vec<(AboutRelation, String)> = Vec::new();
     for e in &edges {
         let out = e.subject == node.rid;
@@ -371,10 +534,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let mut any = filter.clone();
         any.at = TimeSel::Any;
         let page = txn.mentions_of(node.rid, MentionOrder::Recent, &any, MENTIONS)?;
+        candidates_exhausted |= page.next_offset.is_some();
         let mut rids: Vec<MemRid> = page.items.iter().map(|m| m.memory).collect();
         rids.sort();
         rids.dedup();
-        let mut v: Vec<Memory> = txn.memories(&rids)?.into_iter().filter(|m| !m.is_rule()).collect();
+        let mut v = admitted_memories(txn, txn.memories(&rids)?, &any, episode_scope, visible)?;
         v.sort_by(|a, b| {
             a.valid_from
                 .cmp(&b.valid_from)
@@ -391,8 +555,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     for d in &delivered {
         text.rule(pack::delivered_line(d));
     }
-    for l in crate::read::reminders::lines(txn, &[node.rid], &[], &[])? {
-        text.line("REMINDERS", l);
+    if input.as_of.is_none() {
+        for l in crate::read::reminders::lines(txn, &[node.rid], &[], &[])? {
+            if !visible.hides_text(&l) {
+                text.line("REMINDERS", l);
+            }
+        }
     }
     let rules_tokens = estimate_tokens(&text.render());
     let mut warnings = Vec::new();
@@ -430,7 +598,14 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         // `about self` adds what the agent knows about itself: its self-knowledge core memories
         // (recall §5.2), whole lines within the profile's share.
         if node.is_self {
-            for l in about_sections::self_knowledge(txn)? {
+            let cores = admitted_cores(
+                txn,
+                txn.core_memories(&[CoreStatus::Active, CoreStatus::Probation])?,
+                &filter,
+                episode_scope,
+                visible,
+            )?;
+            for l in about_sections::self_knowledge(txn, &cores)? {
                 let c = estimate_tokens(&l) + 1;
                 if c > b {
                     bud.truncated = true;
@@ -474,7 +649,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         });
     }
     if want(AboutSection::Relationship) {
-        match about_sections::relationship(txn, &node, &mems, &item)? {
+        let core = admitted_cores(
+            txn,
+            txn.relationship(node.rid)?.into_iter().collect(),
+            &filter,
+            episode_scope,
+            visible,
+        )?
+        .pop();
+        match about_sections::relationship(txn, &node, &mems, &stats, core, &item)? {
             Some(rel) => {
                 let (s, n, next) = bud.page(&input, ("relationship", "RELATIONSHIP (yours)", 'p'), &rel.lines, 15, &mut text)?;
                 cursor_hint = cursor_hint.or(next.map(|c| ("relationship", c)));
@@ -511,7 +694,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     }
     if want(AboutSection::Appraisal) {
-        match about_sections::appraisal(txn, &node, &mems, &item)? {
+        match about_sections::appraisal(&mems, &stats, &item) {
             Some(ap) => {
                 let (s, n, next) = bud.page(&input, ("appraisal", "APPRAISAL", 'a'), &ap.lines, 5, &mut text)?;
                 cursor_hint = cursor_hint.or(next.map(|c| ("appraisal", c)));
@@ -537,7 +720,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             node.r#ref
         ));
     }
-    side_effects(ctx, &input, &node, &shown)?;
+    drop(snapshot);
+    if !privacy.is_current(store.read()?.as_ref())? {
+        return Ok(None);
+    }
+    side_effects(ctx, input, &node, &shown)?;
     let rendered = text.render();
     if ctx.render_text() {
         out.text = rendered.clone();
@@ -546,5 +733,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     o.text = Some(rendered);
     o.truncated = bud.truncated;
     o.warnings = warnings;
-    Ok(o)
+    if candidates_exhausted {
+        o.degraded.push("about_candidates_exhausted".into());
+    }
+    Ok(Some(o))
 }

@@ -248,6 +248,113 @@ fn recall_budget_cuts_memories_never_rules() {
 }
 
 #[test]
+fn recall_keeps_cross_session_support_with_a_crowded_head() {
+    let f = Fx::new();
+    let depot = "Fort Juniper";
+    let lead = "Beatrice Vale";
+    let anchor = f.remember(
+        "Fort Juniper assigned Beatrice Vale as flood response lead. Beatrice Vale leads the evacuation.",
+        None,
+        &[depot, lead],
+    );
+    for i in 0..28 {
+        f.remember(
+            &format!("Fort Juniper flood response log number {i} records generator tests and override drills."),
+            None,
+            &[depot],
+        );
+    }
+    let other_session = RequestMeta {
+        session: Some(Session {
+            id: "facilities".into(),
+            ..Default::default()
+        }),
+        ..meta()
+    };
+    f.clock.set(T0 + 1_000).unwrap();
+    let duty: RememberOutput = data(&f.call(
+        &Caller::agent(A, "dev_r"),
+        "Remember",
+        other_session,
+        RememberInput {
+            text: "Beatrice Vale keeps the generator override in a locked red drawer.".into(),
+            about: vec![lead.into()],
+            ..Default::default()
+        },
+    ));
+    let duty = &duty.written[0].r#ref;
+    f.settle();
+    let input = RecallInput {
+        about: vec![depot.into()],
+        k: Some(2),
+        max_tokens: Some(250),
+        ..q("Fort Juniper flood response lead and the location of their generator override")
+    };
+    let (out, reply) = f.recall(input.clone());
+    let refs: Vec<_> = out.memories.iter().map(|m| &m.r#ref).collect();
+    assert_eq!(refs, [&anchor, duty], "{}", out.text);
+    assert!(reply.tokens <= 250);
+    assert!(out.text.contains(&anchor) && out.text.contains(duty));
+
+    let (past, _) = f.recall(RecallInput {
+        as_of: Some(agent_memory_core::proto::time::ms_timestamp(T0)),
+        ..input
+    });
+    assert!(!past.memories.iter().any(|m| m.r#ref == *duty));
+    assert!(!past.text.contains(duty));
+}
+
+#[test]
+fn recall_follows_a_unique_bridge_for_a_paraphrase_and_resists_ambiguous_alternatives() {
+    let f = Fx::new();
+    let observatory = "Bellflower Observatory";
+    let custodian = "Selma Noor";
+    let anchor = f.remember(
+        "Bellflower Observatory lists Selma Noor as instrument custodian.",
+        None,
+        &[observatory, custodian],
+    );
+    let room = f.remember("Selma Noor holds the only permit for the eastern dome.", None, &[custodian]);
+    for i in 0..28 {
+        f.remember(
+            &format!("Bellflower Observatory instrument inspection log for visitor window number {i}."),
+            None,
+            &[observatory],
+        );
+    }
+    f.settle();
+    let input = RecallInput {
+        about: vec![observatory.into()],
+        k: Some(2),
+        ..q("Who is the Bellflower Observatory instrument custodian, and what can they let visitors see?")
+    };
+    let (out, _) = f.recall(input.clone());
+    let refs: Vec<_> = out.memories.iter().map(|m| &m.r#ref).collect();
+    assert_eq!(refs, [&anchor, &room], "{}", out.text);
+
+    f.remember("Selma Noor holds the only permit for the western dome.", None, &[custodian]);
+    f.settle();
+    let (out, _) = f.recall(input);
+    assert!(out.memories.iter().any(|m| m.r#ref == anchor));
+    assert!(out.memories.iter().all(|m| !m.text.contains("only permit")), "{}", out.text);
+}
+
+#[test]
+fn compact_lookup_needs_more_than_one_coincidental_word() {
+    let f = Fx::new();
+    f.remember("A saffron crocus flowers in autumn.", None, &[]);
+    f.settle();
+    let (missing, _) = f.recall(q("saffron wool cardigan"));
+    assert_eq!(missing.answer_status.as_deref(), Some("abstain"));
+    assert!(missing.memories.is_empty());
+    let saved = f.remember("The wool cardigan is in the closet.", None, &[]);
+    f.settle();
+    let (found, _) = f.recall(q("saffron wool cardigan"));
+    assert_eq!(found.answer_status.as_deref(), Some("answerable"));
+    assert!(found.memories.iter().any(|m| m.r#ref == saved));
+}
+
+#[test]
 fn check_verdicts_and_context_etag() {
     let f = Fx::new();
     f.remember(
@@ -498,4 +605,142 @@ fn rerank_reorders_the_top_candidates() {
     f.settle();
     let (_, meta) = f.recall(q("Maya bike"));
     assert!(meta.degraded.contains(&"rerank_unavailable".to_string()), "{:?}", meta.degraded);
+}
+
+#[test]
+fn recall_requires_an_explicit_matching_identity_to_disambiguate_namesakes() {
+    let f = Fx::new();
+    let link = |identity: &str, name: &str| {
+        let out: EntityLinkOutput = data(&f.call(
+            &Caller::admin("adm"),
+            "EntityLink",
+            RequestMeta {
+                agent: A.into(),
+                ..Default::default()
+            },
+            EntityLinkInput {
+                name: Some(name.into()),
+                identity: Some(identity.into()),
+                kind: Some("person".into()),
+                ..Default::default()
+            },
+        ));
+        out.node.unwrap()
+    };
+    let one = link("people:sam-amber", "Sam Lee");
+    let two = link("people:sam-violet", "Sam Lee");
+    let unrelated = link("people:alex", "Alex Park");
+    let amber = f.remember(
+        "Sam Lee depends on the amber briefing.",
+        Some((&one.r#ref, "DEPENDS_ON", "Amber Briefing")),
+        &[],
+    );
+    let violet = f.remember(
+        "Sam Lee depends on the violet briefing.",
+        Some((&two.r#ref, "DEPENDS_ON", "Violet Briefing")),
+        &[],
+    );
+    f.remember(
+        "The amber lead relies on the violet lead.",
+        Some((&one.r#ref, "DEPENDS_ON", &two.r#ref)),
+        &[],
+    );
+    let always = f.rule("Record all briefing actions.", Polarity::Require, "Audit", None, RuleScope::Always);
+    let amber_rule = f.rule(
+        "Use the amber checklist.",
+        Polarity::Require,
+        "Amber Briefing",
+        None,
+        RuleScope::OnMatch,
+    );
+    let violet_rule = f.rule(
+        "Use the violet checklist.",
+        Polarity::Require,
+        "Violet Briefing",
+        None,
+        RuleScope::OnMatch,
+    );
+    let capture = f.agent(
+        "Capture",
+        CaptureInput {
+            events: vec![CaptureEvent {
+                event: Some(capture_event::Event::Episode(EpisodeEvent {
+                    messages: [
+                        ("people:sam-amber", "Sam Lee briefing amberturn"),
+                        ("people:sam-violet", "Sam Lee briefing violetturn"),
+                    ]
+                    .into_iter()
+                    .map(|(identity, text)| CapturedMessage {
+                        role: "user".into(),
+                        author: Some(Author {
+                            identity: Some(identity.into()),
+                            name: "Sam Lee".into(),
+                            kind: "person".into(),
+                        }),
+                        text: text.into(),
+                        ..Default::default()
+                    })
+                    .collect(),
+                })),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+    );
+    assert!(capture.ok(), "{:?}", capture.raw().error);
+    f.settle();
+
+    // A previous explicit recall makes the second Sam part of this session's focus.
+    let prev = RecallInput {
+        about: vec![two.r#ref.clone()],
+        ..Default::default()
+    };
+    let (out, _) = f.recall(prev);
+    assert!(out.memories.iter().any(|m| m.r#ref == violet), "{}", out.text);
+
+    for about in [
+        vec![],
+        vec!["Sam Lee".into()],
+        vec![unrelated.id.clone()],
+        vec![one.r#ref.clone(), two.r#ref.clone()],
+    ] {
+        let (out, _) = f.recall(RecallInput {
+            about,
+            touched: Some(Touched {
+                entities: vec![two.r#ref.clone()],
+                ..Default::default()
+            }),
+            ..q("Sam Lee briefing")
+        });
+        assert_eq!(out.answer_status.as_deref(), Some("ambiguous"), "{}", out.text);
+        assert!(out.memories.is_empty() && out.evidence.is_empty(), "{}", out.text);
+        assert_eq!(out.rules.iter().map(|r| r.r#ref.as_str()).collect::<Vec<_>>(), [always.as_str()]);
+    }
+
+    for pin in [&one.id, &one.r#ref, &one.identities[0]] {
+        let (out, _) = f.recall(RecallInput {
+            about: vec![pin.clone()],
+            touched: Some(Touched {
+                entities: vec![two.r#ref.clone()],
+                ..Default::default()
+            }),
+            ..q("Sam Lee briefing")
+        });
+        assert_eq!(out.answer_status.as_deref(), Some("answerable"), "{}", out.text);
+        assert!(out.memories.iter().any(|m| m.r#ref == amber), "{}", out.text);
+        assert!(out.memories.iter().all(|m| m.r#ref != violet), "{}", out.text);
+        assert!(
+            out.evidence.iter().any(|s| s.author.as_deref() == Some(one.r#ref.as_str())),
+            "{:?}",
+            out.evidence
+        );
+        assert!(
+            out.evidence.iter().all(|s| s.author.as_deref() != Some(two.r#ref.as_str())),
+            "{:?}",
+            out.evidence
+        );
+        assert!(out.rules.iter().any(|r| r.r#ref == amber_rule));
+        assert!(out.rules.iter().all(|r| r.r#ref != violet_rule));
+        assert!(!out.text.contains("violet"), "{}", out.text);
+    }
 }

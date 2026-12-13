@@ -2237,6 +2237,16 @@ is ever written into another agent's store. Fan-out happens only for the admin:
   yielding to foreground work), so thousands of agents do not delay start-up. In Postgres an
   `ADD COLUMN` without a default is metadata-only (S-PG: 2.8-4.8 ms per schema, 23 s for 5,000), but
   the same style applies, so both backends share their migrations' shape.
+- **Knowledge history (SQLite migration 0010)** — the additive schema creates a per-store knowledge
+  clock plus sparse `memory_knowledge`, `episode_knowledge`, `episode_message_knowledge` and
+  `evidence_knowledge` tables. It does not rewrite existing memory rows. A deterministic per-store
+  cutover revision represents the state already present when the migration runs. Old rows without
+  extension rows are interpreted at that cutover. Subsequent memory assertions keep closed versions
+  in `assertion_versions`, while the live row holds the open version. Text replacement, source
+  deletion and node deletion remove affected historical content so revision history does not retain
+  identifying material. History queries are supported only from cutover through the current
+  revision. The memory backend implements the same assertion reads with transaction undo.
+  This change supplies no migration for populated Postgres stores.
 - Forward-only; derived indexes (FTS, `memory_codes`, trigram, `entity_stats`) are rebuilt by
   `maintain reindex`. Splitting the codes out of `memory_vectors` (round 11) is the pattern for such
   changes after release: a new table, filled by a background step from the existing rows, with the

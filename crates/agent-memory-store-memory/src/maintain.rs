@@ -116,6 +116,10 @@ impl Txn<'_> {
         }
         st.tombstones.extend(tombs);
         st.memories.clear();
+        st.assertion_revisions.clear();
+        st.assertion_births.clear();
+        st.assertion_versions.clear();
+        st.node_name_versions.clear();
         st.refs.clear();
         st.ids.clear();
         st.details.clear();
@@ -128,8 +132,11 @@ impl Txn<'_> {
         st.vectors.clear();
         st.vector_of.clear();
         st.episodes.clear();
+        st.episode_revisions.clear();
+        st.episode_message_revisions.clear();
         st.episode_ids.clear();
         st.evidence.clear();
+        st.evidence_revisions.clear();
         st.notes.clear();
         st.note_deltas.clear();
         st.watchpoints.clear();

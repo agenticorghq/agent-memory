@@ -66,7 +66,12 @@ fn pragmas(c: &Connection, cache_kib: i64, sync: &str, mmap: u64) -> Result<(), 
 
 /// Opens (creating if needed) the writer connection and brings the schema to the latest version.
 pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str, now: i64) -> Result<Connection, StoreError> {
+    if path.exists() {
+        let reader = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| err("open", e))?;
+        migrate::compatible_version(&reader, cfg.steps)?;
+    }
     let c = Connection::open(path).map_err(|e| err("open", e))?;
+    let version = migrate::compatible_version(&c, cfg.steps)?;
     let sync = match cfg.durability {
         Durability::Full => "FULL",
         Durability::Normal => "NORMAL",
@@ -82,7 +87,7 @@ pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str,
     // its old schema; the background migrator applies them later. A new file, or a store with a
     // step that cannot be served before, migrates here.
     let pending = migrate::pending(&c, cfg.steps)?;
-    let serve_old = migrate::user_version(&c)? >= 1 && !pending.is_empty() && pending.iter().all(|s| s.servable_before);
+    let serve_old = version >= 1 && !pending.is_empty() && pending.iter().all(|s| s.servable_before);
     if !serve_old {
         migrate::run(&c, cfg.steps, |c, step| {
             if step.version == 1 {
@@ -387,6 +392,7 @@ impl Store for SqliteStore {
             full,
             self.stage.clone(),
             self.pending.clone(),
+            migrate::latest(self.cfg.steps),
         )?))
     }
 

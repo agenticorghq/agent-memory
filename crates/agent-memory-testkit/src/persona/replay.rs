@@ -305,6 +305,9 @@ impl Replay<'_> {
                 }
             }
             if step.probe {
+                if let Some(rev) = env["data"].get("knowledge_revision").filter(|v| !v.is_null()) {
+                    self.bindings.revisions.insert(step.id.clone(), rev.clone());
+                }
                 self.bindings.observe(spec.name, &env["data"], out);
             }
         }
@@ -393,6 +396,7 @@ fn reply_error(reply: &Reply) -> String {
 
 #[derive(Default)]
 struct Bindings {
+    revisions: HashMap<String, Value>,
     to_ref: HashMap<String, String>,
     from_ref: HashMap<String, String>,
     episodes: HashMap<String, (String, Option<usize>)>,
@@ -417,6 +421,13 @@ impl Bindings {
     /// text or even consider unmarked strings. Failure prevents the request from being sent.
     fn resolve(&self, value: &Value) -> Result<Value, String> {
         Ok(match value {
+            Value::Object(object) if object.len() == 1 && object.contains_key("$revision") => {
+                let key = object["$revision"].as_str().ok_or("a revision must name a previous read")?;
+                self.revisions
+                    .get(key)
+                    .ok_or_else(|| format!("no knowledge revision for {key}"))?
+                    .clone()
+            }
             Value::Object(object) if object.len() == 1 && object.contains_key("$ref") => {
                 let label = object["$ref"].as_str().ok_or("a $ref placeholder must be a string")?;
                 Value::String(
@@ -565,6 +576,7 @@ fn observe_envelope(reply: &Reply, env: &Value, out: &mut Observation) {
     out.answer_status = match reply.code {
         Some(ErrorCode::Ambiguous) => Some("ambiguous".into()),
         Some(ErrorCode::Conflict) => Some("conflict".into()),
+        None if data["answer_status"].is_string() => data["answer_status"].as_str().map(str::to_owned),
         None if items(data.get("conflicts")).next().is_some() => Some("conflict".into()),
         _ => None,
     };

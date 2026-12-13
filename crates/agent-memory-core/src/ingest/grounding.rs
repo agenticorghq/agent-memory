@@ -1,0 +1,230 @@
+//! Conservative support checks on the prompt-visible source. These checks locate a candidate
+//! supporting span and detect common conflicts without trying to infer arbitrary entailment.
+
+use std::collections::HashSet;
+use std::ops::Range;
+
+use crate::model::episode::EpisodeMessage;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Span {
+    pub seq: u32,
+    pub bytes: Range<usize>,
+    pub text: String,
+}
+
+fn tokens(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase)
+}
+
+fn salient(word: &str) -> bool {
+    word.chars().count() > 2
+        && !word.chars().all(char::is_numeric)
+        && !matches!(
+            word,
+            "the"
+                | "and"
+                | "for"
+                | "with"
+                | "that"
+                | "this"
+                | "those"
+                | "there"
+                | "their"
+                | "they"
+                | "them"
+                | "from"
+                | "have"
+                | "has"
+                | "been"
+                | "was"
+                | "were"
+                | "about"
+                | "said"
+                | "says"
+                | "user"
+                | "assistant"
+                | "person"
+                | "yesterday"
+                | "today"
+                | "ago"
+                | "not"
+                | "never"
+                | "might"
+                | "plan"
+                | "would"
+                | "will"
+                | "could"
+                | "should"
+        )
+}
+
+fn stem(word: &str) -> &str {
+    for suffix in ["ing", "ed", "es", "s"] {
+        if let Some(base) = word.strip_suffix(suffix).filter(|x| x.chars().count() >= 3) {
+            return base;
+        }
+    }
+    word
+}
+
+fn negated(text: &str) -> bool {
+    tokens(&text.replace('’', "'")).any(|w| {
+        matches!(
+            w.as_str(),
+            "not" | "never" | "no" | "isn" | "wasn" | "weren" | "don" | "doesn" | "didn" | "haven" | "hasn" | "hadn" | "won" | "cannot"
+        )
+    })
+}
+
+pub(super) fn tentative(text: &str) -> bool {
+    let words: Vec<_> = tokens(text).collect();
+    words.iter().any(|w| {
+        matches!(
+            w.as_str(),
+            "might"
+                | "maybe"
+                | "perhaps"
+                | "tentative"
+                | "tentatively"
+                | "possibly"
+                | "considering"
+                | "hoping"
+                | "plan"
+                | "plans"
+                | "planning"
+                | "scheduled"
+                | "will"
+        )
+    }) || words
+        .windows(2)
+        .any(|w| matches!((w[0].as_str(), w[1].as_str()), ("hope", "to") | ("going", "to")))
+}
+
+pub(super) fn asserted(text: &str) -> bool {
+    !negated(text) && !tentative(text)
+}
+
+pub(super) fn correction(text: &str) -> bool {
+    tokens(text).any(|word| {
+        matches!(
+            word.as_str(),
+            "correction" | "incorrect" | "instead" | "replaced" | "changed" | "actually"
+        )
+    })
+}
+
+pub(super) fn supports_name(name: &str, spans: &[Span]) -> bool {
+    let labels: Vec<_> = tokens(name)
+        .filter(|word| !matches!(word.as_str(), "runtime" | "service" | "tool" | "system"))
+        .collect();
+    if labels.is_empty() || matches!(name.to_lowercase().as_str(), "user" | "assistant") {
+        return true;
+    }
+    spans.iter().any(|span| {
+        let source: HashSet<_> = tokens(&span.text).collect();
+        labels.iter().all(|label| source.contains(label))
+    })
+}
+
+fn attribution(text: &str) -> bool {
+    tokens(text).any(|w| matches!(w.as_str(), "said" | "says" | "claimed" | "reported" | "quoted" | "told" | "asked"))
+}
+
+fn contains_quote(text: &str) -> bool {
+    text.contains(['"', '“', '”', '‘', '’']) || text.contains(" '") || text.trim_start().starts_with('\'')
+}
+
+fn spans(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let mut start = 0;
+    text.char_indices()
+        .filter_map(move |(i, c)| {
+            // Periods in numeric values, versions and timestamps stay inside the span.
+            let boundary = matches!(c, '\n' | '!' | '?') || c == '.' && text[i + 1..].chars().next().is_none_or(char::is_whitespace);
+            if boundary {
+                let range = start..i + c.len_utf8();
+                start = range.end;
+                Some(range)
+            } else {
+                None
+            }
+        })
+        .chain(std::iter::once_with(|| text.len()..text.len()))
+        .scan(0, move |end, range| {
+            let r = if range.is_empty() { *end..text.len() } else { range };
+            *end = r.end;
+            Some(r)
+        })
+        .filter(|r| !r.is_empty())
+}
+
+/// Find source sentences with content overlap, without attributing quoted speech to the
+/// speaker or accepting a positive paraphrase of a negated or tentative source statement.
+pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
+    let words: Vec<_> = tokens(text).filter(|w| salient(w)).collect();
+    let claim: HashSet<_> = words.iter().map(|w| stem(w)).collect();
+    let (negative, uncertain, attributed) = (negated(text), tentative(text), attribution(text));
+    let mut found = Vec::new();
+    for message in cited {
+        for bytes in spans(&message.text) {
+            let source = &message.text[bytes.clone()];
+            if source.ends_with('?')
+                || (!negative && negated(source))
+                || (!uncertain && tentative(source))
+                || (!attributed && attribution(source) && contains_quote(source))
+            {
+                continue;
+            }
+            if tokens(source).filter(|w| salient(w)).any(|w| claim.contains(stem(&w))) {
+                found.push(Span {
+                    seq: message.seq,
+                    bytes,
+                    text: source.to_string(),
+                });
+            }
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::enums::Trust;
+
+    #[test]
+    fn unrelated_questions_quoted_claims_negation_and_tentative_sources() {
+        let find = |text: &str, source: &str| {
+            let message = EpisodeMessage {
+                seq: 2,
+                role: "user".into(),
+                source: Trust::Person,
+                name: None,
+                text: source.into(),
+                memories: vec![],
+                injected: false,
+            };
+            support(text, &[&message])
+        };
+        let text = "The user completed the migration.";
+        for source in [
+            "The meeting happened yesterday.",
+            "Did you complete the migration?",
+            "I didn't complete the migration.",
+            "I might complete the migration.",
+            r#"Alex said "I completed the migration.""#,
+            "Alex said, 'I completed the migration.'",
+        ] {
+            assert!(find(text, source).is_empty(), "{source}");
+        }
+        let source = "São Paulo. I completed the migration.";
+        let spans = find(text, source);
+        let [span] = spans.as_slice() else { panic!("{spans:?}") };
+        assert_eq!(span.seq, 2);
+        assert_eq!(&source[span.bytes.clone()], " I completed the migration.");
+        assert!(!find("The user might complete the migration.", "I might complete the migration.").is_empty());
+        assert!(!find("The user didn't complete the migration.", "I didn't complete the migration.").is_empty());
+    }
+}

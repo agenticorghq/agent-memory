@@ -145,6 +145,8 @@ version and is documented here first):
 | `vector_unavailable` | No vector capability: a build without it, a failed model, a model that is missing with `download = "manual"`, or no active embedding space |
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
 | `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
+| `historical_assertions` | Historical Recall reads assertion versions and direct claim endpoints. Current graph expansion, feedback and relationship projections are disabled |
+| `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `rerank_late`, `rerank_unavailable` | The cross-encoder did not run: too little time was left before the call's deadline, or no model is loaded; the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28), round 28) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
@@ -155,6 +157,7 @@ version and is documented here first):
 | `rules_over_budget` | Delivered rules exceed `max_tokens`; they are all delivered |
 | `rule_contradiction` | Two delivered rules contradict each other |
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
+| `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
 | `status_unavailable` | A write committed, but the read after it for `pending` and `revision` failed (`busy`): the write is answered ok with this warning, never as an error (round 19, audit finding 12) |
@@ -420,9 +423,10 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `max_tokens?` | int, default 1,000, max 32,000 (round 46; was 8,000) | Rules and conflicts are never dropped |
 | `k?` | int, default 20, max 200 (round 46; was 100) | |
 | `kinds?` | [`MemoryKind`] | Filter |
-| `as_of?` | time | History mode (valid time); vector generator off |
+| `as_of?` | time | Effective time of the assertions. Historical queries disable vectors. |
+| `known_at_revision?` | uint64 | Knowledge snapshot returned by an earlier Recall on this agent. Defaults to the latest. An unavailable revision is an error. |
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
-| `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | Each flag absent: `true` (round 7; `memories` was `false`). The light CLI's text-only answers omit the typed response anyway |
+| `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
 
 ```json
@@ -438,6 +442,8 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 
 **Typed results** (they carry what `data.text` renders, so a host using `render: none` loses nothing):
 
+- `knowledge_revision` identifies the assertion snapshot used for this response. Reuse it with `as_of` to distinguish what was known at the time from later corrections. Historical search uses stored assertions, without unversioned ranking signals, relationship summaries or vector expansion. Erasure and active always-rules apply at read time.
+- `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
 - `rules`: every delivered rule ([recall §8](agent-memory-recall.md#8-rules-delivery)), in delivery
   order, with `via` (`always`, `target`, `applies_to`, `path`) and the walk path; never dropped.
 - `memories` (with `include.memories`): the memories packed within `k` and `max_tokens`, in
@@ -775,7 +781,7 @@ the agent's store; objective events also become appraisal signals.
 
 | Event | Fields | Becomes |
 | --- | --- | --- |
-| `episode` | `messages` [{`role`, `source?`, `author?` {identity?, name, kind}, `name?`, `text`, `injected?`}] 1-200, ≤ 256 KiB | An episode (searchable at once; extraction queued from P2). **T1 (round 27)**: `injected` marks text the host put into the conversation (a carry-over document, a compaction summary): stored and searchable, never extracted and never evidence; an episode of only injected text queues no extraction. In a forked session (one with `fork_of`, or forked from one), the leading messages that the session's fork lineage already holds (same role and text) are left out and counted in `accepted[].inherited`: a fork's copied context, or a transcript sent again from its start, is not captured twice. Only a prefix is left out, and a session that is not a fork is unchanged; an episode left empty is not stored (`episode` absent) |
+| `episode` | `messages` [{`role`, `source?`, `author?` {identity?, name, kind}, `name?`, `text`, `injected?`}] 1-200, ≤ 256 KiB before and after redaction | The limit applies to the sum of message text bytes in UTF-8. Oversize rejects the entire request without truncation. An episode (searchable at once; extraction queued from P2). **T1 (round 27)**: `injected` marks text the host put into the conversation (a carry-over document, a compaction summary): stored and searchable, never extracted and never evidence; an episode of only injected text queues no extraction. In a forked session (one with `fork_of`, or forked from one), the leading messages that the session's fork lineage already holds (same role and text) are left out and counted in `accepted[].inherited`: a fork's copied context, or a transcript sent again from its start, is not captured twice. Only a prefix is left out, and a session that is not a fork is unchanged; an episode left empty is not stored (`episode` absent) |
 | `outcome` | `source_kind` (`ci`, `test`, `review`, `merge`, `revert`, `incident`, `cost`, `task`), `outcome` (`Outcome`), `summary`, `detail?`, `about?`, `intensity?`, `stakes?`, `evidence?`, `refs?` | An `event` memory with an `outcome` signal; re-appraisal of `refs` and of the trajectory's memories |
 | `feedback` | `author` (a person), `polarity` (`praise`, `correction`, `rebuke`), `strength?`, `text`, `refs?` | An `event` memory authored by the person with a `feedback` signal (`person` trust when an admin client verified the author) |
 | `observation` | `text`, `about?`, `detail?` | An `event` memory (kind observation) |
@@ -1430,9 +1436,10 @@ message ResponseMeta {
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
                                         //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
                                         //   | rerank_late | rerank_unavailable (round 28)
+                                        //   | historical_assertions | episode_candidates_exhausted | about_candidates_exhausted
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | pipeline_backlog | status_unavailable | dead_jobs
+                                        //   fuzzy_match | lexical_window | knowledge_window | pipeline_backlog | status_unavailable | dead_jobs
                                         //   (round 18: the four admin_* presence warnings removed); core_suppressed (P1b B6: a core
                                         //   memory left out of the self-model because its claim conflicts with an active rule)
   repeated string deprecations = 11;
@@ -1552,14 +1559,14 @@ message RememberOutput { repeated Written written = 1; repeated string supersede
 message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
-                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11; }
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
 message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
                           string text = 6; }
 // memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
-                       repeated string unmatched_terms = 6; }   // query terms no memory contains (storage §10.3); round 11
+                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8; }
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }

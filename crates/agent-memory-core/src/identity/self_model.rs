@@ -5,6 +5,7 @@
 
 use crate::model::enums::Status;
 use crate::model::identity::{CoreMemory, CoreStatus, Facet};
+use crate::read::privacy::Privacy;
 use crate::read::walk::{self, Key, Proposed};
 use crate::sanitize::for_render;
 use crate::storage::*;
@@ -55,7 +56,13 @@ fn line_of(core: &CoreMemory, memory: &Memory, counterpart: Option<&str>) -> Str
 /// The rule that blocks a core memory's claim, by ref: the memory's own triple walked as a
 /// proposed edge against the active rules (recall §7). A core memory without a resolved claim, as
 /// the admin's statements are, conflicts with nothing.
-fn blocking_rule(txn: &dyn ReadTxn, memory: &Memory, rules: &[walk::RuleNodes], now: Millis) -> Result<Option<String>, StoreError> {
+fn blocking_rule(
+    txn: &dyn ReadTxn,
+    memory: &Memory,
+    rules: &[walk::RuleNodes],
+    now: Millis,
+    privacy: &Privacy,
+) -> Result<Option<String>, StoreError> {
     let (Some(tr), Some(s), Some(o)) = (&memory.triple, memory.subject_rid, memory.object_rid) else {
         return Ok(None);
     };
@@ -70,7 +77,7 @@ fn blocking_rule(txn: &dyn ReadTxn, memory: &Memory, rules: &[walk::RuleNodes], 
         object: Key::Node(o),
     }];
     let filter = MemoryFilter::current(now);
-    let w = walk::walk(txn, &filter, &[start], &proposed, 3)?;
+    let w = walk::walk_scoped(txn, &filter, &[start], &proposed, 3, privacy)?;
     Ok(walk::conflicts(rules, &w)
         .into_iter()
         .find(|c| c.severity == agent_memory_proto::v1::Severity::Block as i32)
@@ -79,22 +86,31 @@ fn blocking_rule(txn: &dyn ReadTxn, memory: &Memory, rules: &[walk::RuleNodes], 
 
 /// Builds the self-model from the store's active and probationary core memories.
 pub fn build(txn: &dyn ReadTxn, now: Millis) -> Result<SelfModel, StoreError> {
+    build_scoped(txn, now, &Privacy::default())
+}
+
+pub fn build_scoped(txn: &dyn ReadTxn, now: Millis, privacy: &Privacy) -> Result<SelfModel, StoreError> {
     let cores = txn.core_memories(&[CoreStatus::Active, CoreStatus::Probation])?;
-    let memories = txn.memories(&cores.iter().map(|c| c.memory).collect::<Vec<_>>())?;
+    let rids: Vec<MemRid> = cores.iter().map(|c| c.memory).collect();
+    let memories = txn.memories(&rids)?;
+    let hidden = privacy.hidden_memories(txn, &rids)?;
     let counterparts: Vec<NodeRid> = cores.iter().filter_map(|c| c.counterpart).collect();
     let nodes = txn.nodes(&counterparts)?;
-    let rules = walk::rules_at(txn, now)?;
+    let rules = privacy.filter_rules(txn, walk::rules_at(txn, now)?)?;
     let mut model = SelfModel::default();
     let mut tokens = 0u32;
     let mut over = false;
     for core in cores {
+        if hidden.contains(&core.memory) || core.counterpart.is_some_and(|node| privacy.hides_node(node)) {
+            continue;
+        }
         let Some(memory) = memories.iter().find(|m| m.rid == core.memory) else {
             continue;
         };
         if !matches!(memory.status, Status::Active | Status::Probation) {
             continue;
         }
-        if let Some(rule) = blocking_rule(txn, memory, &rules, now)? {
+        if let Some(rule) = blocking_rule(txn, memory, &rules, now, privacy)? {
             model.suppressed.push((core.r#ref.clone(), rule));
             continue;
         }

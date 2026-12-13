@@ -3,7 +3,7 @@
 
 use agent_memory_core::model::enums::*;
 use agent_memory_core::storage::*;
-use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
+use rusqlite::{params, params_from_iter, Connection};
 
 use crate::json;
 use crate::rows::{self, err, ints, marks};
@@ -17,6 +17,34 @@ macro_rules! read_impl {
         impl agent_memory_core::storage::ReadTxn for $t {
             fn revision(&self) -> Result<Revision, StoreError> {
                 self.reads().revision()
+            }
+            fn knowledge_revision(&self) -> Result<Revision, StoreError> {
+                crate::history::bounds(self.reads().0).map(|(_, latest)| latest)
+            }
+            fn knowledge_cutover(&self) -> Result<Revision, StoreError> {
+                crate::history::bounds(self.reads().0).map(|(cutover, _)| cutover)
+            }
+            fn episode_knowledge_revision(&self, episode: EpisodeRid) -> Result<Option<Revision>, StoreError> {
+                crate::history::episode_revision(self.reads().0, episode)
+            }
+            fn historical_episode(
+                &self,
+                episode: EpisodeRid,
+                revision: Revision,
+            ) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
+                crate::history::episode_at(self.reads().0, episode, revision)
+            }
+            fn historical_memories(
+                &self,
+                revision: Revision,
+                filter: &MemoryFilter,
+                after: MemRid,
+                limit: u32,
+            ) -> Result<Vec<Memory>, StoreError> {
+                crate::history::memories(self.reads().0, revision, filter, after, limit)
+            }
+            fn historical_evidence(&self, memories: &[MemRid], revision: Revision) -> Result<Vec<Evidence>, StoreError> {
+                crate::history::evidence(self.reads().0, memories, revision)
             }
             fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
                 self.reads().memories(rids)
@@ -165,7 +193,7 @@ macro_rules! read_impl {
                 self.reads().pipeline_depth()
             }
             fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
-                self.reads().idempotent_response(caller, key)
+                crate::ops::idempotent_response(self.reads().0, caller, key)
             }
             fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError> {
                 crate::episodes::leased_job(self.reads().0, job)
@@ -181,6 +209,12 @@ macro_rules! read_impl {
             }
             fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError> {
                 crate::episodes::evidence_of(self.reads().0, memories)
+            }
+            fn linked_messages_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError> {
+                crate::episodes::linked_messages_of(self.reads().0, memories)
+            }
+            fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+                crate::episodes::memories_from_messages(self.reads().0, authors, message_rows)
             }
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 crate::episodes::evidence_in(self.reads().0, episode)
@@ -296,7 +330,16 @@ macro_rules! read_impl {
             // P1b-B3 end
             // P1b-B11
             fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError> {
-                crate::episode_search::lexical_episodes(self.reads().0, q, authors, limit)
+                crate::episode_search::lexical_episodes(self.reads().0, q, authors, limit, None)
+            }
+            fn lexical_episode_evidence(
+                &self,
+                q: &LexQuery,
+                authors: &[NodeRid],
+                limit: u32,
+                scope: EpisodeEvidenceScope,
+            ) -> Result<(Vec<EpisodeHit>, bool), StoreError> {
+                crate::episode_search::lexical_episodes(self.reads().0, q, authors, limit, Some(scope)).map(|hits| (hits, false))
             }
             // P1b-B11 end
             // P1b-gaps
@@ -344,40 +387,7 @@ fn rids_in_order<T, K: PartialEq + Copy>(wanted: &[K], mut found: Vec<T>, key: i
     out
 }
 
-/// The SQL of the filter every method applies (storage §5 rule 2), for the alias `m`: the status
-/// set as literals (rule 7), validity, trust and personal rows; and its parameters.
-pub fn filter_sql(f: &MemoryFilter, sql: &mut String, args: &mut Vec<rusqlite::types::Value>) {
-    use rusqlite::types::Value;
-    let statuses: Vec<String> = f.statuses.iter().map(|s| s.as_int().to_string()).collect();
-    let own = f.own_trajectory.clone();
-    match (statuses.is_empty(), own) {
-        (false, Some(t)) => {
-            sql.push_str(&format!(
-                " AND (m.status IN ({}) OR (m.status = 1 AND m.trajectory_id = ?))",
-                statuses.join(",")
-            ));
-            args.push(Value::Text(t));
-        }
-        (false, None) => sql.push_str(&format!(" AND m.status IN ({})", statuses.join(","))),
-        (true, Some(t)) => {
-            sql.push_str(" AND m.status = 1 AND m.trajectory_id = ?");
-            args.push(Value::Text(t));
-        }
-        (true, None) => sql.push_str(" AND 0"),
-    }
-    if let TimeSel::Current(t) | TimeSel::AsOf(t) = f.at {
-        sql.push_str(" AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)");
-        args.push(Value::Integer(t));
-        args.push(Value::Integer(t));
-    }
-    if let Some(t) = f.min_trust {
-        sql.push_str(" AND m.trust <= ?");
-        args.push(Value::Integer(t.as_int()));
-    }
-    if !f.include_personal {
-        sql.push_str(" AND m.sensitivity = 0");
-    }
-}
+pub(crate) use crate::query::filter_sql;
 
 impl Reads<'_> {
     pub fn revision(&self) -> Result<Revision, StoreError> {
@@ -768,33 +778,5 @@ impl Reads<'_> {
             }
         }
         Ok(d)
-    }
-
-    pub fn idempotent_response(&self, caller: &str, key: &str) -> Result<Option<StoredResponse>, StoreError> {
-        let row = self
-            .0
-            .query_row(
-                "SELECT input_hash, response, seq, at FROM ops_log WHERE caller = ? AND idempotency_key = ?",
-                params![caller, key],
-                |r| {
-                    Ok((
-                        r.get::<_, Option<String>>(0)?,
-                        r.get::<_, Option<Vec<u8>>>(1)?,
-                        r.get::<_, i64>(2)?,
-                        r.get::<_, i64>(3)?,
-                    ))
-                },
-            )
-            .optional()
-            .map_err(|e| err("idempotent_response", e))?;
-        Ok(match row {
-            Some((Some(hash), Some(resp), seq, at)) => Some(StoredResponse {
-                input_hash: hash,
-                response: resp,
-                revision: Revision(seq as u64),
-                at,
-            }),
-            _ => None,
-        })
     }
 }

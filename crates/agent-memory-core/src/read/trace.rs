@@ -4,16 +4,17 @@
 //! `get --sessions <id>` describes sessions: kind, title, the host's link to reopen the thread,
 //! and its fork point. Memory and message text stay data: they render inside the fence.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agent_memory_proto::time::{format_day, ms_timestamp};
 use agent_memory_proto::v1 as wire;
 
 use crate::error::ApiError;
 use crate::model::thread::SessionInfo;
+use crate::read::privacy::Privacy;
 use crate::render::Text;
 use crate::sanitize::for_render;
-use crate::storage::{Episode, EpisodeMessage, EpisodeRid, Memory, ReadTxn, StoreError};
+use crate::storage::{Episode, EpisodeEvidenceScope, EpisodeMessage, EpisodeRid, MemRid, Memory, Origin, ReadTxn, StoreError};
 
 /// Messages shown on each side of a cited message by default.
 pub const DEFAULT_WINDOW: u32 = 3;
@@ -25,11 +26,10 @@ pub const MAX_WINDOW: u32 = 50;
 const RENDER_CUT: usize = 600;
 
 /// The seqs of `messages` within `window` of any of `around` (all when `around` is empty).
-fn keep(messages: &[EpisodeMessage], around: &BTreeSet<u32>, window: u32) -> Vec<EpisodeMessage> {
+fn keep(messages: Vec<EpisodeMessage>, around: &BTreeSet<u32>, window: u32) -> Vec<EpisodeMessage> {
     messages
-        .iter()
-        .filter(|m| around.is_empty() || around.iter().any(|a| m.seq + window >= *a && m.seq <= a + window))
-        .cloned()
+        .into_iter()
+        .filter(|m| around.is_empty() || around.iter().any(|a| m.seq.abs_diff(*a) <= window))
         .collect()
 }
 
@@ -45,17 +45,121 @@ fn cut(s: &str) -> String {
     format!("{}...", &flat[..end])
 }
 
+/// Loads an evidence episode only when its recording revision and occurrence are visible.
+pub fn eligible_episode(
+    txn: &dyn ReadTxn,
+    rid: EpisodeRid,
+    scope: EpisodeEvidenceScope,
+) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
+    let Some(known_from) = txn.episode_knowledge_revision(rid)? else {
+        return Ok(None);
+    };
+    Ok(txn
+        .historical_episode(rid, scope.knowledge_revision)?
+        .filter(|(ep, _)| scope.admits_episode(ep, known_from)))
+}
+
+/// Extracted statements need every cited turn because the storage evidence does not distinguish
+/// independent citations from turns that jointly support the statement.
+pub fn unsupported_memories(
+    txn: &dyn ReadTxn,
+    memories: &[Memory],
+    scope: EpisodeEvidenceScope,
+    privacy: &Privacy,
+) -> Result<HashSet<MemRid>, StoreError> {
+    let derived: Vec<MemRid> = memories
+        .iter()
+        .filter(|m| m.origin == Origin::Extracted && !m.is_rule())
+        .map(|m| m.rid)
+        .collect();
+    let captured: Vec<MemRid> = memories
+        .iter()
+        .filter(|m| m.origin == Origin::Capture && !m.is_rule())
+        .map(|m| m.rid)
+        .collect();
+    if derived.is_empty() && captured.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let corrections: HashMap<MemRid, _> = memories
+        .iter()
+        .filter(|m| m.origin == Origin::Extracted && m.supersedes.is_some() && m.valid_at(scope.effective_at))
+        .map(|m| (m.rid, m.valid_from))
+        .collect();
+    let mut citations = HashSet::new();
+    let mut unsupported = HashSet::new();
+    let mut eligible = BTreeMap::new();
+    // A resumed interval of a raw capture copies its origin as evidence. The
+    // original episode-to-memory binding still points at the initial interval.
+    let ids: Vec<_> = derived.iter().chain(&captured).copied().collect();
+    let evidence = if scope.knowledge_revision == txn.knowledge_revision()? {
+        txn.evidence_of(&ids)?
+    } else {
+        txn.historical_evidence(&ids, scope.knowledge_revision)?
+    };
+    let linked = if captured.is_empty() {
+        vec![]
+    } else {
+        txn.linked_messages_of(&captured)?
+    };
+    for e in evidence.into_iter().chain(linked) {
+        citations.insert(e.memory);
+        let payload = match eligible.entry(e.episode) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                let knowledge = EpisodeEvidenceScope {
+                    effective_at: i64::MAX,
+                    ..scope
+                };
+                let payload = if let Some((ep, messages)) = eligible_episode(txn, e.episode, knowledge)? {
+                    let hidden = privacy.hidden_episode_messages(txn, e.episode, &messages)?;
+                    let seqs: HashSet<_> = messages
+                        .iter()
+                        .filter(|m| scope.admits_message(m) && !hidden.contains(&m.seq))
+                        .map(|m| m.seq)
+                        .collect();
+                    Some((ep.occurred_at, seqs))
+                } else {
+                    None
+                };
+                entry.insert(payload)
+            }
+        };
+        // A later correction can revise belief at T once known at K. Its text can support the
+        // corrected assertion here. Episode snippets and trace always enforce occurrence at T.
+        if !payload.as_ref().is_some_and(|(at, seqs)| {
+            (*at <= scope.effective_at || corrections.get(&e.memory).is_some_and(|from| from < at)) && seqs.contains(&e.seq)
+        }) {
+            unsupported.insert(e.memory);
+        }
+    }
+    unsupported.extend(derived.into_iter().filter(|rid| !citations.contains(rid)));
+    Ok(unsupported)
+}
+
 /// An episode's wire form with the messages kept, and its rendered lines.
 pub fn episode_out(
     txn: &dyn ReadTxn,
     rid: EpisodeRid,
     around: &BTreeSet<u32>,
     window: u32,
+    scope: Option<EpisodeEvidenceScope>,
+    privacy: &Privacy,
     text: &mut Text,
 ) -> Result<Option<(wire::Episode, Episode)>, StoreError> {
-    let Some((ep, messages)) = txn.episode(rid)? else { return Ok(None) };
+    let payload = match scope {
+        Some(scope) => eligible_episode(txn, rid, scope)?,
+        None => txn.episode(rid)?,
+    };
+    let Some((ep, mut messages)) = payload else {
+        return Ok(None);
+    };
+    let hidden = privacy.hidden_episode_messages(txn, rid, &messages)?;
+    messages.retain(|m| !hidden.contains(&m.seq) && scope.is_none_or(|s| s.admits_message(m)));
+    if scope.is_some() && !messages.iter().any(|m| around.contains(&m.seq)) {
+        return Ok(None);
+    }
     let total = messages.len() as u32;
-    let kept = keep(&messages, around, window);
+    let kept = keep(messages, around, window);
     let authors: BTreeMap<u32, _> = txn.message_authors(rid)?.into_iter().collect();
     let author_nodes: BTreeMap<_, _> = txn
         .nodes(&authors.values().copied().collect::<Vec<_>>())?
@@ -65,12 +169,15 @@ pub fn episode_out(
     let mut out = Vec::with_capacity(kept.len());
     let when = format_day(ep.occurred_at);
     for m in &kept {
-        let author = authors.get(&m.seq).and_then(|r| author_nodes.get(r));
+        let author = authors
+            .get(&m.seq)
+            .and_then(|r| author_nodes.get(r))
+            .filter(|n| !privacy.hides_text(&n.name) && scope.is_none_or(|s| n.created_at <= s.effective_at));
         let who = author.map_or_else(|| m.role.clone(), |n| for_render(&n.name));
         let mark = if around.contains(&m.seq) { "*" } else { " " };
         let injected = if m.injected { " (injected)" } else { "" };
         text.line(
-            "EVIDENCE",
+            if scope.is_some() { "EVIDENCE" } else { "EPISODES" },
             format!(
                 "{mark} {} #{} {when} {who}{injected}: \"{}\"",
                 ep.r#ref,
@@ -91,8 +198,8 @@ pub fn episode_out(
     let w = wire::Episode {
         id: ep.id.hyphenated(),
         r#ref: ep.r#ref.clone(),
-        session: ep.session.clone(),
-        trajectory: ep.trajectory.clone(),
+        session: ep.session.as_ref().filter(|s| !privacy.hides_text(s)).cloned(),
+        trajectory: ep.trajectory.as_ref().filter(|s| !privacy.hides_text(s)).cloned(),
         occurred_at: Some(ms_timestamp(ep.occurred_at)),
         state: ep.state.word().to_string(),
         messages: out,
@@ -106,21 +213,39 @@ pub fn episode_out(
 pub type Cited = BTreeMap<EpisodeRid, BTreeSet<u32>>;
 
 /// The evidence of a memory as wire refs, and the cited seqs by episode.
-pub fn evidence(txn: &dyn ReadTxn, m: &Memory) -> Result<(Vec<wire::EvidenceRef>, Cited), StoreError> {
+pub fn evidence(
+    txn: &dyn ReadTxn,
+    m: &Memory,
+    scope: EpisodeEvidenceScope,
+    privacy: &Privacy,
+) -> Result<(Vec<wire::EvidenceRef>, Cited), StoreError> {
     let mut by_episode: BTreeMap<EpisodeRid, BTreeSet<u32>> = BTreeMap::new();
-    for e in txn.evidence_of(&[m.rid])? {
+    let evidence = if scope.knowledge_revision == txn.knowledge_revision()? {
+        txn.evidence_of(&[m.rid])?
+    } else {
+        txn.historical_evidence(&[m.rid], scope.knowledge_revision)?
+    };
+    for e in evidence {
         by_episode.entry(e.episode).or_default().insert(e.seq);
     }
     let mut refs = Vec::new();
-    for (rid, seqs) in &by_episode {
-        if let Some((ep, _)) = txn.episode(*rid)? {
-            refs.extend(seqs.iter().map(|s| wire::EvidenceRef {
-                episode: ep.r#ref.clone(),
-                seq: *s,
-            }));
+    let mut admitted = Cited::new();
+    for (rid, mut seqs) in by_episode {
+        let Some((ep, messages)) = eligible_episode(txn, rid, scope)? else {
+            continue;
+        };
+        let hidden = privacy.hidden_episode_messages(txn, rid, &messages)?;
+        seqs.retain(|s| !hidden.contains(s) && messages.iter().any(|m| m.seq == *s && scope.admits_message(m)));
+        if seqs.is_empty() {
+            continue;
         }
+        refs.extend(seqs.iter().map(|s| wire::EvidenceRef {
+            episode: ep.r#ref.clone(),
+            seq: *s,
+        }));
+        admitted.insert(rid, seqs);
     }
-    Ok((refs, by_episode))
+    Ok((refs, admitted))
 }
 
 /// One rendered line for a session: what it is, how to reopen it, what came from it.
@@ -171,9 +296,9 @@ mod tests {
     fn a_window_keeps_the_messages_around_each_cited_one() {
         let ms: Vec<_> = (0..20).map(msg).collect();
         let seqs = |k: Vec<EpisodeMessage>| k.iter().map(|m| m.seq).collect::<Vec<_>>();
-        assert_eq!(seqs(keep(&ms, &[10].into(), 2)), vec![8, 9, 10, 11, 12]);
-        assert_eq!(seqs(keep(&ms, &[0, 19].into(), 1)), vec![0, 1, 18, 19]);
-        assert_eq!(keep(&ms, &BTreeSet::new(), 1).len(), 20);
+        assert_eq!(seqs(keep(ms.clone(), &[10].into(), 2)), vec![8, 9, 10, 11, 12]);
+        assert_eq!(seqs(keep(ms.clone(), &[0, 19].into(), 1)), vec![0, 1, 18, 19]);
+        assert_eq!(keep(ms, &BTreeSet::new(), 1).len(), 20);
         assert!(window_of(Some(3), Some(51)).is_err());
     }
 }

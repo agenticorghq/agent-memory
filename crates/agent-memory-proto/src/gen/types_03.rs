@@ -598,6 +598,8 @@ pub struct RecallInput {
     pub include: ::core::option::Option<RecallInclude>,
     #[prost(message, repeated, tag = "10")]
     pub anchors: ::prost::alloc::vec::Vec<FileAnchor>,
+    #[prost(uint64, optional, tag = "11")]
+    pub known_at_revision: ::core::option::Option<u64>,
 }
 impl ::prost::Name for RecallInput {
     const NAME: &'static str = "RecallInput";
@@ -648,6 +650,10 @@ pub struct RecallOutput {
     pub evidence: ::prost::alloc::vec::Vec<EvidenceSnippet>,
     #[prost(string, repeated, tag = "6")]
     pub unmatched_terms: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(uint64, optional, tag = "7")]
+    pub knowledge_revision: ::core::option::Option<u64>,
+    #[prost(string, optional, tag = "8")]
+    pub answer_status: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for RecallOutput {
     const NAME: &'static str = "RecallOutput";
@@ -883,18 +889,4 @@ impl ::prost::Name for MonthValence {
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.MonthValence".into()
     }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct AboutAppraisal {
-    #[prost(btree_map = "string, uint32", tag = "1")]
-    pub emotions: ::prost::alloc::collections::BTreeMap<
-        ::prost::alloc::string::String,
-        u32,
-    >,
-    #[prost(float, tag = "2")]
-    pub valence_mean: f32,
-    #[prost(message, repeated, tag = "3")]
-    pub trend: ::prost::alloc::vec::Vec<MonthValence>,
-    #[prost(message, repeated, tag = "4")]
-    pub most_salient: ::prost::alloc::vec::Vec<AboutItem>,
 }

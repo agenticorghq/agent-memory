@@ -8,6 +8,7 @@ use agent_memory_proto::time::ms_timestamp;
 use agent_memory_proto::v1::{self as wire, AboutItem, AboutSources, SourceProjection};
 
 use crate::model::source::{Source, SourceAuthority};
+use crate::read::privacy::Privacy;
 use crate::read::recall::pack;
 use crate::sanitize::for_render;
 use crate::storage::*;
@@ -18,6 +19,8 @@ pub struct Sources {
     /// One entry per line: the source it belongs to and the memory on it (`None` for the header).
     pub rows: Vec<(usize, Option<Memory>)>,
     pub sources: Vec<Source>,
+    /// Sources owned by the document even when their projection metadata is unavailable.
+    pub own: Vec<SourceRid>,
 }
 
 /// Whether `node` is a document or a file: its anchored memories show only in this section.
@@ -57,24 +60,24 @@ fn mem_line(m: &Memory) -> String {
 }
 
 /// The section for `node`, from the memories that mention it (`mems`, already filtered).
-pub fn build(txn: &dyn ReadTxn, node: &Node, mems: &[Memory]) -> Result<Sources, StoreError> {
+pub fn build(txn: &dyn ReadTxn, node: &Node, mems: &[Memory], at: Millis, privacy: &Privacy) -> Result<Sources, StoreError> {
     // For a document: its own sources and every memory anchored to them; otherwise the sources of
     // the entity's memories.
-    let (sources, anchored): (Vec<Source>, Vec<Memory>) = if is_document(node) {
+    let (sources, anchored, own) = if is_document(node) {
         let sources = txn.sources_of_node(node.rid)?;
         let own: Vec<SourceRid> = sources.iter().map(|s| s.rid).collect();
-        let anchored = mems
+        let anchored: Vec<Memory> = mems
             .iter()
             .filter(|m| m.source.as_ref().is_some_and(|s| own.contains(&s.source)))
             .cloned()
             .collect();
-        (sources, anchored)
+        (sources, anchored, own)
     } else {
         let anchored: Vec<Memory> = mems.iter().filter(|m| m.source.is_some()).cloned().collect();
         let mut rids: Vec<SourceRid> = anchored.iter().filter_map(|m| m.source.as_ref().map(|s| s.source)).collect();
         rids.sort();
         rids.dedup();
-        (txn.sources(&rids)?, anchored)
+        (txn.sources(&rids)?, anchored, vec![])
     };
     let mut by_source: BTreeMap<SourceRid, Vec<Memory>> = BTreeMap::new();
     for m in anchored {
@@ -86,8 +89,14 @@ pub fn build(txn: &dyn ReadTxn, node: &Node, mems: &[Memory]) -> Result<Sources,
         lines: vec![],
         rows: vec![],
         sources: vec![],
+        own,
     };
     for s in sources {
+        // The source row describes its latest read. Older versions of that metadata are
+        // unavailable, so a historical read cannot publish the latest version or its counts.
+        if s.first_read_at > at || s.last_read_at > at || s.state == 2 || privacy.hides_node(s.node) || privacy.hides_text(&s.uri) {
+            continue;
+        }
         let mut ms = by_source.remove(&s.rid).unwrap_or_default();
         // By anchor (the whole-document memory `#` first), newest first within one.
         ms.sort_by(|a, b| {

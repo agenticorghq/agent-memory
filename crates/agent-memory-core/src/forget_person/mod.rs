@@ -8,6 +8,8 @@
 mod job;
 mod request;
 
+use std::collections::BTreeSet;
+
 pub use job::run_round;
 pub use request::request;
 
@@ -143,11 +145,13 @@ impl Counts {
 }
 
 /// The surface forms of a person, in memory only: the name, every alias, the handle part of each
-/// identity (`github:alice` gives `alice`), de-duplicated by their folded form.
+/// identity (`github:alice` gives `alice`), and the ref used for direct attribution.
 pub fn forms_of(n: &Node) -> Vec<String> {
     let mut all: Vec<String> = vec![n.name.clone()];
+    all.push(n.r#ref.clone());
     all.extend(n.aliases.iter().cloned());
     for i in &n.identities {
+        all.push(i.clone());
         if let Some((_, id)) = i.split_once(':') {
             all.push(id.to_string());
             if let Some((_, tail)) = id.rsplit_once('/') {
@@ -167,6 +171,38 @@ pub fn forms_of(n: &Node) -> Vec<String> {
         }
     }
     out
+}
+
+/// Keep the source association after episode retention removes the message and its citation.
+fn mark_message_memories(
+    txn: &mut dyn WriteTxn,
+    placeholder: NodeRid,
+    authors: &[NodeRid],
+    message_rows: &[u64],
+    at: Millis,
+) -> Result<(), StoreError> {
+    let mut pending = txn.memories_from_messages(authors, message_rows)?;
+    let mut lineage: BTreeSet<MemRid> = pending.iter().copied().collect();
+    while !pending.is_empty() {
+        pending = txn
+            .links(&pending, Direction::In, Some(&[LinkType::DerivedFrom]), u32::MAX)?
+            .into_iter()
+            .map(|l| l.from)
+            .filter(|r| lineage.insert(*r))
+            .collect();
+    }
+    let memories: Vec<MemRid> = lineage.into_iter().collect();
+    let mentions: Vec<Mention> = memories
+        .iter()
+        .map(|&memory| Mention {
+            node: placeholder,
+            memory,
+            role: agent_memory_proto::v1::MentionRole::Source as i32,
+            at,
+        })
+        .collect();
+    txn.put_mentions(&mentions)?;
+    txn.invalidate_assertion_history(&memories)
 }
 
 /// The folded forms the stores scan with.

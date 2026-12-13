@@ -219,9 +219,31 @@ fn migrate_on_a_current_store_applies_nothing() {
     let id = new_store(b.as_ref(), 0);
     let s = b.open(&id).unwrap();
     let rep = s.migrate(&MigrationPlan { max_steps: 0 }).unwrap();
-    assert_eq!((rep.from, rep.to, rep.remaining), (9, 9, 0));
+    let version = STORE_STEPS.last().unwrap().version;
+    assert_eq!((rep.from, rep.to, rep.remaining), (version, version, 0));
     assert!(rep.applied.is_empty());
     let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn newer_schema_refusal_leaves_store_bytes_unchanged() {
+    let root = root("future");
+    let id = {
+        let b = backend(&root, STORE_STEPS);
+        new_store(b.as_ref(), 0)
+    };
+    let dir = std::fs::read_dir(root.join("agents")).unwrap().next().unwrap().unwrap().path();
+    let db = dir.join("memory.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch("PRAGMA journal_mode = DELETE;").unwrap();
+    }
+    let before = std::fs::read(&db).unwrap();
+    let old = backend(&root, &STORE_STEPS[..STORE_STEPS.len() - 1]);
+    let err = old.open(&id).err().expect("older build must refuse the store");
+    assert_eq!(err.kind, StoreErrorKind::VersionUnsupported);
+    assert_eq!(std::fs::read(&db).unwrap(), before);
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]

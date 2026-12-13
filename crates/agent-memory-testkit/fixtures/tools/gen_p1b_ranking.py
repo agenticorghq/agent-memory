@@ -504,6 +504,20 @@ def s03():
         }
     )
     out.append({"t": "advance", "by": "1m"})
+    # The clock is 09:06 UTC. Keep both evidence rankings below, but test
+    # prospective exclusion here, before the episode's effective time.
+    out.append(
+        {
+            "t": "recall",
+            "id": "said_before_episode",
+            "agent": a,
+            "subset": "lexical",
+            "input": {"query": "canary gate blocked the deploy", "k": 5},
+            "expect": {"data": {"evidence": []}},
+            "note": "The captured episode has not happened yet at this read time.",
+        }
+    )
+    out.append({"t": "advance", "by": "54m"})
     out.append(
         {
             "t": "recall",

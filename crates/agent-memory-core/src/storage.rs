@@ -9,6 +9,9 @@
 
 use std::sync::Arc;
 
+mod types;
+pub use types::*;
+
 use crate::model::enums::RuleScope;
 pub use crate::model::episode::*;
 pub use crate::model::export::{
@@ -215,56 +218,40 @@ pub trait Store: Send + Sync {
     // P1a-A10 end
 }
 
-// P1a-A3
-/// What `Store::migrate` may do in one call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MigrationPlan {
-    /// Steps to apply now (each its own transaction); 0 means every pending step.
-    pub max_steps: u32,
-}
-
-// P1a-A3
-/// What `Store::migrate` did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MigrationReport {
-    pub from: SchemaVersion,
-    pub to: SchemaVersion,
-    /// The names of the steps applied, in order.
-    pub applied: Vec<String>,
-    /// Steps still pending after this call.
-    pub remaining: u32,
-}
-
-// P1a-A3
-/// Per-store settings the store manager changes while the store is open.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct StoreTuning {
-    /// `mmap_size` for the store's connections; 0 is off (storage §7.2: 64 MiB for the 32 most
-    /// recently used stores).
-    pub mmap_bytes: u64,
-}
-
-/// Pipeline depth of a store: memories not yet consolidated and jobs by state.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PipelineDepth {
-    pub pending_memories: u64,
-    pub ready_jobs: u64,
-    pub leased_jobs: u64,
-    pub dead_jobs: u64,
-}
-
-/// A stored idempotent response (`ops_log`, ingestion §3.7).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoredResponse {
-    pub input_hash: String,
-    /// The encoded `XOutput`.
-    pub response: Vec<u8>,
-    pub revision: Revision,
-    pub at: Millis,
-}
-
 pub trait ReadTxn {
     fn revision(&self) -> Result<Revision, StoreError>;
+    /// The latest commit of the knowledge clock visible from this transaction.
+    fn knowledge_revision(&self) -> Result<Revision, StoreError> {
+        self.revision()
+    }
+    /// The oldest reproducible knowledge revision. Rows that existed during migration are
+    /// first visible at this revision.
+    fn knowledge_cutover(&self) -> Result<Revision, StoreError> {
+        self.knowledge_revision()
+    }
+    /// The knowledge revision that introduced a live episode.
+    fn episode_knowledge_revision(&self, _episode: EpisodeRid) -> Result<Option<Revision>, StoreError> {
+        Ok(None)
+    }
+    /// An episode's live messages that already existed in their current form by K.
+    fn historical_episode(&self, episode: EpisodeRid, revision: Revision) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
+        if self.episode_knowledge_revision(episode)?.is_some_and(|k| k <= revision) {
+            self.episode(episode)
+        } else {
+            Ok(None)
+        }
+    }
+    /// Non-policy memory versions visible at K, in descending logical row-id order, applying
+    /// the validity and authorization filter and requiring that the logical row still exists.
+    fn historical_memories(
+        &self,
+        _revision: Revision,
+        _filter: &MemoryFilter,
+        _through: MemRid,
+        _limit: u32,
+    ) -> Result<Vec<Memory>, StoreError> {
+        Err(StoreError::new(StoreErrorKind::Unsupported, "knowledge history is unavailable"))
+    }
     // memories
     fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError>;
     // P1a-A9: working memory
@@ -403,6 +390,15 @@ pub trait ReadTxn {
     fn episode_by_id(&self, id: &crate::ports::Uuid) -> Result<Option<EpisodeRid>, StoreError>;
     /// The evidence of the memories (extracted memories → messages), ordered by memory, episode, seq.
     fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
+    /// Evidence links that had already been committed by K.
+    fn historical_evidence(&self, _memories: &[MemRid], _revision: Revision) -> Result<Vec<Evidence>, StoreError> {
+        Ok(Vec::new())
+    }
+    /// Captured messages that also exist as the given memories (raw turns → messages).
+    fn linked_messages_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
+    /// Memories directly supported by these messages, either cited or stored as the same turn.
+    /// Select messages by author node or by the row ids returned by the text scan.
+    fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError>;
     /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
     /// The authors of an episode's messages that have one: `(seq, node)`, by seq.
@@ -489,6 +485,55 @@ pub trait ReadTxn {
     /// The messages of episodes (not purged) that match the query's terms, best first, at most
     /// `limit`; a message authored by one of `authors` scores 1.5 times its BM25.
     fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError>;
+    /// Evidence-eligible hits, best first. The boolean indicates that the bounded fallback may
+    /// have left eligible results beyond its window.
+    fn lexical_episode_evidence(
+        &self,
+        q: &LexQuery,
+        authors: &[NodeRid],
+        limit: u32,
+        scope: EpisodeEvidenceScope,
+    ) -> Result<(Vec<EpisodeHit>, bool), StoreError> {
+        if q.terms.is_empty() || limit == 0 {
+            return Ok((vec![], false));
+        }
+        let window = limit.saturating_mul(8).max(64);
+        let hits = self.lexical_episodes(q, authors, window)?;
+        let filled_window = hits.len() == window as usize;
+        let mut episodes = std::collections::BTreeMap::new();
+        let mut eligible = Vec::new();
+        for hit in hits {
+            let episode = match episodes.entry(hit.episode) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let payload = self
+                        .historical_episode(hit.episode, scope.knowledge_revision)?
+                        .filter(|(ep, _)| ep.occurred_at <= scope.effective_at);
+                    let checked = match payload {
+                        Some((ep, messages))
+                            if self
+                                .episode_knowledge_revision(hit.episode)?
+                                .is_some_and(|k| scope.admits_episode(&ep, k)) =>
+                        {
+                            Some(messages)
+                        }
+                        _ => None,
+                    };
+                    entry.insert(checked)
+                }
+            };
+            if episode
+                .as_ref()
+                .is_some_and(|messages| messages.iter().any(|m| m.seq == hit.seq && scope.admits_message(m)))
+            {
+                eligible.push(hit);
+                if eligible.len() == limit as usize {
+                    return Ok((eligible, false));
+                }
+            }
+        }
+        Ok((eligible, filled_window))
+    }
     // P1b-B11 end
     // P1b-gaps
     /// The support counts of the memories that exist (a memory starts at 1; every duplicate merged
@@ -517,78 +562,6 @@ pub trait ReadTxn {
     // C4 end
 }
 
-/// A savepoint inside a write transaction (per-operation isolation in a batch).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Savepoint(pub u64);
-
-/// An outbox event (interfaces §10), written in the same transaction as the change.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewEvent {
-    pub at: Millis,
-    /// Wire `EventKind` number.
-    pub kind: i32,
-    /// `m:<id>`, `n:<id>`, ...
-    pub subject: String,
-    pub session: Option<String>,
-    /// Small data, never memory text.
-    pub data: Vec<(String, String)>,
-}
-
-/// An `ops_log` row; `idempotency_key`, `input_hash` and `response` only on successful,
-/// non-dry-run writes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OpsEntry {
-    pub at: Millis,
-    pub op: String,
-    pub caller: CredentialId,
-    pub session: Option<String>,
-    /// Ids of the affected objects, never memory text.
-    pub affected: Vec<String>,
-    pub idempotency_key: Option<String>,
-    pub input_hash: Option<String>,
-    pub result: String,
-    pub response: Option<Vec<u8>>,
-}
-
-/// The second half of a commit (storage §7.3, design A): a foreground batch's `COMMIT` with
-/// `synchronous = FULL` runs on the commit pool, off the CPU lane thread, and its operations are
-/// answered only when it returns.
-pub enum CommitStep {
-    /// Already committed (background batches, non-durable backends).
-    Committed(Revision),
-    /// Run on the commit pool; returns the batch's revision once durable.
-    Durable(Box<dyn FnOnce() -> Result<Revision, StoreError> + Send>),
-    // P1a-A4 (design B, storage §7.3): committed with `synchronous = NORMAL`; the batch is
-    // answered once the store's WAL-sync stage has made `wal` durable. The writer connection is
-    // free again, so the store's next batch commits while this one syncs.
-    Synced {
-        revision: Revision,
-        wal: WalTicket,
-    },
-}
-
-// P1a-A4
-/// A backend's WAL-sync stage: makes a store's commits up to a sequence number durable
-/// (`fdatasync` of its `-wal`, or a file-system round), applying the stage's three rules.
-pub trait WalSync: Send + Sync {
-    /// Blocks until every commit up to `seq` is durable; an error means they are not.
-    fn wait_durable(&self, seq: u64) -> Result<(), StoreError>;
-}
-
-// P1a-A4
-/// The claim on a batch's durability: resolved by the core's sync stage before it answers.
-#[derive(Clone)]
-pub struct WalTicket {
-    pub stage: Arc<dyn WalSync>,
-    pub seq: u64,
-}
-
-impl std::fmt::Debug for WalTicket {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "WalTicket({})", self.seq)
-    }
-}
-
 pub trait WriteTxn: ReadTxn {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError>;
     fn rollback_to(&mut self, sp: Savepoint) -> Result<(), StoreError>;
@@ -598,6 +571,10 @@ pub trait WriteTxn: ReadTxn {
     /// By the link stage, in its applying transaction.
     fn clear_link_hints(&mut self, rids: &[MemRid]) -> Result<(), StoreError>;
     fn update_memories(&mut self, c: &[MemoryChange]) -> Result<u64, StoreError>;
+    /// Permanently drops prior assertion versions before exposing a privacy rewrite.
+    fn invalidate_assertion_history(&mut self, _rids: &[MemRid]) -> Result<(), StoreError> {
+        Ok(())
+    }
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError>;
     fn put_details(&mut self, d: &[DetailWrite]) -> Result<(), StoreError>;
     /// Idempotent by `(name_key, disambig)`: an existing node's rid is returned unchanged.

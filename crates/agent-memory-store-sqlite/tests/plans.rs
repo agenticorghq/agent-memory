@@ -252,10 +252,28 @@ fn schema_v1_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (9, agent_memory_store_sqlite::APPLICATION_ID),
-        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b), 0007 (lexical queue, C7a), 0008 (mention order, C7b) and 0009 (code snapshots, C7c)"
+        (10, agent_memory_store_sqlite::APPLICATION_ID),
+        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b), 0007 (lexical queue, C7a), 0008 (mention order, C7b), 0009 (code snapshots, C7c) and 0010 (knowledge revisions)"
     );
-    assert!(count("table") >= 33, "tables: {}", count("table"));
+    for table in [
+        "knowledge_clock",
+        "memory_knowledge",
+        "episode_knowledge",
+        "episode_message_knowledge",
+        "node_name_versions",
+        "evidence_knowledge",
+        "assertion_versions",
+    ] {
+        let exists: bool = c
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1)",
+                [table],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(exists, "missing {table}");
+    }
+    assert!(count("table") >= 40, "tables: {}", count("table"));
     assert!(count("trigger") >= 12, "triggers: {}", count("trigger"));
     let preds: i64 = c
         .query_row("SELECT count(*) FROM predicates WHERE builtin = 1", [], |r| r.get(0))

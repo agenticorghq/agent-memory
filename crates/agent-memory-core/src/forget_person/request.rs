@@ -7,11 +7,12 @@ use std::collections::HashSet;
 use agent_memory_proto::v1::{ForgetOutput, ForgetPerson, PersonForgotten};
 use prost::Message;
 
-use super::{forget_job, forms_of, label_of, redact_forms, scan_forms, Checkpoint, Counts, Step, BATCH};
+use super::{forget_job, forms_of, label_of, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, Step, BATCH};
 use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{check_id_grammar, check_len, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::Trust;
+use crate::model::forget::{next_privacy_epoch, PRIVACY_EPOCH_KEY};
 use crate::model::{short_ref, RefKind};
 use crate::ports::Uuid;
 use crate::read::entities::{ambiguous, resolve, Resolved};
@@ -40,7 +41,7 @@ pub(super) fn scan_all(txn: &dyn ReadTxn, forms: &[String], mut f: impl FnMut(&T
 }
 
 /// What forgetting the person would change (a dry run, and the first counts of the job).
-fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<Counts, ApiError> {
+fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<(Counts, Vec<u64>), ApiError> {
     let spans = txn.spans_of(node.rid)?;
     let mut by: [HashSet<u64>; 3] = Default::default();
     for s in &spans {
@@ -56,6 +57,7 @@ fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<Counts, Api
         ..Default::default()
     };
     let mut rewritten: HashSet<u64> = by[0].iter().chain(by[1].iter()).copied().collect();
+    let mut matched_messages = Vec::new();
     scan_all(txn, forms, |r| {
         let seen = match r.kind {
             TextKind::Gist => by[0].contains(&r.rid),
@@ -64,6 +66,9 @@ fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<Counts, Api
             _ => false,
         };
         let hit = redact_forms(&r.text, forms, "x").is_some() || r.extra.as_deref().is_some_and(|x| redact_forms(x, forms, "x").is_some());
+        if hit && r.kind == TextKind::Message {
+            matched_messages.push(r.rid);
+        }
         if hit && !seen {
             c.residual += 1;
             if matches!(r.kind, TextKind::Gist | TextKind::Detail) {
@@ -73,7 +78,7 @@ fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<Counts, Api
         Ok(())
     })?;
     c.reembedded = rewritten.len() as u32;
-    Ok(c)
+    Ok((c, matched_messages))
 }
 
 fn wire(agent: &str, label: &str, placeholder: &str, state: &str, c: Counts) -> PersonForgotten {
@@ -142,7 +147,7 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
             }
         }
     }
-    let counts = count(txn, &node, &forms)?;
+    let (counts, matched_messages) = count(txn, &node, &forms)?;
     let n: u64 = txn.meta_value("forgotten_seq")?.and_then(|v| v.parse().ok()).unwrap_or(0);
     let label = label_of(n);
     if b.dry_run {
@@ -152,6 +157,7 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
             affected: vec![],
         });
     }
+    let epoch = next_privacy_epoch(txn)?;
     let ph = Node {
         rid: NodeRid(0),
         id: b.node_id,
@@ -169,9 +175,9 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
         updated_at: b.now,
     };
     let ph_rid = txn.put_nodes(std::slice::from_ref(&ph))?[0];
+    mark_message_memories(txn, ph_rid, &[node.rid], &matched_messages, b.now)?;
     txn.set_meta_value("forgotten_seq", &(n + 1).to_string())?;
-    let epoch: u64 = txn.meta_value("privacy_epoch")?.and_then(|v| v.parse().ok()).unwrap_or(0);
-    txn.set_meta_value("privacy_epoch", &(epoch + 1).to_string())?;
+    txn.set_meta_value(PRIVACY_EPOCH_KEY, &epoch.to_string())?;
     // The audit row never holds a name: the reason and the attribution are scanned like any text.
     let clean = |t: &str| redact_forms(t, &forms, &label).unwrap_or_else(|| t.to_string());
     let seq = txn.log_forget(&ForgetLogEntry {

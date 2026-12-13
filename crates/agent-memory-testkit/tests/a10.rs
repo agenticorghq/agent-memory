@@ -8,7 +8,7 @@ use std::sync::Arc;
 use agent_memory_core::pipeline::PipelineControl;
 use agent_memory_core::ports::{SeqIds, VirtualClock};
 use agent_memory_core::proto::v1::*;
-use agent_memory_core::storage::EventSeq;
+use agent_memory_core::storage::{Direction, EventSeq, LinkType, WriteOpts};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
@@ -143,6 +143,207 @@ impl Fx {
 fn both(f: fn(BackendKind)) {
     f(BackendKind::Memory);
     f(BackendKind::Sqlite);
+}
+
+#[test]
+fn forget_resolves_duplicate_refs_and_fragments_before_purging() {
+    both(|kind| {
+        let f = fx(kind);
+        let old = f.claim("The orchid ledger is kept in Cairo.", "Orchid_Ledger", "LOCATED_IN", "Cairo");
+        let replacement: RememberOutput = data(&f.agent(
+            "Remember",
+            RememberInput {
+                text: "The orchid ledger is temporarily kept in Tunis.".into(),
+                replaces: Some(old.clone()),
+                valid_from: Some(agent_memory_core::proto::time::ms_timestamp(T0 + HOUR)),
+                valid_to: Some(agent_memory_core::proto::time::ms_timestamp(T0 + 2 * HOUR)),
+                ..Default::default()
+            },
+        ));
+        let protected: RememberOutput = data(&f.admin(
+            "Remember",
+            A,
+            RememberInput {
+                text: "The admin keeps the ledger audit schedule.".into(),
+                ..Default::default()
+            },
+        ));
+        f.settle();
+        let store = f.engine.store(A).unwrap().unwrap();
+        let (original, fragment) = {
+            let read = store.read().unwrap();
+            let rid = read.by_ref(&old).unwrap()[0];
+            let original = read.memories(&[rid]).unwrap().remove(0);
+            let links = read.links(&[rid], Direction::In, Some(&[LinkType::DerivedFrom]), 10).unwrap();
+            assert_eq!(links.len(), 1);
+            let fragment = read.memories(&[links[0].from]).unwrap().remove(0);
+            (original, fragment)
+        };
+        let epoch = || store.read().unwrap().meta_value("privacy_epoch").unwrap();
+        let forget = |refs: Vec<String>, dry_run, idempotency_key: &str| {
+            f.call(
+                &Caller::agent(A, "dev_o"),
+                "Forget",
+                RequestMeta {
+                    agent: A.into(),
+                    dry_run,
+                    idempotency_key: idempotency_key.into(),
+                    ..Default::default()
+                },
+                ForgetInput {
+                    target: Some(forget_input::Target::Refs(RefList { refs })),
+                    purge: true,
+                    ..Default::default()
+                },
+            )
+        };
+        let inputs = vec![
+            old.clone(),
+            fragment.id.hyphenated(),
+            fragment.r#ref.clone(),
+            original.id.hyphenated(),
+        ];
+        let bad = forget(vec![old.clone(), "m-0000000000".into()], false, "");
+        assert_eq!(bad.code, Some(ErrorCode::NotFound));
+        let unauthorized = forget(vec![old.clone(), protected.written[0].r#ref.clone()], false, "");
+        assert_eq!(unauthorized.code, Some(ErrorCode::Forbidden));
+        assert!(f.status_of(&old).is_some());
+        assert!(f.status_of(&fragment.r#ref).is_some());
+        assert_eq!(epoch(), None);
+        let dry: ForgetOutput = data(&forget(inputs.clone(), true, ""));
+        assert_eq!(dry.purged, 2);
+        assert!(f.status_of(&old).is_some());
+        assert_eq!(epoch(), None);
+        for _ in 0..2 {
+            let out: ForgetOutput = data(&forget(inputs.clone(), false, "purge-fragments"));
+            assert_eq!(out.purged, 2);
+            assert_eq!(epoch().as_deref(), Some("1"));
+        }
+        assert_eq!(f.status_of(&old), None);
+        assert_eq!(f.status_of(&fragment.r#ref), None);
+        assert!(f.status_of(&replacement.written[0].r#ref).is_some());
+        assert_eq!(
+            f.events()
+                .iter()
+                .filter(|(_, kind, _)| *kind == EventKind::Forgotten as i32)
+                .count(),
+            2
+        );
+    });
+}
+
+#[test]
+fn scoped_and_agent_wide_forget_advance_the_same_privacy_epoch() {
+    both(|kind| {
+        let f = fx(kind);
+        f.claim("The Orchid Team owns the ledger.", "Orchid_Team", "OWNS", "Ledger");
+        let uri = "doc:orchid_handbook";
+        data::<RememberOutput>(&f.agent(
+            "Remember",
+            RememberInput {
+                text: "The handbook describes the orchid ledger.".into(),
+                source: Some(SourceAnchor {
+                    uri: uri.into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        ));
+        f.settle();
+        let store = f.engine.store(A).unwrap().unwrap();
+        let epoch = || store.read().unwrap().meta_value("privacy_epoch").unwrap();
+        let subject: ForgetOutput = data(&f.agent(
+            "Forget",
+            ForgetInput {
+                target: Some(forget_input::Target::Subject("Orchid_Team".into())),
+                ..Default::default()
+            },
+        ));
+        assert_eq!(subject.retracted, 1);
+        assert_eq!(epoch().as_deref(), Some("1"));
+        let source: ForgetOutput = data(&f.agent(
+            "Forget",
+            ForgetInput {
+                target: Some(forget_input::Target::Source(uri.into())),
+                purge: true,
+                ..Default::default()
+            },
+        ));
+        assert_eq!(source.purged, 1);
+        assert_eq!(epoch().as_deref(), Some("2"));
+        let input = ForgetInput {
+            target: Some(forget_input::Target::AgentWide(true)),
+            ..Default::default()
+        };
+        let dry: ForgetOutput = data(&f.call(
+            &Caller::admin("adm"),
+            "Forget",
+            RequestMeta {
+                agent: A.into(),
+                dry_run: true,
+                ..Default::default()
+            },
+            input.clone(),
+        ));
+        assert_eq!(dry.purged, 1);
+        assert_eq!(epoch().as_deref(), Some("2"));
+        for (purged, expected) in [(1, "3"), (0, "4")] {
+            let out: ForgetOutput = data(&f.admin("Forget", A, input.clone()));
+            assert_eq!(out.purged, purged);
+            assert_eq!(epoch().as_deref(), Some(expected));
+        }
+    });
+}
+
+#[test]
+fn invalid_or_exhausted_privacy_epoch_stops_forget_before_writes() {
+    both(|kind| {
+        let f = fx(kind);
+        let old = f.claim("The orchid ledger is kept in Cairo.", "Orchid_Ledger", "LOCATED_IN", "Cairo");
+        f.settle();
+        let node: EntityLinkOutput = data(&f.admin(
+            "EntityLink",
+            A,
+            EntityLinkInput {
+                name: Some("Priya Nair".into()),
+                kind: Some("person".into()),
+                identity: Some("github:priyanair".into()),
+                ..Default::default()
+            },
+        ));
+        assert!(node.node.is_some());
+        let store = f.engine.store(A).unwrap().unwrap();
+        for invalid in ["malformed".to_owned(), u64::MAX.to_string()] {
+            let mut write = store.write(WriteOpts::default()).unwrap();
+            write.set_meta_value("privacy_epoch", &invalid).unwrap();
+            write.commit().unwrap();
+            for target in [
+                forget_input::Target::AgentWide(true),
+                forget_input::Target::Refs(RefList { refs: vec![old.clone()] }),
+                forget_input::Target::Person(ForgetPerson {
+                    person: "github:priyanair".into(),
+                    ..Default::default()
+                }),
+            ] {
+                let result = f.admin(
+                    "Forget",
+                    A,
+                    ForgetInput {
+                        target: Some(target),
+                        purge: true,
+                        ..Default::default()
+                    },
+                );
+                assert_eq!(result.code, Some(ErrorCode::Storage));
+            }
+            let read = store.read().unwrap();
+            assert_eq!(read.meta_value("privacy_epoch").unwrap().as_deref(), Some(invalid.as_str()));
+            assert_eq!(read.by_ref(&old).unwrap().len(), 1);
+            assert!(read.node_by_identity("github:priyanair").unwrap().is_some());
+            assert!(read.forget_logs().unwrap().is_empty());
+        }
+        assert!(f.events().iter().all(|(_, kind, _)| *kind != EventKind::Forgotten as i32));
+    });
 }
 
 #[test]

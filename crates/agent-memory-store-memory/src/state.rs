@@ -54,6 +54,14 @@ pub struct Counters {
 #[derive(Debug, Clone, Default)]
 pub struct State {
     pub counters: Counters,
+    pub(crate) knowledge_cutover: Revision,
+    pub(crate) knowledge_latest: Revision,
+    pub(crate) assertion_revisions: BTreeMap<MemRid, Revision>,
+    pub(crate) assertion_births: BTreeMap<Revision, MemRid>,
+    pub(crate) assertion_versions: BTreeMap<MemRid, Vec<crate::history::ClosedVersion>>,
+    pub(crate) node_name_versions: BTreeMap<(NodeRid, Revision), String>,
+    pub(crate) episode_revisions: BTreeMap<EpisodeRid, Revision>,
+    pub(crate) episode_message_revisions: BTreeMap<(EpisodeRid, u32), Revision>,
     pub memories: BTreeMap<MemRid, Memory>,
     pub refs: HashMap<String, Vec<MemRid>>,
     pub ids: HashMap<Uuid, MemRid>,
@@ -78,6 +86,7 @@ pub struct State {
     pub episodes: BTreeMap<EpisodeRid, (Episode, Vec<EpisodeMessage>)>,
     pub episode_ids: HashMap<Uuid, EpisodeRid>,
     pub evidence: Vec<Evidence>,
+    pub(crate) evidence_revisions: BTreeMap<Evidence, Revision>,
     /// P1a A9: committed note rows by `(scope rid, section)`, 0 = agent-wide.
     pub notes: BTreeMap<(u64, String), NoteRow>,
     pub note_deltas: Vec<NoteDelta>,
@@ -109,6 +118,13 @@ pub struct VectorEntry {
 #[derive(Debug, Clone)]
 pub enum Undo {
     Mem(MemRid, Option<Box<Memory>>),
+    AssertionRevision(MemRid, Option<Revision>),
+    AssertionBirth(Revision, Option<MemRid>),
+    AssertionVersions(MemRid, Option<Vec<crate::history::ClosedVersion>>),
+    AssertionTail(MemRid, usize),
+    NodeNameVersion((NodeRid, Revision), Option<String>),
+    EpisodeRevision(EpisodeRid, Option<Revision>),
+    MessageRevision((EpisodeRid, u32), Option<Revision>),
     Detail(MemRid, Option<String>),
     Node(NodeRid, Option<Box<Node>>),
     Mentions(MemRid, Option<Vec<Mention>>),
@@ -340,6 +356,31 @@ impl State {
             Undo::Mem(rid, v) => {
                 self.set_mem(rid, v.map(|b| *b));
             }
+            Undo::AssertionRevision(rid, revision) => {
+                self.set_assertion_revision(rid, revision);
+            }
+            Undo::AssertionBirth(revision, rid) => {
+                self.set_assertion_birth(revision, rid);
+            }
+            Undo::AssertionVersions(rid, versions) => {
+                self.set_assertion_versions(rid, versions);
+            }
+            Undo::AssertionTail(rid, len) => {
+                if len == 0 {
+                    self.assertion_versions.remove(&rid);
+                } else if let Some(versions) = self.assertion_versions.get_mut(&rid) {
+                    versions.truncate(len);
+                }
+            }
+            Undo::NodeNameVersion(key, name) => {
+                self.set_node_name_version(key, name);
+            }
+            Undo::EpisodeRevision(rid, revision) => {
+                self.set_episode_revision(rid, revision);
+            }
+            Undo::MessageRevision(key, revision) => {
+                self.set_message_revision(key, revision);
+            }
             Undo::Detail(rid, v) => {
                 self.set_detail(rid, v);
             }
@@ -379,7 +420,11 @@ impl State {
             Undo::Episode(rid, v) => {
                 self.set_episode(rid, v.map(|b| *b));
             }
-            Undo::Evidence(n) => self.evidence.truncate(n),
+            Undo::Evidence(n) => {
+                for evidence in self.evidence.drain(n..) {
+                    self.evidence_revisions.remove(&evidence);
+                }
+            }
             Undo::EvidenceAll(v) => self.evidence = v,
             Undo::NoteRow(k, v) => {
                 match v {

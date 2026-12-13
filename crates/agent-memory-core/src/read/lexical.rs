@@ -1,8 +1,8 @@
 //! The lexical generator L of `recall` (recall §3.1, storage §10.3, H16).
 //!
-//! Query terms are the query's `unicode61` tokens, unique by stem, at most 24. Terms that occur in
+//! Query terms are the query's `unicode61` tokens, unique by stem. Terms that occur in
 //! no memory (document count 0 in every index searched) are dropped first and reported as
-//! `unmatched_terms`. A term is frequent when its document count exceeds
+//! `unmatched_terms`. Keep up to 24 remaining terms by rarity. A term is frequent when its document count exceeds
 //! `max(2 % of the index's rows, 500)`: frequent terms are left out of the `MATCH` while a rarer
 //! term remains and scored in the core on the candidates with FTS5's formula and tokenizer; a
 //! query of frequent terms only takes the newest 2,000 matches without `bm25()`. Below the floor
@@ -60,6 +60,10 @@ pub struct Term {
 // unmatched terms in the caller's own spelling.
 /// The query's terms, unique by stem, at most 24.
 pub fn query_terms(query: &str) -> Vec<Term> {
+    collect_terms(query, MAX_TERMS)
+}
+
+fn collect_terms(query: &str, limit: usize) -> Vec<Term> {
     let mut out: Vec<Term> = Vec::new();
     for t in fts::unicode61(query) {
         if t.text.is_empty() {
@@ -74,7 +78,7 @@ pub fn query_terms(query: &str) -> Vec<Term> {
             token: t.text,
             stem,
         });
-        if out.len() == MAX_TERMS {
+        if out.len() == limit {
             break;
         }
     }
@@ -219,7 +223,9 @@ fn queued(txn: &dyn ReadTxn, f: &MemoryFilter, stems: &[String], docs: &mut [u64
 
 /// Runs L: up to `limit` memories (never rules) best first.
 pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg: &LexConfig) -> Result<LexResult, StoreError> {
-    let terms = query_terms(query);
+    // Recall caps the input at 2,000 bytes. Look up frequencies before applying
+    // the MATCH term budget, so a long prefix of absent terms cannot evict a hit.
+    let terms = collect_terms(query, super::recall::MAX_QUERY / 2);
     if terms.is_empty() {
         return Ok(LexResult::default());
     }

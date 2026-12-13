@@ -11,6 +11,7 @@ mod episode_search;
 mod export;
 mod feedback;
 mod forget;
+mod history;
 mod identity;
 mod jobs;
 mod lease;
@@ -193,10 +194,16 @@ impl Backend for MemoryBackend {
         if id.is_empty() || self.stores.read().map_err(poisoned)?.contains_key(&id) {
             return Err(StoreError::new(StoreErrorKind::Conflict, "the store id is empty or taken"));
         }
+        let cutover = knowledge_revision_seed(&spec.agent, &id);
+        let state = State {
+            knowledge_cutover: cutover,
+            knowledge_latest: cutover,
+            ..Default::default()
+        };
         let store = Arc::new(MemoryStore {
             id: id.clone(),
             agent: spec.agent.clone(),
-            state: RwLock::new(Arc::new(State::default())),
+            state: RwLock::new(Arc::new(state)),
         });
         self.stores.write().map_err(poisoned)?.insert(id.clone(), store);
         registry.insert(

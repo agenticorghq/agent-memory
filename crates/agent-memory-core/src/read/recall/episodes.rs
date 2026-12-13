@@ -3,10 +3,13 @@
 //! apart from the fusion: the packer gives them their own share of the budget (at most 20 % of
 //! what the never-dropped parts leave, at most 3 snippets of at most 300 bytes) as EVIDENCE.
 
+use std::collections::BTreeMap;
+
 use agent_memory_proto::time::{format_day, ms_timestamp};
 use agent_memory_proto::v1 as wire;
 
 use crate::read::lexical::{query_terms, Term};
+use crate::read::{privacy::Privacy, trace};
 use crate::sanitize::for_render;
 use crate::storage::*;
 
@@ -88,10 +91,16 @@ pub fn snippet_of(text: &str, terms: &[Term], max: usize) -> String {
 
 /// The generator: up to [`GENERATOR`] snippets, best first. `seeds` are the nodes whose messages
 /// are boosted (explicit, spotted and touched entities).
-pub fn generate(txn: &dyn ReadTxn, query: &str, seeds: &[NodeRid]) -> Result<Vec<Snippet>, StoreError> {
+pub fn generate(
+    txn: &dyn ReadTxn,
+    query: &str,
+    seeds: &[NodeRid],
+    scope: EpisodeEvidenceScope,
+    privacy: &Privacy,
+) -> Result<(Vec<Snippet>, bool), StoreError> {
     let terms = query_terms(query);
     if terms.is_empty() {
-        return Ok(vec![]);
+        return Ok((vec![], false));
     }
     let q = LexQuery {
         index: LexIndex::Memories,
@@ -99,15 +108,53 @@ pub fn generate(txn: &dyn ReadTxn, query: &str, seeds: &[NodeRid]) -> Result<Vec
         shape: LexShape::Ranked,
         exclude_rules: true,
     };
-    let hits = txn.lexical_episodes(&q, seeds, GENERATOR)?;
+    let window = if privacy.is_empty() { GENERATOR } else { GENERATOR * 8 };
+    let (candidates, exhausted) = txn.lexical_episode_evidence(&q, seeds, window, scope)?;
+    let filled_window = candidates.len() == window as usize;
+    let mut episodes = BTreeMap::new();
+    let mut hits = Vec::new();
+    for mut hit in candidates {
+        let payload = match episodes.entry(hit.episode) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                let mut payload = trace::eligible_episode(txn, hit.episode, scope)?;
+                if let Some((_, messages)) = &mut payload {
+                    let hidden = privacy.hidden_episode_messages(txn, hit.episode, messages)?;
+                    messages.retain(|m| scope.admits_message(m) && !hidden.contains(&m.seq));
+                }
+                entry.insert(payload)
+            }
+        };
+        let Some((ep, messages)) = payload else {
+            continue;
+        };
+        let Some(message) = messages.iter().find(|m| m.seq == hit.seq) else {
+            continue;
+        };
+        if hit.author.is_some_and(|node| privacy.hides_node(node)) {
+            continue;
+        }
+        hit.episode_ref.clone_from(&ep.r#ref);
+        hit.at = ep.occurred_at;
+        hit.text.clone_from(&message.text);
+        hits.push(hit);
+        if hits.len() == GENERATOR as usize {
+            break;
+        }
+    }
+    let exhausted = (exhausted || filled_window) && hits.len() < GENERATOR as usize;
     let mut authors: Vec<NodeRid> = hits.iter().filter_map(|h| h.author).collect();
     authors.sort();
     authors.dedup();
     let nodes = txn.nodes(&authors)?;
-    Ok(hits
+    let snippets = hits
         .into_iter()
         .map(|hit| {
-            let node = hit.author.and_then(|a| nodes.iter().find(|n| n.rid == a));
+            let node = hit.author.and_then(|a| {
+                nodes
+                    .iter()
+                    .find(|n| n.rid == a && n.created_at <= scope.effective_at && !privacy.hides_text(&n.name))
+            });
             Snippet {
                 author_ref: node.map(|n| n.r#ref.clone()),
                 author_name: node.map(|n| n.name.clone()),
@@ -115,7 +162,8 @@ pub fn generate(txn: &dyn ReadTxn, query: &str, seeds: &[NodeRid]) -> Result<Vec
                 hit,
             }
         })
-        .collect())
+        .collect();
+    Ok((snippets, exhausted))
 }
 
 #[cfg(test)]

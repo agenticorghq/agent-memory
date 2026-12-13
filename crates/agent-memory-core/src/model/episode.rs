@@ -99,3 +99,21 @@ pub struct EpisodeHit {
     pub at: crate::model::memory::Millis,
     pub text: String,
 }
+
+/// Eligibility of episode evidence in an already authorized agent store snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EpisodeEvidenceScope {
+    pub effective_at: Millis,
+    pub knowledge_revision: crate::storage::Revision,
+    pub include_untrusted: bool,
+}
+
+impl EpisodeEvidenceScope {
+    pub fn admits_episode(self, episode: &Episode, known_from: crate::storage::Revision) -> bool {
+        episode.occurred_at <= self.effective_at && known_from <= self.knowledge_revision
+    }
+
+    pub fn admits_message(self, message: &EpisodeMessage) -> bool {
+        !message.injected && (self.include_untrusted || (message.role != "tool" && message.source != Trust::External))
+    }
+}

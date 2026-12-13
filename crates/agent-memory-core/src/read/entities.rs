@@ -1,6 +1,6 @@
 //! Entity resolution (recall §2.2) and spotting entities in a query (recall §2.1).
 //!
-//! Resolution of a named entity: `self` / `me` → the self node; an `n-` ref; an external identity
+//! Resolution of a named entity: `self` / `me` → the self node; a node ref or UUID; an external identity
 //! `<namespace>:<id>`; an exact name or alias key (one node resolves, several are `ambiguous`).
 //! Fuzzy resolution is P2: a near miss resolves to nothing.
 //!
@@ -42,14 +42,27 @@ pub fn resolve(txn: &dyn ReadTxn, name: &str) -> Result<Resolved, StoreError> {
     if name == "." {
         return Ok(Resolved::NotFound);
     }
-    if let Some(RefInput::Short(RefKind::Node, s)) = parse_ref(name) {
-        let mut found = txn.node_by_ref(&s)?;
-        found.sort_by_key(|n| n.rid);
-        return Ok(match found.len() {
-            0 => Resolved::NotFound,
-            1 => Resolved::One(Box::new(found.remove(0)), ResolvedBy::Ref),
-            _ => Resolved::Ambiguous(found),
-        });
+    match parse_ref(name) {
+        Some(RefInput::Id(id)) => {
+            let Some(rid) = txn.node_by_id(&id)? else {
+                return Ok(Resolved::NotFound);
+            };
+            let node = txn.merged_into(&[rid])?.first().map_or(rid, |(_, survivor)| *survivor);
+            return Ok(match txn.nodes(&[node])?.pop() {
+                Some(n) => Resolved::One(Box::new(n), ResolvedBy::Ref),
+                None => Resolved::NotFound,
+            });
+        }
+        Some(RefInput::Short(RefKind::Node, s)) => {
+            let mut found = txn.node_by_ref(&s)?;
+            found.sort_by_key(|n| n.rid);
+            return Ok(match found.len() {
+                0 => Resolved::NotFound,
+                1 => Resolved::One(Box::new(found.remove(0)), ResolvedBy::Ref),
+                _ => Resolved::Ambiguous(found),
+            });
+        }
+        _ => {}
     }
     if is_identity(name) {
         if let Some(n) = txn.node_by_identity(name)? {
@@ -213,6 +226,22 @@ fn candidate_keys(query: &str) -> Vec<KeySpan> {
 /// Spots entities in a query (recall §2.1): weight 0.7 per matched key, split among the nodes it
 /// matches; the longest match wins where spans overlap; at most 16 seeds.
 pub fn spot(txn: &dyn ReadTxn, query: &str) -> Result<Vec<Spotted>, StoreError> {
+    let mut out: Vec<Spotted> = Vec::new();
+    for nodes in spot_matches(txn, query)? {
+        let weight = 0.7 / nodes.len() as f64;
+        for node in nodes {
+            match out.iter_mut().find(|s| s.node.rid == node.rid) {
+                Some(s) => s.weight = s.weight.max(weight),
+                None => out.push(Spotted { node, weight }),
+            }
+        }
+    }
+    out.truncate(16);
+    Ok(out)
+}
+
+/// Retains the matches for each name or alias so recall can resolve each ambiguity independently.
+pub(super) fn spot_matches(txn: &dyn ReadTxn, query: &str) -> Result<Vec<Vec<Node>>, StoreError> {
     let cands = candidate_keys(query);
     if cands.is_empty() {
         return Ok(vec![]);
@@ -238,25 +267,16 @@ pub fn spot(txn: &dyn ReadTxn, query: &str) -> Result<Vec<Spotted>, StoreError> 
     let mut matched: Vec<&KeySpan> = cands.iter().filter(|c| by_key.contains_key(&c.key)).collect();
     matched.sort_by(|a, b| (b.end - b.start).cmp(&(a.end - a.start)).then(a.start.cmp(&b.start)));
     let mut taken: Vec<(usize, usize)> = Vec::new();
-    let mut out: Vec<Spotted> = Vec::new();
+    let mut out = Vec::new();
     for m in matched {
         if taken.iter().any(|(s, e)| m.start < *e && *s < m.end) {
             continue;
         }
         taken.push((m.start, m.end));
-        let nodes = &by_key[&m.key];
-        let w = 0.7 / nodes.len() as f64;
-        for n in nodes {
-            match out.iter_mut().find(|s| s.node.rid == n.rid) {
-                Some(s) => s.weight = s.weight.max(w),
-                None => out.push(Spotted {
-                    node: n.clone(),
-                    weight: w,
-                }),
-            }
+        if let Some(nodes) = by_key.remove(&m.key) {
+            out.push(nodes);
         }
     }
-    out.truncate(16);
     Ok(out)
 }
 

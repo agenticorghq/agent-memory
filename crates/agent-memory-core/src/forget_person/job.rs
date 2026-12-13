@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use agent_memory_proto::v1::EventKind;
 
-use super::{forget_job, forms_of, redact_forms, scan_forms, Checkpoint, Counts, Step, BATCH};
+use super::{forget_job, forms_of, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, Step, BATCH};
 use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::pipeline::{jobs, LEASE_MS, WORKER};
@@ -230,6 +230,10 @@ fn residual_page(
         }
     }
     if !rewrites.is_empty() {
+        if kind == TextKind::Message {
+            let rows: Vec<u64> = rewrites.iter().map(|r| r.rid).collect();
+            mark_message_memories(txn, ph, &[], &rows, now)?;
+        }
         txn.rewrite_texts(&rewrites)?;
         counts.residual += rewrites.len() as u32;
         if matches!(kind, TextKind::Gist | TextKind::Detail) {
@@ -364,6 +368,7 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             let node = person(txn, node_rid)?;
             let forms = forms_of(&node);
             // The late-writes pass: what refers to the node once more, then every text once more.
+            mark_message_memories(txn, ph, &[node_rid, ph], &[], sc.now)?;
             txn.repoint_node(node_rid, ph, u32::MAX)?;
             for kind in TextKind::ALL {
                 let mut after = 0;

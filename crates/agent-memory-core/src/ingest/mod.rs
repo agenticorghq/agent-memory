@@ -2,6 +2,7 @@
 //! apply. The engine never calls a model; workers do (`agent-memory-extract`).
 
 pub mod apply;
+mod grounding;
 pub mod input;
 pub mod projection;
 pub mod projection_rules;

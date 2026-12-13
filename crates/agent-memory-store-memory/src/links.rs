@@ -45,6 +45,9 @@ impl Txn<'_> {
 
     pub(crate) fn set_node_name_impl(&mut self, node: NodeRid, name: &str, key: &str, at: Millis) -> Result<(), StoreError> {
         let mut n = self.st().nodes.get(&node).cloned().ok_or_else(unknown_node)?;
+        if n.name != name {
+            self.record_node_rename(node, &n.name);
+        }
         n.name = name.to_string();
         n.name_key = key.to_string();
         n.updated_at = at;

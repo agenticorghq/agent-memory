@@ -58,9 +58,11 @@ fn emotion_line(s: &EntityStats) -> String {
 }
 
 /// The entity's stats: its `entity_stats` row, else what its memories add up to.
-pub fn stats_of(txn: &dyn ReadTxn, node: &Node, mems: &[Memory]) -> Result<EntityStats, StoreError> {
-    if let Some(s) = txn.entity_stats(node.rid)? {
-        return Ok(s);
+pub fn stats_of(txn: &dyn ReadTxn, node: &Node, mems: &[Memory], scoped: bool) -> Result<EntityStats, StoreError> {
+    if !scoped {
+        if let Some(s) = txn.entity_stats(node.rid)? {
+            return Ok(s);
+        }
     }
     Ok(stats::of_memories(&mems.iter().filter(|m| !m.is_rule()).collect::<Vec<_>>()))
 }
@@ -99,13 +101,13 @@ pub fn relationship(
     txn: &dyn ReadTxn,
     node: &Node,
     mems: &[Memory],
+    s: &EntityStats,
+    core: Option<CoreMemory>,
     item: &dyn Fn(&Memory) -> AboutItem,
 ) -> Result<Option<Relationship>, StoreError> {
     if !has_relationship(&node.kind) {
         return Ok(None);
     }
-    let core = txn.relationship(node.rid)?;
-    let s = stats_of(txn, node, mems)?;
     if core.is_none() && s.mentions == 0 {
         return Ok(None);
     }
@@ -128,7 +130,7 @@ pub fn relationship(
         s.valence_mean(),
         s.feedback_pos,
         s.feedback_neg,
-        emotion_line(&s)
+        emotion_line(s)
     ));
     // The latest captured feedback this entity authored (the mention role `author`).
     let feedback: Vec<&Memory> = mems.iter().filter(|m| m.tags.iter().any(|t| t.starts_with("feedback:"))).collect();
@@ -148,7 +150,7 @@ pub fn relationship(
         lines,
         last_feedback,
         core: core_wire,
-        stats: stats_wire(&s),
+        stats: stats_wire(s),
     }))
 }
 
@@ -172,16 +174,10 @@ impl Appraisal {
     }
 }
 
-pub fn appraisal(
-    txn: &dyn ReadTxn,
-    node: &Node,
-    mems: &[Memory],
-    item: &dyn Fn(&Memory) -> AboutItem,
-) -> Result<Option<Appraisal>, StoreError> {
-    let s = stats_of(txn, node, mems)?;
+pub fn appraisal(mems: &[Memory], s: &EntityStats, item: &dyn Fn(&Memory) -> AboutItem) -> Option<Appraisal> {
     let own: Vec<&Memory> = mems.iter().filter(|m| !m.is_rule()).collect();
     if s.mentions == 0 || own.is_empty() {
-        return Ok(None);
+        return None;
     }
     let mut months: BTreeMap<String, (f32, u32)> = BTreeMap::new();
     for m in &own {
@@ -204,14 +200,14 @@ pub fn appraisal(
     salient.sort_by(|a, b| b.appraisal.salience.total_cmp(&a.appraisal.salience).then(b.rid.cmp(&a.rid)));
     salient.truncate(3);
     let typed = AboutAppraisal {
-        emotions: stats_wire(&s).emotions,
+        emotions: stats_wire(s).emotions,
         valence_mean: s.valence_mean(),
         trend: trend.clone(),
         most_salient: salient.iter().map(|m| item(m)).collect(),
     };
     let mut lines = vec![format!(
         "- {}; valence {:+.2}; trend {}",
-        emotion_line(&s),
+        emotion_line(s),
         s.valence_mean(),
         trend
             .iter()
@@ -227,15 +223,15 @@ pub fn appraisal(
             for_render(&crate::read::recall::pack::cut_gist(&m.text, &m.r#ref))
         ));
     }
-    Ok(Some(Appraisal { lines, typed }))
+    Some(Appraisal { lines, typed })
 }
 
 /// `about self`: the self-knowledge core memories, as lines (recall §5.2).
-pub fn self_knowledge(txn: &dyn ReadTxn) -> Result<Vec<String>, StoreError> {
+pub fn self_knowledge(txn: &dyn ReadTxn, cores: &[CoreMemory]) -> Result<Vec<String>, StoreError> {
     let mut out = Vec::new();
-    for c in txn.core_memories(&[CoreStatus::Active, CoreStatus::Probation])? {
+    for c in cores {
         if c.facet == Facet::SelfKnowledge {
-            let w = core_to_wire(txn, &c)?;
+            let w = core_to_wire(txn, c)?;
             out.push(format!("- {} self_knowledge: {}", c.r#ref, for_render(&w.text)));
         }
     }

@@ -10,6 +10,7 @@ pub mod entities;
 pub mod get;
 pub mod lexical;
 pub mod list;
+pub mod privacy;
 pub mod recall;
 pub mod relations;
 pub mod reminders;

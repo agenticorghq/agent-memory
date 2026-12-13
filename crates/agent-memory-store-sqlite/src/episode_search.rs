@@ -2,69 +2,80 @@
 //! `episode_fts`, messages of purged episodes left out, the score of a message authored by a seed
 //! person or agent multiplied by 1.5.
 
+use agent_memory_core::model::enums::Trust;
 use agent_memory_core::storage::*;
-use rusqlite::types::Value;
-use rusqlite::{params, params_from_iter, Connection};
+use rusqlite::{params, Connection};
 
 use crate::lexical::match_expr;
-use crate::rows::{err, marks};
+use crate::rows::err;
 
 /// The multiplier of a message authored by a seed (recall §3.1).
 pub const AUTHOR_BOOST: f64 = 1.5;
 
-pub fn lexical_episodes(c: &Connection, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError> {
+pub fn lexical_episodes(
+    c: &Connection,
+    q: &LexQuery,
+    authors: &[NodeRid],
+    limit: u32,
+    scope: Option<EpisodeEvidenceScope>,
+) -> Result<Vec<EpisodeHit>, StoreError> {
     if q.terms.is_empty() || limit == 0 {
         return Ok(vec![]);
     }
-    // The top `4 × limit` by BM25 are candidates: the boost may lift an author's message from
-    // behind the first `limit`.
+    // The top `4 × limit` eligible messages by BM25 leave room for the author boost.
     let n = limit.saturating_mul(4).max(16);
-    let mut st = c
-        .prepare_cached("SELECT rowid, -bm25(episode_fts) FROM episode_fts WHERE episode_fts MATCH ?1 ORDER BY bm25(episode_fts) LIMIT ?2")
-        .map_err(|e| err("lexical_episodes", e))?;
-    let rows = st
-        .query_map(params![match_expr(&q.terms), i64::from(n)], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?))
-        })
-        .and_then(|it| it.collect::<rusqlite::Result<Vec<_>>>())
-        .map_err(|e| err("lexical_episodes", e))?;
-    let mut hits = Vec::new();
-    for chunk in rows.chunks(500) {
-        let sql = format!(
-            "SELECT m.rid, m.episode_rid, m.seq, m.author_rid, m.text, e.ref, e.occurred_at
-             FROM episode_messages m JOIN episodes e ON e.rid = m.episode_rid
-             WHERE e.purged_at IS NULL AND m.rid IN ({})",
-            marks(chunk.len())
-        );
-        let ids: Vec<Value> = chunk.iter().map(|r| Value::Integer(r.0)).collect();
-        let mut st = c.prepare_cached(&sql).map_err(|e| err("lexical_episodes", e))?;
-        let found = st
-            .query_map(params_from_iter(ids.iter()), |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    EpisodeHit {
-                        episode: EpisodeRid(r.get::<_, i64>(1)? as u64),
-                        seq: r.get::<_, i64>(2)? as u32,
-                        author: r.get::<_, Option<i64>>(3)?.map(|a| NodeRid(a as u64)),
-                        text: r.get(4)?,
-                        episode_ref: r.get(5)?,
-                        at: r.get(6)?,
-                        score: 0.0,
-                    },
-                ))
-            })
-            .map_err(|e| err("lexical_episodes", e))?;
-        for f in found {
-            let (rid, mut hit) = f.map_err(|e| err("lexical_episodes", e))?;
-            let base = chunk.iter().find(|r| r.0 == rid).map_or(0.0, |r| r.1);
-            hit.score = if hit.author.is_some_and(|a| authors.contains(&a)) {
+    let (knowledge_joins, eligible) = if scope.is_some() {
+        (
+            "LEFT JOIN episode_knowledge ek ON ek.episode_rid = e.rid
+             LEFT JOIN episode_message_knowledge mk ON mk.message_rid = m.rid",
+            "AND e.occurred_at <= ?3 AND coalesce(ek.known_from, 0) <= ?4 AND coalesce(mk.known_from, 0) <= ?4
+             AND m.injected = 0 AND (?5 OR (m.role != 'tool' AND m.source != ?6))",
+        )
+    } else {
+        ("", "")
+    };
+    let sql = format!(
+        "SELECT m.episode_rid, e.ref, m.seq, m.author_rid, -bm25(episode_fts), e.occurred_at, m.text
+         FROM episode_fts
+         JOIN episode_messages m ON m.rid = episode_fts.rowid
+         JOIN episodes e ON e.rid = m.episode_rid
+         {knowledge_joins}
+         WHERE episode_fts MATCH ?1 AND e.purged_at IS NULL
+         {eligible}
+         ORDER BY bm25(episode_fts), m.episode_rid, m.seq
+         LIMIT ?2"
+    );
+    let mut st = c.prepare_cached(&sql).map_err(|e| err("lexical_episodes", e))?;
+    let mut args = vec![rusqlite::types::Value::Text(match_expr(&q.terms)), i64::from(n).into()];
+    if let Some(scope) = scope {
+        args.extend([
+            scope.effective_at.into(),
+            (scope.knowledge_revision.0.min(i64::MAX as u64) as i64).into(),
+            i64::from(scope.include_untrusted).into(),
+            Trust::External.as_int().into(),
+        ]);
+    }
+    let mut hits = st
+        .query_map(rusqlite::params_from_iter(args), |r| {
+            let author = r.get::<_, Option<i64>>(3)?.map(|a| NodeRid(a as u64));
+            let base = r.get::<_, f64>(4)?;
+            let score = if author.is_some_and(|a| authors.contains(&a)) {
                 base * AUTHOR_BOOST
             } else {
                 base
             };
-            hits.push(hit);
-        }
-    }
+            Ok(EpisodeHit {
+                episode: EpisodeRid(r.get::<_, i64>(0)? as u64),
+                episode_ref: r.get(1)?,
+                seq: r.get::<_, i64>(2)? as u32,
+                author,
+                score,
+                at: r.get(5)?,
+                text: r.get(6)?,
+            })
+        })
+        .and_then(|it| it.collect::<rusqlite::Result<Vec<_>>>())
+        .map_err(|e| err("lexical_episodes", e))?;
     hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.episode.cmp(&b.episode)).then(a.seq.cmp(&b.seq)));
     hits.truncate(limit as usize);
     Ok(hits)

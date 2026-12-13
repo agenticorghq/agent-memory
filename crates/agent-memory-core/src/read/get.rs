@@ -8,9 +8,9 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::Kind;
 use crate::model::{memory_to_wire, node_to_wire, parse_ref, rule_ends, RefInput, RefKind};
-use crate::read::trace;
+use crate::read::{privacy::Privacy, trace};
 use crate::render::{memory_line, rule_line, Text};
-use crate::storage::{Memory, Node, ReadTxn};
+use crate::storage::{EpisodeEvidenceScope, Memory, Node, ReadTxn};
 
 /// The most refs one call reads.
 pub const MAX_REFS: usize = 100;
@@ -98,6 +98,15 @@ fn ambiguous(n: usize, field: &str, ids: Vec<(String, String)>) -> ApiError {
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: GetInput = decode_input(input)?;
+    for _ in 0..2 {
+        if let Some(output) = read(ctx, &input)? {
+            return Ok(output);
+        }
+    }
+    Err(ApiError::busy_because("privacy state changed during read", 100))
+}
+
+fn read(ctx: &mut Ctx, input: &GetInput) -> Result<Option<Output>, ApiError> {
     let asked = input.refs.len() + input.sessions.len();
     if asked == 0 || asked > MAX_REFS {
         return Err(ApiError::invalid("refs", "1 to 100 refs and sessions"));
@@ -116,13 +125,37 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut sessions: Vec<String> = input.sessions.iter().filter(|s| !s.is_empty()).cloned().collect();
     let mut traced = trace::Cited::default();
     let mut shown_episodes = std::collections::HashSet::new();
-    let txn = ctx.store()?.read()?;
+    let store = ctx.store()?.clone();
+    let txn = store.read()?;
+    let privacy = Privacy::load(&*txn)?;
+    let inspection = privacy.for_explicit_inspection();
+    let episode_scope = EpisodeEvidenceScope {
+        effective_at: ctx.now,
+        knowledge_revision: txn.knowledge_revision()?,
+        include_untrusted: false,
+    };
     let mut out = GetOutput::default();
     let mut text = Text::new();
     let mut opened = Vec::new();
     for (i, r) in input.refs.iter().enumerate() {
-        match lookup(&*txn, r, &format!("refs[{i}]"))? {
+        let field = format!("refs[{i}]");
+        let found = match lookup(&*txn, r, &field) {
+            Ok(found) => found,
+            Err(error) => {
+                drop(txn);
+                return if privacy.is_current(store.read()?.as_ref())? {
+                    Err(error)
+                } else {
+                    Ok(None)
+                };
+            }
+        };
+        let not_found = || ApiError::not_found("no object with this ref").field(&field);
+        match found {
             Found::Memory(m) => {
+                if inspection.hidden_memories(&*txn, &[m.rid])?.contains(&m.rid) {
+                    return Err(not_found());
+                }
                 let detail = if input.detail {
                     txn.details(&[m.rid])?.into_iter().next().map(|(_, d)| d)
                 } else {
@@ -137,12 +170,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 }
                 let mut wm = memory_to_wire(&m, &*txn, detail)?;
                 if input.trace {
-                    let (refs, by_episode) = trace::evidence(&*txn, &m)?;
+                    let (refs, by_episode) = trace::evidence(&*txn, &m, episode_scope, &privacy)?;
                     wm.evidence = refs;
                     for (rid, seqs) in by_episode {
                         traced.entry(rid).or_default().extend(seqs);
                     }
-                    if let Some(s) = &m.session {
+                    if let Some(s) = m.session.as_ref().filter(|s| !privacy.hides_text(s)) {
                         sessions.push(s.clone());
                     }
                 }
@@ -160,7 +193,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                     });
                 }
             }
-            Found::Node(n) => {
+            Found::Node(mut n) => {
+                if inspection.hides_node(n.rid) || inspection.hides_text(&n.name) {
+                    return Err(not_found());
+                }
+                n.aliases.retain(|name| !inspection.hides_text(name));
+                n.identities.retain(|name| !inspection.hides_text(name));
+                if n.summary.as_ref().is_some_and(|summary| inspection.hides_text(summary)) {
+                    n.summary = None;
+                }
                 text.line(
                     "LIST",
                     format!("- {} {} ({})", n.r#ref, crate::sanitize::for_render(&n.name), n.kind),
@@ -171,9 +212,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 if !shown_episodes.insert(rid) {
                     continue;
                 }
-                if let Some((w, ep)) = trace::episode_out(&*txn, rid, &around, window, &mut text)? {
+                if let Some((w, ep)) = trace::episode_out(&*txn, rid, &around, window, None, &inspection, &mut text)? {
                     if input.trace {
-                        sessions.extend(ep.session.clone());
+                        sessions.extend(ep.session.filter(|s| !privacy.hides_text(s)));
                     }
                     out.episodes.push(w);
                 }
@@ -186,20 +227,35 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if !shown_episodes.insert(rid) {
             continue;
         }
-        if let Some((w, ep)) = trace::episode_out(&*txn, rid, &seqs, trace_window, &mut text)? {
-            sessions.extend(ep.session.clone());
+        if let Some((w, ep)) = trace::episode_out(&*txn, rid, &seqs, trace_window, Some(episode_scope), &privacy, &mut text)? {
+            sessions.extend(ep.session.filter(|s| !privacy.hides_text(s)));
             out.episodes.push(w);
         }
     }
     let mut seen = std::collections::HashSet::new();
     sessions.retain(|s| seen.insert(s.clone()));
     for s in txn.session_infos(&sessions)? {
+        let visible = if input.sessions.contains(&s.id) { &inspection } else { &privacy };
+        let names = [
+            s.parent.as_deref(),
+            s.label.as_deref(),
+            s.thread.title.as_deref(),
+            s.thread.link.as_deref(),
+            s.thread.fork_of.as_ref().map(|f| f.session.as_str()),
+        ];
+        if visible.hides_text(&s.id) || names.into_iter().flatten().any(|name| visible.hides_text(name)) {
+            continue;
+        }
         text.line("SOURCES", trace::session_line(&s));
         out.sessions.push(s.to_wire());
+    }
+    drop(txn);
+    if !privacy.is_current(store.read()?.as_ref())? {
+        return Ok(None);
     }
     // A deliberate access: a use event of weight 0.5, written in the lane later (ingestion §3.8).
     ctx.engine.side_effects.push(ctx.agent()?, opened);
     let mut o = Output::new(&out);
     o.text = Some(text.render());
-    Ok(o)
+    Ok(Some(o))
 }

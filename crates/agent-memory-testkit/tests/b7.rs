@@ -14,6 +14,9 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
 
+#[path = "b7/automatic.rs"]
+mod automatic;
+
 const A: &str = "agt_f";
 const T0: i64 = 1_772_355_600_000;
 const NAMES: [&str; 3] = ["ana ruiz", "anaruiz", "ana r"];

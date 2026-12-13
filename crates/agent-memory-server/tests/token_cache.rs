@@ -7,7 +7,12 @@
 
 mod support;
 
-use agent_memory_cli::identity;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use agent_memory_cli::{identity, keys, Env};
+use agent_memory_platform::{keyring_add, keyring_read, keyring_remove};
 use support::*;
 
 fn world() -> World {
@@ -18,59 +23,137 @@ fn world() -> World {
     })
 }
 
-fn token_files(env: &agent_memory_cli::Env) -> usize {
-    std::fs::read_dir(env.runtime_dir.clone().unwrap().join("tokens"))
-        .map(|d| d.count())
-        .unwrap_or(0)
+fn token_files(env: &Env) -> Vec<PathBuf> {
+    match fs::read_dir(env.runtime_dir.as_ref().unwrap().join("tokens")) {
+        Ok(entries) => entries.map(|entry| entry.unwrap().path()).collect(),
+        Err(err) if err.kind() == ErrorKind::NotFound => Vec::new(),
+        Err(err) => panic!("cannot inspect runtime token directory: {err}"),
+    }
+}
+
+fn keyring_available(server_id: &str) -> bool {
+    // Test the user keyring with a short-lived, non-secret entry unique to this test world.
+    // The CLI lookup also reads the fallback file, so it cannot identify the backend in use.
+    let desc = format!("agent-memory:test:token-cache:{server_id}");
+    let payload = b"keyring availability probe";
+    let added = keyring_add(&desc, payload, 30);
+    let read = added.as_ref().ok().map(|_| keyring_read(&desc));
+    let removed = keyring_remove(&desc);
+    match added {
+        Ok(()) => {
+            removed.expect("remove the keyring probe");
+            assert_eq!(read.unwrap().expect("read the keyring probe").as_deref(), Some(payload.as_slice()));
+            true
+        }
+        Err(err)
+            if matches!(
+                err.kind(),
+                ErrorKind::PermissionDenied | ErrorKind::QuotaExceeded | ErrorKind::Unsupported
+            ) =>
+        {
+            false
+        }
+        Err(err) => panic!("unexpected keyring probe failure: {err}"),
+    }
+}
+
+fn assert_no_token_on_disk(root: &Path, token: &str, cache_file: Option<&Path>) {
+    for entry in fs::read_dir(root).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        let kind = entry.file_type().unwrap();
+        if kind.is_dir() {
+            assert_no_token_on_disk(&path, token, cache_file);
+        } else if kind.is_file() && Some(path.as_path()) != cache_file {
+            let bytes = fs::read(&path).unwrap();
+            assert!(
+                !bytes.windows(token.len()).any(|window| window == token.as_bytes()),
+                "access token reached {}",
+                path.display()
+            );
+        }
+    }
+}
+
+fn run_without_printing_tokens(env: &Env, args: &[&str]) {
+    let out = run_cli(env, args);
+    let output = out.all();
+    assert!(!output.contains("amt_"), "{} printed an access token", args[0]);
+    assert_eq!(out.code, 0, "{output}");
 }
 
 #[test]
-fn tokens_go_to_the_user_keyring_and_expire_with_their_lifetime() {
+fn tokens_use_the_available_backend_until_expiry_or_logout() {
     let w = world();
+    let keyring_available = keyring_available(&w.server_id);
     w.init_agent("backend");
     let mut env = w.env.clone();
     env.set("AGENT_MEMORY_KEYRING", "on");
+    let mut keyring_only = env.clone();
+    keyring_only.runtime_dir = None;
     let auth = &w.running().gateway.auth;
     let id = identity::find_all(&w.repo).remove(0).1.unwrap();
-    assert_eq!(run_cli(&env, &["recall", "anything"]).code, 0);
-    let after_first = auth.tokens(None).len();
-    let in_keyring = agent_memory_cli::keys::cache_get(&env, &id.server_id, &id.agent_id);
-    if in_keyring.is_none() {
-        // The keyring is refused here (a seccomp profile): the file fallback is the test below.
-        return;
-    }
-    assert_eq!(token_files(&env), 0, "nothing on disk when the keyring takes the token");
-    assert_eq!(run_cli(&env, &["recall", "again"]).code, 0);
-    assert_eq!(auth.tokens(None).len(), after_first, "the keyring token served the second call");
+    let cached = || keys::cache_get(&env, &id.server_id, &id.agent_id);
+    let assert_storage = |token: &str| {
+        let files = token_files(&env);
+        let in_keyring = keys::cache_get(&keyring_only, &id.server_id, &id.agent_id);
+        if keyring_available {
+            assert!(files.is_empty(), "the user keyring holds the token");
+            assert!(in_keyring.is_some_and(|entry| entry.token == token));
+        } else {
+            assert!(in_keyring.is_none());
+            assert_eq!(files.len(), 1, "the runtime directory holds the fallback token");
+            assert_eq!(agent_memory_platform::fs::mode_of(&files[0]).unwrap(), 0o600);
+        }
+        assert_no_token_on_disk(&w.root, token, files.first().map(PathBuf::as_path));
+    };
+
+    run_without_printing_tokens(&env, &["recall", "anything"]);
+    let first = cached().expect("the first call cached a token");
+    assert_storage(&first.token);
+    let after_first = auth.tokens(Some(&id.agent_id)).len();
+    run_without_printing_tokens(&env, &["recall", "again"]);
+    assert_eq!(
+        auth.tokens(Some(&id.agent_id)).len(),
+        after_first,
+        "the cached token served the second call"
+    );
+
     // The entry is not valid past the token's lifetime (the CLI's clock is the virtual one).
     w.virtual_clock.as_ref().unwrap().advance(61 * 60 * 1000).unwrap();
-    assert!(agent_memory_cli::keys::cache_get(&env, &id.server_id, &id.agent_id).is_none());
-    assert_eq!(run_cli(&env, &["recall", "renewed"]).code, 0, "an expired entry means one renewal");
-    assert_eq!(auth.tokens(None).len(), after_first + 1);
-    agent_memory_cli::keys::cache_remove(&env, &id.server_id, &id.agent_id);
-    assert!(agent_memory_cli::keys::cache_get(&env, &id.server_id, &id.agent_id).is_none());
+    assert!(cached().is_none());
+    run_without_printing_tokens(&env, &["recall", "renewed"]);
+    assert_eq!(
+        auth.tokens(Some(&id.agent_id)).len(),
+        after_first + 1,
+        "the expired token was renewed once"
+    );
+    let renewed = cached().expect("the renewed token is cached");
+    assert!(renewed.token != first.token);
+    assert_storage(&renewed.token);
+
+    run_without_printing_tokens(&env, &["logout"]);
+    assert!(cached().is_none(), "logout removed the cached token");
+    assert!(token_files(&env).is_empty());
+    assert!(auth.check_token(&renewed.token).is_err(), "logout revoked the token on the server");
+    assert_no_token_on_disk(&w.root, &renewed.token, None);
 }
 
 #[test]
-fn a_refused_keyring_falls_back_to_the_runtime_file_and_without_one_to_no_cache() {
+fn a_disabled_keyring_falls_back_to_the_runtime_file_and_without_one_to_no_cache() {
     let w = world();
     w.init_agent("backend");
-    // `AGENT_MEMORY_KEYRING=off` is what a refusing keyring (EPERM, EDQUOT) looks like to the CLI.
-    let env = w.env.clone();
+    let mut env = w.env.clone();
+    env.set("AGENT_MEMORY_KEYRING", "off");
     assert_eq!(run_cli(&env, &["recall", "one"]).code, 0);
-    assert_eq!(token_files(&env), 1, "the 0600 file under the runtime directory");
-    let file = std::fs::read_dir(env.runtime_dir.clone().unwrap().join("tokens"))
-        .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
-    assert_eq!(agent_memory_platform::fs::mode_of(&file).unwrap(), 0o600);
+    let files = token_files(&env);
+    assert_eq!(files.len(), 1, "the 0600 file under the runtime directory");
+    assert_eq!(agent_memory_platform::fs::mode_of(&files[0]).unwrap(), 0o600);
     let n = w.running().gateway.auth.tokens(None).len();
     assert_eq!(run_cli(&env, &["recall", "two"]).code, 0);
     assert_eq!(w.running().gateway.auth.tokens(None).len(), n, "the file served the second call");
     // Without XDG_RUNTIME_DIR: no cache, a renewal per call.
-    let mut bare = w.env.clone();
+    let mut bare = env.clone();
     bare.runtime_dir = None;
     std::fs::remove_dir_all(env.runtime_dir.clone().unwrap().join("tokens")).unwrap();
     let before = w.running().gateway.auth.tokens(None).len();
@@ -78,7 +161,7 @@ fn a_refused_keyring_falls_back_to_the_runtime_file_and_without_one_to_no_cache(
         assert_eq!(run_cli(&bare, &["recall", q]).code, 0);
     }
     assert_eq!(w.running().gateway.auth.tokens(None).len(), before + 3, "a token per call");
-    assert_eq!(token_files(&env), 0);
+    assert!(token_files(&env).is_empty());
 }
 
 #[test]
@@ -87,9 +170,9 @@ fn an_admin_token_is_never_cached_anywhere() {
     let mut env = w.env.clone();
     env.set("AGENT_MEMORY_KEYRING", "on");
     assert_eq!(run_cli(&env, &["agent", "list"]).code, 0);
-    assert_eq!(token_files(&env), 0);
+    assert!(token_files(&env).is_empty());
     let admin = w.running().gateway.auth.admin_keys().remove(0).id;
-    assert!(agent_memory_cli::keys::cache_get(&env, &w.server_id, &admin).is_none());
+    assert!(keys::cache_get(&env, &w.server_id, &admin).is_none());
 }
 
 #[test]

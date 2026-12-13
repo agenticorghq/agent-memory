@@ -20,15 +20,17 @@ const URI: &str = "https://wiki.example/docs/engineering-handbook.md";
 
 struct Fx {
     engine: Arc<Engine>,
+    clock: Arc<VirtualClock>,
     _dir: Option<agent_memory_testkit::backends::TempDir>,
 }
 
 fn fx(kind: BackendKind) -> Fx {
     let inst = kind.make().unwrap();
     let clock = Arc::new(VirtualClock::new(T0));
-    let engine = Engine::open(EngineConfig::default(), inst.backend, clock, Arc::new(SeqIds::new(9)));
+    let engine = Engine::open(EngineConfig::default(), inst.backend, clock.clone(), Arc::new(SeqIds::new(9)));
     let f = Fx {
         engine: Arc::new(engine),
+        clock,
         _dir: inst.dir,
     };
     let r = f.call(
@@ -204,6 +206,30 @@ fn about_a_document_shows_its_projection() {
         assert_eq!(refs, vec![whole.as_str(), deploy.as_str()], "{k:?}: whole-document memory first");
         let facts = d["data"]["facts"]["items"].as_array().cloned().unwrap_or_default();
         assert!(facts.iter().all(|m| m["ref"] != json!(deploy)), "{k:?}: not repeated in facts: {d}");
+    });
+}
+
+#[test]
+fn about_withholds_a_projection_whose_current_version_is_newer_than_the_read() {
+    both(|k| {
+        let f = fx(k);
+        let before = f.read("The handbook used the hazel deployment marker.", "#rollout", None);
+        f.settle();
+        f.clock.advance(60_000).unwrap();
+        let after = f.read("The handbook uses the willow deployment marker.", "#canary", None);
+        f.settle();
+        let historical = f.agent(
+            "About",
+            json!({"entity": "engineering_handbook", "as_of": agent_memory_proto::time::format_ms(T0)}),
+        );
+        assert!(
+            historical["data"]["sources"]["items"].as_array().is_none_or(Vec::is_empty),
+            "{k:?}: {historical}"
+        );
+        assert!(!historical.to_string().contains(&after), "{k:?}: {historical}");
+        assert!(!historical.to_string().contains(&before), "{k:?}: {historical}");
+        let current = f.agent("About", json!({"entity": "engineering_handbook"}));
+        assert!(current["data"]["sources"].to_string().contains(&after), "{k:?}: {current}");
     });
 }
 

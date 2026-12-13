@@ -354,11 +354,6 @@ pub(super) fn append(steps: &mut Vec<Step>, gold: &mut Vec<Gold>, start: i64, sp
 
     for (id, category, reason) in [
         (
-            "c-revision-known-at",
-            "temporal_revision",
-            "Historical reads accept an effective time but expose no knowledge-revision selector.",
-        ),
-        (
             "c-scheduled-commitment",
             "prospective_memory",
             "Watchpoints match touched tools, files or entities but expose no time-triggered reminder.",

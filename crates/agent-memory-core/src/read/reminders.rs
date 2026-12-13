@@ -3,6 +3,7 @@
 //! (`watch done` does).
 
 use crate::model::notes::{fired, Touch};
+use crate::read::privacy::Privacy;
 use crate::sanitize::for_render;
 use crate::storage::*;
 
@@ -11,7 +12,18 @@ pub const MAX_REMINDERS: usize = 5;
 
 /// The lines `- <text> (w-…)` of the active watchpoints that match, oldest first.
 pub fn lines(txn: &dyn ReadTxn, entities: &[NodeRid], files: &[String], tools: &[String]) -> Result<Vec<String>, StoreError> {
-    let all = txn.watchpoints(true)?;
+    scoped_lines(txn, entities, files, tools, &Privacy::default())
+}
+
+pub fn scoped_lines(
+    txn: &dyn ReadTxn,
+    entities: &[NodeRid],
+    files: &[String],
+    tools: &[String],
+    privacy: &Privacy,
+) -> Result<Vec<String>, StoreError> {
+    let mut all = txn.watchpoints(true)?;
+    all.retain(|w| !w.on_entity.is_some_and(|n| privacy.hides_node(n)) && !privacy.hides_text(&w.text));
     if all.is_empty() {
         return Ok(vec![]);
     }

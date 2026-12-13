@@ -13,6 +13,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
+use super::grounding::{self, Span};
 use super::input::Built;
 use super::schema;
 use crate::model::enums::{Kind, Trust};
@@ -26,6 +27,7 @@ use crate::text::name_key;
 /// Times are clamped to `[occurred − 10 y, occurred + 5 y]` (V10).
 const BEFORE_MS: i64 = 10 * 365 * 86_400_000;
 const AFTER_MS: i64 = 5 * 366 * 86_400_000;
+const MIN_ASSERTION_CONFIDENCE: f32 = 0.5;
 
 /// A memory that passed validation.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +43,8 @@ pub struct VMemory {
     pub valid_to: Option<Millis>,
     pub stack: Option<String>,
     pub evidence: Vec<u32>,
+    pub supporting_spans: Vec<Span>,
+    pub date_from_source: Option<dates::EventDate>,
     /// The lowest trust among the cited messages (V5).
     pub trust: Trust,
     /// Memories it replaces, with the end of their validity (V7).
@@ -159,12 +163,24 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
         let kind = s(&e, "kind").unwrap_or_default();
         if let Some(m) = s(&e, "match") {
             match ctx.built.entities.iter().find(|x| x.0 == m) {
-                Some((_, node_ref)) => {
-                    by_name.insert(name_key(&name), node_ref.clone());
+                Some((_, node_ref))
+                    if ctx.built.source_digest.is_none()
+                        || ctx
+                            .built
+                            .entity_keys
+                            .iter()
+                            .any(|(key, r)| *key == name_key(&name) && r == node_ref) =>
+                {
+                    let key = name_key(&name);
+                    if by_name.get(&key).is_some_and(|previous| previous != node_ref) {
+                        by_name.insert(key, String::new());
+                    } else {
+                        by_name.insert(key, node_ref.clone());
+                    }
                 }
-                None => out.rejected.push((
+                _ => out.rejected.push((
                     format!("entities[{i}].match"),
-                    "V11: not a provided entity id; resolving by name".into(),
+                    "V11: name does not match a provided entity id; resolving by name".into(),
                 )),
             }
         }
@@ -184,7 +200,24 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
             return local(x).cloned();
         }
         let c = clean(x, redactions);
-        Some(by_name.get(&name_key(&c)).cloned().unwrap_or(c))
+        if let Some(crate::model::RefInput::Short(crate::model::RefKind::Node, r)) = crate::model::parse_ref(&c) {
+            return ctx.built.entities.iter().any(|(_, known)| *known == r).then_some(r);
+        }
+        let key = name_key(&c);
+        if let Some(explicit) = by_name.get(&key) {
+            return (!explicit.is_empty()).then(|| explicit.clone());
+        }
+        let mut matches = ctx
+            .built
+            .entity_keys
+            .iter()
+            .filter(|(candidate, _)| *candidate == key)
+            .map(|(_, r)| r);
+        match (matches.next(), matches.next()) {
+            (Some(one), None) => Some(one.clone()),
+            (None, _) => Some(c),
+            _ => None,
+        }
     };
     let mut seen_text = std::collections::HashSet::new();
     for (i, m) in element("memories", &mut out) {
@@ -199,26 +232,44 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
             reject(&mut out, ".text", "V3: too short after redaction");
             continue;
         }
-        if !seen_text.insert(crate::text::normalize_gist(&text)) {
-            reject(&mut out, "", "duplicate of an earlier memory of this payload");
+        let confidence = m["confidence"].as_f64().unwrap_or(1.0) as f32;
+        if confidence < MIN_ASSERTION_CONFIDENCE {
+            reject(&mut out, ".confidence", "V5: confidence below 0.5; assertion withheld");
             continue;
         }
-        // V5: every cited message exists; the memory's trust is the lowest among them.
-        let evidence: Vec<u32> = {
-            let mut e: Vec<u32> = m["evidence"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_u64)
-                .map(|x| x as u32)
-                .collect();
-            e.sort_unstable();
-            e.dedup();
-            e
+        // A declared sequence has to be represented exactly and was one of the source messages.
+        let evidence = m["evidence"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|value| {
+                value.as_u64().and_then(|n| u32::try_from(n).ok()).or_else(|| {
+                    let n = value.as_f64()?;
+                    (n.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&n)).then_some(n as u32)
+                })
+            })
+            .collect::<Option<std::collections::BTreeSet<_>>>();
+        let Some(evidence) = evidence.filter(|e| !e.is_empty()) else {
+            reject(&mut out, ".evidence", "V5: invalid message sequence");
+            continue;
         };
-        let cited: Vec<&EpisodeMessage> = evidence.iter().filter_map(|i| ctx.messages.iter().find(|x| x.seq == *i)).collect();
+        let evidence: Vec<_> = evidence.into_iter().collect();
+        let cited: Vec<_> = evidence
+            .iter()
+            .filter_map(|i| {
+                ctx.messages
+                    .iter()
+                    .find(|x| x.seq == *i && !x.injected && !x.text.trim().is_empty())
+            })
+            .collect();
         if cited.len() != evidence.len() {
-            reject(&mut out, ".evidence", "V5: a cited message does not exist");
+            reject(&mut out, ".evidence", "V5: a cited message does not exist in the source");
+            continue;
+        }
+        let claimed = ctx.built.source_digest.is_some();
+        let supporting_spans = if claimed { grounding::support(&text, &cited) } else { vec![] };
+        if claimed && supporting_spans.is_empty() {
+            reject(&mut out, ".evidence", "V5: no supporting span in the cited source");
             continue;
         }
         let trust = cited.iter().map(|x| x.source).min_by_key(|t| t.rank()).unwrap_or(Trust::External);
@@ -228,15 +279,44 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
         let mut valid_from = s(&m, "valid_from")
             .and_then(|t| time(&t))
             .map_or(ctx.occurred_at, |t| t.clamp(lo, hi));
-        // SPEC: ingestion §10 V10 only clamps the model's times. About half the events an extractor
-        // proposed in the I2 run carried the episode's own day although their text names another
-        // (an absolute date, `last Sunday`, `two weeks ago`). When the model left an event on the
-        // episode's day and the text names exactly one earlier day, `valid_from` is that day (start
-        // of the UTC day); an ambiguous or later date, and every non-event, is left alone.
-        if ctx.date_events && kind == Kind::Event && valid_from.div_euclid(DAY_MS) == ctx.occurred_at.div_euclid(DAY_MS) {
-            if let Some(t) = dates::event_date(&text, ctx.occurred_at).filter(|t| *t < valid_from.div_euclid(DAY_MS) * DAY_MS) {
-                valid_from = t.clamp(lo, hi);
-                out.dated_from_text += 1;
+        let mut date_from_source = None;
+        if ctx.date_events && kind == Kind::Event {
+            if claimed {
+                let read = |s: &str| dates::source_event_date(s, ctx.occurred_at, dates::NumericDateOrder::Unspecified);
+                let mut source: Option<dates::EventDate> = None;
+                for next in supporting_spans.iter().filter_map(|span| read(&span.text)) {
+                    match &source {
+                        Some(first)
+                            if first.calendar_day() != next.calendar_day()
+                                || matches!(
+                                    (first, &next),
+                                    (dates::EventDate::Timestamp { .. }, dates::EventDate::Timestamp { .. })
+                                ) && first.instant() != next.instant() =>
+                        {
+                            source = None;
+                            break;
+                        }
+                        Some(dates::EventDate::Timestamp { .. }) => {}
+                        _ => source = Some(next),
+                    }
+                }
+                if let Some(text_date) = read(&text) {
+                    if source.as_ref().is_none_or(|date| {
+                        date.calendar_day() != text_date.calendar_day()
+                            || matches!(text_date, dates::EventDate::Timestamp { .. }) && date.instant() != text_date.instant()
+                    }) {
+                        reject(&mut out, ".text", "V10: the stated date is not supported by the cited source");
+                        continue;
+                    }
+                }
+                valid_from = source.as_ref().map_or(ctx.occurred_at, |d| d.instant().clamp(lo, hi));
+                date_from_source = source;
+            } else if valid_from.div_euclid(DAY_MS) == ctx.occurred_at.div_euclid(DAY_MS) {
+                // Older direct callers without a claimed source retain the original date fallback.
+                if let Some(t) = dates::event_date(&text, ctx.occurred_at).filter(|t| *t < valid_from.div_euclid(DAY_MS) * DAY_MS) {
+                    valid_from = t.clamp(lo, hi);
+                    out.dated_from_text += 1;
+                }
             }
         }
         let mut valid_to = s(&m, "valid_to").and_then(|t| time(&t)).map(|t| t.clamp(lo, hi));
@@ -249,10 +329,19 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
             reject(&mut out, ".valid_to", "V10: valid_to without time_bounded ignored");
         }
         // Names: about, and the triple's ends (local ids and matched names become node refs).
+        let supports_name = |raw: &str, resolved: &str| {
+            grounding::supports_name(raw, &supporting_spans)
+                || ctx
+                    .built
+                    .entity_keys
+                    .iter()
+                    .any(|(key, r)| r == resolved && grounding::supports_name(key, &supporting_spans))
+        };
         let mut about = Vec::new();
         for a in m["about"].as_array().into_iter().flatten().filter_map(Value::as_str) {
             match resolve(a, &mut out.redactions) {
-                Some(r) if !r.is_empty() => about.push(r),
+                Some(r) if !r.is_empty() && (!claimed || supports_name(a, &r)) => about.push(r),
+                Some(r) if !r.is_empty() => reject(&mut out, ".about", "V11: the cited source does not name this entity; dropped"),
                 _ => out
                     .rejected
                     .push((format!("{path}.about"), "V11: not a provided entity id; dropped".into())),
@@ -275,7 +364,14 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
                         // join two entities. The I2 dry run lost real facts that way (a weak model left
                         // `entities` empty, 14 of 113 memories): the memory is sound, only its claim is
                         // not. The triple is dropped and the memory kept; the rejection is still reported.
-                        if structural && !(is_entity(&su, &rs) && is_entity(&ob, &ro)) {
+                        if claimed && (!grounding::asserted(&text) || !supports_name(&su, &rs) || !supports_name(&ob, &ro)) {
+                            reject(
+                                &mut out,
+                                ".predicate",
+                                "V12: the cited source does not establish this relation; triple dropped",
+                            );
+                            None
+                        } else if structural && !(is_entity(&su, &rs) && is_entity(&ob, &ro)) {
                             reject(
                                 &mut out,
                                 ".predicate",
@@ -307,6 +403,26 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
                 None
             }
         };
+        // A claimed replacement needs an established change in the same slot.
+        let same_entity = |left: &str, right: &str| {
+            let (left, right) = (name_key(left), name_key(right));
+            left == right
+                || ctx.built.entity_keys.iter().any(|(key, r)| {
+                    let r = name_key(r);
+                    (*key == left && r == right) || (*key == right && r == left)
+                })
+        };
+        let supported_replacement = |target: &Memory, to: Millis| {
+            let (Some(old), Some((subject, predicate, object))) = (&target.triple, &triple) else {
+                return false;
+            };
+            to >= target.valid_from
+                && to == valid_from
+                && same_entity(subject, &old.subject)
+                && predicate == predicates::canonical(&old.predicate)
+                && !same_entity(object, &old.object)
+                && (predicates::is_single(predicate) || supporting_spans.iter().any(|span| grounding::correction(&span.text)))
+        };
         // V7: supersession only of refs we gave out, by a writer of at least the target's trust.
         let mut supersedes = Vec::new();
         for (j, sup) in m["supersedes"].as_array().into_iter().flatten().enumerate() {
@@ -315,7 +431,16 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
             let to = s(sup, "valid_to").and_then(|t| time(&t)).map(|t| t.clamp(lo, hi));
             let p = format!("{path}.supersedes[{j}]");
             match (target, to) {
-                (Some(t), Some(to)) if !t.is_rule() && trust.may_supersede(t.trust) => supersedes.push((t.rid, to.max(t.valid_from))),
+                (Some(t), Some(to)) if !t.is_rule() && trust.may_supersede(t.trust) => {
+                    if !claimed || supported_replacement(t, to) {
+                        if !supersedes.iter().any(|(rid, _)| *rid == t.rid) {
+                            supersedes.push((t.rid, to.max(t.valid_from)));
+                        }
+                    } else {
+                        out.rejected
+                            .push((p, "V7: the cited source does not establish a replacement of this claim".into()));
+                    }
+                }
                 (Some(t), _) if t.is_rule() => out.rejected.push((p, "V7: a rule is never superseded by extraction".into())),
                 (Some(_), Some(_)) => out.rejected.push((p, "V7: the writer's trust is below the target's".into())),
                 _ => out.rejected.push((p, "V7: not a ref of the current memories".into())),
@@ -332,17 +457,26 @@ pub fn validate(payload: &str, ctx: &Ctx) -> Result<Validated, String> {
                 entity_kinds.push((name.clone(), kind.clone()));
             }
         }
+        if !seen_text.insert(crate::text::normalize_gist(&text)) {
+            reject(&mut out, "", "duplicate of an earlier memory of this payload");
+            continue;
+        }
+        if date_from_source.is_some() {
+            out.dated_from_text += 1;
+        }
         out.memories.push(VMemory {
             index: i,
             text,
             kind,
             about,
             triple,
-            confidence: m["confidence"].as_f64().unwrap_or(1.0).clamp(0.0, 1.0) as f32,
+            confidence,
             valid_from,
             valid_to,
             stack: s(&m, "stack").map(|x| clean(&x, &mut out.redactions)),
             evidence,
+            supporting_spans,
+            date_from_source,
             trust,
             supersedes,
             entity_kinds,

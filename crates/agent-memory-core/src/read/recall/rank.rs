@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use super::graph::{distinct_claims, Support};
 use crate::model::enums::{Status, Trust};
 use crate::model::predicates;
 use crate::storage::*;
@@ -239,7 +240,13 @@ fn claim_key(m: &Memory) -> Option<(String, String)> {
 // SPEC: recall §3.3 says which memory survives a collapse but not its score; E1b gives the
 // survivor the best score of its group, so a collapse never pushes the answer down the list.
 /// Collapses scored memories (best first on return).
-pub fn collapse(mut scored: Vec<(Memory, f64)>) -> Vec<(Memory, f64)> {
+pub fn collapse(scored: Vec<(Memory, f64)>) -> Vec<(Memory, f64)> {
+    collapse_with_support(scored, &Support::default())
+}
+
+/// Keep the same slot authority rules and preserve separate claims along a supporting path
+/// when their display gists are identical.
+pub fn collapse_with_support(mut scored: Vec<(Memory, f64)>, support: &Support) -> Vec<(Memory, f64)> {
     scored.sort_by(|a, b| {
         crate::model::lexical::score_key(b.1)
             .cmp(&crate::model::lexical::score_key(a.1))
@@ -268,12 +275,30 @@ pub fn collapse(mut scored: Vec<(Memory, f64)>) -> Vec<(Memory, f64)> {
         }
     }
     // Identical normalized gists: the highest score stays (the list is in score order).
-    let mut seen: HashMap<u64, ()> = HashMap::new();
-    let mut out: Vec<(Memory, f64)> = keep
-        .into_iter()
-        .flatten()
-        .filter(|(m, _)| seen.insert(m.text_hash, ()).is_none())
-        .collect();
+    let mut seen: HashMap<u64, usize> = HashMap::new();
+    let mut distinct: Vec<usize> = Vec::new();
+    let mut out: Vec<(Memory, f64)> = Vec::with_capacity(keep.len());
+    for (m, score) in keep.into_iter().flatten() {
+        if let Some(&i) = seen.get(&m.text_hash) {
+            let first = &out[i].0;
+            let different_hop = distinct_claims(first, &m)
+                && support
+                    .paths()
+                    .iter()
+                    .any(|p| (p.anchor == first.rid && p.evidence == m.rid) || (p.anchor == m.rid && p.evidence == first.rid));
+            if !different_hop
+                || distinct
+                    .iter()
+                    .any(|&j| out[j].0.text_hash == m.text_hash && out[j].0.triple == m.triple)
+            {
+                continue;
+            }
+            distinct.push(out.len());
+        } else {
+            seen.insert(m.text_hash, out.len());
+        }
+        out.push((m, score));
+    }
     out.sort_by(|a, b| {
         crate::model::lexical::score_key(b.1)
             .cmp(&crate::model::lexical::score_key(a.1))

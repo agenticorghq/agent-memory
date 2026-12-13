@@ -269,13 +269,13 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 keys: vec![],
             });
         };
-        // T1: host-injected text (carry-over, summaries) is never evidence.
-        let messages: Vec<_> = messages.into_iter().filter(|m| !m.injected).collect();
+        let privacy = crate::read::privacy::Privacy::load(txn)?;
+        let messages = input::eligible_messages(txn, ep_rid, messages, &privacy)?;
         // The local ids resolve through the mapping stored at the claim, by stable ids (never by
         // position or rid). When it cannot be trusted, nothing is applied and the job is released
         // to be claimed again with a fresh mapping.
         let stored = txn.job_payload(job)?;
-        let built = match input::resolve_refs(txn, stored.as_deref(), &token, ep_rid, now)? {
+        let built = match input::resolve_refs(txn, stored.as_deref(), &token, &ep, &messages, now)? {
             Ok(b) => b,
             Err(stale) => {
                 let why = stale.why();
@@ -298,8 +298,9 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
             .into_iter()
             .map(|m| (m.rid, m))
             .collect();
+        let offered = input::source_messages(&messages);
         let vctx = validate::Ctx {
-            messages: &messages,
+            messages: &offered,
             built: &built,
             current: &current,
             occurred_at: ep.occurred_at,
@@ -331,7 +332,24 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     keys: vec![],
                 })
             }
-            Ok(v) => {
+            Ok(mut v) => {
+                let hidden = |text: &String| privacy.hides_text(text);
+                v.entities.retain(|(name, _)| !hidden(name));
+                v.memories.retain(|m| {
+                    let private = hidden(&m.text)
+                        || m.about.iter().any(hidden)
+                        || m.triple
+                            .as_ref()
+                            .is_some_and(|(subject, _, object)| hidden(subject) || hidden(object))
+                        || m.stack.as_ref().is_some_and(hidden);
+                    if private {
+                        v.rejected.push((
+                            format!("memories[{}]", m.index),
+                            "V19: content is excluded by current privacy rules".into(),
+                        ));
+                    }
+                    !private
+                });
                 let a = apply::apply(txn, &ep, &messages, &v, (&extractor.model, &extractor.version), &ids, now)?;
                 txn.set_episode_state(ep_rid, EpisodeState::Done, Some(now))?;
                 if !txn.finish(job, &token, &JobOutcome::Done)? {

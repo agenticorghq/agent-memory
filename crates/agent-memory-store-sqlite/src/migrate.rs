@@ -93,6 +93,13 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    Step {
+        version: 10,
+        name: "0010_knowledge_revisions",
+        sql: include_str!("../../../migrations/sqlite/store/0010_knowledge_revisions.sql"),
+        servable_before: false,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).
@@ -125,6 +132,18 @@ pub fn user_version(c: &Connection) -> Result<u32, StoreError> {
         .map_err(|e| err("user_version", e))
 }
 
+pub fn compatible_version(c: &Connection, steps: &[Step]) -> Result<u32, StoreError> {
+    let current = user_version(c)?;
+    let supported = latest(steps);
+    if current > supported {
+        return Err(StoreError::new(
+            StoreErrorKind::VersionUnsupported,
+            format!("schema version {current} is newer than this build ({supported})"),
+        ));
+    }
+    Ok(current)
+}
+
 /// The steps of `steps` newer than the store's `user_version`.
 pub fn pending<'a>(c: &Connection, steps: &'a [Step]) -> Result<Vec<&'a Step>, StoreError> {
     let current = user_version(c)?;
@@ -149,13 +168,7 @@ pub fn run_limited(
     max: u32,
     mut after: impl FnMut(&Connection, &Step) -> Result<(), StoreError>,
 ) -> Result<Vec<&'static str>, StoreError> {
-    let current = user_version(c)?;
-    if current > latest(steps) {
-        return Err(StoreError::new(
-            StoreErrorKind::VersionUnsupported,
-            format!("schema version {current} is newer than this build ({})", latest(steps)),
-        ));
-    }
+    let current = compatible_version(c, steps)?;
     let mut applied = Vec::new();
     for step in steps.iter().filter(|s| s.version > current) {
         if max > 0 && applied.len() as u32 >= max {
@@ -170,6 +183,9 @@ pub fn run_limited(
         let r = (|| {
             c.execute_batch(step.sql).map_err(|e| err(step.name, e))?;
             after(c, step)?;
+            if step.name == "0010_knowledge_revisions" {
+                crate::history::seed(c)?;
+            }
             foreign_key_check(c)?;
             c.execute_batch(&format!("PRAGMA user_version = {}", step.version))
                 .map_err(|e| err(step.name, e))?;

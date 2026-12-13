@@ -138,9 +138,33 @@ pub fn apply(
                 ("extractor".into(), format!("{}@{}", extractor.0, extractor.1)),
             ],
         }];
+        // Store offsets only when the supporting text matches the captured source byte for byte.
+        for span in &m.supporting_spans {
+            if messages
+                .iter()
+                .any(|source| source.seq == span.seq && !source.injected && source.text.get(span.bytes.clone()) == Some(span.text.as_str()))
+            {
+                events[0].data.push((
+                    "supporting_span".into(),
+                    format!("{}:{}:{}", span.seq, span.bytes.start, span.bytes.end),
+                ));
+            }
+        }
+        if let Some(date) = &m.date_from_source {
+            use crate::read::recall::dates::EventDate;
+            let (precision, original) = match date {
+                EventDate::Day(day) => ("day", agent_memory_proto::time::format_day(*day)),
+                EventDate::Timestamp { original, .. } => ("timestamp", original.clone()),
+            };
+            events[0].data.push(("event_date_precision".into(), precision.into()));
+            events[0].data.push(("event_date".into(), original));
+        }
         for (old, to) in &replaced {
             if old.status == Status::Retired {
                 continue;
+            }
+            if *to == m.valid_from {
+                crate::write::interval::preserve_tail(txn, old, m.valid_to, now)?;
             }
             let valid_to = Some(old.valid_to.map_or(*to, |t| t.min(*to)));
             txn.update_memories(&[MemoryChange {

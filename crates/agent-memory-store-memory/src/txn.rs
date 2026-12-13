@@ -128,7 +128,7 @@ impl WriteTxn for Txn<'_> {
             let mut row = mem.clone();
             row.rid = rid;
             row.row_version = 1;
-            self.log(|st| st.set_mem(rid, Some(row)));
+            self.add_assertion(row);
             if !link_hints.is_empty() {
                 let h = link_hints.clone();
                 self.log(|st| st.set_hints(rid, Some(h)));
@@ -205,17 +205,24 @@ impl WriteTxn for Txn<'_> {
                 m.epoch = e;
             }
             m.row_version += 1;
-            let rid = ch.rid;
-            self.log(|st| st.set_mem(rid, Some(m)));
+            self.update_assertion(m);
             n += 1;
         }
         Ok(n)
+    }
+
+    fn invalidate_assertion_history(&mut self, rids: &[MemRid]) -> Result<(), StoreError> {
+        for &rid in rids {
+            self.invalidate_assertion(rid);
+        }
+        Ok(())
     }
 
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError> {
         let mut n = 0;
         for &rid in rids {
             let Some(m) = self.st().memories.get(&rid).cloned() else { continue };
+            self.forget_assertion_versions(rid);
             self.log(|st| st.set_mem(rid, None));
             self.log(|st| st.set_detail(rid, None));
             self.log(|st| st.set_mentions(rid, None));
@@ -509,7 +516,7 @@ impl WriteTxn for Txn<'_> {
         let mut ep = e.episode.clone();
         ep.rid = rid;
         let value = (ep, e.messages.clone());
-        self.log(|st| st.set_episode(rid, Some(value)));
+        self.add_episode(rid, value);
         Ok(rid)
     }
 
@@ -533,6 +540,7 @@ impl WriteTxn for Txn<'_> {
             let e = Evidence { memory, episode, seq };
             if !st.evidence.contains(&e) {
                 st.evidence.push(e);
+                st.evidence_revisions.insert(e, st.pending_revision());
             }
         }
         Ok(())
@@ -777,6 +785,7 @@ impl WriteTxn for Txn<'_> {
     }
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
+        self.advance_knowledge()?;
         self.committed = true;
         Ok(Revision(self.st().counters.revision))
     }

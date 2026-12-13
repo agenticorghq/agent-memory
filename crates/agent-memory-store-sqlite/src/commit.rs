@@ -14,6 +14,9 @@ impl SqliteWriteTxn {
             return self.commit().map(CommitStep::Committed);
         }
         let rev = self.reads().revision()?;
+        if self.knowledge_clock {
+            crate::history::advance(self.reads().0)?;
+        }
         if let Some(stage) = self.stage.clone() {
             // Design B: commit here with NORMAL, free the writer, and hand the core a ticket.
             let Some(c) = self.conn.take() else {

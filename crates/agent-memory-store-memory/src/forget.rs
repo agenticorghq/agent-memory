@@ -1,6 +1,8 @@
 //! Forgetting a person in the memory backend (P1b B7): the text scan, text rewrites, the
 //! re-pointing of a node's rows, the node's erasure and the `forget_log`.
 
+use std::collections::{BTreeSet, HashSet};
+
 use agent_memory_core::storage::*;
 use agent_memory_core::text::text_hash;
 
@@ -10,6 +12,55 @@ use crate::txn::Txn;
 /// A message's row id in this backend: its episode and position.
 pub(crate) fn msg_rid(ep: EpisodeRid, seq: u32) -> u64 {
     ep.0 * 1_000_000 + u64::from(seq)
+}
+
+pub(crate) fn linked_messages_of(st: &State, memories: &[MemRid]) -> Vec<Evidence> {
+    if memories.is_empty() {
+        return vec![];
+    }
+    let requested: HashSet<_> = memories.iter().copied().collect();
+    let mut out = Vec::new();
+    for (episode, (_, messages)) in &st.episodes {
+        for m in messages {
+            out.extend(m.memories.iter().filter(|r| requested.contains(r)).map(|&memory| Evidence {
+                memory,
+                episode: *episode,
+                seq: m.seq,
+            }));
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+pub(crate) fn memories_from_messages(st: &State, authors: &[NodeRid], message_rows: &[u64]) -> Vec<MemRid> {
+    if authors.is_empty() && message_rows.is_empty() {
+        return vec![];
+    }
+    let row_ids: HashSet<u64> = message_rows.iter().copied().collect();
+    let mut messages = HashSet::new();
+    let mut found = BTreeSet::new();
+    for (episode, (_, ep_messages)) in &st.episodes {
+        for m in ep_messages {
+            let authored = !authors.is_empty()
+                && st
+                    .kv
+                    .get(&crate::episode_search::author_key(*episode, m.seq))
+                    .and_then(|v| v.parse().ok())
+                    .is_some_and(|rid| authors.contains(&NodeRid(rid)));
+            if authored || row_ids.contains(&msg_rid(*episode, m.seq)) {
+                messages.insert((*episode, m.seq));
+                found.extend(m.memories.iter().copied());
+            }
+        }
+    }
+    found.extend(
+        st.evidence
+            .iter()
+            .filter(|e| messages.contains(&(e.episode, e.seq)))
+            .map(|e| e.memory),
+    );
+    found.into_iter().collect()
 }
 
 fn has(text: &str, forms: &[String]) -> bool {
@@ -124,6 +175,7 @@ impl Txn<'_> {
                     let Some(mut m) = self.st().memories.get(&rid).cloned() else {
                         continue;
                     };
+                    self.invalidate_assertion(rid);
                     if w.kind == TextKind::Gist {
                         m.text = w.text.clone();
                         m.text_hash = text_hash(&w.text);
@@ -147,6 +199,7 @@ impl Txn<'_> {
                         continue;
                     };
                     if let Some(m) = e.1.iter_mut().find(|m| m.seq == seq) {
+                        self.invalidate_message_history(ep, seq);
                         m.text = w.text.clone();
                         self.log(|st| st.set_episode(ep, Some(e)));
                         n += 1;
@@ -232,6 +285,7 @@ impl Txn<'_> {
             .map(|(r, _)| *r)
             .collect();
         for rid in with.into_iter().take(budget) {
+            self.invalidate_assertion(rid);
             let old = self.st().mentions.get(&rid).cloned().unwrap_or_default();
             let mut next: Vec<Mention> = Vec::new();
             for mut m in old {
@@ -256,6 +310,7 @@ impl Txn<'_> {
             .collect();
         for rid in claims.into_iter().take(budget) {
             if let Some(mut m) = self.st().memories.get(&rid).cloned() {
+                self.invalidate_assertion(rid);
                 if m.subject_rid == Some(from) {
                     m.subject_rid = Some(into);
                 }
@@ -276,6 +331,13 @@ impl Txn<'_> {
             .map(|(k, _)| k.clone())
             .collect();
         for k in authors.into_iter().take(budget) {
+            if let Some((episode, seq)) = k
+                .strip_prefix("ema:")
+                .and_then(|parts| parts.split_once(':'))
+                .and_then(|(episode, seq)| Some((EpisodeRid(episode.parse().ok()?), seq.parse().ok()?)))
+            {
+                self.invalidate_message_history(episode, seq);
+            }
             self.log(|st| st.set_kv(k, Some(into.0.to_string())));
             rows += 1;
         }
@@ -318,6 +380,7 @@ impl Txn<'_> {
             return Err(not_found("node"));
         };
         let len = self.st().tombstones.len();
+        self.erase_node_history(node);
         self.push_undo(Undo::Tombstones(len));
         self.st_mut().tombstones.push((n.id.hyphenated(), t.clone()));
         self.log(|st| st.set_node(node, None));
