@@ -11,7 +11,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_memory_proto::proof;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -130,6 +130,67 @@ pub enum Wire {
     Tls { conn: Box<ClientConnection>, tcp: TcpStream },
 }
 
+/// One time budget, measured with the monotonic clock across socket operations.
+#[derive(Clone, Copy)]
+pub(crate) struct Deadline {
+    start: Instant,
+    budget: Duration,
+}
+
+impl Deadline {
+    pub(crate) fn new(budget: Duration) -> Self {
+        Self {
+            start: Instant::now(),
+            budget,
+        }
+    }
+
+    pub(crate) fn limit(self, budget: Duration) -> Self {
+        Self {
+            budget: self.budget.min(self.start.elapsed().saturating_add(budget)),
+            ..self
+        }
+    }
+
+    pub(crate) fn remaining(self) -> io::Result<Duration> {
+        let left = self.budget.saturating_sub(self.start.elapsed());
+        if left.is_zero() {
+            Err(io::Error::new(io::ErrorKind::TimedOut, "the route deadline expired"))
+        } else {
+            Ok(left)
+        }
+    }
+}
+
+/// Rechecks the remaining time on each syscall rustls makes.
+struct TimedTcp<'a> {
+    tcp: &'a mut TcpStream,
+    deadline: Deadline,
+}
+
+impl Read for TimedTcp<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.tcp.set_read_timeout(Some(self.deadline.remaining()?))?;
+        self.tcp.read(buf)
+    }
+}
+
+impl Write for TimedTcp<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.tcp.set_write_timeout(Some(self.deadline.remaining()?))?;
+        self.tcp.write(buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[io::IoSlice<'_>]) -> io::Result<usize> {
+        self.tcp.set_write_timeout(Some(self.deadline.remaining()?))?;
+        self.tcp.write_vectored(bufs)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.tcp.flush()
+    }
+}
+
 impl Wire {
     /// The TLS exporter value of the connection (`EXPORTER-agent-memory-auth`), for key proofs.
     pub fn exporter(&self) -> Option<[u8; 32]> {
@@ -153,20 +214,57 @@ impl Wire {
             Wire::Tls { tcp, .. } => tcp.set_read_timeout(t),
         };
     }
+
+    pub(crate) fn read_before(&mut self, buf: &mut [u8], deadline: Deadline) -> io::Result<usize> {
+        match self {
+            Wire::Unix(s) => {
+                s.set_read_timeout(Some(deadline.remaining()?))?;
+                s.read(buf)
+            }
+            Wire::Tls { conn, tcp } => {
+                let mut tcp = TimedTcp { tcp, deadline };
+                read_tls(conn, &mut tcp, buf)
+            }
+        }
+    }
+
+    pub(crate) fn write_before(&mut self, mut bytes: &[u8], deadline: Deadline) -> io::Result<()> {
+        match self {
+            Wire::Unix(s) => {
+                while !bytes.is_empty() {
+                    s.set_write_timeout(Some(deadline.remaining()?))?;
+                    match s.write(bytes) {
+                        Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+                        Ok(n) => bytes = &bytes[n..],
+                        Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                        Err(e) => return Err(e),
+                    }
+                }
+                Ok(())
+            }
+            Wire::Tls { conn, tcp } => {
+                let mut tcp = TimedTcp { tcp, deadline };
+                let mut stream = rustls::Stream::new(&mut **conn, &mut tcp);
+                stream.write_all(bytes)?;
+                stream.flush()
+            }
+        }
+    }
+}
+
+fn read_tls(conn: &mut ClientConnection, tcp: &mut (impl Read + Write), buf: &mut [u8]) -> io::Result<usize> {
+    match rustls::Stream::new(conn, tcp).read(buf) {
+        // The server closed the TCP connection without a close_notify.
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(0),
+        other => other,
+    }
 }
 
 impl Read for Wire {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
             Wire::Unix(s) => s.read(buf),
-            Wire::Tls { conn, tcp } => {
-                let mut stream = rustls::Stream::new(&mut **conn, tcp);
-                match stream.read(buf) {
-                    // The server closed the TCP connection without a close_notify: end of stream.
-                    Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(0),
-                    other => other,
-                }
-            }
+            Wire::Tls { conn, tcp } => read_tls(conn, tcp, buf),
         }
     }
 }
@@ -209,6 +307,7 @@ fn offline_kind(e: &io::Error) -> bool {
             | io::ErrorKind::ConnectionReset
             | io::ErrorKind::ConnectionAborted
             | io::ErrorKind::TimedOut
+            | io::ErrorKind::WouldBlock
             | io::ErrorKind::AddrNotAvailable
             | io::ErrorKind::NotConnected
     ) || matches!(e.raw_os_error(), Some(101 | 113))
@@ -217,6 +316,12 @@ fn offline_kind(e: &io::Error) -> bool {
 /// Connects. For TLS, `first_write` (the preface, `Hello` and `Call` of a token call) is buffered
 /// before the handshake finishes, so it leaves in the same flight as the client's `Finished`.
 pub fn connect(target: &Target, first_write: Option<&[u8]>, timeout: Duration) -> Result<Wire, ConnectError> {
+    connect_before(target, first_write, Deadline::new(timeout))
+}
+
+pub(crate) fn connect_before(target: &Target, first_write: Option<&[u8]>, deadline: Deadline) -> Result<Wire, ConnectError> {
+    let remaining = || deadline.remaining().map_err(|e| ConnectError::Offline(e.to_string()));
+    remaining()?;
     match target {
         Target::Unix(path) => {
             let s = UnixStream::connect(path).map_err(|e| {
@@ -227,6 +332,7 @@ pub fn connect(target: &Target, first_write: Option<&[u8]>, timeout: Duration) -
                 }
             })?;
             check_unix_peer(path, &s)?;
+            remaining()?;
             Ok(Wire::Unix(s))
         }
         Target::Tls { host, port, pins } => {
@@ -240,7 +346,7 @@ pub fn connect(target: &Target, first_write: Option<&[u8]>, timeout: Duration) -
                 .map_err(|e| ConnectError::Offline(format!("{host}:{port}: {e}")))?
                 .next()
                 .ok_or_else(|| ConnectError::Offline(format!("{host}:{port}: no address")))?;
-            let mut tcp = TcpStream::connect_timeout(&addr, timeout).map_err(|e| {
+            let mut tcp = TcpStream::connect_timeout(&addr, remaining()?).map_err(|e| {
                 if offline_kind(&e) {
                     ConnectError::Offline(format!("{host}:{port}: {e}"))
                 } else {
@@ -248,22 +354,21 @@ pub fn connect(target: &Target, first_write: Option<&[u8]>, timeout: Duration) -
                 }
             })?;
             let _ = tcp.set_nodelay(true);
-            let _ = tcp.set_read_timeout(Some(timeout));
-            let _ = tcp.set_write_timeout(Some(timeout));
             let config = client_config(pins.clone()).map_err(ConnectError::Other)?;
             let name = ServerName::try_from("agent-memoryd").map_err(|e| ConnectError::Other(e.to_string()))?;
             let mut conn = ClientConnection::new(config, name).map_err(|e| ConnectError::Other(e.to_string()))?;
             if let Some(bytes) = first_write {
                 conn.writer().write_all(bytes).map_err(|e| ConnectError::Other(e.to_string()))?;
             }
+            let mut timed = TimedTcp { tcp: &mut tcp, deadline };
             while conn.is_handshaking() {
-                if let Err(e) = conn.complete_io(&mut tcp) {
+                if let Err(e) = conn.complete_io(&mut timed) {
                     return Err(handshake_error(host, *port, &e));
                 }
             }
             // Flush what the handshake left to write (the buffered first flight).
             while conn.wants_write() {
-                conn.write_tls(&mut tcp).map_err(|e| ConnectError::Other(e.to_string()))?;
+                conn.write_tls(&mut timed).map_err(|e| handshake_error(host, *port, &e))?;
             }
             if conn.alpn_protocol() != Some(b"amp/1") {
                 return Err(ConnectError::Other(format!("{host}:{port} does not speak amp/1")));

@@ -221,7 +221,7 @@ fn send_from(
         }
     });
     match result {
-        Ok(_) => (upload, Ok(received), failure),
+        Ok(reply) => (upload, Ok(received), failure.or_else(|| result_failure(&reply.result))),
         Err(e) => (upload, Err(e), failure),
     }
 }
