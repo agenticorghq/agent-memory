@@ -267,7 +267,7 @@ fn scheduled_watches_survive_restart_and_legacy_watches_survive_migration() {
     {
         let b = backend(&r, STORE_STEPS);
         let s = b.open(&id).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 11);
+        assert_eq!(s.schema_version().unwrap(), STORE_STEPS.last().unwrap().version);
         assert!(b.pending_migrations(None, 1).unwrap().is_empty());
         let mut w = s.write(WriteOpts::default()).unwrap();
         // Store creation alone does not run AgentCreate's identity setup.

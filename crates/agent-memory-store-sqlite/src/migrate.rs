@@ -107,6 +107,13 @@ pub const STORE: &[Step] = &[
         servable_before: false,
         rewrites_rows: false,
     },
+    Step {
+        version: 12,
+        name: "0012_jobs_ready_by_kind",
+        sql: include_str!("../../../migrations/sqlite/store/0012_jobs_ready_by_kind.sql"),
+        servable_before: true,
+        rewrites_rows: false,
+    },
 ];
 
 /// Registry steps (`migrations/sqlite/registry`).

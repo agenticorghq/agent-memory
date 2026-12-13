@@ -1291,6 +1291,8 @@ CREATE TABLE pipeline_jobs (
 ) STRICT;
 CREATE INDEX jobs_ready ON pipeline_jobs(state, priority DESC, next_attempt_at) WHERE state IN (0,1);
 CREATE UNIQUE INDEX jobs_once ON pipeline_jobs(kind, target) WHERE state = 0;
+-- Schema version 12 (migration 0012_jobs_ready_by_kind).
+CREATE INDEX jobs_ready_by_kind ON pipeline_jobs(kind, state, next_attempt_at) WHERE state IN (0,1);
 -- Coalescing only merges into a *ready* job. When a job for the same target is leased, a new ready
 -- job is enqueued behind it, so updates that arrive during processing are never lost.
 
@@ -1825,7 +1827,7 @@ admin only) with no latency budget.
 | H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
 | H20 | Memories from a source (or one chunk) | `mem_source (source_rid, source_anchor)` partial | btree partial | page |
 | H21 | Source by URI or entity | `sources` unique `uri`, `sources_node` | btree | 1 |
-| H22 | Pending pipeline work (inbox) | `jobs_ready (state, priority DESC, next_attempt_at)`; `mem_pending (stage)` | btree partial | `max` |
+| H22 | Pending pipeline work (inbox) | `jobs_ready_by_kind (kind, state, next_attempt_at)` seeks eligible kinds and due times; claims then filter active leases and order by `priority DESC, rid ASC`. `mem_pending (stage)` counts unindexed memories | btree partial | `max` |
 | H23 | Dedupe on link | `mem_dedupe (text_hash)` partial; triple dedupe via H5 | btree partial | 1-3 |
 | H24 | Ref lookup | `mem_ref`, `nodes_ref`, `sources.ref` | btree | 1 |
 | H25 | Staged items of a trajectory | `mem_staged (trajectory_id)` partial | btree partial | page |

@@ -1,27 +1,35 @@
 //! Plan tests (storage §10, §15) of the hot queries the E1a engine runs: `EXPLAIN QUERY PLAN` of
-//! each query shape, as the backend emits it, on a schema-v1 store must use the named index and
+//! each query shape, as the backend emits it, on the store schema must use the named index and
 //! never scan `memories`, `mentions` or `nodes` in full.
 #![forbid(unsafe_code)]
 
-use agent_memory_core::storage::{Backend, NewStore};
-use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig};
+use agent_memory_core::storage::{Backend, JobKind, MigrationPlan, NewStore, StoreId, WriteOpts};
+use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig, Step, STORE_STEPS};
 use rusqlite::Connection;
 
 fn store(tag: &str) -> (std::path::PathBuf, Connection) {
+    let (root, c, _) = create_store(tag, STORE_STEPS);
+    (root, c)
+}
+
+fn create_store(tag: &str, steps: &'static [Step]) -> (std::path::PathBuf, Connection, StoreId) {
     let root = std::env::temp_dir().join(format!("am-plans-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let b = SqliteBackend::open(SqliteConfig::new(&root)).unwrap();
-    b.create(&NewStore {
-        store_id: "st-plan".into(),
-        agent: "agt_plan".into(),
-        display_name: "Plan".into(),
-        settings: vec![],
-        created_at: 0,
-    })
-    .unwrap();
+    let mut config = SqliteConfig::new(&root);
+    config.steps = steps;
+    let b = SqliteBackend::open(config).unwrap();
+    let id = b
+        .create(&NewStore {
+            store_id: "st-plan".into(),
+            agent: "agt_plan".into(),
+            display_name: "Plan".into(),
+            settings: vec![],
+            created_at: 0,
+        })
+        .unwrap();
     let dir = std::fs::read_dir(root.join("agents")).unwrap().flatten().next().unwrap().path();
     let c = Connection::open(dir.join("memory.db")).unwrap();
-    (root, c)
+    (root, c, id)
 }
 
 fn plan(c: &Connection, sql: &str) -> String {
@@ -46,9 +54,21 @@ fn assert_plan(c: &Connection, id: &str, sql: &str, index: &str) {
     }
 }
 
+fn claim_sql(kinds: &str) -> String {
+    format!(
+        "SELECT rid, kind, target, attempts FROM pipeline_jobs
+         WHERE state IN (0,1) AND kind IN ({kinds}) AND next_attempt_at <= ?1
+           AND (state = 0 OR lease_expires_at <= ?1)
+         ORDER BY priority DESC, rid ASC LIMIT ?2"
+    )
+}
+
+const CLAIM_SEEK: &str = "jobs_ready_by_kind (kind=? AND state=? AND next_attempt_at<?)";
+
 #[test]
 fn hot_queries_use_their_indexes() {
     let (root, c) = store("hot");
+    let h22 = claim_sql("1,2,3,15");
     let cases = [
         (
             // C7b: rules for every recall; with `ORDER BY m.rid` this walked all of `memories`.
@@ -101,12 +121,7 @@ fn hot_queries_use_their_indexes() {
             "SELECT rid FROM memories m WHERE m.rule_key = ? AND m.status IN (0,2) AND m.valid_to IS NULL",
             "mem_rule_key",
         ),
-        (
-            "H22",
-            "SELECT rid, kind, target, attempts FROM pipeline_jobs WHERE state IN (0,1) AND kind IN (1,2,3,15)
-             AND next_attempt_at <= ?1 AND (state = 0 OR lease_expires_at <= ?1) ORDER BY priority DESC, rid ASC LIMIT ?2",
-            "jobs_ready",
-        ),
+        ("H22", h22.as_str(), CLAIM_SEEK),
         ("H22 pending", "SELECT count(*) FROM memories WHERE stage < 4", "mem_pending"),
         (
             "H23",
@@ -218,6 +233,64 @@ fn hot_queries_use_their_indexes() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[test]
+fn upgraded_job_queue_seeks_due_kinds_and_preserves_claim_order() {
+    let (root, c, id) = create_store("jobs", &STORE_STEPS[..11]);
+    // A model-off archive can have a large set of due Reembed jobs that other workers cannot run.
+    c.execute_batch(
+        "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i < 2048)
+         INSERT INTO pipeline_jobs(kind, target, priority, state, next_attempt_at, created_at)
+         SELECT 11, 'm:' || i, 1000, 0, 0, 0 FROM n;
+         INSERT INTO pipeline_jobs(rid, kind, target, priority, state, attempts, next_attempt_at,
+                                   lease_token, lease_owner, lease_expires_at, created_at)
+         VALUES
+           (3001,  3, 'm:3001',  90, 0, 0, 100, NULL, NULL, NULL, 0),
+           (3002, 14,    'f:1',  90, 1, 2,  99, 'previous', 'old', 100, 0),
+           (3003,  2, 'm:3003', 100, 0, 0, 100, NULL, NULL, NULL, 0),
+           (3004, 14,    'f:2', 900, 1, 1,  99, 'previous', 'old', 101, 0),
+           (3005, 14,    'f:3', 900, 3, 3,  99, NULL, NULL, NULL, 0),
+           (3006,  3, 'm:3006', 950, 0, 1, 101, NULL, NULL, NULL, 0),
+           (3007,  1, 'm:3007', 975, 1, 1, 101, 'previous', 'old', 99, 0),
+           (3008, 14,    'f:4',  10, 0, 0,   0, NULL, NULL, NULL, 0);",
+    )
+    .unwrap();
+    assert_plan(&c, "H22 before migration", &claim_sql("14"), "jobs_ready (state=?)");
+
+    let backend = SqliteBackend::open(SqliteConfig::new(&root)).unwrap();
+    let s = backend.open(&id).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 11, "the old queue remains servable");
+    let migrated = s.migrate(&MigrationPlan { max_steps: 1 }).unwrap();
+    assert_eq!((migrated.from, migrated.to), (11, 12));
+    assert_eq!(migrated.applied, ["0012_jobs_ready_by_kind"]);
+
+    // EXPLAIN need not refresh another connection's cached pre-migration schema.
+    let path = c.path().unwrap().to_owned();
+    drop(c);
+    let c = Connection::open(path).unwrap();
+    for kinds in ["14", "1,2,3,15,5", "1,2,3,15,5,11", "14,3,2,1"] {
+        assert_plan(&c, &format!("H22 after migration ({kinds})"), &claim_sql(kinds), CLAIM_SEEK);
+    }
+
+    let kinds = [JobKind::ForgetPerson, JobKind::Link, JobKind::Appraise, JobKind::Encode];
+    let mut txn = s.write(WriteOpts::default()).unwrap();
+    let first = txn.claim("worker", &kinds, 100, 60, 3).unwrap();
+    assert_eq!(
+        first.iter().map(|lease| (lease.job.0, lease.attempts)).collect::<Vec<_>>(),
+        [(3003, 0), (3001, 0), (3002, 2)],
+    );
+    assert_ne!(first[2].token, "previous");
+    txn.commit().unwrap();
+
+    let mut txn = s.write(WriteOpts::default()).unwrap();
+    let next = txn.claim("worker", &kinds, 101, 60, 8).unwrap();
+    assert_eq!(next.iter().map(|lease| lease.job.0).collect::<Vec<_>>(), [3007, 3006, 3004, 3008]);
+    txn.commit().unwrap();
+    drop(s);
+    drop(backend);
+    drop(c);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// C7b: the indexed H8 and H9 shapes read the index in their own order and stop at `LIMIT`: no
 /// sort of the node's mentions.
 #[test]
@@ -269,8 +342,8 @@ fn store_schema_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (11, agent_memory_store_sqlite::APPLICATION_ID),
-        "migration 0011 adds watch schedules"
+        (12, agent_memory_store_sqlite::APPLICATION_ID),
+        "migration 0012 adds the queue claim index"
     );
     for table in [
         "knowledge_clock",
