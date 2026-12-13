@@ -52,3 +52,35 @@ across a deletion. Strict mode therefore still reports incomplete coverage. The 
 trace exercises compatibility Context. The brief contract has dedicated cross-store tests for
 rule overrun, account binding, goals, relationship visibility, session isolation and reminder
 ordering. The new brief timings below use the opt-in path.
+
+## Verification and limits
+
+The release workspace rerun at `40ff29b` passed **814 tests**, with zero failures and five
+ignored. The four-cycle crash loop and generated-file comparison passed. The five opt-in
+measurements cover embedding speed, CLI budgets, the fifty-cycle crash loop and two Recall
+profiles. An earlier build caught a helper update in progress and an invalid test error accessor.
+Two bare-store tests assumed AgentCreate had seeded a self node. Two migration tests advanced
+their source version when migration 0011 landed. The fixes create the owner in each fixture and
+pin the knowledge test to pre-0010. No production guarantee or assertion was relaxed.
+
+Follow-up review also changed the paging key to retain the original deadline, short ref and row
+ID across deferral. It keeps merged watch owners behind the surviving person's privacy fence,
+selects up to five reminders **after** fitting the available space and counts supported profile
+rows dropped by section caps. A matching ETag retains a current reminder even after the host
+reuses its earlier identity block. Cross-store tests cover credential reassignment, staged
+notes, grounding and binding. A separate regression exercises a merged owner through cleanup.
+
+The in-process SQLite and memory backends and the server each passed 7,238 legacy steps with
+61 skips. Model-backed S10 passed 54/54. The 96 calendar probes include 72 resolved dates and
+24 deliberately unresolved controls. BEIR NQ at 100k and the 10k binary code checks retained
+M2's results. The fixed LongMemEval sample again retrieved all evidence for 28/30 questions
+and material on all five unanswerable probes. Recorded extraction still lacks all 20 responses.
+The official network namespace test, block-device fault injection and mounted LazyFS run remain
+unavailable in this environment.
+
+In settled mode with vectors disabled both stores passed 43/43 and reopened SQLite passed
+43/43. In immediate mode both returned 38/43, compared with M2's 36/41. Three near misses
+injected material and the conflict and ambiguity cases received an answerable status. Those
+five failures precede entity linking. Their rankings still contained all 17 required primary
+evidence groups. Immediate consumers should regard the status as provisional until linkage
+finishes. The 172/172 figure describes settled profiles only.
