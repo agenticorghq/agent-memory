@@ -52,9 +52,11 @@ impl Privacy {
             {
                 let original = NodeRid(cp.node);
                 originals.push(original);
+                originals.extend(txn.merged_members(original)?);
                 scope.nodes.insert(original);
             }
         }
+        scope.nodes.extend(originals.iter().copied());
         scope.completed.retain(|node| !originals.contains(node));
         for n in txn.nodes(&originals)? {
             scope.forms.extend(forms_of(&n).into_iter().map(|form| (None, form)));

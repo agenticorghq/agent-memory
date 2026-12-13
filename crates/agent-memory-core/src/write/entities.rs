@@ -152,6 +152,11 @@ pub fn link(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             (None, Some(i)) => txn.node_by_identity(i)?,
             (None, None) => None,
         };
+        if let Some(person) = &found {
+            if Privacy::load(txn)?.hides_node(person.rid) {
+                return Err(ApiError::not_found("no available entity").field("entity"));
+            }
+        }
         let created = found.is_none();
         let before = found.clone();
         let node = match found {

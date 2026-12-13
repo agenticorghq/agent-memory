@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use agent_memory_proto::v1::{ForgetOutput, ForgetPerson, PersonForgotten};
 use prost::Message;
 
-use super::{forget_job, forms_of, label_of, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, Step, BATCH};
+use super::{forget_job, label_of, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, PersonGroup, Step, BATCH};
 use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{check_id_grammar, check_len, Ctx, Output};
 use crate::error::ApiError;
@@ -41,8 +41,9 @@ pub(super) fn scan_all(txn: &dyn ReadTxn, forms: &[String], mut f: impl FnMut(&T
 }
 
 /// What forgetting the person would change (a dry run, and the first counts of the job).
-fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<(Counts, Vec<u64>), ApiError> {
-    let spans = txn.spans_of(node.rid)?;
+fn count(txn: &dyn ReadTxn, root: NodeRid, group: &PersonGroup) -> Result<(Counts, Vec<u64>), ApiError> {
+    let forms = group.forms.as_slice();
+    let spans = txn.spans_of(root)?;
     let mut by: [HashSet<u64>; 3] = Default::default();
     for s in &spans {
         by[s.target as usize - 1].insert(s.target_rid);
@@ -52,8 +53,8 @@ fn count(txn: &dyn ReadTxn, node: &Node, forms: &[String]) -> Result<(Counts, Ve
         details: by[1].len() as u32,
         messages: by[2].len() as u32,
         spans: spans.len() as u32,
-        identities: node.identities.len() as u32,
-        aliases: node.aliases.len() as u32,
+        identities: group.identities.len() as u32,
+        aliases: group.aliases,
         ..Default::default()
     };
     let mut rewritten: HashSet<u64> = by[0].iter().chain(by[1].iter()).copied().collect();
@@ -114,12 +115,21 @@ struct Begin {
     attribution: Option<String>,
     credential: String,
     now: Millis,
-    dry_run: bool,
     node_id: Uuid,
     agent: String,
 }
 
-fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
+struct Plan {
+    node: NodeRid,
+    group: PersonGroup,
+    counts: Counts,
+    messages: Vec<u64>,
+    seq: u64,
+    label: String,
+    queued: bool,
+}
+
+fn plan(txn: &dyn ReadTxn, b: &Begin) -> Result<Plan, ApiError> {
     let node = match resolve(txn, &b.person)? {
         Resolved::One(n, _) => *n,
         Resolved::Ambiguous(ns) => return Err(ambiguous(txn, &b.person, &ns, "person", b.now)?),
@@ -128,29 +138,52 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
     if node.is_self {
         return Err(ApiError::invalid("person", "the agent itself is not forgotten as a person"));
     }
-    let forms = forms_of(&node);
+    let group = PersonGroup::load(txn, node.rid)?;
     // A person already being forgotten answers with the running job.
     for l in txn.forget_logs()? {
         if let (ForgetState::Running, Some(cp)) = (l.state, l.checkpoint.as_deref().and_then(Checkpoint::parse)) {
             if cp.node == node.rid.0 {
-                let out = wire(
-                    &b.agent,
-                    l.label.as_deref().unwrap_or_default(),
-                    "",
-                    "queued",
-                    Counts::from_json(&l.counts),
-                );
-                return Ok(Done {
-                    data: out.encode_to_vec(),
-                    affected: vec![],
+                return Ok(Plan {
+                    node: node.rid,
+                    group,
+                    counts: Counts::from_json(&l.counts),
+                    messages: vec![],
+                    seq: l.seq,
+                    label: l.label.unwrap_or_default(),
+                    queued: true,
                 });
             }
         }
     }
-    let (counts, matched_messages) = count(txn, &node, &forms)?;
-    let n: u64 = txn.meta_value("forgotten_seq")?.and_then(|v| v.parse().ok()).unwrap_or(0);
-    let label = label_of(n);
-    if b.dry_run {
+    let (counts, messages) = count(txn, node.rid, &group)?;
+    let seq = txn.meta_value("forgotten_seq")?.and_then(|v| v.parse().ok()).unwrap_or(0);
+    Ok(Plan {
+        node: node.rid,
+        group,
+        counts,
+        messages,
+        seq,
+        label: label_of(seq),
+        queued: false,
+    })
+}
+
+fn preview(txn: &dyn ReadTxn, b: &Begin) -> Result<PersonForgotten, ApiError> {
+    let p = plan(txn, b)?;
+    Ok(wire(&b.agent, &p.label, "", "queued", p.counts))
+}
+
+fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
+    let Plan {
+        node,
+        group,
+        counts,
+        messages,
+        seq: n,
+        label,
+        queued,
+    } = plan(txn, &b)?;
+    if queued {
         let out = wire(&b.agent, &label, "", "queued", counts);
         return Ok(Done {
             data: out.encode_to_vec(),
@@ -175,11 +208,11 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
         updated_at: b.now,
     };
     let ph_rid = txn.put_nodes(std::slice::from_ref(&ph))?[0];
-    mark_message_memories(txn, ph_rid, &[node.rid], &matched_messages, b.now)?;
+    mark_message_memories(txn, ph_rid, &group.rids, &messages, b.now)?;
     txn.set_meta_value("forgotten_seq", &(n + 1).to_string())?;
     txn.set_meta_value(PRIVACY_EPOCH_KEY, &epoch.to_string())?;
     // The audit row never holds a name: the reason and the attribution are scanned like any text.
-    let clean = |t: &str| redact_forms(t, &forms, &label).unwrap_or_else(|| t.to_string());
+    let clean = |t: &str| redact_forms(t, &group.forms, &label).unwrap_or_else(|| t.to_string());
     let seq = txn.log_forget(&ForgetLogEntry {
         seq: 0,
         at: b.now,
@@ -199,7 +232,7 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
         checkpoint: Some(
             Checkpoint {
                 step: Step::Repoint,
-                node: node.rid.0,
+                node: node.0,
                 placeholder: ph_rid.0,
                 kind: 1,
                 cursor: 0,
@@ -271,15 +304,26 @@ pub fn request(ctx: &mut Ctx, p: ForgetPerson, reason: &str) -> Result<Output, A
             attribution: attribution.clone(),
             credential: ctx.caller.credential.clone(),
             now: ctx.now,
-            dry_run: dry,
-            node_id: ctx.engine.ids.uuid_v7(ctx.now),
+            node_id: if dry { Uuid([0; 16]) } else { ctx.engine.ids.uuid_v7(ctx.now) },
             agent: agent.clone(),
         };
+        // A rolled-back savepoint still commits a writer batch and advances the
+        // store knowledge clock. A preview is a pure snapshot read.
+        if dry {
+            match store.read().map_err(ApiError::from).and_then(|txn| preview(txn.as_ref(), &b)) {
+                Ok(person) => people.push(person),
+                Err(e) if fan_out => people.push(failed(agent, e)),
+                Err(e) => return Err(e),
+            }
+            continue;
+        }
         match idempotency::write_in(ctx, agent, store, Priority::Foreground, move |txn| begin(txn, b)) {
             Ok((applied, rev)) => {
-                if !dry {
-                    ctx.engine.brief_cache.forget(agent);
+                ctx.engine.brief_cache.forget(agent);
+                if let Ok(mut cache) = ctx.engine.query_vectors.lock() {
+                    cache.forget(agent);
                 }
+                ctx.engine.codes.forget(agent);
                 revision = rev.0;
                 people.push(PersonForgotten::decode(applied.data()).unwrap_or_default());
             }

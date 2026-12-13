@@ -16,6 +16,41 @@ pub use request::request;
 use crate::storage::*;
 use crate::text::{find_spans, fold};
 
+/// Merges retain the original identifiers on source rows. Follow the entire group
+/// while the request is live. Merge and unmerge reject fenced members until erasure.
+struct PersonGroup {
+    rids: Vec<NodeRid>,
+    forms: Vec<String>,
+    identities: Vec<String>,
+    aliases: u32,
+}
+
+impl PersonGroup {
+    fn load(txn: &dyn ReadTxn, root: NodeRid) -> Result<Self, crate::error::ApiError> {
+        let mut rids = txn.merged_members(root)?;
+        rids.push(root);
+        let nodes = txn.nodes(&rids)?;
+        if nodes.len() != rids.len() || nodes.iter().any(|n| n.is_self) {
+            return Err(crate::error::ApiError::conflict("the person group changed before erasure"));
+        }
+        let mut forms = BTreeSet::new();
+        let mut identities = BTreeSet::new();
+        let mut aliases = 0u32;
+        for node in nodes {
+            forms.extend(forms_of(&node));
+            forms.insert(node.id.hyphenated());
+            identities.extend(node.identities);
+            aliases = aliases.saturating_add(node.aliases.len() as u32);
+        }
+        Ok(Self {
+            rids,
+            forms: forms.into_iter().collect(),
+            identities: identities.into_iter().collect(),
+            aliases,
+        })
+    }
+}
+
 /// Rows per step.
 pub const BATCH: u32 = 500;
 

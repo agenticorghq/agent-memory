@@ -46,6 +46,10 @@ pub fn mergeable(a: &Node, b: &Node) -> Result<(), ApiError> {
 /// Merges `from` into `into` and records the lineage; a `concept` survivor takes the duplicate's
 /// more specific kind.
 pub fn merge(txn: &mut dyn WriteTxn, from: &Node, into: &Node, reason: &str, by: &str, now: Millis) -> Result<(), ApiError> {
+    let privacy = crate::read::privacy::Privacy::load(txn)?;
+    if privacy.hides_node(from.rid) || privacy.hides_node(into.rid) {
+        return Err(ApiError::conflict("a protected identity cannot be merged"));
+    }
     // The identities of what was merged into either side count too.
     mergeable(&with_group_identities(&*txn, from)?, &with_group_identities(&*txn, into)?)?;
     let moved = txn.merge_node(from.rid, into.rid, now)?;
@@ -126,6 +130,10 @@ pub fn unmerge_handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         };
         if !txn.merged_into(&[from])?.iter().any(|(_, s)| *s == into) {
             return Err(ApiError::conflict("this merge was changed since; unmerge the later merge first").field("entity"));
+        }
+        let privacy = crate::read::privacy::Privacy::load(txn)?;
+        if rids.iter().any(|rid| privacy.hides_node(*rid)) {
+            return Err(ApiError::conflict("a protected identity cannot be unmerged"));
         }
         txn.unmerge_node(from, &rids[2..], now)?;
         if !kind_before.is_empty() {
