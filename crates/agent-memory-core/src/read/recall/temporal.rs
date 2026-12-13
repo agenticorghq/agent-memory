@@ -112,7 +112,7 @@ pub(super) fn number(w: &str) -> Option<i64> {
     })
 }
 
-pub(super) fn month_of(w: &str) -> Option<u32> {
+pub(crate) fn month_of(w: &str) -> Option<u32> {
     Some(match w {
         "january" | "jan" => 1,
         "february" | "feb" => 2,

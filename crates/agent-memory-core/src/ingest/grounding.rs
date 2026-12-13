@@ -206,9 +206,33 @@ fn spans(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
         .filter(|r| !r.is_empty())
 }
 
+// A relative date in the conversation can become a calendar date in the
+// extracted text. Neither the added calendar words nor the preposition
+// provide lexical support for the assertion. V10 checks event dates
+// separately. Keep names such as "June" outside calendar expressions.
+fn claim_terms(text: &str) -> HashSet<String> {
+    use crate::read::recall::temporal::month_of;
+    let words: Vec<_> = tokens(text).collect();
+    let number = |i| words.get(i).is_some_and(|w: &String| w.bytes().all(|b| b.is_ascii_digit()));
+    let prep = |w: &str| matches!(w, "in" | "on" | "since" | "during" | "until" | "before" | "after" | "from" | "by");
+    let mut terms = HashSet::new();
+    for (i, word) in words.iter().enumerate() {
+        if !salient(word) {
+            continue;
+        }
+        let previous = i.checked_sub(1);
+        let date = month_of(word).is_some() && (number(i + 1) || previous.is_some_and(|j| number(j) || prep(&words[j])));
+        let prefix = prep(word) && (number(i + 1) || words.get(i + 1).and_then(|w| month_of(w)).is_some());
+        if !date && !prefix {
+            terms.insert(stem(word));
+        }
+    }
+    terms
+}
+
 /// Find source sentences with content overlap and consistent speaker, quotation and polarity.
 pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
-    let claim: HashSet<_> = tokens(text).filter(|w| salient(w)).map(|w| stem(&w)).collect();
+    let claim = claim_terms(text);
     // A single anchor can identify a terse claim. Longer claims need corroborating
     // content in the same sentence, with repeated words counted once.
     let minimum_anchors = claim.len().div_ceil(2).max(1);
@@ -306,6 +330,17 @@ mod tests {
 
         let source = message(6, "user", "I picked R2.");
         assert_eq!(support("The user chose R2.", &[&source]).len(), 1);
+    }
+
+    #[test]
+    fn normalized_dates_neither_pad_nor_dilute_the_claim() {
+        let source = message(5, "user", "I relocated to Bern last month.");
+        let claim = "The user lives in Bern since March 2025.";
+        assert_eq!(support(claim, &[&source]).len(), 1);
+        let only_date = message(6, "user", "I played music since March 2025.");
+        assert!(support(claim, &[&only_date]).is_empty());
+        assert_eq!(claim_terms("June runs a club."), claim_terms("June runs a club after 2025-03-01."));
+        assert!(claim_terms("June runs a club.").contains(&stem("june")));
     }
 
     #[test]
