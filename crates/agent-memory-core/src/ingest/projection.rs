@@ -12,10 +12,11 @@ use serde_json::{json, Value};
 
 use crate::error::ApiError;
 use crate::model::enums::*;
-use crate::model::source::{self, MemSource, Source, SourceAuthority};
+use crate::model::source::{self, MemSource, Source, SourceAuthority, SourceChunk};
 use crate::model::{short_ref, RefKind};
 use crate::pipeline::jobs;
-use crate::ports::{IdSource, Uuid};
+use crate::ports::IdSource;
+use crate::read::privacy::Privacy;
 use crate::redact::redact;
 use crate::sanitize::sanitize;
 use crate::storage::*;
@@ -46,6 +47,9 @@ pub struct Job {
     pub current: Vec<(String, Memory)>,
     /// C4b: the live rules this chunk yielded before.
     pub rules: Vec<Memory>,
+    /// Historical rows also matter when a submit might revive or retire a rule.
+    pub(super) previous_rules: Vec<Memory>,
+    chunk: Option<SourceChunk>,
 }
 
 /// The job of a lease, or `None` when its source or chunk is gone (nothing to project).
@@ -53,43 +57,55 @@ pub fn job(txn: &dyn ReadTxn, target: &str, now: Millis) -> Result<Option<Job>, 
     let Some((rid, anchor)) = parse_target(target) else {
         return Ok(None);
     };
-    let Some(source) = txn.sources(&[rid])?.pop() else {
+    let Some(source) = txn.sources(&[rid])?.pop().filter(|s| s.state != 2) else {
         return Ok(None);
     };
-    let hash = if anchor == source::WHOLE {
-        source.content_hash.clone()
+    let Some(node) = txn.nodes(&[source.node])?.pop() else {
+        return Ok(None);
+    };
+    let privacy = Privacy::load(txn)?;
+    if privacy.hides_node(node.rid) || [&node.name, &source.uri, &anchor].into_iter().any(|s| privacy.hides_text(s)) {
+        return Ok(None);
+    }
+    let chunk = if anchor == source::WHOLE {
+        None
     } else {
         match txn.source_chunks(rid)?.into_iter().find(|c| c.anchor == anchor && c.state != 2) {
-            Some(c) => c.hash,
+            Some(c) => Some(c),
             None => return Ok(None),
         }
     };
-    let node_name = txn.nodes(&[source.node])?.pop().map(|n| n.name).unwrap_or_default();
+    let hash = chunk.as_ref().map_or_else(|| source.content_hash.clone(), |c| c.hash.clone());
     let mut q = crate::model::query::MemoryQuery::new(crate::model::query::MemoryFilter::current(now));
     q.source = Some(rid);
     q.anchor = Some(anchor.clone());
     q.limit = CURRENT_MAX;
-    let current = txn
-        .query(&q)?
-        .items
+    let current = txn.query(&q)?.items;
+    let prefix = super::projection_rules::key_prefix(&source.uri, &anchor);
+    let previous_rules: Vec<_> = txn
+        .rules(None)?
         .into_iter()
+        .filter(|r| r.rule_key.as_deref().is_some_and(|k| k.starts_with(&prefix)))
+        .collect();
+    let rids: Vec<_> = current.iter().chain(&previous_rules).map(|m| m.rid).collect();
+    let hidden = privacy.hidden_memories(txn, &rids)?;
+    let current = current
+        .into_iter()
+        .filter(|m| !hidden.contains(&m.rid))
         .enumerate()
         .map(|(i, m)| (format!("c{}", i + 1), m))
         .collect();
-    let prefix = super::projection_rules::key_prefix(&source.uri, &anchor);
-    let rules = txn
-        .rules(None)?
-        .into_iter()
-        .filter(|r| {
-            r.rule_key.as_deref().is_some_and(|k| k.starts_with(&prefix))
-                && matches!(r.status, Status::Active | Status::Proposed)
-                && r.valid_to.is_none()
-        })
+    let rules = previous_rules
+        .iter()
+        .filter(|r| crate::write::source_rules::live(r) && r.valid_at(now) && !hidden.contains(&r.rid))
+        .cloned()
         .collect();
     Ok(Some(Job {
         rules,
+        previous_rules,
+        chunk,
         source,
-        node_name,
+        node_name: node.name,
         anchor,
         hash,
         current,
@@ -123,25 +139,53 @@ pub fn input(j: &Job) -> Value {
 
 /// The local ids stored with the lease: `c1` → the memory's id.
 pub fn encode_refs(j: &Job, token: &str) -> String {
-    let map: serde_json::Map<String, Value> = j
-        .current
-        .iter()
-        .map(|(id, m)| (id.clone(), Value::from(m.id.hyphenated())))
-        .collect();
-    json!({"token": token, "current": map}).to_string()
+    json!({"token": token, "current": current_ids(j), "projection_snapshot": snapshot(j)}).to_string()
 }
 
-pub(crate) fn local_ids(stored: Option<&str>, token: &str) -> Vec<(String, Uuid)> {
-    let Some(v) = stored.and_then(|s| serde_json::from_str::<Value>(s).ok()) else {
-        return vec![];
+fn current_ids(j: &Job) -> serde_json::Map<String, Value> {
+    j.current
+        .iter()
+        .map(|(id, m)| (id.clone(), Value::from(m.id.hyphenated())))
+        .collect()
+}
+
+fn snapshot(j: &Job) -> String {
+    let versions = |m: &Memory| {
+        json!([
+            m.id.hyphenated(),
+            m.row_version,
+            blake3::hash(m.text.as_bytes()).to_hex().as_str(),
+            m.kind().word(),
+            m.trust.as_int(),
+            m.status.as_int(),
+            m.valid_from,
+            m.valid_to,
+            m.stale
+        ])
     };
-    if v.get("token").and_then(Value::as_str) != Some(token) {
-        return vec![];
-    }
-    v.get("current")
-        .and_then(Value::as_object)
-        .map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), Uuid::parse(v.as_str()?)?))).collect())
-        .unwrap_or_default()
+    let mut previous_rules: Vec<_> = j.previous_rules.iter().collect();
+    previous_rules.sort_unstable_by_key(|r| r.id.0);
+    let binding = json!({
+        "source": [j.source.id.hyphenated(), j.source.node.0, j.source.uri, j.source.version, j.source.content_hash,
+                   j.source.kind.word(), j.source.authority as u8, j.source.rule_policy, j.source.state, j.source.asserted_by],
+        "anchor": j.anchor, "hash": j.hash, "title": j.node_name,
+        "chunk": j.chunk.as_ref().map(|c| json!([c.seen_version, c.state])),
+        "current": j.current.iter().map(|(local, m)| json!([local, versions(m)])).collect::<Vec<_>>(),
+        "rules": j.rules.iter().map(|r| r.id.hyphenated()).collect::<Vec<_>>(),
+        "previous_rules": previous_rules.into_iter().map(versions).collect::<Vec<_>>(),
+    });
+    blake3::hash(binding.to_string().as_bytes()).to_hex().to_string()
+}
+
+/// Verify that the leased source, eligible replacement rows and applicable rules are still the
+/// same in the submitting transaction.
+pub(crate) fn snapshot_matches(j: &Job, stored: Option<&str>, token: &str) -> bool {
+    let Some(v) = stored.and_then(|s| serde_json::from_str::<Value>(s).ok()) else {
+        return false;
+    };
+    v.get("token").and_then(Value::as_str) == Some(token)
+        && v.get("current").and_then(Value::as_object) == Some(&current_ids(j))
+        && v.get("projection_snapshot").and_then(Value::as_str) == Some(snapshot(j).as_str())
 }
 
 /// The blake3 of `text` matches the registered hash (`<hex>`, `b3:<hex>` or `blake3:<hex>`).
@@ -190,11 +234,14 @@ pub fn validate(
     stored: Option<&str>,
     token: &str,
 ) -> Result<Validated, String> {
-    let v: Value = serde_json::from_str(payload).map_err(|e| format!("not JSON: {e}"))?;
+    if !snapshot_matches(j, stored, token) {
+        return Err("the claimed projection source changed".into());
+    }
+    let privacy = Privacy::load(txn).map_err(|e| e.to_string())?;
+    let v: Value = serde_json::from_str(payload).map_err(|_| "not JSON".to_string())?;
     let obj = v.as_object().ok_or("the payload is not an object")?;
     let verified = chunk_text.filter(|t| hash_matches(&j.hash, t));
     let authoritative = j.source.authority >= SourceAuthority::System;
-    let ids = local_ids(stored, token);
     let mut out = Validated::default();
     let mut items: Vec<(String, Value)> = Vec::new();
     let mut claimed: Vec<MemRid> = Vec::new();
@@ -217,7 +264,7 @@ pub fn validate(
         Some(Value::Array(a)) => items.extend(a.iter().enumerate().map(|(i, m)| (format!("memories[{i}]"), m.clone()))),
         Some(_) => return Err("memories is not an array".into()),
     }
-    out.rules = super::projection_rules::validate(j, obj.get("rules"), verified, &mut out.rejected);
+    out.rules = super::projection_rules::validate(j, obj.get("rules"), verified, &privacy, &mut out.rejected);
     out.verified = verified.is_some();
     out.listed = matches!(obj.get("rules"), Some(Value::Array(_)));
     for (path, m) in items {
@@ -237,8 +284,7 @@ pub fn validate(
             a => crate::write::sources::normalize_anchor(a),
         };
         if anchor != j.anchor {
-            out.rejected
-                .push((path, format!("anchor {anchor} is outside the job's anchor {}", j.anchor)));
+            out.rejected.push((path, "outside the job's anchor".into()));
             continue;
         }
         let text = clean(mo.get("text").and_then(Value::as_str).unwrap_or(""));
@@ -251,8 +297,8 @@ pub fn validate(
             "event" => Kind::Event,
             "lesson" => Kind::Lesson,
             "preference" => Kind::Preference,
-            k => {
-                out.rejected.push((path, format!("kind {k:?}: fact, event, lesson or preference")));
+            _ => {
+                out.rejected.push((path, "kind must be fact, event, lesson or preference".into()));
                 continue;
             }
         };
@@ -278,6 +324,14 @@ pub fn validate(
             continue;
         }
         let quote = mo.get("quote").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty());
+        if privacy.hides_text(&text)
+            || about.iter().any(|name| privacy.hides_text(name))
+            || detail.as_deref().is_some_and(|s| privacy.hides_text(s))
+            || quote.is_some_and(|s| privacy.hides_text(s))
+        {
+            out.rejected.push((path, "content is excluded by current privacy rules".into()));
+            continue;
+        }
         if quote.is_some_and(|q| q.len() > QUOTE_MAX) {
             out.rejected.push((path, "quote is over 4 KiB".into()));
             continue;
@@ -295,11 +349,7 @@ pub fn validate(
         if let Some(Value::Array(sup)) = mo.get("supersedes") {
             for (k, s) in sup.iter().enumerate() {
                 let local = s.as_str().unwrap_or("");
-                let target = ids.iter().find(|x| x.0 == local).and_then(|x| txn.by_id(&x.1).ok().flatten());
-                let old = match target {
-                    Some(rid) => txn.memories(&[rid]).map_err(|e| e.to_string())?.pop(),
-                    None => None,
-                };
+                let old = j.current.iter().find(|(id, _)| id == local).map(|(_, m)| m);
                 match old {
                     Some(o) if claimed.contains(&o.rid) || supersedes.contains(&o.rid) => out
                         .rejected

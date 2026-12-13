@@ -77,8 +77,11 @@ pub fn unsupported_memories(
         .filter(|m| m.origin == Origin::Capture && !m.is_rule())
         .map(|m| m.rid)
         .collect();
+    // Automatically surfaced background reflections remain supported only while
+    // their independent evidence is current. Explicit inspection keeps the record.
+    let mut unsupported = super::insight::unsupported_insights(txn, memories, scope.effective_at)?;
     if derived.is_empty() && captured.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(unsupported);
     }
     let corrections: HashMap<MemRid, _> = memories
         .iter()
@@ -86,7 +89,6 @@ pub fn unsupported_memories(
         .map(|m| (m.rid, m.valid_from))
         .collect();
     let mut citations = HashSet::new();
-    let mut unsupported = HashSet::new();
     let mut eligible = BTreeMap::new();
     // A resumed interval of a raw capture copies its origin as evidence. The
     // original episode-to-memory binding still points at the initial interval.

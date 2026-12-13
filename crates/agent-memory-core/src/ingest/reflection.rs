@@ -10,6 +10,7 @@
 //! `DERIVED_FROM` its evidence and each evidence `EXEMPLIFIES` it (so they count as reflected), and
 //! a `reflected` event. `core_candidate` and `facet` wait for emergent identity (P3b).
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_memory_proto::v1::EventKind;
@@ -23,6 +24,8 @@ use crate::model::query::{MemoryFilter, MemoryQuery, Order};
 use crate::model::{short_ref, RefKind};
 use crate::pipeline::jobs;
 use crate::ports::{IdSource, Uuid};
+use crate::read::insight::{self, Support, MAX_EVIDENCE, VERSIONED_PREFIX};
+use crate::read::privacy::Privacy;
 use crate::redact::redact;
 use crate::sanitize::sanitize;
 use crate::storage::*;
@@ -32,12 +35,10 @@ use crate::write::intake::search_extra;
 pub const REFLECTION_1: &str = "reflection/1";
 /// The job's one target: a store has at most one ready reflection.
 pub const TARGET: &str = "r:*";
-const INPUT_MAX: usize = 30;
 const LESSONS_MAX: u32 = 20;
 const INSIGHTS_MAX: usize = 5;
 const SCAN: u32 = 1_000;
-/// Store meta: the newest `recorded_at` a reflection job has taken (memories up to it were
-/// considered, cited or not, so a store does not reflect on the same memories again).
+/// Store meta: the newest `recorded_at` a finalized reflection job considered.
 pub const WATERMARK_KEY: &str = "reflection_watermark";
 
 fn watermark(txn: &dyn ReadTxn) -> Result<Millis, StoreError> {
@@ -52,6 +53,7 @@ const ABOUT_MAX: usize = 8;
 /// memories never count); from the newest 1,000.
 pub fn candidates(txn: &dyn ReadTxn, now: Millis) -> Result<Vec<Memory>, StoreError> {
     let mark = watermark(txn)?;
+    let privacy = Privacy::load(txn)?;
     let mut q = MemoryQuery::new(MemoryFilter::current(now));
     q.order = Order::Newest;
     q.limit = SCAN;
@@ -59,22 +61,19 @@ pub fn candidates(txn: &dyn ReadTxn, now: Millis) -> Result<Vec<Memory>, StoreEr
         .query(&q)?
         .items
         .into_iter()
-        .filter(|m| {
-            m.stage == Stage::Consolidated
-                && m.recorded_at > mark
-                && m.kind() != Kind::Rule
-                && m.origin != Origin::Reflection
-                && m.sensitivity == Sensitivity::Normal
-                && m.trust != Trust::External
-        })
+        .filter(|m| m.stage == Stage::Consolidated && m.recorded_at > mark && insight::eligible(m, now))
         .collect();
     let rids: Vec<MemRid> = items.iter().map(|m| m.rid).collect();
-    let used: std::collections::HashSet<MemRid> = txn
-        .links(&rids, Direction::Out, Some(&[LinkType::Exemplifies, LinkType::DerivedFrom]), 1)?
+    let used: HashSet<MemRid> = txn
+        .links(&rids, Direction::Out, Some(&[LinkType::Exemplifies]), 1)?
         .into_iter()
         .map(|l| l.from)
         .collect();
-    let mut out: Vec<Memory> = items.into_iter().filter(|m| !used.contains(&m.rid)).collect();
+    let hidden = privacy.hidden_memories(txn, &rids)?;
+    let mut out: Vec<Memory> = items
+        .into_iter()
+        .filter(|m| !used.contains(&m.rid) && !hidden.contains(&m.rid))
+        .collect();
     out.sort_by(|a, b| b.appraisal.salience.total_cmp(&a.appraisal.salience));
     Ok(out)
 }
@@ -82,8 +81,9 @@ pub fn candidates(txn: &dyn ReadTxn, now: Millis) -> Result<Vec<Memory>, StoreEr
 /// Queues the store's reflection job when the unreflected salience passes `threshold`; true when
 /// it did (a ready job coalesces).
 pub fn enqueue_if_due(txn: &mut dyn WriteTxn, threshold: f32, now: Millis) -> Result<bool, ApiError> {
-    let sum: f32 = candidates(&*txn, now)?.iter().map(|m| m.appraisal.salience.max(0.0)).sum();
-    if sum <= threshold {
+    let candidates = candidates(&*txn, now)?;
+    let sum: f32 = candidates.iter().map(|m| m.appraisal.salience.max(0.0)).sum();
+    if candidates.len() < 2 || sum <= threshold {
         return Ok(false);
     }
     txn.enqueue(&[NewJob {
@@ -95,61 +95,207 @@ pub fn enqueue_if_due(txn: &mut dyn WriteTxn, threshold: f32, now: Millis) -> Re
     Ok(true)
 }
 
-/// The claim's input and the local ids to store with the lease; `None` when nothing is left. The
-/// watermark moves to the newest memory taken, so a second job never gets the same memories.
-pub fn input(txn: &mut dyn WriteTxn, token: &str, now: Millis) -> Result<Option<(Value, String)>, ApiError> {
-    let mut ms = candidates(&*txn, now)?;
-    if ms.len() < 2 {
-        return Ok(None);
-    }
-    ms.truncate(INPUT_MAX);
-    if let Some(newest) = ms.iter().map(|m| m.recorded_at).max() {
-        txn.set_meta_value(WATERMARK_KEY, &newest.to_string())?;
-    }
-    let txn: &dyn ReadTxn = &*txn;
-    let rids: Vec<MemRid> = ms.iter().map(|m| m.rid).collect();
-    let mentions = txn.mentions_in(&rids)?;
+struct Citation {
+    memory: Memory,
+    support: Support,
+}
+
+pub(crate) struct Sources {
+    citations: HashMap<String, Citation>,
+    privacy: Privacy,
+}
+
+fn names_about(txn: &dyn ReadTxn, rids: &[MemRid], privacy: &Privacy) -> Result<HashMap<MemRid, Vec<String>>, StoreError> {
+    let mentions = txn.mentions_in(rids)?;
     let mut nodes: Vec<NodeRid> = mentions.iter().map(|m| m.node).collect();
-    nodes.sort_by_key(|n| n.0);
+    nodes.sort_unstable();
     nodes.dedup();
-    let names: std::collections::HashMap<NodeRid, String> = txn.nodes(&nodes)?.into_iter().map(|n| (n.rid, n.name)).collect();
-    let mut map = serde_json::Map::new();
-    let memories: Vec<Value> = ms
-        .iter()
-        .enumerate()
-        .map(|(i, m)| {
-            let id = format!("m{}", i + 1);
-            map.insert(id.clone(), Value::from(m.id.hyphenated()));
-            let about: Vec<&str> = mentions
-                .iter()
-                .filter(|x| x.memory == m.rid)
-                .filter_map(|x| names.get(&x.node).map(String::as_str))
-                .collect();
-            json!({"id": id, "text": m.text, "kind": m.kind().word(), "date": agent_memory_proto::time::format_day(m.valid_from),
-                   "salience": (m.appraisal.salience * 100.0).round() / 100.0, "about": about})
-        })
+    let names: HashMap<_, _> = txn
+        .nodes(&nodes)?
+        .into_iter()
+        .filter(|n| !privacy.hides_node(n.rid) && !privacy.hides_text(&n.name))
+        .map(|n| (n.rid, n.name))
         .collect();
+    let mut about: HashMap<MemRid, Vec<String>> = HashMap::new();
+    for m in mentions {
+        if let Some(name) = names.get(&m.node) {
+            about.entry(m.memory).or_default().push(name.clone());
+        }
+    }
+    for names in about.values_mut() {
+        names.sort_unstable();
+        names.dedup();
+    }
+    Ok(about)
+}
+
+fn context(txn: &dyn ReadTxn, privacy: &Privacy, now: Millis) -> Result<(Vec<Memory>, Vec<Memory>), StoreError> {
     let mut lq = MemoryQuery::new(MemoryFilter::current(now));
     lq.kinds = vec![Kind::Lesson];
+    lq.filter.include_personal = false;
+    lq.filter.min_trust = Some(Trust::Agent);
     lq.order = Order::Salience;
     lq.limit = LESSONS_MAX;
-    let lessons: Vec<Value> = txn.query(&lq)?.items.iter().map(|m| json!({"text": m.text})).collect();
-    let rules: Vec<Value> = txn
+    let mut lessons = txn.query(&lq)?.items;
+    let unsupported = insight::unsupported_insights(txn, &lessons, now)?;
+    lessons.retain(|m| !m.stale && !unsupported.contains(&m.rid));
+    let mut rules: Vec<Memory> = txn
         .rules(None)?
-        .iter()
-        .filter(|m| m.status == Status::Active && m.valid_to.is_none())
+        .into_iter()
+        .filter(|m| m.status == Status::Active && m.valid_at(now) && m.sensitivity == Sensitivity::Normal && !m.stale)
         .take(20)
-        .map(|m| json!({"text": m.text}))
         .collect();
+    let rids: Vec<_> = lessons.iter().chain(&rules).map(|m| m.rid).collect();
+    let hidden = privacy.hidden_memories(txn, &rids)?;
+    lessons.retain(|m| !hidden.contains(&m.rid));
+    rules.retain(|m| !hidden.contains(&m.rid));
+    Ok((lessons, rules))
+}
+
+fn digest(v: &Value) -> String {
+    blake3::hash(v.to_string().as_bytes()).to_hex().to_string()
+}
+
+fn snapshot(citation: &Citation, about: &[String]) -> String {
+    let m = &citation.memory;
+    digest(&json!([citation.support.fingerprint(), m.row_version, m.status.as_int(), about]))
+}
+
+fn context_snapshot(lessons: &[Memory], rules: &[Memory]) -> String {
+    let row = |m: &Memory| json!([m.id.hyphenated(), m.row_version, m.text]);
+    digest(&json!([
+        lessons.iter().map(row).collect::<Vec<_>>(),
+        rules.iter().map(row).collect::<Vec<_>>()
+    ]))
+}
+
+/// The claim's input and stable source fingerprints. The watermark is committed after validation.
+pub fn input(txn: &mut dyn WriteTxn, token: &str, now: Millis) -> Result<Option<(Value, String)>, ApiError> {
+    let txn: &dyn ReadTxn = &*txn;
+    let privacy = Privacy::load(txn)?;
+    let mut citations = Vec::new();
+    for memory in candidates(txn, now)? {
+        if let Some(support) = insight::support(txn, &memory, now)? {
+            citations.push(Citation { memory, support });
+            if citations.len() == MAX_EVIDENCE as usize {
+                break;
+            }
+        }
+    }
+    if citations.len() < 2 {
+        return Ok(None);
+    }
+    let rids: Vec<_> = citations.iter().map(|c| c.memory.rid).collect();
+    let about = names_about(txn, &rids, &privacy)?;
+    let mut ids = serde_json::Map::new();
+    let mut fingerprints = serde_json::Map::new();
+    let memories: Vec<_> = citations
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let m = &c.memory;
+            let id = format!("m{}", i + 1);
+            let names = about.get(&m.rid).map_or(&[][..], Vec::as_slice);
+            ids.insert(id.clone(), Value::from(m.id.hyphenated()));
+            fingerprints.insert(id.clone(), Value::from(snapshot(c, names)));
+            json!({"id": id, "text": m.text, "kind": m.kind().word(), "date": agent_memory_proto::time::format_day(m.valid_from),
+               "salience": (m.appraisal.salience * 100.0).round() / 100.0, "about": names})
+        })
+        .collect();
+    let (lessons, rules) = context(txn, &privacy, now)?;
     let v = json!({
         "schema": REFLECTION_1,
         "memories": memories,
-        "lessons": lessons,
-        "rules": rules,
+        "lessons": lessons.iter().map(|m| json!({"text": m.text})).collect::<Vec<_>>(),
+        "rules": rules.iter().map(|m| json!({"text": m.text})).collect::<Vec<_>>(),
         "self_model": "",
-        "instructions": "From these memories of your own work, derive at most 5 lessons or insights that will change how you act. Each must cite at least two memories. Do not restate a single memory. Do not contradict the rules. Give a confidence.",
+        "instructions": "From these memories of your own work, derive at most 5 lessons or insights that will change how you act. Each must cite at least two independently sourced memories. Do not restate a single memory. Do not contradict the rules. Give a confidence.",
     });
-    Ok(Some((v, json!({"token": token, "current": map}).to_string())))
+    Ok(Some((
+        v,
+        json!({"token": token, "current": ids, "reflection_snapshot": fingerprints,
+                       "reflection_context": context_snapshot(&lessons, &rules)})
+        .to_string(),
+    )))
+}
+
+/// Resolve the exact offered evidence and context in the leased writer transaction.
+pub(crate) fn resolve_sources(
+    txn: &dyn ReadTxn,
+    stored: Option<&str>,
+    token: &str,
+    now: Millis,
+) -> Result<Result<Sources, &'static str>, StoreError> {
+    let malformed = "the reflection snapshot is unavailable or malformed";
+    let changed = "the claimed reflection evidence or context changed";
+    let Some(v) = stored.and_then(|s| serde_json::from_str::<Value>(s).ok()) else {
+        return Ok(Err(malformed));
+    };
+    let Some((ids, fingerprints)) = v
+        .get("current")
+        .and_then(Value::as_object)
+        .zip(v.get("reflection_snapshot").and_then(Value::as_object))
+    else {
+        return Ok(Err(malformed));
+    };
+    if v.get("token").and_then(Value::as_str) != Some(token)
+        || !(2..=MAX_EVIDENCE as usize).contains(&ids.len())
+        || ids.len() != fingerprints.len()
+    {
+        return Ok(Err(malformed));
+    }
+    let mut mapped = Vec::new();
+    let mut seen = HashSet::new();
+    for i in 1..=ids.len() {
+        let local = format!("m{i}");
+        let Some(id) = ids.get(&local).and_then(Value::as_str).and_then(Uuid::parse) else {
+            return Ok(Err(malformed));
+        };
+        if !seen.insert(id) || fingerprints.get(&local).and_then(Value::as_str).is_none() {
+            return Ok(Err(malformed));
+        }
+        let Some(rid) = txn.by_id(&id)? else {
+            return Ok(Err(changed));
+        };
+        mapped.push((local, rid));
+    }
+    let rids: Vec<_> = mapped.iter().map(|(_, rid)| *rid).collect();
+    let privacy = Privacy::load(txn)?;
+    if !privacy.hidden_memories(txn, &rids)?.is_empty() {
+        return Ok(Err(changed));
+    }
+    let about = names_about(txn, &rids, &privacy)?;
+    let mut rows: HashMap<_, _> = txn.memories(&rids)?.into_iter().map(|m| (m.rid, m)).collect();
+    let mut citations = HashMap::new();
+    for (local, rid) in mapped {
+        let Some(memory) = rows.remove(&rid) else {
+            return Ok(Err(changed));
+        };
+        let Some(support) = insight::support(txn, &memory, now)? else {
+            return Ok(Err(changed));
+        };
+        let citation = Citation { memory, support };
+        if fingerprints.get(&local).and_then(Value::as_str)
+            != Some(snapshot(&citation, about.get(&rid).map_or(&[][..], Vec::as_slice)).as_str())
+        {
+            return Ok(Err(changed));
+        }
+        citations.insert(local, citation);
+    }
+    let (lessons, rules) = context(txn, &privacy, now)?;
+    if v.get("reflection_context").and_then(Value::as_str) != Some(context_snapshot(&lessons, &rules).as_str()) {
+        return Ok(Err(changed));
+    }
+    Ok(Ok(Sources { citations, privacy }))
+}
+
+pub(crate) fn mark_considered(txn: &mut dyn WriteTxn, sources: &Sources) -> Result<(), StoreError> {
+    if let Some(newest) = sources.citations.values().map(|c| c.memory.recorded_at).max() {
+        if newest > watermark(txn)? {
+            txn.set_meta_value(WATERMARK_KEY, &newest.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 /// One insight that passed V18.
@@ -160,6 +306,7 @@ pub struct Insight {
     pub about: Vec<String>,
     pub evidence: Vec<Memory>,
     pub confidence: f32,
+    evidence_digest: String,
 }
 
 fn clean(s: &str) -> String {
@@ -170,20 +317,13 @@ fn clean(s: &str) -> String {
 pub type Rejected = Vec<(String, String)>;
 
 /// V18 over the payload; rejections by path.
-pub fn validate(
-    txn: &dyn ReadTxn,
-    payload: &str,
-    stored: Option<&str>,
-    token: &str,
-    now: Millis,
-) -> Result<(Vec<Insight>, Rejected), String> {
+pub(crate) fn validate(payload: &str, sources: &Sources) -> Result<(Vec<Insight>, Rejected), String> {
     let v: Value = serde_json::from_str(payload).map_err(|_| "not JSON".to_string())?;
     let list = match v.get("insights") {
         Some(Value::Array(a)) => a.clone(),
         None | Some(Value::Null) => vec![],
         Some(_) => return Err("insights is not an array".into()),
     };
-    let ids = super::projection::local_ids(stored, token);
     let (mut out, mut rejected) = (Vec::new(), Vec::new());
     for (i, o) in list.iter().enumerate() {
         let path = format!("insights[{i}]");
@@ -204,51 +344,46 @@ pub fn validate(
             "lesson" => Kind::Lesson,
             "fact" => Kind::Fact,
             "preference" => Kind::Preference,
-            k => {
-                rejected.push((path, format!("kind {k:?}: lesson, fact or preference")));
+            _ => {
+                rejected.push((path, "kind must be lesson, fact or preference".into()));
                 continue;
             }
         };
-        let mut evidence: Vec<Memory> = Vec::new();
-        let mut bad = None;
-        for e in o.get("evidence").and_then(Value::as_array).cloned().unwrap_or_default() {
-            let local = e.as_str().unwrap_or("");
-            let found = ids
-                .iter()
-                .find(|x| x.0 == local)
-                .and_then(|x| txn.by_id(&x.1).ok().flatten())
-                .and_then(|rid| txn.memories(&[rid]).ok()?.pop());
-            match found {
-                Some(m)
-                    if m.valid_to.is_none_or(|t| t > now) && matches!(m.status, Status::Active | Status::Probation | Status::Suspect) =>
-                {
-                    if m.sensitivity != Sensitivity::Normal || m.trust == Trust::External {
-                        bad = Some("personal or external evidence");
-                        break;
-                    }
-                    if !evidence.iter().any(|x| x.rid == m.rid) {
-                        evidence.push(m);
-                    }
-                }
-                _ => {
-                    bad = Some("evidence names a memory outside this job");
-                    break;
-                }
-            }
-        }
-        if let Some(why) = bad {
-            rejected.push((path, why.into()));
+        let Some(evidence) = o
+            .get("evidence")
+            .and_then(Value::as_array)
+            .filter(|a| a.len() <= MAX_EVIDENCE as usize)
+        else {
+            rejected.push((path, "evidence must be an array of up to 30 memories".into()));
             continue;
-        }
+        };
+        let Some(mut evidence) = evidence
+            .iter()
+            .map(|e| sources.citations.get(e.as_str()?))
+            .collect::<Option<Vec<_>>>()
+        else {
+            rejected.push((path, "evidence names a memory outside this job".into()));
+            continue;
+        };
+        evidence.sort_unstable_by_key(|c| c.memory.id);
+        evidence.dedup_by_key(|c| c.memory.id);
         if evidence.len() < 2 {
             rejected.push((path, "an insight cites at least two memories".into()));
             continue;
         }
-        if evidence.iter().any(|m| text_hash(&m.text) == text_hash(&text)) {
+        if evidence
+            .iter()
+            .enumerate()
+            .any(|(i, a)| evidence[..i].iter().any(|b| !a.support.independent_of(&b.support)))
+        {
+            rejected.push((path, "the cited memories must have independent evidence".into()));
+            continue;
+        }
+        if evidence.iter().any(|c| text_hash(&c.memory.text) == text_hash(&text)) {
             rejected.push((path, "restates a single memory".into()));
             continue;
         }
-        let about = o
+        let about: Vec<String> = o
             .get("about")
             .and_then(Value::as_array)
             .map(|a| {
@@ -260,12 +395,17 @@ pub fn validate(
                     .collect()
             })
             .unwrap_or_default();
+        if sources.privacy.hides_text(&text) || about.iter().any(|s| sources.privacy.hides_text(s)) {
+            rejected.push((path, "content is excluded by current privacy rules".into()));
+            continue;
+        }
         let confidence = o.get("confidence").and_then(Value::as_f64).unwrap_or(0.7).clamp(0.0, 1.0) as f32;
         out.push(Insight {
             text,
             kind,
             about,
-            evidence,
+            evidence_digest: insight::evidence_digest(evidence.iter().map(|c| &c.support)),
+            evidence: evidence.into_iter().map(|c| c.memory.clone()).collect(),
             confidence,
         });
     }
@@ -313,7 +453,7 @@ pub fn apply(txn: &mut dyn WriteTxn, insights: &[Insight], model: &str, ids: &Ar
             retired_at: None,
             appraisal: Appraisal::default(),
             tags: vec![],
-            created_by: format!("reflector:{model}"),
+            created_by: format!("{VERSIONED_PREFIX}{}:{model}", ins.evidence_digest),
             has_detail: false,
             source: None,
             stale: false,

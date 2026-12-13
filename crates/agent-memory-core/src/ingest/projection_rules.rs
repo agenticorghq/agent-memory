@@ -15,6 +15,7 @@ use crate::model::memory::Origin;
 use crate::model::source::{MemSource, SourceAuthority};
 use crate::model::{short_ref, RefKind};
 use crate::ports::IdSource;
+use crate::read::privacy::Privacy;
 use crate::redact::redact;
 use crate::sanitize::sanitize;
 use crate::storage::*;
@@ -42,7 +43,13 @@ fn clean(s: &str) -> String {
 }
 
 /// V17 for the payload's `rules`; `verified` is the chunk text when its hash matched.
-pub fn validate(j: &Job, rules: Option<&Value>, verified: Option<&str>, rejected: &mut Vec<(String, String)>) -> Vec<PRule> {
+pub fn validate(
+    j: &Job,
+    rules: Option<&Value>,
+    verified: Option<&str>,
+    privacy: &Privacy,
+    rejected: &mut Vec<(String, String)>,
+) -> Vec<PRule> {
     let Some(Value::Array(rules)) = rules else { return vec![] };
     let mut out: Vec<PRule> = Vec::new();
     for (i, r) in rules.iter().enumerate() {
@@ -92,6 +99,13 @@ pub fn validate(j: &Job, rules: Option<&Value>, verified: Option<&str>, rejected
             }
         };
         let quote = o.get("quote").and_then(Value::as_str).map(str::trim).unwrap_or("");
+        if [&text, &target].into_iter().any(|s| privacy.hides_text(s))
+            || applies_to.as_deref().is_some_and(|s| privacy.hides_text(s))
+            || privacy.hides_text(quote)
+        {
+            no("content is excluded by current privacy rules");
+            continue;
+        }
         let ok = quote.len() >= QUOTE_MIN && quote.len() <= QUOTE_MAX && verified.is_some_and(|t| t.contains(quote));
         if !ok {
             no("a rule needs a verbatim quote (12 bytes or more) of hash-verified chunk text");
@@ -142,15 +156,10 @@ pub fn apply(
     now: Millis,
 ) -> Result<RuleEffects, ApiError> {
     let mut fx = RuleEffects::default();
-    let prefix = key_prefix(&j.source.uri, &j.anchor);
-    let mine: Vec<Memory> = txn
-        .rules(None)?
-        .into_iter()
-        .filter(|m| m.rule_key.as_deref().is_some_and(|k| k.starts_with(&prefix)))
-        .collect();
+    let mine = &j.previous_rules;
     let mut keep: Vec<String> = Vec::new();
     for r in rules {
-        let held = mine.iter().filter(|m| live(m)).find(|m| {
+        let held = j.rules.iter().find(|m| {
             m.rule_key.as_deref() == Some(r.key.as_str()) || (name_key(&m.text) == name_key(&r.text) && m.polarity == Some(r.polarity))
         });
         if let Some(old) = held {
@@ -170,6 +179,9 @@ pub fn apply(
                 }])?;
                 fx.adopted += 1;
             }
+            continue;
+        }
+        if mine.iter().any(|m| live(m) && m.rule_key.as_deref() == Some(r.key.as_str())) {
             continue;
         }
         let rejected = mine.iter().any(|m| {
@@ -247,7 +259,7 @@ pub fn apply(
         keep.push(r.key.clone());
     }
     if verified && listed && yields_rules(j.source.authority, j.source.rule_policy) {
-        for old in mine.iter().filter(|m| live(m)) {
+        for old in &j.rules {
             let k = old.rule_key.clone().unwrap_or_default();
             // A rule read from this very text still has its quote there.
             let same_text = old.source.as_ref().and_then(|s| s.hash.as_deref()) == Some(j.hash.as_str());

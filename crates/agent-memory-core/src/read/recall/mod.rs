@@ -460,7 +460,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     }
     let extracted: Vec<_> = scored
         .iter()
-        .filter(|(m, _)| matches!(m.origin, Origin::Extracted | Origin::Capture))
+        .filter(|(m, _)| matches!(m.origin, Origin::Extracted | Origin::Capture | Origin::Reflection))
         .map(|(m, _)| m.clone())
         .collect();
     if !extracted.is_empty() {
@@ -558,7 +558,18 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     } else {
         vec![]
     };
-    let decision = decision::decide(txn, &query, named, set.ambiguous, historical, &ranked, &snippets, &v_hits, &lex)?;
+    let decision = decision::decide(
+        txn,
+        &query,
+        named,
+        &input.about,
+        set.ambiguous,
+        historical,
+        &ranked,
+        &snippets,
+        &v_hits,
+        &lex,
+    )?;
     if decision == "abstain" || set.ambiguous {
         ranked.clear();
         snippets.clear();

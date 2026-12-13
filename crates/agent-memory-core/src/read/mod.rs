@@ -9,6 +9,7 @@ pub mod check;
 pub mod context;
 pub mod entities;
 pub mod get;
+pub(crate) mod insight;
 pub mod lexical;
 pub mod list;
 pub mod privacy;

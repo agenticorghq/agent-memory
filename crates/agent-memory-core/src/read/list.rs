@@ -219,7 +219,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let page = txn.query(&q)?;
         out.total = page.total;
         next_cursor = page.next_offset.map(|o| format!("o:{o}"));
+        // List is explicit inspection. Preserve paging and counts while marking
+        // unsupported background insights as unsuitable for automatic reuse.
+        let unsupported = super::insight::unsupported_insights(&*txn, &page.items, ctx.now)?;
         for m in &page.items {
+            if unsupported.contains(&m.rid) {
+                let mut row = memory_to_wire(m, &*txn, None)?;
+                row.stale = true;
+                out.memories.push(row);
+                text.line("LIST", memory_line(&m.r#ref, Some("stale insight"), &m.text, m.trust));
+                continue;
+            }
             if m.kind() == Kind::Rule {
                 let (t, a) = rule_ends(&*txn, m)?;
                 text.rule(rule_line(&m.r#ref, m.polarity, &t, a.as_deref(), &m.text));

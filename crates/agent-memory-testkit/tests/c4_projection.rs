@@ -90,11 +90,17 @@ impl Fx {
     }
 
     fn submit(&self, job: &(String, String, Value), anchor: &str, text: &str, payload: Value) -> Value {
-        self.admin(
+        let r = self.submit_reply(job, anchor, text, payload);
+        assert!(r["error"].is_null(), "{r}");
+        r["data"].clone()
+    }
+
+    fn submit_reply(&self, job: &(String, String, Value), anchor: &str, text: &str, payload: Value) -> Value {
+        self.call(
+            &Caller::admin("adm"),
             "ExtractSubmit",
-            json!({}),
-            json!({"job": job.0, "lease": job.1, "payload_json": payload.to_string(),
-                   "extractor": {"model": "m", "version": "1"}, "chunks": [{"anchor": anchor, "text": text}]}),
+            json!({"meta": {}, "input": {"job": job.0, "lease": job.1, "payload_json": payload.to_string(),
+                   "extractor": {"model": "m", "version": "1"}, "chunks": [{"anchor": anchor, "text": text}]}}),
         )
     }
 
@@ -114,6 +120,52 @@ impl Fx {
         q.limit = 100;
         txn.query(&q).unwrap().items
     }
+}
+
+#[test]
+fn a_projection_lease_is_bound_to_the_claimed_manifest_and_current_rows() {
+    both(|k| {
+        let f = fx(k);
+        f.read(&[("#deploy", DEPLOY)], "system");
+        let claimed = f.claim();
+        let old = job_for(&claimed, "#deploy");
+        let revised = "Only the on-call lead can approve a deploy after a failed canary.";
+        f.read(&[("#deploy", revised)], "system");
+        let discarded = f.submit_reply(old, "#deploy", DEPLOY, json!({"memories": [{"text": DEPLOY, "quote": DEPLOY}]}));
+        assert_eq!(discarded["error"]["code"], "conflict", "{k:?}: {discarded}");
+        assert!(discarded["error"]["message"].as_str().unwrap().contains("stale_refs"));
+        assert!(f.anchored().is_empty());
+
+        let claimed = f.claim();
+        let fresh = job_for(&claimed, "#deploy");
+        assert_eq!(
+            f.submit(fresh, "#deploy", revised, json!({"memories": [{"text": revised}]}))["memories"],
+            1
+        );
+        let latest = "A failed canary blocks a deploy until automated health checks pass.";
+        f.read(&[("#deploy", latest)], "system");
+        let claimed = f.claim();
+        let stale = job_for(&claimed, "#deploy");
+        assert_eq!(stale.2["current"][0]["id"], "c1");
+        let old = f.anchored().pop().unwrap();
+        let store = f.store();
+        let mut txn = store.write(WriteOpts::default()).unwrap();
+        txn.update_memories(&[MemoryChange {
+            rid: old.rid,
+            valid_to: Some(Some(T0)),
+            ..Default::default()
+        }])
+        .unwrap();
+        txn.commit().unwrap();
+        let rejected = f.submit_reply(
+            stale,
+            "#deploy",
+            latest,
+            json!({"memories": [{"text": latest, "supersedes": ["c1"]}]}),
+        );
+        assert_eq!(rejected["error"]["code"], "conflict", "{k:?}: {rejected}");
+        assert_eq!(f.anchored().len(), 1);
+    });
 }
 
 fn job_for<'a>(jobs: &'a [(String, String, Value)], anchor: &str) -> &'a (String, String, Value) {

@@ -187,3 +187,161 @@ fn an_empty_reflection_is_not_repeated() {
         assert_eq!(w.run(1, &[]).0.jobs, 1, "{kind:?}: new memories");
     }
 }
+
+fn claim_reflection(engine: &Engine) -> Value {
+    let agent = AGENT.to_string();
+    agent_memory_core::pipeline::run_pending(engine, &agent, true).unwrap();
+    agent_memory_core::pipeline::decay::sleep_cycle(engine, &agent).unwrap();
+    admin(engine, "ExtractClaim", json!({}), json!({"worker": "worker", "kinds": ["reflect"]}))["jobs"][0].clone()
+}
+
+fn submit_reflection(engine: &Engine, job: &Value, insights: Value) -> Value {
+    engine
+        .handle_json(
+            &Caller::admin("adm"),
+            "ExtractSubmit",
+            &json!({"meta": {}, "input": {"job": job["job"], "lease": job["lease"], "extractor": {"model": "reflector", "version": "1"},
+            "payload_json": json!({"insights": insights}).to_string()}})
+            .to_string(),
+        )
+        .to_amp_json()
+        .to_value()
+}
+
+#[test]
+fn shared_ancestry_cannot_provide_two_independent_reflection_sources() {
+    for kind in [BackendKind::Memory, BackendKind::SqliteNormal] {
+        let inst = kind.make().unwrap();
+        let engine = Engine::open(
+            EngineConfig {
+                extract_jobs: true,
+                reflection_threshold: 0.1,
+                ..EngineConfig::default()
+            },
+            inst.backend,
+            Arc::new(VirtualClock::new(T0)),
+            Arc::new(SeqIds::new(3)),
+        );
+        admin(&engine, "AgentCreate", json!({}), json!({"agent_id": AGENT, "display_name": "A"}));
+        let root = remember(&engine, "A console trace showed a patch deployment stopped an alert worker.");
+        let first = remember(&engine, "From the console trace, the alert worker failed before its startup probe.");
+        let second = remember(&engine, "The console trace also showed the normal restart could not recover it.");
+        remember(
+            &engine,
+            "A later maintenance exercise independently found the alert watchdog was asleep.",
+        );
+        let store = engine.store(AGENT).unwrap().unwrap();
+        let mut writer = store.write(WriteOpts::default()).unwrap();
+        let root = writer.by_ref(&root).unwrap()[0];
+        let links: Vec<_> = [first, second]
+            .iter()
+            .map(|r| Link {
+                from: writer.by_ref(r).unwrap()[0],
+                to: root,
+                kind: LinkType::DerivedFrom,
+                weight: 1.0,
+                created_at: T0,
+            })
+            .collect();
+        writer.put_links(&links).unwrap();
+        writer.commit().unwrap();
+        let job = claim_reflection(&engine);
+        let input: Value = serde_json::from_str(job["input_json"].as_str().unwrap()).unwrap();
+        let cite = |text: &str| {
+            input["memories"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|m| m["text"].as_str().unwrap().contains(text))
+                .unwrap()["id"]
+                .clone()
+        };
+        let first = cite("startup probe");
+        let second = cite("normal restart");
+        let independent = cite("maintenance exercise");
+        let response = submit_reflection(
+            &engine,
+            &job,
+            json!([
+                {"text": "An alert system needs an independent recovery path for failed restarts.", "evidence": [first, second]},
+                {"text": "Run a separate watchdog for the notification stack during maintenance.", "evidence": [first, independent]}
+            ]),
+        );
+        assert_eq!(response["data"]["memories"], 1, "{kind:?}: {response}");
+        assert_eq!(response["data"]["rejected"][0]["path"], "insights[0]", "{kind:?}: {response}");
+        assert!(response["data"]["rejected"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("independent evidence"));
+    }
+}
+
+#[test]
+fn reflection_retries_changed_evidence_and_suppresses_insights_when_support_ends() {
+    const INSIGHT: &str = "Quarterly drills must measure alert coverage with a separate external heartbeat.";
+    for kind in [BackendKind::Memory, BackendKind::SqliteNormal] {
+        let inst = kind.make().unwrap();
+        let clock = Arc::new(VirtualClock::new(T0));
+        let engine = Engine::open(
+            EngineConfig {
+                extract_jobs: true,
+                reflection_threshold: 0.1,
+                ..EngineConfig::default()
+            },
+            inst.backend,
+            clock.clone(),
+            Arc::new(SeqIds::new(3)),
+        );
+        admin(&engine, "AgentCreate", json!({}), json!({"agent_id": AGENT, "display_name": "A"}));
+        let corrected = remember(&engine, "The alert worker went quiet after the first scheduler restart.");
+        let supporting = remember(&engine, "A manual ping proved the scheduler itself was still running.");
+        remember(&engine, "A watchdog outside the scheduler detected the second missing alert.");
+        let old = claim_reflection(&engine);
+        let store = engine.store(AGENT).unwrap().unwrap();
+        let end = |r: &str, time| {
+            let mut writer = store.write(WriteOpts::default()).unwrap();
+            let rid = writer.by_ref(r).unwrap()[0];
+            writer
+                .update_memories(&[MemoryChange {
+                    rid,
+                    valid_to: Some(Some(time)),
+                    ..Default::default()
+                }])
+                .unwrap();
+            writer.commit().unwrap();
+        };
+        clock.advance(1).unwrap();
+        end(&corrected, T0 + 1);
+        let insights = json!([{"text": INSIGHT, "evidence": ["m1", "m2"]}]);
+        let response = submit_reflection(&engine, &old, insights.clone());
+        assert_eq!(response["error"]["code"], "conflict", "{kind:?}: {response}");
+        assert!(response["error"]["message"].as_str().unwrap().contains("stale_refs"));
+        let job = claim_reflection(&engine);
+        let response = submit_reflection(&engine, &job, insights);
+        assert_eq!(response["data"]["memories"], 1, "{kind:?}: {response}");
+        agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+        let recall = || {
+            let result = engine
+                .handle_json(
+                    &Caller::agent(AGENT, "dev"),
+                    "Recall",
+                    &json!({"meta": {"agent": AGENT}, "input": {"query": "quarterly drills external heartbeat"}}).to_string(),
+                )
+                .to_amp_json()
+                .to_value();
+            assert!(result["error"].is_null(), "{kind:?}: {result}");
+            result["data"]["memories"].as_array().unwrap().iter().any(|m| m["text"] == INSIGHT)
+        };
+        assert!(recall(), "{kind:?}: the supported insight should be recalled");
+        clock.advance(1).unwrap();
+        end(&supporting, T0 + 2);
+        assert!(!recall(), "{kind:?}: the corrected source no longer supports the insight");
+        let txn = store.read().unwrap();
+        let rids = txn.by_text_hash(agent_memory_core::text::text_hash(INSIGHT)).unwrap();
+        assert_eq!(rids.len(), 1, "{kind:?}: the insight row remains in history");
+        assert_eq!(
+            txn.links(&rids, Direction::Out, Some(&[LinkType::DerivedFrom]), 3).unwrap().len(),
+            2
+        );
+    }
+}

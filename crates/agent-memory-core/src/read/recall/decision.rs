@@ -51,11 +51,34 @@ fn focus_missing(query: &str, seen: &HashSet<String>) -> bool {
     !head.is_empty() && head.is_disjoint(seen)
 }
 
+/// A pending hint is useful as current subject evidence only when the query names
+/// that subject as a whole token phrase. This deliberately does not use edit distance,
+/// prefix matching, or entity display-name similarity.
+fn query_names_subject(query: &str, subject: &str) -> bool {
+    let subject: Vec<_> = fts::unicode61(subject).into_iter().map(|t| t.text).collect();
+    if subject.is_empty() {
+        return false;
+    }
+    let query: Vec<_> = fts::unicode61(query).into_iter().map(|t| t.text).collect();
+    query.windows(subject.len()).any(|window| window == subject)
+}
+
+fn pending_subjects(triple: Option<&crate::model::memory::RawTriple>, hints: &crate::model::memory::LinkHints) -> Vec<String> {
+    if let Some(triple) = triple {
+        // A typed claim has a designated subject. Other `about` names are not
+        // interchangeable with that endpoint.
+        vec![triple.subject.clone()]
+    } else {
+        hints.about.clone()
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn decide(
     txn: &dyn ReadTxn,
     query: &str,
     named: &[NodeRid],
+    requested: &[String],
     ambiguous: bool,
     historical: bool,
     rows: &[(Memory, f64)],
@@ -72,9 +95,46 @@ pub(super) fn decide(
     if query.trim().is_empty() {
         return Ok("answerable");
     }
+    let head = &rows[..rows.len().min(24)];
+    let ids: Vec<_> = head.iter().map(|(m, _)| m.rid).collect();
+    // Before linkage the write still carries the original subject and about
+    // values. Restrict pending attribution to a single explicit selector, or
+    // a whole name in the question. Never add a row to the retrieval set here.
+    let mut pending_direct = HashSet::new();
+    let mut subjects = HashSet::new();
+    let question = query.trim_end().ends_with(['?', '.', '？']);
+    if !historical && question && named.len() <= 1 && requested.len() <= 1 {
+        let pending: Vec<_> = head
+            .iter()
+            .filter(|(m, _)| m.stage < crate::model::enums::Stage::Linked)
+            .map(|(m, _)| m.rid)
+            .collect();
+        if !pending.is_empty() {
+            let hints: std::collections::HashMap<_, _> = txn.link_hints(&pending)?.into_iter().collect();
+            let empty = LinkHints::default();
+            let explicit = requested.first().map(|name| crate::text::name_key(name));
+            for (m, _) in head.iter().filter(|(m, _)| pending.contains(&m.rid)) {
+                for subject in pending_subjects(m.triple.as_ref(), hints.get(&m.rid).unwrap_or(&empty)) {
+                    let key = crate::text::name_key(&subject);
+                    if !key.is_empty()
+                        && explicit
+                            .as_ref()
+                            .map_or_else(|| query_names_subject(query, &subject), |name| *name == key)
+                    {
+                        pending_direct.insert(m.rid);
+                        subjects.insert(key);
+                    }
+                }
+            }
+            if subjects.len() > 1 {
+                subjects.clear();
+                pending_direct.clear();
+            }
+        }
+    }
     // Literal lookups need some evidence after filtering. Preserve dense paraphrases
     // with an independent semantic match and detail-only lexical hits.
-    if named.is_empty() {
+    if named.is_empty() && pending_direct.is_empty() {
         let exact = !lex.hits.is_empty() && rows.iter().any(|(m, _)| lex.hits.iter().any(|(l, _)| m.rid == l.rid));
         let mut eligible = vectors.iter().filter(|(id, _)| rows.iter().any(|(m, _)| id == &m.rid));
         let best = eligible.next().map(|(_, score)| *score).unwrap_or_default();
@@ -115,10 +175,15 @@ pub(super) fn decide(
         return Ok(if unsupported { "abstain" } else { "answerable" });
     }
     // Free-form task cues and scoped lists aren't necessarily questions.
-    if !query.trim_end().ends_with(['?', '.', '？']) || named.len() != 1 {
+    if !question || (named.len() != 1 && pending_direct.is_empty()) {
         return Ok("answerable");
     }
     let mut topic = terms(query);
+    for subject in subjects {
+        for stem in fts::terms(&subject) {
+            topic.remove(&stem);
+        }
+    }
     if !historical {
         for node in txn.nodes(named)? {
             for name in std::iter::once(&node.name).chain(node.aliases.iter()) {
@@ -141,9 +206,7 @@ pub(super) fn decide(
     if topic.is_empty() {
         return Ok("answerable");
     }
-    let head = &rows[..rows.len().min(24)];
-    let ids: Vec<_> = head.iter().map(|(m, _)| m.rid).collect();
-    let direct: HashSet<_> = if historical {
+    let mut direct: HashSet<_> = if historical {
         head.iter()
             .filter_map(|(m, _)| {
                 [m.subject_rid, m.object_rid]
@@ -160,6 +223,7 @@ pub(super) fn decide(
             .map(|m| m.memory)
             .collect()
     };
+    direct.extend(pending_direct);
     if direct.is_empty() {
         // Entity linkage can be pending immediately after an acknowledged write.
         return Ok("answerable");
@@ -227,5 +291,28 @@ mod tests {
         let seen = terms("The serial number of the router is 8833");
         assert!(focus_missing("What is the price of the router?", &seen));
         assert!(!focus_missing("What is the serial number of the router?", &seen));
+    }
+
+    #[test]
+    fn pending_subject_requires_an_exact_token_phrase() {
+        assert!(query_names_subject("Where did Mira Solen study?", "Mira Solen"));
+        assert!(!query_names_subject("Where did Mira study?", "Mira Solen"));
+        assert!(!query_names_subject("Where did Mira Solenne study?", "Mira Solen"));
+        assert!(!query_names_subject("Where did the solenoid study?", "Solen"));
+    }
+
+    #[test]
+    fn typed_claim_uses_its_subject_endpoint_only() {
+        let triple = crate::model::memory::RawTriple {
+            subject: "Mira Solen".into(),
+            predicate: "studied_at".into(),
+            object: "North College".into(),
+        };
+        let hints = crate::model::memory::LinkHints {
+            about: vec!["North College".into()],
+            entity_kinds: vec![],
+        };
+        assert_eq!(pending_subjects(Some(&triple), &hints), vec!["Mira Solen".to_string()]);
+        assert_eq!(pending_subjects(None, &hints), vec!["North College".to_string()]);
     }
 }

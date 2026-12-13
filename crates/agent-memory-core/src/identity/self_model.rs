@@ -93,7 +93,8 @@ pub fn build_scoped(txn: &dyn ReadTxn, now: Millis, privacy: &Privacy) -> Result
     let cores = txn.core_memories(&[CoreStatus::Active, CoreStatus::Probation])?;
     let rids: Vec<MemRid> = cores.iter().map(|c| c.memory).collect();
     let memories = txn.memories(&rids)?;
-    let hidden = privacy.hidden_memories(txn, &rids)?;
+    let mut hidden = privacy.hidden_memories(txn, &rids)?;
+    hidden.extend(crate::read::insight::unsupported_insights(txn, &memories, now)?);
     let counterparts: Vec<NodeRid> = cores.iter().filter_map(|c| c.counterpart).collect();
     let nodes = txn.nodes(&counterparts)?;
     let rules = privacy.filter_rules(txn, walk::rules_at(txn, now)?)?;

@@ -321,7 +321,7 @@ pub fn support(
     let extracted: Vec<_> = lexical_head
         .iter()
         .map(|(m, _)| m)
-        .filter(|m| m.origin == Origin::Extracted && anchors.contains(&m.rid))
+        .filter(|m| matches!(m.origin, Origin::Extracted | Origin::Capture | Origin::Reflection) && anchors.contains(&m.rid))
         .cloned()
         .collect();
     let unsupported = unsupported_memories(txn, &extracted, scope, privacy)?;
