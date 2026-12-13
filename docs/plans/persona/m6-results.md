@@ -240,8 +240,8 @@ size the nearest-rank p99 is the slowest call, which was that lookup at every
 size. At 100k the other 30 calls finished within 7.31 ms. M5 also took 628.64 ms
 on the historical call. M1 could only execute the other 30. Its 100k p99 was
 7.55 ms. An explicit revision uses the [bounded historical
-search](m2-results.md#boundaries-for-callers). Profile version selection and
-visibility checks at scale before relying on it for interactive history.
+search](m2-results.md#boundaries-for-callers). The [SQLite profile](history-profile.md) compares query plans and identifies
+a follow-up experiment for interactive history.
 
 The process peak includes the benchmark's archive data and mappings. The 100k
 process shared the VM with other checks during part of the build and paused
