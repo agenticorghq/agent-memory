@@ -85,16 +85,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected,
         })
     })?;
-    if !dry_run {
-        ctx.engine.brief_cache.forget(ctx.agent()?);
-    }
-    if all_content && matches!(&applied, Applied::Fresh(_)) {
-        // The resident vector index and the query-vector cache still hold the purged rows.
-        if let Ok(agent) = ctx.agent().cloned() {
-            ctx.engine.codes.forget(&agent);
-            if let Ok(mut c) = ctx.engine.query_vectors.lock() {
-                c.forget(&agent);
-            }
+    if !dry_run && matches!(&applied, Applied::Fresh(_)) {
+        let agent = ctx.agent()?;
+        ctx.engine.brief_cache.forget(agent);
+        // Even a targeted removal fences pending query jobs. An older embedding must
+        // never repopulate the cache after a successful forget.
+        if let Ok(mut cache) = ctx.engine.query_vectors.lock() {
+            cache.forget(agent);
+        }
+        if all_content {
+            ctx.engine.codes.forget(agent);
         }
     }
     let mut out = applied.output(revision);

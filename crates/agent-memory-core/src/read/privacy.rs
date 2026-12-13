@@ -78,6 +78,10 @@ impl Privacy {
         Ok(self.epoch == privacy_epoch(txn)?)
     }
 
+    pub(super) fn epoch(&self) -> Option<u64> {
+        self.epoch
+    }
+
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty() && self.forms.is_empty()
     }

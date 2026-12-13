@@ -4,16 +4,16 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::trace;
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, CallerRole, Ctx, Effective};
 use crate::error::ApiError;
-use crate::ports::{EmbedError, EmbedderState, Purpose};
+use crate::ports::{EmbedError, EmbedderState, EmbeddingSpaceSpec, Purpose};
 use crate::runtime::codes::VectorQuery;
-use crate::runtime::query_pool::QueryHandle;
+use crate::runtime::query_pool::{QueryCacheTicket, QueryHandle};
 use crate::storage::*;
 
 /// The vector branch of one recall (recall §3.5): the query embedding in flight on the query
-/// pool, or why there is none. The embedding is never cancelled: a late one finishes and fills
-/// the per-store cache for the next identical query.
+/// pool, or why there is none. A late embedding can fill the per-store cache while its
+/// generation stays current.
 pub(super) struct VectorBranch {
     pub(super) handle: Option<Arc<QueryHandle>>,
     pub(super) space: String,
@@ -48,7 +48,13 @@ pub(super) enum Embedded {
 
 /// Starts the vector branch: a cache hit is ready at once; otherwise the embedding of the query's
 /// first `query_embed_max_tokens` tokens is queued on the query pool.
-fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<VectorBranch, ApiError> {
+fn start_vector(
+    ctx: &Ctx,
+    query: &str,
+    epoch: Option<u64>,
+    ticket: Option<&QueryCacheTicket>,
+    degraded: &mut Vec<String>,
+) -> Result<VectorBranch, ApiError> {
     let Some(e) = ctx.engine.embedder.as_ref() else {
         degraded.push("vector_unavailable".into());
         return Ok(VectorBranch::off());
@@ -69,12 +75,19 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
         }
     }
     let agent = ctx.agent()?.clone();
-    let space = e.space().space_name();
+    let spec = e.space();
+    let space = spec.space_name();
+    let cap = ctx.engine.recall_config().query_embed_max_tokens;
     let cut_started = Instant::now();
-    let cut = e.query_cut(query, ctx.engine.recall_config().query_embed_max_tokens);
+    let cut = e.query_cut(query, cap);
     let cut_us = trace::us(cut_started.elapsed());
-    let key = format!("{space}\u{0}{}", cut.key);
-    let cached = ctx.engine.query_vectors.lock().ok().and_then(|mut c| c.get(&agent, &key));
+    let admission = ticket.map(|ticket| {
+        (
+            ticket,
+            query_cache_key(ctx.caller, ctx.grant.role, epoch, spec, &space, cap, &cut.key),
+        )
+    });
+    let cached = admission.and_then(|(ticket, key)| ctx.engine.query_vectors.lock().ok()?.get_current(ticket, &agent, key));
     if let Some(v) = cached {
         return Ok(VectorBranch {
             handle: Some(QueryHandle::ready(v)),
@@ -84,6 +97,7 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
         });
     }
     let (e, cache) = (e.clone(), ctx.engine.query_vectors.clone());
+    let admission = admission.map(|(ticket, key)| (ticket.clone(), key));
     let timing = trace::EmbedTiming::new();
     let job_timing = timing.clone();
     let handle = ctx.engine.query_pool.submit(move || {
@@ -93,9 +107,10 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
         let _end = EndOnDrop(job_timing);
         let mut vs = e.embed(Purpose::Query, &[cut.text.as_str()])?;
         let v = vs.pop().ok_or_else(|| EmbedError("the embedder returned no vector".into()))?;
-        if let Ok(mut c) = cache.lock() {
-            // At most 1,000 query vectors per store, the least recently used leaving first.
-            c.insert(&agent, key, v.clone());
+        if let Some((ticket, key)) = admission {
+            if let Ok(mut c) = cache.lock() {
+                c.insert_current(&ticket, &agent, key, &v);
+            }
         }
         Ok(v)
     });
@@ -105,6 +120,37 @@ fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<Ve
         timing: Some(timing),
         cut_us,
     })
+}
+
+fn query_cache_key(
+    caller: &Caller,
+    effective: Effective,
+    epoch: Option<u64>,
+    spec: &EmbeddingSpaceSpec,
+    space: &str,
+    cap: usize,
+    cut_key: &str,
+) -> blake3::Hash {
+    let mut hash = blake3::Hasher::new_derive_key("agent-memory query embedding cache v1");
+    let role = match caller.role {
+        CallerRole::Anonymous => 0,
+        CallerRole::Agent => 1,
+        CallerRole::Admin => 2,
+    };
+    let effective = match effective {
+        Effective::Agent => 0,
+        Effective::Admin => 1,
+    };
+    hash.update(&[role, effective, u8::from(epoch.is_some())]);
+    hash.update(blake3::hash(caller.credential.as_bytes()).as_bytes());
+    hash.update(&epoch.unwrap_or_default().to_le_bytes());
+    hash.update(&(cap as u64).to_le_bytes());
+    hash.update(&spec.max_tokens.to_le_bytes());
+    for field in [space, &spec.weights_hash, &spec.pooling, &spec.query_prefix, cut_key] {
+        hash.update(&(field.len() as u64).to_le_bytes());
+        hash.update(field.as_bytes());
+    }
+    hash.finalize()
 }
 
 /// Stamps the end of the embedding job whichever way it leaves.
@@ -124,13 +170,15 @@ pub(super) fn begin_vector(
     wanted: bool,
     as_of: bool,
     query: &str,
+    epoch: Option<u64>,
+    ticket: Option<&QueryCacheTicket>,
     degraded: &mut Vec<String>,
 ) -> Result<VectorBranch, ApiError> {
     if wanted && !query.trim().is_empty() {
         if as_of {
             degraded.push("vector_as_of".to_string());
         } else {
-            return start_vector(ctx, query, degraded);
+            return start_vector(ctx, query, epoch, ticket, degraded);
         }
     }
     Ok(VectorBranch::off())
@@ -174,4 +222,71 @@ pub(super) fn vector_search(
         Some(hits) => Ok(hits.into_iter().map(|h| (h.0, f64::from(h.1))).collect()),
         None => Err("vector_unavailable"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::Embedder;
+
+    struct CutEmbedder(EmbeddingSpaceSpec);
+
+    impl Embedder for CutEmbedder {
+        fn space(&self) -> &EmbeddingSpaceSpec {
+            &self.0
+        }
+
+        fn max_batch(&self) -> usize {
+            1
+        }
+
+        fn state(&self) -> EmbedderState {
+            EmbedderState::Ready
+        }
+
+        fn embed(&self, _: Purpose, _: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+            unreachable!("this test checks the input cut and its key")
+        }
+    }
+
+    #[test]
+    fn query_keys_scope_the_existing_cut_reuse() {
+        let embedder = CutEmbedder(EmbeddingSpaceSpec {
+            model: "model".into(),
+            weights_hash: "abcdef12345600".into(),
+            dims: 2,
+            pooling: "mean".into(),
+            query_prefix: "".into(),
+            doc_prefix: "".into(),
+            max_tokens: 512,
+            code_center: vec![0.0, 0.0],
+        });
+        let a = Caller::agent("agent", "device");
+        let other = Caller::agent("agent", "other-device");
+        let admin = Caller::admin("device");
+        let spec = embedder.space();
+        let space = spec.space_name();
+        let cut = embedder.query_cut("shared prefix suffix", 2);
+        let key = query_cache_key(&a, Effective::Agent, None, spec, &space, 2, &cut.key);
+        let same_prefix = embedder.query_cut("shared prefix different suffix", 2);
+        assert_eq!(key, query_cache_key(&a, Effective::Agent, None, spec, &space, 2, &same_prefix.key));
+
+        let different_cut = embedder.query_cut("different prefix suffix", 2);
+        let mut other_weights = spec.clone();
+        other_weights.weights_hash = "abcdef12345601".into();
+        assert_eq!(space, other_weights.space_name());
+        for different in [
+            query_cache_key(&other, Effective::Agent, None, spec, &space, 2, &cut.key),
+            query_cache_key(&admin, Effective::Agent, None, spec, &space, 2, &cut.key),
+            query_cache_key(&admin, Effective::Admin, None, spec, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, Some(0), spec, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, Some(1), spec, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, None, spec, "other space", 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, None, &other_weights, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, None, spec, &space, 3, &cut.key),
+            query_cache_key(&a, Effective::Agent, None, spec, &space, 2, &different_cut.key),
+        ] {
+            assert_ne!(key, different);
+        }
+    }
 }

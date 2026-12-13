@@ -140,6 +140,13 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     }
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
+    let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
+    // Capture before the snapshot. Work from that snapshot must not refill the cache after a forget.
+    let cache_ticket = if gens.vector && !vector_as_of && !query.trim().is_empty() && ctx.engine.embedder.is_some() {
+        ctx.engine.query_vectors.lock().ok().map(|cache| cache.ticket())
+    } else {
+        None
+    };
     let snapshot = store.read()?;
     let txn = snapshot.as_ref();
     let latest = txn.knowledge_revision()?;
@@ -170,7 +177,15 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let mut vb = VectorBranch::off();
     let mut vb_started = false;
     if rc.embed_first {
-        vb = begin_vector(ctx, gens.vector, historical || as_of.is_some(), &query, &mut degraded)?;
+        vb = begin_vector(
+            ctx,
+            gens.vector,
+            vector_as_of,
+            &query,
+            privacy.epoch(),
+            cache_ticket.as_ref(),
+            &mut degraded,
+        )?;
         vb_started = true;
         tr.pre_embed_us = trace::us(ctx.started.elapsed());
     }
@@ -250,7 +265,15 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
     // Everything starts at once: the query embedding is queued before L runs.
     if !vb_started {
-        vb = begin_vector(ctx, gens.vector, historical || as_of.is_some(), &query, &mut degraded)?;
+        vb = begin_vector(
+            ctx,
+            gens.vector,
+            vector_as_of,
+            &query,
+            privacy.epoch(),
+            cache_ticket.as_ref(),
+            &mut degraded,
+        )?;
         tr.pre_embed_us = trace::us(ctx.started.elapsed());
     }
     tr.cut_us = vb.cut_us;
@@ -355,7 +378,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     tr.graph_us = trace::us(graph_started.elapsed());
     check_deadline(hard)?;
     // The vector branch still running: wait for it until the cut-off, then leave it out. The
-    // embedding itself goes on and fills the cache.
+    // embedding itself goes on and can fill the cache while its generation is current.
     let wait_started = Instant::now();
     let v_before_wait = tr.v_search_us;
     if vb.active() {
