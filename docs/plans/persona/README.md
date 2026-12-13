@@ -1,0 +1,75 @@
+# Stateful persona memory · engineering handoff
+
+The M1 evaluation harness is the only implementation in this workstream so far. M2–M6 are **proposals for review**, based on the audit of `c61defdc937b`. The current [specifications](../../README.md), decision ledger and generated IDL still describe the product. These milestone numbers belong to this improvement effort and do not renumber the repository's P1a, P1b or P2 work.
+
+## Work order
+
+```mermaid
+flowchart LR
+    A[M1 · Measure] --> B[M2 · Evidence and revision]
+    B --> C[M3 · Hydrate and remind]
+    C --> D[M4 · Retain and erase]
+    D --> E[M5 · Profile and optimize]
+    E --> F[M6 · Integrate]
+    F --> G[Phase 3 · Verify and report]
+```
+
+| Read first | First assignment | Deliverable for the next milestone |
+|---|---|---|
+| [M1 · Persona evaluation](m1-evaluation.md) | Confirm one-to-one gold joins and reproduce the measured failures. | Frozen fixtures, report schema, control results, missing capabilities and reproduction commands. |
+| [M2 · Accuracy](m2-accuracy.md) | Protect complete capture and apply one eligibility policy to all output surfaces. | Approved versioned assertions, read scope, provenance, confidence and abstention contract. |
+| [M3 · Hydration](m3-hydration.md) | Freeze section ownership, pinned ETag and mandatory policy semantics. | Typed and rendered brief, invalidation dependencies, time-triggered commitment lifecycle. |
+| [M4 · Hygiene](m4-hygiene.md) | Prove stale-worker rejection and historical privacy before compaction. | Reversible consolidation, protected retention, resumable erasure and multi-year scale results. |
+| [M5 · Performance](m5-performance.md) | Profile novel local hybrid requests with the previous quality gates enabled. | Selected local defaults, latency and resource envelope, capacity and failure measurements. |
+| [M6 · Integration](m6-integration.md) | Exercise a complete turn from a clean client against both protocol versions. | Generated contracts, working examples, migration and rollback guidance, Phase 3 evidence. |
+
+The lead reviews each milestone's results before starting the next. Define wire fields and update codegen in the milestone that introduces them. M6 verifies them together. Privacy and crash safety apply from the first change.
+
+## How to delegate a package
+
+Give a worker this page, one numbered section from its milestone, the referenced source files, a frozen input/output example and the baseline checks below. Assign one writer to each changed file. Tasks can run concurrently once their shared types and ownership are fixed. Integrate the storage contract before its readers, and run time-sensitive measurements with an idle runner.
+
+| Suggested model and effort | Scope | Escalate to the lead |
+|---|---|---|
+| Luna low | Count results independently, verify links, map fixtures to requirements and review scope. | Missing denominators, skipped tests or a mismatch between promise and evidence. |
+| Luna medium | Build isolated tests, deterministic fixtures, CLI examples and reporting after semantics are fixed. | Any need to change expected behavior or the shared schema. |
+| Sol medium | Implement a bounded module or backend adapter against a reviewed interface and parity tests. | Auth, migration, privacy, durability, shared ports or a cross-module change. |
+| Lead | Own risky decisions, ordering, integration, experimental controls, review and release judgment. | Seek an explicit product decision when semantics or irreversible operations would change. |
+
+A worker returns changed paths, tests and exit status, the smallest reproducer for each failure, the measured delta and any unverified assumption. A measured product defect remains a failure. Never edit a gold expectation to match the observed answer. No remote model calls on the read path. Keep the production runtime Rust-only and preserve `.github/unsafe.allow`.
+
+## Keep, upgrade and simplify
+
+| Keep | Upgrade | Simplify or retire only after parity |
+|---|---|---|
+| One store per agent, writer lanes, authenticated service, durable receipts and resumable jobs. | One eligibility and provenance decision for all surfaces, including cache hits and old snapshots. | Divergent per-surface filtering and repeated rule evaluation within one snapshot. |
+| Lexical search, centered binary candidates, exact rescoring, graph paths and optional local reranking. | Calibrated support, temporal versions, explicit ambiguity and bounded evidence expansion. | Redundant retrieval knobs and unconditional reranking with no measured benefit. |
+| Separate admin rules, self-model, notes and watchpoints. | User-specific state, commitment delivery, deterministic packing and guarded projections. | Rebuilding identical stable sections on every unchanged turn. |
+| Existing redaction, trust checks, reflection restrictions and tier machinery. | Dependency-aware invalidation, bounded dirty queues and protection for rare critical memory. | Repeated whole-history scans for ordinary updates. Retain the independent deletion sweep. |
+| Protocol and IDL as the integration boundary. | Typed lifecycle, capability negotiation and reliable offline states. | Duplicate client-side policy and handwritten schema mirrors. |
+
+## Common verification gate
+
+For every milestone freeze the base commit, modified file list, fixture and model hashes, platform limits, commands, seed, split, sizes, budget, cache state, worker counts and sync policy. Compare both to Phase 0 on unchanged measures and to the preceding milestone on new ones. Version incompatible metric definitions instead of subtracting them.
+
+From the workspace root, point `AGENT_MEMORY_MODEL_DIR` at the pinned local model and choose a new result directory for every run. Use the [verification runbook](verification.md) for the expanded matrix and the [measured M1 results](m1-results.md) for comparison.
+
+```sh
+cargo test --locked --workspace --no-fail-fast
+cargo run --locked -p agent-memory-codegen -- check
+git diff --check
+AGENT_MEMORY_GIT_SHA="$(git rev-parse HEAD)" cargo build --locked --release -p agent-memory-bench -p agent-memoryd
+bench=target/release/agent-memory-bench
+out="$(mktemp -d)"
+"$bench" run --suite all --backend sqlite --out "$out/sqlite.json"
+"$bench" run --suite all --backend memory --out "$out/memory.json"
+"$bench" run --suite all --server --backend sqlite --out "$out/server.json"
+"$bench" persona --backend sqlite --server --vectors on --split fit --iterations 2 --out "$out/persona.json"
+```
+
+1. Check both exit codes and parsed reports. Reconcile all pass, fail, skipped, unsupported, blocked and errored counts. Identify the first failed prerequisite and all affected checks. Run schema, security, access, privacy, crash and power-loss tests on capable runners. Report missing facilities.
+2. Run the existing P1b, calendar, recorded extraction, natural-corpus, lexical, LongMemEval, scale, capacity, end-to-end and fusion checks. Keep vector-off and real-model results separate. Label subset sizes, cached embeddings and proxy transports. Do not mix in-process timing with client or fleet measurements.
+3. Run M1 immediate and settled on both stores, plus SQLite reopen. Compare normalized IDs, policy outcomes and coverage by category. Repeat with background sizes 1k, 10k and 100k. Report novel/repeat latency, tokens, RSS, archive growth, failed calls, missed answers and injection. Repetitions measure variability and do not create independent users.
+4. Tune only on fit. Select a configuration using confirmation data. Lock it before a held-out evaluation. Include varied natural interactions, independently annotated extraction and downstream answers before claiming general persona accuracy. Quantify uncertainty by resampling personas, not repeated calls. Publish every exception and one anonymized failing example per class.
+
+A milestone report distinguishes a successful measurement from meeting a product target. Zero privacy, future-evidence, unacknowledged-loss and mandatory-rule violations are hard release requirements. The proposed 98% complete evidence target and latency budgets require measured proof. Never average a safety failure into a headline quality score.

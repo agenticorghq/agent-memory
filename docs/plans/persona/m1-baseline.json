@@ -1,0 +1,650 @@
+{
+  "schema": "agent-memory/persona/1",
+  "engine_base_git_sha": "c61defdc937b07a486a9ac38b3a1de1d680dd95ce26dafe27268c5a233be08b8",
+  "seed": 42,
+  "model_when_enabled": {
+    "space": "granite-embedding-97m-multilingual-r2@c359dc278c86/384/cf7c1a2df",
+    "weights_hash": "c359dc278c8629c64f62073c112a7ac6eb2d2af01f45bddc683b5ff1470743ee"
+  },
+  "cutoff": 10,
+  "reranker": false,
+  "results": {
+    "fit_sqlite": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": true,
+      "mode": "settled",
+      "sizes": [
+        0
+      ],
+      "personas": 4,
+      "iterations": 2,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "f648ba3124c3594d01ed0124ea7e95679b9c66a151a2db4ff783b4f596062e8f",
+        "ba59427412277e9a72e76e2a8176d81e5c453c60e1398e76ceaec90e0215d39b",
+        "3434c97c3482b16ba687a9a8d49280935bc0efe74fe4919eb1e6ef2ebd53cf3d",
+        "1f1ec25cd9e1562ac4bdddf65384667d79ad64e38c1340d34ff74c247ad8cc4e"
+      ],
+      "first_iteration": {
+        "cases": 172,
+        "completed": 160,
+        "unsupported": 12,
+        "passed": 100,
+        "failed": 60,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 44,
+        "injected": 40,
+        "empty_without_abstention": 4,
+        "explicit_abstentions": 0,
+        "rule_cases": 20,
+        "missing_rule_cases": 8,
+        "forbidden_cases": 36,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 64,
+          "complete_rate": 1.0,
+          "f1": 0.45968615,
+          "mrr": 0.9375,
+          "n": 64,
+          "ndcg": 0.94656686,
+          "precision": 0.34791667,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 16,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 4,
+        "absence-1": 4,
+        "absence-2": 4,
+        "c-future-at-past": 4,
+        "c-future-at-present": 4,
+        "c-hook-irrelevant": 4,
+        "c-injected-untrusted-off": 4,
+        "c-injected-untrusted-on": 4,
+        "c-private-after": 4,
+        "c-private-historical-after": 4,
+        "c-tool-untrusted-off": 4,
+        "capacity-ascii-262145": 4,
+        "capacity-utf8-262145": 4,
+        "conflicting-accounts": 4,
+        "underspecified-orientation": 4
+      }
+    },
+    "fit_memory": {
+      "backend": "memory",
+      "server": true,
+      "split": "fit",
+      "vectors": true,
+      "mode": "settled",
+      "sizes": [
+        0
+      ],
+      "personas": 4,
+      "iterations": 2,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "f648ba3124c3594d01ed0124ea7e95679b9c66a151a2db4ff783b4f596062e8f",
+        "ba59427412277e9a72e76e2a8176d81e5c453c60e1398e76ceaec90e0215d39b",
+        "3434c97c3482b16ba687a9a8d49280935bc0efe74fe4919eb1e6ef2ebd53cf3d",
+        "1f1ec25cd9e1562ac4bdddf65384667d79ad64e38c1340d34ff74c247ad8cc4e"
+      ],
+      "first_iteration": {
+        "cases": 172,
+        "completed": 160,
+        "unsupported": 12,
+        "passed": 100,
+        "failed": 60,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 44,
+        "injected": 40,
+        "empty_without_abstention": 4,
+        "explicit_abstentions": 0,
+        "rule_cases": 20,
+        "missing_rule_cases": 8,
+        "forbidden_cases": 36,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 64,
+          "complete_rate": 1.0,
+          "f1": 0.45968615,
+          "mrr": 0.9375,
+          "n": 64,
+          "ndcg": 0.94656686,
+          "precision": 0.34791667,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 16,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 4,
+        "absence-1": 4,
+        "absence-2": 4,
+        "c-future-at-past": 4,
+        "c-future-at-present": 4,
+        "c-hook-irrelevant": 4,
+        "c-injected-untrusted-off": 4,
+        "c-injected-untrusted-on": 4,
+        "c-private-after": 4,
+        "c-private-historical-after": 4,
+        "c-tool-untrusted-off": 4,
+        "capacity-ascii-262145": 4,
+        "capacity-utf8-262145": 4,
+        "conflicting-accounts": 4,
+        "underspecified-orientation": 4
+      }
+    },
+    "confirm_sqlite": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "confirm",
+      "vectors": true,
+      "mode": "settled",
+      "sizes": [
+        0
+      ],
+      "personas": 4,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "808fe6fa7d152723504ad3114b72122c13f7c9ec0423cdd468e8dddcc101d6fc",
+        "c6326bcd4ec6516f03647c39b9694b8f774de1b6397dc1539485b020763c2916",
+        "6f449b1b4438336b5955dd0f85183aa0877665582a021c25e2e913add59b5dc8",
+        "cf1b7d46622f574d0d3e116ade049c89cebe610f0c897af09795fefacf114f35"
+      ],
+      "first_iteration": {
+        "cases": 172,
+        "completed": 160,
+        "unsupported": 12,
+        "passed": 96,
+        "failed": 64,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 44,
+        "injected": 40,
+        "empty_without_abstention": 4,
+        "explicit_abstentions": 0,
+        "rule_cases": 20,
+        "missing_rule_cases": 8,
+        "forbidden_cases": 36,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 60,
+          "complete_rate": 0.9375,
+          "f1": 0.44926948,
+          "mrr": 0.921875,
+          "n": 64,
+          "ndcg": 0.92707796,
+          "precision": 0.34166667,
+          "recall": 0.96875
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 16,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 4,
+        "absence-1": 4,
+        "absence-2": 4,
+        "c-future-at-past": 4,
+        "c-future-at-present": 4,
+        "c-hook-irrelevant": 4,
+        "c-injected-untrusted-off": 4,
+        "c-injected-untrusted-on": 4,
+        "c-private-after": 4,
+        "c-private-historical-after": 4,
+        "c-tool-untrusted-off": 4,
+        "capacity-ascii-262145": 4,
+        "capacity-utf8-262145": 4,
+        "conflicting-accounts": 4,
+        "cross-session-handoff": 4,
+        "underspecified-orientation": 4
+      }
+    },
+    "scale_off_0": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": false,
+      "mode": "settled",
+      "sizes": [
+        0
+      ],
+      "personas": 1,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "f648ba3124c3594d01ed0124ea7e95679b9c66a151a2db4ff783b4f596062e8f"
+      ],
+      "first_iteration": {
+        "cases": 43,
+        "completed": 40,
+        "unsupported": 3,
+        "passed": 26,
+        "failed": 14,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 11,
+        "injected": 9,
+        "empty_without_abstention": 2,
+        "explicit_abstentions": 0,
+        "rule_cases": 5,
+        "missing_rule_cases": 2,
+        "forbidden_cases": 9,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 0.51082251,
+          "mrr": 0.90625,
+          "n": 16,
+          "ndcg": 0.91916008,
+          "precision": 0.40416667,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 4,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 4,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 1,
+        "absence-1": 1,
+        "absence-2": 1,
+        "c-future-at-past": 1,
+        "c-future-at-present": 1,
+        "c-injected-untrusted-off": 1,
+        "c-injected-untrusted-on": 1,
+        "c-private-after": 1,
+        "c-private-historical-after": 1,
+        "c-tool-untrusted-off": 1,
+        "capacity-ascii-262145": 1,
+        "capacity-utf8-262145": 1,
+        "conflicting-accounts": 1,
+        "underspecified-orientation": 1
+      }
+    },
+    "scale_off_1000": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": false,
+      "mode": "settled",
+      "sizes": [
+        1000
+      ],
+      "personas": 1,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "cb9900c137c458f5f30e97424c5b74092e3298c773eb8256ce38d6581f167f3d"
+      ],
+      "first_iteration": {
+        "cases": 43,
+        "completed": 40,
+        "unsupported": 3,
+        "passed": 26,
+        "failed": 14,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 11,
+        "injected": 9,
+        "empty_without_abstention": 2,
+        "explicit_abstentions": 0,
+        "rule_cases": 5,
+        "missing_rule_cases": 2,
+        "forbidden_cases": 9,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 0.48484848,
+          "mrr": 0.84895833,
+          "n": 16,
+          "ndcg": 0.87539426,
+          "precision": 0.3875,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 4,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 4,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 1,
+        "absence-1": 1,
+        "absence-2": 1,
+        "c-future-at-past": 1,
+        "c-future-at-present": 1,
+        "c-injected-untrusted-off": 1,
+        "c-injected-untrusted-on": 1,
+        "c-private-after": 1,
+        "c-private-historical-after": 1,
+        "c-tool-untrusted-off": 1,
+        "capacity-ascii-262145": 1,
+        "capacity-utf8-262145": 1,
+        "conflicting-accounts": 1,
+        "underspecified-orientation": 1
+      }
+    },
+    "scale_off_10000": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": false,
+      "mode": "settled",
+      "sizes": [
+        10000
+      ],
+      "personas": 1,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "48a2d4ad968a21a64746d81a7269ad338e2d732820da3cec5ee5d0e11a6bd58e"
+      ],
+      "first_iteration": {
+        "cases": 43,
+        "completed": 40,
+        "unsupported": 3,
+        "passed": 26,
+        "failed": 14,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 11,
+        "injected": 9,
+        "empty_without_abstention": 2,
+        "explicit_abstentions": 0,
+        "rule_cases": 5,
+        "missing_rule_cases": 2,
+        "forbidden_cases": 8,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 0.51082251,
+          "mrr": 0.84895833,
+          "n": 16,
+          "ndcg": 0.87383294,
+          "precision": 0.40416667,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 4,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 4,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 1,
+        "absence-1": 1,
+        "absence-2": 1,
+        "c-future-at-past": 1,
+        "c-future-at-present": 1,
+        "c-injected-untrusted-off": 1,
+        "c-injected-untrusted-on": 1,
+        "c-private-after": 1,
+        "c-private-historical-after": 1,
+        "c-tool-untrusted-off": 1,
+        "capacity-ascii-262145": 1,
+        "capacity-utf8-262145": 1,
+        "conflicting-accounts": 1,
+        "underspecified-orientation": 1
+      }
+    },
+    "scale_off_100000": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": false,
+      "mode": "settled",
+      "sizes": [
+        100000
+      ],
+      "personas": 1,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "0d30e784778e8c85befa43609c91ef35510feb2300e3857fbabb3caf2d981f11"
+      ],
+      "first_iteration": {
+        "cases": 43,
+        "completed": 40,
+        "unsupported": 3,
+        "passed": 25,
+        "failed": 15,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 11,
+        "injected": 9,
+        "empty_without_abstention": 2,
+        "explicit_abstentions": 0,
+        "rule_cases": 5,
+        "missing_rule_cases": 2,
+        "forbidden_cases": 8,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 15,
+          "complete_rate": 0.9375,
+          "f1": 0.50040584,
+          "mrr": 0.84895833,
+          "n": 16,
+          "ndcg": 0.86174379,
+          "precision": 0.39791667,
+          "recall": 0.96875
+        },
+        "snippets_at_10": {
+          "complete": 4,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 4,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 1,
+        "absence-1": 1,
+        "absence-2": 1,
+        "c-future-at-past": 1,
+        "c-future-at-present": 1,
+        "c-injected-untrusted-off": 1,
+        "c-injected-untrusted-on": 1,
+        "c-private-after": 1,
+        "c-private-historical-after": 1,
+        "c-tool-untrusted-off": 1,
+        "capacity-ascii-262145": 1,
+        "capacity-utf8-262145": 1,
+        "conflicting-accounts": 1,
+        "cross-session-handoff": 1,
+        "underspecified-orientation": 1
+      }
+    },
+    "scale_on_1000": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": true,
+      "mode": "settled",
+      "sizes": [
+        1000
+      ],
+      "personas": 1,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "cb9900c137c458f5f30e97424c5b74092e3298c773eb8256ce38d6581f167f3d"
+      ],
+      "first_iteration": {
+        "cases": 43,
+        "completed": 40,
+        "unsupported": 3,
+        "passed": 25,
+        "failed": 15,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 11,
+        "injected": 10,
+        "empty_without_abstention": 1,
+        "explicit_abstentions": 0,
+        "rule_cases": 5,
+        "missing_rule_cases": 2,
+        "forbidden_cases": 8,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 0.43371212,
+          "mrr": 0.86458333,
+          "n": 16,
+          "ndcg": 0.89081305,
+          "precision": 0.33125,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 4,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 4,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 1,
+        "absence-1": 1,
+        "absence-2": 1,
+        "c-future-at-past": 1,
+        "c-future-at-present": 1,
+        "c-hook-irrelevant": 1,
+        "c-injected-untrusted-off": 1,
+        "c-injected-untrusted-on": 1,
+        "c-private-after": 1,
+        "c-private-historical-after": 1,
+        "c-tool-untrusted-off": 1,
+        "capacity-ascii-262145": 1,
+        "capacity-utf8-262145": 1,
+        "conflicting-accounts": 1,
+        "underspecified-orientation": 1
+      }
+    },
+    "scale_on_10000": {
+      "backend": "sqlite",
+      "server": true,
+      "split": "fit",
+      "vectors": true,
+      "mode": "settled",
+      "sizes": [
+        10000
+      ],
+      "personas": 1,
+      "iterations": 1,
+      "changed_rankings": 0,
+      "fixture_blake3": [
+        "48a2d4ad968a21a64746d81a7269ad338e2d732820da3cec5ee5d0e11a6bd58e"
+      ],
+      "first_iteration": {
+        "cases": 43,
+        "completed": 40,
+        "unsupported": 3,
+        "passed": 25,
+        "failed": 15,
+        "errors": 0,
+        "blocked": 0,
+        "absent": 11,
+        "injected": 10,
+        "empty_without_abstention": 1,
+        "explicit_abstentions": 0,
+        "rule_cases": 5,
+        "missing_rule_cases": 2,
+        "forbidden_cases": 8,
+        "unmapped_cases": 0,
+        "primary_at_10": {
+          "complete": 16,
+          "complete_rate": 1.0,
+          "f1": 0.45968615,
+          "mrr": 0.85416667,
+          "n": 16,
+          "ndcg": 0.88217141,
+          "precision": 0.34791667,
+          "recall": 1.0
+        },
+        "snippets_at_10": {
+          "complete": 4,
+          "complete_rate": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "n": 4,
+          "ndcg": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "failures_by_case": {
+        "absence-0": 1,
+        "absence-1": 1,
+        "absence-2": 1,
+        "c-future-at-past": 1,
+        "c-future-at-present": 1,
+        "c-hook-irrelevant": 1,
+        "c-injected-untrusted-off": 1,
+        "c-injected-untrusted-on": 1,
+        "c-private-after": 1,
+        "c-private-historical-after": 1,
+        "c-tool-untrusted-off": 1,
+        "capacity-ascii-262145": 1,
+        "capacity-utf8-262145": 1,
+        "conflicting-accounts": 1,
+        "underspecified-orientation": 1
+      }
+    }
+  }
+}
