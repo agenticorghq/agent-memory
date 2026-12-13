@@ -195,3 +195,38 @@ cells recorded 4,960 acknowledgments/s for one agent with 16 clients and 2,707/s
 for 100 agents with one writer each. M4 recorded 4,443 and 2,403. Neither M5 cell
 reported busy responses or failures. The 100-agent rate is well below the 10,000/s
 reference target. These measurements depend on the shared virtual disk.
+
+## Archive and fleet
+
+On one SQLite profile, the vectors-off archive passed 44/44 and recovered 17/17
+primary evidence groups at each size, with .8926 NDCG at 10 throughout. Benchmark
+process peaks at 1k / 10k / 100k were 32,380 / 75,324 / 415,892 KiB. With genuine
+stored vectors at 10k it passed 44/44 with 17/17 complete groups, .9014 NDCG and
+477,272 KiB peak. This matches M4's evidence scores. The campaign did not measure
+100k real-vector quality.
+
+The six CPU configurations above produced identical vectors within M5. The default
+two-worker query probe measured 11.99 / 19.85 / 24.01 ms. In the 70-call branch
+control, full-call medians moved from 24.1 / 26.7 / 33.7 ms on M4 to 13.8 / 15.5 /
+33.0 ms on M5 for the ≤8, 16 and 32 classes. Long queries still pay for the
+general encoder.
+
+The fleet run used 20 agents with 1,000 memories each, eight open slots, two clients,
+90% lexical Recall and 10% Remember. Each row covers 1,000 requests. No request
+failed. The working set and eviction order can vary with concurrent scheduling.
+
+| Zipf exponent | M4 p50 / p95 ms | M5 p50 / p95 ms | M4 → M5 requests/s | M5 hit rate | M5 RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| .8 | 3.48 / 10.97 | 3.56 / 16.25 | 405 → 327 | 58% | 62.7 |
+| 1.0 | 1.92 / 10.51 | 2.41 / 14.44 | 493 → 389 | 68% | 78.2 |
+| 1.2 | 1.82 / 13.42 | 1.72 / 10.87 | 504 → 538 | 75% | 79.2 |
+
+The less concentrated mixes slowed. Cold-file first Recall p95 across 20 opens rose
+from 3.72 to 5.04 ms. One shared-runner observation cannot identify the cause.
+Measure store-open contention, queue age and p99 on deployment hardware before
+selecting a fleet budget. No fleet-wide speedup is established.
+
+The follow-up review identified two lifecycle issues for the integration pass.
+Expired query entries could remain allocated during inactivity, and a retry could
+observe a committed Forget receipt before the first caller had cleared local caches.
+The durable privacy epoch already isolated subsequent reads across the commit.
