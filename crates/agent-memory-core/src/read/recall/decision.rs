@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use super::episodes::Snippet;
-use crate::model::{enums::Kind, feedback};
+use crate::model::{enums::Kind, feedback, predicates};
 use crate::read::lexical;
 use crate::storage::*;
 use crate::text::fts;
@@ -261,9 +261,14 @@ pub(super) fn decide(
     if support::alternatives(
         query,
         &topic,
-        aligned
-            .iter()
-            .map(|(m, words, _)| (words, m.kind() == Kind::Fact && m.triple.is_none())),
+        aligned.iter().map(|(m, words, _)| {
+            let evidence = match &m.triple {
+                Some(t) if predicates::is_single(predicates::canonical(&t.predicate)) => support::Evidence::Single,
+                None if m.kind() == Kind::Fact => support::Evidence::Fact,
+                _ => support::Evidence::Other,
+            };
+            (words, evidence)
+        }),
     ) {
         return Ok("ambiguous");
     }

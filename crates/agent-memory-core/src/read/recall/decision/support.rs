@@ -36,10 +36,16 @@ pub(super) fn missing_attribute<'a>(query: &str, topic: &Words, mut rows: impl I
     !rows.any(|words| !words.is_disjoint(&attribute) && (!copula || referent.is_empty() || !words.is_disjoint(&referent)))
 }
 
+pub(super) enum Evidence {
+    Fact,
+    Single,
+    Other,
+}
+
 /// Among competing facts, a qualifier present in one alternative is evidence
 /// for selecting it. Matching only an interrogative's class noun ("which
 /// building ...") does not distinguish it from a named location.
-pub(super) fn alternatives<'a>(query: &str, topic: &Words, rows: impl Iterator<Item = (&'a Words, bool)>) -> bool {
+pub(super) fn alternatives<'a>(query: &str, topic: &Words, rows: impl Iterator<Item = (&'a Words, Evidence)>) -> bool {
     let tokens = fts::unicode61(query);
     let mut anchors = topic.clone();
     if tokens.first().is_some_and(|t| t.text == "which") {
@@ -69,18 +75,19 @@ pub(super) fn alternatives<'a>(query: &str, topic: &Words, rows: impl Iterator<I
     } else if !tokens.iter().any(|t| t.text == "where") {
         return false;
     }
-    // Keep retrieval order for ties. A pair of weakly related free-text
-    // reports must not override a better-supported structured answer.
-    let mut best = 0;
+    // Break lexical ties in favor of a current, single-valued claim.
+    // Background documents can change retrieval order even when the
+    // competing evidence and all its qualifiers remain the same.
+    let mut best = (0, false);
     let mut leader = None;
     let mut ambiguous = false;
-    for (row, plain_fact) in rows {
-        let n = row.intersection(&anchors).count();
-        if n > best {
-            best = n;
-            leader = plain_fact.then_some(row);
+    for (row, evidence) in rows {
+        let strength = (row.intersection(&anchors).count(), matches!(evidence, Evidence::Single));
+        if strength > best {
+            best = strength;
+            leader = matches!(evidence, Evidence::Fact).then_some(row);
             ambiguous = false;
-        } else if n == best && plain_fact {
+        } else if strength == best && matches!(evidence, Evidence::Fact) {
             if let Some(first) = leader {
                 // Require the same anchors and independent details. Copies and
                 // simple extensions of a report do not supply a second choice.
@@ -95,6 +102,7 @@ pub(super) fn alternatives<'a>(query: &str, topic: &Words, rows: impl Iterator<I
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Evidence::{Fact, Single};
 
     fn missing(q: &str, sources: &[&str]) -> bool {
         let words: Vec<_> = sources.iter().map(|s| terms(s)).collect();
@@ -103,7 +111,7 @@ mod tests {
 
     fn ambiguous(q: &str, sources: &[&str]) -> bool {
         let words: Vec<_> = sources.iter().map(|s| terms(s)).collect();
-        alternatives(q, &terms(q), words.iter().map(|words| (words, true)))
+        alternatives(q, &terms(q), words.iter().map(|words| (words, Fact)))
     }
 
     #[test]
@@ -128,13 +136,31 @@ mod tests {
         assert!(!alternatives(
             query,
             &terms(query),
-            [(&address, false), (&morning, true), (&evening, true)].into_iter()
+            [(&address, Single), (&morning, Fact), (&evening, Fact)].into_iter()
         ));
         let equal = terms("My mail goes to the post office");
         assert!(!alternatives(
             query,
             &terms(query),
-            [(&equal, false), (&morning, true), (&evening, true)].into_iter()
+            [(&equal, Single), (&morning, Fact), (&evening, Fact)].into_iter()
+        ));
+        assert!(!alternatives(
+            query,
+            &terms(query),
+            [(&morning, Fact), (&evening, Fact), (&equal, Single)].into_iter()
+        ));
+    }
+
+    #[test]
+    fn more_specific_facts_still_compete_despite_a_weak_single_valued_claim() {
+        let query = "Where does the club meet for chess?";
+        let address = terms("The club is based in Leeds");
+        let morning = terms("Morning chess club at the library");
+        let evening = terms("Evening chess club at the cafe");
+        assert!(alternatives(
+            query,
+            &terms(query),
+            [(&morning, Fact), (&evening, Fact), (&address, Single)].into_iter()
         ));
     }
 
