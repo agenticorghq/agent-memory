@@ -179,3 +179,43 @@ The ten-second capacity tests recorded 3,970 acknowledgments/s for one agent wit
 2,707/s. Neither M6 cell reported busy responses or failures. The 100-agent p99
 was 138.08 ms. The 10,000/s reference goal remains open. This two-core VM uses a
 shared virtual disk, with bare fdatasync p50 / p95 of .20 / .29 ms in this run.
+
+## Crash recovery and light CLI controls
+
+The longer process crash test completed **50 SIGKILL and restart cycles** across
+nine agents. It checked 146,354 acknowledged writes and ran 212,321 presence
+checks. No acknowledged write was lost or duplicated. The release test driver
+builds the daemon and CLI in the repository's development profile for this
+exercise. The M1 run also lost or duplicated zero writes out of 127,329. The
+number of writes depends on scheduling.
+
+Physical power loss remains unverified. LazyFS was unmounted and the block
+preflight lacked device-mapper, loop devices and the required mount facilities.
+The official network namespace test also stopped at `unshare -n` with EPERM.
+The loopback data above cover the real client and daemon without that isolation.
+
+The opt-in CLI test used to wait for an owner approval because its isolated
+binary could not see the fixture's owner key. The test-only change at `67a7905`
+gives that binary the fixture configuration in a private temporary home. It
+also makes missing approval fail immediately. The binary hash stayed unchanged.
+The nine engineering checks and codegen check passed after this change.
+
+Each stub test uses 30 warm-ups and 500 measurements. The limits are 3 ms p50,
+6 ms p95 and a stripped size of 3,000,000 bytes. Size was 1,657,208 bytes.
+The first run overlapped the archive and crash jobs. Even process startup alone
+exceeded 6 ms p95 under that load. The isolated run passed both transports.
+
+| Load | Version p50 / p95, ms | Unix p50 / p95, ms | Loopback TLS p50 / p95, ms |
+|---|---:|---:|---:|
+| Shared, under load | 1.90 / 9.75 | 4.06 / 37.56 | 6.37 / 41.46 |
+| Isolated | .79 / 1.29 | 1.03 / 1.14 | 1.55 / 1.82 |
+
+The optional 10,000 KiB assertion requires GNU `/usr/bin/time`, absent here.
+A separate Linux sample polled each CLI process's VmHWM during 30 successful
+TLS Recall calls against the live 10k daemon. The observed range was 2,316–2,380
+KiB, median 2,356 KiB. Polling can miss allocations just before exit.
+
+The ignored reranker speed test also ran with each model. Averaged over ten
+warm batches of 20 identical pairs with two threads, the two-layer 128-wide
+encoder took 17.6 ms per batch and the six-layer 384-wide model took 283.5 ms.
+This microbenchmark measures inference cost only.

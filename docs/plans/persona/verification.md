@@ -52,6 +52,60 @@ cargo test --locked -p agent-memory-server --test crash_loop -- --ignored --noca
 - Run the full durability, mounted LazyFS fault-injection and block-level controls only on a runner equipped for those repository tests. The block-level check above reports prerequisites and does not inject faults. Include normal crash recovery and the longer crash-loop result separately. Process kills cannot establish physical power-loss safety.
 - M5 also requires a mixed fleet profile with the chosen client count and open-store budget. Publish active agent count, queue age, load mix, overload and percentiles. Treat shared-VM capacity as provisional. Record p50, p95, p99, CPU, RSS, disk, model availability, dropped work, tokens and observed coverage for each relevant condition.
 
+## Final candidate checks
+
+The M6 release run uses the locked workspace with one test thread. Set
+`AGENT_MEMORY_MODEL_DIR` to the embedding model and `RERANK_DIR` to the local
+cross-encoder before running. Stop other CPU and disk workloads during timing.
+Keep the process crash loop separate from the CLI timings. Check that the model
+measurements print actual rows, since an unavailable model can skip the work.
+
+```sh
+export AGENT_MEMORY_REQUIRE_MODEL=1
+cargo test --locked --release --workspace --no-fail-fast -- --test-threads=1
+cargo run --locked --release -p agent-memory-codegen -- check
+AM_CRASH_CYCLES=50 cargo test --locked --release --workspace --test crash_loop -- --ignored --nocapture crash_loop_fifty
+cargo test --locked --release --workspace --test budgets -- --ignored --nocapture
+AGENT_MEMORY_RERANK_DIR="$RERANK_DIR" cargo test --locked --release --workspace --test rerank -- --ignored --nocapture speed_report
+AM_LAT_N=10000 AM_LAT_CALLS=70 AM_LAT_CLASSES=8,16,32 \
+  cargo test --locked --release --workspace --test recall_latency -- --ignored --nocapture recall_branch_timing
+AM_LAT_N=10000 AM_LAT_CALLS=500 \
+  cargo test --locked --release --workspace --test recall_latency -- --ignored --nocapture recall_latency_by_query_length
+```
+
+The CLI budget test uses 30 warm-ups and 500 samples per condition. Its stub
+uses the real server's identity and returns immediately. It times the client
+and transport. The optional CLI memory assertion needs GNU `/usr/bin/time`.
+Use the daemon and corpus tests for full retrieval latency.
+
+Run each archive size in its own process for independent peak RSS. The first
+three use lexical and graph retrieval. The last two also embed every stored row.
+Each archive uses one profile. Report the four-profile fit, confirmation and
+reopen runs separately.
+
+```sh
+for n in 1000 10000 100000
+do
+  "$bench" persona --backend sqlite --server --vectors off --sizes "$n" --out "$out/archive$n.json"
+done
+for n in 1000 10000
+do
+  "$bench" persona --backend sqlite --server --vectors on --sizes "$n" --out "$out/model$n.json"
+done
+"$bench" persona --backend sqlite --server --vectors on --personas 4 --mode reopened --out "$out/reopened.json"
+"$bench" fleet --root "$out/fleet" --agents 20 --memories 1000 --max-open 8 \
+  --requests 1000 --clients 2 --zipf 0.8,1.0,1.2 --cold 20
+```
+
+After freezing the runtime and scoring rules, run the reserved split once and
+retain the first result and its exit code even if it fails. A split used for
+tuning loses its value as an independent check.
+
+```sh
+"$bench" persona --backend sqlite --server --vectors on --seed 42 --split heldout \
+  --personas 4 --strict --out "$out/heldout.json"
+```
+
 ## Result review
 
 Use the [frozen M1 measurements](m1-baseline.json) for the new benchmark. Compare the hash of each fixture before comparing its rows. Match each logical key exactly once. Reconcile unsupported and blocked observations separately from failed expectations. A new success after a previously unsupported operation requires a real positive and negative control. Keep the original failing row and its reviewed resolution in the milestone report. Escalate privacy, missing evidence, rule, crash or consent regressions before promoting any candidate.
