@@ -94,9 +94,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
                 if s.rewrote {
                     // No vector of an old text survives, in the resident index or the query cache.
                     engine.codes.forget(agent);
-                    if let Ok(mut c) = engine.query_vectors.lock() {
-                        c.forget(agent);
-                    }
+                    engine.forget_query_vectors(agent);
                 }
             }
             Err(e) => fail(engine, agent, &store, &lease, seq, now, &e.message)?,
@@ -154,9 +152,7 @@ fn physical(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>, now: Milli
     }
     engine.stores.backend().registry().apply(RegistryChange::Compact)?;
     engine.codes.forget(agent);
-    if let Ok(mut c) = engine.query_vectors.lock() {
-        c.forget(agent);
-    }
+    engine.forget_query_vectors(agent);
     Ok(deleted)
 }
 

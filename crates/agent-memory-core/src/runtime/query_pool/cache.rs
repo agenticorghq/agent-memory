@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 pub const MAX_CACHED: usize = 1_000;
 const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_AGE: Duration = Duration::from_secs(5 * 60);
-const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
+pub(crate) const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
 
 type Digest = blake3::Hash;
 
@@ -145,7 +145,7 @@ impl QueryCache {
         }
     }
 
-    fn sweep(&mut self, now: Instant) {
+    pub(crate) fn sweep(&mut self, now: Instant) {
         if self.next_sweep.is_some_and(|then| now < then) {
             return;
         }
@@ -261,6 +261,34 @@ mod tests {
         assert_eq!(cache.get_at("a", key, start + MAX_AGE), None);
         assert_eq!(cache.bytes, 0);
         assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn scheduled_maintenance_expires_vectors_without_another_query() {
+        use crate::ports::VirtualClock;
+        use crate::runtime::scheduler::Scheduler;
+
+        let clock = Arc::new(VirtualClock::new(1_772_355_600_000));
+        let scheduler = Scheduler::new(clock.clone());
+        let query_vectors = Arc::new(Mutex::new(QueryCache::default()));
+        crate::write::maintain::start_query_cache_maintenance(&scheduler, &query_vectors);
+
+        let agent = blake3::hash(b"agent");
+        let key = blake3::hash(b"query");
+        {
+            let mut cache = query_vectors.lock().unwrap();
+            cache.insert_at("agent", key, &[1.0], Instant::now());
+            cache.agents.get_mut(&agent).unwrap().vectors.get_mut(&key).unwrap().expires = Instant::now();
+            cache.next_sweep = None;
+            assert!(cache.bytes > 0);
+        }
+
+        clock.advance(SWEEP_INTERVAL.as_millis() as i64).unwrap();
+        let ran = scheduler.run_due();
+        assert!(ran.iter().any(|task| task.name == "query-cache-expiry" && task.error.is_none()));
+        let cache = query_vectors.lock().unwrap();
+        assert_eq!(cache.bytes, 0);
+        assert!(!cache.agents.contains_key(&agent));
     }
 
     #[test]

@@ -75,6 +75,7 @@ fn start_vector(
         }
     }
     let agent = ctx.agent()?.clone();
+    let store_id = ctx.store()?.id();
     let spec = e.space();
     let space = spec.space_name();
     let cap = ctx.engine.recall_config().query_embed_max_tokens;
@@ -84,7 +85,7 @@ fn start_vector(
     let admission = ticket.map(|ticket| {
         (
             ticket,
-            query_cache_key(ctx.caller, ctx.grant.role, epoch, spec, &space, cap, &cut.key),
+            query_cache_key(ctx.caller, ctx.grant.role, store_id, epoch, spec, &space, cap, &cut.key),
         )
     });
     let cached = admission.and_then(|(ticket, key)| ctx.engine.query_vectors.lock().ok()?.get_current(ticket, &agent, key));
@@ -122,9 +123,11 @@ fn start_vector(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn query_cache_key(
     caller: &Caller,
     effective: Effective,
+    store_id: &str,
     epoch: Option<u64>,
     spec: &EmbeddingSpaceSpec,
     space: &str,
@@ -146,7 +149,7 @@ fn query_cache_key(
     hash.update(&epoch.unwrap_or_default().to_le_bytes());
     hash.update(&(cap as u64).to_le_bytes());
     hash.update(&spec.max_tokens.to_le_bytes());
-    for field in [space, &spec.weights_hash, &spec.pooling, &spec.query_prefix, cut_key] {
+    for field in [store_id, space, &spec.weights_hash, &spec.pooling, &spec.query_prefix, cut_key] {
         hash.update(&(field.len() as u64).to_le_bytes());
         hash.update(field.as_bytes());
     }
@@ -267,24 +270,28 @@ mod tests {
         let spec = embedder.space();
         let space = spec.space_name();
         let cut = embedder.query_cut("shared prefix suffix", 2);
-        let key = query_cache_key(&a, Effective::Agent, None, spec, &space, 2, &cut.key);
+        let key = query_cache_key(&a, Effective::Agent, "store", None, spec, &space, 2, &cut.key);
         let same_prefix = embedder.query_cut("shared prefix different suffix", 2);
-        assert_eq!(key, query_cache_key(&a, Effective::Agent, None, spec, &space, 2, &same_prefix.key));
+        assert_eq!(
+            key,
+            query_cache_key(&a, Effective::Agent, "store", None, spec, &space, 2, &same_prefix.key)
+        );
 
         let different_cut = embedder.query_cut("different prefix suffix", 2);
         let mut other_weights = spec.clone();
         other_weights.weights_hash = "abcdef12345601".into();
         assert_eq!(space, other_weights.space_name());
         for different in [
-            query_cache_key(&other, Effective::Agent, None, spec, &space, 2, &cut.key),
-            query_cache_key(&admin, Effective::Agent, None, spec, &space, 2, &cut.key),
-            query_cache_key(&admin, Effective::Admin, None, spec, &space, 2, &cut.key),
-            query_cache_key(&a, Effective::Agent, Some(0), spec, &space, 2, &cut.key),
-            query_cache_key(&a, Effective::Agent, Some(1), spec, &space, 2, &cut.key),
-            query_cache_key(&a, Effective::Agent, None, spec, "other space", 2, &cut.key),
-            query_cache_key(&a, Effective::Agent, None, &other_weights, &space, 2, &cut.key),
-            query_cache_key(&a, Effective::Agent, None, spec, &space, 3, &cut.key),
-            query_cache_key(&a, Effective::Agent, None, spec, &space, 2, &different_cut.key),
+            query_cache_key(&a, Effective::Agent, "replacement", None, spec, &space, 2, &cut.key),
+            query_cache_key(&other, Effective::Agent, "store", None, spec, &space, 2, &cut.key),
+            query_cache_key(&admin, Effective::Agent, "store", None, spec, &space, 2, &cut.key),
+            query_cache_key(&admin, Effective::Admin, "store", None, spec, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, "store", Some(0), spec, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, "store", Some(1), spec, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, "store", None, spec, "other space", 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, "store", None, &other_weights, &space, 2, &cut.key),
+            query_cache_key(&a, Effective::Agent, "store", None, spec, &space, 3, &cut.key),
+            query_cache_key(&a, Effective::Agent, "store", None, spec, &space, 2, &different_cut.key),
         ] {
             assert_ne!(key, different);
         }

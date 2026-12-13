@@ -28,6 +28,12 @@ pub struct Focus {
 }
 
 impl Focus {
+    pub(crate) fn forget(&self, agent: &str) {
+        if let Ok(mut map) = self.map.lock() {
+            map.retain(|(owner, _), _| owner != agent);
+        }
+    }
+
     /// The session's weak seeds, strongest first.
     pub fn seeds(&self, agent: &AgentId, session: &str) -> Vec<(NodeRid, f64)> {
         self.map
@@ -99,5 +105,10 @@ mod tests {
         }
         let s = f.seeds(&a, "s");
         assert!(s.len() <= FOCUS_MAX && s.iter().all(|x| x.1 <= FOCUS_WEIGHT && x.1 >= FLOOR));
+        let other = "other".to_string();
+        f.touch(&other, "s", &[NodeRid(1)]);
+        f.forget(&a);
+        assert!(f.seeds(&a, "s").is_empty());
+        assert_eq!(f.seeds(&other, "s"), vec![(NodeRid(1), FOCUS_WEIGHT)]);
     }
 }

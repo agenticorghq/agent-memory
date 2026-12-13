@@ -141,12 +141,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
     let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
-    // Capture before the snapshot. Work from that snapshot must not refill the cache after a forget.
-    let cache_ticket = if gens.vector && !vector_as_of && !query.trim().is_empty() && ctx.engine.embedder.is_some() {
-        ctx.engine.query_vectors.lock().ok().map(|cache| cache.ticket())
-    } else {
-        None
-    };
     let snapshot = store.read()?;
     let txn = snapshot.as_ref();
     let latest = txn.knowledge_revision()?;
@@ -183,7 +177,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
             vector_as_of,
             &query,
             privacy.epoch(),
-            cache_ticket.as_ref(),
+            ctx.query_cache_ticket.as_ref(),
             &mut degraded,
         )?;
         vb_started = true;
@@ -271,7 +265,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
             vector_as_of,
             &query,
             privacy.epoch(),
-            cache_ticket.as_ref(),
+            ctx.query_cache_ticket.as_ref(),
             &mut degraded,
         )?;
         tr.pre_embed_us = trace::us(ctx.started.elapsed());

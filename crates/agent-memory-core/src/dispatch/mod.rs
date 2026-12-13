@@ -30,6 +30,8 @@ pub struct Ctx<'a> {
     pub grant: Grant,
     /// The bound agent store (store-scoped operations).
     pub store: Option<crate::runtime::store_manager::OpenStore>,
+    /// Captured before binding an open store so lifecycle changes fence earlier recalls.
+    pub(crate) query_cache_ticket: Option<crate::runtime::query_pool::QueryCacheTicket>,
     /// The engine clock at receipt: every write of the call happens at this time.
     pub now: Millis,
     /// When the call was read (monotonic): recall's deadline counts from here.
@@ -223,6 +225,11 @@ fn run(
     limits::check_meta(&meta)?;
     // authorize
     let grant = authorize::authorize(caller, spec, &meta)?;
+    let query_cache_ticket = if spec.name == "Recall" && engine.embedder.is_some() && engine.recall_generators().vector {
+        engine.query_vectors.lock().ok().map(|cache| cache.ticket())
+    } else {
+        None
+    };
     let store = match &grant.agent {
         Some(agent) => Some(engine.stores.active(agent)?.ok_or_else(|| ApiError::not_found("no such agent"))?),
         None => None,
@@ -235,6 +242,7 @@ fn run(
         meta,
         grant,
         store,
+        query_cache_ticket,
         now: engine.now(),
         started,
         input_hash: None,

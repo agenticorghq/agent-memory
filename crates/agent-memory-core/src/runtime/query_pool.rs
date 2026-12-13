@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use crate::ports::EmbedError;
 
 mod cache;
-pub(crate) use cache::QueryCacheTicket;
 pub use cache::{QueryCache, MAX_CACHED};
+pub(crate) use cache::{QueryCacheTicket, SWEEP_INTERVAL};
 
 /// Embeddings that may wait on the pool before abandoned ones are dropped.
 pub const MAX_WAITING: usize = 4;

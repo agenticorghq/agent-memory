@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
 use prost::Message;
 
-use crate::dispatch::idempotency::{self, Applied, Done};
+use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{check_len, decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{RetiredReason, Status, Trust};
@@ -85,14 +85,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected,
         })
     })?;
-    if !dry_run && matches!(&applied, Applied::Fresh(_)) {
+    if !dry_run {
         let agent = ctx.agent()?;
         ctx.engine.brief_cache.forget(agent);
-        // Even a targeted removal fences pending query jobs. An older embedding must
-        // never repopulate the cache after a successful forget.
-        if let Ok(mut cache) = ctx.engine.query_vectors.lock() {
-            cache.forget(agent);
-        }
+        // A replay can acknowledge the commit before the original handler reaches this point.
+        ctx.engine.forget_query_vectors(agent);
         if all_content {
             ctx.engine.codes.forget(agent);
         }
