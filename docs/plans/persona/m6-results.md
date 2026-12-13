@@ -273,3 +273,35 @@ after dropping the files from the page cache. All 60 requested file drops
 took effect. The most concentrated mix lost throughput. The other two had
 lower p95 in this run. Repeat with the intended open-store limit and working
 set before sizing a fleet.
+
+## 25 arrivals per second at 100k
+
+This control submits calls every 40 ms, even if the previous one is still
+running. It times each request from its scheduled arrival to client completion.
+Each build used three fresh copies of the same 100k store, with real query
+embeddings and synthetic stored vectors, a warm daemon and a new CLI process
+per call over pinned local TLS. Each trial shuffled 600 new queries, 300 Brief
+requests and 100 two-message Captures with the same seed for both builds.
+The order was M5 then M6, M6 then M5, M5 then M6. At most eight calls could
+execute concurrently. The mix used the first 600 entries of the
+[M5 paired query list](m5-results.md).
+
+| Operation | Calls per build | M5 p50 / p95 / p99, ms | M6 p50 / p95 / p99, ms |
+|---|---:|---:|---:|
+| All | 3,000 | 22.670 / 31.925 / 38.838 | 22.872 / 31.539 / 39.647 |
+| Recall | 1,800 | 25.586 / 33.387 / 44.897 | 25.639 / 33.263 / 49.413 |
+| Brief | 900 | 2.986 / 4.318 / 7.114 | 2.985 / 4.096 / 6.291 |
+| Capture | 300 | 3.785 / 5.472 / 34.505 | 3.798 / 5.086 / 86.835 |
+
+All 6,000 calls succeeded. Each build reported one late vector and zero
+unavailable vectors. The late calls remain in the table. The mean paired
+change in trial Recall medians (M6 minus M5) was −.050 ms. The nominal 95%
+range over all 27 bootstrap resamples of the three pairs was −1.380 to
++.827 ms. Three pairs supply little evidence of a change in typical latency.
+
+Five M6 Captures exceeded 15 ms, compared with three on M5. In each M6 trial
+one request took 86–93 ms, including 83–88 ms reported inside the daemon.
+They each waited less than 1 ms for the driver. Investigate daemon queueing
+and durable commit time before increasing load. The highest daemon VmHWM
+was 582,992 KiB on M6 and 563,452 KiB on M5. Both exceed the proposed 512 MiB
+steady workload ceiling for this mix, even though the sequential runs fit.
