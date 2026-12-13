@@ -47,7 +47,7 @@ impl ReaderBudget {
         })
     }
 
-    /// Reader connections alive now (for status and tests).
+    /// Occupied slots, including temporary maintenance reservations.
     pub fn live(&self) -> usize {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).live
     }
@@ -171,6 +171,24 @@ impl ReaderPool {
         Self {
             shared: budget.pool(per_store),
         }
+    }
+
+    /// Temporarily charge an auxiliary connection to unused process capacity.
+    /// Never queue, evict a reader or take the last free slot for maintenance.
+    pub(crate) fn try_spare(&self) -> Option<impl Drop + '_> {
+        struct Spare<'a>(&'a ReaderBudget);
+        impl Drop for Spare<'_> {
+            fn drop(&mut self) {
+                self.0.release(1);
+            }
+        }
+        let budget = &self.shared.budget;
+        let mut g = budget.inner.try_lock().ok()?;
+        if g.live + 1 >= budget.max {
+            return None;
+        }
+        g.live += 1;
+        Some(Spare(budget))
     }
 
     fn touch(&self) {

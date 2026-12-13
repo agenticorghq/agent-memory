@@ -722,9 +722,18 @@ The store manager (in `agent-memory-core::runtime`) keeps an LRU of open agent s
 | Eviction | LRU when `max_open` is reached; a store with queued writes, a commit in flight, unsynced batches or leased jobs is never evicted | **Off the request path**: a closer thread checkpoints and closes (0.8 ms p50 but up to 16 ms p95, S-7); the store manager keeps a few slots free so an open never waits for a close |
 | Open cost (open, pragmas, schema check) | Warm (file in the OS page cache): 1.3 / 1.7 ms p50 / p95; **cold: 7.6 / 20.6 ms** (S-7, 10k memories, a virtual disk) | The entity dictionary loads lazily (§11). The first request to a closed store measured +3.2 / 4.2 ms warm and **+21 / 76 ms cold**; the cold case is the normal one for a fleet larger than RAM, and its budget is stated separately ([architecture §8](agent-memory-architecture.md#8-performance-budgets)). On open the manager prefetches the schema and FTS structure pages (`posix_fadvise(WILLNEED)`, through a hook the server passes in from `agent-memory-platform`, since `store-sqlite` has no `unsafe`), to be measured on the reference runner |
 
-Checkpointing per file: automatic at 1,000 WAL pages; a passive checkpoint at the end of each
-sleep-cycle slice; `TRUNCATE` on idle close and on graceful shutdown. A WAL larger than
-`journal_size_limit` after a checkpoint is truncated.
+SQLite retains its automatic checkpoint at 1,000 WAL pages. With the default FULL
+writer, a background pipeline worker can start a passive checkpoint earlier. At most
+once a second per store it probes an idle writer for the number of uncheckpointed
+frames. At 512 frames it releases the writer and tries to borrow a spare connection
+from the process budget, leaving at least one free slot. A busy store, a directory
+move or a full pool skips the attempt. The temporary handle checks the store ID.
+No worker waits for readers to release a snapshot. Inline calls, explicit drains
+and the separate WAL sync stage bypass this optimization.
+
+Idle close and graceful shutdown request a truncating checkpoint. A blocked
+truncation returns a busy error, including during physical erasure and detach.
+SQLite applies its WAL size limit when it resets a log.
 
 ### 7.3 Writer lanes, batching and group commit
 

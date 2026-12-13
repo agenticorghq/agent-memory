@@ -91,7 +91,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), StoreError> {
 
 impl SqliteBackend {
     pub(crate) fn detach_store(&self, id: &StoreId) -> Result<PathBuf, StoreError> {
-        let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.admin.write().unwrap_or_else(|e| e.into_inner());
         let (rec, location) = self
             .registry
             .by_store_id(id)?
@@ -102,18 +102,25 @@ impl SqliteBackend {
         let dir = self.cfg.root.join("agents").join(&location);
         // The registry first, so no new handle is handed out; then everything into the file, nothing
         // left in the log: the directory alone is the store.
+        let c = Connection::open_with_flags(dir.join("memory.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .map_err(|e| err("detach", e))?;
+        c.execute_batch("PRAGMA busy_timeout = 5000").map_err(|e| err("detach", e))?;
         self.registry.apply(RegistryChange::SetState {
-            agent: rec.agent,
+            agent: rec.agent.clone(),
             state: AgentState::Detached,
         })?;
-        let c = Connection::open(dir.join("memory.db")).map_err(|e| err("detach", e))?;
-        c.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA wal_checkpoint(TRUNCATE);")
-            .map_err(|e| err("detach", e))?;
+        if let Err(e) = crate::store::truncate_wal(&c) {
+            self.registry.apply(RegistryChange::SetState {
+                agent: rec.agent,
+                state: AgentState::Active,
+            })?;
+            return Err(e);
+        }
         Ok(dir)
     }
 
     pub(crate) fn attach_store(&self, path: &Path, agent: Option<&AgentId>) -> Result<StoreRecord, StoreError> {
-        let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.admin.write().unwrap_or_else(|e| e.into_inner());
         let dir = if path.is_file() { path.parent().unwrap_or(path) } else { path };
         let meta = read_meta(dir)?;
         // AM-ADR-79: a store from another data root or an older build may carry any id; it is

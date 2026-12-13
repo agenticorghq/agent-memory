@@ -259,7 +259,7 @@ fn worker(sh: Arc<Shared>, on_error: ErrorHook) {
                 st = sh.cv.wait(st).unwrap_or_else(|e| e.into_inner());
             }
         };
-        let r = crate::pipeline::run_round(&sh.engine, &agent, false);
+        let r = crate::pipeline::worker_round(&sh.engine, &agent);
         sh.rounds.fetch_add(1, Ordering::SeqCst);
         let more = match &r {
             Ok(n) => *n > 0,

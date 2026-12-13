@@ -18,6 +18,20 @@ use crate::walsync::{Design, Rounds, WalStage};
 use crate::write::SqliteWriteTxn;
 use crate::{migrate, Durability, SqliteConfig};
 
+mod checkpoint;
+
+/// SQLite reports a blocked TRUNCATE as a successful statement with a busy
+/// result row. Treat it as incomplete, especially before confirming erasure.
+pub(crate) fn truncate_wal(c: &Connection) -> Result<(), StoreError> {
+    let busy: i64 = c
+        .query_row("PRAGMA main.wal_checkpoint(TRUNCATE)", [], |r| r.get(0))
+        .map_err(|e| err("checkpoint", e))?;
+    if busy != 0 {
+        return Err(StoreError::new(StoreErrorKind::Busy, "WAL checkpoint blocked"));
+    }
+    Ok(())
+}
+
 /// `application_id` of agent stores ("AMEM").
 pub const APPLICATION_ID: i64 = 0x414d_454d;
 
@@ -190,6 +204,10 @@ pub struct SqliteStore {
     stage: Option<Arc<WalStage>>,
     /// Memories still in the pipeline, as a counter (ingestion §3.5).
     pending: Pending,
+    /// Serializes passive work with explicit checkpoints and physical removal.
+    checkpoint_gate: Mutex<checkpoint::State>,
+    /// Directory moves and detach exclude auxiliary opens across all store handles.
+    pub(crate) admin: Arc<std::sync::RwLock<()>>,
 }
 
 /// What a store shares with the rest of the process.
@@ -241,6 +259,8 @@ impl SqliteStore {
             readers: ReaderPool::new(budget, cfg.readers_per_store),
             cfg,
             writer: Arc::new(WriterSlot::new(w)),
+            checkpoint_gate: Mutex::default(),
+            admin: Arc::default(),
             mmap: AtomicU64::new(0),
             mmap_dirty: AtomicBool::new(false),
             on_version,
@@ -444,11 +464,13 @@ impl Store for SqliteStore {
     }
 
     fn close(&self) -> Result<(), StoreError> {
+        let mut guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
+        guard.closed = true;
         // Connections close when the last handle drops; checkpoint the WAL now (idle close). The
         // code snapshots are written first (best effort: without one the next open reads the table).
         let c = self.writer.take()?;
         let _ = crate::code_snapshot::write_all(&c);
-        let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
+        let r = truncate_wal(&c);
         self.writer.put(c);
         r
     }
@@ -469,6 +491,7 @@ impl Store for SqliteStore {
     }
 
     fn vacuum(&self) -> Result<(), StoreError> {
+        let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
         let r = c.execute_batch("VACUUM").map_err(|e| err("vacuum", e));
         self.writer.put(c);
@@ -476,22 +499,27 @@ impl Store for SqliteStore {
     }
 
     fn secure_cleanup(&self) -> Result<(), StoreError> {
+        let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
         crate::code_snapshot::remove_all(&c);
         let r = crate::forget::optimize_indexes(&c)
             .and_then(|_| c.execute_batch("VACUUM").map_err(|e| err("secure cleanup", e)))
-            .and_then(|_| {
-                c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
-                    .map_err(|e| err("secure cleanup", e))
-            });
+            .and_then(|_| truncate_wal(&c));
         self.writer.put(c);
         r
     }
 
+    fn background_checkpoint(&self) {
+        // An unavailable or busy worker connection just leaves this to SQLite's normal
+        // autocheckpoint. A failed opportunistic checkpoint must not fail the job queue.
+        let _ = self.passive_checkpoint();
+    }
+
     fn checkpoint(&self) -> Result<(), StoreError> {
+        let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
         let _ = crate::code_snapshot::write_all(&c);
-        let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
+        let r = truncate_wal(&c);
         self.writer.put(c);
         r
     }

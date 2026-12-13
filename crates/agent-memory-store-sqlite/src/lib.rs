@@ -49,7 +49,7 @@ mod walsync;
 mod write;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, RwLock};
 
 use agent_memory_core::storage::*;
 
@@ -153,7 +153,7 @@ pub struct SqliteBackend {
     budget: Arc<ReaderBudget>,
     rounds: Option<Arc<Rounds>>,
     /// Serializes create, archive and purge (directory moves).
-    admin: Mutex<()>,
+    admin: Arc<RwLock<()>>,
 }
 
 fn io(op: &str, e: std::io::Error) -> StoreError {
@@ -200,7 +200,7 @@ impl SqliteBackend {
             registry,
             budget,
             rounds,
-            admin: Mutex::new(()),
+            admin: Arc::new(RwLock::new(())),
         })
     }
 
@@ -249,7 +249,7 @@ impl Backend for SqliteBackend {
             on_version: Some(on_version),
             rounds: self.rounds.clone(),
         };
-        let store = SqliteStore::open_with(
+        let mut store = SqliteStore::open_with(
             self.cfg.clone(),
             &ctx,
             self.store_path(&location),
@@ -257,6 +257,7 @@ impl Backend for SqliteBackend {
             rec.agent,
             rec.created_at,
         )?;
+        store.admin = self.admin.clone();
         Ok(Arc::new(store))
     }
 
@@ -274,7 +275,7 @@ impl Backend for SqliteBackend {
     }
 
     fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError> {
-        let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.admin.write().unwrap_or_else(|e| e.into_inner());
         if self.registry.store_by_agent(&spec.agent)?.is_some() {
             return Err(StoreError::new(StoreErrorKind::Conflict, "the agent exists"));
         }
@@ -302,7 +303,7 @@ impl Backend for SqliteBackend {
     }
 
     fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError> {
-        let _g = self.admin.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.admin.write().unwrap_or_else(|e| e.into_inner());
         let (rec, location) = self
             .registry
             .by_store_id(id)?

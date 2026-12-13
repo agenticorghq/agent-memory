@@ -213,6 +213,9 @@ pub trait Store: Send + Sync {
     fn backup_into(&self, dest: &std::path::Path) -> Result<(), StoreError>;
     /// Compacts the store file.
     fn vacuum(&self) -> Result<(), StoreError>;
+    /// Optional, best-effort progress on the write-ahead log from a pipeline worker.
+    /// Foreground durability and explicit checkpoints must never depend on this call.
+    fn background_checkpoint(&self) {}
     /// Moves the write-ahead log into the file (`wal_checkpoint(TRUNCATE)`).
     fn checkpoint(&self) -> Result<(), StoreError>;
     // P1a-A10 end

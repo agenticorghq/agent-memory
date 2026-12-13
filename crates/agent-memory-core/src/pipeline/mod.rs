@@ -110,15 +110,33 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
 /// The applying lane operation is sliced (storage §7.3): while foreground writes wait, it commits
 /// in 5 ms slices.
 pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
+    round(engine, agent, if drain { Round::Drain } else { Round::Inline })
+}
+
+enum Round {
+    Inline,
+    Drain,
+    Worker,
+}
+
+/// Inline engine calls and explicit drain barriers must never pay for passive I/O.
+pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
+    round(engine, agent, Round::Worker)
+}
+
+fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError> {
     let Some((_, store)) = engine.stores.active(agent)? else {
         return Ok(0);
     };
+    if matches!(mode, Round::Worker) {
+        store.background_checkpoint();
+    }
     // P2 C7a: the memories queued since the last round enter the lexical index in small batches
     // (one short lane operation each), paused or not: indexing is not a stage.
     let (indexed, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
         Ok(txn.index_pending(LEX_BATCH)?)
     })?;
-    if !drain && engine.pipeline.is_paused(agent) {
+    if !matches!(mode, Round::Drain) && engine.pipeline.is_paused(agent) {
         return Ok(indexed);
     }
     let now = engine.now();
