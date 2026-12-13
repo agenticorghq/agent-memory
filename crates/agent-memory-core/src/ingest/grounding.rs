@@ -5,6 +5,8 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use crate::model::episode::EpisodeMessage;
+// Keep plural normalization consistent with the search index.
+use crate::text::fts::stem;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Span {
@@ -84,13 +86,10 @@ fn salient(word: &str) -> bool {
         )
 }
 
-fn stem(word: &str) -> &str {
-    for suffix in ["ing", "ed", "es", "s"] {
-        if let Some(base) = word.strip_suffix(suffix).filter(|x| x.chars().count() >= 3) {
-            return base;
-        }
-    }
-    word
+fn addresses_listener(text: &str) -> bool {
+    tokens(text)
+        .find(|w| matches!(w.as_str(), "you" | "your" | "yours" | "i" | "my" | "mine" | "we" | "our" | "ours"))
+        .is_some_and(|w| matches!(w.as_str(), "you" | "your" | "yours"))
 }
 
 fn negated(text: &str) -> bool {
@@ -104,26 +103,31 @@ fn negated(text: &str) -> bool {
 
 pub(super) fn tentative(text: &str) -> bool {
     let words: Vec<_> = tokens(text).collect();
-    words.iter().any(|w| {
-        matches!(
-            w.as_str(),
-            "might"
-                | "maybe"
-                | "perhaps"
-                | "tentative"
-                | "tentatively"
-                | "possibly"
-                | "considering"
-                | "hoping"
-                | "plan"
-                | "plans"
-                | "planning"
-                | "scheduled"
-                | "will"
-        )
-    }) || words
-        .windows(2)
-        .any(|w| matches!((w[0].as_str(), w[1].as_str()), ("hope", "to") | ("going", "to")))
+    words.first().is_some_and(|w| matches!(w.as_str(), "if" | "unless" | "supposing"))
+        || words.iter().any(|w| {
+            matches!(
+                w.as_str(),
+                "might"
+                    | "maybe"
+                    | "perhaps"
+                    | "tentative"
+                    | "tentatively"
+                    | "possibly"
+                    | "considering"
+                    | "hoping"
+                    | "plan"
+                    | "plans"
+                    | "planning"
+                    | "scheduled"
+                    | "will"
+            )
+        })
+        || words.windows(2).any(|w| {
+            matches!(
+                (w[0].as_str(), w[1].as_str()),
+                ("i" | "we", "hope" | "wish") | ("hope", "to") | ("going", "to")
+            )
+        })
 }
 
 pub(super) fn asserted(text: &str) -> bool {
@@ -204,8 +208,7 @@ fn spans(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
 
 /// Find source sentences with content overlap and consistent speaker, quotation and polarity.
 pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
-    let words: Vec<_> = tokens(text).filter(|w| salient(w)).collect();
-    let claim: HashSet<_> = words.iter().map(|w| stem(w)).collect();
+    let claim: HashSet<_> = tokens(text).filter(|w| salient(w)).map(|w| stem(&w)).collect();
     // A single anchor can identify a terse claim. Longer claims need corroborating
     // content in the same sentence, with repeated words counted once.
     let minimum_anchors = claim.len().div_ceil(2).max(1);
@@ -224,6 +227,7 @@ pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
                 continue;
             }
             if source.ends_with('?')
+                || (role.is_some() && !attributed && addresses_listener(source))
                 || (!negative && negated(source))
                 || (!uncertain && tentative(source))
                 || (!attributed && attribution(source) && contains_quote(source))
@@ -232,8 +236,8 @@ pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
             }
             let mut matching = HashSet::new();
             let supported = tokens(source).filter(|w| salient(w)).any(|w| {
-                if let Some(anchor) = claim.get(stem(&w)) {
-                    matching.insert(*anchor);
+                if let Some(anchor) = claim.get(&stem(&w)) {
+                    matching.insert(anchor);
                 }
                 matching.len() >= minimum_anchors
             });
@@ -302,6 +306,24 @@ mod tests {
 
         let source = message(6, "user", "I picked R2.");
         assert_eq!(support("The user chose R2.", &[&source]).len(), 1);
+    }
+
+    #[test]
+    fn second_person_and_hypothetical_sentences_do_not_establish_personal_facts() {
+        let claim = "The user repaired the bridge.";
+        for text in [
+            "You repaired the bridge.",
+            "If I repaired the bridge, the route would reopen.",
+            "I hope you repaired the bridge.",
+        ] {
+            assert!(support(claim, &[&message(1, "user", text)]).is_empty(), "{text}");
+        }
+        let source = message(2, "user", "I repaired two bridges for you.");
+        assert_eq!(support(claim, &[&source]).len(), 1);
+        assert_eq!(
+            support("The user maintains bridges.", &[&message(3, "user", "My job is bridge upkeep.")]).len(),
+            1
+        );
     }
 
     #[test]
