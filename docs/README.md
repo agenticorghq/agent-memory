@@ -1,5 +1,9 @@
 # agent-memory specifications
 
+Start with the [CLI and Rust quickstart](persona-quickstart.md) for a runnable
+two-turn integration. The [persona milestones](plans/persona/README.md) track
+quality, latency and reliability checks.
+
 agent-memory is long-term memory for AI agents: each named agent has its own memory, shared by all
 of its instances and sub-agents; agents save and retrieve memories consciously, the host captures
 what happens around them, and a background pipeline consolidates, appraises, links and slowly turns

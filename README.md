@@ -15,9 +15,16 @@ for the browser UI, scripts and other languages. Each agent is named by a commit
 file in its repository; an agent sees only its own memory and the admin manages everything. Hosts
 such as Agentic Org are admin clients of its protobuf contract; it depends on no host.
 
-Status: design complete; the build has started in the eval-first order (the engine and its
-evaluation harness first, then the server, CLI and access layers). Start with [docs/README.md](docs/README.md) and the
-[current decisions](docs/REVIEW.md#current-decisions); the build phases are in the
-[implementation plan](docs/agent-memory-implementation-plan.md).
+## Use it in an agent
+
+Start with the [persona quickstart](docs/persona-quickstart.md). Run the CLI and
+Rust SDK against a disposable store, then check evidence, corrections, scoped
+sessions and recovery after a restart. In a running project, try
+`agent-memory help quickstart`.
+
+The [specifications](docs/README.md), [current decisions](docs/REVIEW.md#current-decisions)
+and [implementation plan](docs/agent-memory-implementation-plan.md) describe the broader
+system. See the [persona milestones](docs/plans/persona/README.md) for measurements,
+test coverage and deployment limits.
 
 Licence: Apache-2.0 ([LICENSE](LICENSE)).
