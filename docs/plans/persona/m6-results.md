@@ -219,3 +219,31 @@ The ignored reranker speed test also ran with each model. Averaged over ten
 warm batches of 20 identical pairs with two threads, the two-layer 128-wide
 encoder took 17.6 ms per batch and the six-layer 384-wide model took 283.5 ms.
 This microbenchmark measures inference cost only.
+
+## Archive scaling and the historical query
+
+One SQLite server profile, seed 42, no embeddings. The 100k background spans
+about 694 days. Every fifth entry is domain-adjacent. Each M6 run passed 44/44,
+included all 17 primary evidence groups at 10 and injected no evidence on any
+of 11 negative factual probes. The corresponding M5 runs also scored 44/44
+with .8926 NDCG. M1 had 40 executed checks and three unsupported per size.
+Its 100k multi-hop case dropped the partner's duty. M6 returned both links.
+
+| Rows | M1 → M6 complete at 10 | M1 → M6 NDCG | M6 Recall p50 / p95 / p99, ms | M6 peak KiB |
+|---:|---:|---:|---:|---:|
+| 1k | 16/16 → 17/17 | .8754 → .8926 | 2.16 / 4.14 / 10.35 | 32,528 |
+| 10k | 16/16 → 17/17 | .8738 → .8926 | 2.55 / 10.78 / 58.44 | 75,680 |
+| 100k | 15/16 → 17/17 | .8617 → .8926 | 2.66 / 7.31 / 651.76 | 415,548 |
+
+The 31 Recall calls include a new knowledge-revision lookup. At this sample
+size the nearest-rank p99 is the slowest call, which was that lookup at every
+size. At 100k the other 30 calls finished within 7.31 ms. M5 also took 628.64 ms
+on the historical call. M1 could only execute the other 30. Its 100k p99 was
+7.55 ms. An explicit revision uses the [bounded historical
+search](m2-results.md#boundaries-for-callers). Profile version selection and
+visibility checks at scale before relying on it for interactive history.
+
+The process peak includes the benchmark's archive data and mappings. The 100k
+process shared the VM with other checks during part of the build and paused
+during dedicated timing tests. The persona harness uses a ten-second deadline
+and prioritizes evidence collection. These are diagnostic timings.
