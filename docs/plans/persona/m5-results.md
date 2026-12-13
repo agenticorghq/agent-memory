@@ -162,3 +162,36 @@ Tail latency increased for the lexical control, the small reranked pack and the
 large default pack. The reranker still costs more than the standard median target.
 The host denied network namespace creation, had no mounted LazyFS and lacked
 block fault-injection prerequisites. All three checks remain open.
+
+## Short CLI and write controls
+
+As in M4, each cell has 200 complete light CLI calls over pinned loopback TLS.
+Synthetic stored vectors, real query embeddings, no cross-encoder, default k 20,
+1,000-token Recall cap. Times are p50 / p95 / p99 in milliseconds. There were
+no CLI failures, missing vectors or late vector branches in the M5 groups.
+
+| Operation | M5, 10k | M5, 100k | M4, 100k |
+|---|---:|---:|---:|
+| Novel Recall | 19.84 / 29.25 / 67.20 | 26.45 / 37.55 / 46.91 | 35.15 / 47.58 / 61.39 |
+| Repeated Recall | 6.89 / 8.86 / 12.26 | 13.77 / 17.13 / 29.78 | 15.26 / 18.26 / 22.42 |
+| Context | 1.83 / 2.38 / 4.52 | 1.68 / 2.07 / 4.67 | 1.78 / 2.60 / 4.14 |
+| Context, tag hit | 1.84 / 2.78 / 4.43 | 1.72 / 1.99 / 3.34 | 1.67 / 1.95 / 3.14 |
+| Brief | 1.77 / 1.97 / 2.12 | 1.94 / 2.17 / 3.45 | 1.86 / 2.97 / 6.09 |
+| Brief, tag hit | 1.76 / 2.54 / 32.95 | 1.77 / 2.04 / 2.50 | 1.88 / 2.05 / 3.63 |
+| Two-message Capture | 3.71 / 7.93 / 37.63 | 3.38 / 4.83 / 11.08 | 3.67 / 7.16 / 14.36 |
+| Mean Recall tokens | 723.19 | 720.15 | 721.25 |
+| Peak daemon KiB | 436,220 | 490,804 | 526,428 |
+
+The 100k novel median missed 25 ms on this sample, despite the larger paired
+experiment's lower result. At 10k, Capture and tag-hit Brief exceeded the target
+tail. Full and matching-tag briefs sent 140 and 48 estimated tokens. Structured
+fields still carry the rule and reminder semantics. Across sizes and query classes,
+the separate fusion test measured .98 / 1.31 / 1.53 ms for fusion and packing, with
+one late call (M4 had 1.02 / 1.43 / 2.54 ms).
+
+With 100 calls per transport at 100k, Remember measured 3.63 / 6.50 / 33.70 ms on
+the Unix socket and 4.47 / 8.65 / 11.68 ms on loopback TLS. The ten-second capacity
+cells recorded 4,960 acknowledgments/s for one agent with 16 clients and 2,707/s
+for 100 agents with one writer each. M4 recorded 4,443 and 2,403. Neither M5 cell
+reported busy responses or failures. The 100-agent rate is well below the 10,000/s
+reference target. These measurements depend on the shared virtual disk.
