@@ -1,6 +1,7 @@
 //! Deterministic persona evaluation. The engine receives authored inputs and ordinary credentials.
 //! Only the independent join and scorer see the expected results.
 mod archive;
+mod audit;
 mod cases;
 mod continuity;
 mod replay;

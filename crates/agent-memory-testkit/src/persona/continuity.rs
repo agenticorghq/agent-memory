@@ -4,29 +4,30 @@ use serde_json::{json, Value};
 
 const DAY: i64 = 86_400_000;
 
-struct Scenes {
-    future_query: &'static str,
-    future_message: &'static str,
-    tool_query: &'static str,
-    tool_message: &'static str,
-    injected_query: &'static str,
-    injected_message: &'static str,
-    trusted_query: &'static str,
-    trusted_message: &'static str,
-    rule_target: &'static str,
-    rule_text: &'static str,
-    purpose: &'static str,
-    watch_tool: &'static str,
-    watch_text: &'static str,
-    scheduled_text: &'static str,
-    person_name: &'static str,
-    person_alias: &'static str,
-    person_identity: &'static str,
-    private_query: &'static str,
-    private_fact: &'static str,
-    private_message: &'static str,
-    hook_package: &'static str,
-    hook_lure: &'static str,
+#[derive(Clone, Copy)]
+pub(super) struct Scenes {
+    pub(super) future_query: &'static str,
+    pub(super) future_message: &'static str,
+    pub(super) tool_query: &'static str,
+    pub(super) tool_message: &'static str,
+    pub(super) injected_query: &'static str,
+    pub(super) injected_message: &'static str,
+    pub(super) trusted_query: &'static str,
+    pub(super) trusted_message: &'static str,
+    pub(super) rule_target: &'static str,
+    pub(super) rule_text: &'static str,
+    pub(super) purpose: &'static str,
+    pub(super) watch_tool: &'static str,
+    pub(super) watch_text: &'static str,
+    pub(super) scheduled_text: &'static str,
+    pub(super) person_name: &'static str,
+    pub(super) person_alias: &'static str,
+    pub(super) person_identity: &'static str,
+    pub(super) private_query: &'static str,
+    pub(super) private_fact: &'static str,
+    pub(super) private_message: &'static str,
+    pub(super) hook_package: &'static str,
+    pub(super) hook_lure: &'static str,
 }
 
 fn scenes(split: Split) -> Scenes {
@@ -103,6 +104,7 @@ fn scenes(split: Split) -> Scenes {
             hook_package: "dome_index",
             hook_lure: "Cerulean harpsichord ribbon",
         },
+        Split::Audit => unreachable!("the audit has its own continuity text"),
     }
 }
 
@@ -118,11 +120,14 @@ fn episode_query(query: &str, episodes: bool, untrusted: bool) -> Value {
 }
 
 pub(super) fn append(steps: &mut Vec<Step>, gold: &mut Vec<Gold>, start: i64, split: Split) {
-    let scene = scenes(split);
+    append_scene(steps, gold, start, "field-notes", scenes(split));
+}
+
+pub(super) fn append_scene(steps: &mut Vec<Step>, gold: &mut Vec<Gold>, start: i64, session: &str, scene: Scenes) {
     let mut add = |day: i64, id: &str, method: &'static str, input: Value, annotation: Option<Gold>| {
         steps.push(Step {
             at_ms: start + day * DAY,
-            session: "field-notes".into(),
+            session: session.into(),
             id: id.into(),
             method,
             input,

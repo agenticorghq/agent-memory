@@ -7,7 +7,7 @@ use agent_memory_testkit::{load_embedder, BackendKind, RunOptions};
 use serde_json::Value;
 
 const USAGE: &str = "usage: agent-memory-bench persona --out <report.json>
-       [--backend sqlite|memory] [--split fit|confirm|heldout] [--seed <n>]
+       [--backend sqlite|memory] [--split fit|confirm|heldout|audit] [--seed <n>]
        [--sizes <n,n,...>] [--personas <n>] [--iterations <n>]
        [--mode settled|immediate|reopened] [--vectors auto|on|off] [--server] [--strict]
        agent-memory-bench persona --help
@@ -114,7 +114,12 @@ fn parse<'a>(args: impl IntoIterator<Item = &'a str>) -> Result<Option<Arguments
                     "fit" => Split::Fit,
                     "confirm" => Split::Confirm,
                     "heldout" => Split::Heldout,
-                    invalid => return Err(format!("invalid --split value {invalid:?}: expected fit, confirm, or heldout")),
+                    "audit" => Split::Audit,
+                    invalid => {
+                        return Err(format!(
+                            "invalid --split value {invalid:?}: expected fit, confirm, heldout, or audit"
+                        ))
+                    }
                 };
             }
             "--seed" => config.seed = number(flag, value()?)?,
@@ -255,6 +260,12 @@ mod tests {
         assert_eq!(args.vectors, Vectors::On);
         assert!(args.server);
         assert!(args.strict);
+    }
+
+    #[test]
+    fn audit_split_is_explicit() {
+        let args = parse(["--out", "report.json", "--split", "audit"]).unwrap().unwrap();
+        assert_eq!(args.config.split, Split::Audit);
     }
 
     #[test]

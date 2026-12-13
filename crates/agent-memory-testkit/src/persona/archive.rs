@@ -213,6 +213,7 @@ pub(super) fn background(split: Split, seed_hash: u64, persona: usize, i: usize)
                 "a handle repair",
             ],
         ),
+        (Split::Audit, _) => unreachable!("the audit has its own archive"),
     };
     let site = sections[section];
     let object = supplies[supply];
@@ -228,6 +229,7 @@ pub(super) fn background(split: Split, seed_hash: u64, persona: usize, i: usize)
         (Split::Heldout, false) => {
             format!("The morning crew at {site} checked out {quantity} {object} from tray {item_number} ahead of {reason}.")
         }
+        (Split::Audit, _) => unreachable!("the audit has its own archive"),
     };
     json!({"text": text, "about": [site]})
 }

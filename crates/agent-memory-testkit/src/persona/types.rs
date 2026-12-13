@@ -6,6 +6,7 @@ pub enum Split {
     Fit,
     Confirm,
     Heldout,
+    Audit,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {

@@ -245,21 +245,22 @@ fn story(split: Split, p: &Profile, moved: &str, first: &str, second: &str) -> S
                 (format!("{name} set aside a Saturday slot for a cooperative jam-making demonstration."), format!("Who did {name} hire to teach the jam-making demonstration?")),
             ],
         },
+        Split::Audit => unreachable!("the audit has its own scenarios"),
     }
 }
 
-struct Draft {
-    start: i64,
-    steps: Vec<Step>,
-    gold: Vec<Gold>,
+pub(super) struct Draft {
+    pub(super) start: i64,
+    pub(super) steps: Vec<Step>,
+    pub(super) gold: Vec<Gold>,
 }
 
 impl Draft {
-    fn stamp(&self, day: i64) -> String {
+    pub(super) fn stamp(&self, day: i64) -> String {
         format_ms(self.start + day * DAY)
     }
 
-    fn write(&mut self, day: i64, session: &str, id: &str, input: Value) {
+    pub(super) fn write(&mut self, day: i64, session: &str, id: &str, input: Value) {
         self.step(day, session, id, "Remember", input, false);
     }
 
@@ -274,7 +275,7 @@ impl Draft {
         });
     }
 
-    fn recall(&mut self, day: i64, session: &str, mut input: Value, gold: Gold) {
+    pub(super) fn recall(&mut self, day: i64, session: &str, mut input: Value, gold: Gold) {
         input["k"] = json!(10);
         input["max_tokens"] = json!(1000);
         self.step(day, session, &gold.id, "Recall", input, true);
@@ -282,7 +283,7 @@ impl Draft {
     }
 }
 
-fn evidence(id: &str, category: &'static str, groups: &[&[&str]]) -> Gold {
+pub(super) fn evidence(id: &str, category: &'static str, groups: &[&[&str]]) -> Gold {
     Gold {
         id: id.into(),
         category,
@@ -291,11 +292,11 @@ fn evidence(id: &str, category: &'static str, groups: &[&[&str]]) -> Gold {
     }
 }
 
-fn fact(text: String, about: &[&str]) -> Value {
+pub(super) fn fact(text: String, about: &[&str]) -> Value {
     json!({"text": text, "about": about})
 }
 
-fn residence(text: String, name: &str, town: &str, valid_from: String) -> Value {
+pub(super) fn residence(text: String, name: &str, town: &str, valid_from: String) -> Value {
     json!({"text": text, "triple": {"subject": name, "predicate": "LIVES_IN", "object": town}, "valid_from": valid_from})
 }
 
@@ -305,6 +306,7 @@ pub fn generate(seed: u64, split: Split, persona: usize, size: usize) -> (Histor
         Split::Fit => (&COAST, 0),
         Split::Confirm => (&STAGE, 1_000),
         Split::Heldout => (&MARKET, 2_000),
+        Split::Audit => return super::audit::generate(seed, persona, size),
     };
     let seed_hash = mix(seed);
     let profile = &profiles[(persona % profiles.len() + seed_hash as usize % profiles.len()) % profiles.len()];
@@ -646,11 +648,16 @@ fn append_capacity(d: &mut Draft, split: Split) {
                 "Dejar la lámpara junto a la báscula.",
             ],
         ),
+        Split::Audit => unreachable!("the audit supplies its own capacity text"),
     };
+    append_capacity_cases(d, ascii, utf8, |len, multibyte| capacity_filler(len, split, multibyte));
+}
+
+pub(super) fn append_capacity_cases(d: &mut Draft, ascii: [&str; 3], utf8: [&str; 3], make_filler: impl Fn(usize, bool) -> String) {
     for (encoding, markers) in [("ascii", ascii), ("utf8", utf8)] {
         for (total, marker) in (262_143..=262_145).zip(markers) {
             let id = format!("capacity-{encoding}-{total}");
-            let filler = capacity_filler(total - marker.len(), split, encoding == "utf8");
+            let filler = make_filler(total - marker.len(), encoding == "utf8");
             let input = json!({"events": [{"episode": {"messages": [
                 {"role": "user", "text": filler}, {"role": "user", "text": marker}
             ]}}]});
@@ -667,9 +674,6 @@ fn append_capacity(d: &mut Draft, split: Split) {
 }
 
 fn capacity_filler(len: usize, split: Split, multibyte: bool) -> String {
-    const CLOSE: &str = "End of room notes.";
-    const ROOM: &str = "The room is ready. ";
-    const DOORS: &str = "Doors are open. ";
     let paragraphs = match (split, multibyte) {
         (Split::Fit, false) => [
             "The caretaker opened the windows before the meeting. ",
@@ -701,7 +705,15 @@ fn capacity_filler(len: usize, split: Split, multibyte: bool) -> String {
             "Quedó un delantal secándose junto al armario. ",
             "Al fondo se veían las bandejas de la mañana. ",
         ],
+        (Split::Audit, _) => unreachable!("the audit supplies its own capacity text"),
     };
+    fill_capacity(len, paragraphs)
+}
+
+pub(super) fn fill_capacity(len: usize, paragraphs: [&str; 3]) -> String {
+    const CLOSE: &str = "End of room notes.";
+    const ROOM: &str = "The room is ready. ";
+    const DOORS: &str = "Doors are open. ";
     let mut text = String::with_capacity(len);
     for paragraph in paragraphs.into_iter().cycle() {
         if text.len() + paragraph.len() + CLOSE.len() + ROOM.len() * DOORS.len() > len {

@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn fixtures_are_reproducible_and_evidence_labels_refer_to_real_writes() {
         let mut prior_queries = HashSet::new();
-        for split in [Split::Fit, Split::Confirm, Split::Heldout] {
+        for split in [Split::Fit, Split::Confirm, Split::Heldout, Split::Audit] {
             let (h, g) = cases::generate(42, split, 0, 23);
             let digest = fixture_hash(&h, &g);
             let (repeat, gold) = cases::generate(42, split, 0, 23);
