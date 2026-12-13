@@ -311,6 +311,13 @@ pub(super) fn queue_leases_and_coalescing(kind: BackendKind) -> Result<(), Strin
     ensure!(l2.len() == 1 && l2[0].target == "m:1", "claim exclusion: {l2:?}");
     s(w.enqueue(&[job("m:1", 100)]))?;
     ensure!(s(w.pipeline_depth())?.ready_jobs == 1, "an update while leased enqueues behind it");
+    ensure!(s(w.lease_active(l[0].job, &l[0].token, 1009))?, "live up to expiry");
+    ensure!(!s(w.lease_active(l[0].job, &l2[0].token, 1009))?, "wrong lease token");
+    ensure!(!s(w.lease_active(l[0].job, &l[0].token, 1010))?, "expired before replacement");
+    ensure!(
+        s(w.renew_lease(l[0].job, &l[0].token, 1010, 2000))?.is_none(),
+        "cannot renew an expired lease"
+    );
     let re = s(w.claim("w3", &[JobKind::Link], 2000, 1000, 5))?;
     ensure!(re.len() == 3, "expired leases are reclaimed: {}", re.len());
     let again = re.iter().find(|x| x.job == l[0].job).cloned().ok_or("lease")?;

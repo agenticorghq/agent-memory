@@ -396,6 +396,9 @@ pub trait ReadTxn {
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
     /// A leased job (any worker) with the token it is leased under; `None` when it is not leased.
     fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;
+    /// A lease is live only until its exclusive deadline, even when no replacement
+    /// worker has claimed the job. Verify inside the transaction that applies work.
+    fn lease_active(&self, job: JobRid, token: &str, now: Millis) -> Result<bool, StoreError>;
     /// The payload stored with a leased job by `set_job_payload` (the extraction's ref mapping);
     /// `None` when the job has none (never set, or the job was finished or claimed again).
     fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError>;

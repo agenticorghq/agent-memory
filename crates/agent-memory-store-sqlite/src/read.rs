@@ -210,6 +210,9 @@ macro_rules! read_impl {
             fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError> {
                 crate::episodes::leased_job(self.reads().0, job)
             }
+            fn lease_active(&self, job: JobRid, token: &str, now: Millis) -> Result<bool, StoreError> {
+                crate::episodes::lease_active(self.reads().0, job, token, now)
+            }
             fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError> {
                 crate::episodes::job_payload(self.reads().0, job)
             }

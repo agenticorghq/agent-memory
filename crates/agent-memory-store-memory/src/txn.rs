@@ -498,7 +498,7 @@ impl WriteTxn for Txn<'_> {
         let Some(mut j) = self.st().jobs.get(&job).cloned() else {
             return Ok(None);
         };
-        if j.state != JobState::Leased || j.lease_token.as_deref() != Some(token.as_str()) {
+        if !self.lease_active(job, token, now)? {
             return Ok(None);
         }
         j.lease_expires_at = Some(now + lease);

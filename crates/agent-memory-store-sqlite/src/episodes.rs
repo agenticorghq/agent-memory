@@ -239,10 +239,18 @@ pub fn put_evidence(c: &Connection, memory: MemRid, episode: EpisodeRid, seqs: &
     Ok(())
 }
 
+pub fn lease_active(c: &Connection, job: JobRid, token: &str, now: Millis) -> Result<bool, StoreError> {
+    c.prepare_cached("SELECT EXISTS(SELECT 1 FROM pipeline_jobs WHERE rid = ? AND state = 1 AND lease_token = ? AND lease_expires_at > ?)")
+        .and_then(|mut st| st.query_row(params![job.0 as i64, token, now], |r| r.get(0)))
+        .map_err(|e| err("lease_active", e))
+}
+
 pub fn renew_lease(c: &Connection, job: JobRid, token: &str, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
     let n = c
-        .prepare_cached("UPDATE pipeline_jobs SET lease_expires_at = ? WHERE rid = ? AND state = 1 AND lease_token = ?")
-        .and_then(|mut st| st.execute(params![now + lease, job.0 as i64, token]))
+        .prepare_cached(
+            "UPDATE pipeline_jobs SET lease_expires_at = ? WHERE rid = ? AND state = 1 AND lease_token = ? AND lease_expires_at > ?",
+        )
+        .and_then(|mut st| st.execute(params![now + lease, job.0 as i64, token, now]))
         .map_err(|e| err("renew_lease", e))?;
     Ok((n > 0).then_some(now + lease))
 }

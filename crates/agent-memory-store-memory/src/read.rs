@@ -301,6 +301,13 @@ macro_rules! read_impl {
                         })
                     }))
             }
+            fn lease_active(&self, job: JobRid, token: &str, now: Millis) -> Result<bool, StoreError> {
+                Ok(self.st().jobs.get(&job).is_some_and(|j| {
+                    j.state == crate::state::JobState::Leased
+                        && j.lease_token.as_deref() == Some(token)
+                        && j.lease_expires_at.is_some_and(|deadline| deadline > now)
+                }))
+            }
             fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError> {
                 Ok(self.st().jobs.get(&job).and_then(|j| j.payload.clone()))
             }
