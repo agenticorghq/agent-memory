@@ -192,7 +192,16 @@ pub fn commit(rows: &[NoteRow], deltas: &[NoteDelta], max_tokens: u32) -> Vec<(S
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct WatchRid(pub u64);
 
-/// A prospective-memory trigger (interfaces §8.10).
+/// A confirmed, time-triggered watchpoint occurrence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WatchSchedule {
+    pub due_at: Millis,
+    pub revision: u64,
+    pub acknowledged_at: Option<Millis>,
+    pub cancelled: bool,
+}
+
+/// A prospective-memory trigger or scheduled commitment (interfaces §8.10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Watchpoint {
     pub rid: WatchRid,
@@ -207,6 +216,7 @@ pub struct Watchpoint {
     pub created_at: Millis,
     pub created_by: String,
     pub done_at: Option<Millis>,
+    pub schedule: Option<WatchSchedule>,
 }
 
 /// A watchpoint to insert.
@@ -222,6 +232,7 @@ pub struct NewWatchpoint {
     pub trust: Trust,
     pub created_at: Millis,
     pub created_by: String,
+    pub schedule: Option<WatchSchedule>,
 }
 
 /// What a call touched or spotted.
@@ -236,7 +247,7 @@ pub struct Touch<'a> {
 pub fn fired<'a>(all: &'a [Watchpoint], t: &Touch, limit: usize) -> Vec<&'a Watchpoint> {
     let mut hits: Vec<&Watchpoint> = all
         .iter()
-        .filter(|w| w.done_at.is_none())
+        .filter(|w| w.done_at.is_none() && w.schedule.is_none())
         .filter(|w| {
             w.on_entity.is_some_and(|e| t.entities.contains(&e))
                 || w.on_file_glob.as_deref().is_some_and(|g| t.files.iter().any(|f| glob(g, f)))

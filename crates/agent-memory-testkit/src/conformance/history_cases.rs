@@ -154,7 +154,8 @@ pub(super) fn knowledge_cutover_backfills_current_rows(kind: BackendKind) -> Res
     let dir = crate::backends::TempDir::new("knowledge-cutover")?;
     let mut old = SqliteConfig::new(dir.path.clone());
     let mut current = SqliteConfig::new(dir.path.clone());
-    old.steps = &STORE_STEPS[..STORE_STEPS.len() - 1];
+    // Pin the schema immediately before 0010 even as newer migrations are added.
+    old.steps = &STORE_STEPS[..STORE_STEPS.partition_point(|step| step.version < 10)];
     if kind == BackendKind::SqliteStage {
         old.design = Design::B(SyncMode::Files);
         current.design = old.design;

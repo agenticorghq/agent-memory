@@ -277,6 +277,9 @@ pub fn request(ctx: &mut Ctx, p: ForgetPerson, reason: &str) -> Result<Output, A
         };
         match idempotency::write_in(ctx, agent, store, Priority::Foreground, move |txn| begin(txn, b)) {
             Ok((applied, rev)) => {
+                if !dry {
+                    ctx.engine.brief_cache.forget(agent);
+                }
                 revision = rev.0;
                 people.push(PersonForgotten::decode(applied.data()).unwrap_or_default());
             }

@@ -44,6 +44,15 @@ pub fn etag(pinned: &str) -> String {
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: ContextInput = decode_input(input)?;
+    if input.brief.unwrap_or(false) {
+        return super::brief::handle(ctx, &input);
+    }
+    if input.max_tokens.is_some() || input.task.is_some() || input.bound_user.is_some() {
+        return Err(ApiError::invalid(
+            "brief",
+            "set brief to true when using bound_user, task or max_tokens",
+        ));
+    }
     for _ in 0..2 {
         if let Some(output) = read(ctx, &input)? {
             return Ok(output);
@@ -149,6 +158,7 @@ fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
         .unwrap_or(false);
     let primer = (first || input.include_primer == Some(true)).then(|| PRIMER.to_string());
     let out = ContextOutput {
+        brief: None,
         pinned: Some(PinnedBlock {
             etag: tag,
             unchanged,
@@ -185,7 +195,7 @@ fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
 /// T1: where this session is, when it is not the agent's main conversation: a thread, a fork, a
 /// sub-agent or a task. Outside the pinned text and its etag, so every session keeps the same
 /// pinned prefix. The session's stored fields, else the request's.
-fn thread_line(ctx: &Ctx, txn: &dyn crate::storage::ReadTxn) -> Result<Option<String>, ApiError> {
+pub(super) fn thread_line(ctx: &Ctx, txn: &dyn crate::storage::ReadTxn) -> Result<Option<String>, ApiError> {
     use crate::model::thread::{SessionKind, ThreadMeta};
     let Some(meta) = ctx.meta.session.as_ref().filter(|s| !s.id.is_empty()) else {
         return Ok(None);

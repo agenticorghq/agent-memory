@@ -133,6 +133,7 @@ pub(super) fn watchpoints_add_list_finish(kind: BackendKind) -> Result<(), Strin
             trust: Trust::Agent,
             created_at: n,
             created_by: "dev".into(),
+            schedule: None,
         }
     };
     let (w1, w2) = (s(w.put_watchpoint(&mk(1, false)))?, s(w.put_watchpoint(&mk(2, true)))?);

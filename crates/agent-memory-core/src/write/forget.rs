@@ -85,6 +85,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected,
         })
     })?;
+    if !dry_run {
+        ctx.engine.brief_cache.forget(ctx.agent()?);
+    }
     if all_content && matches!(&applied, Applied::Fresh(_)) {
         // The resident vector index and the query-vector cache still hold the purged rows.
         if let Ok(agent) = ctx.agent().cloned() {

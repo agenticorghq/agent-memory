@@ -9,7 +9,7 @@
 
 use std::ffi::OsString;
 
-use agent_memory_proto::time::parse_ms;
+use agent_memory_proto::time::parse_rfc3339;
 use agent_memory_proto::v1;
 use lexopt::prelude::*;
 use prost::Message;
@@ -191,7 +191,13 @@ fn scalar(f: &Field, kind: Kind, text: &str, out: &mut Vec<u8>) -> Result<(), St
         Kind::Time => {
             let ms = match text.parse::<i64>() {
                 Ok(ms) => ms,
-                Err(_) => parse_ms(text).map_err(|e| format!("--{}: {e}", f.flag()))?,
+                Err(_) => {
+                    let (seconds, nanos) = parse_rfc3339(text).map_err(|e| format!("--{}: {e}", f.flag()))?;
+                    if matches!(f.flag().as_str(), "due-at" | "defer-until") && nanos % 1_000_000 != 0 {
+                        return Err(format!("--{} requires millisecond precision", f.flag()));
+                    }
+                    seconds * 1000 + i64::from(nanos / 1_000_000)
+                }
             };
             put_len(out, f.number, &agent_memory_proto::time::ms_timestamp(ms).encode_to_vec());
         }
@@ -561,6 +567,17 @@ mod tests {
 
     fn input<M: Message + Default>(parsed: &Parsed) -> M {
         M::decode(parsed.input.as_slice()).unwrap()
+    }
+
+    #[test]
+    fn watch_deadlines_do_not_round_down_submillisecond_instants() {
+        for (command, flag) in [("add", "--due-at"), ("done", "--defer-until")] {
+            let op = by_cli(&format!("watch {command}")).unwrap();
+            let request = |instant: &str| parse(Some(op), 2, &args(&["watch", command, "example", flag, instant]));
+            assert!(request("2026-03-01T10:00:00.123400Z").err().unwrap().0.contains("millisecond"));
+            assert!(request("2026-03-01T10:00:00.123000Z").is_ok());
+            assert!(request("1772359200123").is_ok());
+        }
     }
 
     #[test]

@@ -410,6 +410,16 @@ pub struct Watchpoint {
     pub one_shot: bool,
     #[prost(message, optional, tag = "8")]
     pub done_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag = "9")]
+    pub due_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag = "10")]
+    pub state: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(uint64, optional, tag = "11")]
+    pub revision: ::core::option::Option<u64>,
+    #[prost(string, optional, tag = "12")]
+    pub delivery_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "13")]
+    pub acknowledged_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 impl ::prost::Name for Watchpoint {
     const NAME: &'static str = "Watchpoint";
@@ -879,14 +889,4 @@ pub struct MonthValence {
     pub valence_mean: f32,
     #[prost(uint32, tag = "3")]
     pub count: u32,
-}
-impl ::prost::Name for MonthValence {
-    const NAME: &'static str = "MonthValence";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.MonthValence".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.MonthValence".into()
-    }
 }

@@ -1,4 +1,5 @@
 use super::types::*;
+use agent_memory_proto::time::format_ms;
 use serde_json::{json, Value};
 
 const DAY: i64 = 86_400_000;
@@ -17,6 +18,7 @@ struct Scenes {
     purpose: &'static str,
     watch_tool: &'static str,
     watch_text: &'static str,
+    scheduled_text: &'static str,
     person_name: &'static str,
     person_identity: &'static str,
     private_query: &'static str,
@@ -42,6 +44,7 @@ fn scenes(split: Split) -> Scenes {
             purpose: "Help the teaching garden run workshops throughout the winter.",
             watch_tool: "valve-control",
             watch_text: "Drain the teaching bed hoses before opening the rooftop valve.",
+            scheduled_text: "Review the garden irrigation log before closing time.",
             person_name: "Esther Vale",
             person_identity: "workshop:member/esther",
             private_query: "celestite",
@@ -64,6 +67,7 @@ fn scenes(split: Split) -> Scenes {
             purpose: "Help the museum's volunteer archivists prepare the traveling exhibition.",
             watch_tool: "inventory-export",
             watch_text: "Take a checksum of the artifact catalog before exporting it.",
+            scheduled_text: "Review the exhibit condition log before closing time.",
             person_name: "Gil Rocha",
             person_identity: "museum:volunteer/gil",
             private_query: "sodalite",
@@ -86,6 +90,7 @@ fn scenes(split: Split) -> Scenes {
             purpose: "Aider les bénévoles à préparer les observations du ciel au crépuscule.",
             watch_tool: "dome-control",
             watch_text: "Vérifier le verrou avant d’ouvrir la coupole.",
+            scheduled_text: "Consulter le journal de la coupole avant la fermeture.",
             person_name: "Nerea Silva",
             person_identity: "observatory:volunteer/nerea",
             private_query: "vesuvianite",
@@ -352,29 +357,49 @@ pub(super) fn append(steps: &mut Vec<Step>, gold: &mut Vec<Gold>, start: i64, sp
         );
     }
 
-    for (id, category, reason) in [
-        (
-            "c-scheduled-commitment",
-            "prospective_memory",
-            "Watchpoints match touched tools, files or entities but expose no time-triggered reminder.",
-        ),
-        (
-            "c-erasure-stale-job",
-            "privacy_erasure",
-            "The replay API cannot pause leased work before applying it, erase the person, and resume the same job.",
-        ),
-    ] {
-        add(
-            10,
-            id,
-            "Unsupported",
-            json!({"reason": reason}),
-            Some(Gold {
-                category,
-                ..Gold::default()
-            }),
-        );
-    }
+    // Verify that the scheduled obligation stays hidden until its actual due instant.
+    add(
+        9,
+        "c-scheduled-watch",
+        "WatchAdd",
+        json!({"text": scene.scheduled_text, "due_at": format_ms(start + 10 * DAY)}),
+        None,
+    );
+    add(
+        9,
+        "c-scheduled-before-due",
+        "Context",
+        json!({"brief": true}),
+        Some(Gold {
+            category: "prospective_memory",
+            kind: Kind::Absent,
+            forbidden_text: vec![scene.scheduled_text.into()],
+            ..Gold::default()
+        }),
+    );
+    add(
+        10,
+        "c-scheduled-commitment",
+        "Context",
+        json!({"brief": true}),
+        Some(Gold {
+            category: "prospective_memory",
+            required_text: vec![scene.scheduled_text.into()],
+            ..Gold::default()
+        }),
+    );
+
+    let stale_job_reason = "The replay API cannot pause leased work before applying it, erase the person, and resume the same job.";
+    add(
+        10,
+        "c-erasure-stale-job",
+        "Unsupported",
+        json!({"reason": stale_job_reason}),
+        Some(Gold {
+            category: "privacy_erasure",
+            ..Gold::default()
+        }),
+    );
 
     // Raw hooks need a server-capable replay. Keep their probes together after the engine-only cases.
     let hook_command = format!("cargo test -p {}", scene.hook_package);

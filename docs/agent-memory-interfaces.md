@@ -704,6 +704,39 @@ write copies its parent's committed session notes, which it owns from then on.
                           "reminders": null, "primer": null } }
 ```
 
+#### Compact brief
+
+Set `brief` to true for a budgeted turn-start read. The default `max_tokens` is 512, with an
+accepted range of 1 through 32,000. The request can carry an optional `task` hint of up to
+2,000 UTF-8 bytes and a `bound_user` ref, UUID or external identity. A display name does not bind
+a user. The admin can select a person directly. Agent callers need the admin to associate the
+authenticated credential ID with that person using `entity link` and `bind_credential`. A later
+binding for the same credential replaces the previous one. Raw credentials must never be supplied.
+User status is `unbound`, `unavailable` or `bound`. An unverified binding yields no personal rows.
+This scoping controls automatic hydration. It does not partition an agent store into separate
+tenants. Use separate agents for mutually untrusted principals. The profile uses up to 64 recent mentions
+and, on overflow, 32 salient ones. A `profile_window` warning means this bound was reached.
+The omission count covers eligible rows examined, including rows beyond the six profile and six
+task entries allowed in the brief.
+
+1. Reuse an ETag only with the exact pinned bytes returned to that host for that agent and scope.
+   A matching tag omits pinned text and typed pinned entries. Without that copy, omit `if_etag`.
+2. Construct the memory block from pinned text followed by `brief.dynamic_text`. Replace the
+   dynamic block on every turn, even when it is empty. Do not append the same reminders and
+   staged notes from the compatibility fields again. The primer and thread header are separate.
+   An explicit `include_primer` overrides first-session behavior in brief mode.
+3. `brief.full_tokens` counts both blocks, even when the pinned bytes are cached.
+   `brief.sent_tokens` counts the returned blocks. `meta.tokens` includes the primer and thread
+   when sent. All three are estimates of rendered text. The budget excludes the primer and thread.
+4. `brief.entries` describes selected rows with section, ref, version, sources, support status,
+   estimated line tokens and safe display text. Mandatory policy is outside the data fence.
+   `over_budget` means the policy itself exceeds the requested budget. If the host cannot fit it,
+   stop the turn. Never silently remove mandatory policy. `omitted` counts skipped candidates.
+5. The stable projection contains active, approved self entries and optionally committed agent
+   notes. Relationship entries require a verified counterpart. Touched entities and the bound
+   user can add applicable rules. A task hint can find evidence but cannot establish authority.
+   The engine rechecks the read generation and privacy state before returning the result.
+
 ### 8.9 Rules
 
 Every rule lives in an agent's store and comes from the admin: only admin connections write rules
@@ -740,6 +773,26 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 - `watch add {text, on_entity? | on_file_glob? | on_tool?, one_shot?}`; `watch list`; `watch done
   {ref}`. A watchpoint fires when `context`, `recall` or `about` is given a matching `touched` value
   or spots the entity; firing does not complete it.
+
+**Time-triggered commitments.** `watch add` with `due_at` confirms a single occurrence.
+Supply an instant with a known UTC offset at millisecond precision. Resolve local-time ambiguity
+before submission. Use `on_entity` for a person owner, otherwise the agent owns it. A time trigger
+cannot be combined with a tool or file trigger. Reading the brief never advances its state.
+
+- Scheduled items become due at the instant, including when a host reconnects after it. The
+  brief checks deadlines on every turn and exposes the next future instant in `next_due`.
+  Five reminder lines fit at most, with due items ordered by deadline and ref before touches.
+  Remaining counts include reminders skipped by the token budget. Person-owned deadlines require
+  that user binding. A host can page `watch list` using `due_only`, `limit` and `after_ref` set
+  to the preceding page's `next_ref`. Treat a due cursor as opaque and reuse it only in the same
+  store. It keeps its original position if the previous occurrence is deferred or removed.
+- Treat `delivery_key` as the idempotency key for this occurrence. The engine is pull-based.
+  It never sends a message. Revalidate the pending key before authorized delivery and deduplicate
+  at the recipient. Acknowledge a due item with `watch done`, `action` set to `acknowledge`,
+  the ref and key. Acknowledgment hides the reminder and leaves the commitment open.
+- `defer` with the current key and future `defer_until` replaces the occurrence, advances its
+  revision and clears the acknowledgment. `cancel` or `complete` is terminal. Omitting `action`
+  keeps the original completion behavior. Recurring civil-time schedules require host logic.
 
 ### 8.11 `get` and `list`
 
@@ -956,7 +1009,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: the owner's keys and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)); `fido2_credential` is kept for FIDO2 keys, a later option |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
-| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
+| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?`, `bind_credential?` (§8.8) | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
 | `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged. Built in C6b (round 41): both resolve (name, alias, identity or `n-` ref) to distinct unmerged nodes, neither the agent itself; kinds agree (or one is `concept`); nodes holding different identities and sharing none are refused (`conflict`). `from` gets `merged_into`; nothing is rewritten, and reads follow the merge. Answers the surviving node |
 | `entity unmerge` | `entity`, `reason` | P2 (C6b, round 41). Undoes the latest merge of `entity` (a merged node, by `n-` ref): it stands alone again with the nodes that were merged into it |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
@@ -1516,7 +1569,9 @@ message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional goo
                       optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
                       map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }
 message Watchpoint { string id = 1; string ref = 2; string text = 3; optional string on_entity = 4; optional string on_file_glob = 5;
-                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8; }
+                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8;
+                     optional google.protobuf.Timestamp due_at = 9; optional string state = 10; optional uint64 revision = 11;
+                     optional string delivery_key = 12; optional google.protobuf.Timestamp acknowledged_at = 13; }
 message Note { NoteScope scope = 1; string section = 2; string committed = 3; optional string staged = 4; string etag = 5; }
 message Conflict { string rule = 1; Severity severity = 2; string rule_text = 3; repeated string path = 4;
                    bool via_untrusted = 5; bool via_proposed = 6; reserved 7; }
@@ -1634,13 +1689,20 @@ message CheckInput { repeated string entities = 1; repeated Triple proposed = 2;
 message CheckOutput { Verdict verdict = 1; repeated Conflict conflicts = 2; repeated string unresolved = 3; bool truncated = 4; string text = 5; }
 
 // context
-message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4; }
+message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4;
+                       optional bool brief = 5; optional string bound_user = 6; optional string task = 7; optional uint32 max_tokens = 8; }
+message BriefEntry { string section = 1; string ref = 2; string text = 3; string version = 4; repeated string sources = 5;
+                     string support = 6; uint32 tokens = 7; bool pinned = 8; optional string delivery_key = 9;
+                     optional google.protobuf.Timestamp due_at = 10; }
+message MemoryBrief { repeated BriefEntry entries = 1; uint32 omitted = 2; bool over_budget = 3; string user_status = 4;
+                      optional google.protobuf.Timestamp next_due = 5; uint32 remaining_due = 6; uint32 remaining_touched = 7;
+                      uint32 full_tokens = 8; uint32 sent_tokens = 9; string dynamic_text = 10; }
 // rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
 message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
 // primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
 // thread: where this session is (a thread, a fork, a sub-agent), outside the pinned text and its etag (T1)
 message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4;
-                        optional string thread = 5; }
+                        optional string thread = 5; optional MemoryBrief brief = 6; }
 
 // notes
 message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
@@ -1655,11 +1717,13 @@ message NoteCommitInput { optional NoteScope scope = 1; }
 message NoteCommitOutput { uint32 sections = 1; repeated string conflicts = 2; }
 
 // watchpoints
-message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5; }
+message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5;
+                        optional google.protobuf.Timestamp due_at = 6; }
 message WatchAddOutput { Watchpoint watchpoint = 1; }
-message WatchListInput { bool include_done = 1; }
-message WatchListOutput { repeated Watchpoint watchpoints = 1; }
-message WatchDoneInput { string ref = 1; }
+message WatchListInput { bool include_done = 1; optional bool due_only = 2; optional string after_ref = 3; optional uint32 limit = 4; }
+message WatchListOutput { repeated Watchpoint watchpoints = 1; optional string next_ref = 2; }
+message WatchDoneInput { string ref = 1; optional string action = 2; optional google.protobuf.Timestamp defer_until = 3;
+                         optional string delivery_key = 4; }
 message WatchDoneOutput { Watchpoint watchpoint = 1; }
 
 // get, list, status
@@ -1741,7 +1805,7 @@ message TrajectoryResolveOutput { uint32 activated = 1; uint32 aborted = 2; }
 message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3;
                         optional string query = 4; FeedbackScope scope = 5; }   // F1: query and scope mark harmful and irrelevant verdicts
 message FeedbackOutput { uint32 applied = 1; }
-message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; }
+message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; optional string bind_credential = 6; }
 message EntityLinkOutput { Node node = 1; }
 ```
 

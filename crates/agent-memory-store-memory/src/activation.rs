@@ -113,12 +113,12 @@ pub fn tier_due(st: &State, now: Millis, limit: u32) -> Vec<MemRid> {
 }
 
 /// Rules, current memories with a future `valid_to`, and memories that mention an entity under an
-/// open watchpoint (the memory backend has no core memories until B6).
+/// open touch watchpoint (the memory backend has no core memories until B6).
 pub fn pinned(st: &State, rids: &[MemRid], now: Millis) -> Vec<MemRid> {
     let watched: Vec<NodeRid> = st
         .watchpoints
         .values()
-        .filter(|w| w.done_at.is_none())
+        .filter(|w| w.done_at.is_none() && w.schedule.is_none())
         .filter_map(|w| w.on_entity)
         .collect();
     let mut out: Vec<MemRid> = rids

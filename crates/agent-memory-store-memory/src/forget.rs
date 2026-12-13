@@ -360,16 +360,16 @@ impl Txn<'_> {
             if let Some(s) = st.identity.stats.remove(&from) {
                 st.identity.stats.entry(into).or_default().add(&s);
             }
-            let watch: Vec<WatchRid> = st
-                .watchpoints
-                .iter()
-                .filter(|(_, w)| w.on_entity == Some(from))
-                .map(|(r, _)| *r)
-                .collect();
-            for r in watch {
-                if let Some(w) = st.watchpoints.get_mut(&r) {
-                    w.on_entity = Some(into);
-                }
+            let watch: Vec<Watchpoint> = st.watchpoints.values().filter(|w| w.on_entity == Some(from)).cloned().collect();
+            for old in watch {
+                self.push_undo(Undo::Watch(old.rid, Some(Box::new(old.clone()))));
+                self.st_mut().watchpoints.insert(
+                    old.rid,
+                    Watchpoint {
+                        on_entity: Some(into),
+                        ..old
+                    },
+                );
             }
         }
         Ok(RepointReport { rows, done })
@@ -384,6 +384,17 @@ impl Txn<'_> {
         self.push_undo(Undo::Tombstones(len));
         self.st_mut().tombstones.push((n.id.hyphenated(), t.clone()));
         self.log(|st| st.set_node(node, None));
+        // Match the SQLite cascade for schedules when their owner is physically removed.
+        let owned: Vec<WatchRid> = self
+            .st()
+            .watchpoints
+            .values()
+            .filter(|w| w.on_entity == Some(node) && w.schedule.is_some())
+            .map(|w| w.rid)
+            .collect();
+        for rid in owned {
+            self.log(|st| Undo::Watch(rid, st.watchpoints.remove(&rid).map(Box::new)));
+        }
         // Spans of the node go with it.
         let keys: Vec<(SpanTarget, u64)> = self
             .st()

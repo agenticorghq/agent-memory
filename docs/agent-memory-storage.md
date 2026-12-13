@@ -2247,6 +2247,9 @@ is ever written into another agent's store. Fan-out happens only for the admin:
   identifying material. History queries are supported only from cutover through the current
   revision. The memory backend implements the same assertion reads with transaction undo.
   This change supplies no migration for populated Postgres stores.
+- **Scheduled watchpoints (SQLite migration 0011)** use a sparse `watch_schedules` table keyed by
+  watchpoint row ID. A partial index covers pending deadlines. Deleting the watchpoint removes
+  its schedule. The migration runs on first open and preserves existing touch watchpoints.
 - Forward-only; derived indexes (FTS, `memory_codes`, trigram, `entity_stats`) are rebuilt by
   `maintain reindex`. Splitting the codes out of `memory_vectors` (round 11) is the pattern for such
   changes after release: a new table, filled by a background step from the existing rows, with the
@@ -2293,7 +2296,7 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   spans, detail, link hints, written triple and claim nodes inline), `supersede` (a memory's
   `supersedes` pointer), `link` (the memory link type in `link`, so `type` stays the record type),
   `signal`, `episode` (with its messages and their authors), `evidence` (after its episode), `note`
-  (committed text), `watchpoint`, `space` and `vector` (only with `vectors`), `tombstone`, `footer`
+  (committed text), `watchpoint`, `scheduled_watchpoint`, `space` and `vector` (only with `vectors`), `tombstone`, `footer`
   (counts by record type and the blake3 of every byte before it). **Round 22 adds** the records of
   what P1b writes: `activation` (a memory's use events, folded count, `decay` and `tier_check_at`;
   none for a memory no use reached), `note_delta` (staged, uncommitted note text, named by the
@@ -2304,6 +2307,10 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   never an erased name), `meta` (the `store_meta` keys `forgotten_seq` and `privacy_epoch`) and
   `event` (the outbox, only with `events`; `seq` kept). A record that names a node or memory names
   it by id and is remapped on import like the others.
+- A `scheduled_watchpoint` carries a required `schedule` with UTC `due_at`, positive `revision`,
+  optional `acknowledged_at` and `cancelled`. Ordinary `watchpoint` records retain their original
+  shape. A reader unaware of the new record type rejects it instead of restoring the commitment
+  as a touch trigger. Credential bindings are local to the destination and are excluded from export.
 - **Order**: header, sessions, nodes, memories, then a links section (each memory's `supersede` and
   `link` records: after every memory, so every target exists when it is imported), signals,
   activations, episodes with their evidence (only with `episodes`), notes, note deltas,

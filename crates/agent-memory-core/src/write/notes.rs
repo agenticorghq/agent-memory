@@ -17,6 +17,7 @@ use prost::Message;
 use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
+use crate::read::reminders::{delivery_key, state};
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 
@@ -275,7 +276,8 @@ pub fn commit(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     Ok(out)
 }
 
-pub(crate) fn watch_to_wire(w: &Watchpoint, entity: Option<String>) -> wire::Watchpoint {
+pub(crate) fn watch_to_wire(w: &Watchpoint, entity: Option<String>, now: Millis) -> wire::Watchpoint {
+    let schedule = w.schedule.as_ref();
     wire::Watchpoint {
         id: w.id.hyphenated(),
         r#ref: w.r#ref.clone(),
@@ -285,5 +287,10 @@ pub(crate) fn watch_to_wire(w: &Watchpoint, entity: Option<String>) -> wire::Wat
         on_tool: w.on_tool.clone(),
         one_shot: w.one_shot,
         done_at: w.done_at.map(ms_timestamp),
+        due_at: schedule.map(|s| ms_timestamp(s.due_at)),
+        state: state(w, now).map(str::to_string),
+        revision: schedule.map(|s| s.revision),
+        delivery_key: delivery_key(w),
+        acknowledged_at: schedule.and_then(|s| s.acknowledged_at.map(ms_timestamp)),
     }
 }

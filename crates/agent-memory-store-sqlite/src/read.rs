@@ -59,7 +59,19 @@ macro_rules! read_impl {
                 crate::notes::deltas(self.reads().0, scope, session)
             }
             fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
-                crate::notes::watchpoints(self.reads().0, active_only)
+                crate::notes::watchpoints(self.reads().0, active_only, false)
+            }
+            fn touch_watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
+                crate::notes::watchpoints(self.reads().0, active_only, true)
+            }
+            fn pending_watches_window(
+                &self,
+                after_due: Option<Millis>,
+                through_due: Option<Millis>,
+                offset: u32,
+                limit: u32,
+            ) -> Result<Vec<Watchpoint>, StoreError> {
+                crate::notes::pending_watches_window(self.reads().0, after_due, through_due, offset, limit)
             }
             fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<(EventSeq, NewEvent)>, StoreError> {
                 crate::maintain::events_since(self.reads().0, seq, limit)

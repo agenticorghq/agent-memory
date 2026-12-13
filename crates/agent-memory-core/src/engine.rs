@@ -153,6 +153,8 @@ pub struct Engine {
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
     pub(crate) query_vectors: QueryVectors,
+    /// Only stable agent-wide candidates. Never retain a profile, task or delivered brief.
+    pub(crate) brief_cache: crate::read::brief::Cache,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
     /// Weak seeds: the entities each session's recent calls touched (recall §2.3).
@@ -202,6 +204,7 @@ impl Engine {
             workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
+            brief_cache: Default::default(),
             context_sessions: Mutex::new(Default::default()),
             focus: Default::default(),
             side_effects: Default::default(),

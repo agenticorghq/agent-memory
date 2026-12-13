@@ -687,8 +687,16 @@ impl WriteTxn for SqliteWriteTxn {
         crate::notes::put_watchpoint(self.c(), w)
     }
 
+    fn update_watch_schedule(&mut self, w: WatchRid, schedule: &WatchSchedule) -> Result<(), StoreError> {
+        crate::notes::update_watch_schedule(self.c(), w, schedule)
+    }
+
     fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
         crate::notes::finish_watchpoint(self.c(), w, now)
+    }
+
+    fn delete_watchpoint(&mut self, w: WatchRid, t: &Tombstone) -> Result<bool, StoreError> {
+        crate::notes::delete_watchpoint(self.c(), w, t)
     }
 
     fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {

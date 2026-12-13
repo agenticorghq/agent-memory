@@ -195,6 +195,7 @@ pub fn fill_rich(store: &dyn Store, ids: &SeqIds) -> Result<(), String> {
         trust: Trust::Person,
         created_at: 62_000,
         created_by: "dev_1".into(),
+        schedule: None,
     }))?;
     let centre = vec![0.0f32; 8];
     let space = s(w.put_space(&EmbeddingSpace {

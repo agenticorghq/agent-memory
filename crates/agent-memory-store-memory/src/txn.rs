@@ -634,28 +634,7 @@ impl WriteTxn for Txn<'_> {
     }
     // P1b-B7 end
 
-    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
-        self.put_note_delta_impl(d)
-    }
-
-    fn commit_notes(
-        &mut self,
-        scope: NoteScope,
-        session: SessionRid,
-        now: Millis,
-        by: &str,
-        max_tokens: u32,
-    ) -> Result<NoteCommitReport, StoreError> {
-        self.commit_notes_impl(scope, session, now, by, max_tokens)
-    }
-
-    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
-        self.put_watchpoint_impl(w)
-    }
-
-    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
-        self.finish_watchpoint_impl(w, now)
-    }
+    crate::notes::write_notes!();
 
     fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
         self.rebuild_derived_impl()

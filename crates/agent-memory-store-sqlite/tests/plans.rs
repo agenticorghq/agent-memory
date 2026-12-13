@@ -242,7 +242,24 @@ fn mention_reads_follow_their_index() {
 }
 
 #[test]
-fn schema_v1_shape() {
+fn pending_watch_reads_use_the_deadline_index() {
+    let (root, c) = store("watch-schedules");
+    let p = plan(
+        &c,
+        "SELECT w.rid FROM watch_schedules s INDEXED BY watch_schedules_pending
+         JOIN watchpoints w ON w.rid = s.watch_rid
+         WHERE s.finished = 0 AND s.cancelled = 0 AND s.acknowledged_at IS NULL
+           AND s.due_at BETWEEN ?1 AND ?2 AND w.done_at IS NULL
+         ORDER BY s.due_at, w.ref, w.rid LIMIT ?3 OFFSET ?4",
+    );
+    assert!(p.contains("watch_schedules_pending (due_at>? AND due_at<?)"), "{p}");
+    assert!(p.contains("SEARCH w USING INTEGER PRIMARY KEY"), "{p}");
+    drop(c);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn store_schema_shape() {
     let (root, c) = store("shape");
     let count = |t: &str| -> i64 {
         c.query_row(&format!("SELECT count(*) FROM sqlite_schema WHERE type = '{t}'"), [], |r| r.get(0))
@@ -252,8 +269,8 @@ fn schema_v1_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (10, agent_memory_store_sqlite::APPLICATION_ID),
-        "0001, 0002 (episode evidence, I2), 0003 (feedback marks, F1), 0004 (threads, T1), 0005 (job kind 16, C4c), 0006 (node merges, C6b), 0007 (lexical queue, C7a), 0008 (mention order, C7b), 0009 (code snapshots, C7c) and 0010 (knowledge revisions)"
+        (11, agent_memory_store_sqlite::APPLICATION_ID),
+        "migration 0011 adds watch schedules"
     );
     for table in [
         "knowledge_clock",
@@ -263,6 +280,7 @@ fn schema_v1_shape() {
         "node_name_versions",
         "evidence_knowledge",
         "assertion_versions",
+        "watch_schedules",
     ] {
         let exists: bool = c
             .query_row(

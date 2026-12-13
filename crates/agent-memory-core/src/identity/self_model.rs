@@ -56,7 +56,7 @@ fn line_of(core: &CoreMemory, memory: &Memory, counterpart: Option<&str>) -> Str
 /// The rule that blocks a core memory's claim, by ref: the memory's own triple walked as a
 /// proposed edge against the active rules (recall §7). A core memory without a resolved claim, as
 /// the admin's statements are, conflicts with nothing.
-fn blocking_rule(
+pub(crate) fn blocking_rule(
     txn: &dyn ReadTxn,
     memory: &Memory,
     rules: &[walk::RuleNodes],

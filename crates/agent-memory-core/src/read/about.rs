@@ -37,7 +37,7 @@ pub const DEFAULT_PER_SECTION: u32 = 5;
 /// Mentions read per entity for its sections.
 const MENTIONS: u32 = 2_000;
 
-fn admitted_memories(
+pub(super) fn admitted_memories(
     txn: &dyn ReadTxn,
     mut memories: Vec<Memory>,
     filter: &MemoryFilter,
@@ -63,7 +63,7 @@ fn admitted_memories(
     Ok(memories)
 }
 
-fn admitted_cores(
+pub(super) fn admitted_cores(
     txn: &dyn ReadTxn,
     mut cores: Vec<CoreMemory>,
     filter: &MemoryFilter,

@@ -262,8 +262,23 @@ pub trait ReadTxn {
     fn notes(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<Note>, StoreError>;
     /// `session`'s staged deltas in a scope, in the order staged.
     fn note_deltas(&self, scope: NoteScope, session: SessionRid) -> Result<Vec<NoteDelta>, StoreError>;
-    /// Watchpoints, oldest first; with `active_only`, those not done.
+    /// Watchpoints, oldest first. With `active_only`, excludes completed and cancelled rows.
     fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
+    /// Touch-triggered watchpoints, in the same order as `watchpoints`.
+    fn touch_watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError>;
+    /// Active, unacknowledged schedules, earliest deadline then ref first.
+    fn pending_watches(&self, limit: u32) -> Result<Vec<Watchpoint>, StoreError> {
+        self.pending_watches_window(None, None, 0, limit)
+    }
+    /// The same pending schedules, filtered by exclusive lower and inclusive upper
+    /// deadlines and paged within this transaction's snapshot.
+    fn pending_watches_window(
+        &self,
+        after_due: Option<Millis>,
+        through_due: Option<Millis>,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Vec<Watchpoint>, StoreError>;
     // P1a-A9 end
     // P1a-A10: the outbox
     /// Events after `seq`, in order, at most `limit` (interfaces §10).
@@ -472,7 +487,7 @@ pub trait ReadTxn {
     /// Memories whose `tier_check_at` is at or before `now`, earliest first, at most `limit`.
     fn tier_due(&self, now: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
     /// Of `rids`, the pinned ones (never cold): rules, current time-bounded memories, core
-    /// memories and memories of an entity under an open watchpoint.
+    /// memories and memories of an entity under an open touch watchpoint.
     fn pinned(&self, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid>, StoreError>;
     /// The exposures of the memories, ordered by memory and scope.
     fn exposures_of(&self, rids: &[MemRid]) -> Result<Vec<Exposure>, StoreError>;
@@ -630,8 +645,12 @@ pub trait WriteTxn: ReadTxn {
         max_tokens: u32,
     ) -> Result<NoteCommitReport, StoreError>;
     fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError>;
+    /// Replaces the schedule of an existing scheduled watchpoint in this transaction.
+    fn update_watch_schedule(&mut self, w: WatchRid, schedule: &WatchSchedule) -> Result<(), StoreError>;
     /// Marks a watchpoint done; false when it is unknown or already done.
     fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError>;
+    /// Deletes the watchpoint and records its tombstone; false when it is unknown.
+    fn delete_watchpoint(&mut self, w: WatchRid, t: &Tombstone) -> Result<bool, StoreError>;
     // P1a-A9 end
     // P1a-A10: maintenance and purge
     /// Rebuilds the derived indexes (the full-text tables) from the rows; the result equals a fresh build.

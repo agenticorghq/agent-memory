@@ -391,6 +391,12 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
                     known: false,
                 })?;
             }
+            // Merged owners still have their original RIDs in watches and other
+            // references. Preserve the group's privacy fence when the old canonical
+            // node disappears, including on stores with ON DELETE SET NULL.
+            if !txn.merged_members(node_rid)?.is_empty() {
+                txn.merge_node(node_rid, ph, sc.now)?;
+            }
             txn.erase_node(
                 node_rid,
                 &Tombstone {
