@@ -247,3 +247,29 @@ The process peak includes the benchmark's archive data and mappings. The 100k
 process shared the VM with other checks during part of the build and paused
 during dedicated timing tests. The persona harness uses a ten-second deadline
 and prioritizes evidence collection. These are diagnostic timings.
+
+## Real embeddings and multiple agents
+
+With the same foreground story and real embeddings, SQLite passed 44/44 at
+both 1k and 10k, with 17/17 primary groups and 0/11 factual injections. NDCG
+was .9091 and .9014 respectively. These match M5. At 10k the benchmark peaked
+at 444,088 KiB and the 31 Recall calls measured 17.53 / 26.24 / 54.87 ms.
+The 1k process peaked at 401,336 KiB and measured 43.80 / 91.03 / 91.76 ms
+while sharing the host with other work. Use the dedicated timing runs for
+latency comparisons.
+
+The separate fleet test used 20 agents with 1,000 memories each, eight open
+slots, two clients and 1,000 requests per row. The load was 90% lexical Recall
+and 10% Remember. All 3,000 requests succeeded.
+
+| Zipf exponent | M5 p50 / p95, ms | M6 p50 / p95, ms | M5 → M6 requests/s | M6 hit rate | M6 RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| .8 | 3.56 / 16.25 | 4.15 / 14.29 | 327 → 330 | 56% | 60.6 |
+| 1.0 | 2.41 / 14.44 | 2.16 / 12.11 | 389 → 433 | 66% | 74.4 |
+| 1.2 | 1.72 / 10.87 | 2.09 / 14.70 | 538 → 437 | 74% | 86.8 |
+
+Over 20 opens, first Recall p95 was 3.67 ms with warm files and 4.60 ms
+after dropping the files from the page cache. All 60 requested file drops
+took effect. The most concentrated mix lost throughput. The other two had
+lower p95 in this run. Repeat with the intended open-store limit and working
+set before sizing a fleet.
