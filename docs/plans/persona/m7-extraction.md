@@ -35,8 +35,9 @@ the normal extraction worker and validator, with fresh scratch stores and
 the original inputs. We read stored memory text and citations back using
 the engine. Replay of each live run on its own build reproduced its store
 metrics. We also replayed both saved batches on the calendar repair
-`d857b5e`. Its stored text, citations, rejections and metrics were identical
-to those on `34370a1`. Each row includes all ten dialogues in the coverage counts.
+`d857b5e` and the frozen candidate `9b62362`. Both reproduced the stored
+text, citations, rejections and metrics on `34370a1` byte for byte.
+Each row includes all ten dialogues in the coverage counts.
 Only jobs with a saved response are available to replay.
 
 | Fixed batch | Validator | Stored | Supported by citations | True elsewhere only | Unsupported or wrong speaker | Selected claims captured with correct evidence |

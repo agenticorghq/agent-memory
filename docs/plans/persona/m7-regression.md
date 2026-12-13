@@ -1,6 +1,6 @@
 # M7 regression results
 
-The selected runtime is `d857b5e`. Its comparison runtime is `9dfa012` with
+The selected runtime is `9b62362`. Its comparison runtime is `9dfa012` with
 only the evaluation patch from `a3d964f`. The [M6 release result](final-report.md)
 remains 168/176. Development used those misses to diagnose the decision logic.
 The three sets below measure regression coverage. The separate `audit` split
@@ -13,6 +13,17 @@ calendar annotations from that threshold. It retains the separate event
 date check. All 21 original extraction and reference tests passed, including
 the restart and bounded revision cases. Repeating the retrieval comparisons
 on `d857b5e` preserved every score in the table.
+
+The corrected runtime `d857b5e` passed the small stores. A larger archive
+without embeddings exposed a different failure. Both 1,000 and 10,000
+background rows put two unrelated notes ahead of a current residence
+claim. That made a request for the current address look ambiguous, giving
+43/44 at each size. The fix uses a registered single-valued claim to
+resolve equal lexical support, regardless of its position. Two competing
+notes that match more specific terms still warrant clarification. Tests
+cover both retrieval orders and the stronger counterexample. Both sizes
+passed 44/44 in the development check. The frozen build then reproduced
+all the small-store results below.
 
 ## Same inputs, different decisions
 

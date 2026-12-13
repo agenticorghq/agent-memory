@@ -7,7 +7,7 @@ outputs from both runtimes. Reruns after disclosure are regression tests.
 
 ## Matching the engines
 
-Use a clean checkout of the candidate. The original engine is `9dfa012`.
+Use a clean checkout of the candidate `9b62362`. The original engine is `9dfa012`.
 The patch in `a3d964f` adds the audit interface and fixtures without changing
 production code. Apply only that patch to the baseline. Use a different output
 directory from any previous run.
@@ -16,7 +16,8 @@ directory from any previous run.
 set -eu
 out=$(mktemp -d)
 base=$(git rev-parse 9dfa012)
-candidate=$(git rev-parse HEAD)
+candidate=$(git rev-parse 9b62362)
+git diff --exit-code "$candidate" -- apps crates Cargo.toml Cargo.lock
 git worktree add --detach "$out/base" "$base"
 git show --format= a3d964f | git -C "$out/base" apply -
 for version in base candidate
