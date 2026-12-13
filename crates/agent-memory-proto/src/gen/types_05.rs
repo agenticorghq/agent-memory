@@ -329,6 +329,14 @@ pub struct Capabilities {
     pub history: bool,
     #[prost(bool, tag = "5")]
     pub http: bool,
+    #[prost(bool, tag = "6")]
+    pub knowledge_revision: bool,
+    #[prost(bool, tag = "7")]
+    pub context_brief: bool,
+    #[prost(bool, tag = "8")]
+    pub scheduled_watches: bool,
+    #[prost(bool, tag = "9")]
+    pub credential_binding: bool,
 }
 impl ::prost::Name for Capabilities {
     const NAME: &'static str = "Capabilities";
@@ -883,14 +891,4 @@ pub struct EnrollCreate {
     pub handle: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
     pub display_name: ::prost::alloc::string::String,
-}
-impl ::prost::Name for EnrollCreate {
-    const NAME: &'static str = "EnrollCreate";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.EnrollCreate".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.EnrollCreate".into()
-    }
 }

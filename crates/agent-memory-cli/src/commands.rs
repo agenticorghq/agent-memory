@@ -498,6 +498,7 @@ fn spool_write(
         request: request_bytes.to_vec(),
         idempotency_key: key.to_string(),
         server_id: s.server_id.clone(),
+        credential_digest: Vec::new(),
     };
     match Spool::open(env).add(call, env) {
         Ok(id) => {

@@ -282,6 +282,26 @@ metadata field starts with `meta.` (`meta.act_as`).
 | Worker schemas | `episode-extraction/<n>`, `projection/<n>`, `reflection/<n>` | Negotiated at claim; the validator accepts the current and previous version |
 | Engine | semver | A protocol major change implies an engine major change |
 
+### Persona capabilities in protocol 1.2
+
+An AMP client checks the authenticated `HelloOk.output.capabilities` on the same connection
+before sending a typed request that requires one of the fields below. A missing flag is false.
+Use the capability itself for negotiation. A version number alone cannot establish support.
+
+| Flag | Requests that require the flag |
+|---|---|
+| `knowledge_revision` | Recall with `known_at_revision`. The legacy `history` flag is independent. |
+| `context_brief` | Context with `brief`, `bound_user`, `task` or `max_tokens`. |
+| `scheduled_watches` | WatchAdd with `due_at`, WatchList with `due_only`, `after_ref` or `limit`, or WatchDone with `action`, `defer_until` or `delivery_key`. |
+| `credential_binding` | EntityLink with `bind_credential`. Credentials still require the appropriate authorization. |
+
+Treat an unsupported capability as a refusal. Retrying without the field can turn an
+acknowledgment into completion or return current evidence for a historical question.
+Older protobuf readers can silently discard unknown field numbers. AMP-JSON input goes
+through the server's strict descriptor decoder, which rejects unknown input names before
+dispatch. A daemon with an older minor version may already understand some JSON fields.
+Use the typed API when an explicit preflight is required.
+
 ## 7. Operation catalogue
 
 `P` is the delivery phase: the phase whose exit makes the operation available to agents through the
@@ -1764,7 +1784,8 @@ import "agentmemory/v1/memory.proto";
 message HelloInput { string client = 1; repeated uint32 protocol = 2; }
 // vector: "ready" | "downloading 84/220 MB" | "verifying" | "loading" | "failed: <reason>"
 // http: the HTTP/JSON API is enabled on the TLS port (round 6: field 5 was grpc, renamed before v1 ships)
-message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5; }
+message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5;
+                       bool knowledge_revision = 6; bool context_brief = 7; bool scheduled_watches = 8; bool credential_binding = 9; }
 message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Role role = 4; Capabilities capabilities = 5;
                       string server_id = 6; optional string agent_id = 7;
                       reserved 8; }                       // was single_user (round 18: the peer uid approves nothing)
@@ -2120,7 +2141,8 @@ message Frame {
 // The light CLI's offline spool record (server and CLI §7); replayed by the client with its own credential.
 message SpooledCall { uint32 version = 1; google.protobuf.Timestamp created_at = 2; string client = 3; string agent = 4;
                       optional Session session = 5; optional string workspace = 6; string method = 7; bytes request = 8;
-                      string idempotency_key = 9; string server_id = 10; }
+                      string idempotency_key = 9; string server_id = 10;
+                      bytes credential_digest = 11; } // v2, local replay binding only, never a bearer credential
 ```
 
 ### 14.10 access.proto
