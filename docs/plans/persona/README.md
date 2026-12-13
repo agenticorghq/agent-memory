@@ -1,6 +1,6 @@
 # Stateful persona memory · engineering handoff
 
-The design notes below record the plan based on the audit of `c61defdc937b`. See [M1 measurements](m1-results.md), [M2 evidence and revision](m2-results.md) and [M3 hydration](m3-results.md) for what shipped and the measured limits. The current [specifications](../../README.md), decision ledger and generated IDL still describe the product. These milestone numbers belong to this improvement effort and do not renumber the repository's P1a, P1b or P2 work.
+The design notes below record the plan based on the audit of `c61defdc937b`. See [M1 measurements](m1-results.md), [M2 evidence and revision](m2-results.md), [M3 hydration](m3-results.md) and [M4 retention and removal](m4-results.md) for what shipped and the measured limits. The current [specifications](../../README.md), decision ledger and generated IDL still describe the product. These milestone numbers belong to this improvement effort and do not renumber the repository's P1a, P1b or P2 work.
 
 ## Work order
 

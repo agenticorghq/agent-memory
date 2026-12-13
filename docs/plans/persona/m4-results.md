@@ -1,0 +1,62 @@
+# M4 · Retention, corrections and person removal
+
+The implementation at `a70c7f2` uses the existing per-agent writer and pipeline. The
+[design](m4-hygiene.md) describes additional experiments. A new queue, a new policy
+service and a second copy of the archive were unnecessary for the changes below.
+
+## What changed
+
+**A correction can arrive years later.** The Link job looks up the affected subject and
+predicate in its transaction. Up to 64 neighbors are eligible for comparison. Support needs
+compatible values, authority, ownership, visibility and validity, with independent provenance.
+A partial ancestry walk cannot prove independence. Replay still covers the recent window and
+late outcomes. An exact typed duplicate preserves its references and citations without
+counting as another witness. Legacy untyped re-encounters retain their first activation credit.
+
+**Maintenance revisits protected rows.** Pins protect the summary and detail. Eligible important
+facts receive protection, and independent corroboration can keep a summary warm. Checks
+consider up to 16 supporting witnesses and exclude stale, hidden and contradictory evidence.
+The 200-row sweep schedules protected items for another look within a day or at an earlier
+expiry. Removed pins and missing evidence can change that decision. The sweep does not
+proactively restore already archived details or cold rows with no pending check.
+
+**A lease no longer suffices to write derived content.** The writer verifies expiry, token,
+privacy generation and the applicable source snapshot. It rejects a result built from
+superseded evidence. Reflection advances its watermark at completion and requires independent
+sources. A corrected source can exclude a prior insight from automatic recall while leaving
+the original evidence traceable. Drain outstanding workers before upgrading. An old claim
+without sufficient evidence is rejected, and an older reflection watermark may already have
+advanced past the evidence needed for a retry.
+
+**Person removal covers merged identities.** A preview uses a read snapshot. Confirmation
+fences the whole group during cleanup and invalidates cached material. Imports check
+completed person-removal receipts against the target before applying any batch and recheck
+the privacy generation in the write lane. This blocks an older export on that target even
+with the overwrite policy. A new empty store cannot know which removals occurred after a
+backup was taken. Keep a current removal ledger outside the backup and reconcile before
+exposing a restored copy. Only import trusted exports. A stream hash detects corruption
+and supplies no proof of origin. Pseudonymization leaves non-identifying history and
+placeholders. Operators still own backups, offline copies and external processor retention.
+
+**Immediate reads use explicit subject evidence.** Before entity linking finishes, an exact
+subject phrase in an eligible pending assertion can establish attribution. A partial name
+or an object alone does not establish it. This addresses five earlier failures per store
+without waiting for a background job or changing the gold answers.
+
+## Focused checks
+
+All 96 tests in the focused release run passed. Two-store tests include support after 760
+days, two decay sweeps at each of days 1, 30, 180 and 730, a queue larger than one batch,
+shared ancestry, stale projection and reflection, lease expiry, merged identity removal,
+and import of pre-removal and scrubbed snapshots. An expired fact with salience 0.189
+crosses the cold threshold just before day 180. The test verifies that boundary separately
+from active rules, approved identity and a watched preference.
+
+The previously unsupported persona probe now claims an extraction job in a separate
+worker-enabled store, confirms person removal and submits the old result. A pass requires
+a stale-reference conflict, absence of the identifying evidence and successful independent
+work. The other cases retain their original extraction settings.
+
+Settled, vectors off, one persona per run. Both server backends passed 44/44. Both engine
+adapters passed 42/42 executed. Two additional cases use server hook parsing and remain
+unsupported on the direct engine. Keep these denominators separate.
