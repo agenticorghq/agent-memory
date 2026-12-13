@@ -131,3 +131,28 @@ repetition. On 10k real embeddings, 300 in-process queries without rendering too
 searching vectors. The 1,000-token rendered case took 25.4 / 33.6 / 39.2 ms, or
 42.6 / 54.5 / 67.4 ms with the local cross-encoder. The separate fusion stress run
 reported three late calls and a 1.02 ms median for fusion plus packing.
+
+## Archive and write load
+
+One settled profile per size on SQLite through the server. Each process starts from an
+empty store. The 100k preload overlapped correctness work and was paused during timing, so
+its elapsed time cannot measure throughput.
+
+| Background rows | Vectors | Passed / executed | Complete primary at 10 | NDCG at 10 | Process peak KiB |
+|---|---|---:|---:|---:|---:|
+| 1,000 | Off | 44/44 | 17/17 | .8926 | 31,696 |
+| 10,000 | Off | 44/44 | 17/17 | .8926 | 75,236 |
+| 100,000 | Off | 44/44 | 17/17 | .8926 | 413,388 |
+| 1,000 | Granite | 44/44 | 17/17 | .9091 | 411,416 |
+| 10,000 | Granite | 44/44 | 17/17 | .9014 | 460,820 |
+
+M3 executed 43/43 at each size and had the same evidence coverage and NDCG. M1 at
+100k executed 25/40 successfully with 15/16 complete primary groups. This checks one
+synthetic history at 100k without embeddings. The 100k hybrid latency control uses
+synthetic stored vectors and cannot establish retrieval quality with 100k real embeddings.
+
+With the original commit design, the 10-second capacity cells sustained 4,443
+acknowledgments/s for one agent with 16 clients and 2,403 for 100 agents with one writer
+each. Neither cell reported a busy or failed write. The Phase 0 rates were 5,376 and 2,266.
+The 100-agent rate remains below the reference host's 10,000/s target. Shared virtual
+disk and two-CPU limits apply to these observations.
