@@ -17,6 +17,7 @@ use candle_nn::{ops::softmax_last_dim, rotary_emb::rope, LayerNorm, Linear, VarB
 
 use crate::stfile::StFile;
 
+mod attention;
 #[cfg(target_arch = "x86_64")]
 mod short;
 
@@ -263,19 +264,21 @@ impl Granite {
             .reshape((b, s, 3, self.heads, self.head_dim))?
             .permute((2, 0, 3, 1, 4))?;
         let scale = (self.head_dim as f64).powf(-0.5);
-        let q = (qkv.get(0)? * scale)?;
+        let q = qkv.get(0)?;
+        let q = if short && cls_only { q.narrow(2, 0, 1)? } else { q };
+        let q = (q * scale)?;
         let k = qkv.get(1)?.contiguous()?;
         let v = qkv.get(2)?.contiguous()?;
         let q = rope.apply(&q)?;
         let k = rope.apply(&k)?;
         let (q, sq) = if cls_only { (q.narrow(2, 0, 1)?, 1) } else { (q, s) };
-        let mut att = q.matmul(&k.t()?)?;
+        let mut att = attention::scores(&q, &k, short)?;
         if let Some(m) = mask {
             let m = if m.dim(2)? > sq { m.narrow(2, 0, sq)? } else { m.clone() };
             att = att.broadcast_add(&m)?;
         }
         let att = softmax_last_dim(&att)?;
-        let y = att.matmul(&v)?.transpose(1, 2)?.reshape((b, sq, h))?;
+        let y = attention::apply(&att, &v, short)?.transpose(1, 2)?.reshape((b, sq, h))?;
         let y = project(&l.wo, &y, short)?;
         let x = if cls_only { x.narrow(1, 0, 1)? } else { x.clone() };
         let x = (x + y)?;
