@@ -104,3 +104,30 @@ The replay cache lacked all 20 requested extraction responses. No paid calls wer
 
 The network namespace, device mapper and LazyFS controls remain blocked by missing host
 capabilities. Process kills and TLS loopback tests address different failure modes.
+
+## Latency and resource controls
+
+The [loopback TLS smoke](verification.md) uses a real query model against synthetic stored
+vectors. The archive process was paused and workspace tests had finished. Each cell reports
+p50 / p95 / p99 in milliseconds from 200 calls. One novel 10k call had a late branch.
+No CLI call failed or reported a missing model.
+
+| Operation | M4 at 10k | M4 at 100k | M3 at 100k |
+|---|---:|---:|---:|
+| Full Context | 1.90 / 2.21 / 3.13 | 1.78 / 2.60 / 4.14 | 1.84 / 2.50 / 4.31 |
+| Matching ETag | 1.87 / 4.25 / 28.02 | 1.67 / 1.95 / 3.14 | 1.67 / 1.95 / 2.36 |
+| Brief | 1.94 / 2.36 / 4.79 | 1.86 / 2.97 / 6.09 | 1.74 / 1.93 / 2.23 |
+| Brief with matching tag | 1.91 / 2.46 / 2.91 | 1.88 / 2.05 / 3.63 | 1.90 / 2.15 / 3.22 |
+| Novel Recall | 32.07 / 40.55 / 61.45 | 35.15 / 47.58 / 61.39 | 35.69 / 43.66 / 47.02 |
+| Repeated Recall | 8.52 / 11.45 / 20.75 | 15.26 / 18.26 / 22.42 | 14.06 / 16.24 / 18.99 |
+| Two-message Capture | 3.99 / 9.22 / 17.11 | 3.67 / 7.16 / 14.36 | 3.51 / 6.03 / 19.25 |
+| Mean Recall tokens | 722.98 | 721.25 | 721.25 |
+| Peak daemon KiB | 447,264 | 526,428 | 520,168 |
+
+Brief reuse reduced the sent estimate from 140 to 48 tokens. Novel Recall missed the
+25 ms median target at both sizes. The 10k matching-tag and capture tails also warrant
+repetition. On 10k real embeddings, 300 in-process queries without rendering took
+24.9 / 31.3 / 38.7 ms, including a median 16.3 ms waiting for the embedding and 3.2 ms
+searching vectors. The 1,000-token rendered case took 25.4 / 33.6 / 39.2 ms, or
+42.6 / 54.5 / 67.4 ms with the local cross-encoder. The separate fusion stress run
+reported three late calls and a 1.02 ms median for fusion plus packing.
