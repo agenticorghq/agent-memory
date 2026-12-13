@@ -1,10 +1,18 @@
 # M7 regression results
 
-The selected runtime is `34370a1`. Its comparison runtime is `9dfa012` with
+The selected runtime is `d857b5e`. Its comparison runtime is `9dfa012` with
 only the evaluation patch from `a3d964f`. The [M6 release result](final-report.md)
 remains 168/176. Development used those misses to diagnose the decision logic.
 The three sets below measure regression coverage. The separate `audit` split
 remained sealed when these numbers were recorded.
+
+The first full workspace run on `34370a1` exposed five extraction failures.
+A normalized month and year had raised the evidence threshold for a change
+of residence reported with relative time. The corrected engine excludes
+calendar annotations from that threshold. It retains the separate event
+date check. All 21 original extraction and reference tests passed, including
+the restart and bounded revision cases. Repeating the retrieval comparisons
+on `d857b5e` preserved every score in the table.
 
 ## Same inputs, different decisions
 

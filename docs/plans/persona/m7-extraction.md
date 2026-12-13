@@ -17,8 +17,8 @@ inference service was involved.
 
 | Live run | Completed jobs | Failed jobs | Proposed memories | Stored | Labeled turns cited | Successful input / output tokens | Wall time |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| A, M6 engine | 7/10 | 3 | 43 | 17 | 12/42 | 11,271 / 7,047 | 910.22 s |
-| B, M7 engine | 6/10 | 4 | 33 | 5 | 4/42 | 9,638 / 5,343 | 867.69 s |
+| A, M6 `9dfa012` | 7/10 | 3 | 43 | 17 | 12/42 | 11,271 / 7,047 | 910.22 s |
+| B, M7 `34370a1` | 6/10 | 4 | 33 | 5 | 4/42 | 9,638 / 5,343 | 867.69 s |
 
 Jobs without usable responses contribute no stored memories. Their token
 use is unknown. A job that completes can include field-level rejections.
@@ -34,7 +34,9 @@ For each batch we passed the recorded responses through both versions of
 the normal extraction worker and validator, with fresh scratch stores and
 the original inputs. We read stored memory text and citations back using
 the engine. Replay of each live run on its own build reproduced its store
-metrics. Each row below includes all ten dialogues in the coverage counts.
+metrics. We also replayed both saved batches on the calendar repair
+`d857b5e`. Its stored text, citations, rejections and metrics were identical
+to those on `34370a1`. Each row includes all ten dialogues in the coverage counts.
 Only jobs with a saved response are available to replay.
 
 | Fixed batch | Validator | Stored | Supported by citations | True elsewhere only | Unsupported or wrong speaker | Selected claims captured with correct evidence |
