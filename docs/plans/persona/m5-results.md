@@ -101,3 +101,25 @@ After each repeat run a separate read of the first 200 queries captured result I
 All 600 paired lists matched in order. This does not compare the original responses
 on calls with a late branch. The highest sampled daemon peak was 533,076 KiB on M4
 and 517,844 KiB on M5. This exercise used closed-loop arrivals and one warm store.
+
+## Persona controls
+
+The campaign started at `fa6e6cb`. A separate four-profile reopen check ran at
+`8be5b1e` with the same binaries. Only this report changed between those commits.
+Seed 42, Granite 384, server, no cross-encoder. Each row counts the first iteration.
+The two fit runs on each backend returned the same rankings and pass counts.
+
+| M5 sample | Passed | Complete evidence at 10 | NDCG / MRR at 10 | False factual injections |
+|---|---:|---:|---:|---:|
+| Fit, memory | 176/176 | 68/68 | .9603 / .9412 | 0/44 |
+| Fit, SQLite | 176/176 | 68/68 | .9603 / .9412 | 0/44 |
+| Confirmation, SQLite | 176/176 | 68/68 | .9494 / .9265 | 0/44 |
+| Fit after reopen, SQLite | 176/176 | 68/68 | .9603 / .9412 | 0/44 |
+
+The first three rows reproduce [M4](m4-results.md#persona-results). Each row also
+passed four negative reminder checks and all 16 episode evidence checks. Without
+vectors, the one-profile server runs passed 44/44 both immediately and after
+settling on each backend. SQLite passed 44/44 on reopen and under strict scoring.
+Both direct engines passed 42/42 executed with two server-only cases unsupported.
+The invalid size control exited 2. At 1,000 memories with real embeddings SQLite
+passed 44/44, with 17/17 complete primary results and .9091 NDCG at 10.
