@@ -1,8 +1,7 @@
 # M7 release hardening
 
 The candidate is `9b62362`. This checkpoint records verification before
-opening the independent evaluation. The scale and timing runs are in
-progress. The [evaluation contract](m7-hardening.md) and
+opening the independent evaluation. The [evaluation contract](m7-hardening.md) and
 [reproduction guide](m7-reproduction.md) describe the comparison with
 M6 `9dfa012`.
 
@@ -84,7 +83,8 @@ responses for all 20 jobs and submitted no facts.
 ## Verification boundaries
 
 - The locked release workspace passed **883 tests with zero failures**.
-  Five measurements are opt-in. The codegen check and nine engineering
+  All five opt-in tests passed when run separately. The codegen check
+  and nine engineering
   tests passed, including the unsafe allowlist and dependency limits.
   The workspace includes authorization, scoped recall, erasure, privacy
   and credential fallback tests.
@@ -162,3 +162,106 @@ other work. Treat its timing comparison as inconclusive.
 A single profile with 31 reads gives limited information about rare stalls.
 The scheduled CLI comparison above has many more calls, synthetic stored
 vectors and a different process boundary. Keep the two measurements separate.
+
+### Archive without embeddings
+
+Disabling embeddings exercises lexical and structured retrieval separately.
+The sizes, checks and timing definitions match the preceding table. All six
+runs passed 44/44 and recovered every required group on 17/17 primary
+questions. NDCG@10 was .8926 throughout.
+
+| Background rows | M6 | M7 | Historical lookup, M6 → M7 | M7 peak RSS, KiB |
+|---|---:|---:|---:|---:|
+| 1,000 | 2.16 / 4.14 / 10.35 | 2.27 / 6.19 / 10.54 | 10.35 → 10.54 | 32,832 |
+| 10,000 | 2.55 / 10.78 / 58.44 | 2.55 / 5.68 / 45.26 | 58.44 → 45.26 | 75,380 |
+| 100,000 | 2.66 / 7.31 / 651.76 | 2.91 / 12.27 / 38.95 | 651.76 → 38.95 | 415,048 |
+
+At 100,000 the historical request remained the slowest. Its duration
+fell by 94%. The other 30 requests rose from 2.59 / 6.21 / 7.31 ms to
+2.70 / 10.29 / 12.27 ms. The two builds averaged 160.45 tokens per Recall.
+Using the smaller packs in this configuration also gives up some ranking
+quality relative to real embeddings.
+
+## Real corpus and component timings
+
+The 10,000-memory scale test used Simple English Wikipedia sentences,
+real Granite embeddings, 1,000 entities and 300 queries per condition.
+It passed all seven gates. Rendered Recall with 1,000 tokens and k = 20
+measured 16.0 / 22.2 / 26.4 ms on M7 and 16.5 / 22.1 / 35.6 ms on M6.
+The optional fast cross-encoder raised M7 to 33.6 / 44.1 / 53.5 ms.
+Keep reranking off when the median budget is 25 ms.
+
+Two other checks measure different costs.
+
+- With 10,000 synthetic rows and 300 queries per class, frequent-only
+  lexical search exceeded its 3 ms p95 budget on both builds, rising from
+  6.01 to 6.95 ms. Mixed and rare-only M7 queries took 0.76 and 0.69 ms
+  at p95. This benchmark uses a different workload and budget from the
+  real-corpus scale test.
+- Fusion and packing alone took 0.98 / 1.34 / 1.62 ms across 1,200 calls
+  at 10,000 and 100,000 rows. M6 measured 1.01 / 1.50 / 2.32 ms. No M7
+  call reached the fusion cutoff. Two M6 calls did.
+
+The write-capacity test used the durable writer on a shared two-core VM
+with rate limits off and 10 seconds per cell. Neither build reported a busy response or a failed write.
+
+| Load | M6 acks/s | M7 acks/s | Reference acks/s | M7 p50 / p95 / p99, ms |
+|---|---:|---:|---:|---:|
+| One agent, 16 clients | 3,970 | 3,544 | 2,000 | 2.90 / 11.94 / 36.81 |
+| 100 agents, one writer each | 2,019 | 2,509 | 10,000 | 32.00 / 84.65 / 117.56 |
+
+Single-agent write capacity fell. The 100-agent rate improved but reached
+only a quarter of the reference target. Size the deployment using the
+intended disk and concurrency level.
+
+The separate fleet test spread 20 stores of 1,000 memories across eight
+open slots, with two clients and 90% lexical Recall. All 3,000 M7 calls
+succeeded. Throughput was 408, 431 and 515 requests per second for Zipf
+exponents 0.8, 1.0 and 1.2. The corresponding M6 rates were 330, 433
+and 437.
+
+## CLI with one request at a time
+
+These are end-to-end CLI to daemon measurements over pinned loopback
+TLS. Each cell has 200 calls per build. As in the fixed-arrival trial,
+the store uses synthetic vectors and the query uses a real embedding.
+A repeat reuses the query after the first pass. Times are p50 / p95 / p99
+in milliseconds. The M6 columns come from the earlier matching run.
+
+| Operation | M6 | M7 |
+|---|---:|---:|
+| 10k new Recall | 21.02 / 27.13 / 39.51 | 20.79 / 27.92 / 34.08 |
+| 10k small Capture | 4.38 / 19.25 / 33.40 | 3.61 / 5.23 / 8.97 |
+| 100k new Recall | 26.74 / 35.80 / 41.00 | 23.63 / 29.11 / 35.47 |
+| 100k repeated Recall | 14.71 / 19.07 / 22.98 | 13.36 / 15.66 / 20.59 |
+| 100k Context | 1.95 / 2.61 / 9.18 | 1.63 / 2.11 / 3.02 |
+| 100k Context with matching tag | 1.89 / 2.16 / 2.66 | 1.64 / 1.99 / 2.93 |
+| 100k small Capture | 4.08 / 7.02 / 30.19 | 3.34 / 5.84 / 8.21 |
+
+M7 had zero call errors, late vectors or unavailable vectors in these
+runs. Peak daemon RSS rose from 404,968 to 429,036 KiB at 10k and from
+487,268 to 499,340 KiB at 100k. A separate 200-query pass at 100k
+averaged 723.40 estimated Recall tokens, up from 721.35. Matching the
+tag reduced the Context example from 131 to 47 tokens and the opt-in
+Brief from 140 to 48. The host must retain the matching pinned content.
+
+A direct Remember write has different work from a Capture. Over loopback
+TLS at 100k, 100 Remember calls measured 3.96 / 5.07 / 7.56 ms, down
+from 4.43 / 9.86 / 37.09 ms. Both builds completed all Remember requests
+over local sockets and TLS at both sizes.
+
+### Timing limits
+
+The separate engine test issued 500 calls per cache state and query class
+at 10,000 rows. New queries up to eight tokens measured 13.8 / 18.4 /
+19.7 ms. The 32-token class reached 33.2 / 43.3 / 45.8 ms and the
+512-token class reached 37.1 / 47.1 / 49.6 ms. At 32 tokens, the
+70-call component profile measured a 30.1 ms median for embedding alone.
+This limits the benefit available from changes to retrieval. The 25 ms
+median target is workload dependent.
+
+The stripped CLI measured 1,657,208 bytes. The CLI budget test reported
+0.97 / 1.15 ms over a Unix socket and 1.44 / 1.66 ms over loopback TLS
+at p50 / p95. The test conditionally uses GNU time to measure standalone
+CLI peak RSS. That binary was absent on this host. The daemon RSS
+measurements above come directly from Linux process statistics.
