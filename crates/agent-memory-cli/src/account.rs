@@ -18,7 +18,7 @@ use crate::identity::{self, Identity};
 use crate::keys;
 use crate::request::{self, MetaParts, Usage};
 use crate::session::{self, Cred, Failure, Session};
-use crate::spool::Spool;
+use crate::spool::{self, Record, Spool};
 use crate::tables::by_cli;
 
 /// One call with typed input, the reply as the server sent it (`render: none`).
@@ -571,15 +571,30 @@ pub fn spool(env: &Env, io: &mut Io, args: &[String]) -> i32 {
             let records = sp.list();
             if records.is_empty() {
                 io.say(&format!("spool empty ({} rejected)\n", sp.rejected_count()));
+                return 0;
             }
+            let session = session::agent_session(env, &g).ok();
+            let digest = session.as_ref().and_then(|s| spool::credential_digest(&s.cred));
+            let now = env.now_ms();
+            let mut blocked = false;
             for r in &records {
                 let op = crate::tables::by_method(&r.call.method).map_or("?", |o| o.cli);
-                let at = r
-                    .call
-                    .created_at
-                    .as_ref()
-                    .map_or(String::new(), |t| agent_memory_proto::time::format_ms(timestamp_ms(t)));
-                io.say(&format!("sp-{}  {op}  {}  {at}\n", r.id, r.call.agent));
+                let at = r.created_ms().map_or_else(String::new, agent_memory_proto::time::format_ms);
+                let reason = r.replay_time(now).err().or_else(|| {
+                    session
+                        .as_ref()
+                        .ok_or("the current agent session is unavailable")
+                        .and_then(|s| r.check_scope(s, digest.as_ref()))
+                        .err()
+                });
+                let status = reason.map_or_else(String::new, |why| {
+                    blocked = true;
+                    format!("  blocked: {why}")
+                });
+                io.say(&format!("sp-{}  {op}  {}  {at}{status}\n", r.id, r.call.agent));
+            }
+            if blocked {
+                io.say(SPOOL_RECOVERY);
             }
             0
         }
@@ -588,41 +603,82 @@ pub fn spool(env: &Env, io: &mut Io, args: &[String]) -> i32 {
                 Ok(s) => s,
                 Err(f) => return print_failure(io, g.json, &f),
             };
-            let (done, left) = replay(env, &s, &g, usize::MAX, Duration::from_secs(60));
+            let (done, left) = replay_pending(env, &s, &g, usize::MAX, Duration::from_secs(60), |r, why| {
+                io.say(&format!("sp-{}  pending: {why}\n", r.id));
+            });
             io.say(&format!("ok replayed {done}, {left} left\n"));
+            if left > 0 {
+                io.say(SPOOL_RECOVERY);
+            }
             i32::from(left > 0)
         }
         _ => usage_error(io, "spool takes list or flush"),
     }
 }
 
+const SPOOL_RECOVERY: &str = "For a blocked record, keep its file and check whether the original write committed on the intended server. Within 24 hours, use the original credential, input and idempotency key for any retry. After 24 hours, reconcile the server state before making another write.\n";
+
 /// Replays up to `max` spooled records of this agent and server, oldest first, with this
 /// credential and each record's idempotency key, for at most `budget`. Returns (applied, left).
 pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: Duration) -> (usize, usize) {
+    replay_pending(env, s, g, max, budget, |_, _| {})
+}
+
+fn replay_pending(
+    env: &Env,
+    s: &Session,
+    g: &request::Globals,
+    max: usize,
+    budget: Duration,
+    mut pending: impl FnMut(&Record, &str),
+) -> (usize, usize) {
     let sp = Spool::open(env);
-    sp.sweep_rejected(env.now_ms());
     let started = Instant::now();
+    let Some(_lock) = sp.lock_replay() else {
+        return (0, sp.list().len());
+    };
+    sp.sweep_rejected(env.now_ms());
+    let digest = spool::credential_digest(&s.cred);
     let mut applied = 0;
     let records = sp.list();
     let mut left = records.len();
     for rec in records {
-        if applied >= max || started.elapsed() >= budget {
+        let remaining = budget.saturating_sub(started.elapsed());
+        if applied >= max || remaining.is_zero() {
             break;
         }
-        if rec.call.agent != s.agent_id || (!rec.call.server_id.is_empty() && !s.server_id.is_empty() && rec.call.server_id != s.server_id)
-        {
-            continue;
-        }
-        match client::call(&route(env, s, g), &s.cred.as_who(), &rec.call.method, &rec.call.request, None) {
-            Ok(reply) if reply.ok() => {
-                sp.remove(&rec);
-                applied += 1;
-                left -= 1;
+        let window = match rec.replay_time(env.now_ms()).and_then(|window| {
+            rec.check_scope(s, digest.as_ref())?;
+            Ok(window)
+        }) {
+            Ok(window) => window,
+            Err(why) => {
+                pending(&rec, why);
+                continue;
             }
-            Ok(reply) if reply.unauthenticated() => break,
+        };
+        let mut route = route(env, s, g);
+        route.timeout = route.timeout.min(remaining).min(window);
+        match client::call(&route, &s.cred.as_who(), &rec.call.method, &rec.call.request, None) {
+            Ok(reply) if reply.unauthenticated() => {
+                pending(&rec, "the server refused authentication for the queued credential");
+                break;
+            }
+            Ok(reply) if reply.ok() => {
+                applied += 1;
+                if sp.remove(&rec) {
+                    left -= 1;
+                } else {
+                    pending(
+                        &rec,
+                        "the server acknowledged the write, but the local receipt could not be removed",
+                    );
+                }
+            }
             // A transient answer (`busy`, `unavailable`, `internal`, `storage`, `not_found` while an
             // agent is detached, ...) keeps the record for the next replay.
             Ok(reply) if !permanent_refusal(reply.result.code) => {
+                pending(&rec, "the server returned an error and the queued write remains pending");
                 if reply.result.code == ErrorCode::Busy as i32 || reply.result.code == ErrorCode::Unavailable as i32 {
                     break;
                 }
@@ -632,10 +688,20 @@ pub fn replay(env: &Env, s: &Session, g: &request::Globals, max: usize, budget: 
                     .ok()
                     .and_then(|r| r.error)
                     .map_or_else(|| "refused".to_string(), |e| e.message.to_string());
-                sp.reject(&rec, &why);
-                left -= 1;
+                if sp.reject(&rec, &why) {
+                    left -= 1;
+                } else {
+                    pending(&rec, "the server refused the write, but the local receipt could not be rejected");
+                }
             }
-            Err(_) => break,
+            Err(CallError::WrongServer(_)) => {
+                pending(&rec, "the contacted server did not match the queued server");
+                break;
+            }
+            Err(_) => {
+                pending(&rec, "no receipt from the original server");
+                break;
+            }
         }
     }
     (applied, left)

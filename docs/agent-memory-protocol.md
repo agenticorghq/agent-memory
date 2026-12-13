@@ -376,6 +376,29 @@ stateDiagram-v2
 
 ## 7. Flows
 
+### Choosing when to send the first call
+
+The single-flight examples below show the wire option for a legacy request that needs
+no additional checks. When a write has an expected server ID, or a typed operation
+uses [persona extensions](agent-memory-interfaces.md#persona-capabilities-in-protocol-12),
+the light client sends only the preface and Hello initially. On a Unix key challenge
+it sends Auth and waits for the final HelloOk. An intermediate challenge is never
+authorization. The client checks the authenticated server and required capability
+on this connection before sending the request. Repeat this negotiation on a new
+connection, including after credential renewal.
+
+For example, a typed WatchDone with a delivery key and an acknowledgment action
+requires `scheduled_watches`. Without it, an old decoder could discard both fields
+and perform a permanent completion. Return `unsupported` locally and leave the
+reminder alone. In particular, do not infer support from the major protocol version.
+
+The client uses one monotonic timeout across target selection, authentication, token
+renewal and the unary response. It bounds startup by the shorter of the remaining
+time and two seconds. The daemon starts its own `RequestMeta.deadline_ms` budget
+on receipt. A lost reply can therefore leave a write committed. Hostname resolution
+and the Unix connect system call are synchronous and can exceed the client budget
+before control returns. Active event streams use an idle timeout once events arrive.
+
 ### 7.1 An agent call over the Unix socket (the common case)
 
 ```mermaid
@@ -386,9 +409,10 @@ sequenceDiagram
   Note over C: token cached in the kernel keyring<br/>(or Keychain / 0600 file)
   C->>S: connect /run/.../agent-memoryd.sock
   Note over S: SO_PEERCRED: same OS user?
-  C->>S: preface + Hello{token} + Call{id 1, Remember} (one write)
-  Note over S: frames processed in order,<br/>the Call does not wait for HelloOk
-  S->>C: HelloOk{role agent, agent id}
+  C->>S: preface + Hello{token}
+  S->>C: HelloOk{server id, role agent, agent id}
+  Note over C: Check expected identity
+  C->>S: Call{id 1, Remember}
   Note over S: intake: group commit (fsync),<br/>FTS row written
   S->>C: Result{id 1, rendered "ok m-…", exit OK}
   Note over C: prints, exits 0, closes
@@ -594,12 +618,15 @@ sequenceDiagram
   participant F as Spool (client disk)
   participant S as agent-memoryd
   C-xS: connect refused (server down)
-  C->>F: SpooledCall{method, request, idempotency key = ulid} (tmp, fsync, rename)
+  C->>F: SpooledCall v2 with bound scope and original key (tmp, fsync, rename)
   Note over C: prints "ok spooled sp-…", exit 0
   Note over S: server restarts
-  C->>S: next call (any)
+  C->>S: next eligible call
   S->>C: Result
   loop up to 20 records or 50 ms
+    Note over C: Verify age, original credential, server and agent
+    C->>S: Hello with original credential
+    S->>C: Authenticated HelloOk
     C->>S: Call{spooled request, same idempotency key}
     S->>C: Result (applied once: a repeat returns the stored response)
     C->>F: delete record (or move to rejected/ with the reason)
@@ -631,7 +658,7 @@ reliably and in order. Acknowledgement happens per call:
 | **A write's ack means durable** | `remember` answers after intake has committed the row with a group commit (fsync) and indexed it for lexical search: `meta.status = completed`, stage `received`. A crash after the ack loses nothing (50 `kill -9` runs per engine, 0 losses, S-3) |
 | **The slow work is acknowledged later, as events** | Encoding, appraisal, linking and consolidation run in the background. Their progress is in `meta.pending` (memories not yet consolidated) and in the event stream (`encoded`, `appraised`, `linked`, `consolidated`, `stage_failed`) |
 | **Retries are safe** | `RequestMeta.idempotency_key` (≤ 128 bytes): a repeat by the same caller within 24 h returns the stored response instead of writing again. The light CLI sets one on every write, and reuses it after a token renewal or a spool replay |
-| **Offline writes are acknowledged twice** | `ok spooled sp-…` (exit 0) means durable on the client's disk. The server's ack comes when the spool replays, applied at most once by its idempotency key |
+| **Offline writes are acknowledged twice** | `ok spooled sp-…` (exit 0) means durable on the client's disk. Server acceptance requires a successful reply within the [bound replay window](agent-memory-server-and-cli.md#72-replay-and-recovery) |
 | **Streams are resumable, not acked** | Each `MemoryEvent` has a per-agent `seq`. A subscriber resumes with `after: {agent: seq}`; there is no per-event ack, so a slow subscriber does not hold up writers |
 | **Flow control** | At most 64 calls in flight per connection (the server stops reading beyond that); a full lane queue answers `busy` with `retry_after_ms` |
 

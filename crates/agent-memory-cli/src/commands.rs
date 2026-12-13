@@ -13,7 +13,7 @@ use crate::identity;
 use crate::json::quote;
 use crate::request::{self, Globals, MetaParts, Usage, GLOBAL_WITH_VALUE};
 use crate::session::{self, Failure, Session};
-use crate::spool::{Spool, SpoolError};
+use crate::spool::{self, Spool, SpoolError};
 use crate::tables::{self, by_cli, Op, ROLE_ADMIN, ROLE_NONE};
 use crate::{account, help};
 
@@ -356,11 +356,6 @@ pub(crate) fn meta_parts<'a>(
     }
 }
 
-/// Operations whose writes are kept in the spool while the server is offline (server and CLI §7).
-fn spoolable(op: &Op) -> bool {
-    matches!(op.name, "Remember" | "Reflect" | "Forget")
-}
-
 pub fn route<'a>(env: &'a Env, s: &'a Session, g: &Globals) -> Route<'a> {
     Route {
         env,
@@ -368,7 +363,8 @@ pub fn route<'a>(env: &'a Env, s: &'a Session, g: &Globals) -> Route<'a> {
         targets: &s.targets,
         timeout: g
             .deadline_ms
-            .map_or(CALL_TIMEOUT, |ms| Duration::from_millis(u64::from(ms)) + Duration::from_secs(2)),
+            .filter(|ms| *ms > 0)
+            .map_or(CALL_TIMEOUT, |ms| Duration::from_millis(u64::from(ms))),
     }
 }
 
@@ -393,9 +389,10 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
     };
     let root = identity::repo_root(env);
     let workspace = root.join(".git").exists().then(|| root.to_string_lossy().into_owned());
+    let started_ms = env.now_ms();
     // Every write carries an idempotency key: a retry, a renewal or a spool replay repeats it.
     let key = if op.writes {
-        Some(g.idempotency_key.clone().unwrap_or_else(|| crate::util::ulid(env.now_ms())))
+        Some(g.idempotency_key.clone().unwrap_or_else(|| crate::util::ulid(started_ms)))
     } else {
         g.idempotency_key.clone()
     };
@@ -403,7 +400,7 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
     let meta = meta_parts(env, &g, &session, key.as_deref(), render, &workspace);
     let (request_bytes, json_text) = match &g.input_json {
         Some(spec) => match input_json_text(io, spec) {
-            Ok(text) => (Vec::new(), Some(request::json_request(&meta, &text))),
+            Ok(text) => (request::encode_request(&meta, &[]), Some(request::json_request(&meta, &text))),
             Err(e) => return usage_error(io, &format!("--input-json: {e}")),
         },
         None => (request::encode_request(&meta, &parsed.input), None),
@@ -429,26 +426,37 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
             }
             code
         }
-        Err(CallError::Offline(why)) if !forwarded && spoolable(op) && json_text.is_none() && !session.agent_id.is_empty() => spool_write(
-            env,
-            io,
-            json,
-            op,
-            &session,
-            &g,
-            &request_bytes,
-            key.as_deref().unwrap_or_default(),
-            &workspace,
-            &why,
-        ),
         Err(CallError::Offline(why)) => {
-            let mut f = Failure::new(
+            let failure = Failure::new(
                 "unavailable",
                 format!("the memory server is offline ({why})"),
-                "start it: agentmemory serve (agentmemoryd serve), or the host's or operator's restart",
+                offline_hint(&why, op.writes, g.idempotency_key.is_some(), key.as_deref()),
             );
-            f.hint = "start it: agentmemoryd serve (or the host's or operator's restart)".into();
-            print_failure(io, json, &f)
+            if !forwarded && spool::supports(op.name) && json_text.is_none() && !g.dry_run {
+                let call = v1::SpooledCall {
+                    version: spool::VERSION,
+                    created_at: Some(agent_memory_proto::time::ms_timestamp(started_ms)),
+                    client: client::CLIENT.to_string(),
+                    agent: session.agent_id.clone(),
+                    session: g.session.as_ref().map(|id| {
+                        g.thread.session(
+                            id,
+                            g.parent_session.clone(),
+                            g.subagent.clone(),
+                            env.var("AGENT_MEMORY_MODEL").map(str::to_string),
+                        )
+                    }),
+                    workspace,
+                    method,
+                    request: request_bytes,
+                    idempotency_key: key.unwrap_or_default(),
+                    server_id: session.server_id.clone(),
+                    credential_digest: spool::credential_digest(&session.cred).map_or_else(Vec::new, |d| d.as_ref().to_vec()),
+                };
+                spool_write(env, io, json, call, failure)
+            } else {
+                print_failure(io, json, &failure)
+            }
         }
         Err(CallError::WrongServer(why)) => print_failure(
             io,
@@ -462,44 +470,54 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
         Err(CallError::Protocol(why)) => print_failure(
             io,
             json,
-            &Failure::new("unavailable", why, "retry; if it persists, check the server"),
+            &Failure::new(
+                "unavailable",
+                why,
+                if op.writes {
+                    retry_write_hint(g.idempotency_key.is_some(), key.as_deref())
+                } else {
+                    "check the server if the problem persists".into()
+                },
+            ),
         ),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn spool_write(
-    env: &Env,
-    io: &mut Io,
-    json: bool,
-    op: &Op,
-    s: &Session,
-    g: &Globals,
-    request_bytes: &[u8],
-    key: &str,
-    workspace: &Option<String>,
-    why: &str,
-) -> i32 {
-    let call = v1::SpooledCall {
-        version: 1,
-        created_at: None,
-        client: client::CLIENT.to_string(),
-        agent: s.agent_id.clone(),
-        session: g.session.as_ref().map(|id| {
-            g.thread.session(
-                id,
-                g.parent_session.clone(),
-                g.subagent.clone(),
-                env.var("AGENT_MEMORY_MODEL").map(str::to_string),
-            )
-        }),
-        workspace: workspace.clone(),
-        method: op.path(),
-        request: request_bytes.to_vec(),
-        idempotency_key: key.to_string(),
-        server_id: s.server_id.clone(),
-        credential_digest: Vec::new(),
+fn offline_hint(why: &str, writes: bool, explicit_key: bool, key: Option<&str>) -> String {
+    if writes && why.contains("the write may already have committed") {
+        return retry_write_hint(explicit_key, key);
+    }
+    "start it: agentmemoryd serve (or the host's or operator's restart)".into()
+}
+
+fn retry_write_hint(explicit_key: bool, key: Option<&str>) -> String {
+    let Some(key) = key.filter(|key| spool::valid_key(key)) else {
+        return "check the intended server for the original write before trying again".into();
     };
+    let key = if explicit_key {
+        "the original idempotency key".to_string()
+    } else {
+        format!("--idempotency-key {key}")
+    };
+    format!("check the intended server, then retry with the same credential, input and {key} within 24 hours")
+}
+
+fn spool_write(env: &Env, io: &mut Io, json: bool, call: v1::SpooledCall, mut failure: Failure) -> i32 {
+    let missing = if call.server_id.trim().is_empty() {
+        Some("use an identity file or set AGENT_MEMORY_SERVER_ID to the intended server ID")
+    } else if call.agent.trim().is_empty() {
+        Some("set AGENT_MEMORY_AGENT or --agent to the credential's agent ID")
+    } else if call.credential_digest.is_empty() {
+        Some("provide the original agent credential")
+    } else if !spool::valid_key(&call.idempotency_key) {
+        Some("offline replay requires a nonempty idempotency key of at most 128 bytes")
+    } else {
+        None
+    };
+    if let Some(reason) = missing {
+        failure.message.push_str(&format!(". Cannot queue the write. {reason}"));
+        return print_failure(io, json, &failure);
+    }
     match Spool::open(env).add(call, env) {
         Ok(id) => {
             if json {
@@ -509,24 +527,17 @@ fn spool_write(
             }
             0
         }
-        Err(SpoolError::Full) => print_failure(
-            io,
-            json,
-            &Failure::new(
-                "unavailable",
-                "memory server offline and spool full",
-                "start the server, then: agent-memory spool flush",
-            ),
-        ),
-        Err(SpoolError::Io(e)) => print_failure(
-            io,
-            json,
-            &Failure::new(
-                "unavailable",
-                format!("the memory server is offline ({why}) and the spool failed: {e}"),
-                "start the server",
-            ),
-        ),
+        Err(SpoolError::Full) => {
+            failure.message.push_str(". The spool is full or the record exceeds 256 KiB.");
+            failure
+                .hint
+                .push_str(". Run agent-memory spool flush when the original server is available.");
+            print_failure(io, json, &failure)
+        }
+        Err(SpoolError::Io(e)) => {
+            failure.message.push_str(&format!(". The spool failed: {e}"));
+            print_failure(io, json, &failure)
+        }
     }
 }
 

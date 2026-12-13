@@ -15,6 +15,7 @@ use agent_memory_proto::frame;
 use agent_memory_proto::v1;
 use agent_memory_proto::v1::frame::Body;
 use agent_memory_server::BackendChoice;
+use prost::Message;
 use support::*;
 
 fn durable() -> World {
@@ -122,6 +123,198 @@ fn a_record_whose_call_had_already_reached_the_server_is_applied_once() {
     assert_eq!(flushed.code, 0, "{}", flushed.all());
     assert!(flushed.out.contains("replayed 1, 0 left"), "{}", flushed.out);
     assert_eq!(count(&w), "1", "the stored response was returned, nothing was written twice");
+}
+
+#[test]
+fn offline_host_writes_require_scope_and_replay_only_with_the_original_token() {
+    let mut w = durable();
+    w.init_agent("backend");
+    let id = agent_memory_cli::identity::find_all(&w.repo).remove(0).1.unwrap();
+    let issue = || {
+        let out = w.cli(&["token", "issue", &id.agent_id, "--ttl-s", "3600"]);
+        assert_eq!(out.code, 0, "token issue failed");
+        out.out
+            .split_whitespace()
+            .find(|word| word.starts_with("amt_"))
+            .unwrap()
+            .to_string()
+    };
+    let original = issue();
+    let replacement = issue();
+    let root = w.root.join("host");
+    let mut env = agent_memory_cli::Env::isolated(&root, repo_dir(&root, "repo"));
+    env.default_socket = w.sock.clone();
+    env.set("AGENT_MEMORY_TOKEN", &original);
+    w.stop();
+
+    let missing_server = run_cli(&env, &["remember", "This requires a server identity"]);
+    assert_eq!(missing_server.code, 1, "{}", missing_server.all());
+    assert!(missing_server.err.contains("AGENT_MEMORY_SERVER_ID"));
+    env.set("AGENT_MEMORY_SERVER_ID", &id.server_id);
+    let missing_agent = run_cli(&env, &["remember", "This requires an agent identity"]);
+    assert_eq!(missing_agent.code, 1, "{}", missing_agent.all());
+    assert!(missing_agent.err.contains("AGENT_MEMORY_AGENT"));
+    let sp = Spool::open(&env);
+    assert!(sp.list().is_empty());
+
+    env.set("AGENT_MEMORY_AGENT", &id.agent_id);
+    let queued = run_cli(&env, &["remember", "Host queued this synthetic memory"]);
+    assert_eq!(queued.code, 0, "{}", queued.all());
+    assert!(queued.out.starts_with("ok spooled sp-"));
+    let records = sp.list();
+    assert_eq!(records.len(), 1);
+    let record = &records[0];
+    let original_bytes = std::fs::read(&record.path).unwrap();
+    assert_eq!(record.call.version, 2);
+    assert_eq!(record.path.extension().and_then(std::ffi::OsStr::to_str), Some("amp2"));
+    assert_eq!(record.call.server_id, id.server_id);
+    assert_eq!(record.call.agent, id.agent_id);
+    assert_eq!(record.call.credential_digest.len(), 32);
+    assert!(!original_bytes.windows(4).any(|w| w == b"amt_"));
+
+    w.restart();
+    env.set("AGENT_MEMORY_TOKEN", &replacement);
+    let changed = run_cli(&env, &["spool", "flush"]);
+    assert_eq!(changed.code, 1, "{}", changed.all());
+    assert!(changed.out.contains("queued credential differs"));
+    assert_eq!(count(&w), "0");
+    assert_eq!(std::fs::read(&record.path).unwrap(), original_bytes);
+    assert!(!changed.all().contains(&original) && !changed.all().contains(&replacement));
+
+    env.set("AGENT_MEMORY_TOKEN", &original);
+    env.set("AGENT_MEMORY_SERVER_ID", "srv_other");
+    let changed = run_cli(&env, &["spool", "flush"]);
+    assert_eq!(changed.code, 1, "{}", changed.all());
+    assert!(changed.out.contains("queued server differs"));
+    assert_eq!(count(&w), "0");
+    assert_eq!(std::fs::read(&record.path).unwrap(), original_bytes);
+
+    env.set("AGENT_MEMORY_SERVER_ID", &id.server_id);
+    let flushed = run_cli(&env, &["spool", "flush"]);
+    assert_eq!(flushed.code, 0, "{}", flushed.all());
+    assert_eq!(count(&w), "1");
+    assert!(sp.list().is_empty());
+}
+
+#[test]
+fn a_reenrolled_device_keeps_the_previous_devices_write_pending() {
+    let mut w = durable();
+    w.init_agent("backend");
+    let id = agent_memory_cli::identity::find_all(&w.repo).remove(0).1.unwrap();
+    let device_env = w.env.clone();
+    let device_id = || {
+        agent_memory_cli::keys::load_device(&device_env, &id.server_id, &id.agent_id)
+            .unwrap()
+            .unwrap()
+            .device_id
+    };
+    let original = device_id();
+    w.stop();
+    let queued = w.cli(&["remember", "This write belongs to the retired device"]);
+    assert!(queued.out.starts_with("ok spooled"), "{}", queued.all());
+    let sp = Spool::open(&w.env);
+    let rec = sp.list().remove(0);
+    let bytes = std::fs::read(&rec.path).unwrap();
+
+    w.restart();
+    let logout = w.cli(&["logout"]);
+    assert_eq!(logout.code, 0, "{}", logout.all());
+    let login = w.cli(&["login"]);
+    assert_eq!(login.code, 0, "{}", login.all());
+    assert_ne!(original, device_id());
+
+    let auto_replay = w.cli(&["recall", "retired device"]);
+    assert_eq!(auto_replay.code, 0, "{}", auto_replay.all());
+    let flushed = w.cli(&["spool", "flush"]);
+    assert_eq!(flushed.code, 1, "{}", flushed.all());
+    assert!(flushed.out.contains("queued credential differs"));
+    assert_eq!(count(&w), "0");
+    assert_eq!(std::fs::read(rec.path).unwrap(), bytes);
+}
+
+#[test]
+fn replay_keeps_legacy_expired_future_and_unbound_records_visible() {
+    let mut w = World::start(Opts {
+        backend: BackendChoice::Sqlite,
+        virtual_clock: true,
+        tls: false,
+        ..Opts::default()
+    });
+    w.init_agent("backend");
+    w.stop();
+    for key in ["legacy", "expired", "future", "unbound", "valid"] {
+        // Give every record a valid payload so only the replay checks can block it.
+        let queued = w.cli(&["remember", &format!("Queued note for {key}"), "--idempotency-key", key]);
+        assert!(queued.out.starts_with("ok spooled"), "{}", queued.all());
+    }
+    let now = w.env.now_ms();
+    let at = agent_memory_proto::time::ms_timestamp;
+    let sp = Spool::open(&w.env);
+    let mut blocked = Vec::new();
+    for rec in sp.list() {
+        let mut call = rec.call;
+        let mut path = rec.path;
+        match call.idempotency_key.as_str() {
+            "legacy" => {
+                call.version = 1;
+                call.credential_digest.clear();
+                let legacy_path = path.with_extension("amp");
+                std::fs::rename(&path, &legacy_path).unwrap();
+                path = legacy_path;
+            }
+            "expired" => call.created_at = Some(at(now - 86_400_000)),
+            "future" => call.created_at = Some(at(now + 1)),
+            "unbound" => call.server_id.clear(),
+            "valid" => continue,
+            _ => unreachable!(),
+        }
+        let bytes = call.encode_to_vec();
+        agent_memory_platform::fs::write_private_atomic(&path, &bytes, true).unwrap();
+        blocked.push((path, bytes));
+    }
+    w.restart();
+    let listed = w.cli(&["spool", "list"]);
+    for reason in [
+        "legacy spool record",
+        "24-hour idempotency window",
+        "in the future",
+        "incomplete server",
+    ] {
+        assert!(listed.out.contains(reason), "{}", listed.all());
+    }
+    let flushed = w.cli(&["spool", "flush"]);
+    assert_eq!(flushed.code, 1, "{}", flushed.all());
+    assert!(flushed.out.contains("replayed 1, 4 left"), "{}", flushed.all());
+    assert!(flushed.out.contains("check whether the original write committed"));
+    assert_eq!(count(&w), "1");
+    for (path, bytes) in blocked {
+        assert_eq!(std::fs::read(path).unwrap(), bytes);
+    }
+    assert_eq!(sp.rejected_count(), 0);
+}
+
+#[test]
+fn a_repeated_offline_key_preserves_the_original_payload_and_age() {
+    let mut w = durable();
+    w.init_agent("backend");
+    w.stop();
+    let key = "a/path/like/key";
+    let queued = w.cli(&["remember", "Original payload", "--idempotency-key", key]);
+    assert_eq!(queued.code, 0, "{}", queued.all());
+    let sp = Spool::open(&w.env);
+    let rec = sp.list().remove(0);
+    let original = std::fs::read(&rec.path).unwrap();
+    assert_eq!(rec.call.idempotency_key, key);
+    let mut later = w.env.clone();
+    let now = later.now_ms();
+    later.clock = Some(std::sync::Arc::new(move || now + 60_000));
+    let repeated = run_cli(&later, &["remember", "Original payload", "--idempotency-key", key]);
+    assert_eq!(repeated.out, queued.out);
+    let conflicting = run_cli(&later, &["remember", "Different payload", "--idempotency-key", key]);
+    assert_eq!(conflicting.code, 1, "{}", conflicting.all());
+    assert!(conflicting.err.contains("different write is already pending"));
+    assert_eq!(std::fs::read(rec.path).unwrap(), original);
+    assert_eq!(sp.list().len(), 1);
 }
 
 #[test]
@@ -280,7 +473,6 @@ fn a_graceful_shutdown_under_load_loses_no_acknowledged_write_sc_8() {
 
 #[test]
 fn replay_keeps_a_record_on_a_transient_answer_and_rejects_only_a_permanent_one() {
-    use prost::Message;
     let mut w = durable();
     w.init_agent("backend");
     w.stop();

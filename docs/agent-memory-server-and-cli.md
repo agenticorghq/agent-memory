@@ -444,42 +444,61 @@ usage error (exit 2).
 | Situation | Behaviour |
 | --- | --- |
 | Socket missing, connection refused, or TCP connect fails at once | Offline at once (no wait) |
-| Connected | The CLI waits up to **2 s** for the TLS handshake and `HelloOk`, then for the `Result` within the call's deadline |
-| Connected but no `HelloOk` within 2 s | Offline. The call frame may already have been sent: a spooled write carries the same idempotency key, so the server applies it at most once |
-| TLS pin mismatch or `wrong_server` | Not offline: refused, exit 1, nothing spooled |
+| Connected | Wait up to two seconds for HelloOk within the caller's time budget. Allow time for the Unix key challenge and final authenticated HelloOk. |
+| No reply after sending | Commit is uncertain. Retry the identical write with its original receipt key and credential within the deduplication window. |
+| TLS pin or server identity mismatch | Refuse the request, exit 1 and leave pending records untouched. |
+| Permission denied, revoked credential or unsupported capability | Return the refusal. No write enters the offline queue on that answer. |
 
-Offline handling:
+### 7.1 Local acceptance
 
-| Operation | Behaviour |
-| --- | --- |
-| `remember`, `reflect` (lesson or feedback), `forget` (own refs) | **Spooled**: written durably to the spool and answered `ok spooled sp-<ulid>`, `meta.status = "spooled"`, `meta.warnings = ["server_offline"]`, exit 0 |
-| Reads (`recall`, `about`, `relations`, `context`, `check`, `list`, `get`) | `unavailable`, exit 1, hint: `start it: agent-memoryd serve` (or the host's or operator's restart) |
-| Everything else | `unavailable`, exit 1, same hint |
+Only the ordinary typed CLI path for `remember`, `reflect` and `forget` can
+report `ok spooled sp-…` and exit 0. The corresponding JSON status is
+`meta.status = "spooled"` with the warning `server_offline`. This confirms
+that the request is durable on this client. Server commitment remains unconfirmed.
+Reads, dry runs, forwarded operations, raw `--input-json`, Capture and other
+writes cannot use this path. An SDK host owns its own write journal.
 
-Spool:
+Queueing needs a known server ID, agent ID and issuing credential. An enrolled
+identity supplies these. A host should supply `AGENT_MEMORY_SERVER_ID` and an
+`agt_…` ID in `AGENT_MEMORY_AGENT` alongside its token and pinned route.
+A route or a handle alone cannot identify the original recipient after a restart.
 
-- Location: `<state dir>/agent-memory/spool/{tmp,new,rejected}/` (`$XDG_STATE_HOME` or
-  `~/Library/Application Support/agent-memory/spool`), directories `0700`, files `0600`.
-- Record: `<ulid>.amp` holding a `SpooledCall` protobuf (spool format version, created time, client
-  version, server id, agent id and session, the working directory's git root for the workspace seed,
-  the method, the encoded request, and the ulid as idempotency key). Written to `tmp/`, fsynced,
-  renamed into `new/`, directory fsynced (maildir discipline, as in Agentic Org's `agent-os` spool).
-  The record fsync is load-bearing: spike S-7 cut power 60 times with LazyFS and lost none of 16,270
-  acknowledged records, while the spool without it lost every record (empty files under their final
-  names); the directory fsync is covered by the block-level test of
-  [evaluation §5](agent-memory-evaluation.md#5-performance-benchmarks).
-  Spool ids use the prefix `sp-`, distinct from source refs (`s-`).
-- Limits: each record ≤ 256 KiB; ≤ 1,000 records and ≤ 64 MiB in total. When full, writes answer
-  `unavailable` ("memory server offline and spool full").
-- **Replay by the client**: the spool holds no credential. After each successful call, the light CLI
-  replays up to 20 records (or 50 ms of work) for the same server and agent, with its own credential
-  and each record's idempotency key, oldest first; `agent-memory spool flush` replays the rest and
-  `agent-memory spool list` shows them. Only an answer no retry can change moves a record to
-  `rejected/` with the reason (deleted after 7 days): `invalid_input`, `forbidden` or `conflict`.
-  Every other answer keeps it for the next replay; `busy`, `unavailable`, `unauthenticated` and a
-  transport failure also end the replay pass (round 19, audit finding 7: a transient answer used to
-  reject the record, losing a write reported as saved). A record is applied at most once. The server
-  never reads client spool files.
+The directory `<state dir>/agent-memory/spool/{tmp,new,rejected}/` holds private
+files (mode 0600) in directories of mode 0700. The v2 SpooledCall records the
+first attempt time, client, server, agent, session, workspace, method, encoded
+request, operation key and a SHA-256 digest bound to the credential type. A device
+uses its stable device ID through renewals. An injected token must match exactly.
+The digest is only a local comparison value. There is no bearer credential or key
+in the record. Request **content** is present on disk, so protect the state
+directory and backups accordingly. Version 2 uses the `.amp2` extension so older
+clients leave new receipts alone. Older `.amp` records stay visible for review.
+Avoid switching back to a legacy client while it could replay unbound requests.
+
+Writers sync the temporary file, rename into `new/` and sync the directories.
+The record limit is 256 KiB including its envelope. The queue holds at most 1,000
+records and 64 MiB in total. A full queue or conflicting pending request fails
+explicitly. Do not retry with a new key after an uncertain result.
+
+### 7.2 Replay and recovery
+
+After eligible successful calls the CLI attempts a bounded replay, up to 20
+records and a 50 ms budget. Use `agent-memory spool list` to see pending receipts
+and `agent-memory spool flush` to retry them explicitly. Replay keeps the original
+encoded request and key. The server scopes deduplication by credential and store
+for 24 hours. An accepted operation can therefore survive a lost response.
+
+- Replay requires the original agent, server and credential. A different token,
+  login or destination leaves the record pending. Restore the original authorized
+  scope before retrying.
+- Records older than the retry window, future timestamps and v1 records without
+  a credential binding require reconciliation. Check the original server's data
+  and audit history. Preserve the local record until the outcome is known.
+  Reissue only a confirmed missing operation. Drain v1 queues with the original
+  credential before upgrading when it is safe to do so.
+- Permanent server refusals (`invalid_input`, `forbidden`, `conflict`) move
+  the record to `rejected/` with the reason. Inspect it there before the seven-day
+  cleanup. Transient errors leave work pending. The server never reads client
+  spool files and cannot erase a remote client's copies.
 
 ## 8. Zero-setup story (standalone)
 
