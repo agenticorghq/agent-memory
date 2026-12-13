@@ -1,11 +1,8 @@
-//! agent-memory-cli: the light CLI as a library (server and CLI §2, §4, §7, §10; access §3 to
-//! §6). `apps/agent-memory` is a 20-line `main`. No database, no model, no async runtime, no JSON
-//! library, no `aws-lc-rs`: the closure is budgeted and a test enforces it.
+//! The light CLI and typed Rust client for the authenticated Agent Memory daemon.
 //!
-//! One call is one process: parse the command line from the generated tables (`lexopt`), resolve
-//! which agent this is (identity files, never a guess), connect (a Unix socket, or TLS 1.3 with
-//! the server's key pinned), write the preface, `Hello` and `Call` in one write, print what the
-//! server rendered. A write made while the server is offline is spooled and replayed later.
+//! Both clients share credential resolution and AMP transport over Unix sockets and pinned TLS.
+//! The CLI parses commands, prints daemon-rendered output and can spool eligible offline writes.
+//! The [SDK](sdk) makes blocking calls with typed requests and responses for one host session.
 #![forbid(unsafe_code)]
 
 pub mod account;
@@ -21,6 +18,7 @@ pub mod identity;
 pub mod json;
 pub mod keys;
 pub mod request;
+pub mod sdk;
 pub mod session;
 mod source_flag;
 pub mod spool;
