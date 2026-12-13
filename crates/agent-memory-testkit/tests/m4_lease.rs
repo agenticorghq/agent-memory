@@ -213,7 +213,7 @@ fn missing_or_malformed_claim_metadata_cannot_apply_a_projection() {
                 mapping[key] = json!([]);
             }
             assert!(txn
-                .set_job_payload(rid(&job), job["lease"].as_str().unwrap(), &mapping.to_string())
+                .set_job_payload(rid(&job), &job["lease"].as_str().unwrap().to_owned(), &mapping.to_string())
                 .unwrap());
             txn.commit().unwrap();
             conflict(f.submit(&job, &projection_payload()), "stale_refs:");
@@ -243,7 +243,7 @@ fn a_legacy_episode_claim_can_prove_the_current_privacy_epoch() {
         assert_eq!(mapping["epoch"], "1");
         mapping.as_object_mut().unwrap().remove("privacy_epoch");
         assert!(txn
-            .set_job_payload(rid(&job), job["lease"].as_str().unwrap(), &mapping.to_string())
+            .set_job_payload(rid(&job), &job["lease"].as_str().unwrap().to_owned(), &mapping.to_string())
             .unwrap());
         txn.commit().unwrap();
 

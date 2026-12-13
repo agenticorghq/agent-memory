@@ -261,14 +261,16 @@ pub(crate) fn resolve_sources(
     }
     let rids: Vec<_> = mapped.iter().map(|(_, rid)| *rid).collect();
     let privacy = Privacy::load(txn)?;
-    if !privacy.hidden_memories(txn, &rids)?.is_empty() {
+    if !privacy.hidden_memories(txn, &rids)?.is_empty() || !txn.links(&rids, Direction::Out, Some(&[LinkType::Exemplifies]), 1)?.is_empty()
+    {
         return Ok(Err(changed));
     }
     let about = names_about(txn, &rids, &privacy)?;
     let mut rows: HashMap<_, _> = txn.memories(&rids)?.into_iter().map(|m| (m.rid, m)).collect();
+    let mark = watermark(txn)?;
     let mut citations = HashMap::new();
     for (local, rid) in mapped {
-        let Some(memory) = rows.remove(&rid) else {
+        let Some(memory) = rows.remove(&rid).filter(|m| m.recorded_at > mark) else {
             return Ok(Err(changed));
         };
         let Some(support) = insight::support(txn, &memory, now)? else {

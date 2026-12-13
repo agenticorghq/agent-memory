@@ -62,10 +62,6 @@ fn update_memory(hash: &mut blake3::Hasher, m: &Memory) {
         m.sensitivity as u8,
     ]);
     hash.update(&m.valid_from.to_le_bytes());
-    hash.update(&[u8::from(m.valid_to.is_some())]);
-    if let Some(to) = m.valid_to {
-        hash.update(&to.to_le_bytes());
-    }
     update_str(hash, &m.text);
     hash.update(&[u8::from(m.triple.is_some())]);
     if let Some(t) = &m.triple {
@@ -203,17 +199,24 @@ pub(crate) fn support(txn: &dyn ReadTxn, row: &Memory, now: Millis) -> Result<Op
             slot.insert(episode);
         }
         let (ep, msgs) = &episodes[&c.episode];
-        let Some(msg) = msgs.iter().find(|msg| msg.seq == c.seq) else {
+        let Some(msg) = msgs
+            .iter()
+            .find(|msg| msg.seq == c.seq && !msg.injected && msg.source != Trust::External && msg.role != "tool")
+        else {
             return Ok(None);
         };
+        if ep.occurred_at > now {
+            return Ok(None);
+        }
         observations.insert(Observation::Message(ep.id, msg.seq));
         observations.insert(Observation::Text(text_hash(&msg.text)));
-        messages.insert((
-            found[&c.memory].id.0,
-            ep.id.0,
-            msg.seq,
-            *blake3::hash(msg.text.as_bytes()).as_bytes(),
-        ));
+        let mut message = blake3::Hasher::new_derive_key("agent-memory reflection episode message v1");
+        message.update(&ep.occurred_at.to_le_bytes());
+        message.update(&[msg.source as u8]);
+        update_str(&mut message, &msg.role);
+        update_optional_str(&mut message, msg.name.as_deref());
+        update_str(&mut message, &msg.text);
+        messages.insert((found[&c.memory].id.0, ep.id.0, msg.seq, *message.finalize().as_bytes()));
     }
     hash.update(&(messages.len() as u64).to_le_bytes());
     for (memory, ep, seq, text_hash) in messages {

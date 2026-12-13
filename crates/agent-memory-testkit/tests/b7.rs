@@ -739,7 +739,7 @@ fn forgetting_the_survivor_erases_every_merged_identity_without_reviving_watches
                 A,
                 "Recall",
                 RecallInput {
-                    query: "violet bookmark".into(),
+                    query: Some("violet bookmark".into()),
                     ..Default::default()
                 },
             ));
