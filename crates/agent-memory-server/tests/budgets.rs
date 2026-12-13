@@ -106,11 +106,14 @@ fn the_light_cli_meets_its_size_and_latency_budgets() {
     assert!(size <= 3_000_000, "the stripped light CLI is at most 3 MB: {size}");
 
     let w = World::new();
-    let home = temp_root("budget-home");
+    let home = w.root.join("budget-home");
     let repo = repo_dir(&home, "repo");
     for d in ["config", "state", "run"] {
         std::fs::create_dir_all(home.join(d)).unwrap();
     }
+    // World issued its owner key to the in-process CLI. Give this disposable home
+    // the same config at the path the real binary resolves from XDG_CONFIG_HOME.
+    std::fs::rename(&w.env.config_dir, home.join("config/agent-memory")).unwrap();
     std::fs::set_permissions(home.join("run"), std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
     let command = |args: &[&str], server: Option<(&str, &str)>| {
         let mut c = Command::new(&bin);
@@ -131,7 +134,9 @@ fn the_light_cli_meets_its_size_and_latency_budgets() {
     };
     // The real server: enroll an agent with the binary itself, and cache a token.
     let real = (format!("unix:{}", w.sock.display()), String::new());
-    let status = command(&["init", "backend", "--server", &real.0], None).status().unwrap();
+    let status = command(&["init", "backend", "--server", &real.0, "--no-wait"], None)
+        .status()
+        .unwrap();
     assert!(status.success(), "init through the binary");
     let status = command(&["remember", "Budget measurements need a cached token"], Some((&real.0, "")))
         .status()
@@ -229,7 +234,6 @@ fn the_light_cli_meets_its_size_and_latency_budgets() {
         println!("peak memory over TLS:   {kb} KiB");
         assert!(kb > 0 && kb <= 10_000, "peak memory at most 10 MB: {kb} KiB");
     }
-    let _ = std::fs::remove_dir_all(&home);
     assert!(
         u50 <= Duration::from_millis(3) && u95 <= Duration::from_millis(6),
         "the Unix socket budget: p50 {u50:?}, p95 {u95:?}"
