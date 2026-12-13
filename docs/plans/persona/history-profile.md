@@ -72,6 +72,26 @@ matches. The bounded variant needed 40 internal statements there, compared
 with five for the default. Large holes in the ID sequence or very selective
 filters could make fixed-width ranges expensive.
 
+## Larger snapshot
+
+The second backup contained 96,256 logical rows and 384,608 closed versions.
+The same three plans again agreed on the ordered digest of every selected
+column. All five cases returned 4,097 rows, including the window probe.
+
+| Knowledge position | Default ms | Forced index ms | Bounded ranges ms | Default → bounded VM steps |
+|---|---:|---:|---:|---:|
+| Latest | 391.84 | 12.33 | 13.71 | 32,606,596 → 792,652 |
+| Insert 128 rows before the end | 364.59 | 13.62 | 12.38 | 32,565,934 → 795,926 |
+| Insert halfway through | 182.00 | 985.93 | 17.77 | 16,245,934 → 795,926 |
+| Insert one tenth through | 46.16 | 1,889.81 | 13.51 | 3,154,605 → 795,617 |
+| Latest, only every 16th row qualifies | 244.07 | 22.66 | 42.70 | 22,547,921 → 2,680,041 |
+
+The default query's instruction count increased with the length of the
+closed-version history. The bounded query used almost the same number of
+instructions for both latest-revision snapshots. On the sparse control it
+needed 129 statements to the default's 17. This makes sparsity and erasure
+gaps important test dimensions for a follow-up implementation.
+
 ## Before changing the reader
 
 1. Preserve the visibility and privacy semantics of the original CTE. Seek
