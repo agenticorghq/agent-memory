@@ -116,6 +116,9 @@ fn mem_rid(txn: &dyn ReadTxn, id: &Uuid) -> R<Option<MemRid>> {
 
 fn node(txn: &mut dyn WriteTxn, n: &NodeRec, policy: ConflictPolicy) -> R<ImportEffect> {
     let id = n.id.hyphenated();
+    if txn.tombstone(&id)?.is_some() {
+        return Err(err(StoreErrorKind::Conflict, "a deleted node cannot be restored by import"));
+    }
     if let Some(rid) = txn.node_by_id(&n.id)? {
         let e = existing(policy, "node", &id)?;
         if e == ImportEffect::Overwritten {

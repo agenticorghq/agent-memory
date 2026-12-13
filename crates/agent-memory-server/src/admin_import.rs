@@ -9,6 +9,8 @@
 //! was, so a process killed anywhere resumes: a batch that may have committed is applied again
 //! (every record is idempotent by id; `fail` becomes `skip` for that one batch).
 
+mod privacy;
+
 use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -221,6 +223,7 @@ fn line_text(buf: &[u8], n: u64) -> Result<&str, ApiError> {
 
 /// What reading a whole stream found.
 struct Verified {
+    ledger: privacy::Ledger,
     header: Header,
     footer: Footer,
     /// Where the first record after the header starts, and where the footer line starts.
@@ -241,6 +244,7 @@ fn verify(path: &Path) -> Result<Verified, ApiError> {
     let (mut at, mut n) = (0u64, 0u64);
     let mut hasher = blake3::Hasher::new();
     let mut counts: BTreeMap<String, u64> = BTreeMap::new();
+    let mut ledger = privacy::Ledger::default();
     let (mut header, mut footer, mut first) = (None::<Header>, None::<(Footer, u64)>, 0);
     while next_line(&mut r, &mut buf)? {
         n += 1;
@@ -263,6 +267,7 @@ fn verify(path: &Path) -> Result<Verified, ApiError> {
                 _ if header.is_none() => return Err(bad("the stream does not start with a header")),
                 ExportRecord::Footer(f) => footer = Some((f, at)),
                 other => {
+                    ledger.observe(&other)?;
                     *counts.entry(other.type_name().to_string()).or_default() += 1;
                     hasher.update(&buf);
                 }
@@ -279,6 +284,7 @@ fn verify(path: &Path) -> Result<Verified, ApiError> {
         return Err(bad("the footer's counts do not match the stream's records"));
     }
     Ok(Verified {
+        ledger,
         header,
         footer,
         first,
@@ -474,6 +480,7 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
         .active(&target)?
         .ok_or_else(|| ApiError::not_found("no such agent").field("agent_id"))?;
     let tuning = gw.import_tuning();
+    let mut epoch = v.ledger.check(store.read()?.as_ref())?;
     // `fail`: nothing is committed when the target holds any record of the stream.
     if policy == ConflictPolicy::Fail && !resuming && !ck.created {
         let mut r = BufReader::new(File::open(path).map_err(|e| io_err("the stream", e))?);
@@ -527,10 +534,11 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
             policy
         };
         let map = ck.map.clone();
-        let ((applied, skipped, map), _) =
+        let ((applied, skipped, map, next_epoch), _) =
             gw.engine
                 .lanes()
                 .submit(&target, store.clone(), Priority::Pipeline, move |txn: &mut dyn WriteTxn| {
+                    privacy::check_batch(txn, epoch.as_deref())?;
                     let (mut applied, mut skipped, mut map) = (0u64, 0u64, map);
                     for mut r in batch {
                         map.rewrite(&mut r);
@@ -541,8 +549,9 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
                             _ => applied += 1,
                         }
                     }
-                    Ok((applied, skipped, map))
+                    Ok((applied, skipped, map, txn.meta_value("privacy_epoch")?))
                 })?;
+        epoch = next_epoch;
         batches += 1;
         if tuning.fault.is_some_and(|f| f.before_checkpoint && f.after_batches == batches) {
             return Err(ApiError::new(ErrorCode::Unavailable, "import interrupted (test fault)"));
@@ -570,6 +579,7 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
     gw.engine
         .lanes()
         .submit(&target, store.clone(), Priority::Pipeline, move |txn: &mut dyn WriteTxn| {
+            privacy::check_batch(txn, epoch.as_deref())?;
             if txn.self_node().map_err(import_error)?.is_none() {
                 txn.put_nodes(&[self_node(&display, node_id, now)]).map_err(import_error)?;
             }

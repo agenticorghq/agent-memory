@@ -14,6 +14,9 @@ use agent_memory_server::BackendChoice;
 use prost::Message;
 use support::*;
 
+#[path = "a11_admin/erasure.rs"]
+mod erasure;
+
 fn world(backend: BackendChoice) -> World {
     World::start(Opts {
         backend,

@@ -277,7 +277,14 @@ fn meta(txn: &mut dyn WriteTxn, m: &MetaRec, policy: ConflictPolicy) -> R<Import
             format!("an unknown store_meta key {:?}", m.key),
         ));
     }
-    match txn.meta_value(&m.key)? {
+    let current = txn.meta_value(&m.key)?;
+    if m.key == crate::model::forget::PRIVACY_EPOCH_KEY {
+        let incoming = m.value.parse::<u64>().map_err(|_| conflict("invalid privacy epoch"))?;
+        if crate::model::forget::privacy_epoch(txn)?.is_some_and(|epoch| incoming < epoch) {
+            return Ok(ImportEffect::Skipped);
+        }
+    }
+    match current {
         Some(v) if v == m.value => Ok(ImportEffect::Skipped),
         Some(_) if policy != ConflictPolicy::Overwrite => existing(policy, "store_meta key", &m.key),
         have => {
