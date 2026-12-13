@@ -177,6 +177,13 @@ impl CodeIndex {
 
     /// The `k'` entries nearest to the query's centred code (Hamming), among the admitted ones.
     pub fn candidates(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> Vec<VecRid> {
+        let mut out: Vec<_> = self.shortlist(query, k_prime, admit).collect();
+        out.sort_unstable();
+        out.into_iter().map(|(_, rid)| rid).collect()
+    }
+
+    /// Selects the same nearest entries in row ID order for the store reads.
+    fn shortlist(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> impl Iterator<Item = (u16, VecRid)> + '_ {
         let q = pack(&centred_code(query, &self.centre), self.words);
         let mut dist: Vec<u16> = Vec::with_capacity(self.rids.len());
         popcount::distances(&self.codes, self.words, &q, &mut dist);
@@ -188,24 +195,28 @@ impl CodeIndex {
                 hist[usize::from(*d)] += 1;
             }
         }
-        // The smallest distance whose cumulative count reaches k'.
-        let (mut seen, mut threshold) = (0usize, hist.len());
+        // Keep all rows below the cutoff and only enough ties to fill the shortlist. Rows
+        // are stored in increasing rid order, so the first ties match a sort by (distance, rid).
+        let (mut below, mut threshold) = (0usize, hist.len());
         for (d, n) in hist.iter().enumerate() {
-            seen += n;
-            if seen >= k_prime {
+            if below + n >= k_prime {
                 threshold = d;
                 break;
             }
+            below += n;
         }
-        let mut out: Vec<(u16, VecRid)> = dist
-            .iter()
-            .enumerate()
-            .filter(|(_, d)| usize::from(**d) <= threshold && **d != u16::MAX)
-            .map(|(i, d)| (*d, self.rids[i]))
-            .collect();
-        out.sort_unstable();
-        out.truncate(k_prime);
-        out.into_iter().map(|(_, r)| r).collect()
+        let mut ties = k_prime - below;
+        dist.into_iter().zip(self.rids.iter().copied()).filter(move |(d, _)| {
+            if *d == u16::MAX {
+                return false;
+            }
+            let d = usize::from(*d);
+            if d == threshold && ties > 0 {
+                ties -= 1;
+                return true;
+            }
+            d < threshold
+        })
     }
 }
 
@@ -229,7 +240,18 @@ pub fn rerank(
     // In `rid` order: neighbouring rows share the B-tree's pages and the disk's read-ahead.
     let mut sorted = candidates.to_vec();
     sorted.sort_unstable();
-    let mut scored = txn.score_vectors(space, &sorted, query)?;
+    rerank_sorted(txn, space, query, &sorted, k, f)
+}
+
+fn rerank_sorted(
+    txn: &dyn ReadTxn,
+    space: SpaceId,
+    query: &[f32],
+    candidates: &[VecRid],
+    k: usize,
+    f: &MemoryFilter,
+) -> Result<Vec<(MemRid, f32)>, StoreError> {
+    let mut scored = txn.score_vectors(space, candidates, query)?;
     scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     // The filter on the memory rows, best first, a chunk at a time until `k` pass: the code flags
     // already left out most rows the filter refuses, so the first chunk usually holds them all
@@ -333,11 +355,11 @@ impl Codes {
     /// cosine, in the snapshot `txn`. `Ok(None)` when the store has no such space (no vectors
     /// yet). The index is built on the first call for the store and space.
     pub fn search(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
-        if !txn.spaces()?.iter().any(|s| s.name == q.space) {
+        let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == q.space) else {
             return Ok(None);
-        }
+        };
         let pending = self.drain(agent, txn)?;
-        self.search_with(agent, txn, q, &pending)
+        Ok(Some(self.search_with(agent, txn, &space, q, &pending)?))
     }
 
     /// The memories whose flags changed since the last search of this agent (taken: the caller
@@ -362,29 +384,31 @@ impl Codes {
         &self,
         agent: &AgentId,
         txn: &dyn ReadTxn,
+        space: &EmbeddingSpace,
         q: &VectorQuery<'_>,
         pending: &[MemRid],
-    ) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
-        let (space_name, query, k, f, deep, k_prime) = (q.space, q.vector, q.k, q.filter, q.deep, q.candidates());
-        let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == space_name) else {
-            return Ok(None);
-        };
-        let slot = self.slot(agent, space_name);
+    ) -> Result<Vec<(MemRid, f32)>, ApiError> {
+        let slot = self.slot(agent, &space.name);
         {
             let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
             match g.as_mut() {
-                None => *g = Some(CodeIndex::load(&space, txn)?),
-                Some(ix) => {
+                None => *g = Some(CodeIndex::load(space, txn)?),
+                Some(ix) if !pending.is_empty() => {
                     for (_, row) in txn.codes_of(space.id, pending)? {
                         ix.set_flags(row.rid, row.flags);
                     }
                 }
+                Some(_) => {}
             }
         }
-        let g = slot.read().unwrap_or_else(|e| e.into_inner());
-        let Some(ix) = g.as_ref() else { return Ok(None) };
-        let cands = ix.candidates(query, k_prime, |fl| admits_flags(f, deep, fl));
-        Ok(Some(rerank(txn, space.id, query, &cands, k, f)?))
+        let candidates: Vec<_> = {
+            let g = slot.read().unwrap_or_else(|e| e.into_inner());
+            let ix = g.as_ref().expect("code index initialized before search");
+            ix.shortlist(q.vector, q.candidates(), |fl| admits_flags(q.filter, q.deep, fl))
+                .map(|(_, rid)| rid)
+                .collect()
+        };
+        Ok(rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?)
     }
 }
 
@@ -395,14 +419,16 @@ impl Codes {
     pub fn search_keys(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
         let name = format!("{}{}", q.space, crate::model::vectors::ASIDE_SUFFIX);
         let spaces = txn.spaces()?;
-        if !spaces.iter().any(|s| s.name == q.space || s.name == name) {
+        let main = spaces.iter().find(|s| s.name == q.space);
+        let aside = spaces.iter().find(|s| s.name == name);
+        if main.is_none() && aside.is_none() {
             return Ok(None);
         }
         // Both indexes take the same changed memories: a status change reaches the aside codes too.
         let pending = self.drain(agent, txn)?;
-        let main = self.search_with(agent, txn, q, &pending)?;
-        let aside = self.search_with(agent, txn, &VectorQuery { space: &name, ..*q }, &pending)?;
+        let main = main.map(|space| self.search_with(agent, txn, space, q, &pending)).transpose()?;
         let Some(aside) = aside else { return Ok(main) };
+        let aside = self.search_with(agent, txn, aside, q, &pending)?;
         let mut best: HashMap<MemRid, f32> = HashMap::new();
         for (r, c) in main.into_iter().flatten().chain(aside) {
             let e = best.entry(r).or_insert(c);
@@ -561,9 +587,8 @@ mod tests {
         assert!(centred_small > plain + 0.05, "centred {centred_small} vs plain {plain}");
     }
 
-    #[test]
-    fn upsert_flags_remove_and_admission() {
-        let space = EmbeddingSpace {
+    fn one_word_space() -> EmbeddingSpace {
+        EmbeddingSpace {
             id: 3,
             name: "t".into(),
             model: "t".into(),
@@ -577,14 +602,18 @@ mod tests {
             center_hash: String::new(),
             state: SpaceState::Active,
             created_at: 0,
-        };
+        }
+    }
+
+    #[test]
+    fn upsert_flags_remove_and_admission() {
         let hot = code_flags(Tier::Hot, Status::Active, false);
         let row = |r: u64, b: u8| CodeRow {
             rid: VecRid(r),
             code: vec![b; 8],
             flags: hot,
         };
-        let mut ix = CodeIndex::build(&space, vec![row(1, 0xff), row(2, 0x00)]);
+        let mut ix = CodeIndex::build(&one_word_space(), vec![row(1, 0xff), row(2, 0x00)]);
         let q = vec![1.0f32; 64];
         let f = MemoryFilter::current(0);
         let adm = |fl| admits_flags(&f, false, fl);
@@ -600,6 +629,53 @@ mod tests {
         ix.remove(VecRid(2));
         assert_eq!(ix.candidates(&q, 5, adm), vec![VecRid(3)]);
         assert_eq!(ix.len(), 2, "compacted after removals passed 10 %");
+    }
+
+    #[test]
+    fn shortlist_matches_sort_with_ties_and_filtered_rows() {
+        let hot = code_flags(Tier::Hot, Status::Active, false);
+        let cold = code_flags(Tier::Cold, Status::Active, false);
+        let mut rows = vec![
+            (2, 0xffu8, cold),
+            (4, 0xff, hot),
+            (10, 0xfe, hot),
+            (14, 0xfc, hot),
+            (16, 0xfd, hot),
+            (20, 0xef, hot),
+            (22, 0x00, hot),
+            (24, 0xf0, cold),
+            (26, 0xe7, hot),
+            (28, 0xff, hot),
+        ];
+        let mut ix = CodeIndex::with_capacity(&one_word_space(), rows.len());
+        for &(rid, byte, flags) in &rows {
+            ix.add(VecRid(rid), &[byte; 8], flags);
+        }
+        ix.remove(VecRid(4));
+        assert_eq!(ix.len(), rows.len(), "removed row remains in the index");
+        rows[1].2 = DEAD;
+        ix.add(VecRid(6), &[0xf7; 8], hot);
+        rows.push((6, 0xf7, hot));
+
+        let q = [1.0; 64];
+        let f = MemoryFilter::current(0);
+        for deep in [false, true] {
+            let admit = |flags| admits_flags(&f, deep, flags);
+            let mut sorted: Vec<_> = rows
+                .iter()
+                .filter(|&&(_, _, flags)| flags != DEAD && admit(flags))
+                .map(|&(rid, byte, _)| ((!byte).count_ones() * 8, VecRid(rid)))
+                .collect();
+            sorted.sort_unstable();
+            for k in 0..=rows.len() + 1 {
+                let expected: Vec<_> = sorted.iter().take(k).map(|&(_, rid)| rid).collect();
+                assert_eq!(ix.candidates(&q, k, admit), expected, "distance order at k={k}, deep={deep}");
+                let mut expected = expected;
+                expected.sort_unstable();
+                let actual: Vec<_> = ix.shortlist(&q, k, admit).map(|(_, rid)| rid).collect();
+                assert_eq!(actual, expected, "row ID order at k={k}, deep={deep}");
+            }
+        }
     }
 
     #[test]
