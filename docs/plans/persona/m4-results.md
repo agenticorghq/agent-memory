@@ -85,3 +85,22 @@ absence checks concern reminders. With vectors off, a one-profile immediate run 
 expected. The extended S7, S10 and S11 controls passed 82, 54 and 122 checks. S10 also
 passed with the model disabled. Calendar checks stayed at 72 exact dates and 24 correct
 unresolved cases.
+
+## Workspace and external controls
+
+The locked release workspace at `a70c7f2` passed **832 tests** with zero failures
+and five ignored (M3 had 814 passes). The short process-crash test, engineering checks,
+real embedding reference, managed reload and generated-file comparison passed. The full
+legacy suite reported 7,238 passes, zero failures and 61 skips on each of memory, SQLite
+and server. The 100k-passage BEIR NQ lexical control scored .5297 NDCG at 10 and .7432
+recall at 10. At 10k real embeddings, centered-code recall at 50 exceeded .99 on both
+sentences and NQ questions with a 1,600-row shortlist.
+
+The fixed LongMemEval-S sample stayed at 28/30 complete positives with .9722 recall,
+.8302 NDCG, .7883 MRR and .2562 F1 at 10. A multi-session question missed three required
+turns and a preference question missed one. All five unanswerable probes still returned
+material. The controlled persona gains have no demonstrated equivalent on that sample.
+The replay cache lacked all 20 requested extraction responses. No paid calls were made.
+
+The network namespace, device mapper and LazyFS controls remain blocked by missing host
+capabilities. Process kills and TLS loopback tests address different failure modes.
