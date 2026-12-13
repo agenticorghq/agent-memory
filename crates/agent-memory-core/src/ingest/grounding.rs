@@ -20,40 +20,63 @@ fn tokens(text: &str) -> impl Iterator<Item = String> + '_ {
 }
 
 fn salient(word: &str) -> bool {
-    word.chars().count() > 2
+    (word.chars().count() > 2 || word.bytes().any(|b| b.is_ascii_digit()))
         && !word.chars().all(char::is_numeric)
+        && !attribution_word(word)
         && !matches!(
             word,
             "the"
+                | "are"
                 | "and"
                 | "for"
                 | "with"
+                | "into"
                 | "that"
                 | "this"
                 | "those"
+                | "these"
+                | "than"
+                | "then"
                 | "there"
                 | "their"
                 | "they"
                 | "them"
                 | "from"
+                | "you"
+                | "your"
+                | "our"
+                | "its"
+                | "his"
+                | "her"
                 | "have"
                 | "has"
+                | "had"
+                | "did"
+                | "does"
                 | "been"
                 | "was"
                 | "were"
                 | "about"
-                | "said"
-                | "says"
+                | "when"
+                | "where"
+                | "what"
+                | "which"
+                | "who"
+                | "how"
                 | "user"
                 | "assistant"
+                | "agent"
                 | "person"
                 | "yesterday"
                 | "today"
+                | "tomorrow"
                 | "ago"
                 | "not"
                 | "never"
                 | "might"
                 | "plan"
+                | "plans"
+                | "planning"
                 | "would"
                 | "will"
                 | "could"
@@ -130,7 +153,26 @@ pub(super) fn supports_name(name: &str, spans: &[Span]) -> bool {
 }
 
 fn attribution(text: &str) -> bool {
-    tokens(text).any(|w| matches!(w.as_str(), "said" | "says" | "claimed" | "reported" | "quoted" | "told" | "asked"))
+    tokens(text).any(|w| attribution_word(&w))
+}
+
+fn attribution_word(word: &str) -> bool {
+    matches!(word, "said" | "says" | "claimed" | "reported" | "quoted" | "told" | "asked")
+}
+
+// A role prefix names whose assertion a memory describes. The word
+// "agent" can also name a component, so allow explicit third-person
+// references to that component in the source sentence.
+fn attributed_role(text: &str) -> Option<&'static str> {
+    let mut words = text.split_whitespace();
+    let first = words.next()?;
+    let subject = if first.eq_ignore_ascii_case("the") { words.next()? } else { first };
+    match subject.trim_end_matches([',', ':']).to_ascii_lowercase().as_str() {
+        "user" => Some("user"),
+        "assistant" => Some("assistant"),
+        "agent" => Some("agent"),
+        _ => None,
+    }
 }
 
 fn contains_quote(text: &str) -> bool {
@@ -160,16 +202,27 @@ fn spans(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
         .filter(|r| !r.is_empty())
 }
 
-/// Find source sentences with content overlap, without attributing quoted speech to the
-/// speaker or accepting a positive paraphrase of a negated or tentative source statement.
+/// Find source sentences with content overlap and consistent speaker, quotation and polarity.
 pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
     let words: Vec<_> = tokens(text).filter(|w| salient(w)).collect();
     let claim: HashSet<_> = words.iter().map(|w| stem(w)).collect();
+    // A single anchor can identify a terse claim. Longer claims need corroborating
+    // content in the same sentence, with repeated words counted once.
+    let minimum_anchors = claim.len().div_ceil(2).max(1);
+    let role = attributed_role(text);
     let (negative, uncertain, attributed) = (negated(text), tentative(text), attribution(text));
     let mut found = Vec::new();
     for message in cited {
+        let direct = match role {
+            Some("agent") => message.role.eq_ignore_ascii_case("assistant"),
+            Some(role) => message.role.eq_ignore_ascii_case(role),
+            None => true,
+        };
         for bytes in spans(&message.text) {
             let source = &message.text[bytes.clone()];
+            if !direct && !(role == Some("agent") && tokens(source).any(|w| w == "agent")) {
+                continue;
+            }
             if source.ends_with('?')
                 || (!negative && negated(source))
                 || (!uncertain && tentative(source))
@@ -177,7 +230,14 @@ pub(super) fn support(text: &str, cited: &[&EpisodeMessage]) -> Vec<Span> {
             {
                 continue;
             }
-            if tokens(source).filter(|w| salient(w)).any(|w| claim.contains(stem(&w))) {
+            let mut matching = HashSet::new();
+            let supported = tokens(source).filter(|w| salient(w)).any(|w| {
+                if let Some(anchor) = claim.get(stem(&w)) {
+                    matching.insert(*anchor);
+                }
+                matching.len() >= minimum_anchors
+            });
+            if supported {
                 found.push(Span {
                     seq: message.seq,
                     bytes,
@@ -194,20 +254,21 @@ mod tests {
     use super::*;
     use crate::model::enums::Trust;
 
+    fn message(seq: u32, role: &str, text: &str) -> EpisodeMessage {
+        EpisodeMessage {
+            seq,
+            role: role.into(),
+            source: Trust::Person,
+            name: None,
+            text: text.into(),
+            memories: vec![],
+            injected: false,
+        }
+    }
+
     #[test]
     fn unrelated_questions_quoted_claims_negation_and_tentative_sources() {
-        let find = |text: &str, source: &str| {
-            let message = EpisodeMessage {
-                seq: 2,
-                role: "user".into(),
-                source: Trust::Person,
-                name: None,
-                text: source.into(),
-                memories: vec![],
-                injected: false,
-            };
-            support(text, &[&message])
-        };
+        let find = |text: &str, source: &str| support(text, &[&message(2, "user", source)]);
         let text = "The user completed the migration.";
         for source in [
             "The meeting happened yesterday.",
@@ -226,5 +287,42 @@ mod tests {
         assert_eq!(&source[span.bytes.clone()], " I completed the migration.");
         assert!(!find("The user might complete the migration.", "I might complete the migration.").is_empty());
         assert!(!find("The user didn't complete the migration.", "I didn't complete the migration.").is_empty());
+    }
+
+    #[test]
+    fn longer_claims_require_distinct_content_in_one_sentence() {
+        let source = message(3, "user", "The budget, budget, budget came yesterday. The library opens soon.");
+        assert!(support("The user reported that the library budget funds renovations yesterday.", &[&source]).is_empty());
+
+        let source = message(4, "user", "I kept the library budget for repairs.");
+        assert_eq!(support("The user reserved the library budget for repairs.", &[&source]).len(), 1);
+
+        let source = message(5, "user", "I opened Alder on 2025-03-10.");
+        assert_eq!(support("The user launched Alder on 2025-03-10.", &[&source]).len(), 1);
+
+        let source = message(6, "user", "I picked R2.");
+        assert_eq!(support("The user chose R2.", &[&source]).len(), 1);
+    }
+
+    #[test]
+    fn explicit_role_claims_require_evidence_from_that_role() {
+        let assistant = message(1, "assistant", "I prefer concise reports. The dashboard uses SQLite.");
+        let user = message(2, "user", "I prefer concise reports. The agent runtime uses Rust.");
+        let claim = "The user prefers concise reports.";
+        assert!(support(claim, &[&assistant]).is_empty());
+        let found = support(claim, &[&assistant, &user]);
+        assert_eq!(found.iter().map(|span| span.seq).collect::<Vec<_>>(), vec![2]);
+
+        assert!(support("User: I prefer concise reports.", &[&assistant]).is_empty());
+        assert!(support(
+            "The agent runs a neighborhood book club.",
+            &[&message(3, "user", "I run a neighborhood book club.")]
+        )
+        .is_empty());
+        let claim = "The agent prefers concise reports.";
+        assert!(support(claim, &[&user]).is_empty());
+        assert_eq!(support(claim, &[&assistant]).len(), 1);
+        assert_eq!(support("The dashboard uses SQLite.", &[&assistant]).len(), 1);
+        assert_eq!(support("The agent runtime uses Rust.", &[&user]).len(), 1);
     }
 }
