@@ -10,16 +10,26 @@ use crate::storage::*;
 use crate::text::fts;
 
 fn terms(text: &str) -> HashSet<String> {
-    fts::terms(text)
+    // Porter maps some auxiliaries (e.g. "was") to nonwords. Remove them
+    // before stemming as well, so they cannot break a tie between two facts.
+    fts::unicode61(text)
         .into_iter()
+        .filter(|t| !feedback::STOP.contains(&t.text.as_str()))
+        .map(|t| fts::stem(&t.text))
         .filter(|s| s.len() > 1 && !feedback::STOP.contains(&s.as_str()))
         .collect()
 }
 
 fn negated(text: &str) -> bool {
-    fts::unicode61(text)
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "no" | "not" | "never" | "neither" | "without" | "cannot"))
+    let tokens = fts::unicode61(text);
+    tokens.iter().enumerate().any(|(i, t)| match t.text.as_str() {
+        // A comparative bounds a quantity or date without denying the event.
+        "no" | "not" if tokens.get(i + 2).is_some_and(|t| t.text == "than") => {
+            !matches!(tokens[i + 1].text.as_str(), "later" | "earlier" | "more" | "less" | "fewer")
+        }
+        "no" | "not" | "never" | "neither" | "without" | "cannot" => true,
+        _ => false,
+    })
 }
 
 fn contradictory(a: &str, b: &str, left: &HashSet<String>, right: &HashSet<String>) -> bool {
@@ -36,20 +46,7 @@ fn contradictory(a: &str, b: &str, left: &HashSet<String>, right: &HashSet<Strin
     negated(a) != negated(b) || matches!((quantity(left), quantity(right)), (Some(x), Some(y)) if x != y)
 }
 
-fn focus_missing(query: &str, seen: &HashSet<String>) -> bool {
-    // In a "what is the <attribute> of ..." request, the possessor and its other
-    // properties do not supply the named attribute.
-    let tokens = fts::unicode61(query);
-    let Some(first) = tokens.first() else { return false };
-    if !matches!(first.text.as_str(), "what" | "which") {
-        return false;
-    }
-    let Some(at) = tokens.iter().position(|t| t.text == "of") else {
-        return false;
-    };
-    let head = terms(&query[..tokens[at].start]);
-    !head.is_empty() && head.is_disjoint(seen)
-}
+mod support;
 
 /// A pending hint is useful as current subject evidence only when the query names
 /// that subject as a whole token phrase. This deliberately does not use edit distance,
@@ -230,13 +227,11 @@ pub(super) fn decide(
     }
     let mut strongest = 0;
     let mut aligned = Vec::new();
-    let mut seen = HashSet::new();
     for (m, _) in head {
         let words = terms(&m.text);
         let matches = words.intersection(&topic).count();
         strongest = strongest.max(matches);
         if matches > 0 && direct.contains(&m.rid) {
-            seen.extend(words.iter().cloned());
             aligned.push((m, words, matches));
         }
     }
@@ -244,7 +239,10 @@ pub(super) fn decide(
     // justify withholding such a result.
     let detail = head.iter().any(|(m, _)| m.has_detail && direct.contains(&m.rid));
     let best = aligned.iter().map(|x| x.2).max().unwrap_or_default();
-    if !detail && snippets.is_empty() && (best == 0 || best * 2 < strongest || focus_missing(query, &seen)) {
+    if !detail
+        && snippets.is_empty()
+        && (best == 0 || best * 2 < strongest || support::missing_attribute(query, &topic, aligned.iter().map(|(_, words, _)| words)))
+    {
         return Ok("abstain");
     }
     let facts: Vec<_> = aligned
@@ -258,18 +256,16 @@ pub(super) fn decide(
             }
         }
     }
-    // When multiple records share the subject and final topic but the location request
-    // gives no discriminator, retain both for clarification. Explicit dates, predicates
-    // and linked corrections are handled by the time and slot filters instead.
-    let words = fts::unicode61(query);
-    let location = words.iter().any(|t| t.text == "where") || words.first().is_some_and(|t| t.text == "which");
-    if location && best <= 3 {
-        if let Some(last) = words.last().map(|w| fts::stem(&w.text)).filter(|s| topic.contains(s)) {
-            let alternatives: Vec<_> = facts.iter().filter(|(_, s, _)| s.contains(&last)).collect();
-            if alternatives.len() > 1 && alternatives.iter().any(|(_, s, _)| s != &alternatives[0].1) {
-                return Ok("ambiguous");
-            }
-        }
+    // Compare the competing facts on the user's actual qualifiers. The last
+    // word in a question can be a verb or a name unrelated to the requested slot.
+    if support::alternatives(
+        query,
+        &topic,
+        aligned
+            .iter()
+            .map(|(m, words, _)| (words, m.kind() == Kind::Fact && m.triple.is_none())),
+    ) {
+        return Ok("ambiguous");
     }
     Ok("answerable")
 }
@@ -285,14 +281,12 @@ mod tests {
         assert!(contradictory(a, b, &terms(a), &terms(b)));
         assert!(!contradictory(a, c, &terms(a), &terms(c)));
         assert!(!contradictory(a, a, &terms(a), &terms(a)));
+        let due = "Mira must deliver the signed proposal no later than Friday";
+        let by = "Mira must deliver the signed proposal by Friday";
+        let cancelled = "Mira must not deliver the signed proposal by Friday";
+        assert!(!contradictory(due, by, &terms(due), &terms(by)));
+        assert!(contradictory(cancelled, by, &terms(cancelled), &terms(by)));
     }
-    #[test]
-    fn the_subject_does_not_answer_an_attribute_question() {
-        let seen = terms("The serial number of the router is 8833");
-        assert!(focus_missing("What is the price of the router?", &seen));
-        assert!(!focus_missing("What is the serial number of the router?", &seen));
-    }
-
     #[test]
     fn pending_subject_requires_an_exact_token_phrase() {
         assert!(query_names_subject("Where did Mira Solen study?", "Mira Solen"));
