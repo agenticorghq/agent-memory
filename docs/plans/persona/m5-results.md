@@ -68,3 +68,36 @@ The 300-query attention and projection probe differed from baseline by at most
 warm comparisons at each of 10k and 100k returned identical ordered top-20 references.
 Numeric comparison supplements the end-to-end gates. A different processor, a near tie
 or the timing of a late vector branch can change a ranking.
+
+## Paired 100k loopback measurement
+
+M4 `a70c7f2` and M5 `8501332` used the same CLI and pinned TLS, a fresh daemon and
+a fresh copy of the same 100k SQLite store for each run. Stored vectors are synthetic.
+Query embeddings use the verified local model. One client issues 1,000 different queries
+after warming the model and index, then repeats the same queries. Default k is 20 and the
+budget is 1,000 estimated tokens. Each pair uses the same fixed input order. The first
+300 queries come from the earlier timing control. The rest sample ten distinct words
+from its sorted vocabulary with seed 42. The process order was M4 then M5, M5 then M4,
+then M4 then M5.
+
+| Run | M4 novel p50 / p95 / p99 ms | M5 novel p50 / p95 / p99 ms | Late vectors M4 / M5 |
+|---|---:|---:|---:|
+| 1 | 35.506 / 46.492 / 72.560 | 25.124 / 33.252 / 48.310 | 6 / 1 |
+| 2 | 36.017 / 45.622 / 75.430 | 24.995 / 32.554 / 42.797 | 2 / 1 |
+| 3 | 35.323 / 44.977 / 58.382 | 24.340 / 31.343 / 42.805 | 0 / 1 |
+| Pooled novel, 3,000 each | 35.680 / 45.593 / 69.435 | 24.841 / 32.374 / 43.019 | 8 / 3 |
+| Pooled repeated, 3,000 each | 14.591 / 17.564 / 24.567 | 13.672 / 17.058 / 30.295 | 0 / 0 |
+
+All 12,000 calls succeeded. No model was missing. The late branches remain in the
+percentiles. The pooled novel median was 30.4% lower. Across the three pairs, the
+mean reduction in run medians was 10.796 ms. An exact enumeration of 27 bootstrap
+resamples of the three pairs gives a nominal 95% interval of 10.382–11.022 ms.
+Three runs provide little information about variation across hosts. One candidate
+median exceeded 25 ms and repeated p99 increased 5.728 ms. The pooled result meets
+the nominal novel-query latency thresholds on this sample. It cannot certify full
+vector participation or the namespace-isolated service objective.
+
+After each repeat run a separate read of the first 200 queries captured result IDs.
+All 600 paired lists matched in order. This does not compare the original responses
+on calls with a late branch. The highest sampled daemon peak was 533,076 KiB on M4
+and 517,844 KiB on M5. This exercise used closed-loop arrivals and one warm store.
