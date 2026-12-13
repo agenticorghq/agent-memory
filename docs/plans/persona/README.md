@@ -13,6 +13,14 @@ checks.
 
 The design notes below record the plan based on the audit of `c61defdc937b`. See [M1 measurements](m1-results.md), [M2 evidence and revision](m2-results.md), [M3 hydration](m3-results.md), [M4 retention and removal](m4-results.md), [M5 performance](m5-results.md) and [M6 integration](m6-results.md) for what shipped and the measured limits. The current [specifications](../../README.md), decision ledger and generated IDL still describe the product. These milestone numbers belong to this improvement effort and do not renumber the repository's P1a, P1b or P2 work.
 
+## M8 and M9 in parallel
+
+Read the [evidence and time architecture](m8-m9-architecture.md), the
+[work packages](m8-m9-work.md) and the [lead review and evaluation gates](m8-m9-verification.md).
+Both milestones share one integration and release decision. The intended
+long-lived host retains policy, identity, binding and commitment state even
+when a factual request yields an abstention.
+
 ## Work order
 
 ```mermaid
