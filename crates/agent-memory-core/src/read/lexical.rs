@@ -221,8 +221,88 @@ fn queued(txn: &dyn ReadTxn, f: &MemoryFilter, stems: &[String], docs: &mut [u64
     Ok(out)
 }
 
+// SQLite's shared vocabulary cache admits counts of at least 5,000, accepts at most 2% row
+// drift relative to that count, and clamps cached counts to the current row total. A count
+// below 4,900 therefore came from the snapshot's vocabulary. Larger counts still go through
+// the store on every search, so the batch never extends the lifetime of an approximate count.
+const EXACT_DOCS_BELOW: u64 = 4_900;
+const MEMO_TERMS_PER_INDEX: usize = 4_096;
+
+/// Document counts reused across a batch of searches on this snapshot. Pending rows are filtered
+/// and counted afresh by each search.
+pub(crate) struct SnapshotSearch<'a> {
+    txn: &'a dyn ReadTxn,
+    memories: HashMap<String, u64>,
+    details: HashMap<String, u64>,
+}
+
+impl<'a> SnapshotSearch<'a> {
+    pub(crate) fn new(txn: &'a dyn ReadTxn) -> Self {
+        Self {
+            txn,
+            memories: HashMap::new(),
+            details: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn search(&mut self, f: &MemoryFilter, query: &str, limit: u32, cfg: &LexConfig) -> Result<LexResult, StoreError> {
+        let txn = self.txn;
+        search_inner(txn, f, query, limit, cfg, |index, stems| {
+            let memo = match index {
+                LexIndex::Memories => &mut self.memories,
+                LexIndex::Details => &mut self.details,
+            };
+            memoized_docs(memo, stems, |misses| txn.term_docs(index, misses))
+        })
+    }
+}
+
+fn memoized_docs(
+    memo: &mut HashMap<String, u64>,
+    stems: &[String],
+    fetch: impl FnOnce(&[String]) -> Result<Vec<u64>, StoreError>,
+) -> Result<Vec<u64>, StoreError> {
+    let mut misses = Vec::new();
+    let mut missing_at = Vec::new();
+    let mut docs: Vec<u64> = stems
+        .iter()
+        .enumerate()
+        .map(|(i, stem)| {
+            memo.get(stem).copied().unwrap_or_else(|| {
+                misses.push(stem.clone());
+                missing_at.push(i);
+                0
+            })
+        })
+        .collect();
+    if !misses.is_empty() {
+        let found = fetch(&misses)?;
+        if found.len() != misses.len() {
+            return Err(StoreError::new(StoreErrorKind::Integrity, "expected one document count per stem"));
+        }
+        for ((i, stem), count) in missing_at.into_iter().zip(misses).zip(found) {
+            docs[i] = count;
+            if count < EXACT_DOCS_BELOW && memo.len() < MEMO_TERMS_PER_INDEX {
+                memo.insert(stem, count);
+            }
+        }
+    }
+    Ok(docs)
+}
+
 /// Runs L: up to `limit` memories (never rules) best first.
 pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg: &LexConfig) -> Result<LexResult, StoreError> {
+    search_inner(txn, f, query, limit, cfg, |index, stems| txn.term_docs(index, stems))
+}
+
+fn search_inner(
+    txn: &dyn ReadTxn,
+    f: &MemoryFilter,
+    query: &str,
+    limit: u32,
+    cfg: &LexConfig,
+    mut term_docs: impl FnMut(LexIndex, &[String]) -> Result<Vec<u64>, StoreError>,
+) -> Result<LexResult, StoreError> {
     // Recall caps the input at 2,000 bytes. Look up frequencies before applying
     // the MATCH term budget, so a long prefix of absent terms cannot evict a hit.
     let terms = collect_terms(query, super::recall::MAX_QUERY / 2);
@@ -230,9 +310,9 @@ pub fn search(txn: &dyn ReadTxn, f: &MemoryFilter, query: &str, limit: u32, cfg:
         return Ok(LexResult::default());
     }
     let stems: Vec<String> = terms.iter().map(|t| t.stem.clone()).collect();
-    let mut mem_docs = txn.term_docs(LexIndex::Memories, &stems)?;
+    let mut mem_docs = term_docs(LexIndex::Memories, &stems)?;
     let mut pending = queued(txn, f, &stems, &mut mem_docs)?;
-    let det_docs = txn.term_docs(LexIndex::Details, &stems)?;
+    let det_docs = term_docs(LexIndex::Details, &stems)?;
     let (terms, mem_docs, det_docs, unmatched_all) = if terms.len() > cfg.max_terms {
         // Keep the `max_terms` terms in the fewest memories; the terms no memory has stay reported.
         let unmatched_all: Vec<String> = terms
@@ -324,5 +404,46 @@ mod tests {
         assert_eq!(stems, ["deploi", "and", "the", "tool", "ca", "march"]);
         assert_eq!(t[0].written, "Deploys");
         assert_eq!(t[4].written, "Ça");
+    }
+
+    #[test]
+    fn memo_reuses_exact_counts_and_refetches_possible_approximations() {
+        let mut memo = HashMap::new();
+        let stems = ["absent".into(), "exact".into(), "frequent".into()];
+        let expected = vec![0, EXACT_DOCS_BELOW - 1, EXACT_DOCS_BELOW];
+        let first = memoized_docs(&mut memo, &stems, |misses| {
+            assert_eq!(misses, stems);
+            Ok(expected.clone())
+        })
+        .unwrap();
+        assert_eq!(first, expected);
+
+        let second = memoized_docs(&mut memo, &stems, |misses| {
+            assert_eq!(misses, ["frequent"]);
+            Ok(vec![EXACT_DOCS_BELOW + 1])
+        })
+        .unwrap();
+        assert_eq!(second, [0, EXACT_DOCS_BELOW - 1, EXACT_DOCS_BELOW + 1]);
+    }
+
+    #[test]
+    fn cached_and_fresh_document_counts_score_rows_identically() {
+        let stats = LexStats { rows: 80, tokens: 600 };
+        let mut memo = HashMap::new();
+        let first = query_terms("quartz giraffe").into_iter().map(|t| t.stem).collect::<Vec<_>>();
+        let second = query_terms("raven quartz hyena").into_iter().map(|t| t.stem).collect::<Vec<_>>();
+        memoized_docs(&mut memo, &first, |_| Ok(vec![27, 4])).unwrap();
+        let cached = memoized_docs(&mut memo, &second, |misses| {
+            assert_eq!(misses, [second[0].clone(), second[2].clone()]);
+            Ok(vec![11, 0])
+        })
+        .unwrap();
+        let fresh = [11, 27, 0];
+        for cols in [["Quartz and raven drift.", "sensor"], ["Quartz calibrates the sensor.", "raven"]] {
+            let (freq, len) = row_frequencies(&cols, &MEMORY_WEIGHTS, &second);
+            let score = bm25(&stats, &fresh, &freq, len);
+            assert!(score > 0.0);
+            assert_eq!(bm25(&stats, &cached, &freq, len), score);
+        }
     }
 }

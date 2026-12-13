@@ -20,6 +20,7 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::model::enums::Stage;
 use crate::ports::{EmbedderState, EmbeddingSpaceSpec, Purpose};
+use crate::read::lexical::{LexConfig, SnapshotSearch};
 use crate::storage::*;
 
 use super::{jobs, StageCtx};
@@ -48,9 +49,9 @@ fn words(t: &str) -> std::collections::HashSet<String> {
 }
 
 /// Novelty without a vector: one minus the best word overlap (Jaccard) with the top lexical hits.
-fn lexical_novelty(snap: &dyn ReadTxn, now: Millis, m: &Memory) -> Option<f32> {
+fn lexical_novelty(search: &mut SnapshotSearch<'_>, now: Millis, m: &Memory) -> Option<f32> {
     let f = MemoryFilter::current(now);
-    let hits = crate::read::lexical::search(snap, &f, &m.text, 4, &crate::read::lexical::LexConfig::default()).ok()?;
+    let hits = search.search(&f, &m.text, 4, &LexConfig::default()).ok()?;
     let mine = words(&m.text);
     if mine.is_empty() {
         return None;
@@ -149,6 +150,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     }
     // Novelty and spotting read a fresh snapshot, still outside any write transaction.
     let snap = store.read()?;
+    let mut lexical = SnapshotSearch::new(snap.as_ref());
     let now = engine.now();
     let encoding: std::collections::HashSet<JobRid> = leases.iter().filter(|l| l.kind == JobKind::Encode).map(|l| l.job).collect();
     let spec = space_spec(engine);
@@ -177,7 +179,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                     }
                 }
                 if novelty.is_none() {
-                    novelty = lexical_novelty(snap.as_ref(), now, m).or(Some(1.0));
+                    novelty = lexical_novelty(&mut lexical, now, m).or(Some(1.0));
                 }
             }
             Some((
