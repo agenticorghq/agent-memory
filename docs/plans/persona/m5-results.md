@@ -123,3 +123,42 @@ settling on each backend. SQLite passed 44/44 on reopen and under strict scoring
 Both direct engines passed 42/42 executed with two server-only cases unsupported.
 The invalid size control exited 2. At 1,000 memories with real embeddings SQLite
 passed 44/44, with 17/17 complete primary results and .9091 NDCG at 10.
+
+## Workspace and independent controls
+
+The release workspace passed **844 tests**, with zero failures and five ignored
+(M4 had 832 passes). The checks included the real Granite reference vectors and
+single-query projection boundaries, tokenization, managed reload, access, erasure,
+crash recovery and code generation. The shipping CLI build and standalone codegen
+check passed. Each of the SQLite, memory and server legacy suites passed 7,238
+steps with 61 skipped. The calendar replay passed 72 exact dates and 24 intended
+unresolved cases. Both S10 vector settings passed all 54 steps.
+
+On the fixed LongMemEval-S sample, complete evidence remained at 28/30 and
+recall / NDCG / MRR / F1 at 10 remained .9722 / .8302 / .7883 / .2562. The mean pack
+used 967.2 estimated tokens. One multi-session question missed three required turns
+and a preference question missed one. All five unanswerable probes still returned
+material. All 20 extraction replays lacked recorded responses. The process exited
+successfully but this supplies no evidence about live extraction fidelity.
+
+### 10k real-vector corpus
+
+The 1,600-row shortlist achieved .9963 recall at 50 on 1,000 sentence queries and
+.9953 on 1,000 NQ queries. The separate 100k-passage lexical control with 3,452
+judged queries scored .5297 NDCG and .7432 recall at 10, unchanged from M4.
+Times below are warm in-process p50 / p95 / p99 in milliseconds, 300 calls per cell.
+The full unrendered M5 row had zero late vectors.
+
+| Condition | M4 | M5 |
+|---|---:|---:|
+| Lexical and graph | 3.4 / 4.7 / 5.8 | 3.3 / 4.7 / 6.6 |
+| Full, no rendering | 24.9 / 31.3 / 38.7 | 15.5 / 21.6 / 30.9 |
+| Text, 1k tokens, k 20 | 25.4 / 33.6 / 39.2 | 15.6 / 20.0 / 24.9 |
+| Text, 1k tokens, k 20, fast reranker | 42.6 / 54.5 / 67.4 | 32.2 / 44.2 / 68.2 |
+| Text, 12k tokens, k 200 | 30.1 / 38.0 / 49.3 | 20.5 / 29.4 / 55.2 |
+| Text, 12k tokens, k 200, fast reranker | 46.3 / 57.7 / 63.6 | 35.8 / 47.7 / 52.7 |
+
+Tail latency increased for the lexical control, the small reranked pack and the
+large default pack. The reranker still costs more than the standard median target.
+The host denied network namespace creation, had no mounted LazyFS and lacked
+block fault-injection prerequisites. All three checks remain open.
