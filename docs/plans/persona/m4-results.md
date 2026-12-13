@@ -60,3 +60,28 @@ work. The other cases retain their original extraction settings.
 Settled, vectors off, one persona per run. Both server backends passed 44/44. Both engine
 adapters passed 42/42 executed. Two additional cases use server hook parsing and remain
 unsupported on the direct engine. Keep these denominators separate.
+
+## Persona results
+
+Seed 42, four profiles per split, settled server, local Granite vectors, no cross-encoder.
+The table counts only the first fit iteration. The second returned the same rankings and
+pass counts on both backends. Confirmation ran once on SQLite. Development and confirmation
+use generated fixtures. They do not measure performance on arbitrary conversations.
+
+| Measure | M1 fit | M3 fit | M4 fit | M4 confirmation |
+|---|---:|---:|---:|---:|
+| Passed / executed | 100/160 | 172/172 | 176/176 | 176/176 |
+| Unsupported | 12 | 4 | 0 | 0 |
+| Complete primary evidence at 10 | 64/64 | 68/68 | 68/68 | 68/68 |
+| Primary NDCG / MRR at 10 | .9466 / .9375 | .9603 / .9412 | .9603 / .9412 | .9494 / .9265 |
+| Complete episode evidence at 10 | 16/16 | 16/16 | 16/16 | 16/16 |
+| False factual injections | 40/44 | 0/44 | 0/44 | 0/44 |
+| Stale extraction rejected with surviving control | — | — | 4/4 | 4/4 |
+
+Abstention precision was 1.0 on the 44 factual abstentions per split. Four additional
+absence checks concern reminders. With vectors off, a one-profile immediate run passed
+44/44 on each backend, including the five previously failing cases. SQLite also passed
+44/44 after reopen and 44/44 under `--strict`. The invalid size control exited 2 as
+expected. The extended S7, S10 and S11 controls passed 82, 54 and 122 checks. S10 also
+passed with the model disabled. Calendar checks stayed at 72 exact dates and 24 correct
+unresolved cases.
