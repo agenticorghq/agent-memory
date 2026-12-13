@@ -1,19 +1,24 @@
 //! The decay sweep (model §6, ingestion §12): in the sleep cycle's slot, the memories whose
 //! `tier_check_at` has come are re-evaluated, move between `hot`, `warm` and `cold` (with the
-//! pinned exceptions), get their next check solved, and the details whose archive time has come
-//! are archived. Each batch is one short lane transaction at maintenance priority.
+//! retention exceptions), and get their next check solved. Due details are archived or scheduled
+//! for another check. Each batch is one short lane transaction at maintenance priority.
+
+use std::collections::{HashMap, HashSet};
 
 use agent_memory_proto::v1::EventKind;
 
 use crate::engine::Engine;
 use crate::error::ApiError;
-use crate::model::activation::{decay_for, Activation, Use};
-use crate::model::enums::Tier;
+use crate::model::activation::{decay_for, Activation, Use, DAY_MS};
+use crate::model::enums::{Kind, Sensitivity, Stage, Status, Tier, Trust};
+use crate::read::privacy::Privacy;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 
 /// Memories re-evaluated per lane transaction.
 pub const BATCH: u32 = 200;
+const WITNESSES: u32 = 16;
+const HIGH_SALIENCE: f32 = 0.6;
 
 /// What a batch did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -28,22 +33,141 @@ pub struct Step {
 /// `T_arch` of model §4.6: detail stays hot at `S ≥ 0.6`, is archived after 30 days at
 /// `0.3 ≤ S < 0.6` and after 7 days below 0.3.
 pub fn archive_after_ms(salience: f32) -> Option<i64> {
-    if salience >= 0.6 {
+    if salience >= HIGH_SALIENCE {
         None
     } else if salience >= 0.3 {
-        Some(30 * crate::model::activation::DAY_MS)
+        Some(30 * DAY_MS)
     } else {
-        Some(7 * crate::model::activation::DAY_MS)
+        Some(7 * DAY_MS)
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Protection {
+    #[default]
+    None,
+    Summary,
+    Full,
+}
+
+fn current(m: &Memory, now: Millis) -> bool {
+    can_pin(m, now) && m.valid_from <= now
+}
+
+fn can_pin(m: &Memory, now: Millis) -> bool {
+    matches!(m.status, Status::Active | Status::Probation) && m.valid_to.is_none_or(|end| end > now) && !m.stale
+}
+
+fn durable_fact(m: &Memory) -> bool {
+    m.kind() == Kind::Fact
+        && m.stage >= Stage::Linked
+        && m.sensitivity == Sensitivity::Normal
+        && m.trust != Trust::External
+        && !matches!(m.origin, Origin::Reflection | Origin::Projection)
+        && (important_fact(m) || (m.subject_rid.is_some() && m.object_rid.is_some() && m.triple.is_some()))
+}
+
+fn important_fact(m: &Memory) -> bool {
+    m.appraisal.salience >= HIGH_SALIENCE && matches!(m.trust, Trust::Admin | Trust::System | Trust::Person)
+}
+
+fn linked_peers(txn: &dyn ReadTxn, rid: MemRid, dir: Direction, kind: LinkType, limit: u32) -> Result<Vec<MemRid>, ApiError> {
+    Ok(txn
+        .links(&[rid], dir, Some(&[kind]), limit)?
+        .into_iter()
+        .map(|link| if link.from == rid { link.to } else { link.from })
+        .collect())
+}
+
+fn conflicting(txn: &dyn ReadTxn, privacy: &Privacy, m: &Memory, now: Millis) -> Result<bool, ApiError> {
+    let peers = linked_peers(txn, m.rid, Direction::Both, LinkType::Contradicts, WITNESSES + 1)?;
+    if peers.len() > WITNESSES as usize {
+        return Ok(true);
+    }
+    let hidden = privacy.hidden_memories(txn, &peers)?;
+    Ok(txn
+        .memories(&peers)?
+        .iter()
+        .any(|peer| current(peer, now) && !hidden.contains(&peer.rid)))
+}
+
+fn corroborated(txn: &dyn ReadTxn, privacy: &Privacy, m: &Memory, now: Millis) -> Result<bool, ApiError> {
+    let direction = if m.appraisal.salience >= HIGH_SALIENCE {
+        Direction::Both
+    } else {
+        Direction::In
+    };
+    let peers = linked_peers(txn, m.rid, direction, LinkType::Supports, WITNESSES)?;
+    let hidden = privacy.hidden_memories(txn, &peers)?;
+    for peer in txn.memories(&peers)? {
+        if !hidden.contains(&peer.rid) && super::link::independent_support(txn, m, &peer, now)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Recheck the current rows and their evidence inside the maintenance transaction. Pinning
+/// protects detail as well as the summary. Independent support on its own preserves the summary.
+pub(super) fn protections(txn: &dyn ReadTxn, rows: &[Memory], now: Millis) -> Result<HashMap<MemRid, Protection>, ApiError> {
+    let rids: Vec<_> = rows.iter().filter(|m| can_pin(m, now)).map(|m| m.rid).collect();
+    let pinned: HashSet<_> = txn.pinned(&rids, now)?.into_iter().collect();
+    let candidates: Vec<_> = rows
+        .iter()
+        .filter(|m| pinned.contains(&m.rid) || (current(m, now) && durable_fact(m)))
+        .collect();
+    if candidates.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let privacy = Privacy::load(txn)?;
+    let rids: Vec<_> = candidates.iter().map(|m| m.rid).collect();
+    let hidden = privacy.hidden_memories(txn, &rids)?;
+    let mut out = HashMap::new();
+    for m in candidates.into_iter().filter(|m| !hidden.contains(&m.rid)) {
+        let protection = if pinned.contains(&m.rid) {
+            Protection::Full
+        } else {
+            let important = important_fact(m);
+            if !(important || corroborated(txn, &privacy, m, now)?) || conflicting(txn, &privacy, m, now)? {
+                continue;
+            }
+            if important || m.appraisal.salience >= HIGH_SALIENCE {
+                Protection::Full
+            } else {
+                Protection::Summary
+            }
+        };
+        out.insert(m.rid, protection);
+    }
+    Ok(out)
+}
+
+/// Even durable evidence can be corrected or unpinned. Move a retained row out of the due
+/// window while giving the next sweep a chance to observe those changes.
+fn recheck_at(m: &Memory, now: Millis) -> Option<Millis> {
+    now.checked_add(DAY_MS).into_iter().chain(m.valid_to.filter(|end| *end > now)).min()
+}
+
+pub(super) fn archive_check_at(m: &Memory, protection: Protection, now: Millis) -> Option<Millis> {
+    let due = m.recorded_at.saturating_add(archive_after_ms(m.appraisal.salience)?);
+    if due <= now && protection == Protection::Full {
+        recheck_at(m, now)
+    } else {
+        Some(due)
     }
 }
 
 /// Writes the activation, the tier and the `tier_changed` event of one memory after a use or a
 /// check. Returns whether the tier moved.
 pub fn settle(txn: &mut dyn WriteTxn, m: &Memory, mut act: Activation, pinned: bool, now: Millis) -> Result<bool, ApiError> {
+    let pinned = pinned && can_pin(m, now);
     let s = m.appraisal.salience;
     let tier = act.tier_at(now, s, pinned);
     act.decay = decay_for(s) as f32;
     act.tier_check_at = act.next_check(now, s, pinned);
+    if pinned {
+        act.tier_check_at = act.tier_check_at.into_iter().chain(recheck_at(m, now)).min();
+    }
     txn.put_activation(m.rid, &act)?;
     if tier == m.tier {
         return Ok(false);
@@ -101,27 +225,38 @@ pub fn use_memory(txn: &mut dyn WriteTxn, m: &Memory, kind: Use, at: Millis, now
 /// One batch of the sweep.
 pub fn step(txn: &mut dyn WriteTxn, now: Millis) -> Result<Step, ApiError> {
     let due = txn.tier_due(now, BATCH)?;
+    let arch = txn.archive_due(now, BATCH)?;
     let mut out = Step {
         checked: due.len() as u32,
-        more: due.len() as u32 == BATCH,
+        more: due.len() as u32 == BATCH || arch.len() as u32 == BATCH,
         ..Default::default()
     };
-    if !due.is_empty() {
-        let mems = txn.memories(&due)?;
-        let acts = txn.activations(&due)?;
-        let pinned = txn.pinned(&due, now)?;
-        for m in mems {
-            let act = acts.iter().find(|a| a.0 == m.rid).map(|a| a.1.clone()).unwrap_or_default();
-            if settle(txn, &m, act, pinned.contains(&m.rid), now)? {
-                out.moved.push(m.rid);
+    if due.is_empty() && arch.is_empty() {
+        return Ok(out);
+    }
+    let mut rids = due.clone();
+    rids.extend_from_slice(&arch);
+    rids.sort_unstable();
+    rids.dedup();
+    let mems = txn.memories(&rids)?;
+    let protected = protections(txn, &mems, now)?;
+    let mut acts: HashMap<_, _> = txn.activations(&due)?.into_iter().collect();
+    let mems: HashMap<_, _> = mems.into_iter().map(|m| (m.rid, m)).collect();
+    for rid in due {
+        let retention = protected.get(&rid).copied().unwrap_or_default();
+        if let Some(m) = mems.get(&rid) {
+            let act = acts.remove(&rid).unwrap_or_default();
+            if settle(txn, m, act, retention != Protection::None, now)? {
+                out.moved.push(rid);
             }
         }
     }
-    let arch = txn.archive_due(now, BATCH)?;
-    out.more |= arch.len() as u32 == BATCH;
     for rid in arch {
-        txn.set_archive(rid, None, true)?;
-        out.archived += 1;
+        let retention = protected.get(&rid).copied().unwrap_or_default();
+        let next = mems.get(&rid).and_then(|m| archive_check_at(m, retention, now));
+        let archived = mems.get(&rid).is_none() || next.is_some_and(|at| at <= now);
+        txn.set_archive(rid, next.filter(|&at| at > now), archived)?;
+        out.archived += u32::from(archived);
     }
     Ok(out)
 }

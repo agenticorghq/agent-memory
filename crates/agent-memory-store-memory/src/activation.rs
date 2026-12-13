@@ -2,6 +2,8 @@
 //! (`act:<rid>`, `exp:<scope>\0<rid>`, `arc:<rid>`), the stand-in for the columns and tables of
 //! the embedded schema.
 
+use std::collections::HashSet;
+
 use agent_memory_core::model::activation::Activation;
 use agent_memory_core::storage::*;
 
@@ -112,9 +114,16 @@ pub fn tier_due(st: &State, now: Millis, limit: u32) -> Vec<MemRid> {
     due.into_iter().take(limit as usize).map(|x| x.1).collect()
 }
 
-/// Rules, current memories with a future `valid_to`, and memories that mention an entity under an
-/// open touch watchpoint (the memory backend has no core memories until B6).
+/// Rules, time-bounded memories, active or probation identity, and memories that mention an
+/// entity under an open touch watchpoint.
 pub fn pinned(st: &State, rids: &[MemRid], now: Millis) -> Vec<MemRid> {
+    let identity: HashSet<_> = st
+        .identity
+        .cores
+        .values()
+        .filter(|c| c.status.in_self_model())
+        .map(|c| c.memory)
+        .collect();
     let watched: Vec<NodeRid> = st
         .watchpoints
         .values()
@@ -128,6 +137,7 @@ pub fn pinned(st: &State, rids: &[MemRid], now: Millis) -> Vec<MemRid> {
             let Some(m) = st.memories.get(r) else { return false };
             m.is_rule()
                 || m.valid_to.is_some_and(|t| t > now)
+                || identity.contains(r)
                 || st.mentions.get(r).into_iter().flatten().any(|x| watched.contains(&x.node))
         })
         .collect();
