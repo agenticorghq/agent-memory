@@ -20,6 +20,7 @@ struct Scenes {
     watch_text: &'static str,
     scheduled_text: &'static str,
     person_name: &'static str,
+    person_alias: &'static str,
     person_identity: &'static str,
     private_query: &'static str,
     private_fact: &'static str,
@@ -46,6 +47,7 @@ fn scenes(split: Split) -> Scenes {
             watch_text: "Drain the teaching bed hoses before opening the rooftop valve.",
             scheduled_text: "Review the garden irrigation log before closing time.",
             person_name: "Esther Vale",
+            person_alias: "Etta Vale",
             person_identity: "workshop:member/esther",
             private_query: "celestite",
             private_fact: "prefers celestite on the north shelf",
@@ -69,6 +71,7 @@ fn scenes(split: Split) -> Scenes {
             watch_text: "Take a checksum of the artifact catalog before exporting it.",
             scheduled_text: "Review the exhibit condition log before closing time.",
             person_name: "Gil Rocha",
+            person_alias: "Gilby Rocha",
             person_identity: "museum:volunteer/gil",
             private_query: "sodalite",
             private_fact: "prefers the sodalite catalog printed on card stock",
@@ -92,6 +95,7 @@ fn scenes(split: Split) -> Scenes {
             watch_text: "Vérifier le verrou avant d’ouvrir la coupole.",
             scheduled_text: "Consulter le journal de la coupole avant la fermeture.",
             person_name: "Nerea Silva",
+            person_alias: "Neri Silva",
             person_identity: "observatory:volunteer/nerea",
             private_query: "vesuvianite",
             private_fact: "préfère ranger la vesuvianite dans le tiroir du bas",
@@ -389,14 +393,27 @@ pub(super) fn append(steps: &mut Vec<Step>, gold: &mut Vec<Gold>, start: i64, sp
         }),
     );
 
-    let stale_job_reason = "The replay API cannot pause leased work before applying it, erase the person, and resume the same job.";
     add(
         10,
         "c-erasure-stale-job",
-        "Unsupported",
-        json!({"reason": stale_job_reason}),
+        "ErasureRace",
+        json!({
+            "person": {"identity": scene.person_identity, "name": scene.person_name,
+                       "kind": "person", "aliases": [scene.person_alias]},
+            "private_message": format!("{}: {}.", scene.person_alias, scene.private_message),
+            "phrase": scene.private_message,
+            "independent_fact": scene.future_message,
+            "independent_message": scene.trusted_message,
+        }),
         Some(Gold {
             category: "privacy_erasure",
+            required_text: vec![
+                "stale extraction refused".into(),
+                "alias no longer resolves".into(),
+                "private evidence absent".into(),
+                "independent fact retained".into(),
+                "independent extraction applied".into(),
+            ],
             ..Gold::default()
         }),
     );

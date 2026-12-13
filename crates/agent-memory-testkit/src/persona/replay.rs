@@ -21,6 +21,8 @@ use crate::backends::TempDir;
 use crate::runner::{Cred, ServerCall};
 use crate::{BackendKind, RunOptions};
 
+mod erasure;
+
 const AGENT: &str = "agt_persona";
 const DRAIN_LIMIT: Duration = Duration::from_secs(30);
 
@@ -40,30 +42,7 @@ pub fn replay(history: &History, options: &RunOptions, mode: Mode) -> Result<Vec
             .collect());
     }
 
-    let instance = options.backend.make()?;
-    let mut run = Replay {
-        options,
-        mode,
-        agent: AGENT.into(),
-        clock: Arc::new(VirtualClock::new(history.steps[0].at_ms)),
-        ids: Arc::new(SeqIds::new(42)),
-        runtime: None,
-        dir: instance.dir,
-        bindings: Bindings::default(),
-        sessions: HashMap::new(),
-    };
-    run.runtime = Some(run.open(instance.backend));
-    let created = run.call(
-        &Caller::admin("adm_persona"),
-        "AgentCreate",
-        &json!({
-            "meta": {}, "input": {"agent_id": AGENT, "display_name": "Personal assistant"}
-        })
-        .to_string(),
-    );
-    if !created.ok() {
-        return Err(format!("cannot create the replay agent: {}", reply_error(&created)));
-    }
+    let mut run = Replay::create(options, mode, history.steps[0].at_ms, false)?;
 
     let mut observations = Vec::new();
     let mut blocked: Option<Execution> = None;
@@ -72,8 +51,8 @@ pub fn replay(history: &History, options: &RunOptions, mode: Mode) -> Result<Vec
             observations.push(observation(step, declared_unsupported(step)));
             continue;
         }
-        // Capacity verifies its own Capture transaction and does not depend on prior authored writes.
-        if step.method != "Capacity" {
+        // These checkpoints verify their own Capture transactions and have no authored dependencies.
+        if !matches!(step.method, "Capacity" | "ErasureRace") {
             if let Some(execution) = &blocked {
                 if step.probe {
                     observations.push(observation(step, execution.clone()));
@@ -155,6 +134,7 @@ struct Runtime {
 struct Replay<'a> {
     options: &'a RunOptions,
     mode: Mode,
+    extract_jobs: bool,
     agent: String,
     clock: Arc<VirtualClock>,
     ids: Arc<SeqIds>,
@@ -165,9 +145,39 @@ struct Replay<'a> {
     sessions: HashMap<String, String>,
 }
 
-impl Replay<'_> {
+impl<'a> Replay<'a> {
+    fn create(options: &'a RunOptions, mode: Mode, at_ms: i64, extract_jobs: bool) -> Result<Self, String> {
+        let instance = options.backend.make()?;
+        let mut run = Self {
+            options,
+            mode,
+            extract_jobs,
+            agent: AGENT.into(),
+            clock: Arc::new(VirtualClock::new(at_ms)),
+            ids: Arc::new(SeqIds::new(42)),
+            runtime: None,
+            dir: instance.dir,
+            bindings: Bindings::default(),
+            sessions: HashMap::new(),
+        };
+        run.runtime = Some(run.open(instance.backend));
+        let created = run.call(
+            &Caller::admin("adm_persona"),
+            "AgentCreate",
+            &json!({
+                "meta": {}, "input": {"agent_id": AGENT, "display_name": "Personal assistant"}
+            })
+            .to_string(),
+        );
+        if !created.ok() {
+            return Err(format!("cannot create the replay agent: {}", reply_error(&created)));
+        }
+        Ok(run)
+    }
+
     fn open(&self, backend: Arc<dyn Backend>) -> Runtime {
         let mut config = EngineConfig::default();
+        config.extract_jobs = self.extract_jobs;
         config.recall.graph_waits_for_vector = true;
         config.recall.deadline_ms = 10_000;
         if let Some(fusion) = self.options.fusion {
@@ -243,6 +253,9 @@ impl Replay<'_> {
     }
 
     fn execute(&mut self, step: &Step, out: &mut Observation) -> Result<(), String> {
+        if step.method == "ErasureRace" {
+            return self.erasure_race(step, out);
+        }
         let capacity = step.method == "Capacity";
         let method = if capacity { "Capture" } else { step.method };
         let spec = catalogue::by_method(method).ok_or_else(|| format!("unknown method {method:?}"))?;

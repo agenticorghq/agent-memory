@@ -151,6 +151,33 @@ fn hooks_require_the_server_without_blocking_independent_capacity_probes() {
 }
 
 #[test]
+fn erasure_race_scores_the_old_lease_and_the_independent_control() {
+    let mut steps = Vec::new();
+    let mut gold = Vec::new();
+    super::super::continuity::append(&mut steps, &mut gold, 1_735_689_600_000, super::super::types::Split::Fit);
+    steps.retain(|step| step.id == "c-erasure-stale-job");
+    let history = History { preload: 0, steps };
+    let gold = gold.into_iter().find(|row| row.id == "c-erasure-stale-job").unwrap();
+    for (backend, mode, server) in [
+        (BackendKind::Memory, Mode::Immediate, false),
+        (BackendKind::Memory, Mode::Settled, true),
+        (BackendKind::SqliteNormal, Mode::Reopened, false),
+        (BackendKind::SqliteNormal, Mode::Reopened, true),
+    ] {
+        let mut options = RunOptions::new(backend);
+        options.server = server;
+        let observations = replay(&history, &options, mode).unwrap();
+        let out = &observations[0];
+        assert_eq!(out.execution, Execution::Completed, "{backend:?} {mode:?} server={server}: {out:?}");
+        let score = super::super::score::score(&gold, out, 10);
+        assert!(
+            score.violations.is_empty(),
+            "{backend:?} {mode:?} server={server}: {score:?}, {out:?}"
+        );
+    }
+}
+
+#[test]
 fn capacity_compares_persisted_messages_and_the_final_marker() {
     let marker = "Marker!";
     let exact = 262_144 - marker.len();
