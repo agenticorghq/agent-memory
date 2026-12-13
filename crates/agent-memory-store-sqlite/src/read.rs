@@ -201,6 +201,9 @@ macro_rules! read_impl {
             fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError> {
                 self.reads().vectors(space, rids)
             }
+            fn score_vectors(&self, space: SpaceId, rids: &[VecRid], query: &[f32]) -> Result<Vec<(MemRid, f32)>, StoreError> {
+                self.reads().score_vectors(space, rids, query)
+            }
             fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
                 self.reads().pipeline_depth()
             }

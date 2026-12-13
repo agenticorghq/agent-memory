@@ -229,11 +229,7 @@ pub fn rerank(
     // In `rid` order: neighbouring rows share the B-tree's pages and the disk's read-ahead.
     let mut sorted = candidates.to_vec();
     sorted.sort_unstable();
-    let rows = txn.vectors(space, &sorted)?;
-    let mut scored: Vec<(MemRid, f32)> = rows
-        .iter()
-        .map(|r| (r.memory, r.vec.iter().zip(query).map(|(a, b)| a * b).sum::<f32>()))
-        .collect();
+    let mut scored = txn.score_vectors(space, &sorted, query)?;
     scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     // The filter on the memory rows, best first, a chunk at a time until `k` pass: the code flags
     // already left out most rows the filter refuses, so the first chunk usually holds them all

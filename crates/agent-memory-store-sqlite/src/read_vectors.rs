@@ -1,10 +1,22 @@
 //! The vector side of a connection's reads (spaces, codes, vectors), kept apart from `read.rs`.
 
+use std::sync::LazyLock;
+
 use agent_memory_core::storage::*;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, params_from_iter, OptionalExtension};
 
 use crate::read::Reads;
-use crate::rows::err;
+use crate::rows::{err, marks};
+
+const VECTOR_BY_RID: &str = "SELECT memory_rid, vec FROM memory_vectors WHERE rid = ? AND space_id = ?";
+const SCORE_BATCH: usize = 128;
+static SCORE_BATCH_SQL: LazyLock<String> = LazyLock::new(|| {
+    // Keep seeks bounded by the candidates even when the planner prefers the space index.
+    format!(
+        "SELECT memory_rid, vec FROM memory_vectors NOT INDEXED WHERE space_id = ? AND rid IN ({}) ORDER BY rid",
+        marks(SCORE_BATCH)
+    )
+});
 
 impl Reads<'_> {
     pub fn spaces(&self) -> Result<Vec<EmbeddingSpace>, StoreError> {
@@ -111,10 +123,7 @@ impl Reads<'_> {
     }
 
     pub fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached("SELECT memory_rid, vec FROM memory_vectors WHERE rid = ? AND space_id = ?")
-            .map_err(|e| err("vectors", e))?;
+        let mut st = self.0.prepare_cached(VECTOR_BY_RID).map_err(|e| err("vectors", e))?;
         let mut out = Vec::with_capacity(rids.len());
         for rid in rids {
             let row = st
@@ -128,6 +137,45 @@ impl Reads<'_> {
                 .optional()
                 .map_err(|e| err("vectors", e))?;
             out.extend(row);
+        }
+        Ok(out)
+    }
+
+    pub fn score_vectors(&self, space: SpaceId, rids: &[VecRid], query: &[f32]) -> Result<Vec<(MemRid, f32)>, StoreError> {
+        let error = |e| err("score_vectors", e);
+        let score = |row: &rusqlite::Row<'_>| {
+            let memory = MemRid(row.get::<_, i64>(0)? as u64);
+            let bytes = row.get_ref(1)?.as_blob()?;
+            let dot = bytes
+                .chunks_exact(4)
+                .zip(query)
+                .map(|(c, q)| f32::from_le_bytes([c[0], c[1], c[2], c[3]]) * q)
+                .sum::<f32>();
+            Ok((memory, dot))
+        };
+        let mut out = Vec::with_capacity(rids.len());
+        if rids.is_empty() {
+            return Ok(out);
+        }
+        // IN returns each row once in SQL's signed rid order. Point lookups preserve order and
+        // duplicates for other callers, and avoid a batch for a single candidate.
+        if rids.len() == 1 || !rids.windows(2).all(|pair| (pair[0].0 as i64) < (pair[1].0 as i64)) {
+            let mut st = self.0.prepare_cached(VECTOR_BY_RID).map_err(error)?;
+            for rid in rids {
+                out.extend(st.query_row(params![rid.0 as i64, space], score).optional().map_err(error)?);
+            }
+        } else {
+            let mut st = self.0.prepare_cached(&SCORE_BATCH_SQL).map_err(error)?;
+            for chunk in rids.chunks(SCORE_BATCH) {
+                // Pad the last query with NULL so all batches share one cached statement.
+                let keys = chunk.iter().map(|rid| Some(rid.0 as i64));
+                let binds = std::iter::once(Some(space))
+                    .chain(keys)
+                    .chain(std::iter::repeat_n(None, SCORE_BATCH - chunk.len()));
+                for row in st.query_map(params_from_iter(binds), score).map_err(error)? {
+                    out.push(row.map_err(error)?);
+                }
+            }
         }
         Ok(out)
     }

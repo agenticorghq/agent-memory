@@ -391,6 +391,16 @@ pub trait ReadTxn {
     fn codes_of(&self, space: SpaceId, memories: &[MemRid]) -> Result<Vec<(MemRid, CodeRow)>, StoreError>;
     /// Canonical vectors by primary key (the exact rerank of H17).
     fn vectors(&self, space: SpaceId, rids: &[VecRid]) -> Result<Vec<VectorRow>, StoreError>;
+    /// Scores the same rows as `vectors`, preserving their order and omitting missing rows.
+    /// Ascending, unique rids allow a batched read. The dot product sums the shared dimensions
+    /// from left to right in f32.
+    fn score_vectors(&self, space: SpaceId, rids: &[VecRid], query: &[f32]) -> Result<Vec<(MemRid, f32)>, StoreError> {
+        Ok(self
+            .vectors(space, rids)?
+            .into_iter()
+            .map(|r| (r.memory, r.vec.iter().zip(query).map(|(a, b)| a * b).sum::<f32>()))
+            .collect())
+    }
     // pipeline and idempotency
     fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
