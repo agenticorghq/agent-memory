@@ -135,3 +135,30 @@ of 300 Captures therefore defines p99. Nearest rank uses the 297th and
 would give 53.98 and 13.20 ms. We retained the original convention and
 count the 15 ms target as missed. An earlier development run on `d857b5e`
 measured 12.81 ms p99. The improvement varies across trials.
+
+## Archive with real embeddings
+
+Each size used a fresh SQLite process, the server adapter and one fit
+profile. The fixture hashes and Granite weights matched between engines.
+All six runs passed 44/44 and recovered every required group for 17/17
+primary-evidence questions at 10. The table covers all 31 Recall calls
+per run, including one lookup at an explicit knowledge revision. Times
+are p50 / p95 / p99 in milliseconds by nearest rank. Here p99 is the
+slowest call. Peak RSS includes the benchmark process and mapped weights.
+
+| Background rows | M6 | M7 | Historical lookup, M6 → M7 | M7 NDCG@10 | M7 peak RSS, KiB |
+|---|---:|---:|---:|---:|---:|
+| 1,000 | 43.80 / 91.03 / 91.76 | 15.84 / 23.07 / 26.56 | 23.40 → 11.01 | .9091 | 401,932 |
+| 10,000 | 17.53 / 26.24 / 54.87 | 16.44 / 21.95 / 40.68 | 54.87 → 40.68 | .9014 | 451,428 |
+| 100,000 | 21.72 / 48.67 / 362.21 | 23.41 / 52.93 / 56.75 | 362.21 → 38.81 | .9014 | 816,484 |
+
+The 100,000-row archive covers roughly 694 virtual days. **The historical
+lookup took about one ninth as long.** The 30 remaining calls slowed from
+21.28 / 47.84 / 48.67 ms to 22.83 / 52.93 / 56.75 ms. Both builds used
+200.48 tokens per Recall on average across all 31 calls. Peak RSS on M6
+was 816,016 KiB, close to M7. The M6 run at 1,000 shared the machine with
+other work. Treat its timing comparison as inconclusive.
+
+A single profile with 31 reads gives limited information about rare stalls.
+The scheduled CLI comparison above has many more calls, synthetic stored
+vectors and a different process boundary. Keep the two measurements separate.
