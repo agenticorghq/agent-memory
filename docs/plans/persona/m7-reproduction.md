@@ -133,3 +133,26 @@ store. An accepted job can have rejected memories. A citation of a labeled
 turn says nothing about whether the generated claim is entailed. Inspect
 each proposed memory against its cited speakers and text. Count omissions
 on the entire input, including jobs that did not produce a usable payload.
+
+## Reading the first comparison
+
+The [scoreboard](m7-scoreboard.json) includes a SHA-256 digest of each
+original report. Elapsed times and process memory vary on each run.
+Compare ordered fixture hashes, model weights, case IDs, ranks and
+decisions when reproducing a result. The report digests identify the
+original files and will change on a rerun.
+
+For each iteration-zero profile, count passed and completed cases
+separately. For the paired range, subtract M6 passes from M7 passes
+within each profile. Enumerate all 256 ordered draws of four differences
+with replacement. Divide each sum by 176 and use nearest ranks at 2.5%
+and 97.5%. The profile ranges use the same calculation with the original
+counts. See the [audit findings](m7-audit-results.md) for limitations.
+
+The original injection counter tests whether a ranked memory or snippet
+appears. For the additional rendered count, select only iteration-zero
+cases with `method == "Recall"` and `kind == "absent"`. Count each case
+once if any entry in its `surfaces` array has the literal sequence
+`\nFACTS\n- ` in its text. The check is specific to the current renderer.
+It measures the presence of a facts list in these saved responses.
+It does not test the truth of an arbitrary generated answer.

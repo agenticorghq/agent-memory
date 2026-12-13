@@ -1,9 +1,30 @@
 # M7 release hardening
 
-The candidate is `9b62362`. This checkpoint records verification before
-opening the independent evaluation. The [evaluation contract](m7-hardening.md) and
-[reproduction guide](m7-reproduction.md) describe the comparison with
-M6 `9dfa012`.
+**The frozen candidate missed the quality target.** On four newly
+authored profiles, M6 and M7 each passed **144/176 checks (81.82%)**.
+The candidate passed all 528 development checks. Its gains on known
+questions did not transfer to the new scenarios. For the individual
+failures, see the [independent evaluation](m7-audit-results.md) and
+[machine-readable scoreboard](m7-scoreboard.json).
+
+| Decision | Evidence from M7 |
+|---|---|
+| Keep consequential facts under review | 20 of 44 negative Recall calls rendered unrelated facts. Eight answerable checks returned empty packs. No mandatory rule was missing and all 16 privacy and erasure checks passed. |
+| Keep automatic extraction supervised | The local 1.5B model produced five accepted claims on ten dialogues. Three had adequate citations. |
+| Recheck throughput on the intended machine | At 100k, serial CLI Recall met the 25 ms median and 75 ms p99 goals. At 25 arrivals/s it took 26.78 ms median. Capture p99 there fell to 21.29 ms and missed 15 ms. |
+| Test storage before promising power-loss durability | Fifty forced process restarts showed no lost or duplicated acknowledgments. The physical storage tests could not run here. |
+
+The most substantial performance change was in historical reads. In the
+100k archive with real embeddings the revision lookup fell from 362.21 to
+38.81 ms. Ordinary calls were slightly slower on the same small sample.
+The [fixed-arrival test](#fixed-arrivals-at-100000-memories),
+[archive](#archive-with-real-embeddings) and
+[serial CLI test](#cli-with-one-request-at-a-time) exercise different
+workloads.
+
+The frozen candidate is `9b62362` and the baseline is M6 `9dfa012`.
+The [evaluation contract](m7-hardening.md) and
+[reproduction guide](m7-reproduction.md) describe the comparison.
 
 ## What changed in the engine
 
@@ -84,8 +105,8 @@ responses for all 20 jobs and submitted no facts.
 
 - The locked release workspace passed **883 tests with zero failures**.
   All five opt-in tests passed when run separately. The codegen check
-  and nine engineering
-  tests passed, including the unsafe allowlist and dependency limits.
+  and nine engineering tests passed, including the unsafe allowlist and
+  dependency limits.
   The workspace includes authorization, scoped recall, erasure, privacy
   and credential fallback tests.
 - The legacy traces on SQLite, in memory and through the SQLite server
@@ -265,3 +286,10 @@ The stripped CLI measured 1,657,208 bytes. The CLI budget test reported
 at p50 / p95. The test conditionally uses GNU time to measure standalone
 CLI peak RSS. That binary was absent on this host. The daemon RSS
 measurements above come directly from Linux process statistics.
+
+A supplemental measurement used Linux `wait4` to collect each CLI
+child's `ru_maxrss`. Each version executed 50 separate Recall processes
+over pinned loopback TLS against the same warmed M7 daemon with 100,000
+memories. Peak RSS across these calls was 2,412 KiB for the M6 CLI and
+2,396 KiB for M7. This uses a real daemon. The conditional GNU time
+check uses a stub.
