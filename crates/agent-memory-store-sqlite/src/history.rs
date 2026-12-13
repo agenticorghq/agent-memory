@@ -8,6 +8,7 @@ use crate::read::filter_sql;
 use crate::rows::{err, memory};
 
 pub const SCHEMA_VERSION: u32 = 10;
+const HISTORY_WINDOW_WIDTH: i64 = 512;
 
 pub fn seed(c: &Connection) -> Result<(), StoreError> {
     let (agent, store): (String, String) = c
@@ -116,13 +117,13 @@ WITH versions AS (
   FROM memories m
   LEFT JOIN memory_knowledge k ON k.memory_rid = m.rid
   LEFT JOIN memory_link_hints h ON h.memory_rid = m.rid
-  WHERE m.rid <= ?1 AND coalesce(k.known_from, 0) <= ?2 AND m.authority <> 4
+  WHERE m.rid BETWEEN ?3 AND ?1 AND coalesce(k.known_from, 0) <= ?2 AND m.authority <> 4
   UNION ALL
   SELECT v.memory_rid, v.valid_to, v.status, v.retired_reason, v.retired_at, v.stage, v.tier, v.subject_rid,
          v.predicate, v.object_rid, v.raw_triple, v.supersedes_rid, v.epoch,
          v.salience, v.valence, v.surprise, v.emotion, v.emotion2, v.stale, v.row_version
   FROM assertion_versions v
-  WHERE v.memory_rid <= ?1 AND v.known_from <= ?2 AND v.known_to > ?2
+  WHERE v.memory_rid BETWEEN ?3 AND ?1 AND v.known_from <= ?2 AND v.known_to > ?2
 ), snapshot AS (
   SELECT v.*, r.id, r.ref, r.authority, r.kind, r.origin, r.trust, r.sensitivity, r.polarity,
          r.rule_scope, r.rule_key, r.text, r.text_hash, r.search_extra, r.confidence, r.stack,
@@ -154,6 +155,9 @@ pub fn memories(c: &Connection, revision: Revision, filter: &MemoryFilter, throu
     if revision < cutover || revision > latest {
         return Err(StoreError::new(StoreErrorKind::Invalid, "knowledge revision is unavailable"));
     }
+    if limit == 0 || (filter.statuses.is_empty() && filter.own_trajectory.is_none()) {
+        return Ok(Vec::new());
+    }
     // Row IDs increase by insertion order among surviving rows. Seek directly to the right
     // boundary of the old snapshot so many later inserts cannot consume the historical scan.
     let head: i64 = c
@@ -165,15 +169,42 @@ pub fn memories(c: &Connection, revision: Revision, filter: &MemoryFilter, throu
         )
         .and_then(|mut s| s.query_row([revision.0 as i64], |r| r.get(0)))
         .map_err(|e| err("historical memory range", e))?;
-    let head = head.min(i64::try_from(through.0).unwrap_or(i64::MAX));
+    let mut upper = head.min(i64::try_from(through.0).unwrap_or(i64::MAX));
     let mut sql = SNAPSHOTS.to_string();
-    let mut args = vec![Value::Integer(head), Value::Integer(revision.0 as i64)];
+    let mut args = vec![Value::Null, Value::Integer(revision.0 as i64), Value::Null];
     filter_sql(filter, &mut sql, &mut args);
     sql.push_str(" ORDER BY m.rid DESC LIMIT ?");
-    args.push(Value::Integer(i64::from(limit)));
-    c.prepare_cached(&sql)
-        .and_then(|mut s| s.query_map(params_from_iter(args), memory)?.collect())
-        .map_err(|e| err("historical memories", e))
+    let limit_arg = args.len();
+    args.push(Value::Null);
+
+    let mut statement = c.prepare_cached(&sql).map_err(|e| err("historical memories", e))?;
+    let mut out = Vec::new();
+    let limit = limit as usize;
+    loop {
+        let lower = upper.saturating_sub(HISTORY_WINDOW_WIDTH - 1);
+        args[0] = Value::Integer(upper);
+        args[2] = Value::Integer(lower);
+        args[limit_arg] = Value::Integer((limit - out.len()) as i64);
+        for row in statement
+            .query_map(params_from_iter(&args), memory)
+            .map_err(|e| err("historical memories", e))?
+        {
+            out.push(row.map_err(|e| err("historical memories", e))?);
+        }
+        if out.len() == limit {
+            break;
+        }
+
+        // A short batch exhausts this range. Use the live row's primary key to skip deletion
+        // gaps before continuing the same page. Both version arms require a live logical row.
+        let next = c
+            .prepare_cached("SELECT rid FROM memories WHERE rid < ? ORDER BY rid DESC LIMIT 1")
+            .and_then(|mut s| s.query_row([lower], |r| r.get(0)).optional())
+            .map_err(|e| err("historical memory range", e))?;
+        let Some(next) = next else { break };
+        upper = next;
+    }
+    Ok(out)
 }
 
 /// Rewrite a source's effective history boundary without retaining the previous representation.
@@ -223,3 +254,6 @@ pub fn purge(c: &Connection) -> Result<(), StoreError> {
     c.execute_batch("DELETE FROM node_name_versions; UPDATE knowledge_clock SET legacy_max_rid = 0")
         .map_err(|e| err("purge knowledge history", e))
 }
+
+#[cfg(test)]
+mod tests;
