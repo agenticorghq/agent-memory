@@ -305,3 +305,28 @@ They each waited less than 1 ms for the driver. Investigate daemon queueing
 and durable commit time before increasing load. The highest daemon VmHWM
 was 582,992 KiB on M6 and 563,452 KiB on M5. Both exceed the proposed 512 MiB
 steady workload ceiling for this mix, even though the sequential runs fit.
+
+## Query length
+
+The remaining opt-in tests passed as measurements. The 10k SQLite store uses
+2,000 real stored embeddings and perturbs those vectors for the other rows.
+The local model embeds each new query. The branch timing control ran five
+variants with 70 new queries per class. Baseline medians for the ≤8, 16 and
+32 token classes were 13.7 / 15.4 / 32.1 ms, against 13.8 / 15.5 / 33.0 on M5.
+
+A separate length sweep repeated the same 500 queries per class after the
+first pass. These are engine times with a warm index. Labels are approximate
+token counts for generated queries.
+
+| Token class | New p50 / p95 / p99, ms | Repeated p50 / p95 / p99, ms |
+|---|---:|---:|
+| ≤8 | 14.3 / 18.6 / 21.1 | 3.7 / 4.2 / 4.5 |
+| 16 | 15.9 / 21.1 / 26.9 | 4.3 / 5.1 / 6.3 |
+| 32 | 33.8 / 44.4 / 59.1 | 5.1 / 5.8 / 7.3 |
+| 64 | 34.8 / 45.3 / 49.0 | 5.3 / 6.2 / 7.6 |
+| 128 | 35.9 / 46.7 / 48.7 | 6.4 / 7.6 / 8.7 |
+| 512 | 37.5 / 50.8 / 57.7 | 7.9 / 8.9 / 10.1 |
+
+One of 3,000 new queries had a late vector branch, in the 32-token class.
+None of the 3,000 repeat queries did. The new-query median crossed 25 ms at
+the 32-token class. The longest observed call was 124.6 ms.

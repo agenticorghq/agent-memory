@@ -24,7 +24,8 @@ sessions and recovery after a restart. In a running project, try
 
 The [specifications](docs/README.md), [current decisions](docs/REVIEW.md#current-decisions)
 and [implementation plan](docs/agent-memory-implementation-plan.md) describe the broader
-system. See the [persona milestones](docs/plans/persona/README.md) for measurements,
-test coverage and deployment limits.
+system. Read the [release assessment](docs/plans/persona/final-report.md) for
+held-out results, latency and deployment limits. The
+[persona milestones](docs/plans/persona/README.md) cover the design and tests.
 
 Licence: Apache-2.0 ([LICENSE](LICENSE)).
