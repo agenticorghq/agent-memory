@@ -227,6 +227,12 @@ fn admits_flags(f: &MemoryFilter, deep: bool, flags: u8) -> bool {
     status_ok && tier_ok
 }
 
+fn flag_admission(f: &MemoryFilter, deep: bool) -> impl Fn(u8) -> bool {
+    // The filter is fixed for the scan. Resolve status membership and tier once per flag value.
+    let admitted: [bool; 256] = std::array::from_fn(|flags| admits_flags(f, deep, flags as u8));
+    move |flags| admitted[usize::from(flags)]
+}
+
 /// The exact rerank of candidates: cosine over the canonical vectors in the caller's snapshot,
 /// the filter applied to the memory rows, best first.
 pub fn rerank(
@@ -401,12 +407,11 @@ impl Codes {
                 Some(_) => {}
             }
         }
+        let admit = flag_admission(q.filter, q.deep);
         let candidates: Vec<_> = {
             let g = slot.read().unwrap_or_else(|e| e.into_inner());
             let ix = g.as_ref().expect("code index initialized before search");
-            ix.shortlist(q.vector, q.candidates(), |fl| admits_flags(q.filter, q.deep, fl))
-                .map(|(_, rid)| rid)
-                .collect()
+            ix.shortlist(q.vector, q.candidates(), admit).map(|(_, rid)| rid).collect()
         };
         Ok(rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?)
     }
@@ -674,6 +679,36 @@ mod tests {
                 expected.sort_unstable();
                 let actual: Vec<_> = ix.shortlist(&q, k, admit).map(|(_, rid)| rid).collect();
                 assert_eq!(actual, expected, "row ID order at k={k}, deep={deep}");
+            }
+        }
+    }
+
+    #[test]
+    fn flag_admission_matches_direct_filter_in_shortlist() {
+        let mut ix = CodeIndex::with_capacity(&one_word_space(), 256);
+        for flags in 0..DEAD {
+            // Repeat distances so the test exercises the row-ID tie break.
+            let code = [flags & 7; 8];
+            ix.add(VecRid(u64::from(flags) + 1), &code, flags);
+        }
+        let removed = VecRid(u64::from(DEAD) + 1);
+        ix.add(removed, &[7; 8], code_flags(Tier::Hot, Status::Active, false));
+        ix.remove(removed);
+
+        let mut with_trajectory = MemoryFilter::current(0);
+        with_trajectory.own_trajectory = Some("trajectory".into());
+        let mut staged_only = MemoryFilter::current(0);
+        staged_only.statuses = [Status::Staged].into_iter().collect();
+        let mut no_statuses = MemoryFilter::current(0);
+        no_statuses.statuses.clear();
+        let q = [1.0; 64];
+        for filter in [MemoryFilter::current(0), with_trajectory, staged_only, no_statuses] {
+            for deep in [false, true] {
+                for k in [0, 1, 15, 128, 256, 257] {
+                    let expected: Vec<_> = ix.shortlist(&q, k, |flags| admits_flags(&filter, deep, flags)).collect();
+                    let actual: Vec<_> = ix.shortlist(&q, k, flag_admission(&filter, deep)).collect();
+                    assert_eq!(actual, expected, "k={k}, deep={deep}, filter={filter:?}");
+                }
             }
         }
     }
