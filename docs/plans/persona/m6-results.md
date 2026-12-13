@@ -72,3 +72,43 @@ Two code-generation passes produced identical output and `agent-memory-codegen
 check` passed. The kernel refused a non-secret keyring probe with EPERM inside and
 outside the sandbox. The private runtime-file fallback, expiry, logout and no-cache
 paths passed. Successful kernel storage still needs a runner that permits it.
+
+## Persona regression checks
+
+Seed 42, Granite 384, server, no cross-encoder. Each row counts four profiles
+once. Both backends repeated the fit set with identical rankings. The four M6
+rows match M5 on all the measures below.
+
+| Condition | Passed | Complete primary at 10 | NDCG / MRR at 10 | False factual injections |
+|---|---:|---:|---:|---:|
+| Fit, memory | 176/176 | 68/68 | .9603 / .9412 | 0/44 |
+| Fit, SQLite | 176/176 | 68/68 | .9603 / .9412 | 0/44 |
+| Confirmation, SQLite | 176/176 | 68/68 | .9494 / .9265 | 0/44 |
+| Fit, SQLite after reopen | 176/176 | 68/68 | .9603 / .9412 | 0/44 |
+
+Every row passed all 16 episode evidence checks and four separate negative
+reminder checks. Without vectors, immediate and settled server cases passed
+44/44 on each backend. SQLite passed 44/44 under strict scoring and on reopen.
+The direct engines passed 42/42 with the two server hook cases unsupported. The
+invalid-size control exited 2. The real 1k SQLite run scored 44/44 with .9091
+NDCG and 17/17 complete primary results.
+
+### Comparing the same questions
+
+The original four-profile fit had 160 executed checks. Three extensions per
+profile were initially unsupported, and one negative reminder check was added.
+All 160 original executed keys still match by persona, case ID, expected evidence
+and kind. They moved from 100/160 to 160/160. Confirmation went from 96/160
+to 160/160 on its own matched set. The stored M1 fixture hashes and results agree
+with the [frozen manifest](m1-baseline.json).
+
+| Matched fit Recall calls | Calls | M1 mean tokens | M6 mean tokens |
+|---|---:|---:|---:|
+| All, including ambiguity and conflict | 120 | 285.25 | 196.38 |
+| Answerable | 68 | 250.44 | 261.18 |
+| Absent | 44 | 323.43 | 64.46 |
+
+These are estimated tokens reported by the benchmark. The overall reduction
+came mainly from suppressing unsupported evidence. The mean positive pack grew,
+and p95 across the matched calls rose from 417 to 433. Including the four new
+revision reads gives 124 fit Recall calls with a mean of 197.64 tokens.
