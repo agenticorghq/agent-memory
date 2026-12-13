@@ -17,6 +17,19 @@ use candle_nn::{ops::softmax_last_dim, rotary_emb::rope, LayerNorm, Linear, VarB
 
 use crate::stfile::StFile;
 
+#[cfg(target_arch = "x86_64")]
+mod short;
+
+fn project(layer: &Linear, input: &Tensor, _short: bool) -> Result<Tensor> {
+    #[cfg(target_arch = "x86_64")]
+    if _short {
+        if let Some(y) = short::project(layer, input)? {
+            return Ok(y);
+        }
+    }
+    layer.forward(input)
+}
+
 pub const TOK_EMB: &str = "embeddings.tok_embeddings.weight";
 
 /// The fields of `config.json` the port reads.
@@ -195,7 +208,12 @@ impl Granite {
     /// `ids`: (batch, seq) u32. `mask`: (batch, seq) with 1 for tokens and 0 for padding, or
     /// `None` when nothing is padded. Returns L2-normalised CLS embeddings, (batch, hidden) f32.
     pub fn embed(&self, ids: &Tensor, mask: Option<&Tensor>) -> Result<Tensor> {
+        self.forward(ids, mask, false)
+    }
+
+    pub(crate) fn forward(&self, ids: &Tensor, mask: Option<&Tensor>, query: bool) -> Result<Tensor> {
         let (b, s) = ids.dims2()?;
+        let short = query && b == 1 && s <= 24;
         if s > self.max_len {
             bail!("sequence of {s} tokens exceeds the {} the rope tables cover", self.max_len);
         }
@@ -229,21 +247,19 @@ impl Granite {
             } else {
                 (global.as_ref(), &self.global_rope)
             };
-            x = self.layer(layer, &x, m, rope, i + 1 == n)?;
+            x = self.layer(layer, &x, m, rope, i + 1 == n, short)?;
         }
         let cls = x.apply(&self.final_norm)?.i((.., 0, ..))?;
         cls.broadcast_div(&cls.sqr()?.sum_keepdim(D::Minus1)?.sqrt()?)
     }
 
-    fn layer(&self, l: &Layer, x: &Tensor, mask: Option<&Tensor>, rope: &Rope, cls_only: bool) -> Result<Tensor> {
+    fn layer(&self, l: &Layer, x: &Tensor, mask: Option<&Tensor>, rope: &Rope, cls_only: bool, short: bool) -> Result<Tensor> {
         let (b, s, h) = x.dims3()?;
         let xn = match &l.attn_norm {
             Some(n) => x.apply(n)?,
             None => x.clone(),
         };
-        let qkv = l
-            .wqkv
-            .forward(&xn)?
+        let qkv = project(&l.wqkv, &xn, short)?
             .reshape((b, s, 3, self.heads, self.head_dim))?
             .permute((2, 0, 3, 1, 4))?;
         let scale = (self.head_dim as f64).powf(-0.5);
@@ -260,17 +276,17 @@ impl Granite {
         }
         let att = softmax_last_dim(&att)?;
         let y = att.matmul(&v)?.transpose(1, 2)?.reshape((b, sq, h))?;
-        let y = l.wo.forward(&y)?;
+        let y = project(&l.wo, &y, short)?;
         let x = if cls_only { x.narrow(1, 0, 1)? } else { x.clone() };
         let x = (x + y)?;
         let hn = x.apply(&l.mlp_norm)?;
-        let a = l.wi_act.forward(&hn)?;
-        let gate = l.wi_gate.forward(&hn)?;
+        let a = project(&l.wi_act, &hn, short)?;
+        let gate = project(&l.wi_gate, &hn, short)?;
         let a = match self.act {
             Act::Silu => a.silu()?,
             Act::GeluErf => a.gelu_erf()?,
         };
-        let o = l.mlp_wo.forward(&(a * gate)?)?;
+        let o = project(&l.mlp_wo, &(a * gate)?, short)?;
         x + o
     }
 }

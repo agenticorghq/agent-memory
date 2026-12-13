@@ -64,6 +64,9 @@ tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy
 # The embedder's two pools (2 query threads, 1 background thread; server and CLI §9.2), the same
 # rayon that candle already links.
 rayon = { version = "=1.12.0", default-features = false }
+# Budget note (M5): safe SIMD dispatch for short-query projections, embedder only.
+# Reuses the exact pulp crate and features already linked through Candle's GEMM.
+pulp = { version = "=0.22.3", default-features = false }
 
 # Budget note (I2): blocking HTTPS for the extractor adapters, agent-memory-extract only (feature
 # `http`, never in core, the stores or the CLI). ureq 3 with rustls (ring) and the bundled web

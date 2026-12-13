@@ -71,6 +71,7 @@ dependencies = [
  "blake3",
  "candle-core",
  "candle-nn",
+ "pulp",
  "rayon",
  "serde_json",
  "tokenizers",
