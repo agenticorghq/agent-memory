@@ -112,3 +112,70 @@ These are estimated tokens reported by the benchmark. The overall reduction
 came mainly from suppressing unsupported evidence. The mean positive pack grew,
 and p95 across the matched calls rose from 417 to 433. Including the four new
 revision reads gives 124 fit Recall calls with a mean of 197.64 tokens.
+
+## Release and corpus controls
+
+The locked release workspace at `bc14831` passed **865 tests**, with zero failures
+and five opt-in tests. M5 passed 844 with the same five opt-ins. The regular run
+included store conformance, authorization and privacy, the short crash loop,
+engineering limits and protocol checks. The CLI profile and codegen check passed.
+
+Each legacy S1–S11 run (SQLite, memory and server) passed 7,238 steps with zero
+failures and 61 skips. The extended SQLite S7, S10 and S11 controls passed 82, 54
+and 122 steps respectively. S10 also passed 54/54 with the model disabled. Calendar
+replay still resolved 72/72 exact dates and left all 24 ambiguous or out-of-scope
+dates unresolved.
+
+The fixed LongMemEval-S sample had the same two incomplete positives as M5.
+The multi-session question missed three evidence turns and the preference question
+missed one. Complete evidence was 28/30, with recall / NDCG / MRR / F1 at 10 of
+.9722 / .8302 / .7883 / .2562 and mean pack size 967.2 estimated tokens. **All
+five unanswerable probes returned material.** The offline provider had no recorded
+response for any of the 20 extraction jobs. Zero submissions leave live extraction
+fidelity unmeasured.
+
+At a 1,600-row shortlist, the 10k real-vector control recovered .9963 of the
+sentence and .9953 of the question neighbors at 50. The 100k-passage BEIR NQ
+control scored .5297 NDCG and .7432 recall at 10 over 3,452 queries. In the
+separate 10k-memory lexical test, frequent-only p95 was 6.01 ms against a 3 ms
+budget. Mixed and rare-only queries passed at .63 and .56 ms respectively.
+
+## Single-client measurements
+
+Each cell gives p50 / p95 / p99 in milliseconds over 200 invocations of the
+stripped CLI against a running daemon on pinned loopback TLS. The model embeds
+real queries against synthetic stored vectors, with k = 20, a 1,000-token cap
+and no cross-encoder. This run had zero CLI failures, missing vectors or late
+branches. The process starts anew for each call. The daemon stays warm.
+
+| Operation | M5, 100k | M6, 10k | M6, 100k |
+|---|---:|---:|---:|
+| Novel Recall | 26.45 / 37.55 / 46.91 | 21.02 / 27.13 / 39.51 | 26.74 / 35.80 / 41.00 |
+| Repeated Recall | 13.77 / 17.13 / 29.78 | 7.35 / 9.66 / 14.38 | 14.71 / 19.07 / 22.98 |
+| Context | 1.68 / 2.07 / 4.67 | 1.87 / 2.58 / 6.20 | 1.95 / 2.61 / 9.18 |
+| Context, tag hit | 1.72 / 1.99 / 3.34 | 1.71 / 2.15 / 3.48 | 1.89 / 2.16 / 2.66 |
+| Brief | 1.94 / 2.17 / 3.45 | 1.86 / 2.08 / 4.17 | 1.93 / 2.35 / 4.76 |
+| Brief, tag hit | 1.77 / 2.04 / 2.50 | 1.81 / 2.16 / 3.56 | 1.85 / 2.26 / 3.44 |
+| Two-message Capture | 3.38 / 4.83 / 11.08 | 4.38 / 19.25 / 33.40 | 4.08 / 7.02 / 30.19 |
+| Mean Recall tokens | 720.15 | 722.44 | 721.35 |
+| Peak daemon KiB | 490,804 | 404,968 | 487,268 |
+
+At 100k the 26.74 ms novel median missed 25 ms. The 41.00 ms p99 cleared 75 ms.
+Capture missed the proposed 15 ms p99 at both sizes. A matching tag reduced
+transmission from 131 to 47 estimated tokens for Context and from 140 to 48 for
+Brief. The host must retain the matching pinned content. With real stored vectors
+on 10k rows, the separate in-process medium-query control measured 15.9 / 21.8 /
+37.6 ms, compared with 15.5 / 21.6 / 30.9 on M5. At the 1k-token / 20-item
+rendering limit, adding the fast reranker moved 16.5 / 22.1 / 35.6 to 31.0 /
+41.6 / 47.3 ms. It remains optional.
+
+The separate fusion and packing test measured 1.01 / 1.50 / 2.32 ms with two
+late calls across sizes and length classes (M5 had .98 / 1.31 / 1.53 and one).
+Remember at 100k measured 3.56 / 6.19 / 26.31 ms over Unix and 4.43 / 9.86 /
+37.09 over TLS, with zero failures in 100 calls per transport.
+
+The ten-second capacity tests recorded 3,970 acknowledgments/s for one agent with
+16 clients and 2,019/s for 100 agents with one writer each. M5 recorded 4,960 and
+2,707/s. Neither M6 cell reported busy responses or failures. The 100-agent p99
+was 138.08 ms. The 10,000/s reference goal remains open. This two-core VM uses a
+shared virtual disk, with bare fdatasync p50 / p95 of .20 / .29 ms in this run.
