@@ -84,3 +84,40 @@ injected material and the conflict and ambiguity cases received an answerable st
 five failures precede entity linking. Their rankings still contained all 17 required primary
 evidence groups. Immediate consumers should regard the status as provisional until linkage
 finishes. The 172/172 figure describes settled profiles only.
+
+## Latency and resource controls
+
+The initial timing run overlapped workspace tests. The figures below come from a separate
+serial rerun after completion, with the archive process paused. The [TLS smoke
+procedure](verification.md) uses 200 sequential calls per cell in a warm local daemon. Latencies
+are p50 / p95 / p99 in milliseconds. There were no failed calls or late branches.
+
+| Operation | M2 at 10k | M3 at 10k | M2 at 100k | M3 at 100k |
+|---|---:|---:|---:|---:|
+| Full Context | 1.73 / 1.98 / 4.17 | 1.69 / 2.14 / 3.05 | 1.82 / 2.75 / 5.73 | 1.84 / 2.50 / 4.31 |
+| Matching ETag | 1.81 / 2.04 / 2.35 | 1.64 / 2.01 / 4.69 | 1.80 / 1.93 / 2.42 | 1.67 / 1.95 / 2.36 |
+| Brief | — | 1.85 / 2.18 / 2.52 | — | 1.74 / 1.93 / 2.23 |
+| Brief with matching tag | — | 1.83 / 2.10 / 3.18 | — | 1.90 / 2.15 / 3.22 |
+| Novel Recall | 30.30 / 39.52 / 90.11 | 31.85 / 41.10 / 55.83 | 35.72 / 43.46 / 51.02 | 35.69 / 43.66 / 47.02 |
+| Repeated Recall | 7.96 / 10.15 / 29.62 | 7.55 / 8.68 / 9.79 | 14.91 / 17.98 / 21.47 | 14.06 / 16.24 / 18.99 |
+| Two-message Capture | 3.47 / 5.43 / 10.92 | 3.43 / 4.85 / 7.19 | 3.54 / 5.35 / 10.99 | 3.51 / 6.03 / 19.25 |
+| Mean Recall tokens | 720.18 | 723.01 | 719.64 | 721.25 |
+| Daemon peak KiB | 419,696 | 446,424 | 529,556 | 520,168 |
+
+The brief included an always rule, an identity edit and a touched watch. It used 140 estimated
+tokens initially and sent 48 with a matching tag. That saves 92 transmitted tokens when the
+host holds the pinned block. Total model input can still be 140. This fixture has no bound
+person or task scan. Full Context and the brief are both below the proposed 3/10 ms p50/p99
+in these runs. Novel Recall through the CLI misses the median objective at both sizes.
+
+| Other control | M1 | M2 | M3 |
+|---|---:|---:|---:|
+| Frequent / mixed / rare lexical p95, ms | 7.07 / .67 / .60 | 8.64 / .74 / .62 | 6.06 / .63 / .55 |
+| Real 10k hybrid, 1,000 tokens, ms | 24.5 / 30.1 / 40.6 | 25.1 / 30.3 / 55.5 | 24.9 / 31.6 / 39.3 |
+| Same with fast reranker, ms | 39.8 / 52.4 / 85.8 | 40.7 / 52.8 / 72.9 | 41.2 / 50.7 / 62.7 |
+| Fusion and packing, ms | .96 / 1.24 / 1.58 | 1.05 / 1.43 / 1.90 | .97 / 1.28 / 1.55 |
+| Remember through TLS at 100k, ms | 4.19 / 6.32 / 11.21 | 4.03 / 7.66 / 7.94 | 3.89 / 4.92 / 10.02 |
+| 100 agents, 1 writer each, acknowledgments/s | 3,196 | 2,884 | 2,447 |
+
+The fleet result merits investigation. This two-core VM with virtual disk and variable host
+load is unsuitable for attributing the single-run difference to one change.
