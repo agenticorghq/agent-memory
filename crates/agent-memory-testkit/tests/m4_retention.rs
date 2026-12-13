@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_memory_core::model::activation::DAY_MS;
-use agent_memory_core::model::enums::{Status, Tier};
+use agent_memory_core::model::enums::Tier;
 use agent_memory_core::model::{short_ref, RefKind};
 use agent_memory_core::pipeline::{decay, PipelineControl};
 use agent_memory_core::ports::{IdSource, SeqIds, VirtualClock};
@@ -83,11 +83,13 @@ impl Fixture {
         decay::sweep_agent(&self.engine, &AGENT.to_owned()).unwrap()
     }
 
+    #[track_caller]
     fn check(&self, r: &str, tier: Tier, archived: Option<bool>) {
         let store = self.store();
         let read = store.read().unwrap();
         let rid = read.by_ref(r).unwrap()[0];
-        assert_eq!(read.memories(&[rid]).unwrap()[0].tier, tier, "{r}");
+        let memory = read.memories(&[rid]).unwrap().pop().unwrap();
+        assert_eq!(memory.tier, tier, "{r} {} salience={}", memory.text, memory.appraisal.salience);
         assert_eq!(read.detail_archived(&[rid]).unwrap().first().map(|row| row.1), archived, "{r}");
     }
 }
@@ -151,7 +153,9 @@ fn retention_honors_rules_identity_watch_expiry_and_explicit_forget() {
                 _ => Tier::Warm,
             };
             f.check(&fleeting, transient, Some(day > 1));
-            f.check(&expiring, if day == 730 { Tier::Cold } else { retained }, Some(day >= 180));
+            // At salience 0.189, one use crosses the cold threshold just before day 180.
+            // Its validity (and any pin) ended on day 100.
+            f.check(&expiring, if day >= 180 { Tier::Cold } else { retained }, Some(day >= 180));
         }
 
         f.call(&agent, "WatchDone", "watch", json!({"ref": watch_ref}));
@@ -159,7 +163,7 @@ fn retention_honors_rules_identity_watch_expiry_and_explicit_forget() {
             &admin,
             "IdentityEdit",
             "identity",
-            json!({"ref": core, "facet": "purpose", "remove": true}),
+            json!({"ref": core, "facet": "purpose", "remove": true, "reason": "The release project ended"}),
         );
         f.call(
             &admin,
