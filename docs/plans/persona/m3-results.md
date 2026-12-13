@@ -121,3 +121,21 @@ in these runs. Novel Recall through the CLI misses the median objective at both 
 
 The fleet result merits investigation. This two-core VM with virtual disk and variable host
 load is unsuitable for attributing the single-run difference to one change.
+
+## Archive coverage
+
+One settled profile per size on SQLite through the server. Separate processes isolate the
+high-water mark. The 100k case was rerun from an empty store after the environment disconnected.
+
+| Background rows | Vectors | Passed / executed | Complete primary at 10 | NDCG at 10 | Process peak KiB |
+|---|---|---:|---:|---:|---:|
+| 1,000 | Off | 43/43 | 17/17 | .8926 | 29,844 |
+| 10,000 | Off | 43/43 | 17/17 | .8926 | 74,656 |
+| 100,000 | Off | 43/43 | 17/17 | .8926 | 414,896 |
+| 1,000 | Granite | 43/43 | 17/17 | .9091 | 401,092 |
+| 10,000 | Granite | 43/43 | 17/17 | .9014 | 460,852 |
+
+M1 at 100k had 25/40 passes and 15/16 complete primary groups. Both hops of that handoff
+were present here. M2 and M3 at 10k with embeddings have the same 17/17 and .9014.
+Each M3 archive still reports one unsupported stale-worker probe. A 100k real-vector quality
+claim would require a separate run. The TLS comparison above uses synthetic stored vectors.
