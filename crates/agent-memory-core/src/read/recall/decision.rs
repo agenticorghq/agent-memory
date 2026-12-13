@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use super::episodes::Snippet;
+use super::{chronology, episodes::Snippet};
 use crate::model::{enums::Kind, feedback, predicates};
 use crate::read::lexical;
 use crate::storage::*;
@@ -46,7 +46,12 @@ fn contradictory(a: &str, b: &str, left: &HashSet<String>, right: &HashSet<Strin
     negated(a) != negated(b) || matches!((quantity(left), quantity(right)), (Some(x), Some(y)) if x != y)
 }
 
+mod attribute;
+mod phrase;
+mod projection;
+mod state;
 mod support;
+pub(super) use projection::Decision;
 
 /// A pending hint is useful as current subject evidence only when the query names
 /// that subject as a whole token phrase. This deliberately does not use edit distance,
@@ -78,19 +83,21 @@ pub(super) fn decide(
     requested: &[String],
     ambiguous: bool,
     historical: bool,
+    clock: i64,
+    events_only: bool,
     rows: &[(Memory, f64)],
     snippets: &[Snippet],
     vectors: &[(MemRid, f64)],
     lex: &lexical::LexResult,
-) -> Result<&'static str, StoreError> {
+) -> Result<Decision, StoreError> {
     if ambiguous {
-        return Ok("ambiguous");
+        return Ok(Decision::Ambiguous);
     }
-    if rows.is_empty() {
-        return Ok(if snippets.is_empty() { "abstain" } else { "answerable" });
+    if rows.is_empty() && snippets.is_empty() {
+        return Ok(Decision::Abstain);
     }
     if query.trim().is_empty() {
-        return Ok("answerable");
+        return Ok(Decision::Answerable);
     }
     let head = &rows[..rows.len().min(24)];
     let ids: Vec<_> = head.iter().map(|(m, _)| m.rid).collect();
@@ -129,51 +136,71 @@ pub(super) fn decide(
             }
         }
     }
-    // Literal lookups need some evidence after filtering. Preserve dense paraphrases
-    // with an independent semantic match and detail-only lexical hits.
-    if named.is_empty() && pending_direct.is_empty() {
-        let exact = !lex.hits.is_empty() && rows.iter().any(|(m, _)| lex.hits.iter().any(|(l, _)| m.rid == l.rid));
-        let mut eligible = vectors.iter().filter(|(id, _)| rows.iter().any(|(m, _)| id == &m.rid));
-        let best = eligible.next().map(|(_, score)| *score).unwrap_or_default();
-        let margin = eligible.next().map_or(0.0, |(_, next)| best - *next);
-        // With normalized local embeddings even unrelated passages can score 0.7.
-        // Require stronger corroboration for a bare name or literal than for a
-        // full paraphrase with a clear lead over other eligible results.
-        let tokens = lexical::query_terms(query);
-        let single = tokens.len() == 1;
-        let semantic = best >= 0.86 || (!single && (best >= 0.82 || best >= 0.79 && margin >= 0.02));
-        // A short keyword lookup with only one supported term often retrieves
-        // an unrelated use of that word. Check overlap on eligible rows only.
-        // Do not apply a keyword test to questions or unrestricted natural text.
-        let compact = (3..=5).contains(&tokens.len())
-            && query.chars().all(|c| c.is_alphanumeric() || c.is_whitespace())
-            && tokens.iter().all(|t| !feedback::STOP.contains(&t.token.as_str()));
-        let mut unsupported = !exact && snippets.is_empty() && !semantic && (!lex.unmatched.is_empty() || !lex.hits.is_empty());
-        if compact && exact && snippets.is_empty() && best < 0.86 {
-            let topic: HashSet<_> = tokens.iter().map(|t| t.stem.as_str()).collect();
-            let enough = |text: &str| {
-                let mut first = None;
-                fts::terms(text).into_iter().any(|stem| {
-                    if !topic.contains(stem.as_str()) {
-                        return false;
-                    }
-                    if let Some(word) = &first {
-                        return word != &stem;
-                    }
-                    first = Some(stem);
-                    false
-                })
-            };
-            let detail_ids: Vec<_> = rows.iter().filter(|(m, _)| m.has_detail).map(|(m, _)| m.rid).collect();
-            if !rows.iter().any(|(m, _)| enough(&m.text) || enough(&m.search_extra)) {
-                unsupported = detail_ids.is_empty() || historical || !txn.details(&detail_ids)?.iter().any(|(_, detail)| enough(detail));
+    // A prior revision cannot be scoped by current aliases. The subject
+    // stored on the eligible version itself remains admissible evidence.
+    if historical && question && named.is_empty() && requested.is_empty() {
+        for (m, _) in head {
+            if let Some(t) = &m.triple {
+                if query_names_subject(query, &t.subject) {
+                    subjects.insert(crate::text::name_key(&t.subject));
+                    pending_direct.insert(m.rid);
+                }
             }
         }
-        return Ok(if unsupported { "abstain" } else { "answerable" });
+        if subjects.len() > 1 {
+            subjects.clear();
+            pending_direct.clear();
+        }
     }
-    // Free-form task cues and scoped lists aren't necessarily questions.
-    if !question || (named.len() != 1 && pending_direct.is_empty()) {
-        return Ok("answerable");
+    let temporal = events_only || head.iter().any(|(m, _)| m.kind() == Kind::Event);
+    let scoped = named.len() == 1 || !pending_direct.is_empty();
+    if !question && !temporal || named.len() > 1 {
+        return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped || named.len() > 1);
+    }
+    if question && scoped {
+        if let Some(ids) = state::select(query, head, named, &pending_direct) {
+            return Ok(if ids.len() == 1 {
+                Decision::selected(ids, vec![])
+            } else {
+                Decision::Conflict
+            });
+        }
+    }
+    let mut direct: HashSet<_> = if named.is_empty() {
+        HashSet::new()
+    } else if historical {
+        head.iter()
+            .filter_map(|(m, _)| {
+                [m.subject_rid, m.object_rid]
+                    .into_iter()
+                    .flatten()
+                    .any(|id| named.contains(&id))
+                    .then_some(m.rid)
+            })
+            .collect()
+    } else {
+        txn.mentions_in(&ids)?
+            .into_iter()
+            .filter(|m| named.contains(&m.node))
+            .map(|m| m.memory)
+            .collect()
+    };
+    direct.extend(pending_direct);
+    let eligible: Vec<&Memory> = head.iter().map(|(m, _)| m).filter(|m| !scoped || direct.contains(&m.rid)).collect();
+
+    // A pair or a time window is evidence in its own right. A question
+    // about a difference need not state the computed value in either row.
+    if temporal && (!eligible.is_empty() || events_only) {
+        if let Some(selection) = chronology::select(query, clock, &eligible) {
+            return Ok(match selection {
+                chronology::Selection::Unsupported => Decision::Abstain,
+                chronology::Selection::Events(ids) => Decision::selected(ids, vec![]),
+                chronology::Selection::Pair(ids) => Decision::Pair(ids),
+            });
+        }
+    }
+    if !question {
+        return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
     }
     let mut topic = terms(query);
     for subject in subjects {
@@ -181,7 +208,7 @@ pub(super) fn decide(
             topic.remove(&stem);
         }
     }
-    if !historical {
+    if !historical && !named.is_empty() {
         for node in txn.nodes(named)? {
             for name in std::iter::once(&node.name).chain(node.aliases.iter()) {
                 for stem in fts::terms(name) {
@@ -200,30 +227,52 @@ pub(super) fn decide(
             }
         }
     }
+
     if topic.is_empty() {
-        return Ok("answerable");
+        return Ok(Decision::Answerable);
     }
-    let mut direct: HashSet<_> = if historical {
-        head.iter()
-            .filter_map(|(m, _)| {
-                [m.subject_rid, m.object_rid]
-                    .into_iter()
-                    .flatten()
-                    .any(|id| named.contains(&id))
-                    .then_some(m.rid)
-            })
-            .collect()
-    } else {
-        txn.mentions_in(&ids)?
-            .into_iter()
-            .filter(|m| named.contains(&m.node))
-            .map(|m| m.memory)
-            .collect()
-    };
-    direct.extend(pending_direct);
-    if direct.is_empty() {
-        // Entity linkage can be pending immediately after an acknowledged write.
-        return Ok("answerable");
+    // A scoped question cannot borrow a value from a snippet about a
+    // different subject. Use only visible snippet text or its actual author.
+    let evidence: Vec<_> = snippets
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            !scoped
+                || s.hit.author.is_some_and(|id| named.contains(&id))
+                || requested.iter().any(|subject| query_names_subject(&s.text, subject))
+        })
+        .collect();
+    if let Some(indices) = attribute::supported(
+        query,
+        &topic,
+        eligible
+            .iter()
+            .map(|m| m.text.as_str())
+            .chain(evidence.iter().map(|(_, s)| s.text.as_str())),
+    ) {
+        let mut ids = Vec::new();
+        let mut selected = Vec::new();
+        for index in indices {
+            if index < eligible.len() {
+                ids.push(eligible[index].rid);
+            } else {
+                selected.push(evidence[index - eligible.len()].0);
+            }
+        }
+        // Never consult current detail rows to interpret an old revision.
+        if ids.is_empty() && selected.is_empty() && !historical {
+            let details: Vec<_> = eligible.iter().filter(|m| m.has_detail).map(|m| m.rid).collect();
+            if !details.is_empty() {
+                let rows = txn.details(&details)?;
+                if let Some(hits) = attribute::supported(query, &topic, rows.iter().map(|(_, text)| text.as_str())) {
+                    ids.extend(hits.into_iter().map(|n| rows[n].0));
+                }
+            }
+        }
+        return Ok(Decision::selected(ids, selected));
+    }
+    if !scoped || direct.is_empty() {
+        return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
     }
     let mut strongest = 0;
     let mut aligned = Vec::new();
@@ -235,15 +284,10 @@ pub(super) fn decide(
             aligned.push((m, words, matches));
         }
     }
-    // A detail is indexed independently of its gist. Lack of a matching gist cannot
-    // justify withholding such a result.
-    let detail = head.iter().any(|(m, _)| m.has_detail && direct.contains(&m.rid));
+    let detail = eligible.iter().any(|m| m.has_detail);
     let best = aligned.iter().map(|x| x.2).max().unwrap_or_default();
-    if !detail
-        && snippets.is_empty()
-        && (best == 0 || best * 2 < strongest || support::missing_attribute(query, &topic, aligned.iter().map(|(_, words, _)| words)))
-    {
-        return Ok("abstain");
+    if !detail && evidence.is_empty() && (best == 0 || best * 2 < strongest) {
+        return Ok(Decision::Abstain);
     }
     let facts: Vec<_> = aligned
         .iter()
@@ -252,7 +296,7 @@ pub(super) fn decide(
     for (i, (a, left, n)) in facts.iter().enumerate() {
         for (b, right, m) in &facts[i + 1..] {
             if *n >= 2 && *m >= 2 && contradictory(&a.text, &b.text, left, right) {
-                return Ok("conflict");
+                return Ok(Decision::Conflict);
             }
         }
     }
@@ -270,9 +314,29 @@ pub(super) fn decide(
             (words, evidence)
         }),
     ) {
-        return Ok("ambiguous");
+        return Ok(Decision::Ambiguous);
     }
-    Ok("answerable")
+    Ok(Decision::Answerable)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ordinary(
+    txn: &dyn ReadTxn,
+    query: &str,
+    rows: &[(Memory, f64)],
+    snippets: &[Snippet],
+    vectors: &[(MemRid, f64)],
+    lex: &lexical::LexResult,
+    historical: bool,
+    scoped: bool,
+) -> Result<Decision, StoreError> {
+    Ok(
+        if scoped || phrase::supported(txn, query, rows, snippets, vectors, lex, historical)? {
+            Decision::Answerable
+        } else {
+            Decision::Abstain
+        },
+    )
 }
 
 #[cfg(test)]

@@ -475,7 +475,8 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 - `rules`: every delivered rule ([recall §8](agent-memory-recall.md#8-rules-delivery)), in delivery
   order, with `via` (`always`, `target`, `applies_to`, `path`) and the walk path; never dropped.
 - `memories` (with `include.memories`): the memories packed within `k` and `max_tokens`, in
-  descending final score, with `score` set; never rules; external-trust memories only with
+  descending final score (chronological for an event pair), with `score` set,
+  excluding rules. Include external-trust memories only with
   `include.untrusted`. Recall@K and NDCG@K are computed on this list. Relationship core memories and
   reminders appear only in the text.
 - `conflicts`: as in `check`.
@@ -1646,7 +1647,7 @@ message RecallInput { optional string query = 1; repeated string about = 2; opti
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
 message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
                           string text = 6; }
-// memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
+// memories: packed within k and max_tokens, descending score except chronological event pairs, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
                        repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8;

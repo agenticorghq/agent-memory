@@ -13,6 +13,8 @@ use crate::storage::{Node, NodeRid, ReadTxn, StoreError};
 pub(super) struct SeedSet {
     pub seeds: Vec<(Node, f64)>,
     pub named: Vec<NodeRid>,
+    /// A unique identity spotted in the question, excluding session and tool focus.
+    pub mentioned: Option<NodeRid>,
     pub excluded: HashSet<NodeRid>,
     pub ambiguous: bool,
 }
@@ -58,6 +60,9 @@ impl SeedSet {
                 }
             }
         }
+        if spotted.len() == 1 {
+            set.mentioned = spotted.into_iter().next();
+        }
         for name in touched {
             let node = match resolve(txn, name)? {
                 Resolved::One(node, _) => Some(*node),
@@ -71,6 +76,7 @@ impl SeedSet {
         let excluded = &set.excluded;
         set.seeds
             .retain(|(node, _)| !privacy.hides_node(node.rid) && !excluded.contains(&node.rid));
+        set.mentioned = set.mentioned.filter(|id| !excluded.contains(id) && !privacy.hides_node(*id));
         set.named.retain(|node| !privacy.hides_node(*node) && !excluded.contains(node));
         Ok(set)
     }

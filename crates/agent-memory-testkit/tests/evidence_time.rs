@@ -1,0 +1,273 @@
+//! Black-box regressions for grounded property support and temporal recall.
+#![forbid(unsafe_code)]
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use agent_memory_core::pipeline::PipelineControl;
+use agent_memory_core::ports::{SeqIds, VirtualClock};
+use agent_memory_core::{Caller, Engine, EngineConfig};
+use agent_memory_testkit::BackendKind;
+use serde_json::{json, Value};
+
+const AGENT: &str = "agt_evidence_time";
+const NOW: &str = "2026-03-10T12:00:00.000Z";
+
+struct Fx {
+    engine: Engine,
+    _dir: Option<agent_memory_testkit::backends::TempDir>,
+}
+
+fn fx(kind: BackendKind) -> Fx {
+    let inst = kind.make().unwrap();
+    let engine = Engine::open(
+        EngineConfig::default(),
+        inst.backend,
+        Arc::new(VirtualClock::new(agent_memory_core::proto::time::parse_ms(NOW).unwrap())),
+        Arc::new(SeqIds::new(81)),
+    );
+    let f = Fx { engine, _dir: inst.dir };
+    let created = f.admin(
+        "AgentCreate",
+        json!({}),
+        json!({"agent_id": AGENT, "display_name": "Evidence time"}),
+    );
+    assert!(created["error"].is_null(), "{created}");
+    f
+}
+
+fn both(f: impl Fn(BackendKind)) {
+    f(BackendKind::Memory);
+    f(BackendKind::Sqlite);
+}
+
+impl Fx {
+    fn call(&self, caller: &Caller, method: &str, meta: Value, input: Value) -> Value {
+        self.engine
+            .handle_json(caller, method, &json!({"meta": meta, "input": input}).to_string())
+            .to_amp_json()
+            .to_value()
+    }
+
+    fn admin(&self, method: &str, mut meta: Value, input: Value) -> Value {
+        if !meta.is_object() {
+            meta = json!({});
+        }
+        if method != "AgentCreate" {
+            meta["agent"] = json!(AGENT);
+        }
+        let out = self.call(&Caller::admin("adm_evidence_time"), method, meta, input);
+        assert!(out["error"].is_null(), "{method}: {out}");
+        out["data"].clone()
+    }
+
+    fn remember(&self, text: &str, valid_from: &str) -> String {
+        self.admin("Remember", json!({}), json!({"text": text, "valid_from": valid_from}))["written"][0]["ref"]
+            .as_str()
+            .expect("memory ref")
+            .to_owned()
+    }
+
+    fn event(&self, text: &str, valid_from: &str) -> String {
+        self.admin("Remember", json!({}), json!({"kind":"event", "text":text, "valid_from":valid_from}))["written"][0]["ref"]
+            .as_str()
+            .expect("event ref")
+            .to_owned()
+    }
+
+    fn home(&self, town: &str, valid_from: &str) {
+        self.admin(
+            "Remember",
+            json!({}),
+            json!({
+                "text":format!("Nora is based in {town}."),
+                "triple":{"subject":"Nora","predicate":"LIVES_IN","object":town},
+                "valid_from":valid_from
+            }),
+        );
+    }
+
+    fn settle(&self) {
+        self.engine
+            .drain(Some(&AGENT.to_string()), Instant::now() + Duration::from_secs(30))
+            .unwrap();
+    }
+
+    fn recall(&self, query: &str, extra: Value) -> Value {
+        let mut input = json!({"query": query, "k": 20, "max_tokens": 2000});
+        for (k, v) in extra.as_object().unwrap() {
+            input[k] = v.clone();
+        }
+        let response = self.call(
+            &Caller::agent(AGENT, "dev_evidence_time"),
+            "Recall",
+            json!({"agent": AGENT, "render": "text"}),
+            input,
+        );
+        assert!(response["error"].is_null(), "{response}");
+        response
+    }
+
+    fn add_rule(&self, text: &str) {
+        self.admin(
+            "RuleAdd",
+            json!({}),
+            json!({"rule": {
+                "text": text, "target": "All_Requests", "polarity": "require", "scope": "always"
+            }}),
+        );
+    }
+}
+
+#[test]
+fn absent_property_does_not_borrow_a_near_match_but_supported_followup_does() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember(
+            "Mira's bicycle is a blue touring bike. Her camera costs 240 dollars.",
+            "2026-03-01T00:00:00Z",
+        );
+        f.settle();
+        let absent = f.recall("What does Mira's bicycle cost?", json!({}));
+        assert_eq!(absent["data"]["answer_status"], "abstain", "{kind:?}: {absent}");
+        assert!(!absent["data"]["text"].as_str().unwrap_or("").contains("240"), "{kind:?}: {absent}");
+        assert!(!absent["data"]["memories"].to_string().contains("240"), "{kind:?}: {absent}");
+
+        f.remember("Mira's bicycle costs 880 dollars.", "2026-03-02T00:00:00Z");
+        f.settle();
+        let present = f.recall("How much does Mira's bicycle cost?", json!({}));
+        assert!(
+            present["data"]["text"].as_str().unwrap_or("").contains("880"),
+            "{kind:?}: {present}"
+        );
+    });
+}
+
+#[test]
+fn ordered_events_return_references_and_calendar_day_difference() {
+    both(|kind| {
+        let f = fx(kind);
+        let first = f.event("The Alder bridge opened to traffic.", "2026-03-02T23:59:00Z");
+        let last = f.event("The Alder bridge closed for repairs.", "2026-03-06T00:01:00Z");
+        f.settle();
+        let out = f.recall(
+            "How many days passed between the Alder bridge opening and closing?",
+            json!({"as_of": NOW}),
+        );
+        assert!(out["error"].is_null(), "{kind:?}: {out}");
+        let span = &out["data"]["event_span"];
+        assert_eq!(span["calendar_days"], 4, "{kind:?}: {out}");
+        assert_eq!(span["first_ref"], first, "{kind:?}: {out}");
+        assert_eq!(span["last_ref"], last, "{kind:?}: {out}");
+        assert_ne!(span["first_ref"], span["last_ref"], "{kind:?}: {out}");
+    });
+}
+
+#[test]
+fn relative_day_uses_request_as_of_and_unavailable_endpoint_abstains() {
+    both(|kind| {
+        let f = fx(kind);
+        f.event("The North lot gate was locked.", "2026-03-09T08:00:00Z");
+        f.event("The North lot gate was unlocked.", "2026-03-10T08:00:00Z");
+        f.settle();
+        let yesterday = f.recall(
+            "What happened to the North lot gate yesterday?",
+            json!({"as_of": "2026-03-10T00:00:00Z"}),
+        );
+        assert!(
+            yesterday["data"]["text"].as_str().unwrap_or("").contains("locked"),
+            "{kind:?}: {yesterday}"
+        );
+        assert!(
+            yesterday["data"]["text"].as_str().unwrap_or("").contains("unlocked") == false,
+            "{kind:?}: {yesterday}"
+        );
+
+        assert!(
+            !yesterday["data"]["text"].as_str().unwrap_or("").contains("unlocked"),
+            "{yesterday}"
+        );
+        let span = f.recall(
+            "How many days between the North lot gate being locked and the observatory reopening?",
+            json!({"as_of": NOW}),
+        );
+        assert!(span["data"]["event_span"].is_null(), "{kind:?}: {span}");
+        assert_eq!(span["data"]["answer_status"], "abstain", "{kind:?}: {span}");
+        assert!(
+            !span["data"]["text"].as_str().unwrap_or("").contains("North lot"),
+            "{kind:?}: {span}"
+        );
+    });
+}
+
+#[test]
+fn incomplete_pair_never_leaks_one_endpoint_at_small_k_or_token_budget() {
+    both(|kind| {
+        let f = fx(kind);
+        let first = f.event("The Cedar station began service.", "2026-03-01T00:00:00Z");
+        let last = f.event("The Cedar station ended service.", "2026-03-05T00:00:00Z");
+        f.settle();
+        for limits in [json!({"k": 1}), json!({"max_tokens": 1})] {
+            let out = f.recall("How many days between the Cedar station beginning and ending service?", limits);
+            assert!(out["data"]["event_span"].is_null(), "{kind:?}: {out}");
+            assert_eq!(out["data"]["answer_status"], "abstain", "{kind:?}: {out}");
+            assert!(
+                !out["data"]["text"].as_str().unwrap_or("").contains("Cedar station"),
+                "{kind:?}: {out}"
+            );
+            let included = out["data"]["memories"].to_string();
+            assert!(!included.contains(&first) && !included.contains(&last), "{kind:?}: {out}");
+        }
+    });
+}
+
+#[test]
+fn abstention_has_no_rendered_or_typed_fact_and_mandatory_rules_survive() {
+    both(|kind| {
+        let f = fx(kind);
+        let rule = "Always verify the emergency contact before changing an account.";
+        f.add_rule(rule);
+        f.remember("Ravi's passport is stored in the blue cabinet.", "2026-03-01T00:00:00Z");
+        f.settle();
+        let out = f.recall("What is Ravi's passport expiration date?", json!({"k": 1, "max_tokens": 1}));
+        assert!(out["error"].is_null(), "{kind:?}: {out}");
+        assert!(
+            !out["data"]["text"].as_str().unwrap_or("").contains("blue cabinet"),
+            "{kind:?}: {out}"
+        );
+        assert!(!out["data"]["memories"].to_string().contains("blue cabinet"), "{kind:?}: {out}");
+        assert!(out["data"]["rules"].to_string().contains(rule), "{kind:?}: {out}");
+    });
+}
+
+#[test]
+fn effective_residence_and_known_revision_are_independent_clocks() {
+    both(|kind| {
+        let f = fx(kind);
+        f.home("Pine Harbor", "2026-03-01T00:00:00Z");
+        f.settle();
+        let store = f.engine.store(AGENT).unwrap().unwrap();
+        let earlier_revision = store.read().unwrap().knowledge_revision().unwrap().0;
+        f.home("Maple Ridge", "2026-03-05T00:00:00Z");
+        f.settle();
+        let as_of = "2026-03-07T00:00:00Z";
+        let current = f.recall("Where does Nora live?", json!({"as_of": as_of,"about":["Nora"]}));
+        assert!(!current.to_string().contains("Pine Harbor"), "{current}");
+        let earlier = f.recall("Where did Nora live?", json!({"as_of":"2026-03-04T00:00:00Z","about":["Nora"]}));
+        assert!(earlier["data"]["text"].as_str().unwrap_or("").contains("Pine Harbor"), "{earlier}");
+        assert!(!earlier.to_string().contains("Maple Ridge"), "{earlier}");
+        assert!(
+            current["data"]["text"].as_str().unwrap_or("").contains("Maple Ridge"),
+            "{kind:?}: {current}"
+        );
+        let historical = f.recall(
+            "Where did Nora live?",
+            json!({"as_of": as_of, "known_at_revision": earlier_revision, "about":["Nora"]}),
+        );
+        assert!(
+            historical["data"]["text"].as_str().unwrap_or("").contains("Pine Harbor"),
+            "{kind:?}: {historical}"
+        );
+        assert!(!historical.to_string().contains("Maple Ridge"), "{kind:?}: {historical}");
+    });
+}

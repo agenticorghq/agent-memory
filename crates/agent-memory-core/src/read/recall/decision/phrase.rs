@@ -1,0 +1,113 @@
+//! Support for unscoped searches. Match content within one eligible source,
+//! so fragments of several unrelated hits cannot together prove a phrase.
+
+use super::{feedback, fts, lexical, HashSet, MemRid, Memory, ReadTxn, Snippet, StoreError};
+
+pub(super) fn supported(
+    txn: &dyn ReadTxn,
+    query: &str,
+    rows: &[(Memory, f64)],
+    snippets: &[Snippet],
+    vectors: &[(MemRid, f64)],
+    lex: &lexical::LexResult,
+    historical: bool,
+) -> Result<bool, StoreError> {
+    if !snippets.is_empty() {
+        return Ok(true);
+    }
+    let exact = !lex.hits.is_empty() && rows.iter().any(|(m, _)| lex.hits.iter().any(|(l, _)| m.rid == l.rid));
+    let mut eligible = vectors.iter().filter(|(id, _)| rows.iter().any(|(m, _)| id == &m.rid));
+    let best = eligible.next().map(|(_, score)| *score).unwrap_or_default();
+    if best >= 0.86 {
+        return Ok(true);
+    }
+    let terms = lexical::query_terms(query);
+    if !exact {
+        let margin = eligible.next().map_or(0.0, |(_, next)| best - *next);
+        return Ok(
+            (terms.len() > 1 && (best >= 0.82 || best >= 0.79 && margin >= 0.02)) || (lex.unmatched.is_empty() && lex.hits.is_empty())
+        );
+    }
+
+    // Long free-form task prompts, code, prose and identifiers are not
+    // noun phrases. Preserve their established lexical and semantic path.
+    if !(2..=8).contains(&terms.len()) || !query.chars().all(|c| c.is_alphanumeric() || c.is_whitespace()) {
+        return Ok(true);
+    }
+    let topic = content(&terms);
+    if topic.len() < 2
+        || terms.iter().any(|t| {
+            matches!(
+                t.token.as_str(),
+                "what" | "which" | "why" | "how" | "who" | "where" | "when" | "did" | "does" | "please" | "should" | "would"
+            )
+        })
+    {
+        return Ok(true);
+    }
+
+    if rows
+        .iter()
+        .any(|(m, _)| corroborates(&topic, &m.text) || corroborates(&topic, &m.search_extra))
+    {
+        return Ok(true);
+    }
+    // A hit in a detail can have no matching gist. Historical queries
+    // must not use a present-day detail to attest an old version.
+    let ids: Vec<_> = rows.iter().filter(|(m, _)| m.has_detail).map(|(m, _)| m.rid).collect();
+    Ok(!historical && !ids.is_empty() && txn.details(&ids)?.iter().any(|(_, detail)| corroborates(&topic, detail)))
+}
+
+fn content(terms: &[lexical::Term]) -> HashSet<&str> {
+    terms
+        .iter()
+        .filter(|t| {
+            !feedback::STOP.contains(&t.token.as_str())
+                && !matches!(
+                    t.token.as_str(),
+                    "under"
+                        | "above"
+                        | "below"
+                        | "over"
+                        | "behind"
+                        | "beside"
+                        | "between"
+                        | "within"
+                        | "near"
+                        | "through"
+                        | "around"
+                        | "against"
+                )
+        })
+        .map(|t| t.stem.as_str())
+        .collect()
+}
+
+fn corroborates(topic: &HashSet<&str>, text: &str) -> bool {
+    let mut first = None;
+    for stem in fts::terms(text) {
+        if topic.contains(stem.as_str()) {
+            match &first {
+                Some(word) if word != &stem => return true,
+                None => first = Some(stem),
+                _ => {}
+            }
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn function_words_and_repeated_roots_do_not_count_as_two_hits() {
+        let query = lexical::query_terms("woven flags under a cherry tree");
+        let words = content(&query);
+        assert!(!corroborates(&words, "The flags are under a flag."));
+        assert!(corroborates(&words, "An old flag in the cherry orchard."));
+        assert!(corroborates(&words, "Freshly woven flags."));
+        let query = lexical::query_terms("copper bracelets");
+        assert!(!corroborates(&content(&query), "Collect copper coins."));
+    }
+}

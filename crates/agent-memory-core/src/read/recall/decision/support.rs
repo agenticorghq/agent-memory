@@ -5,37 +5,6 @@ use super::{fts, terms, HashSet};
 
 type Words = HashSet<String>;
 
-pub(super) fn missing_attribute<'a>(query: &str, topic: &Words, mut rows: impl Iterator<Item = &'a Words>) -> bool {
-    let tokens = fts::unicode61(query);
-    if !tokens.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which")) {
-        return false;
-    }
-    // A copular question asks for an attribute of a referent. In a request
-    // like "which station did we visit on Monday?", "on" instead qualifies
-    // the action. Leave that form to the ordinary retrieval checks.
-    let copula = tokens
-        .get(1)
-        .is_some_and(|t| matches!(t.text.as_str(), "is" | "was" | "are" | "were"));
-    let Some(link) = tokens.iter().skip(2).find(|t| {
-        t.text == "of"
-            || copula
-                && matches!(
-                    t.text.as_str(),
-                    "at" | "on" | "in" | "for" | "from" | "per" | "about" | "under" | "with"
-                )
-    }) else {
-        return false;
-    };
-    let mut attribute = terms(&query[..link.start]);
-    attribute.retain(|s| topic.contains(s));
-    if attribute.is_empty() {
-        return false;
-    }
-    let mut referent = terms(&query[link.end..]);
-    referent.retain(|s| topic.contains(s) && !attribute.contains(s));
-    !rows.any(|words| !words.is_disjoint(&attribute) && (!copula || referent.is_empty() || !words.is_disjoint(&referent)))
-}
-
 pub(super) enum Evidence {
     Fact,
     Single,
@@ -105,8 +74,7 @@ mod tests {
     use Evidence::{Fact, Single};
 
     fn missing(q: &str, sources: &[&str]) -> bool {
-        let words: Vec<_> = sources.iter().map(|s| terms(s)).collect();
-        missing_attribute(q, &terms(q), words.iter())
+        super::super::attribute::supported(q, &terms(q), sources.iter().copied()).is_some_and(|ids| ids.is_empty())
     }
 
     fn ambiguous(q: &str, sources: &[&str]) -> bool {
