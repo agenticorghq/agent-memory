@@ -165,6 +165,62 @@ are transient logical sizes. Actual disk allocation, short peaks between
 samples and steady-state size after checkpointing can differ. The
 measurements alone cannot attribute the read slowdown to the log.
 
+### Vectors disabled
+
+The six vectors-off runs across both engines passed 44/44 apiece with
+complete primary evidence on all 17 requests. The 23 ordinary calls
+reported `vector_unavailable` as expected. The remaining eight used
+the time-scoped path. Candidate NDCG@10 was .944 at each size.
+
+| Rows | M7 ordinary, ms | M8/M9 ordinary, ms | Known revision, ms, M7 → M8/M9 | Peak benchmark RSS, KiB, M7 → M8/M9 |
+|---|---:|---:|---:|---:|
+| 1,000 | 2.10 / 3.30 / 3.69 | 2.00 / 3.14 / 3.47 | 10.54 → 10.79 | 32,832 → 32,668 |
+| 10,000 | 2.55 / 4.27 / 4.67 | 2.30 / 3.71 / 3.82 | 45.26 → 38.60 | 75,380 → 75,756 |
+| 100,000 | 2.91 / 8.61 / 10.29 | 3.18 / 14.59 / 19.44 | 38.95 → 40.03 | 415,048 → 415,116 |
+
+At 100k the largest observed combined SQLite length was 340.9 MiB.
+The run including preload took 1,602 seconds against 1,296 for M7.
+The ordinary tail also rose with vectors disabled. Test storage,
+concurrent maintenance and candidate selection alongside model cost.
+One repeated history gives insufficient evidence to disable embeddings
+for a personal agent.
+
+## Where time goes
+
+The 10k scale test uses real embeddings of Wikipedia sentences and
+300 calls per cell. The 1,000-token, k = 20 rendered results took
+16.0 / 22.2 / 26.4 ms on M7 and 18.3 / 24.2 / 37.5 ms on M8/M9.
+Turning on the fast reranker raised the candidate times to
+36.8 / 50.5 / 67.0 ms. Keep reranking opt-in until it demonstrates
+enough extra evidence to justify that cost on the intended workload.
+The separate synthetic lexical test exceeded its 3 ms p95 budget on
+frequent terms alone (6.95 → 7.69 ms). Mixed and rare queries met it.
+
+The candidate's engine-only test issued 500 queries for each length
+and cache state at 10k. Uncached queries up to eight tokens took
+14.3 / 18.7 / 21.7 ms. At 32 tokens they took 33.2 / 44.3 / 50.1 ms,
+with one late vector. Repeating the 32-token queries took
+5.4 / 6.1 / 8.0 ms. A separate 70-call component probe measured a
+29.8 ms median for embedding alone at that length. Omitting the lexical
+branch still took 33.2 ms median. Optimizing only the evidence packer
+cannot bring this workload under 25 ms.
+
+### Write capacity
+
+The engine benchmark exercised durable Remember calls for ten seconds
+per cell with rate limits off. The targets apply to the reference NVMe
+machine. Measurements here use a shared virtual disk and are provisional.
+Neither build returned a busy response or failed a write.
+
+| Concurrent load | M7 acks/s | M8/M9 acks/s | Target | M8/M9 p50 / p95 / p99, ms |
+|---|---:|---:|---:|---:|
+| One agent, 16 clients | 3,544 | 3,055 | 2,000 | 3.25 / 11.87 / 32.41 |
+| 100 agents, one writer each | 2,509 | 1,949 | 10,000 | 47.43 / 94.81 / 122.41 |
+
+Both rates fell on this run. The change set leaves the durable writer
+untouched. Measure queue delays, flush time and store contention on the
+deployment volume before changing synchronization or batching.
+
 ## Verification and limits
 
 The locked release workspace completed with **922 passed, zero failed
@@ -199,3 +255,23 @@ stack before relying on power-loss recovery. Follow the
 [verification runbook](verification.md) for the suite and the
 [independent protocol](m8-m9-independent.md#reproduction-and-integrity)
 for the first comparison.
+
+## What to validate before deployment
+
+1. **Separate observations from conclusions.** In a new candidate,
+   distinguish relevant observations the host may inspect from evidence
+   that certifies a value or a complete event pair. Preserve provenance
+   and access checks on both paths. A missing, disputed or unverified
+   endpoint must never supply a duration. Evaluate wrong owners, genuine
+   paraphrases and incompatible claims on independently authored histories.
+2. **Trace cost on the same history.** Alternate both builds on identical
+   stores at 100k. Measure queueing, embedding, candidate reads, packing,
+   WAL growth and checkpoint progress during active writes and idle recall.
+   Include long queries and background maintenance. Retain durability and
+   privacy settings when testing a smaller memory budget.
+3. **Prove recovery and continuity together.** On a storage test runner,
+   interrupt writes and background extraction around a correction, an
+   erasure and a due reminder. After recovery verify receipts, the two
+   clocks, current policy, erased-source exclusion and reminder state.
+   Repeat with a populated extraction cache and a separately labeled
+   live trial before enabling automatic promotion.
