@@ -137,6 +137,30 @@ fn unsupported_units(words: &[&str]) -> bool {
     })
 }
 
+/// Whether a directional interval places the first written endpoint first in time.
+pub(super) fn interval_order(words: &[&str], (left, right): Endpoints<'_, '_>) -> Option<bool> {
+    if !words.iter().any(|w| matches!(*w, "days" | "interval" | "elapsed" | "duration"))
+        && !words.starts_with(&["how", "long"])
+        && !words.starts_with(&["how", "much", "time"])
+    {
+        return None;
+    }
+    let starts = |part: &[&str]| {
+        let first = part.first()?;
+        words.iter().position(|w| std::ptr::eq(w, first))
+    };
+    let start = starts(left)?;
+    let end = starts(right)?;
+    let between = words.get(start + left.len()..end)?;
+    match (start.checked_sub(1).map(|i| words[i]), between) {
+        (Some("after" | "from"), _) => Some(true),
+        (Some("before"), _) => Some(false),
+        (_, ["before" | "until", ..]) => Some(true),
+        (_, ["after", ..]) => Some(false),
+        _ => None,
+    }
+}
+
 fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>>> {
     let has = |w: &str| words.contains(&w);
     let at = |w: &str| words.iter().position(|&x| x == w);
@@ -229,8 +253,15 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
             // Endpoints can flank “after”, or follow it on either side of
             // the auxiliary in “How many days after A did B happen?”
             let right = &words[i + 1..];
-            if let Some(j) = right.iter().position(|w| matches!(*w, "did" | "was" | "were")) {
+            if let Some(j) = right.iter().position(|w| matches!(*w, "before" | "after" | "until")) {
                 Some((&right[..j], &right[j + 1..]))
+            } else if let Some(j) = right
+                .iter()
+                .position(|w| *w == "did")
+                .or_else(|| right.iter().rposition(|w| matches!(*w, "was" | "were")))
+                .filter(|&j| j >= 2 && right.len() - j >= 3)
+            {
+                Some((&right[..j], &right[j..]))
             } else {
                 Some((&words[..i], right))
             }

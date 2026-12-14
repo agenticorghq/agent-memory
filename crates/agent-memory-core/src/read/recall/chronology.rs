@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+mod occurrence;
 mod pair;
 mod request;
 mod source;
@@ -79,6 +80,7 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
         .iter()
         .position(|&w| w == "did")
         .filter(|_| matches!(subject.first(), Some(&("which" | "what"))));
+    let completed = question_noun.and_then(|i| subject[i + 1..].windows(2).position(|p| p == ["get", "done"]).map(|j| i + 1 + j));
     let milestone = question_noun.is_some_and(|end| {
         subject[..end].contains(&"milestone")
             || subject[end + 1..]
@@ -90,7 +92,8 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
             .is_some_and(|end| i < end && matches!(w, "activity" | "event" | "milestone" | "work" | "change" | "part" | "step" | "task"));
         let generic_change = question_noun.is_some_and(|end| i > end && w == "make" && subject[..end].contains(&"change"));
         let occurrence = milestone && matches!(w, "finish" | "complete" | "accomplish" | "reach");
-        let wrapper = focused && matches!(w, "dated" | "held" | "only" | "entry" | "record");
+        let wrapper =
+            focused && matches!(w, "dated" | "held" | "only" | "entry" | "record") || completed.is_some_and(|j| i == j || i == j + 1);
         (!calendar_word(subject, i) && !generic_category && !generic_change && !occurrence && !wrapper).then_some(w)
     }));
     if focused && topic.is_empty() {
@@ -110,9 +113,10 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
     };
     let actor = question_noun.and_then(|start| {
         let rest = &subject[start + 1..];
-        let end = rest
-            .iter()
-            .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make"))?;
+        let end = completed.map(|i| i - start - 1).or_else(|| {
+            rest.iter()
+                .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make"))
+        })?;
         Some(terms(rest[..end].iter().copied()))
     });
     let mut matched: Vec<_> = events()
@@ -120,17 +124,37 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
         .filter(|m| {
             source_clauses(m).iter().any(|clause| {
                 clause.assertion == Assertion::Event
+                    && clause
+                        .actions
+                        .iter()
+                        .any(|(action, _)| action.date != occurrence::DayProof::Unverified)
                     && action.as_ref().map_or_else(
                         || {
                             topic.is_subset(&clause.literal)
-                                && (!names_occurrence || clause.actions.iter().any(|(a, _)| topic.iter().any(|w| a.asserts_label(w))))
-                                && actor
-                                    .as_ref()
-                                    .is_none_or(|actor| actor.is_empty() || clause.actions.iter().any(|(action, _)| &action.actor == actor))
+                                && (!names_occurrence
+                                    // A passive completion can be rewritten as a
+                                    // verb in the action index. Keep the original
+                                    // activity label available for named lookups.
+                                    || clause.date != occurrence::DayProof::Unverified
+                                        && !clause.completed.is_empty()
+                                        && clause.completed.iter().all(|w| topic.contains(w))
+                                    || clause.actions.iter().any(|(a, _)| {
+                                        a.date != occurrence::DayProof::Unverified && topic.iter().any(|w| a.asserts_label(w))
+                                    }))
+                                && actor.as_ref().is_none_or(|actor| {
+                                    actor.is_empty()
+                                        || clause.actions.iter().any(|(action, local)| {
+                                            action.date != occurrence::DayProof::Unverified
+                                                && &action.actor == actor
+                                                && topic.is_subset(local)
+                                        })
+                                })
                         },
                         |action| {
                             clause.actions.iter().any(|(observed, local)| {
-                                action.matches(observed) && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
+                                observed.date != occurrence::DayProof::Unverified
+                                    && action.matches(observed)
+                                    && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
                             })
                         },
                     )
@@ -246,6 +270,7 @@ fn event_term(w: &str) -> String {
         "delivery" | "delivering" => "deliver",
         "drew" | "drawn" => "draw",
         "dried" | "drying" => "dry",
+        "flew" | "flown" => "fly",
         "found" => "find",
         "gave" | "given" => "give",
         "held" => "hold",
@@ -389,15 +414,6 @@ fn calendar_word(words: &[&str], i: usize) -> bool {
 fn date_windows(query: &str, tokens: &[FtsToken], now: i64) -> Option<Vec<(i64, i64)>> {
     let start = tokens.first()?.start;
     let end = tokens.last()?.end;
-    if let Some(phrase) = tokens
-        .windows(3)
-        .find(|w| w[0].text == "day" && w[1].text == "before" && w[2].text == "today")
-    {
-        // The source parser resolves “yesterday” to exactly one UTC day.
-        // Preserve the rest of the query so additional dates remain visible.
-        let corrected = format!("{}yesterday{}", &query[start..phrase[0].start], &query[phrase[2].end..end]);
-        return one_window(&corrected, now);
-    }
     let part = |start: usize, end: usize| &query[tokens[start].start..tokens[end - 1].end];
     for (i, t) in tokens
         .iter()
@@ -421,7 +437,9 @@ fn date_windows(query: &str, tokens: &[FtsToken], now: i64) -> Option<Vec<(i64, 
         }
     }
     for (i, t) in tokens.iter().enumerate().take(tokens.len().saturating_sub(1)) {
-        if !matches!(t.text.as_str(), "since" | "before" | "after") || i.checked_sub(1).is_some_and(|j| tokens[j].text == "day") {
+        if !matches!(t.text.as_str(), "since" | "before" | "after")
+            || i.checked_sub(1).is_some_and(|j| matches!(tokens[j].text.as_str(), "day" | "days"))
+        {
             continue;
         }
         if let Some(bound) = one_window(part(i + 1, tokens.len()), now) {
@@ -447,10 +465,13 @@ fn one_window(query: &str, now: i64) -> Option<Vec<(i64, i64)>> {
     if now.unsigned_abs() > (i64::MAX - 400_000 * DAY) as u64 {
         return None;
     }
+    let tokens = temporal::words(query);
+    if let Some(window) = relative_day(&tokens, now) {
+        return Some(window.into_iter().collect());
+    }
     if let Some(start) = dates::event_date_with_order(query, now, NumericDateOrder::Unspecified) {
         return Some(vec![(start, start + DAY)]);
     }
-    let tokens = temporal::words(query);
     let looks_exact = query.split(|c: char| !c.is_ascii_digit() && !matches!(c, '-' | '/')).any(|part| {
         let mut parts = part.split(['-', '/']);
         matches!((parts.next(), parts.next(), parts.next(), parts.next()), (Some(a), Some(b), Some(c), None)
@@ -481,6 +502,52 @@ fn one_window(query: &str, now: i64) -> Option<Vec<(i64, i64)>> {
         }
     }
     (!windows.is_empty()).then_some(windows)
+}
+
+fn relative_day(words: &[String], now: i64) -> Option<Option<(i64, i64)>> {
+    let mut offsets = words.windows(3).enumerate().filter_map(|(i, phrase)| {
+        let [unit, direction, anchor] = phrase else { return None };
+        if !matches!(unit.as_str(), "day" | "days") {
+            return None;
+        }
+        let base = match anchor.as_str() {
+            "today" => 0,
+            "yesterday" => 1,
+            _ => return None,
+        };
+        let sign = match direction.as_str() {
+            "before" => 1,
+            "after" => -1,
+            _ => return None,
+        };
+        let preceding = i.checked_sub(1).map(|j| words[j].as_str());
+        let count = match preceding {
+            None | Some("the") if unit == "day" => Some(1),
+            Some("couple" | "few") => None,
+            Some(word) => temporal::number(word),
+            None => None,
+        };
+        Some((i, count.map(|n| base + sign * n)))
+    });
+    let (i, offset) = offsets.next()?;
+    let tokens: Vec<_> = words.iter().map(String::as_str).collect();
+    if offsets.next().is_some()
+        || i.checked_sub(2).is_some_and(|j| {
+            matches!(
+                words[j].as_str(),
+                "about" | "around" | "roughly" | "approximately" | "least" | "than"
+            )
+        })
+        || (0..i.saturating_sub(1))
+            .chain(i + 3..words.len())
+            .any(|j| calendar_word(&tokens, j) || tokens[j] == "ago")
+    {
+        return Some(None);
+    }
+    Some(offset.filter(|offset| *offset >= 0).map(|offset| {
+        let start = temporal::day_start(now) - offset * DAY;
+        (start, start + DAY)
+    }))
 }
 
 #[cfg(test)]

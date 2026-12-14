@@ -1,0 +1,105 @@
+//! Validate the day attached to a local occurrence assertion.
+
+use super::{dates, elapsed_days, temporal, FtsToken, Memory, NumericDateOrder, DAY};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum DayProof {
+    /// Simple assertions may use the event row's effective time.
+    Stored,
+    /// An exact date in the assertion agrees with the projected UTC day.
+    Explicit,
+    /// The available date is approximate, unattached, or disagrees.
+    Unverified,
+}
+
+pub(super) fn day_proof(event: &Memory, text: &str, tokens: &[FtsToken]) -> DayProof {
+    let mut cues = tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(i, _)| date_cue(text, tokens, i).map(|start| (i, start)));
+    let Some((i, start)) = cues.next() else {
+        return DayProof::Stored;
+    };
+    let word = |i: usize| tokens.get(i).map(|t| t.text.as_str());
+    let qualifier = start.checked_sub(1).and_then(word);
+    if matches!(
+        qualifier,
+        Some("by" | "before" | "after" | "between" | "from" | "until" | "since" | "around" | "about" | "approximately" | "roughly" | "for")
+    ) || cues.any(|(_, next)| next != start)
+        || word(i + 1) == Some("s")
+        // A bare date after an article can name an object, as in “the May 3 hearing”.
+        || matches!(qualifier, Some("a" | "an" | "the" | "its")) && start == i && word(i) != Some("day")
+    {
+        return DayProof::Unverified;
+    }
+
+    let clock = event.recorded_at.max(event.valid_from);
+    if clock.unsigned_abs() >= (i64::MAX - 400_000 * DAY) as u64 {
+        return DayProof::Unverified;
+    }
+    let local = &text[tokens[0].start..tokens[tokens.len() - 1].end];
+    if dates::source_event_date(local, clock, NumericDateOrder::Unspecified)
+        .is_some_and(|date| elapsed_days(date.instant(), event.valid_from) == 0)
+    {
+        DayProof::Explicit
+    } else {
+        DayProof::Unverified
+    }
+}
+
+/// Returns the first token of the temporal phrase containing this cue.
+/// A broad or malformed date remains a cue even when exact parsing fails.
+fn date_cue(text: &str, tokens: &[FtsToken], i: usize) -> Option<usize> {
+    let word = |i: usize| tokens.get(i).map(|t| t.text.as_str());
+    let prev = i.checked_sub(1).and_then(word);
+    let w = word(i)?;
+    let next = word(i + 1);
+    if matches!(w, "today" | "yesterday" | "tonight" | "tomorrow") {
+        return Some(if i >= 2 && prev == Some("before") && word(i - 2) == Some("day") {
+            i - 2
+        } else {
+            i
+        });
+    }
+    if temporal::month_of(w).is_some()
+        && (next.is_some_and(|next| next.as_bytes().first().is_some_and(u8::is_ascii_digit))
+            || matches!(
+                prev,
+                Some("on" | "in" | "since" | "from" | "during" | "of" | "by" | "until" | "before" | "after")
+            )
+            || prev.and_then(temporal::day_number).is_some())
+    {
+        return Some(match prev {
+            Some("of") if i >= 2 && word(i - 2).and_then(temporal::day_number).is_some() => i - 2,
+            Some(prev) if temporal::day_number(prev).is_some() => i - 1,
+            _ => i,
+        });
+    }
+    if (temporal::weekday_of(w).is_some() || temporal::unit_of(w).is_some() || w == "weekend")
+        && matches!(prev, Some("last" | "this" | "next" | "previous"))
+    {
+        return Some(i - 1);
+    }
+    if temporal::unit_of(w).is_some() && next == Some("ago") {
+        return i.checked_sub(1);
+    }
+    if (temporal::year_number(w).is_some() || temporal::weekday_of(w).is_some())
+        && matches!(prev, Some("on" | "in" | "during" | "since" | "before" | "after" | "by"))
+    {
+        return Some(i);
+    }
+    if let Some(fields) = tokens.get(i..i + 3) {
+        // Keep these original delimiters. A series of numbers in a
+        // measurement is ordinary content.
+        let separator = |j: usize| &text[fields[j].end..fields[j + 1].start];
+        let digit = |j: usize| fields[j].text.as_bytes().first().is_some_and(u8::is_ascii_digit);
+        if (0..3).all(digit)
+            && matches!(separator(0), "-" | "/")
+            && separator(0) == separator(1)
+            && (fields[0].text.len() == 4 || fields[2].text.len() == 4)
+        {
+            return Some(i);
+        }
+    }
+    None
+}

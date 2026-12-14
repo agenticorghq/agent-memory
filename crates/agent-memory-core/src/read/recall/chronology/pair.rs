@@ -1,7 +1,9 @@
 //! Evidence assignment for explicit two-event comparisons.
 
 use super::{
-    calendar_word, date_windows, elapsed_days, event_term, fts, request,
+    calendar_word, date_windows, elapsed_days, event_term, fts,
+    occurrence::DayProof,
+    request,
     source::{self, source_clauses, Assertion, Clause},
     terms, BTreeSet, FtsToken, Memory, Selection,
 };
@@ -26,6 +28,7 @@ pub(super) fn select<'a>(
     if source::denied(left) || source::denied(right) {
         return Some(Selection::Unsupported);
     }
+    let order = request::interval_order(words, (left, right));
 
     let windows = |part: &[&str]| {
         let first = part.first()?;
@@ -75,6 +78,15 @@ pub(super) fn select<'a>(
         return Some(Selection::Unsupported);
     };
     if a.rid == b.rid {
+        return Some(Selection::Unsupported);
+    }
+    if order.is_some_and(|left_first| {
+        if left_first {
+            a.valid_from > b.valid_from
+        } else {
+            b.valid_from > a.valid_from
+        }
+    }) {
         return Some(Selection::Unsupported);
     }
     let mut pair = [a, b];
@@ -143,6 +155,11 @@ impl<'q> Endpoint<'q> {
             }
         } else if elided {
             let (object, head) = if shared_object.is_empty() {
+                // A compound activity can name a material without naming
+                // the object of the next activity (“wood carving and sealing”).
+                if other.possessive_activity() && self.words.len() == 1 {
+                    return;
+                }
                 let Some(other) = other_action else { return };
                 (other.object.clone(), other.head.clone())
             } else {
@@ -156,11 +173,11 @@ impl<'q> Endpoint<'q> {
 
     fn inherit_actor(&mut self, other: &Self, shared: &BTreeSet<String>) {
         let Some(action) = &mut self.action else { return };
+        let subject = self.words.strip_prefix(&["did"]).unwrap_or(&self.words);
         if action.actor.is_empty()
-            && self
-                .words
+            && subject
                 .first()
-                .is_some_and(|w| matches!(*w, "he" | "she" | "they" | "it") || w.ends_with("ing"))
+                .is_some_and(|w| matches!(*w, "he" | "she" | "they" | "it") || action.wording.contains(&event_term(w)))
         {
             if let Some(other) = &other.action {
                 action.actor.extend(other.actor.iter().cloned());
@@ -176,6 +193,10 @@ impl<'q> Endpoint<'q> {
             terms.insert(&action.predicate);
         }
         terms
+    }
+
+    fn possessive_activity(&self) -> bool {
+        self.words.contains(&"s") && self.words.last().is_some_and(|w| w.ends_with("ing"))
     }
 }
 
@@ -195,6 +216,7 @@ enum Proof {
     Reference,
     Related,
     Exact,
+    Ambiguous,
 }
 
 #[derive(Default)]
@@ -217,9 +239,11 @@ impl<'a> Matches<'a> {
         {
             return;
         }
-        let proof = endpoint
-            .proof(clause, scope)
-            .or_else(|| endpoint.related(clause, scope).then_some(Proof::Related));
+        let proof = endpoint.proof(clause, scope, bounded || endpoint.windows.is_some()).or_else(|| {
+            endpoint
+                .related(clause, scope, bounded || endpoint.windows.is_some())
+                .then_some(Proof::Related)
+        });
         let Some(proof) = proof else { return };
         if clause.assertion == Assertion::Denial {
             self.denials.push(event.valid_from);
@@ -230,7 +254,11 @@ impl<'a> Matches<'a> {
             _ => proof,
         };
         if let Some((_, current)) = self.witnesses.iter_mut().find(|(row, _)| row.rid == event.rid) {
-            *current = (*current).max(proof);
+            *current = if endpoint.action.is_some() && *current != Proof::Reference && proof != Proof::Reference {
+                Proof::Ambiguous
+            } else {
+                (*current).max(proof)
+            };
         } else {
             self.witnesses.push((event, proof));
         }
@@ -246,7 +274,8 @@ impl<'a> Matches<'a> {
             .copied()
             .filter(|(_, proof)| !has_direct || *proof != Proof::Reference);
         let (row, proof) = witnesses.next()?;
-        (witnesses.next().is_none()
+        (proof != Proof::Ambiguous
+            && witnesses.next().is_none()
             && !self
                 .denials
                 .iter()
@@ -259,9 +288,12 @@ impl Endpoint<'_> {
     /// Local predicate and argument agreement can support a pair of
     /// observations even when an object modifier moves across a preposition
     /// or an event is named with a deverbal noun. Never use this for dates.
-    fn related(&self, clause: &Clause, (scope, actor): (&BTreeSet<String>, &BTreeSet<String>)) -> bool {
+    fn related(&self, clause: &Clause, (scope, actor): (&BTreeSet<String>, &BTreeSet<String>), bounded: bool) -> bool {
         clause.actions.iter().any(|(observed, local)| {
-            if !scope.is_subset(local) || !actor.is_empty() && *actor != observed.actor {
+            if !scope.is_subset(local)
+                || !actor.is_empty() && *actor != observed.actor
+                || bounded && observed.date == DayProof::Unverified && clause.assertion != Assertion::Denial
+            {
                 return false;
             }
             let Some(action) = &self.action else {
@@ -336,20 +368,18 @@ impl Endpoint<'_> {
             {
                 return action.object.len() >= 2 && action.object.is_subset(&observed.object) && agrees;
             }
-            // An explicit completion may use a compound action noun.
-            if action.predicate == "finish" && local.contains("finish") {
-                return action
-                    .head
-                    .as_ref()
-                    .and_then(|w| w.strip_suffix("work"))
-                    .is_some_and(|base| !base.is_empty() && fts::stem(base) == observed.predicate)
-                    && self.terms.iter().all(|w| Some(w) == action.head.as_ref() || local.contains(w));
-            }
             false
         })
     }
 
-    fn proof(&self, clause: &Clause, (scope, actor): (&BTreeSet<String>, &BTreeSet<String>)) -> Option<Proof> {
+    fn proof(&self, clause: &Clause, (scope, actor): (&BTreeSet<String>, &BTreeSet<String>), bounded: bool) -> Option<Proof> {
+        let certify = |date, literal| match date {
+            DayProof::Explicit => Some(Proof::Exact),
+            DayProof::Stored if literal => Some(Proof::Exact),
+            DayProof::Stored => Some(Proof::Related),
+            DayProof::Unverified if bounded && clause.assertion != Assertion::Denial => None,
+            DayProof::Unverified => Some(Proof::Related),
+        };
         if clause.completed.len() >= 2
             && actor.is_empty()
             && self
@@ -358,9 +388,10 @@ impl Endpoint<'_> {
                 .any(|p| p.iter().map(|w| event_term(w)).eq(clause.completed.iter().cloned()))
             && terms(self.words.iter().copied()).is_subset(&clause.literal)
         {
-            return Some(Proof::Exact);
+            return certify(clause.date, true);
         }
         if let Some(action) = &self.action {
+            let possessive_activity = self.possessive_activity();
             if self.words.last().is_some_and(|w| w.ends_with("ing"))
                 && self.words.iter().position(|w| *w == "s").is_some_and(|i| self.words.len() >= i + 3)
                 && action.object.is_empty()
@@ -373,28 +404,52 @@ impl Endpoint<'_> {
             return clause
                 .actions
                 .iter()
-                .filter(|(observed, local)| action.matches(observed) && scope.is_subset(local))
-                .filter_map(|(_, local)| {
-                    if self.terms.is_subset(local) {
-                        Some(Proof::Exact)
-                    } else if self.terms.iter().all(|term| local.contains(term) || action.wording.contains(term)) {
-                        Some(Proof::Related)
-                    } else {
-                        None
+                .filter_map(|(observed, local)| {
+                    if !scope.is_subset(local) || !action.actor.is_empty() && action.actor != observed.actor {
+                        return None;
                     }
+                    // A completed activity can be named by a compound
+                    // noun. Only the explicit completion of that activity
+                    // on its own date warrants certifying the endpoint.
+                    if action.predicate == "finish"
+                        && local.contains("finish")
+                        && action
+                            .head
+                            .as_ref()
+                            .and_then(|w| w.strip_suffix("work"))
+                            .is_some_and(|base| !base.is_empty() && fts::stem(base) == observed.predicate)
+                        && self.terms.iter().all(|w| Some(w) == action.head.as_ref() || local.contains(w))
+                    {
+                        return certify(observed.date, false).map(|proof| {
+                            if observed.wording.contains("finish") {
+                                proof
+                            } else {
+                                Proof::Related
+                            }
+                        });
+                    }
+                    if !action.matches(observed) {
+                        return None;
+                    }
+                    self.terms
+                        .iter()
+                        .all(|term| local.contains(term) || action.wording.contains(term))
+                        .then(|| certify(observed.date, !possessive_activity && self.terms.is_subset(local)))
+                        .flatten()
                 })
-                .max();
+                .reduce(|_, _| Proof::Ambiguous);
         }
         let head = source::label_head(&self.words)?;
         clause
             .actions
             .iter()
-            .any(|(action, local)| {
+            .filter(|(action, local)| {
                 action.asserts_label(&head)
                     && (actor.is_empty() || actor == &action.actor)
                     && scope.is_subset(local)
                     && self.terms.is_subset(local)
             })
-            .then_some(Proof::Exact)
+            .filter_map(|(action, _)| certify(action.date, true))
+            .max()
     }
 }
