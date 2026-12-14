@@ -49,6 +49,15 @@ when a property really is present. Neither development set counts
 toward independent accuracy. Both strict independent runs completed
 and returned failure. The runtime stayed frozen after disclosure.
 
+**Token use on matched successes.** Of 72 answerable Recall requests,
+63 passed on both engines. Across those 63 the estimated total fell
+from 21,023 to 15,900 tokens (24.4%). Twenty-five packs got shorter,
+38 were unchanged and none got longer. All 5,123 saved tokens came
+from temporal and revision questions. Both engines returned complete
+primary evidence on the 51 requests in this subset that scored it.
+This comparison deliberately excludes every lost answer. It describes
+the cost of these successful reads only.
+
 ### Transfer to existing workloads
 
 | Workload | M7 | M8/M9 |

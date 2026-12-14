@@ -1,8 +1,15 @@
 # Stateful persona memory · engineering handoff
 
-Start with the [M7 assessment](m7-results.md), [independent evaluation](m7-audit-results.md)
-and [scoreboard](m7-scoreboard.json). Both M6 and M7 passed 144/176 checks on
-the new profiles. M7 missed 98% despite passing 528/528 development checks.
+Start with the [M8/M9 assessment](m8-m9-results.md) and
+[first independent comparison](m8-m9-independent.md). **Hold release.**
+The joint build passed 154/176 on the new histories. M7 passed 149/176
+on the same histories. The minimum was 173. Fewer unsupported answers
+reached the host, but seven previously successful time questions lost
+their evidence.
+
+The [M7 assessment](m7-results.md), [independent evaluation](m7-audit-results.md)
+and [scoreboard](m7-scoreboard.json) cover a different set of histories.
+Both M6 and M7 passed 144/176 there. M7 passed 528/528 development checks.
 The [regression results](m7-regression.md), [live extraction trial](m7-extraction.md)
 and [reproduction guide](m7-reproduction.md) give the supporting evidence.
 
@@ -20,8 +27,6 @@ Read the [evidence and time architecture](m8-m9-architecture.md), the
 The [host guide](m8-m9-host.md) covers the API contract. The
 [regression report](m8-m9-regression.md) and
 [paired checks](m8-m9-paired.md) isolate property and time errors.
-The [independent evaluation](m8-m9-independent.md) scored 154/176, below
-the minimum of 173. Hold release.
 Both milestones share one integration and release decision. The intended
 long-lived host retains policy, identity, binding and commitment state even
 when a factual request yields an abstention.
@@ -36,6 +41,11 @@ flowchart LR
     D --> E[M5 · Profile and optimize]
     E --> F[M6 · Integrate]
     F --> G[Phase 3 · Verify and report]
+    G --> H[M7 · Harden and evaluate]
+    H --> I[M8 · Bind property evidence]
+    H --> J[M9 · Resolve time and changes]
+    I --> K[Joint assessment]
+    J --> K
 ```
 
 | Read first | First assignment | Deliverable for the next milestone |
