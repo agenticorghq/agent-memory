@@ -1,6 +1,6 @@
 //! Local occurrence assertions within one authorized event observation.
 
-use super::{event_term, fts, terms, BTreeSet, Memory};
+use super::{calendar_word, dates, elapsed_days, event_term, fts, is_calendar_start, terms, BTreeSet, Memory, NumericDateOrder};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Assertion {
@@ -13,11 +13,36 @@ pub(super) struct Clause {
     pub literal: BTreeSet<String>,
     pub actions: Vec<(Action, BTreeSet<String>)>,
     pub assertion: Assertion,
+    /// Ordered subject of an explicit passive completion. A gerund
+    /// inside this phrase can name the activity, not another actor.
+    pub completed: Vec<String>,
 }
 
 pub(super) struct Action {
-    pub predicate: &'static str,
+    pub predicate: String,
+    pub wording: BTreeSet<String>,
+    pub actor: BTreeSet<String>,
     pub object: BTreeSet<String>,
+    pub head: Option<String>,
+    pub elided_object: bool,
+}
+
+impl Action {
+    pub(super) fn matches(&self, observed: &Self) -> bool {
+        self.predicate == observed.predicate
+            && (self.actor.is_empty() || self.actor == observed.actor)
+            && self.object.is_subset(&observed.object)
+            && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head))
+    }
+
+    pub(super) fn asserts_label(&self, head: &str) -> bool {
+        match self.predicate.as_str() {
+            "occur" | "happen" | "take" => self.actor.contains(head),
+            "open" | "close" => self.actor.contains(head) || self.head.as_deref() == Some(head),
+            "read" | "report" | "record" | "log" | "document" | "hear" | "say" | "review" | "publish" => false,
+            _ => self.head.as_deref() == Some(head),
+        }
+    }
 }
 
 pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
@@ -28,15 +53,20 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         }
         let tokens = fts::unicode61(text);
         let words: Vec<_> = tokens.iter().map(|t| t.text.as_str()).collect();
+        let comma = tokens.windows(2).position(|w| text[w[0].end..w[1].start].contains(','));
         let (main, prior) = if matches!(words.first(), Some(&("after" | "before"))) {
-            let Some(i) = tokens.windows(2).position(|w| text[w[0].end..w[1].start].contains(',')) else {
+            let Some(i) = comma else {
                 continue;
             };
             (&words[i + 1..], (words[0] == "after").then_some(&words[1..i + 1]))
         } else {
-            let boundary = words.iter().enumerate().skip(2).find(|(_, w)| matches!(**w, "after" | "before"));
+            let boundary = words
+                .windows(2)
+                .enumerate()
+                .skip(2)
+                .find(|(_, pair)| matches!(pair[0], "after" | "before") && !is_calendar_start(pair[1]));
             match boundary {
-                Some((i, &"after")) => (&words[..i], Some(&words[i + 1..])),
+                Some((i, ["after", _])) => (&words[..i], Some(&words[i + 1..])),
                 Some((i, _)) => (&words[..i], None),
                 None => (&words[..], None),
             }
@@ -44,13 +74,72 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         let Some(main_assertion) = assertion(main) else {
             continue;
         };
-        clauses.push(source_clause(main, main_assertion));
+        let frame = comma.filter(|i| {
+            *i + 1 < main.len()
+                && matches!(
+                    main.first(),
+                    Some(&("on" | "at" | "in" | "for" | "during" | "according" | "as" | "yesterday" | "today"))
+                )
+                && main.as_ptr() == words.as_ptr()
+        });
+        let body = frame.map_or(main, |i| &main[i + 1..]);
+        let reported = body.windows(2).position(|w| {
+            matches!(
+                w,
+                [
+                    "said" | "says" | "recorded" | "records" | "reported" | "reports" | "noted" | "notes" | "documented" | "logged",
+                    "that"
+                ]
+            )
+        });
+        let mut current = if let Some(i) = reported {
+            if denied(&body[..i + 2]) {
+                continue;
+            }
+            let reported = &body[i + 2..];
+            let Some(assertion) = assertion(reported) else { continue };
+            let Some(start) = words.iter().position(|w| std::ptr::eq(w, &reported[0])) else {
+                continue;
+            };
+            let event_text = &text[tokens[start].start..tokens[start + reported.len() - 1].end];
+            let clock = event.recorded_at.max(event.valid_from);
+            let anchored = clock.unsigned_abs() < (i64::MAX - 400_000 * super::DAY) as u64
+                && dates::source_event_date(event_text, clock, NumericDateOrder::Unspecified)
+                    .is_some_and(|date| elapsed_days(date.instant(), event.valid_from) == 0);
+            source_clause(
+                reported,
+                if assertion == Assertion::Event && !anchored {
+                    Assertion::Reference
+                } else {
+                    assertion
+                },
+            )
+        } else {
+            source_clause(body, main_assertion)
+        };
+        if let Some(i) = frame {
+            let scope = terms(main[..=i].iter().copied());
+            current.literal.extend(scope.iter().cloned());
+            for (_, local) in &mut current.actions {
+                local.extend(scope.iter().cloned());
+            }
+        }
         if let Some(prior) = prior.filter(|prior| main_assertion == Assertion::Event && past_occurrence(main) && affirmed_reference(prior))
         {
             // “After repairing the radio, ...” can attest to the repair,
             // but the later observation's date cannot anchor that repair.
-            clauses.push(source_clause(prior, Assertion::Reference));
+            let mut reference = source_clause(prior, Assertion::Reference);
+            if let [(main, _)] = current.actions.as_slice() {
+                for (action, local) in &mut reference.actions {
+                    if action.actor.is_empty() {
+                        action.actor.clone_from(&main.actor);
+                        local.extend(main.actor.iter().cloned());
+                    }
+                }
+            }
+            clauses.push(reference);
         }
+        clauses.push(current);
     }
     clauses
 }
@@ -98,11 +187,12 @@ fn assertion(words: &[&str]) -> Option<Assertion> {
                 ] | [
                     "discussed" | "discussing" | "considered" | "considering" | "proposed" | "proposing" | "suggested",
                     _
-                ] | ["would" | "could" | "might" | "should", _]
+                ] | ["would" | "could" | "might" | "should" | "maybe" | "perhaps" | "apparently", _]
+                    | ["may", "have" | "be" | "not"]
             )
         })
         || words.iter().skip(1).any(|w| *w == "will")
-        || words.first() == Some(&"if")
+        || words.iter().any(|w| matches!(*w, "if" | "whether" | "tomorrow"))
     {
         return None;
     }
@@ -119,20 +209,55 @@ fn past_occurrence(words: &[&str]) -> bool {
     (1..words.len()).any(|i| past_form(words[i]) && premise_form(words, i, Assertion::Event))
 }
 
-/// A small vocabulary of equivalent event predicates, used only for
-/// uncertified pair support. All non-action anchors remain independently required.
-pub(super) fn action(stem: &str) -> Option<&'static str> {
-    Some(match stem {
+/// Equivalent event predicates. Alias support alone cannot certify a timestamp.
+pub(super) fn action(stem: &str) -> &str {
+    match stem {
         "dispatch" | "send" => "send",
         "examin" | "inspect" => "inspect",
-        "mend" | "repair" => "repair",
+        "fix" | "mend" | "repair" => "repair",
         "submiss" | "submit" => "submit",
-        _ => return None,
-    })
+        "assembli" | "assembl" => "assembl",
+        "attach" | "fasten" => "attach",
+        "detach" | "remov" => "remov",
+        "fit" | "instal" | "mount" | "hang" => "instal",
+        _ => stem,
+    }
 }
 
 fn past_form(word: &str) -> bool {
-    word.ends_with("ed") || matches!(word, "sent" | "held" | "made" | "took" | "went" | "built" | "was" | "were")
+    word.len() > 3 && word.ends_with("ed")
+        || matches!(
+            word,
+            "sent"
+                | "held"
+                | "made"
+                | "took"
+                | "went"
+                | "built"
+                | "bought"
+                | "began"
+                | "found"
+                | "left"
+                | "brought"
+                | "gave"
+                | "sold"
+                | "paid"
+                | "ran"
+                | "wrote"
+                | "saw"
+                | "spoke"
+                | "met"
+                | "cut"
+                | "set"
+                | "put"
+                | "hung"
+                | "drew"
+                | "read"
+                | "did"
+                | "had"
+                | "got"
+                | "told"
+        )
 }
 
 fn premise_form(words: &[&str], i: usize, assertion: Assertion) -> bool {
@@ -142,61 +267,337 @@ fn premise_form(words: &[&str], i: usize, assertion: Assertion) -> bool {
     !matches!(
         determiner,
         Some(&("a" | "an" | "the" | "this" | "that" | "their" | "his" | "her" | "my" | "our" | "your"))
-    ) && (past_form(word) || assertion == Assertion::Denial || assertion == Assertion::Reference && word.ends_with("ing"))
+    ) && (past_form(word)
+        || assertion == Assertion::Denial && preceding.iter().any(|w| matches!(*w, "not" | "never" | "t"))
+        || assertion == Assertion::Reference && word.ends_with("ing"))
 }
 
-pub(super) fn object(words: &[&str], i: usize) -> BTreeSet<String> {
-    let boundary = |w: &&str| {
-        matches!(
-            *w,
-            "and" | "or" | "but" | "about" | "at" | "by" | "for" | "from" | "in" | "on" | "per" | "to" | "with"
-        )
-    };
-    if matches!(words[..i].last(), Some(&("was" | "were" | "been"))) {
-        terms(words[..i - 1].iter().rev().take_while(|w| !boundary(w)).copied())
-    } else {
-        let trailing = &words[i + 1..];
-        let trailing = trailing.strip_prefix(&["of"]).unwrap_or(trailing);
-        terms(trailing.iter().take_while(|w| !boundary(w)).copied())
+fn boundary(w: &&str) -> bool {
+    matches!(
+        *w,
+        "and"
+            | "or"
+            | "but"
+            | "about"
+            | "at"
+            | "by"
+            | "during"
+            | "for"
+            | "from"
+            | "in"
+            | "into"
+            | "of"
+            | "on"
+            | "onto"
+            | "per"
+            | "to"
+            | "with"
+            | "using"
+            | "over"
+            | "under"
+            | "near"
+            | "inside"
+            | "outside"
+            | "yesterday"
+            | "today"
+            | "tomorrow"
+            | "again"
+    )
+}
+
+fn phrase<'a, 'q>(words: &'a [&'q str]) -> &'a [&'q str] {
+    &words[..words.iter().position(boundary).unwrap_or(words.len())]
+}
+
+fn action_terms(words: &[&str]) -> BTreeSet<String> {
+    terms(words.iter().copied().filter(|w| !w.ends_with("ly")))
+}
+
+fn head(words: &[&str]) -> Option<String> {
+    words.iter().rev().find_map(|w| action_terms(&[*w]).into_iter().next())
+}
+
+pub(super) fn label_head(words: &[&str]) -> Option<String> {
+    let words = words.strip_prefix(&["there", "was"]).unwrap_or(words);
+    head(phrase(words))
+}
+
+pub(super) fn shared_object(words: &[&str]) -> (BTreeSet<String>, Option<String>) {
+    let words = phrase(words);
+    (action_terms(words), head(words))
+}
+
+fn particle(words: &[&str], i: usize, stem: &str) -> Option<usize> {
+    let tail = &words[i + 1..];
+    let first = tail.iter().position(|w| !matches!(*w, "it" | "them"))?;
+    let position = |name| tail.iter().take_while(|w| !boundary(w)).position(|w| *w == name);
+    match stem {
+        "take" => position("down").or_else(|| position("off")),
+        "wrap" => (tail[first] == "up").then_some(first),
+        "close" => (tail[first] == "out").then_some(first),
+        _ => None,
+    }
+    .map(|offset| i + 1 + offset)
+}
+
+fn predicate(stem: &str, particle: Option<usize>) -> &str {
+    match (stem, particle) {
+        ("take", Some(_)) => "remov",
+        ("wrap" | "close", Some(_)) => "finish",
+        _ => action(stem),
     }
 }
 
-// A nominal event can be the object of a completion verb or its passive
-// subject. A mention such as "read the inspection report" is insufficient.
-fn nominal_object(words: &[&str], i: usize) -> Option<BTreeSet<String>> {
-    if !words[i].ends_with("ion") && !matches!(words[i], "repair" | "dispatch") {
-        return None;
+fn passive(words: &[&str], i: usize) -> Option<usize> {
+    let before = words[..i].iter().rposition(|w| !w.ends_with("ly"))?;
+    matches!(words[before], "was" | "were" | "been" | "be").then_some(before)
+}
+
+fn actor_prefix(words: &[&str]) -> BTreeSet<String> {
+    let mut start = 0;
+    if matches!(words, ["on" | "in" | "during", time, ..] if is_calendar_start(time)) {
+        start = 1;
     }
-    let completion = |w: &&str| matches!(*w, "completed" | "finished" | "performed" | "conducted");
-    let active = words[..i].iter().rposition(completion);
-    if active.is_some()
-        && words.get(i + 1).is_some_and(|w| {
-            !matches!(
-                *w,
-                "on" | "at" | "of" | "with" | "for" | "and" | "during" | "in" | "by" | "before" | "after"
+    if start == 1 || matches!(words.first(), Some(&("today" | "yesterday" | "last" | "this"))) {
+        while start < words.len() && (calendar_word(words, start) || matches!(words[start], "last" | "this" | "of")) {
+            start += 1;
+        }
+    }
+    let words = &words[start..];
+    let end = words
+        .windows(2)
+        .position(|pair| {
+            matches!(
+                pair,
+                ["had" | "has" | "did" | "was" | "were", _] | [_, "not" | "never"] | ["hadn" | "didn" | "hasn" | "haven", "t"]
             )
         })
-    {
-        return None;
+        .unwrap_or(words.len());
+    let subject = &words[..end];
+    let subject = subject.strip_suffix(&["s", "work"]).unwrap_or(subject);
+    action_terms(subject)
+}
+
+fn direct_action(words: &[&str], i: usize) -> Action {
+    let stem = event_term(words[i]);
+    let particle = particle(words, i, &stem);
+    let object_start = i + 1 + usize::from(particle == Some(i + 1));
+    let object_end = particle.filter(|p| *p >= object_start).unwrap_or(words.len());
+    let following = &words[object_start..object_end];
+    let following = following.strip_prefix(&["of"]).unwrap_or(following);
+    let (actor, object) = if let Some(auxiliary) = passive(words, i) {
+        let by = words[i + 1..].iter().position(|w| *w == "by").map_or(words.len(), |p| i + 2 + p);
+        (actor_prefix(phrase(&words[by..])), &words[..auxiliary])
+    } else {
+        (actor_prefix(&words[..i]), phrase(following))
+    };
+    Action {
+        predicate: predicate(&stem, particle).into(),
+        wording: terms(std::iter::once(words[i]).chain(particle.map(|p| words[p]))),
+        actor,
+        object: action_terms(object),
+        head: head(object),
+        elided_object: passive(words, i).is_none() && matches!(following, [] | ["it" | "them" | "ones", ..]),
     }
-    let passive = matches!(&words[i+1..], ["was" | "were", verb, ..] if completion(verb));
-    if !passive && active.is_none() {
-        return None;
-    }
-    let noun_phrase = &words[active.map_or(0, |p| p + 1)..i];
-    if noun_phrase
+}
+
+fn nominal(w: &str) -> Option<String> {
+    let stem = event_term(w);
+    let predicate = match w {
+        "delivery" => "deliv",
+        "assembly" => "assembl",
+        "removal" => "remov",
+        "installation" => "instal",
+        "submission" => "submit",
+        "inspection" => "inspect",
+        "repair" | "dispatch" | "purchase" | "launch" => action(&stem),
+        _ => return None,
+    };
+    Some(predicate.into())
+}
+
+fn nominal_action(words: &[&str], i: usize, completion: Option<usize>) -> Option<Action> {
+    let predicate = nominal(words[i])?;
+    let prefix = &words[completion.map_or(0, |i| i + 1)..i];
+    let possessive = prefix.iter().rposition(|w| *w == "s");
+    let object = match &words[i + 1..] {
+        ["of", rest @ ..] => phrase(rest),
+        [] => &prefix[possessive.map_or(0, |j| j + 1)..],
+        [next, ..] if boundary(next) || matches!(*next, "was" | "were") => &prefix[possessive.map_or(0, |j| j + 1)..],
+        _ => return None,
+    };
+    let by = words[i + 1..].iter().position(|w| *w == "by").map_or(words.len(), |j| i + 2 + j);
+    let actor = if let Some(j) = completion {
+        actor_prefix(&words[..j])
+    } else if let Some(j) = possessive {
+        actor_prefix(&prefix[..j])
+    } else {
+        action_terms(phrase(&words[by..]))
+    };
+    Some(Action {
+        predicate,
+        wording: terms(std::iter::once(words[i])),
+        actor,
+        object: action_terms(object),
+        head: head(object),
+        elided_object: words.contains(&"its"),
+    })
+}
+
+fn completion(w: &str) -> bool {
+    matches!(
+        w,
+        "finish" | "finished" | "complete" | "completed" | "completing" | "perform" | "performed" | "conduct" | "conducted"
+    )
+}
+
+pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
+    let end = words
         .iter()
-        .any(|w| matches!(*w, "and" | "or" | "but" | "before" | "after" | "about" | "for" | "without"))
-    {
-        return None;
+        .position(|w| matches!(*w, "and" | "or" | "but" | "while"))
+        .unwrap_or(words.len());
+    let words = words[..end].strip_prefix(&["did"]).unwrap_or(&words[..end]);
+    // A possessive followed by a gerund can name an activity, not an
+    // actor with an unusually long name. Resolve the object separately.
+    if let Some(i) = words.iter().position(|w| *w == "s") {
+        if words.len() >= i + 3 && words.last().is_some_and(|w| w.ends_with("ing")) && !words[i + 1..words.len() - 1].iter().any(boundary) {
+            let mut action = direct_action(words, words.len() - 1);
+            action.actor = actor_prefix(&words[..i]);
+            action.elided_object = false;
+            return Some(action);
+        }
     }
-    if words.get(i + 1) == Some(&"of") {
-        return Some(object(words, i));
+    for (i, &word) in words.iter().enumerate() {
+        if matches!(&words[i..], ["opening" | "closing", "ceremony", ..]) {
+            return None;
+        }
+        if let Some(action) = nominal_action(words, i, None).filter(|action| !action.object.is_empty() || words.contains(&"its")) {
+            return Some(action);
+        }
+        let determiner = |w| matches!(w, "a" | "an" | "the" | "its" | "s");
+        let attributive = i > 0 && determiner(words[i - 1]);
+        let verbal = word.ends_with("ing") && word.len() > 4
+            || completion(word) && words.get(i + 1).is_some_and(|w| w.ends_with("ing"))
+            || past_form(word)
+            || known_verb(&event_term(word)) && words.get(i + 1).is_some_and(|w| determiner(w) || matches!(*w, "it" | "them"));
+        if !attributive && verbal {
+            if completion(word) || matches!(word, "finishing") {
+                if let Some(next) = words.get(i + 1).filter(|w| w.ends_with("ing")) {
+                    if next.len() > 4 {
+                        let mut action = direct_action(words, i + 1);
+                        action.actor = actor_prefix(&words[..i]);
+                        action.wording.insert(event_term(word));
+                        return Some(action);
+                    }
+                }
+            }
+            return Some(direct_action(words, i));
+        }
     }
-    Some(terms(noun_phrase.iter().copied()))
+    None
+}
+
+fn known_verb(stem: &str) -> bool {
+    action(stem) != stem
+        || matches!(
+            stem,
+            "assembl"
+                | "build"
+                | "bui"
+                | "cut"
+                | "deliv"
+                | "finish"
+                | "inspect"
+                | "instal"
+                | "open"
+                | "paint"
+                | "remov"
+                | "reopen"
+                | "repair"
+                | "return"
+                | "send"
+                | "start"
+                | "stop"
+                | "submit"
+                | "take"
+                | "test"
+        )
+}
+
+fn observed_actions(words: &[&str], assertion: Assertion) -> Vec<(Action, BTreeSet<String>)> {
+    let mut actions = Vec::new();
+    let mut actor = BTreeSet::new();
+    for local in words.split(|w| matches!(*w, "and" | "or" | "but" | "while" | "then")) {
+        let main = local.iter().enumerate().find(|&(i, &w)| {
+            !matches!(w, "did" | "had" | "been")
+                && !(i == 0 && matches!(w, "cut" | "read" | "set" | "put"))
+                && premise_form(local, i, assertion)
+                && (assertion != Assertion::Denial || past_form(w) || known_verb(&event_term(w)))
+        });
+        let Some((i, &word)) = main else { continue };
+        let mut action = direct_action(local, i);
+        if completion(word) {
+            if local.get(i + 1).is_some_and(|w| w.len() > 4 && w.ends_with("ing")) {
+                action = direct_action(local, i + 1);
+                action.actor = actor_prefix(&local[..i]);
+                action.wording.insert(event_term(word));
+            } else if let Some(inner) = local
+                .iter()
+                .enumerate()
+                .skip(i + 1)
+                .find_map(|(j, _)| nominal_action(local, j, Some(i)))
+            {
+                action = inner;
+            } else if let Some(inner) = local.iter().enumerate().take(i).find_map(|(j, _)| nominal_action(local, j, None)) {
+                action = inner;
+            }
+        }
+        if action.actor.is_empty() {
+            action.actor.clone_from(&actor);
+        } else {
+            actor.clone_from(&action.actor);
+        }
+        let mut literal = terms(local.iter().copied());
+        literal.extend(action.actor.iter().cloned());
+        if action.predicate == "got" && literal.contains("back") {
+            literal.insert("return".into());
+        }
+        // An opening ceremony can be named as the action that opened a
+        // festival, or as the ceremony with which the festival opened.
+        if let ("open", ["with", "a" | "an" | "the", "ceremony" | "speech" | "performance", ..]) =
+            (action.predicate.as_str(), &local[i + 1..])
+        {
+            let opening = phrase(&local[i + 2..]);
+            actions.push((
+                Action {
+                    predicate: action.predicate.clone(),
+                    wording: action.wording.clone(),
+                    actor: action_terms(opening),
+                    object: action.actor.clone(),
+                    head: head(&local[..i]),
+                    elided_object: false,
+                },
+                literal.clone(),
+            ));
+        }
+        actions.push((action, literal));
+    }
+    actions
 }
 
 fn source_clause(words: &[&str], assertion: Assertion) -> Clause {
+    let completed = words
+        .windows(2)
+        .position(|w| matches!(w, ["was" | "were", "completed" | "finished" | "held" | "performed" | "conducted"]))
+        .filter(|&i| i > 0 && !words.iter().any(|w| matches!(*w, "and" | "or" | "while" | "but")))
+        .map(|i| {
+            words[..i]
+                .iter()
+                .filter(|w| !matches!(**w, "the" | "an" | "a"))
+                .map(|w| event_term(w))
+                .collect()
+        })
+        .unwrap_or_default();
     let mut out = terms(words.iter().copied());
     if words
         .iter()
@@ -213,27 +614,11 @@ fn source_clause(words: &[&str], assertion: Assertion) -> Clause {
     }) {
         out.insert("finish".into());
     }
-    let actions = words
-        .iter()
-        .enumerate()
-        .filter_map(|(i, w)| {
-            let action = Action {
-                predicate: action(&event_term(w))?,
-                object: if premise_form(words, i, assertion) {
-                    object(words, i)
-                } else {
-                    nominal_object(words, i)?
-                },
-            };
-            let boundary = |w: &&str| matches!(*w, "and" | "or" | "but" | "while" | "then");
-            let start = words[..i].iter().rposition(boundary).map_or(0, |p| p + 1);
-            let end = words[i + 1..].iter().position(boundary).map_or(words.len(), |p| i + 1 + p);
-            Some((action, terms(words[start..end].iter().copied())))
-        })
-        .collect();
+    let actions = observed_actions(words, assertion);
     Clause {
         literal: out,
         actions,
         assertion,
+        completed,
     }
 }

@@ -86,22 +86,54 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                 .any(|w| matches!(*w, "finish" | "complete" | "accomplish"))
     });
     let topic = terms(subject.iter().enumerate().filter_map(|(i, &w)| {
-        let generic_category = question_noun.is_some_and(|end| {
-            i < end && (matches!(w, "activity" | "event" | "milestone") || milestone && matches!(w, "part" | "work" | "step" | "task"))
-        });
+        let generic_category = question_noun
+            .is_some_and(|end| i < end && matches!(w, "activity" | "event" | "milestone" | "work" | "change" | "part" | "step" | "task"));
+        let generic_change = question_noun.is_some_and(|end| i > end && w == "make" && subject[..end].contains(&"change"));
         let occurrence = milestone && matches!(w, "finish" | "complete" | "accomplish" | "reach");
         let wrapper = focused && matches!(w, "dated" | "held" | "only" | "entry" | "record");
-        (!calendar_word(subject, i) && !generic_category && !occurrence && !wrapper).then_some(w)
+        (!calendar_word(subject, i) && !generic_category && !generic_change && !occurrence && !wrapper).then_some(w)
     }));
     if focused && topic.is_empty() {
         return Some(Selection::Unsupported);
     }
+    let names_occurrence =
+        focused && words.first() == Some(&"did") && subject.windows(2).any(|p| matches!(p, ["have", "its" | "the" | "a"]));
+    let action = if focused && words.first() == Some(&"did") && !names_occurrence {
+        let subject: Vec<_> = subject
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &w)| (!calendar_word(subject, i)).then_some(w))
+            .collect();
+        source::requested_action(&subject)
+    } else {
+        None
+    };
+    let actor = question_noun.and_then(|start| {
+        let rest = &subject[start + 1..];
+        let end = rest
+            .iter()
+            .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make"))?;
+        Some(terms(rest[..end].iter().copied()))
+    });
     let mut matched: Vec<_> = events()
         .filter(|m| windows.iter().any(|&(start, end)| start <= m.valid_from && m.valid_from < end))
         .filter(|m| {
             source_clauses(m).iter().any(|clause| {
                 clause.assertion == Assertion::Event
-                    && topic.is_subset(&clause.literal)
+                    && action.as_ref().map_or_else(
+                        || {
+                            topic.is_subset(&clause.literal)
+                                && (!names_occurrence || clause.actions.iter().any(|(a, _)| topic.iter().any(|w| a.asserts_label(w))))
+                                && actor
+                                    .as_ref()
+                                    .is_none_or(|actor| actor.is_empty() || clause.actions.iter().any(|(action, _)| &action.actor == actor))
+                        },
+                        |action| {
+                            clause.actions.iter().any(|(observed, local)| {
+                                action.matches(observed) && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
+                            })
+                        },
+                    )
                     && (!milestone
                         || clause.literal.iter().any(|w| {
                             matches!(
@@ -148,7 +180,7 @@ fn is_planning(words: &[&str]) -> bool {
 fn window_request<'a, 'q>(words: &'a [&'q str]) -> Option<(&'a [&'q str], bool)> {
     // A fronted date is still read by date_windows. The following clause
     // determines whether this is a lookup and what evidence it needs.
-    if let ["on" | "in" | "yesterday" | "today" | "looking", ..] = words {
+    if let ["on" | "in" | "during" | "within" | "over" | "since" | "last" | "this" | "yesterday" | "today" | "looking", ..] = words {
         if let Some(i) = words
             .iter()
             .position(|w| matches!(*w, "what" | "which" | "did" | "was" | "were" | "do"))
@@ -212,6 +244,7 @@ fn event_term(w: &str) -> String {
         "built" => "build",
         "brought" => "bring",
         "delivery" | "delivering" => "deliver",
+        "drew" | "drawn" => "draw",
         "dried" | "drying" => "dry",
         "found" => "find",
         "gave" | "given" => "give",

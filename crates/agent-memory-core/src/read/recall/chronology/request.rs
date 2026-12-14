@@ -8,44 +8,73 @@ type Endpoints<'a, 'q> = (&'a [&'q str], &'a [&'q str]);
 
 pub(super) struct Pair<'a, 'q> {
     pub scope: &'a [&'q str],
+    pub actor: &'a [&'q str],
+    pub object: &'a [&'q str],
     pub endpoints: Endpoints<'a, 'q>,
 }
 
 pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> Option<Option<Pair<'a, 'q>>> {
     let gap = |i: usize| &query[tokens[i - 1].end..tokens[i].start];
-    if matches!(words.first(), Some(&("for" | "on" | "in" | "during"))) {
+    if matches!(
+        words.first(),
+        Some(&("for" | "on" | "in" | "during" | "over" | "within" | "since" | "last" | "this" | "yesterday"))
+    ) {
         if let Some(i) = (1..words.len()).find(|&i| gap(i).contains(',')) {
             if let Some(endpoints) = pair_request(&words[i..]) {
                 return Some(endpoints.map(|endpoints| Pair {
                     scope: &words[..i],
+                    actor: &[],
+                    object: &[],
                     endpoints,
                 }));
             }
         }
     }
-    // A colon can separate a comparison's frame from the named occurrences.
-    // Terms in its frame qualify both witnesses.
-    if let Some(i) = (1..words.len()).find(|&i| gap(i).contains(':')) {
-        let frame = &words[..i];
-        if pair_request(words).is_some_and(|pair| pair.is_some()) && comparison_frame(frame) {
-            return Some(split_conjoined(&words[i..]).map(|endpoints| Pair { scope: frame, endpoints }));
+    if let Some(i) = (1..words.len()).find(|&i| gap(i).contains([':', ','])) {
+        let (frame, endpoints) = words.split_at(i);
+        if let Some(first) = frame.strip_prefix(&["when"]) {
+            if let Some(second) = endpoints.strip_prefix(&["had"]).filter(|w| w.contains(&"already")) {
+                return Some(Some(Pair {
+                    scope: &[],
+                    actor: &[],
+                    object: &[],
+                    endpoints: (first, second),
+                }));
+            }
+        }
+        if let Some((scope, actor, object)) = comparison_frame(frame) {
+            return Some(split_conjoined(endpoints).map(|endpoints| Pair {
+                scope,
+                actor,
+                object,
+                endpoints,
+            }));
         }
     }
-    contextual_pair(query, tokens, words)
-        .or_else(|| pair_request(words))
-        .map(|pair| pair.map(|endpoints| Pair { scope: &[], endpoints }))
+    contextual_pair(query, tokens, words).or_else(|| pair_request(words)).map(|pair| {
+        pair.map(|endpoints| Pair {
+            scope: &[],
+            actor: &[],
+            object: &[],
+            endpoints,
+        })
+    })
 }
 
-fn comparison_frame(words: &[&str]) -> bool {
-    matches!(
-        words,
-        [
-            "what" | "which",
-            "came" | "happened" | "occurred" | "was",
-            "first" | "earlier" | "later",
-            ..
-        ]
-    )
+type Frame<'a, 'q> = (&'a [&'q str], &'a [&'q str], &'a [&'q str]);
+
+fn comparison_frame<'a, 'q>(words: &'a [&'q str]) -> Option<Frame<'a, 'q>> {
+    match words {
+        ["what" | "which", "came" | "happened" | "occurred" | "was", "first" | "earlier" | "later", scope @ ..] => Some((scope, &[], &[])),
+        ["what" | "which", "did", rest @ ..] => {
+            let i = rest.windows(2).position(|w| w == ["do", "first"])?;
+            let scope = &rest[i + 2..];
+            let object = scope.strip_prefix(&["with"]).unwrap_or(&[]);
+            Some((scope, &rest[..i], object))
+        }
+        ["put" | "place" | "list" | "arrange", scope @ .., "in", "order"] => Some((scope, &[], &[])),
+        _ => None,
+    }
 }
 
 fn contextual_pair<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>>> {
@@ -115,8 +144,10 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
     let from = at("from");
     let choice = at("or").or_else(|| at("versus")).or_else(|| at("vs"));
     let relative = words
-        .iter()
-        .position(|&w| matches!(w, "before" | "after" | "precede" | "preceded" | "follow" | "followed"))
+        .windows(2)
+        .position(|pair| {
+            matches!(pair[0], "before" | "after" | "precede" | "preceded" | "follow" | "followed") && !is_calendar_start(pair[1])
+        })
         .or_else(|| {
             words
                 .windows(2)
@@ -233,7 +264,12 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
     if matches!(words.first(), Some(&("did" | "was" | "were"))) {
         if let Some(i) = relative {
             if words.get(i + 1).is_some_and(|w| !is_calendar_start(w)) {
-                return Some(Some((&words[..i], &words[i + 1..])));
+                let right = &words[i + 1..];
+                let right = match right {
+                    ["or", "before" | "after", rest @ ..] => rest,
+                    _ => right,
+                };
+                return Some(Some((&words[..i], right)));
             }
         }
     }

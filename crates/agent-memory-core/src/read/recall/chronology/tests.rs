@@ -459,3 +459,196 @@ fn named_events_can_still_be_tentative_or_cancelled() {
         );
     }
 }
+
+#[test]
+fn shared_actor_and_object_are_bound_to_the_local_action() {
+    let now = day(2024, 4, 10);
+    let repaired = event(71, now - 4 * DAY, "The loading ramp was repaired by Nora Beck.");
+    let removed = event(72, now - 2 * DAY, "Nora Beck removed the loading ramp.");
+    let other_repair = event(73, now - 3 * DAY, "Nora Beck fixed the loading ramp.");
+    let denial = event(74, now - 4 * DAY, "Nora Beck did not repair the loading ramp.");
+    let query = "Which did Nora Beck do first with the loading ramp: mend it or take it down?";
+    assert_eq!(
+        select(query, now, &[&removed, &repaired]),
+        Some(Selection::Observations([repaired.rid, removed.rid]))
+    );
+    for text in [
+        "Nora Beck's colleague repaired the loading ramp.",
+        "According to Nora Beck, Morgan repaired the loading ramp.",
+        "Nora Beck sorted the tools while Morgan repaired the loading ramp.",
+        "Morgan repaired the loading ramp for Nora Beck.",
+        "Nora Beck repaired the hinge on the loading ramp.",
+        "Nora Beck inspected the loading ramp with the repaired hinge.",
+        "Nora Beck may have repaired the loading ramp.",
+        "Nora Beck expected to repair the loading ramp.",
+        "Repair the loading ramp for Nora Beck.",
+    ] {
+        let distractor = event(75, repaired.valid_from, text);
+        assert_eq!(select(query, now, &[&removed, &distractor]), Some(Selection::Unsupported), "{text}");
+    }
+    for conflict in [&other_repair, &denial] {
+        assert_eq!(select(query, now, &[&removed, &repaired, conflict]), Some(Selection::Unsupported));
+    }
+}
+
+#[test]
+fn ellipsis_keeps_distinct_object_qualifiers_and_does_not_infer_arithmetic() {
+    let removed = event(81, -4 * DAY, "Dana removed the frayed cable from the winch.");
+    let installed = event(82, -2 * DAY, "Dana installed the replacement cable on the winch.");
+    let wrong_object = event(83, -2 * DAY, "Dana installed the replacement pulley on the winch.");
+    let wrong_qualifier = event(84, -2 * DAY, "Dana installed the spare cable on the winch.");
+    let wrong_location = event(85, -2 * DAY, "Dana installed the replacement cable on the lift.");
+    let query = "How many days between Dana taking the frayed cable off the winch and fitting its replacement?";
+    assert_eq!(
+        select(query, 0, &[&wrong_object, &installed, &removed, &wrong_qualifier, &wrong_location]),
+        Some(Selection::Observations([removed.rid, installed.rid]))
+    );
+    assert_eq!(
+        select(query, 0, &[&wrong_object, &removed, &wrong_qualifier, &wrong_location]),
+        Some(Selection::Unsupported)
+    );
+}
+
+#[test]
+fn scoped_relative_windows_and_endpoint_dates_stay_hard() {
+    let now = day(2024, 4, 11);
+    let drew = event(90, now - 8 * DAY, "Sam drew the pattern.");
+    let sewed = event(91, now - 4 * DAY, "Sam sewed the fabric.");
+    let old = event(92, now - 13 * DAY, "Sam drew the pattern.");
+    let today = event(93, now - 2 * DAY, "Sam sewed the fabric.");
+    let query = "During last week, how many days between Sam drawing the pattern and sewing the fabric?";
+    assert_eq!(
+        select(query, now, &[&today, &old, &sewed, &drew]),
+        Some(Selection::Pair([drew.rid, sewed.rid]))
+    );
+    assert_eq!(select(query, now, &[&old, &sewed]), Some(Selection::Unsupported));
+    assert_eq!(select(query, now, &[&drew, &today]), Some(Selection::Unsupported));
+    assert_eq!(
+        select(
+            "How many days between Sam sewing the fabric on April 7 and sewing the fabric on April 9?",
+            now,
+            &[&today, &sewed],
+        ),
+        Some(Selection::Pair([sewed.rid, today.rid]))
+    );
+}
+
+#[test]
+fn an_indirect_report_cannot_date_an_earlier_occurrence() {
+    let now = day(2024, 5, 6);
+    let sent = event(101, day(2024, 5, 2), "Jules sent the plans.");
+    let recorded = event(102, day(2024, 5, 5), "The log records that Jules achieved the approval on May 3.");
+    let anchored = event(
+        103,
+        day(2024, 5, 3),
+        "The log records that Jules achieved the approval on 2024-05-03.",
+    );
+    let planned = event(104, day(2024, 5, 3), "The log records that Jules planned to achieve the approval.");
+    let query = "How many days between Jules sending the plans and achieving the approval?";
+    assert_eq!(
+        select(query, now, &[&sent, &recorded]),
+        Some(Selection::Observations([sent.rid, recorded.rid]))
+    );
+    assert_eq!(
+        select(query, now, &[&sent, &anchored]),
+        Some(Selection::Pair([sent.rid, anchored.rid]))
+    );
+    assert_eq!(select(query, now, &[&sent, &planned]), Some(Selection::Unsupported));
+    assert_eq!(
+        select(
+            "In May, which came first: Jules sending the plans or achieving the approval?",
+            now,
+            &[&sent, &recorded]
+        ),
+        Some(Selection::Unsupported)
+    );
+}
+
+#[test]
+fn a_dated_query_uses_the_action_and_actor_at_the_requested_object() {
+    let repaired = event(111, -DAY, "Yesterday Parker repaired the mailbox at the stone house.");
+    let attribution = event(112, -DAY, "Parker walked past the stone house while Morgan repaired the mailbox.");
+    let wrong_object = event(113, -DAY, "Parker repaired the post under the mailbox at the stone house.");
+    let wrong_day = event(114, -2 * DAY, "Parker repaired the mailbox at the stone house.");
+    let query = "Did Parker mend the mailbox at the stone house yesterday?";
+    assert_eq!(
+        select(query, 0, &[&attribution, &repaired, &wrong_object, &wrong_day]),
+        Some(Selection::Events(vec![repaired.rid]))
+    );
+    assert_eq!(
+        select(query, 0, &[&attribution, &wrong_object, &wrong_day]),
+        Some(Selection::Unsupported)
+    );
+}
+
+#[test]
+fn descriptions_of_named_events_need_an_occurrence() {
+    let festival = event(121, -5 * DAY, "The neighborhood held the kite festival.");
+    let later = event(122, -DAY, "The library hosted the book fair.");
+    let query = "Which came first, the kite festival or the book fair?";
+    assert_eq!(
+        select(query, 0, &[&later, &festival]),
+        Some(Selection::Pair([festival.rid, later.rid]))
+    );
+    for text in [
+        "The organizer read the kite festival program.",
+        "The organizer read about the kite festival.",
+        "The organizer reviewed the kite festival.",
+        "The organizer painted the sign for the kite festival.",
+    ] {
+        let mention = event(123, festival.valid_from, text);
+        assert_eq!(select(query, 0, &[&later, &mention]), Some(Selection::Unsupported), "{text}");
+    }
+}
+
+#[test]
+fn compound_activity_keeps_owner_and_object_and_does_not_certify_an_interval() {
+    let query = "Put Vera's textile printing and sewing in chronological order.";
+    let printing = event(301, -4 * DAY, "Vera printed the textile panels.");
+    let sewing = event(302, -DAY, "Vera sewed the panels.");
+    let different_owner = event(303, -5 * DAY, "Owen printed the textile panels for Vera.");
+    let different_material = event(304, -5 * DAY, "Vera printed postcards for the textile panels.");
+    assert_eq!(
+        select(query, 0, &[&sewing, &printing]),
+        Some(Selection::Observations([printing.rid, sewing.rid]))
+    );
+    for other in [&different_owner, &different_material] {
+        assert_eq!(select(query, 0, &[&sewing, other]), Some(Selection::Unsupported));
+    }
+}
+
+#[test]
+fn ellipsis_with_an_adjective_retains_the_original_noun() {
+    let q = "When Dani installed the fresh filters, had she already removed the worn ones?";
+    let first = event(311, -5 * DAY, "Dani removed the worn filters.");
+    let last = event(312, -DAY, "Dani fastened the fresh filters.");
+    let wrong = event(313, -4 * DAY, "Dani removed the worn clips.");
+    assert_eq!(
+        select(q, 0, &[&first, &last, &wrong]),
+        Some(Selection::Observations([first.rid, last.rid]))
+    );
+    assert_eq!(select(q, 0, &[&wrong, &last]), Some(Selection::Unsupported));
+}
+
+#[test]
+fn local_modifier_may_move_to_a_place_phrase_but_head_must_match() {
+    let q = "How many days between Robin installing the upstairs blinds and removing them?";
+    let first = event(321, -6 * DAY, "Robin installed the blinds in the upstairs rooms.");
+    let last = event(322, -2 * DAY, "Robin removed the blinds in the upstairs rooms.");
+    let wrong = event(323, -2 * DAY, "Robin removed the brackets for the upstairs blinds.");
+    assert_eq!(select(q, 0, &[&first, &last]), Some(Selection::Observations([first.rid, last.rid])));
+    assert_eq!(select(q, 0, &[&first, &wrong]), Some(Selection::Unsupported));
+}
+
+#[test]
+fn a_completed_activity_name_survives_gerunds_and_shared_context() {
+    let q = "Which came first at West Quay, the mural painting or the safety inspection?";
+    let first = event(401, -8 * DAY, "The safety inspection was completed at West Quay.");
+    let last = event(402, -2 * DAY, "The mural painting was completed at West Quay.");
+    let other = event(403, -2 * DAY, "The mural painting was completed at East Quay.");
+    let plan = event(404, -2 * DAY, "The mural painting was scheduled at West Quay.");
+    assert_eq!(select(q, 0, &[&last, &first]), Some(Selection::Pair([first.rid, last.rid])));
+    for absent in [&other, &plan] {
+        assert_eq!(select(q, 0, &[&first, absent]), Some(Selection::Unsupported));
+    }
+}
