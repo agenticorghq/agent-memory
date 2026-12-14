@@ -1,7 +1,8 @@
 # Stateful persona memory · engineering handoff
 
-Start with the [M8/M9 assessment](m8-m9-results.md) and
-[first independent comparison](m8-m9-independent.md). **Hold release.**
+Start with the [M8/M9 assessment](m8-m9-results.md),
+[first independent comparison](m8-m9-independent.md) and
+[scoreboard](m8-m9-scoreboard.json). **Hold release.**
 The joint build passed 154/176 on the new histories. M7 passed 149/176
 on the same histories. The minimum was 173. Fewer unsupported answers
 reached the host, but seven previously successful time questions lost

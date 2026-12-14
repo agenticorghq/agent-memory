@@ -6,6 +6,12 @@ checks. M7 passed **149/176** on the same histories. The
 delegates its memory to this build can miss two real experiences or
 receive a related fact in response to a question with no answer.
 
+The [machine-readable scoreboard](m8-m9-scoreboard.json) contains
+per-category outcomes, case failures, timings, trial counts, build
+digests and coverage gaps. The first independent result is under
+`persona.independent`. The 704 known checks and the paired variations
+are separate.
+
 | What the agent needs | What the first independent test found | Consequence for the host |
 |---|---|---|
 | A source for each claim | Unsupported material appeared on 9 of 44 negative Recall requests, down from 19. | Check the subject and requested property in the cited observation before relying on it. |
@@ -119,6 +125,45 @@ release optimization. The CLI used its shipping profile. Sorted CLI
 samples use zero-based index `min(n − 1, floor(n × p))`. The small
 Capture sample makes the tail particularly sensitive to one slow write.
 
+## One CLI call at a time
+
+Each cell covers 200 real CLI invocations over pinned loopback TLS to
+a warmed daemon, with p50 / p95 / p99 in milliseconds. Each first
+Recall uses a new query. The repeated condition sends the same sequence
+again. M7 values come from its original serial run, measured separately
+from the candidate. Use the paired mixed traffic trials above for a
+same-session comparison.
+
+| Rows and request | M7 | M8/M9 |
+|---|---:|---:|
+| 10k new Recall | 20.790 / 27.919 / 34.081 | 26.358 / 36.909 / 86.429 |
+| 10k repeated Recall | 6.762 / 8.003 / 15.791 | 9.011 / 12.781 / 18.343 |
+| 10k Context | 1.852 / 2.565 / 4.548 | 2.288 / 3.800 / 5.959 |
+| 10k small Capture | 3.610 / 5.230 / 8.974 | 5.126 / 12.580 / 31.633 |
+| 100k new Recall | 23.625 / 29.112 / 35.473 | 28.337 / 39.891 / 49.799 |
+| 100k repeated Recall | 13.361 / 15.656 / 20.587 | 15.473 / 21.390 / 33.675 |
+| 100k Context | 1.633 / 2.113 / 3.017 | 2.381 / 3.600 / 6.253 |
+| 100k small Capture | 3.335 / 5.844 / 8.210 | 4.137 / 7.332 / 13.760 |
+
+Neither build reported a failed call or late or unavailable vectors.
+The candidate missed the new-query median target at both sizes. At
+10k, two new and one repeated Recall exceeded 75 ms and eight Captures
+exceeded 15 ms. At 100k no Recall crossed 75 ms and one Capture exceeded
+15 ms. The p99 goals passed at 100k. These short trials do not support
+concluding that a larger store improves tail latency.
+
+Peak daemon RSS changed from 429,036 to 413,428 KiB at 10k and
+499,340 to 514,076 KiB at 100k. The stripped CLI measured 1,657,208
+bytes. The GNU time branch of the CLI test could not run. As a separate
+check, Linux `wait4` measured a maximum 2,264 KiB for both CLIs over
+50 processes each against the same warm candidate daemon at 100k.
+
+At 100k a separate 200-query pass averaged 720.9 estimated tokens
+per Recall compared with 723.4 on M7. Reusing the matching tag reduced
+the Context example from 131 to 47 tokens and the optional Brief from
+140 to 48. The host must retain the corresponding pinned content for
+the same agent and scope.
+
 ## A growing SQLite history
 
 The archive uses the server adapter, a fresh process for each size and
@@ -205,6 +250,10 @@ with one late vector. Repeating the 32-token queries took
 branch still took 33.2 ms median. Optimizing only the evidence packer
 cannot bring this workload under 25 ms.
 
+Across 1,200 fusion calls at 10k and 100k, the combined ranking and
+packing stage took 1.13 / 1.58 / 2.98 ms, up from 0.98 / 1.34 / 1.62 ms.
+One candidate call continued for 1.50 ms beyond the 76 ms cutoff.
+
 ### Write capacity
 
 The engine benchmark exercised durable Remember calls for ten seconds
@@ -220,6 +269,18 @@ Neither build returned a busy response or failed a write.
 Both rates fell on this run. The change set leaves the durable writer
 untouched. Measure queue delays, flush time and store contention on the
 deployment volume before changing synchronization or batching.
+
+Direct Remember over loopback TLS at 100k took 5.54 / 8.90 / 21.40 ms
+against 3.96 / 5.07 / 7.56 ms for M7. All 100 calls per size and
+transport completed across Unix sockets and TLS. Direct Remember
+acknowledges a different operation from capturing an episode.
+
+The lexical fleet test used two clients and 20 stores of 1,000 memories
+with eight open at once. At each of three Zipf exponents the harness
+issued 1,000 calls split 90% Recall and 10% Remember. Both builds
+completed all calls. At exponents 0.8, 1.0 and 1.2 the candidate
+served 312, 400 and 500 requests/s respectively, compared with
+408, 431 and 515 for M7. Candidate p95 was 16.01, 13.41 and 11.96 ms.
 
 ## Verification and limits
 
