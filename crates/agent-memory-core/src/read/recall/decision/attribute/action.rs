@@ -65,6 +65,21 @@ pub(super) fn parse(query: &str, tokens: &[FtsToken], topic: &HashSet<String>) -
             })?;
             (Value::Completion, relation, &body[..relation])
         }
+        "was" | "were" | "is" | "are" => {
+            let relation = body
+                .iter()
+                .enumerate()
+                .skip(1)
+                .rfind(|(i, t)| {
+                    participle(&t.text)
+                        && body
+                            .get(i + 1)
+                            .is_none_or(|next| object_boundary(&next.text) || adjunct(&next.text))
+                })?
+                .0;
+            passive = true;
+            (Value::Completion, relation, &body[..relation])
+        }
         "on" if body.first().is_some_and(|t| t.text == "what") && body.get(1).is_some_and(|t| t.text == "date") => {
             let relation = body
                 .windows(2)
@@ -111,8 +126,7 @@ pub(super) fn parse(query: &str, tokens: &[FtsToken], topic: &HashSet<String>) -
     question.action = true;
     if value == Value::Completion {
         question.actor = actor;
-        let object_end = tail.iter().take(end).position(|t| object_boundary(&t.text)).unwrap_or(end);
-        question.object = query_terms(&tail[..object_end], topic);
+        question.object = object_terms(&tail[..end]);
         question.passive = passive;
     }
     Some(question)
@@ -123,6 +137,18 @@ pub(super) fn parse(query: &str, tokens: &[FtsToken], topic: &HashSet<String>) -
 // boundary. Long or opaque sequences stay on the ordinary path.
 fn finite_verb(query: &str, body: &[FtsToken]) -> Option<usize> {
     let head = body.first()?;
+    // Occurrence questions can end with an intransitive predicate.
+    // A booking alone does not establish that the event happened.
+    if let [subject @ .., verb, particle] = body {
+        if !subject.is_empty() && matches!((verb.text.as_str(), particle.text.as_str()), ("take", "place") | ("go", "ahead")) {
+            return Some(subject.len());
+        }
+    }
+    if let [subject @ .., verb] = body {
+        if !subject.is_empty() && matches!(verb.text.as_str(), "happen" | "occur" | "proceed") {
+            return Some(subject.len());
+        }
+    }
     let capital = |t: &FtsToken| super::capitalized(query, t);
     let pronoun = matches!(head.text.as_str(), "i" | "we" | "you" | "he" | "she" | "it" | "they");
     let explicit = if pronoun {
@@ -156,11 +182,19 @@ fn finite_verb(query: &str, body: &[FtsToken]) -> Option<usize> {
 }
 
 fn actor_terms(subject: &[FtsToken]) -> Vec<String> {
-    subject
-        .iter()
-        .filter(|t| content(&t.text) && !adjunct(&t.text))
-        .map(|t| t.text.clone())
-        .collect()
+    subject.iter().filter_map(|t| actor_word(&t.text).map(str::to_owned)).collect()
+}
+
+pub(super) fn actor_word(word: &str) -> Option<&str> {
+    match word {
+        "i" | "me" => Some("i"),
+        "he" | "him" => Some("he"),
+        "she" | "her" => Some("she"),
+        "we" | "us" => Some("we"),
+        "they" | "them" => Some("they"),
+        "you" | "it" => Some(word),
+        _ => (content(word) && !adjunct(word)).then_some(word),
+    }
 }
 
 pub(super) fn adjunct(word: &str) -> bool {
@@ -173,6 +207,19 @@ pub(super) fn object_boundary(word: &str) -> bool {
             word,
             "near" | "beside" | "behind" | "before" | "after" | "until" | "while" | "when" | "because"
         )
+}
+
+pub(super) fn object_terms(tokens: &[FtsToken]) -> Vec<String> {
+    // An infinitive is itself the object of a decision, promise or request.
+    // Keep its marker when comparing it to the observed complement.
+    let infinitive = tokens.first().is_some_and(|t| t.text == "to");
+    tokens
+        .iter()
+        .enumerate()
+        .take_while(|(i, t)| !object_boundary(&t.text) || *i == 0 && infinitive)
+        .filter(|(i, t)| content(&t.text) && !adjunct(&t.text) || *i == 0 && infinitive)
+        .map(|(_, t)| normalize(&t.text, fts::stem(&t.text)))
+        .collect()
 }
 
 pub(super) fn measure(
@@ -220,6 +267,14 @@ pub(super) fn measured_relation(
     question.action = true;
     question.actor = actor;
     question.passive = passive;
+    let tail = &body[verb + 1..];
+    question.object = object_terms(
+        if value == Value::Money && tail.first().is_some_and(|t| matches!(t.text.as_str(), "on" | "for")) {
+            &tail[1..]
+        } else {
+            tail
+        },
+    );
     Some(question)
 }
 
@@ -241,6 +296,11 @@ pub(super) fn participle(word: &str) -> bool {
                 | "given"
                 | "taken"
                 | "held"
+                | "spent"
+                | "chose"
+                | "chosen"
+                | "went"
+                | "took"
         )
 }
 

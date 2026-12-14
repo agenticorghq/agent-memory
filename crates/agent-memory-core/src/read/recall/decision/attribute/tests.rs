@@ -414,3 +414,98 @@ fn a_copula_before_a_named_subject_does_not_create_an_action() {
     let missing = "Lake Rose has an automated water temperature sensor.";
     assert_eq!(ask(q, &[], &[good, other, missing]), Some(vec![0]));
 }
+
+#[test]
+fn counted_subjects_require_an_attached_action_and_local_count() {
+    let rows = [
+        "Eight volunteers staffed the garden showcase.",
+        "The volunteers staffed the garden showcase for eight hours.",
+        "Eight volunteers watched while the interns staffed the garden showcase.",
+        "The volunteers staffed the garden showcase, which had eight exhibits.",
+        "Six people staffed the garden showcase and volunteers attended.",
+    ];
+    assert_eq!(ask("How many volunteers staffed the garden showcase?", &[], &rows), Some(vec![0]));
+}
+
+#[test]
+fn event_confirmation_requires_more_than_a_reservation() {
+    let rows = [
+        "The monthly tour went ahead.",
+        "Eli booked the monthly tour.",
+        "The monthly tour might go ahead.",
+        "The monthly tour guide went ahead.",
+    ];
+    assert_eq!(ask("Did the monthly tour go ahead?", &[], &rows), Some(vec![0]));
+    let rows = [
+        "The monthly tour occurred.",
+        "A postponement of the monthly tour occurred.",
+        "The monthly tour was scheduled.",
+    ];
+    assert_eq!(ask("Did the monthly tour happen?", &[], &rows), Some(vec![0]));
+    let rows = ["The monthly tour took place.", "The monthly tour will take place."];
+    assert_eq!(ask("Did the monthly tour take place?", &[], &rows), Some(vec![0]));
+}
+
+#[test]
+fn categories_require_a_value_in_the_observation() {
+    let rows = ["The cable grade is C7.", "The cable is coiled.", "Mina checked the cable grade."];
+    assert_eq!(ask("Which grade is the cable?", &[], &rows), Some(vec![0]));
+}
+
+#[test]
+fn payment_amount_binds_the_payer_and_the_purchase() {
+    let rows = [
+        "Maren purchased the field recorder for $1,275.",
+        "Maren paid 1275 dollars for the field recorder.",
+        "Maren paid $1275 for a case for the field recorder.",
+        "Maren paid $1275 for the microphone and reserved the field recorder.",
+        "Maren's assistant paid $1275 for the field recorder.",
+        "Maren will pay $1275 for the field recorder.",
+        "Maren paid for the field recorder in March.",
+        "Maren requested a quote for the field recorder.",
+    ];
+    for query in [
+        "How much did Maren pay for the field recorder?",
+        "What did Maren pay for the field recorder?",
+    ] {
+        assert_eq!(ask(query, &["Maren"], &rows), Some(vec![0, 1]), "{query}");
+    }
+}
+
+#[test]
+fn capacity_and_amount_require_local_compatible_units() {
+    let rows = [
+        "The rain barrel has a capacity of 500 litres.",
+        "The rain barrel holds 500L.",
+        "The rain barrel is 500 millimetres deep.",
+        "The rain barrel has a label that lists its capacity.",
+        "The rain barrel is beside a cistern that holds 750 litres.",
+        "The rain barrel's capacity was checked after holding a workshop for 20 people.",
+    ];
+    assert_eq!(ask("What is the rain barrel's capacity?", &[], &rows), Some(vec![0, 1]));
+    assert_eq!(ask("How deep is the rain barrel?", &[], &rows), Some(vec![2]));
+    assert_eq!(ask("How many centimetres deep is the rain barrel?", &[], &rows), Some(vec![2]));
+    let rows = [
+        "The generator used 5.2L of biodiesel.",
+        "The generator used biodiesel for five hours.",
+        "The generator used five litres of gasoline before switching to biodiesel.",
+        "The generator's fuel hose was replaced.",
+    ];
+    assert_eq!(ask("How much biodiesel did the generator use?", &[], &rows), Some(vec![0]));
+}
+
+#[test]
+fn a_decision_and_its_execution_are_separate_actions() {
+    let rows = [
+        "The council decided to move the clinic.",
+        "The council chose to move the clinic.",
+        "The council discussed a request to move the clinic.",
+        "The council planned to decide whether to move the clinic.",
+        "The council chose to move the clinic entrance.",
+        "The advisory council decided to move the clinic.",
+        "The council moved the clinic.",
+    ];
+    assert_eq!(ask("Did the council decide to move the clinic?", &[], &rows), Some(vec![0, 1]));
+    assert_eq!(ask("Did the council move the clinic?", &[], &rows), Some(vec![6]));
+    assert_eq!(ask("Was the clinic moved?", &[], &rows), Some(vec![6]));
+}

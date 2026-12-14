@@ -17,6 +17,7 @@ enum Value {
     Duration,
     Distance,
     Mass,
+    Amount,
     Temperature,
     Year,
     Calendar,
@@ -26,6 +27,7 @@ enum Value {
 pub(super) struct Question {
     property: Vec<String>,
     scope: Vec<String>,
+    count_action: Option<String>,
     value: Value,
     exact: bool,
     action: bool,
@@ -70,7 +72,8 @@ fn normalize(word: &str, stem: String) -> String {
         "colour" | "colours" | "color" | "colors" | "hue" | "hues" => "color",
         "length" | "lengths" | "long" => "length",
         "width" | "widths" | "wide" => "width",
-        "height" | "heights" | "tall" => "height",
+        "height" | "heights" | "tall" | "high" => "height",
+        "depth" | "depths" | "deep" => "depth",
         "weight" | "weights" | "heavy" | "weigh" | "weighs" | "weighed" => "weight",
         "duration" | "durations" | "runtime" | "last" | "lasts" | "lasted" | "take" | "takes" | "took" => "duration",
         "pay" | "pays" | "paid" | "paying" | "spend" | "spends" | "spent" => "pay",
@@ -83,6 +86,8 @@ fn normalize(word: &str, stem: String) -> String {
         "make" | "makes" | "made" => "make",
         "send" | "sends" | "sent" => "send",
         "hold" | "holds" | "held" => "hold",
+        "went" | "go" => "go",
+        "happen" | "happened" | "occur" | "occurred" => "occur",
         "give" | "gives" | "gave" | "given" => "give",
         "warranty" | "warranties" | "guarantee" | "guarantees" | "guaranteed" => "warranti",
         "expiry" | "expiration" | "expire" | "expires" | "expired" => "expir",
@@ -283,6 +288,13 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
     {
         return None;
     }
+    // Let the chronology path evaluate relative positions and elapsed time.
+    if tokens
+        .windows(3)
+        .any(|p| p[0].text == "how" && matches!(p[1].text.as_str(), "long" | "soon") && matches!(p[2].text.as_str(), "before" | "after"))
+    {
+        return None;
+    }
     if let Some(question) = action::parse(query, &tokens, topic) {
         return Some(question);
     }
@@ -388,12 +400,49 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
 
     let (slot, scope) = match wh_word {
         "how" => match first.text.as_str() {
-            "wide" | "tall" | "heavy" if aux == Some(1) => {
+            "wide" | "tall" | "high" | "deep" | "heavy" if aux == Some(1) => {
                 value = if first.text == "heavy" { Value::Mass } else { Value::Distance };
                 (&body[..1], &body[2..])
             }
             "many" => {
+                // In a subject question the past-tense verb follows the
+                // counted noun directly. Require the same local attachment
+                // in the source, without counting another actor's objects.
+                if let Some(verb) = (2..body.len().min(6))
+                    .find(|&i| aux.is_none_or(|a| i < a) && body[i - 1].text.ends_with('s') && action::participle(&body[i].text))
+                {
+                    let tail = &body[verb + 1..];
+                    let end = tail
+                        .iter()
+                        .position(|t| matches!(t.text.as_str(), "that" | "which" | "who"))
+                        .unwrap_or(tail.len());
+                    let mut q = finish(
+                        query_terms(&body[1..verb], topic),
+                        query_terms(&tail[..end], topic),
+                        Value::Count,
+                        exact,
+                    )?;
+                    q.count_action = Some(normalize(&body[verb].text, fts::stem(&body[verb].text)));
+                    return Some(q);
+                }
                 let aux = aux.filter(|i| *i > 1)?;
+                if let Some(measure) = observation::measure_unit(&body[1].text) {
+                    if body[aux + 1..].iter().any(|t| t.text == "between") {
+                        return None;
+                    }
+                    return if aux == 2 && !copula(&body[aux].text) {
+                        action::measure(query, &body[aux + 1..], topic, measure, exact, false)
+                    } else if aux == 3 && copula(&body[aux].text) {
+                        finish(
+                            query_terms(&body[2..aux], topic),
+                            query_terms(&body[aux + 1..], topic),
+                            measure,
+                            exact,
+                        )
+                    } else {
+                        None
+                    };
+                }
                 value = Value::Count;
                 // In "how many chairs in the hall were empty", only the
                 // chairs are being counted. The location still has to match.
@@ -404,6 +453,17 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 }
                 (&body[1..aux], &body[aux + 1..])
             }
+            "much" if aux.is_some_and(|i| (2..=5).contains(&i)) => {
+                let i = aux?;
+                let amount = query_terms(&body[1..i], topic);
+                let mut question = action::measure(query, &body[i + 1..], topic, Value::Amount, exact, false)?;
+                if amount.is_empty() || !question.object.is_empty() {
+                    return None;
+                }
+                question.object = amount.clone();
+                question.scope.extend(amount);
+                return Some(question);
+            }
             "much" | "long" if aux == Some(1) => {
                 // The event describes what is being measured. The value is supplied
                 // by a unit or currency, even when the question has no slot noun.
@@ -412,7 +472,11 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 let relation = event.iter().position(|t| {
                     matches!(
                         (value, normalize(&t.text, fts::stem(&t.text)).as_str()),
-                        (Value::Duration, "duration" | "warranti") | (Value::Money, "pay" | "price" | "charge" | "quote" | "weight")
+                        (Value::Duration, "duration" | "warranti")
+                            | (
+                                Value::Money,
+                                "pay" | "price" | "charge" | "quote" | "weight" | "buy" | "sell" | "hold"
+                            )
                     )
                 });
                 let Some(relation) = relation else {
@@ -424,10 +488,13 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                         None
                     };
                 };
-                if normalize(&event[relation].text, fts::stem(&event[relation].text)) == "weight" {
-                    value = Value::Mass;
-                }
-                if value == Value::Money && matches!(body[1].text.as_str(), "do" | "does" | "did") {
+                let relation_word = normalize(&event[relation].text, fts::stem(&event[relation].text));
+                value = match relation_word.as_str() {
+                    "weight" => Value::Mass,
+                    "hold" => Value::Amount,
+                    _ => value,
+                };
+                if value == Value::Amount || value == Value::Money && matches!(body[1].text.as_str(), "do" | "does" | "did") {
                     return action::measured_relation(event, relation, topic, value, exact, false);
                 }
                 let mut scope = query_terms(&event[..relation], topic);
@@ -481,9 +548,11 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                             "pay" | "price" | "charge" | "quote" | "author"
                         )
                     })?;
-                    let mut scope = query_terms(&tail[..relation], topic);
-                    scope.extend(query_terms(&tail[relation + 1..], topic));
-                    return finish(query_terms(&tail[relation..relation + 1], topic), scope, value, exact);
+                    let relation_word = normalize(&tail[relation].text, fts::stem(&tail[relation].text));
+                    if relation_word != "author" {
+                        return action::measured_relation(tail, relation, topic, Value::Money, exact, false);
+                    }
+                    return finish(vec![relation_word], query_terms(tail, topic), value, exact);
                 } else if start > 0 {
                     if let Some(i) = link {
                         // Both the possessive and the trailing phrase constrain
@@ -516,7 +585,7 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 let measure = match kind {
                     Some("temperatur") => Some(Value::Temperature),
                     Some("year") => Some(Value::Year),
-                    Some("denomin") => Some(Value::Money),
+                    Some("denomin" | "price") => Some(Value::Money),
                     _ => None,
                 };
                 if let Some(value) = measure {
@@ -534,7 +603,14 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                     && tail
                         .iter()
                         .any(|t| matches!(t.text.as_str(), "for" | "of" | "per" | "under" | "with"));
-                let typed = copula(&body[aux].text) && slot.first().is_some_and(|t| matches!(t.text.as_str(), "kind" | "type" | "sort"));
+                let typed = copula(&body[aux].text)
+                    && (slot.first().is_some_and(|t| matches!(t.text.as_str(), "kind" | "type" | "sort"))
+                        || slot.last().is_some_and(|t| {
+                            matches!(
+                                t.text.as_str(),
+                                "kind" | "type" | "sort" | "category" | "variety" | "species" | "class" | "grade"
+                            )
+                        }));
                 if !scoped
                     && !typed
                     && !slot_terms.iter().any(|t| {
@@ -581,8 +657,9 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
         value = match property.last().map(String::as_str) {
             Some("price" | "pay" | "charge" | "quote") => Value::Money,
             Some("duration" | "warranti") => Value::Duration,
-            Some("length" | "width" | "height") => Value::Distance,
+            Some("length" | "width" | "height" | "depth") => Value::Distance,
             Some("weight") => Value::Mass,
+            Some("capac") => Value::Amount,
             Some("temperatur") => Value::Temperature,
             Some("year") => Value::Year,
             Some("date" | "expir") => Value::Calendar,
@@ -593,6 +670,7 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
     Some(Question {
         property,
         scope,
+        count_action: None,
         value,
         exact,
         action: false,

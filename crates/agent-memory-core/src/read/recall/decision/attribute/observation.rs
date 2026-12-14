@@ -10,7 +10,7 @@ struct Observation<'a> {
     words: Vec<String>,
 }
 
-impl Observation<'_> {
+impl<'a> Observation<'a> {
     fn raw(&self, i: usize) -> &str {
         &self.tokens[i].text
     }
@@ -20,20 +20,29 @@ impl Observation<'_> {
         &self.text[self.tokens[i].end..end]
     }
 
-    fn fits(&self, q: &Question, names: &[String]) -> bool {
-        let Some((head, descriptors)) = q.property.split_last() else {
-            return false;
-        };
+    fn assertion(&self, q: &Question, names: &[String]) -> Option<&'a str> {
+        let (head, descriptors) = q.property.split_last()?;
         for (i, term) in self.words.iter().enumerate() {
             let generic_count = |s: &str| matches!(s, "piec" | "item" | "unit");
             let equivalent_unit = q.value == Value::Count && generic_count(head) && generic_count(term) && !q.scope.is_empty();
-            if term != head && !equivalent_unit && !(head == "pay" && term == "buy" && q.value == Value::Money) {
+            let equivalent_decision = q.value == Value::Completion
+                && q.object.first().is_some_and(|word| word == "to")
+                && self.tokens.get(i + 1).is_some_and(|t| t.text == "to")
+                && [head.as_str(), term.as_str()]
+                    .iter()
+                    .all(|word| matches!(*word, "decid" | "choos" | "chose" | "chosen"));
+            let price_of_purchase = head == "pay" && term == "buy" && q.value == Value::Money;
+            let capacity = q.value == Value::Amount
+                && head == "capac"
+                && descriptors.is_empty()
+                && matches!(term.as_str(), "hold" | "seat" | "accommod");
+            if term != head && !equivalent_unit && !price_of_purchase && !capacity && !equivalent_decision {
                 continue;
             }
             let mut clause = self.clause(i);
             // A name in a reporting clause cannot bind the assertion that
             // follows it. A question embedded in the report asserts nothing.
-            if q.action || q.owner {
+            if q.action || q.owner || !names.is_empty() {
                 if let Some(at) = (clause.start..i).rev().find(|&j| {
                     matches!(self.raw(j), "whether" | "who")
                         || self.raw(j) == "that" && j > clause.start && (super::reporting(self.raw(j - 1)) || self.raw(j - 1) == "said")
@@ -52,19 +61,25 @@ impl Observation<'_> {
                 && !self.question(&clause)
                 && if q.action {
                     self.action(i, &clause, q)
+                } else if capacity {
+                    self.capacity(i, &clause, q)
                 } else {
                     self.value(i, &clause, q)
                 }
             {
-                return true;
+                let start = self.tokens[clause.start].start;
+                let end = self.tokens[clause.end - 1].end;
+                // Preserve paired currency markers and other punctuation
+                // after the final token when the clause supplies a reading.
+                return Some(self.text[start..end + self.gap(clause.end - 1).trim_end().len()].trim());
             }
         }
-        false
+        None
     }
 
     fn clause(&self, property: usize) -> Range<usize> {
         let cut = |i: usize| {
-            matches!(self.raw(i), "but" | "whereas")
+            matches!(self.raw(i), "but" | "whereas" | "while" | "although")
                 || self.raw(i) == "and"
                     && i > 0
                     && (self.gap(i - 1).contains(',')
@@ -114,7 +129,7 @@ impl Observation<'_> {
     fn action(&self, property: usize, clause: &Range<usize>, q: &Question) -> bool {
         let raw = self.raw(property);
         let before = clause.start.max(property.saturating_sub(5))..property;
-        let prospective = before.clone().any(|i| {
+        let prospective = (clause.start..property).any(|i| {
             pending(self.raw(i))
                 || matches!(self.raw(i), "for" | "to")
                     && (i + 1..property).all(|j| auxiliary(self.raw(j)) || copula(self.raw(j)) || action::adjunct(self.raw(j)))
@@ -138,15 +153,15 @@ impl Observation<'_> {
             return false;
         }
         if q.value == Value::Completion {
-            let object = if passive && !q.passive {
-                clause.start..property
+            let object = if passive != q.passive && passive {
+                self.subject_start(property, clause)..property
             } else {
                 after.clone()
             };
-            let core_end = object.clone().find(|&i| action::object_boundary(self.raw(i))).unwrap_or(object.end);
+            let end = self.argument_end(object.clone());
             return (action::participle(raw) || before.clone().any(|i| self.raw(i) == "did") && !self.affirmative(before.clone()))
-                && q.scope.iter().all(|term| self.words[object.clone()].contains(term))
-                && q.object.iter().all(|term| self.words[object.start..core_end].contains(term))
+                && q.scope.iter().all(|term| self.words[object.start..end].contains(term))
+                && (q.object.is_empty() || q.object == action::object_terms(&self.tokens[object.start..end]))
                 && (before.clone().any(|i| auxiliary(self.raw(i)))
                     || self
                         .tokens
@@ -171,7 +186,7 @@ impl Observation<'_> {
         if q.actor.is_empty() {
             return true;
         }
-        let actor = |i| content(self.raw(i)) && !action::adjunct(self.raw(i));
+        let actor = |i| action::actor_word(self.raw(i));
         if passive != q.passive {
             let mut start = property + 1;
             if passive {
@@ -180,31 +195,45 @@ impl Observation<'_> {
                 };
                 start = by + 1;
             }
-            return (start..clause.end)
-                .filter(|&i| actor(i))
-                .take(q.actor.len())
-                .map(|i| self.raw(i))
-                .eq(q.actor.iter().map(String::as_str));
+            let end = (start..clause.end)
+                .find(|&i| action::object_boundary(self.raw(i)) || matches!(self.raw(i), "and" | "or"))
+                .unwrap_or(clause.end);
+            return (start..end).filter_map(actor).eq(q.actor.iter().map(String::as_str));
         }
-        let start = (clause.start..property)
+        let start = self.subject_start(property, clause);
+        let subject = start..property;
+        subject.clone().filter_map(actor).eq(q.actor.iter().map(String::as_str))
+            && !subject.into_iter().any(|i| matches!(self.raw(i), "with" | "by" | "to" | "from"))
+    }
+
+    fn subject_start(&self, property: usize, clause: &Range<usize>) -> usize {
+        (clause.start..property)
             .rev()
             .find(|&i| self.gap(i).contains(','))
-            .map_or(clause.start, |i| i + 1);
-        let subject = start..property;
-        subject
-            .clone()
-            .filter(|&i| actor(i))
-            .rev()
-            .take(q.actor.len())
-            .map(|i| self.raw(i))
-            .eq(q.actor.iter().rev().map(String::as_str))
-            && !subject.into_iter().any(|i| matches!(self.raw(i), "with" | "by" | "to" | "from"))
+            .map_or(clause.start, |i| i + 1)
+    }
+
+    fn argument_end(&self, span: Range<usize>) -> usize {
+        span.clone()
+            .find(|&i| {
+                matches!(
+                    self.raw(i),
+                    "and" | "or" | "that" | "which" | "when" | "while" | "because" | "where" | "if"
+                ) || i > span.start
+                    && (self.gap(i - 1).contains(['(', ')'])
+                        || self.gap(i - 1).contains(',')
+                            && !(self.gap(i - 1) == "," && number(self.raw(i - 1)) && self.raw(i).len() == 3 && number(self.raw(i))))
+            })
+            .unwrap_or(span.end)
     }
 
     fn measured_action(&self, property: usize, after: Range<usize>, q: &Question) -> bool {
         // A postverbal measure is an argument of the requested event, not
         // an arbitrary compatible number elsewhere in the sentence.
-        let end = (property + 14).min(after.end);
+        let end = self.argument_end(after.clone()).min(property + 14);
+        if !q.passive && !q.scope.iter().all(|term| self.words[after.start..end].contains(term)) {
+            return false;
+        }
         for i in after.start..end {
             let raw = self.raw(i);
             if matches!(
@@ -220,11 +249,46 @@ impl Observation<'_> {
             if self.candidate(i, end, q)
                 && ((property + 1..i).all(|j| !content(self.raw(j)) || q.scope.contains(&self.words[j]) || approximate(self.raw(j)))
                     || i > property + 1 && matches!(self.raw(i - 1), "at" | "for" | "in" | "to") && q.scope.is_empty())
+                && self.measured_object(property + 1..end, i, q)
             {
                 return true;
             }
         }
         false
+    }
+
+    fn measured_object(&self, tail: Range<usize>, value: usize, q: &Question) -> bool {
+        if q.object.is_empty() {
+            return true;
+        }
+        let matches = |span: Range<usize>| {
+            let tokens = &self.tokens[span];
+            let skip = tokens.first().is_some_and(|t| {
+                q.value == Value::Money && matches!(t.text.as_str(), "on" | "for") || q.value == Value::Amount && t.text == "of"
+            });
+            q.object == action::object_terms(&tokens[usize::from(skip)..])
+        };
+        let prefix_end = (tail.start..value).find(|&i| approximate(self.raw(i))).unwrap_or(value);
+        matches(tail.start..prefix_end)
+            || matches!(q.value, Value::Money | Value::Amount)
+                && (value + 1..tail.end)
+                    .find(|&i| super::preposition(self.raw(i)))
+                    .is_some_and(|i| matches(i..tail.end))
+    }
+
+    fn capacity(&self, property: usize, clause: &Range<usize>, q: &Question) -> bool {
+        let subject = self.subject_start(property, clause)..property;
+        if subject.is_empty()
+            || !q.scope.iter().all(|term| self.words[subject.clone()].contains(term))
+            || subject.clone().any(|i| {
+                let raw = self.raw(i);
+                pending(raw) || denied(raw) || copula(raw) || matches!(raw, "that" | "which" | "whose")
+            })
+            || matches!(self.raw(property - 1), "the" | "a" | "an" | "of" | "to")
+        {
+            return false;
+        }
+        self.candidate(property + 1, clause.end, q)
     }
 
     fn person(&self, i: usize, q: &Question) -> bool {
@@ -236,6 +300,9 @@ impl Observation<'_> {
     }
 
     fn candidate(&self, i: usize, end: usize, q: &Question) -> bool {
+        if i >= end {
+            return false;
+        }
         if q.value == Value::Calendar {
             return self.calendar(i, end);
         }
@@ -246,29 +313,37 @@ impl Observation<'_> {
         if !content(raw) || q.scope.contains(&self.words[i]) || q.property.contains(&self.words[i]) {
             return false;
         }
-        if q.exact && number(raw) && self.imprecise(i, end) {
+        if q.exact && self.imprecise(i, end) {
             return false;
         }
         match q.value {
             Value::Open | Value::Person => !approximate(raw) && !missing_value(raw),
-            Value::Count => number(raw) && !self.units(i, end, MEASUREMENT_UNITS),
+            Value::Count => {
+                number(raw)
+                    && !self.units(i, end, MEASUREMENT_UNITS)
+                    && ![DISTANCE_UNITS, MASS_UNITS, VOLUME_UNITS, TIME_UNITS, MONEY_UNITS]
+                        .iter()
+                        .any(|units| self.units(i, end, units))
+            }
             Value::Money if raw == "free" => true,
             Value::Money if number(raw) => {
-                let start = i.checked_sub(1).map_or(0, |i| self.tokens[i].end);
-                let end_byte = self.tokens.get(i + 1).map_or(self.text.len(), |t| t.start);
-                self.text[start..end_byte].contains(['$', '£', '€', '¥'])
-                    || self.units(i, end, &["dollar", "pound", "euro", "yen", "cent", "usd", "eur", "gbp", "jpy"])
-                    || i + 1 == end && q.property.last().is_some_and(|word| word == "price")
+                self.currency_marked(i)
+                    || self.units(i, end, MONEY_UNITS)
+                    || i + 1 == end && !q.action && q.property.as_slice() == ["price"]
             }
             Value::Duration => self.quantity(i, end, TIME_UNITS),
-            Value::Distance => self.quantity(
-                i,
-                end,
-                &[
-                    "metre", "meter", "metr", "m", "cm", "mm", "km", "inch", "feet", "foot", "yard", "mile", "ft",
-                ],
-            ),
-            Value::Mass => self.quantity(i, end, &["pound", "lb", "kg", "g", "gram", "kilogram", "ounc", "oz", "ton"]),
+            Value::Distance => self.quantity(i, end, DISTANCE_UNITS),
+            Value::Mass => self.quantity(i, end, MASS_UNITS),
+            Value::Amount => {
+                self.quantity(i, end, VOLUME_UNITS)
+                    || self.quantity(i, end, MASS_UNITS)
+                    || number(raw)
+                        && (i + 1 == end || self.raw(i + 1).ends_with('s'))
+                        && !self.currency_marked(i)
+                        && ![DISTANCE_UNITS, TIME_UNITS, MONEY_UNITS, MEASUREMENT_UNITS]
+                            .iter()
+                            .any(|units| self.units(i, end, units))
+            }
             Value::Temperature => {
                 self.quantity(i, end, &["degre", "celsius", "fahrenheit", "kelvin"])
                     || number(raw) && i + 1 < end && self.gap(i).contains('°') && matches!(self.raw(i + 1), "c" | "f" | "k")
@@ -319,6 +394,12 @@ impl Observation<'_> {
             })
     }
 
+    fn currency_marked(&self, i: usize) -> bool {
+        let signs = ['$', '£', '€', '¥'];
+        let start = i.checked_sub(1).map_or(0, |j| self.tokens[j].end);
+        self.text[start..self.tokens[i].start].trim_end().ends_with(signs) || self.gap(i).trim_start().starts_with(signs)
+    }
+
     fn quantity(&self, i: usize, end: usize, units: &[&str]) -> bool {
         number(self.raw(i)) && self.units(i, end, units) || attached_unit(self.raw(i), units)
     }
@@ -347,6 +428,11 @@ impl Observation<'_> {
     }
 
     fn value(&self, property: usize, clause: &Range<usize>, q: &Question) -> bool {
+        if let Some(predicate) = &q.count_action {
+            if property + 1 >= clause.end || self.words[property + 1] != *predicate {
+                return false;
+            }
+        }
         let start = clause.start.max(property.saturating_sub(8));
         let end = clause.end.min(property + 12);
         let before = clause.start.max(property.saturating_sub(4));
@@ -437,11 +523,72 @@ impl Observation<'_> {
     }
 }
 
-const TIME_UNITS: &[&str] = &["second", "minute", "hour", "day", "week", "month", "year", "decad"];
-const MEASUREMENT_UNITS: &[&str] = &[
-    "metre", "meter", "cm", "mm", "km", "inch", "foot", "feet", "ft", "yard", "mile", "pound", "lb", "kg", "gram", "ounc", "oz", "second",
-    "minute", "hour", "day", "week", "month", "year", "degre", "volt", "watt", "hertz", "litre", "liter",
+const TIME_UNITS: &[&str] = &[
+    "second", "sec", "minut", "min", "hour", "hr", "day", "week", "month", "year", "decad",
 ];
+const DISTANCE_UNITS: &[&str] = &[
+    "metr",
+    "meter",
+    "m",
+    "centimetr",
+    "centimet",
+    "cm",
+    "millimetr",
+    "millimet",
+    "mm",
+    "kilometr",
+    "kilomet",
+    "km",
+    "inch",
+    "feet",
+    "foot",
+    "yard",
+    "mile",
+    "ft",
+];
+const MASS_UNITS: &[&str] = &[
+    "pound",
+    "lb",
+    "kg",
+    "g",
+    "mg",
+    "gram",
+    "kilogram",
+    "milligram",
+    "ounc",
+    "oz",
+    "ton",
+    "tonn",
+];
+const VOLUME_UNITS: &[&str] = &[
+    "litr",
+    "liter",
+    "l",
+    "millilitr",
+    "millilit",
+    "ml",
+    "gallon",
+    "gal",
+    "quart",
+    "qt",
+    "pint",
+    "cup",
+];
+const MONEY_UNITS: &[&str] = &["dollar", "pound", "euro", "yen", "cent", "usd", "eur", "gbp", "jpy"];
+const MEASUREMENT_UNITS: &[&str] = &["degre", "volt", "watt", "hertz"];
+
+pub(super) fn measure_unit(word: &str) -> Option<Value> {
+    let stem = fts::stem(word);
+    [
+        (DISTANCE_UNITS, Value::Distance),
+        (MASS_UNITS, Value::Mass),
+        (VOLUME_UNITS, Value::Amount),
+        (TIME_UNITS, Value::Duration),
+    ]
+    .into_iter()
+    .find(|(units, _)| units.contains(&word) || units.contains(&stem.as_str()))
+    .map(|(_, measure)| measure)
+}
 
 fn attached_unit(raw: &str, units: &[&str]) -> bool {
     raw.find(|c: char| !c.is_ascii_digit())
@@ -632,7 +779,7 @@ impl Question {
         // another sentence in a gist nor the author of a quote can confer
         // ownership on an otherwise unrelated observation.
         let implicit = linked && observations(row).take(2).count() == 1;
-        observations(row).find(|text| {
+        observations(row).find_map(|text| {
             let tokens = fts::unicode61(text);
             let words = tokens.iter().map(|t| normalize(&t.text, fts::stem(&t.text))).collect();
             let mentioned = names.iter().any(|name| super::super::query_names_subject(text, name));
@@ -651,7 +798,10 @@ impl Question {
                         .windows(2)
                         .any(|p| p[1].text == "s" && matches!(&text[p[0].end..p[1].start], "'" | "’"))
             };
-            bound && Observation { text, tokens, words }.fits(self, if mentioned { names } else { &[] })
+            if !bound {
+                return None;
+            }
+            Observation { text, tokens, words }.assertion(self, if mentioned { names } else { &[] })
         })
     }
 }
