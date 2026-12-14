@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use crate::forget_person::{forms_of, Checkpoint, Step};
 use crate::model::forget::privacy_epoch;
 use crate::read::walk::RuleNodes;
-use crate::storage::{Direction, EpisodeMessage, EpisodeRid, ForgetState, LinkType, MemRid, Memory, NodeRid, ReadTxn, StoreError};
+use crate::storage::{Direction, EpisodeMessage, EpisodeRid, ForgetState, LinkType, MemRid, Memory, NodeRid, ReadTxn, Store, StoreError};
 use crate::text::{contains_any, find_spans, fold};
 
 const SOURCE_DEPTH: usize = 4;
@@ -76,6 +76,17 @@ impl Privacy {
     /// Compare to a fresh store snapshot before publishing work from an older snapshot.
     pub fn is_current(&self, txn: &dyn ReadTxn) -> Result<bool, StoreError> {
         Ok(self.epoch == privacy_epoch(txn)?)
+    }
+
+    /// Check the fence and obtain the response revision in one fresh
+    /// snapshot. The caller must release the evidence snapshot first.
+    /// No reader survives a retry, even with a one-connection store.
+    pub(super) fn validated_revision(&self, store: &dyn Store) -> Result<Option<u64>, StoreError> {
+        let latest = store.read()?;
+        if !self.is_current(latest.as_ref())? {
+            return Ok(None);
+        }
+        Ok(Some(latest.revision()?.0))
     }
 
     pub(super) fn epoch(&self) -> Option<u64> {

@@ -212,6 +212,7 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
         ctx.engine.brief_cache.forget(ctx.agent()?);
         return Ok(None);
     }
+    let revision = latest.revision()?.0;
     drop(latest);
 
     let session = ctx.session_id().unwrap_or_else(|| ctx.caller.credential.clone());
@@ -253,6 +254,7 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
         }),
     };
     let mut out = Output::new(&output);
+    out.revision = Some(revision);
     out.tokens = Some(estimate_tokens(&rendered));
     out.text = Some(rendered);
     out.truncated = omitted > 0;

@@ -143,9 +143,9 @@ fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
     });
     let thread = thread_line(ctx, txn)?.filter(|line| !privacy.hides_text(line));
     drop(read);
-    if !privacy.is_current(store.read()?.as_ref())? {
+    let Some(revision) = privacy.validated_revision(store.as_ref())? else {
         return Ok(None);
-    }
+    };
     let agent = ctx.agent()?.clone();
     // SPEC: a call without `meta.session` has no session for "a session's first call"; E1b keys it
     // by the credential.
@@ -175,6 +175,7 @@ fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
         thread: thread.clone(),
     };
     let mut o = Output::new(&out);
+    o.revision = Some(revision);
     if walk::contradiction(&always) {
         o.warnings.push("rule_contradiction".to_string());
     }
