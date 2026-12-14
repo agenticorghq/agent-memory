@@ -239,6 +239,8 @@ pub(super) fn decide(
     if temporal && (top_event || events_only || explicit_comparison(query)) {
         if let Some(selection) = chronology::select(query, clock, &eligible) {
             return Ok(match selection {
+                chronology::Selection::Retrieve if scoped => Decision::selected(eligible.iter().map(|m| m.rid).collect(), vec![]),
+                chronology::Selection::Retrieve => return ordinary(txn, query, rows, snippets, vectors, lex, historical, false),
                 chronology::Selection::Unsupported => Decision::Abstain,
                 chronology::Selection::Events(ids) => Decision::selected(ids, vec![]),
                 chronology::Selection::Pair(ids) => Decision::Pair(ids),

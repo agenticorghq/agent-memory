@@ -17,6 +17,7 @@ use super::{
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Selection {
+    Retrieve,
     Unsupported,
     Events(Vec<MemRid>),
     Pair([MemRid; 2]),
@@ -68,6 +69,25 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
         let mut pair = [*a, *b];
         pair.sort_unstable_by_key(|m| (m.valid_from, m.rid));
         return Some(Selection::Pair(pair.map(|m| m.rid)));
+    }
+    // When the date is the unknown, a mention of a month can qualify
+    // the event described inside a later observation. Treat that date as
+    // retrieval context, not a hard window on the observation timestamp.
+    let asks_date = matches!(
+        words,
+        ["what" | "which", "date" | "day", ..]
+            | ["what" | "which", "is" | "was", "the", "date" | "day", ..]
+            | ["on", "what" | "which", "date" | "day", ..]
+    );
+    // An aggregate can require multiple observations. Only raw event
+    // histories take this route. Explicit comparisons took precedence,
+    // and ordinary individual facts must still prove a requested count.
+    let aggregate = words.windows(2).any(|p| p == ["how", "many"])
+        || words
+            .iter()
+            .any(|w| matches!(*w, "total" | "sum" | "combined" | "altogether" | "average"));
+    if (asks_date || aggregate) && !rows.is_empty() && rows.iter().all(|m| m.kind() == Kind::Event) {
+        return Some(Selection::Retrieve);
     }
     let (subject, focused) = window_request(words)?;
     let windows = date_windows(query, tokens, now)?;

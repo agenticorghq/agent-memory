@@ -431,3 +431,44 @@ fn an_incoming_relation_can_be_asked_by_its_predicate_when_the_gist_is_inflected
         assert_eq!(reply["data"]["memories"][0]["ref"], source["written"][0]["ref"]);
     });
 }
+
+#[test]
+fn raw_events_can_jointly_supply_an_aggregate_without_materializing_an_answer() {
+    both(|kind| {
+        let f = fx(kind);
+        let a = f.event(
+            "I visited the pottery workshop on Monday. Admission cost 18 euros.",
+            "2026-03-02T18:00:00Z",
+        );
+        let b = f.event(
+            "I visited the pottery workshop again on Friday. Clay cost 12 euros.",
+            "2026-03-06T12:00:00Z",
+        );
+        f.settle();
+        for q in [
+            "How many times did I visit the pottery workshop?",
+            "What was the total cost of admission and clay at the pottery workshop?",
+        ] {
+            let result = f.recall(q, json!({}));
+            assert_eq!(result["data"]["answer_status"], "answerable", "{kind:?}: {result}");
+            let ids = result["data"]["memories"].to_string();
+            assert!(ids.contains(&a) && ids.contains(&b), "{kind:?}: {result}");
+            assert!(result["data"]["event_span"].is_null());
+        }
+    });
+}
+
+#[test]
+fn a_date_in_a_later_observation_can_answer_a_question_about_an_earlier_month() {
+    both(|kind| {
+        let f = fx(kind);
+        let source = f.event(
+            "The first regatta event in February took place on February 9.",
+            "2026-03-01T10:00:00Z",
+        );
+        f.settle();
+        let reply = f.recall("What was the date of the first regatta event in February?", json!({}));
+        assert_eq!(reply["data"]["memories"][0]["ref"], source, "{kind:?}: {reply}");
+        assert!(reply["data"]["event_span"].is_null());
+    });
+}
