@@ -24,9 +24,9 @@ sessions and recovery after a restart. In a running project, try
 
 The [specifications](docs/README.md), [current decisions](docs/REVIEW.md#current-decisions)
 and [implementation plan](docs/agent-memory-implementation-plan.md) describe the broader
-system. The [M10/M11 release assessment](docs/plans/persona/m10-m11-results.md)
-keeps release on hold. The engine passed 156 of 176
-[independent checks](docs/plans/persona/m10-m11-independent.md),
+system. The [M12 release assessment](docs/plans/persona/m12-results.md)
+keeps release on hold. The engine passed 161 of 176
+[independent checks](docs/plans/persona/m12-independent.md),
 below the threshold of 173. The [host guide](docs/plans/persona/m10-m11-host.md)
 explains how to check cited evidence, handle disagreements and distinguish
 related observations from a verified event interval.

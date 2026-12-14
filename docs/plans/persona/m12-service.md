@@ -102,14 +102,30 @@ acknowledgments.
 
 ## Follow-up test of the reservation
 
-After observing the long-list failure, hold every candidate change
-fixed except the per-store Recall admission limit in `PoolShared::admits`.
-Compile two disposable copies using the same options. One permits
-four simultaneous Recall snapshots and the other keeps the candidate
-limit of three. Both have four total readers per store, the same
-global cap and one 100 ms deadline. Use the same CLI and replay the
-long list with three more pairs in the order four/three, three/four,
-four/three. Record all operations, reader failures, vector degradation,
-latency and daemon RSS. Restore the unmodified harness and verify code
-generation. This is a diagnostic after disclosure. It cannot change
-the initial release result.
+After observing the long-list failure, we varied only the per-store
+Recall admission limit in `PoolShared::admits`. Both builds had four
+total readers per store, the same global cap and one 100 ms deadline.
+The test design published in `d8f2fec`
+specified the longer list and three more pairs in the order four/three,
+three/four, four/three. The CLI stayed fixed. The three-reader daemon
+and the restored ordinary build both matched the original candidate
+binary byte for byte. Code generation passed again.
+
+| Follow-up measure | All four available to Recall | Three available to Recall |
+|---|---:|---:|
+| Failures / 3,000 | 0 | 0 |
+| Recall p50 / p95 / p99, ms | 41.90 / 69.96 / 93.88 | 42.07 / 63.64 / 88.98 |
+| Context p99, ms | 20.52 | 16.80 |
+| Capture p99, ms | 28.79 | 41.68 |
+| Late vectors / 1,800 | 41 | 22 |
+| Successful Recall without reported vector degradation | 1,759 | 1,778 |
+| Peak daemon RSS, MiB | 497.9 | 524.8 |
+
+Neither condition reproduced the original checkout failures. The
+identical candidate binary encountered 435 late vectors in the main
+long test and 22 in this follow-up. Load on the shared worker can
+change substantially between runs. The reservation preserves an
+ordinary slot in the per-store pool under the tested saturation
+conditions. Its overall service benefit remains uncertain. Keep the
+16 timeouts in the release comparison. Repeat on controlled hardware
+with reader and encoder tracing before promoting either policy.

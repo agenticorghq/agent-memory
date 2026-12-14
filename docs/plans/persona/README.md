@@ -1,16 +1,22 @@
 # Stateful persona memory · engineering handoff
 
-Start with the [M10/M11 assessment](m10-m11-results.md),
+Start with the [M12 assessment](m12-results.md) and
+[scoreboard](m12-scoreboard.json). **Hold release.** Both engines passed
+161/176 on the [four new histories](m12-independent.md), below the
+minimum of 173. The candidate passed 1,044/1,056 on known histories.
+Review the [evidence controls](m12-controls.md), [paired service
+results](m12-service.md) and [scale checks](m12-scale.md) before deployment.
+
+The [M10/M11 assessment](m10-m11-results.md),
 [first independent comparison](m10-m11-independent.md) and
-[scoreboard](m10-m11-scoreboard.json). **Hold release.**
-The candidate passed 156/176 on four new histories. The previous
-engine passed 154/176 on those same histories. The minimum was 173.
+[scoreboard](m10-m11-scoreboard.json) describe a different evaluation.
+M10/M11 passed 156/176 on those histories and M8/M9 passed 154/176.
 Mixed daemon RSS was within budget at 100k. Median Recall still
 exceeded 25 ms.
 
 The [M8/M9 assessment](m8-m9-results.md),
 [independent comparison](m8-m9-independent.md) and
-[scoreboard](m8-m9-scoreboard.json) cover the previous evaluation.
+[scoreboard](m8-m9-scoreboard.json) cover another evaluation.
 On those histories M8/M9 passed 154/176 and M7 passed 149/176.
 
 The [M7 assessment](m7-results.md), [independent evaluation](m7-audit-results.md)
