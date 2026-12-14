@@ -176,3 +176,14 @@ fn lets_other_retrieval_paths_handle_broad_choices_and_multi_hop_questions() {
         assert_eq!(ask(query, &[], &["The excursion ended in Bath"]), None, "{query}");
     }
 }
+
+#[test]
+fn dimensional_questions_require_a_measurement() {
+    let source = [
+        "The bookcase arrived on the 20th.",
+        "The bookcase is two feet wide.",
+        "The bookcase width is 61 cm.",
+    ];
+    assert_eq!(ask("How wide is the bookcase?", &[], &source), Some(vec![1, 2]));
+    assert_eq!(ask("How tall is the bookcase?", &[], &source), Some(vec![]));
+}

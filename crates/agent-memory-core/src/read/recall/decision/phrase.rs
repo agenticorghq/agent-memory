@@ -24,9 +24,16 @@ pub(super) fn supported(
     let terms = lexical::query_terms(query);
     if !exact {
         let margin = eligible.next().map_or(0.0, |(_, next)| best - *next);
-        return Ok(
-            (terms.len() > 1 && (best >= 0.82 || best >= 0.79 && margin >= 0.02)) || (lex.unmatched.is_empty() && lex.hits.is_empty())
-        );
+        // Cosine rank and margin alone are weak evidence for a short
+        // label when none of its words exists in the index. Keep strong
+        // independent matches above and the full question path below.
+        let missing_label = terms.len() <= 4
+            && !terms.is_empty()
+            && lex.unmatched.len() >= terms.len()
+            && query.chars().all(|c| c.is_alphanumeric() || c.is_whitespace())
+            && content(&terms).len() == terms.len();
+        let semantic = !missing_label && terms.len() > 1 && (best >= 0.82 || best >= 0.79 && margin >= 0.02);
+        return Ok(semantic || lex.unmatched.is_empty() && lex.hits.is_empty());
     }
 
     // Long free-form task prompts, code, prose and identifiers are not

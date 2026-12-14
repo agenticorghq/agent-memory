@@ -55,7 +55,7 @@ fn normalize(word: &str, stem: String) -> String {
         "length" | "lengths" | "long" => "length",
         "width" | "widths" | "wide" => "width",
         "height" | "heights" | "tall" => "height",
-        "weight" | "weights" | "weigh" | "weighs" | "weighed" => "weight",
+        "weight" | "weights" | "heavy" | "weigh" | "weighs" | "weighed" => "weight",
         "duration" | "durations" | "last" | "lasts" | "lasted" | "take" | "takes" | "took" => "duration",
         "pay" | "pays" | "paid" | "paying" | "spend" | "spends" | "spent" => "pay",
         "buy" | "buys" | "bought" | "purchase" | "purchased" | "purchases" => "buy",
@@ -280,6 +280,10 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
 
     let (slot, scope) = match wh_word {
         "how" => match first.text.as_str() {
+            "wide" | "tall" | "heavy" if aux == Some(1) => {
+                value = Value::Count;
+                (&body[..1], &body[2..])
+            }
             "many" => {
                 let aux = aux.filter(|i| *i > 1)?;
                 value = Value::Count;
@@ -570,6 +574,24 @@ impl Observation<'_> {
 
     fn value_near(&self, property: usize, q: &Question) -> bool {
         let raw_property = self.raw(property);
+        // Measurements are often postpositive ("three metres wide").
+        // Accept an amount right before the unit but never infer it from
+        // another number elsewhere in the record.
+        if q.value == Value::Count && matches!(raw_property, "wide" | "tall" | "heavy") && property >= 2 {
+            let at = property - 2;
+            if number(self.raw(at))
+                && self.candidate(at, q)
+                && self.affirmative(at, property)
+                && self.units(
+                    at,
+                    &[
+                        "metre", "meter", "metr", "cm", "mm", "km", "inch", "feet", "foot", "yard", "pound", "lb", "kg", "gram", "kilogram",
+                    ],
+                )
+            {
+                return true;
+            }
+        }
         let mut cue = q.value != Value::Person && (self.gap(property).contains([':', '=']) || predicative(raw_property));
         let mut seen_extra = false;
         for i in property + 1..(property + 9).min(self.tokens.len()) {

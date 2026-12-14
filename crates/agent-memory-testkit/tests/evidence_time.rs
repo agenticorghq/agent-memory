@@ -374,3 +374,16 @@ fn an_alias_acquired_later_cannot_change_a_pinned_residence() {
         assert_eq!(now["data"]["answer_status"], "ambiguous", "{kind:?}: {now}");
     });
 }
+
+#[test]
+fn the_object_of_a_directed_claim_does_not_inherit_the_subjects_state() {
+    both(|kind| {
+        let f = fx(kind);
+        f.home("Oakview", "2026-03-01T00:00:00Z");
+        f.settle();
+        let backwards = f.recall("Where does Oakview live?", json!({"about":["Oakview"]}));
+        assert_eq!(backwards["data"]["answer_status"], "abstain", "{kind:?}: {backwards}");
+        let wrong = f.recall("Where does Nora work?", json!({"about":["Nora"]}));
+        assert_eq!(wrong["data"]["answer_status"], "abstain", "{kind:?}: {wrong}");
+    });
+}

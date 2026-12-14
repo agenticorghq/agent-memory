@@ -76,7 +76,9 @@ pub(super) fn select(query: &str, rows: &[(Memory, f64)], named: &[NodeRid], pen
             ids.push(m.rid);
         }
     }
-    (!ids.is_empty()).then_some(ids)
+    // If the only available evidence consists of directed claims,
+    // a different relation or a reversed endpoint cannot answer this.
+    (!ids.is_empty() || !rows.is_empty() && rows.iter().all(|(m, _)| m.triple.is_some())).then_some(ids)
 }
 
 #[cfg(test)]

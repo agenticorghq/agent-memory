@@ -121,6 +121,11 @@ pub(super) fn decide(
     if rows.is_empty() && snippets.is_empty() {
         return Ok(Decision::Abstain);
     }
+    if historical && !requested.is_empty() && named.is_empty() {
+        // Do not silently drop an explicit historical selector when
+        // its only binding is a name introduced after that revision.
+        return Ok(Decision::Abstain);
+    }
     if query.trim().is_empty() {
         return Ok(Decision::Answerable);
     }
@@ -185,7 +190,7 @@ pub(super) fn decide(
     }
     if question && scoped {
         if let Some(ids) = state::select(query, head, named, &pending_direct) {
-            return Ok(if ids.len() == 1 {
+            return Ok(if ids.len() <= 1 {
                 Decision::selected(ids, vec![])
             } else {
                 Decision::Conflict
