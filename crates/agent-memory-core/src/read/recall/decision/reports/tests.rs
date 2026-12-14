@@ -23,6 +23,14 @@ fn one_qualifier_separates_two_offers() {
 }
 
 #[test]
+fn incomplete_amounts_cannot_supply_a_numeric_disagreement() {
+    let partial = "The annual fee was exactly.";
+    assert!(!conflict(partial, "The annual fee was 270 dollars."));
+    assert!(!conflict("The annual fee was.", partial));
+    assert!(!conflict("The monthly fee was 3 euros.", "The monthly fee was 5 dollars."));
+}
+
+#[test]
 fn amounts_and_clocks_require_compatible_contexts() {
     let a = "The night shift recorded eight defective valves at the test station.";
     assert!(conflict(a, "The night shift recorded two defective valves at the test station."));
@@ -47,9 +55,11 @@ fn addressed(query: &str, a: &str, b: &str) -> bool {
         .find(|p| p[0].text == "how" && p[1].text == "many")
         .map(|p| fts::stem(&p[2].text));
     let required = qualifiers(query, &terms(query));
-    compare(a, b, options, count.as_deref(), |heads, left, right| {
+    let (a_claims, b_claims) = (assertions(a), assertions(b));
+    compare_assertions(&a_claims, &b_claims, options, count.as_deref(), true, |heads, left, right| {
         addresses_question(&query_tokens, &required, left, right, heads, options)
-    })
+    }) || matches!((a_claims.as_slice(), b_claims.as_slice()), ([x], [y])
+        if attributed::disagree(&query_tokens, &terms(query), options, (x, &terms(a), true), (y, &terms(b), true)))
 }
 
 #[test]
@@ -72,6 +82,18 @@ fn count_and_credited_action_can_express_the_same_slot() {
     assert!(!addressed(question, a, &b.replace("final round", "opening round")));
     assert!(!addressed(question, a, &b.replace("five passes", "five misses")));
     assert!(!addressed(&question.replace("passes", "tests"), a, b));
+}
+
+#[test]
+fn a_numbered_source_is_distinct_from_a_numbered_event() {
+    let q = "What was the final total at the spring library fair in the town square?";
+    let a = "One signed tally for the spring library fair in the town square gives a final total of £120.";
+    let b = "A second signed report gives £160 as the final total at the spring library fair in the town square.";
+    assert!(addressed(q, a, b));
+    assert!(!addressed(q, a, &b.replace("£160", "£120.00")));
+    assert!(!addressed(q, a, &b.replace("final total", "deposit total")));
+    assert!(!addressed(q, a, &b.replace("spring library", "winter library")));
+    assert!(!addressed(q, a, &b.replace("spring library", "second spring library")));
 }
 
 #[test]
@@ -152,15 +174,7 @@ fn compare_records_with_moved_attributions_only_in_the_same_context() {
     let query = "At what time did the neighborhood shuttle arrive on Monday?";
     let a = "The driver's log says the neighborhood shuttle arrival time on Monday was 12:31.";
     let b = "The dispatcher's report gives 14:02 as the Monday arrival time of the neighborhood shuttle.";
-    let disagrees = |b: &str| {
-        records::disagree(
-            &fts::unicode61(query),
-            &terms(query),
-            None,
-            (a, &terms(a), true),
-            (b, &terms(b), true),
-        )
-    };
+    let disagrees = |b: &str| addressed(query, a, b);
     assert!(disagrees(b));
     assert!(!disagrees(&b.replace("arrival", "departure")));
     assert!(!disagrees(&b.replace("Monday", "Friday")));
@@ -173,18 +187,118 @@ fn one_local_disagreement_does_not_override_a_recipient() {
     let q = "How many seats are allocated in the October workshop?";
     let a = "The manager's report says twenty seats are allocated for the morning group in the October workshop.";
     let b = "A signed note says sixteen seats are allocated for the evening group in the October workshop.";
-    assert!(!records::disagree(
-        &fts::unicode61(q),
-        &terms(q),
-        None,
-        (a, &terms(a), true),
-        (b, &terms(b), true)
+    assert!(!addressed(q, a, b));
+    assert!(!addressed(q, &a.replace("morning", "returning"), &b.replace("evening", "new"),));
+}
+
+#[test]
+fn amount_first_and_subject_first_reports_keep_the_same_facet_and_currency() {
+    let a = "The treasurer's log gives 125 dollars as the repair total of the winter shelter.";
+    let b = "The accountant's report says the winter shelter repair total was $149.";
+    let query = "What was the winter shelter repair total?";
+    assert!(addressed(query, a, b));
+    for (from, to) in [
+        ("$149", "$125.00"),
+        ("$149", "149 euros"),
+        ("repair total", "deposit total"),
+        ("winter shelter", "summer shelter"),
+        ("$149", "at least $149"),
+    ] {
+        assert!(!addressed(query, a, &b.replace(from, to)), "{from} -> {to}");
+    }
+}
+
+#[test]
+fn active_and_passive_counts_keep_actor_object_and_window() {
+    let a = "The monitor's log says Ari Patel inspected seven equipment lockers during the monthly audit.";
+    let b = "The auditor's note says nine equipment lockers were inspected by Ari Patel during the monthly audit.";
+    let query = "How many lockers did Ari Patel inspect during the monthly audit?";
+    assert!(addressed(query, a, b));
+    assert!(!addressed(query, a, &b.replace("nine", "7")));
+    assert!(!addressed(query, a, &b.replace("Ari Patel", "Sam Dube")));
+    assert!(!addressed(query, a, &b.replace("equipment lockers", "storage lockers")));
+    assert!(!addressed(query, a, &b.replace("monthly audit", "annual audit")));
+    assert!(!addressed(query, a, &b.replace("inspected", "repaired")));
+}
+
+#[test]
+fn one_categorical_result_can_be_reported_in_either_order() {
+    let a = "The registrar's report gives approved as the outcome of the atrium permit on Friday.";
+    let b = "The inspector's log says the atrium permit result on Friday was rejected.";
+    let query = "What was the atrium permit outcome on Friday?";
+    assert!(addressed(query, a, b));
+    assert!(!addressed(query, a, &b.replace("rejected", "approved")));
+    assert!(!addressed(query, a, &b.replace("atrium permit", "atrium extension")));
+    assert!(!addressed(query, a, &b.replace("on Friday", "on Monday")));
+    assert!(!addressed(query, a, &b.replace("rejected", "possibly rejected")));
+    assert!(!addressed("What was the atrium permit fee on Friday?", a, b));
+    assert!(addressed(
+        query,
+        &a.replace("approved", "conditional"),
+        &b.replace("rejected", "withdrawn")
     ));
-    assert!(!records::disagree(
-        &fts::unicode61(q),
-        &terms(q),
-        None,
-        (&a.replace("morning", "returning"), &terms(&a.replace("morning", "returning")), true),
-        (&b.replace("evening", "new"), &terms(&b.replace("evening", "new")), true)
+}
+
+#[test]
+fn completion_can_disagree_with_an_outstanding_task_on_the_same_window() {
+    let status = "The studio inspection status was completed.";
+    assert!(!conflict(status, "The studio inspection status was finished."));
+    assert!(conflict(status, "The studio inspection status was pending."));
+    let a = "The committee's note says the acoustic survey was completed by Bea Ford during the final inspection.";
+    let b = "The inspector's log says Bea Ford still had the acoustic survey outstanding during the final inspection.";
+    let query = "Did Bea Ford finish the acoustic survey during the final inspection?";
+    assert!(addressed(query, a, b));
+    assert!(addressed(
+        query,
+        a,
+        &b.replace("still had the acoustic survey outstanding", "had yet to finish the acoustic survey")
+    ));
+    assert!(!addressed(query, a, &b.replace("Bea Ford", "Peter Ford")));
+    assert!(!addressed(query, a, &b.replace("acoustic survey", "electrical survey")));
+    assert!(!addressed(query, a, &b.replace("final inspection", "initial inspection")));
+    assert!(!addressed(
+        query,
+        a,
+        &b.replace("still had the acoustic survey outstanding", "planned the acoustic survey")
+    ));
+}
+
+#[test]
+fn similar_reports_with_different_roles_do_not_establish_a_conflict() {
+    let a = "The supervisor's report says Clay Reed rejected the west wing permit during the final review.";
+    let b = "The signed note says the west wing permit was approved by Clay Reed during the final review.";
+    let query = "Did Clay Reed approve the west wing permit during the final review?";
+    assert!(addressed(query, a, b));
+    assert!(!addressed(query, a, &b.replace("approved by Clay Reed", "approved by Robin Lee")));
+    assert!(!addressed(query, a, &b.replace("west wing permit", "west wing survey")));
+    assert!(!addressed(
+        query,
+        a,
+        &b.replace("during the final review", "before the final review")
+    ));
+    assert!(!addressed(query, a, &b.replace("was approved", "might be approved")));
+}
+
+#[test]
+fn positional_scope_and_predicative_status_bind_the_same_object() {
+    let a = "During the evening inspection, the engineer's log says the Cobalt pump remained operational.";
+    let b = "The mechanic's note says the Cobalt pump was inoperative during the evening inspection.";
+    let query = "What was the Cobalt pump status during the evening inspection?";
+    assert!(addressed(query, a, b));
+    assert!(!addressed(query, a, &b.replace("evening", "morning")));
+    assert!(!addressed(query, a, &b.replace("Cobalt pump", "Cobalt fan")));
+    assert!(!addressed(query, a, &b.replace("inoperative", "possibly inoperative")));
+}
+
+#[test]
+fn reported_count_and_actor_count_keep_the_counted_group() {
+    assert!(!conflict(
+        "Mack Raj counted exactly 27 visitors at the exhibit.",
+        "Cleo Shaw counted exactly 41 visitors at the exhibit."
+    ));
+    assert!(!addressed(
+        "Was the amber or blue booth reserved?",
+        "The amber booth was reserved.",
+        "The blue booth was reserved."
     ));
 }

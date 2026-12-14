@@ -1,201 +1,349 @@
-//! An event can be named in the attribution of one report and the
-//! assertion of another. Only compare single-claim sources on an
-//! already resolved subject. Preserve the actual witnesses.
-use super::{assertion, attribution, clauses, document, fts, normalized, opposite, proposition, quantity, FtsToken, Words};
+//! Align source-bound claims whose subjects and values are in different
+//! parts of a sentence. Keep the roles and qualifiers of each assertion.
 
-type Record<'a> = (&'a str, &'a Words, bool);
+use super::{fts, normalized, opposite, predicate_stem, proposition, quantity, FtsToken, Words};
 
-fn report(text: &str, named: bool) -> Option<Vec<FtsToken>> {
-    let mut parts = clauses(text);
-    let first = parts.next()?;
-    if !text.trim_start().starts_with(first) || text.contains(['?', '？']) {
-        return None;
-    }
-    let tokens = fts::unicode61(first);
-    if parts.next().is_some() || !named && !tokens.iter().any(|t| t.text == "same") {
-        return None;
-    }
-    if !tokens
-        .iter()
-        .any(|t| document(&t.text) || attribution(&t.text) || matches!(t.text.as_str(), "signed" | "told" | "submitted"))
-    {
-        return None;
-    }
-    let (claim, _) = assertion(text.trim_start(), &tokens);
-    if claim.is_empty() || proposition(&normalized(text.trim_start(), claim)).is_none() {
-        return None;
-    }
-    Some(tokens)
+#[derive(PartialEq, Eq)]
+enum Slot {
+    Nominal(Vec<String>),
+    Action {
+        actor: Vec<String>,
+        object: Vec<String>,
+    },
+    ActionCount {
+        actor: Vec<String>,
+        object: Vec<String>,
+        predicate: String,
+    },
 }
 
-fn context(a: &Words, b: &Words) -> bool {
-    let key = |w: &str| {
-        matches!(
-            w,
-            "mondai"
-                | "tuesdai"
-                | "wednesdai"
-                | "thursdai"
-                | "fridai"
-                | "saturdai"
-                | "sundai"
-                | "spring"
-                | "summer"
-                | "autumn"
-                | "winter"
-                | "morn"
-                | "even"
-                | "afternoon"
-                | "night"
-                | "januari"
-                | "februari"
-                | "march"
-                | "april"
-                | "mai"
-                | "june"
-                | "juli"
-                | "august"
-                | "septemb"
-                | "octob"
-                | "novemb"
-                | "decemb"
-                | "first"
-                | "second"
-                | "third"
-                | "last"
-        )
-    };
-    !a.symmetric_difference(b).any(|s| key(s))
+enum Value {
+    Amount(quantity::Quantity),
+    Category(String),
+    Predicate { word: String, negative: bool },
 }
 
-fn negated_action(tokens: &[FtsToken]) -> Option<String> {
-    tokens
-        .windows(2)
-        .find(|p| matches!(p[0].text.as_str(), "not" | "never"))
-        .map(|p| fts::stem(&p[1].text))
+pub(super) struct Claim {
+    slot: Slot,
+    scope: Vec<String>,
+    value: Value,
 }
 
-// Different numbered sites, date qualifiers or recipient categories
-// make two readings compatible. Compare local modifiers of a common
-// phrase, ignoring articles and source attributions.
-fn separate(a: &[FtsToken], b: &[FtsToken], options: Option<(&str, &str)>) -> bool {
-    let qualifiers = |tokens: &[FtsToken]| {
-        let mut keys = Vec::new();
-        for (i, t) in tokens.iter().enumerate() {
-            if matches!(t.text.as_str(), "for" | "at" | "on" | "in" | "during" | "from") {
-                let mut part = tokens[i + 1..]
-                    .iter()
-                    .skip_while(|t| matches!(t.text.as_str(), "a" | "an" | "the" | "that" | "same"));
-                if let (Some(x), Some(y)) = (part.next(), part.next()) {
-                    if y.text.len() > 2 && !options.is_some_and(|(l, r)| x.text == l || x.text == r) {
-                        keys.push((t.text.clone(), y.text.clone(), x.text.clone()));
-                    }
+impl Claim {
+    pub(super) fn has_roles(&self) -> bool {
+        !matches!(self.slot, Slot::Nominal(_))
+    }
+
+    pub(super) fn disagreement(&self, other: &Self) -> Option<Words> {
+        if self.slot != other.slot || self.scope != other.scope {
+            return None;
+        }
+        let (x, y) = match (&self.value, &other.value) {
+            (Value::Amount(x), Value::Amount(y)) if x.differs(y) => {
+                let mut heads = Words::from([x.unit.clone()]);
+                match &self.slot {
+                    Slot::Nominal(label) => heads.extend(label.last().cloned()),
+                    Slot::ActionCount { object, .. } => heads.extend(object.last().cloned()),
+                    Slot::Action { .. } => return None,
                 }
+                if x.monetary() {
+                    heads.insert("money".into());
+                }
+                return Some(heads);
             }
-            if i > 0 && t.text.bytes().all(|c| c.is_ascii_digit()) {
-                let word = &tokens[i - 1].text;
-                if word.len() > 2 && !matches!(word.as_str(), "was" | "were" | "had" | "exactly" | "total" | "count" | "recorded") {
-                    keys.push((String::new(), word.clone(), t.text.clone()));
+            (Value::Category(x), Value::Category(y)) if x != y => {
+                // A report can restate a completion category using another
+                // participle, just as a predicate can change voice.
+                if completion(x).zip(completion(y)).is_some_and(|(a, b)| a == b) {
+                    return None;
+                }
+                (x, y)
+            }
+            (Value::Predicate { word: x, negative: nx }, Value::Predicate { word: y, negative: ny })
+                if x == y && nx != ny || !nx && !ny && opposite(x, y) =>
+            {
+                (x, y)
+            }
+            _ => return None,
+        };
+        let mut heads: Words = [x.clone(), y.clone()].into_iter().collect();
+        if let Slot::Nominal(label) = &self.slot {
+            heads.extend(label.last().cloned());
+            if heads.contains("result") {
+                heads.insert("outcom".into());
+            }
+        }
+        if matches!(&self.slot, Slot::Action { actor, .. } if actor.is_empty()) {
+            heads.insert("statu".into());
+        }
+        if heads.contains("complet") {
+            heads.extend(
+                ["finish", "done", "incomplet", "unfinish", "undon", "outstand", "pend"]
+                    .into_iter()
+                    .map(str::to_owned),
+            );
+        }
+        Some(heads)
+    }
+}
+
+fn copula(w: &str) -> bool {
+    matches!(w, "is" | "are" | "was" | "were")
+}
+
+pub(super) fn contextual(w: &str) -> bool {
+    matches!(
+        w,
+        "at" | "on" | "in" | "during" | "for" | "from" | "before" | "after" | "throughout" | "under"
+    )
+}
+
+fn weekday(w: &str) -> bool {
+    matches!(
+        w,
+        "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday"
+    )
+}
+
+// Scope markers travel with their argument across the report introduction,
+// the label and the asserted value. Preserve their order and wording.
+fn scope_words(text: &str, introduction: &[String], clause: &[FtsToken], suffix: &[FtsToken]) -> Vec<String> {
+    introduction
+        .iter()
+        .cloned()
+        .chain(normalized(text, clause))
+        .chain(normalized(text, suffix))
+        .collect()
+}
+
+fn label<'a>(text: &str, tokens: &'a [FtsToken]) -> Option<(Vec<String>, &'a [FtsToken])> {
+    let end = tokens.iter().position(|t| contextual(&t.text)).unwrap_or(tokens.len());
+    let (main, scope) = tokens.split_at(end);
+    let mut parts = main.splitn(2, |t| t.text == "of");
+    let left = normalized(text, parts.next()?);
+    let mut name = if let Some(after) = parts.next() {
+        let mut left = left;
+        let mut right = normalized(text, after);
+        if right.is_empty() || left.is_empty() {
+            return None;
+        }
+        right.append(&mut left);
+        right
+    } else {
+        left
+    };
+    let head = name.last_mut()?;
+    if head == "outcom" {
+        *head = "result".into();
+    }
+    Some((name, scope))
+}
+
+fn category_slot(name: &[String]) -> bool {
+    name.last().is_some_and(|head| {
+        matches!(
+            head.as_str(),
+            "result" | "verdict" | "decis" | "statu" | "rate" | "label" | "grade" | "classif" | "categori"
+        )
+    })
+}
+
+fn nominal_value<'a>(text: &str, tokens: &'a [FtsToken], name: &[String]) -> Option<(Value, &'a [FtsToken])> {
+    let start = usize::from(tokens.first()?.text == "exactly");
+    if let Some(q) = quantity::quantity(text, tokens, start) {
+        let suffix = &tokens[q.to..];
+        if suffix.is_empty() || suffix.first().is_some_and(|t| contextual(&t.text)) {
+            return Some((Value::Amount(q), suffix));
+        }
+    }
+    if name.len() < 2 || !category_slot(name) {
+        return None;
+    }
+    let end = tokens.iter().position(|t| contextual(&t.text)).unwrap_or(tokens.len());
+    let words = normalized(text, &tokens[..end]);
+    let [value] = words.as_slice() else { return None };
+    if matches!(
+        value.as_str(),
+        "unknown" | "unclear" | "uncertain" | "possibl" | "undetermin" | "tbd"
+    ) {
+        return None;
+    }
+    Some((Value::Category(value.clone()), &tokens[end..]))
+}
+
+fn nominal(text: &str, tokens: &[FtsToken], introduction: &[String]) -> Option<Claim> {
+    // Reports may put a reading before its label, e.g. "14:02 as the
+    // Monday arrival time of the neighborhood shuttle".
+    if let Some(as_pos) = tokens.iter().position(|t| t.text == "as") {
+        let descriptor = &tokens[as_pos + 1..];
+        let day = descriptor.iter().position(|t| !matches!(t.text.as_str(), "a" | "an" | "the"))?;
+        let (descriptor, front) = if weekday(&descriptor[day].text) {
+            (&descriptor[day + 1..], vec!["on".into(), fts::stem(&descriptor[day].text)])
+        } else {
+            (descriptor, Vec::new())
+        };
+        if let Some((name, qualifiers)) = label(text, descriptor).filter(|(name, _)| name.len() >= 2) {
+            if let Some((value, suffix)) = nominal_value(text, &tokens[..as_pos], &name) {
+                if suffix.is_empty() {
+                    let mut scope = scope_words(text, introduction, &[], &[]);
+                    scope.extend(front);
+                    scope.extend(normalized(text, qualifiers));
+                    return Some(Claim {
+                        slot: Slot::Nominal(name),
+                        scope,
+                        value,
+                    });
                 }
             }
         }
-        keys
-    };
-    let (a, b) = (qualifiers(a), qualifiers(b));
-    a.iter()
-        .any(|(p, head, x)| b.iter().any(|(q, other, y)| p == q && head == other && x != y))
+    }
+
+    let join = tokens.iter().enumerate().skip(1).find(|(_, t)| copula(&t.text)).or_else(|| {
+        tokens
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find(|(_, t)| matches!(t.text.as_str(), "totaled" | "totalled" | "equaled" | "equalled" | "cost"))
+    })?;
+    let (idx, separator) = join;
+    let (mut name, before) = label(text, &tokens[..idx])?;
+    if !copula(&separator.text) {
+        let head = fts::stem(&separator.text);
+        if name.last() != Some(&head) {
+            name.push(head);
+        }
+    }
+    if name.len() < 2 {
+        return None;
+    }
+    let (value, after) = nominal_value(text, &tokens[idx + 1..], &name)?;
+    Some(Claim {
+        slot: Slot::Nominal(name),
+        scope: scope_words(text, introduction, before, after),
+        value,
+    })
 }
 
-pub(super) fn disagree(
-    query: &[FtsToken],
-    topic: &Words,
-    options: Option<(&str, &str)>,
-    (a, aw, an): Record<'_>,
-    (b, bw, bn): Record<'_>,
-) -> bool {
-    let shared = aw.intersection(bw).count();
-    let common = topic.iter().filter(|w| aw.contains(*w) && bw.contains(*w)).count();
-    let counting = query.iter().any(|t| matches!(t.text.as_str(), "count" | "total" | "many"));
-    if !an && !bn
-        || shared < 5
-        || 2 * shared < aw.len().min(bw.len())
-        || common < 3 && !(counting && common == 2 && shared >= 8)
-        || !context(aw, bw)
-    {
-        return false;
+fn completion(word: &str) -> Option<bool> {
+    match word {
+        "complet" | "finish" | "done" => Some(false),
+        "incomplet" | "unfinish" | "undon" | "outstand" | "pend" => Some(true),
+        _ => None,
     }
-    let (Some(at), Some(bt)) = (report(a, an), report(b, bn)) else {
-        return false;
-    };
-    let a = a.trim_start();
-    let b = b.trim_start();
-    let (ac, _) = assertion(a, &at);
-    let (bc, _) = assertion(b, &bt);
-    if separate(ac, bc, options) {
-        return false;
-    }
-    let (left, right) = (normalized(a, ac), normalized(b, bc));
-    let yes_no = query.first().is_some_and(|t| {
-        matches!(
-            t.text.as_str(),
-            "is" | "was" | "were" | "did" | "does" | "could" | "can" | "do" | "has" | "have"
-        )
-    });
-    let (na, nb) = (negated_action(ac), negated_action(bc));
-    if let Some((x, y)) = options {
-        // The two alternatives must each be asserted in the same local
-        // construction. A quoted or rejected alternative is insufficient.
-        let local = |words: &[String], target: &str| {
-            words
-                .iter()
-                .position(|s| s == target)
-                .filter(|&i| i > 0)
-                .map(|i| words[i - 1].clone())
-        };
-        let matches = |x, y| local(&left, x).zip(local(&right, y)).is_some_and(|(l, r)| l == r) && !aw.contains(y) && !bw.contains(x);
-        return na.is_none() && nb.is_none() && (matches(x, y) || matches(y, x));
-    }
-    if na.is_some() || nb.is_some() {
-        let agreement = query.iter().any(|t| matches!(t.text.as_str(), "agree" | "disagree" | "contradict"));
-        let denial = |negative: &[String], positive: &[String]| {
-            let Some(i) = negative.iter().position(|w| w == "never") else {
-                return false;
-            };
-            // In an agreement question a report can reject the other
-            // source's stated location and supply a different one.
-            if agreement && negative[i + 1..].iter().any(|w| w == "and") {
-                let target = &negative[i + 1..];
-                let end = target.iter().position(|w| w == "and").unwrap_or(0);
-                return end >= 3 && positive.windows(2).any(|p| p == &target[end - 2..end]);
-            }
-            false
-        };
-        return yes_no
-            && match (na, nb) {
-                (Some(p), None) => right.contains(&p) || denial(&left, &right),
-                (None, Some(p)) => left.contains(&p) || denial(&right, &left),
-                _ => false,
-            };
-    }
-    if yes_no
-        && left.iter().any(|x| {
-            right.iter().any(|y| {
-                let pair = (x.as_str(), y.as_str());
-                (opposite(x, y) || matches!(pair, ("open", "lock" | "skip") | ("lock" | "skip", "open")))
-                    && !left.contains(y)
-                    && !right.contains(x)
-            })
-        })
-    {
-        return true;
-    }
-    let asks_quantity = query
+}
+
+fn predicate(word: &str, negative: bool) -> Value {
+    let head = predicate_stem(word);
+    let (word, negative) = completion(&head).map_or((head, negative), |pending| ("complet".into(), negative ^ pending));
+    Value::Predicate { word, negative }
+}
+
+fn simple_role(tokens: &[FtsToken]) -> bool {
+    // A prepositional complement alone is not a direct object.
+    tokens
+        .first()
+        .is_some_and(|t| !matches!(t.text.as_str(), "to" | "by" | "with" | "about" | "against"))
+        && !tokens
+            .iter()
+            .any(|t| matches!(t.text.as_str(), "and" | "or" | "but" | "not" | "never" | "yet"))
+}
+
+fn action(text: &str, tokens: &[FtsToken], introduction: &[String]) -> Option<Claim> {
+    // Adjuncts name the event or window. "By" is parsed separately for
+    // voice because its argument must fill the same role as the actor.
+    let boundary = tokens.iter().position(|t| contextual(&t.text)).unwrap_or(tokens.len());
+    let (main, qualifier) = tokens.split_at(boundary);
+    let copula_at = main
         .iter()
-        .any(|t| matches!(t.text.as_str(), "many" | "much" | "count" | "total" | "time"))
-        || query.first().is_some_and(|t| t.text == "what")
-            && query.get(1).is_some_and(|t| {
-                let w = fts::stem(&t.text);
-                aw.contains(&w) && bw.contains(&w)
-            });
-    asks_quantity && quantity::single_reading(a, ac, b, bc, topic)
+        .position(|t| copula(&t.text) || matches!(t.text.as_str(), "remains" | "remained"));
+    let (actor, object, word, negative) = if let Some(i) = copula_at {
+        let object = &main[..i];
+        let pred = &main[i + 1..];
+        let skipped = pred
+            .iter()
+            .take_while(|t| matches!(t.text.as_str(), "not" | "never" | "still" | "yet" | "left"))
+            .count();
+        let (word, tail) = pred[skipped..].split_first()?;
+        let actor = match tail {
+            [] => &tail[..0],
+            [by, actor @ ..] if by.text == "by" && simple_role(actor) => actor,
+            _ => return None,
+        };
+        let negative = pred[..skipped].iter().any(|t| matches!(t.text.as_str(), "not" | "never"));
+        (actor, object, word, negative)
+    } else {
+        let idx = main.iter().enumerate().skip(1).find_map(|(i, t)| {
+            (matches!(t.text.as_str(), "did" | "does" | "has" | "have" | "had" | "left")
+                || t.text.ends_with("ed") && t.text.len() > 3 && !text[t.start..t.end].starts_with(char::is_uppercase))
+            .then_some(i)
+        })?;
+        let (mut actor, rest) = main.split_at(idx);
+        if actor.last().is_some_and(|t| t.text == "still") {
+            actor = &actor[..actor.len() - 1];
+        }
+        if !simple_role(actor) || normalized(text, actor).is_empty() {
+            return None;
+        }
+        let (word, object, negative) = match rest {
+            [aux, yet, to, word, object @ ..]
+                if matches!(aux.text.as_str(), "has" | "have" | "had") && yet.text == "yet" && to.text == "to" =>
+            {
+                (word, object, true)
+            }
+            [aux, object @ .., word]
+                if matches!(aux.text.as_str(), "has" | "have" | "had" | "left") && completion(&predicate_stem(&word.text)).is_some() =>
+            {
+                (word, object, false)
+            }
+            _ => {
+                let skipped = rest
+                    .iter()
+                    .take_while(|t| matches!(t.text.as_str(), "did" | "does" | "has" | "have" | "had" | "not" | "never"))
+                    .count();
+                let (word, object) = rest[skipped..].split_first()?;
+                let negative = rest[..skipped].iter().any(|t| matches!(t.text.as_str(), "not" | "never"));
+                (word, object, negative)
+            }
+        };
+        (actor, object, word, negative)
+    };
+    if !simple_role(object) || matches!(word.text.as_str(), "no" | "none" | "unknown") {
+        return None;
+    }
+    let actor = normalized(text, actor);
+    let object_words = normalized(text, object);
+    if object_words.is_empty() {
+        return None;
+    }
+    let scope = scope_words(text, introduction, &[], qualifier);
+    if !negative && !actor.is_empty() {
+        if let Some(q) = quantity::quantity(text, object, 0) {
+            if q.to < object.len() && !q.unit.is_empty() {
+                return Some(Claim {
+                    slot: Slot::ActionCount {
+                        actor,
+                        object: normalized(text, &object[q.to..]),
+                        predicate: predicate_stem(&word.text),
+                    },
+                    scope,
+                    value: Value::Amount(q),
+                });
+            }
+        }
+    }
+    Some(Claim {
+        slot: Slot::Action {
+            actor,
+            object: object_words,
+        },
+        scope,
+        value: predicate(&word.text, negative),
+    })
+}
+
+pub(super) fn claims(text: &str, tokens: &[FtsToken], introduction: &[String], normalized: &[String]) -> [Option<Claim>; 2] {
+    if proposition(normalized).is_none() {
+        return [None, None];
+    }
+    [nominal(text, tokens, introduction), action(text, tokens, introduction)]
 }

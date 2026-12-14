@@ -3,7 +3,9 @@
 
 use super::{fts, terms, Decision, HashSet, Kind, Memory};
 use crate::text::fts::FtsToken;
+use std::cell::OnceCell;
 
+mod attributed;
 mod quantity;
 mod records;
 use quantity::quantities_disagree;
@@ -83,6 +85,10 @@ fn attribution(word: &str) -> bool {
             | "records"
             | "reported"
             | "reports"
+            | "listed"
+            | "lists"
+            | "indicated"
+            | "indicates"
             | "shows"
             | "showed"
             | "confirms"
@@ -98,7 +104,24 @@ fn attribution(word: &str) -> bool {
 fn document(word: &str) -> bool {
     matches!(
         word,
-        "report" | "receipt" | "manifest" | "sheet" | "note" | "card" | "log" | "record" | "statement" | "transcript" | "register"
+        "report"
+            | "receipt"
+            | "invoice"
+            | "tally"
+            | "count"
+            | "manifest"
+            | "sheet"
+            | "note"
+            | "card"
+            | "log"
+            | "record"
+            | "statement"
+            | "transcript"
+            | "register"
+            | "ledger"
+            | "memo"
+            | "minutes"
+            | "checklist"
     )
 }
 
@@ -166,6 +189,15 @@ fn word(text: &str, tokens: &[FtsToken], i: usize) -> Option<String> {
 }
 
 fn predicate_stem(word: &str) -> String {
+    // Keep the predicate in an inflected statement comparable to the
+    // infinitive in a question without merging payer and recipient.
+    let word = match word {
+        "paid" => "pay",
+        "spent" => "spend",
+        "bought" => "buy",
+        "sold" => "sell",
+        _ => word,
+    };
     if let Some(base) = word.strip_prefix("un").filter(|base| base.len() > 2) {
         return format!("un{}", fts::stem(base));
     }
@@ -186,6 +218,8 @@ fn opposite(a: &str, b: &str) -> bool {
         ("allow", "forbid"),
         ("pass", "fail"),
         ("present", "absent"),
+        ("oper", "inop"),
+        ("function", "nonfunct"),
         ("enabl", "disabl"),
         ("avail", "unavail"),
         ("connect", "disconnect"),
@@ -211,8 +245,8 @@ fn proposition(words: &[String]) -> Option<(Vec<&str>, Option<usize>)> {
                 }
                 negative = Some(plain.len());
             }
-            "without" | "neither" | "possibl" | "probabl" | "suppos" | "plan" | "intend" | "might" | "may" | "could" | "would" | "if"
-            | "whether" | "will" => return None,
+            "without" | "neither" | "possibl" | "possibli" | "probabl" | "suppos" | "supposedli" | "plan" | "intend" | "might" | "may"
+            | "could" | "would" | "should" | "if" | "whether" | "will" => return None,
             _ => plain.push(w.as_str()),
         }
     }
@@ -238,14 +272,24 @@ fn opposite_proposition(a: &[String], b: &[String], choices: Option<(&str, &str)
     if na.is_some() || nb.is_some() {
         return None;
     }
-    let mut heads = Words::new();
-    for (&x, &y) in a.iter().zip(&b).filter(|(x, y)| x != y) {
-        if !opposite(x, y) && choices != Some((x, y)) && choices != Some((y, x)) {
-            return None;
-        }
-        heads.extend([x.to_owned(), y.to_owned()]);
+    let mut differences = a.iter().zip(&b).filter(|(x, y)| x != y);
+    let (&x, &y) = differences.next()?;
+    if differences.next().is_some() || !opposite(x, y) && choices != Some((x, y)) && choices != Some((y, x)) {
+        return None;
     }
-    (!heads.is_empty() && a.iter().zip(&b).any(|(x, y)| x == y)).then_some(heads)
+    Some(Words::from([x.to_owned(), y.to_owned()]))
+}
+
+fn choice_values(at: &[FtsToken], bt: &[FtsToken], (x, y): (&str, &str)) -> bool {
+    let selected = |tokens: &[FtsToken], value: &str, other: &str| {
+        let mut selections = tokens.iter().enumerate().filter(|(_, t)| fts::stem(&t.text) == value);
+        selections.next().and_then(|(i, _)| i.checked_sub(1)).is_some_and(|i| {
+            let prev = tokens[i].text.as_str();
+            matches!(prev, "is" | "are" | "was" | "were" | "by" | "as") || prev.ends_with("ed")
+        }) && selections.next().is_none()
+            && !tokens.iter().any(|t| fts::stem(&t.text) == other)
+    };
+    (selected(at, x, y) && selected(bt, y, x)) || (selected(at, y, x) && selected(bt, x, y))
 }
 
 // A method choice may be reported in the active or passive voice. Align the
@@ -382,35 +426,85 @@ fn state_disagreement(a: &str, at: &[FtsToken], b: &str, bt: &[FtsToken]) -> Opt
 
 /// The two reporting sources may differ. The proposition and its explicit
 /// qualifiers must align after attribution and the opposed value are removed.
-fn compare(
-    a: &str,
-    b: &str,
+struct Clause<'a> {
+    text: &'a str,
+    tokens: Vec<FtsToken>,
+    claim: std::ops::Range<usize>,
+    words: Vec<String>,
+    scope: Vec<String>,
+    claims: [Option<records::Claim>; 2],
+}
+
+fn leading_scope<'a>(text: &str, tokens: &'a [FtsToken]) -> (&'a [FtsToken], &'a [FtsToken]) {
+    if tokens.first().is_some_and(|t| records::contextual(&t.text)) {
+        if let Some(i) = tokens.windows(2).position(|pair| text[pair[0].end..pair[1].start].contains(',')) {
+            return tokens.split_at(i + 1);
+        }
+    }
+    (&tokens[..0], tokens)
+}
+
+fn assertions(text: &str) -> Vec<Clause<'_>> {
+    clauses(text)
+        .map(|text| {
+            let tokens = fts::unicode61(text);
+            let (prefix, rest) = leading_scope(text, &tokens);
+            let (claim, introduction) = assertion(text, rest);
+            let (claim_prefix, claim) = leading_scope(text, claim);
+            let start = tokens.len() - claim.len();
+            let claim = without_summary(claim);
+            let range = start..start + claim.len();
+            let words = normalized(text, claim);
+            let mut scope = normalized(text, prefix);
+            scope.extend(normalized(text, introduction));
+            scope.extend(normalized(text, claim_prefix));
+            let claims = records::claims(text, claim, &scope, &words);
+            Clause {
+                text,
+                tokens,
+                claim: range,
+                words,
+                scope,
+                claims,
+            }
+        })
+        .collect()
+}
+
+fn compare_assertions(
+    a: &[Clause<'_>],
+    b: &[Clause<'_>],
     options: Option<(&str, &str)>,
     count: Option<&str>,
+    same_named_scope: bool,
     relevant: impl Fn(&Words, &Words, &Words) -> bool,
 ) -> bool {
-    for a in clauses(a) {
-        let at = fts::unicode61(a);
-        let (at, asc) = assertion(a, &at);
-        let at = without_summary(at);
-        let left = normalized(a, at);
-        let scope = normalized(a, asc);
-        for b in clauses(b) {
-            let bt = fts::unicode61(b);
-            let (bt, bsc) = assertion(b, &bt);
-            let bt = without_summary(bt);
-            if scope != normalized(b, bsc) {
-                continue;
+    for a in a {
+        for b in b {
+            let words = OnceCell::new();
+            let matches = |heads: Words| {
+                let (left, right) = words.get_or_init(|| {
+                    (
+                        a.words.iter().chain(&a.scope).cloned().collect(),
+                        b.words.iter().chain(&b.scope).cloned().collect(),
+                    )
+                });
+                relevant(&heads, left, right)
+            };
+            for (x, y) in a.claims.iter().zip(&b.claims) {
+                if x.as_ref().zip(y.as_ref()).and_then(|(x, y)| x.disagreement(y)).is_some_and(matches) {
+                    return true;
+                }
             }
-            let right = normalized(b, bt);
-            if let Some(heads) = opposite_proposition(&left, &right, options)
-                .or_else(|| options.and_then(|options| method_disagreement(a, at, b, bt, options)))
-                .or_else(|| state_disagreement(a, at, b, bt))
-                .or_else(|| quantities_disagree(a, at, b, bt, count))
-            {
-                let a = left.iter().chain(&scope).cloned().collect();
-                let b = right.iter().chain(&scope).cloned().collect();
-                if relevant(&heads, &a, &b) {
+            if same_named_scope && a.scope == b.scope {
+                let at = &a.tokens[a.claim.clone()];
+                let bt = &b.tokens[b.claim.clone()];
+                if opposite_proposition(&a.words, &b.words, options.filter(|&choices| choice_values(at, bt, choices)))
+                    .or_else(|| options.and_then(|options| method_disagreement(a.text, at, b.text, bt, options)))
+                    .or_else(|| state_disagreement(a.text, at, b.text, bt))
+                    .or_else(|| quantities_disagree(a.text, at, b.text, bt, count))
+                    .is_some_and(matches)
+                {
                     return true;
                 }
             }
@@ -420,7 +514,7 @@ fn compare(
 }
 
 pub(super) fn contradictory(a: &str, b: &str, left: &Words, right: &Words) -> bool {
-    left.intersection(right).count() >= 2 && compare(a, b, None, None, |_, _, _| true)
+    left.intersection(right).count() >= 2 && compare_assertions(&assertions(a), &assertions(b), None, None, true, |_, _, _| true)
 }
 
 fn choice(query: &[FtsToken]) -> Option<(String, String)> {
@@ -494,6 +588,22 @@ fn possessive(text: &str, tokens: &[FtsToken]) -> bool {
     })
 }
 
+fn starts_with_name(tokens: &[FtsToken], name: &[String]) -> bool {
+    tokens.len() >= name.len() && tokens.iter().take(name.len()).map(|t| &t.text).eq(name)
+}
+
+// An explicit actor can also be the author of a report about somebody
+// else. Compare only the attributed clause and keep active/passive roles.
+fn binds_actor(tokens: &[FtsToken], names: &[Vec<String>]) -> bool {
+    names.iter().any(|name| {
+        starts_with_name(tokens, name)
+            || tokens
+                .iter()
+                .enumerate()
+                .any(|(i, t)| t.text == "by" && starts_with_name(&tokens[i + 1..], name))
+    })
+}
+
 /// A report about another owner's object is not proof just because
 /// the same people appear in its metadata.
 pub(super) fn other_owner(query: &str, topic: &Words, names: &[String], rows: &[&Memory]) -> bool {
@@ -520,7 +630,7 @@ pub(super) fn other_owner(query: &str, topic: &Words, names: &[String], rows: &[
 /// Compare only eligible direct facts and require the question to refer to
 /// the differing predicate or value. A conflict over another slot cannot
 /// answer a question about this subject.
-pub(super) fn claim_conflict(query: &str, topic: &Words, names: &[String], rows: &[&Memory]) -> Option<Decision> {
+pub(super) fn claim_conflict<'a>(query: &str, topic: &Words, names: &[String], rows: &[&'a Memory]) -> Option<Decision> {
     if rows.len() < 2 {
         return None;
     }
@@ -549,6 +659,19 @@ pub(super) fn claim_conflict(query: &str, topic: &Words, names: &[String], rows:
         .map(|name| fts::unicode61(name).into_iter().map(|t| t.text).collect::<Vec<_>>())
         .filter(|name| !name.is_empty())
         .collect();
+    let asks_actor = query_tokens.iter().enumerate().any(|(i, t)| {
+        matches!(t.text.as_str(), "do" | "does" | "did" | "have" | "has" | "had")
+            && names.iter().any(|name| {
+                starts_with_name(&query_tokens[i + 1..], name) && query_tokens.get(i + 1 + name.len()).is_some_and(|t| t.text != "s")
+            })
+    });
+    let scoped_claims = |m: &'a Memory| {
+        let mut clauses = assertions(&m.text);
+        if asks_actor {
+            clauses.retain(|c| binds_actor(&c.tokens[c.claim.clone()], &names));
+        }
+        clauses
+    };
     let facts: Vec<_> = rows
         .iter()
         .filter_map(|m| {
@@ -570,19 +693,27 @@ pub(super) fn claim_conflict(query: &str, topic: &Words, names: &[String], rows:
             if !named && possessive(&m.text, &tokens) {
                 return None;
             }
-            Some((*m, named, words))
+            Some((*m, named, words, OnceCell::new()))
         })
         .collect();
-    for (i, (a, an, aw)) in facts.iter().enumerate() {
-        for (b, bn, bw) in &facts[i + 1..] {
-            if aw.is_disjoint(bw) {
+    for (i, (a, an, aw, assertions_a)) in facts.iter().enumerate() {
+        for (b, bn, bw, assertions_b) in &facts[i + 1..] {
+            if a.rid == b.rid || aw.is_disjoint(bw) {
                 continue;
             }
-            if an == bn
-                && compare(&a.text, &b.text, options, count.as_deref(), |heads, left, right| {
-                    addresses_question(&query_tokens, &required, left, right, heads, options)
-                })
-                || records::disagree(&query_tokens, topic, options, (&a.text, aw, *an), (&b.text, bw, *bn))
+            let left = assertions_a.get_or_init(|| scoped_claims(a));
+            let right = assertions_b.get_or_init(|| scoped_claims(b));
+            let aligned = compare_assertions(left, right, options, count.as_deref(), an == bn, |heads, left, right| {
+                addresses_question(&query_tokens, &required, left, right, heads, options)
+            });
+            // A report may give the event frame in its attribution
+            // instead of the assertion. This fallback requires two
+            // single-claim sources. Never splice unrelated clauses.
+            if aligned
+                || matches!((left.as_slice(), right.as_slice()), ([x], [y])
+                if x.text == a.text.trim().trim_end_matches(['.', '!'])
+                    && y.text == b.text.trim().trim_end_matches(['.', '!'])
+                    && attributed::disagree(&query_tokens, topic, options, (x, aw, *an), (y, bw, *bn)))
             {
                 return Some(Decision::Supported {
                     memories: vec![a.rid, b.rid],
@@ -612,7 +743,7 @@ fn addresses_question(
     if required.iter().any(|word| {
         let w = word.as_str();
         !(left.contains(w) && right.contains(w)
-            || heads.contains(w) && (left.contains(w) || right.contains(w))
+            || heads.contains(w)
             || matches!(w, "dure" | "exactli" | "actual" | "mani" | "much")
             || count.is_some() && w == "get"
             || agreement && matches!(w, "agre" | "disagre" | "conflict" | "contradict"))
@@ -627,6 +758,9 @@ fn addresses_question(
         return false;
     }
     if let Some(i) = count {
+        if query[i + 1].text == "much" && heads.contains("money") {
+            return true;
+        }
         return query[i + 2..]
             .iter()
             .take_while(|t| {
@@ -640,9 +774,36 @@ fn addresses_question(
     agreement || required.iter().any(|w| heads.contains(w))
 }
 
+// The object class in a choice question may be absent from the answers.
+// Align the verb only for a named actor making an affirmative choice.
+// Picking an item up or picking it apart is a different action.
+fn selection(tokens: &[FtsToken], names: &[String], question: bool) -> Option<String> {
+    for (i, t) in tokens.iter().enumerate() {
+        let next = tokens.get(i + 1).map(|t| t.text.as_str());
+        let choice = if question {
+            matches!(t.text.as_str(), "pick" | "choose" | "select")
+        } else {
+            matches!(t.text.as_str(), "picked" | "chose" | "selected") && next.is_some()
+        };
+        if !choice || matches!(next, Some("up" | "out" | "apart" | "on" | "to")) {
+            continue;
+        }
+        if names.iter().any(|name| {
+            let actor = fts::unicode61(name);
+            let Some(start) = i.checked_sub(actor.len()) else { return false };
+            !actor.is_empty()
+                && (!question || start > 0 && tokens[start - 1].text == "did")
+                && tokens[start..i].iter().map(|t| &t.text).eq(actor.iter().map(|t| &t.text))
+        }) {
+            return Some(fts::stem(&t.text));
+        }
+    }
+    None
+}
+
 /// Compare direct facts on one proposition. Exclude typed state and
 /// multi-part requests. Specific property questions have a separate guard.
-pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, rows: &[&Memory]) -> Option<Decision> {
+pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &[String], rows: &[&Memory]) -> Option<Decision> {
     let mut facts = rows.iter().filter(|m| m.kind() == Kind::Fact && m.triple.is_none());
     let first = facts.next()?;
     let second = facts.next()?;
@@ -656,11 +817,20 @@ pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, rows: &[
     {
         return None;
     }
+    let choice = matches!(wh, "what" | "which").then(|| selection(&tokens, names, true)).flatten();
     let mut rows: Vec<_> = [first, second]
         .into_iter()
         .chain(facts)
         .filter_map(|m| {
-            let words = terms(&m.text);
+            let mut words = terms(&m.text);
+            if let Some(verb) = &choice {
+                let tokens = fts::unicode61(&m.text);
+                if m.text.len() > crate::read::recall::pack::GIST_MAX || super::attribute::is_prospective_or_denied(&tokens) {
+                    return None;
+                }
+                words.remove(&selection(&tokens, names, false)?);
+                words.insert(verb.clone());
+            }
             let aligned = topic.intersection(&words).count();
             (aligned > 0).then_some((m.rid, words, aligned))
         })

@@ -1,6 +1,6 @@
 //! Compare quantities in the same asserted slot and preserve the surrounding scope.
 
-use super::{cardinal, fts, normalized, proposition, FtsToken, Words};
+use super::{cardinal, document, fts, normalized, proposition, FtsToken, Words};
 
 fn measured_unit(unit: &str) -> Option<(&'static str, u128)> {
     // Integer scales permit exact comparison of finite decimals.
@@ -19,6 +19,11 @@ fn measured_unit(unit: &str) -> Option<(&'static str, u128)> {
         "hour" | "hr" => ("duration", 3_600),
         "day" => ("duration", 86_400),
         "week" => ("duration", 604_800),
+        "usd" | "dollar" => ("dollar", 1),
+        "eur" | "euro" => ("euro", 1),
+        "gbp" | "sterl" => ("sterling", 1),
+        "jpy" | "yen" => ("yen", 1),
+        "percent" => ("percent", 1),
         _ => return None,
     })
 }
@@ -44,11 +49,26 @@ impl Decimal {
     }
 }
 
-struct Quantity {
-    from: usize,
-    to: usize,
-    unit: String,
+pub(super) struct Quantity {
+    pub(super) from: usize,
+    pub(super) to: usize,
+    pub(super) unit: String,
     value: Decimal,
+}
+
+impl Quantity {
+    pub(super) fn differs(&self, other: &Self) -> bool {
+        let clocks = [self.unit.as_str(), other.unit.as_str()]
+            .iter()
+            .all(|w| matches!(*w, "clock" | "ambiguous clock"));
+        self.value != other.value
+            && (self.unit == other.unit || clocks)
+            && (!clocks || self.unit == "clock" && other.unit == "clock" || self.value.coefficient % 720 != other.value.coefficient % 720)
+    }
+
+    pub(super) fn monetary(&self) -> bool {
+        matches!(self.unit.as_str(), "dollar" | "euro" | "sterling" | "yen" | "yen sign")
+    }
 }
 
 fn is_day(word: &str) -> bool {
@@ -58,8 +78,8 @@ fn is_day(word: &str) -> bool {
     )
 }
 
-fn quantity(text: &str, tokens: &[FtsToken], i: usize) -> Option<Quantity> {
-    let first = &tokens[i];
+pub(super) fn quantity(text: &str, tokens: &[FtsToken], i: usize) -> Option<Quantity> {
+    let first = tokens.get(i)?;
     let mut fraction = "";
     let mut end = i + 1;
     let number = if let Ok(mut n) = first.text.parse::<u64>() {
@@ -161,6 +181,10 @@ fn quantity(text: &str, tokens: &[FtsToken], i: usize) -> Option<Quantity> {
     }
     let unit = next.map(fts::stem).unwrap_or_default();
     let (unit, scale) = match (symbol_unit, measured_unit(&unit)) {
+        (Some(symbol), Some((measure, scale))) if symbol == measure => {
+            end += 1;
+            (symbol.to_owned(), scale)
+        }
         (Some(symbol), _) => (symbol.to_owned(), 1),
         (None, Some((measure, scale))) => {
             end += 1;
@@ -195,22 +219,13 @@ fn quantities(text: &str, tokens: &[FtsToken]) -> Vec<Quantity> {
     values
 }
 
-/// A report with just one reading can move the event's description
-/// between the attribution and the assertion. Require an explicit unit
-/// and common local labels, even if the attribution matches exactly.
 pub(super) fn single_reading(a: &str, at: &[FtsToken], b: &str, bt: &[FtsToken], topic: &Words) -> bool {
     let (left, right) = (quantities(a, at), quantities(b, bt));
     let ([x], [y]) = (&left[..], &right[..]) else { return false };
-    let clocks = [x.unit.as_str(), y.unit.as_str()]
-        .iter()
-        .all(|u| matches!(*u, "clock" | "ambiguous clock"));
-    if x.unit.is_empty()
-        || x.unit != y.unit && !clocks
-        || x.value == y.value
-        || clocks && (x.unit != "clock" || y.unit != "clock") && x.value.coefficient % 720 == y.value.coefficient % 720
-    {
+    if x.unit.is_empty() || !x.differs(y) {
         return false;
     }
+    let clocks = matches!(x.unit.as_str(), "clock" | "ambiguous clock");
     let labels = |tokens: &[FtsToken], q: &Quantity| {
         tokens[..q.from]
             .iter()
@@ -234,6 +249,32 @@ pub(super) fn single_reading(a: &str, at: &[FtsToken], b: &str, bt: &[FtsToken],
     if anchors.iter().any(|w| a.contains(*w) != b.contains(*w)) {
         return false;
     }
+    if x.monetary() {
+        // Amount-first and label-first statements must name the same
+        // monetary facet next to the reading, including its modifiers.
+        let facet = |tokens: &[FtsToken], amount: &Quantity| {
+            let at = &tokens[..amount.from];
+            let after = &tokens[amount.to..];
+            let words = if after.first().is_some_and(|t| t.text == "as") {
+                &after[1..]
+            } else {
+                at
+            };
+            let mut labels: Vec<_> = words
+                .iter()
+                .filter(|t| !matches!(t.text.as_str(), "a" | "an" | "the" | "of" | "as" | "is" | "was"))
+                .map(|w| fts::stem(&w.text))
+                .collect();
+            let index = labels
+                .iter()
+                .position(|w| matches!(w.as_str(), "total" | "balanc" | "price" | "fee" | "cost" | "deposit"))?;
+            labels.truncate(index + 1);
+            Some(labels)
+        };
+        return facet(at, x)
+            .zip(facet(bt, y))
+            .is_some_and(|(a, b)| a == b && a.last().is_some_and(|w| topic.contains(w)));
+    }
     clocks && topic.contains("time")
         || topic.contains(&x.unit)
         || topic.contains("count") && a.intersection(&b).count() >= 4
@@ -255,6 +296,7 @@ fn credited_count(a: &str, at: &[FtsToken], x: &Quantity, b: &str, bt: &[FtsToke
         && object.text.ends_with('s')
         && fts::stem(&at[verb].text) == asked
         && y.unit == asked
+        && bt.get(y.to).is_some_and(|t| fts::stem(&t.text) == asked)
         && b[..bt[0].start]
             .split_whitespace()
             .next_back()
@@ -275,13 +317,7 @@ pub(super) fn quantities_disagree(a: &str, at: &[FtsToken], b: &str, bt: &[FtsTo
                     return Some([asked.to_owned()].into_iter().collect());
                 }
             }
-            let clocks = [x.unit.as_str(), y.unit.as_str()]
-                .iter()
-                .all(|w| matches!(*w, "clock" | "ambiguous clock"));
-            if clocks && (x.unit != "clock" || y.unit != "clock") && x.value.coefficient % 720 == y.value.coefficient % 720 {
-                continue;
-            }
-            if x.unit != y.unit && !clocks {
+            if !x.differs(y) {
                 continue;
             }
             let (before, after) = quantity_context(a, at, &x);
@@ -289,6 +325,7 @@ pub(super) fn quantities_disagree(a: &str, at: &[FtsToken], b: &str, bt: &[FtsTo
             let bound_before = |words: &[String]| words.iter().position(|w| matches!(w.as_str(), "count" | "talli"));
             let aligned = before == other_before
                 || after.iter().any(|w| matches!(w.as_str(), "at" | "in" | "on" | "dure"))
+                    && (at[..x.from].iter().any(|t| document(&t.text)) || bt[..y.from].iter().any(|t| document(&t.text)))
                     && bound_before(&before)
                         .zip(bound_before(&other_before))
                         .is_some_and(|(i, j)| before[i..] == other_before[j..]);
@@ -313,6 +350,9 @@ pub(super) fn quantities_disagree(a: &str, at: &[FtsToken], b: &str, bt: &[FtsTo
             );
             heads.extend(after.iter().take_while(|w| !link(w)).take(2).cloned());
             heads.insert(x.unit.clone());
+            if x.monetary() {
+                heads.insert("money".into());
+            }
             return Some(heads);
         }
     }
