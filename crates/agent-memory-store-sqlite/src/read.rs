@@ -409,11 +409,10 @@ pub(crate) use crate::query::filter_sql;
 
 impl Reads<'_> {
     pub fn revision(&self) -> Result<Revision, StoreError> {
-        let n: i64 = self
-            .0
-            .query_row("SELECT coalesce(max(seq), 0) FROM ops_log", [], |r| r.get(0))
-            .map_err(|e| err("revision", e))?;
-        Ok(Revision(n as u64))
+        self.0
+            .prepare_cached("SELECT coalesce(max(seq), 0) FROM ops_log")
+            .and_then(|mut s| s.query_row([], |r| Ok(Revision(r.get::<_, i64>(0)? as u64))))
+            .map_err(|e| err("revision", e))
     }
 
     pub fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {

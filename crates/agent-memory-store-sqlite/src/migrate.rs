@@ -141,7 +141,9 @@ pub fn latest(steps: &[Step]) -> u32 {
 }
 
 pub fn user_version(c: &Connection) -> Result<u32, StoreError> {
-    c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+    // SQLite reads the header cookie on each execution of this PRAGMA.
+    c.prepare_cached("PRAGMA user_version")
+        .and_then(|mut s| s.query_row([], |r| r.get::<_, i64>(0)))
         .map(|v| v as u32)
         .map_err(|e| err("user_version", e))
 }
@@ -223,4 +225,27 @@ pub fn foreign_key_check(c: &Connection) -> Result<(), StoreError> {
         return Err(StoreError::new(StoreErrorKind::Integrity, "foreign key check failed"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cached_user_version_reads_the_current_header_cookie() {
+        let c = Connection::open_in_memory().unwrap();
+        assert_eq!(user_version(&c).unwrap(), 0);
+        c.execute_batch("BEGIN IMMEDIATE; CREATE TABLE a (id INTEGER); PRAGMA user_version = 1")
+            .unwrap();
+        assert_eq!(user_version(&c).unwrap(), 1);
+        c.execute_batch("SAVEPOINT sp; PRAGMA user_version = 2").unwrap();
+        assert_eq!(user_version(&c).unwrap(), 2);
+        c.execute_batch("ROLLBACK TO sp").unwrap();
+        assert_eq!(user_version(&c).unwrap(), 1);
+        c.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(user_version(&c).unwrap(), 0);
+        c.execute_batch("BEGIN IMMEDIATE; CREATE TABLE a (id INTEGER); PRAGMA user_version = 3; COMMIT")
+            .unwrap();
+        assert_eq!(user_version(&c).unwrap(), 3);
+    }
 }

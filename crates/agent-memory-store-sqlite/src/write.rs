@@ -38,8 +38,15 @@ impl SqliteWriteTxn {
         pending: Pending,
         schema_version: u32,
     ) -> Result<Self, StoreError> {
-        let sync = if full && !background { "FULL" } else { "NORMAL" };
-        let r = conn.execute_batch(&format!("PRAGMA synchronous = {sync}; BEGIN IMMEDIATE"));
+        // SQLite applies synchronous at prepare time. Prepare it afresh before each BEGIN.
+        let sync = if full && !background {
+            "PRAGMA synchronous = FULL"
+        } else {
+            "PRAGMA synchronous = NORMAL"
+        };
+        let r = conn
+            .execute_batch(sync)
+            .and_then(|_| conn.prepare_cached("BEGIN IMMEDIATE")?.execute([]));
         if let Err(e) = r {
             slot.put(conn);
             return Err(err("begin", e));
@@ -88,9 +95,12 @@ impl WriteTxn for SqliteWriteTxn {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError> {
         self.next_sp += 1;
         let n = self.next_sp;
-        self.c()
-            .execute_batch(&format!("SAVEPOINT sp{n}"))
-            .map_err(|e| err("savepoint", e))?;
+        // A single dispatched write opens two savepoints: one in the lane and one in dispatch.
+        match n {
+            1 => self.exec("savepoint", "SAVEPOINT sp1", []).map(|_| ()),
+            2 => self.exec("savepoint", "SAVEPOINT sp2", []).map(|_| ()),
+            _ => self.c().execute_batch(&format!("SAVEPOINT sp{n}")).map_err(|e| err("savepoint", e)),
+        }?;
         self.tally.savepoint(n);
         Ok(Savepoint(n))
     }
@@ -592,22 +602,8 @@ impl WriteTxn for SqliteWriteTxn {
         crate::ops::append(self.c(), e)
     }
 
-    fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
-        let rev = self.reads().revision()?;
-        if self.knowledge_clock {
-            crate::history::advance(self.c())?;
-        }
-        let Some(c) = self.conn.take() else {
-            return Err(rows::integrity("transaction"));
-        };
-        let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
-        if r.is_err() {
-            let _ = c.execute_batch("ROLLBACK");
-        } else {
-            self.tally.apply();
-        }
-        self.slot.put(c);
-        r.map(|_| rev)
+    fn commit(self: Box<Self>) -> Result<Revision, StoreError> {
+        self.commit_now()
     }
 
     fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {

@@ -6,9 +6,9 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::{json, rows::err};
 
 pub fn append(c: &Connection, e: &OpsEntry) -> Result<Revision, StoreError> {
-    let idem = match (&e.idempotency_key, &e.input_hash, &e.response) {
-        (Some(k), Some(h), Some(r)) => Some((k.clone(), h.clone(), r.clone())),
-        _ => None,
+    let (key, hash, response) = match (e.idempotency_key.as_deref(), e.input_hash.as_deref(), e.response.as_deref()) {
+        (Some(key), Some(hash), Some(response)) => (Some(key), Some(hash), Some(response)),
+        _ => (None, None, None),
     };
     let seq: i64 = c
         .prepare_cached(
@@ -23,10 +23,10 @@ pub fn append(c: &Connection, e: &OpsEntry) -> Result<Revision, StoreError> {
                     e.caller,
                     e.session,
                     json::array(&e.affected),
-                    idem.as_ref().map(|i| i.0.clone()),
-                    idem.as_ref().map(|i| i.1.clone()),
+                    key,
+                    hash,
                     e.result,
-                    idem.as_ref().map(|i| i.2.clone())
+                    response
                 ],
                 |r| r.get(0),
             )
@@ -37,18 +37,17 @@ pub fn append(c: &Connection, e: &OpsEntry) -> Result<Revision, StoreError> {
 
 pub fn idempotent_response(c: &Connection, caller: &str, key: &str) -> Result<Option<StoredResponse>, StoreError> {
     let row = c
-        .query_row(
-            "SELECT input_hash, response, seq, at FROM ops_log WHERE caller = ? AND idempotency_key = ?",
-            params![caller, key],
-            |r| {
+        .prepare_cached("SELECT input_hash, response, seq, at FROM ops_log WHERE caller = ? AND idempotency_key = ?")
+        .and_then(|mut s| {
+            s.query_row(params![caller, key], |r| {
                 Ok((
                     r.get::<_, Option<String>>(0)?,
                     r.get::<_, Option<Vec<u8>>>(1)?,
                     r.get::<_, i64>(2)?,
                     r.get::<_, i64>(3)?,
                 ))
-            },
-        )
+            })
+        })
         .optional()
         .map_err(|e| err("idempotent_response", e))?;
     Ok(match row {
