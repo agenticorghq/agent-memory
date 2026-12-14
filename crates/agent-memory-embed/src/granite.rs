@@ -21,6 +21,9 @@ mod attention;
 #[cfg(target_arch = "x86_64")]
 mod short;
 
+// Recall's default 32-token cut counts content IDs. Granite adds a start and end ID.
+const SHORT_QUERY_TOKENS: usize = 34;
+
 fn project(layer: &Linear, input: &Tensor, _short: bool) -> Result<Tensor> {
     #[cfg(target_arch = "x86_64")]
     if _short {
@@ -214,7 +217,7 @@ impl Granite {
 
     pub(crate) fn forward(&self, ids: &Tensor, mask: Option<&Tensor>, query: bool) -> Result<Tensor> {
         let (b, s) = ids.dims2()?;
-        let short = query && b == 1 && s <= 24;
+        let short = query && b == 1 && (1..=SHORT_QUERY_TOKENS).contains(&s);
         if s > self.max_len {
             bail!("sequence of {s} tokens exceeds the {} the rope tables cover", self.max_len);
         }
@@ -313,4 +316,45 @@ pub fn pack(batch: &[Vec<u32>], pad_id: u32, dev: &Device) -> Result<(Tensor, Op
         None
     };
     Ok((ids, mask))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use crate::{model_or_skip, EmbedConfig, GraniteEmbedder};
+
+    #[test]
+    fn query_encoder_matches_general_encoder_at_the_actual_token_boundaries() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let default = Path::new("spikes/embed-candle/models/granite");
+        let Some(dir) = model_or_skip(&root, Some(default), "the Granite query encoder parity test") else {
+            return;
+        };
+        let encoder = GraniteEmbedder::load(&EmbedConfig {
+            model_dir: Some(dir),
+            ..Default::default()
+        })
+        .unwrap();
+        let seed = "¿Dónde quedó el tren? Ask Zoë about the library opening and check whether it moved. ";
+        let seed_ids = encoder.token_ids(&seed.repeat(4)).unwrap();
+        let eos = *seed_ids.last().unwrap();
+        assert!(seed_ids.len() > super::SHORT_QUERY_TOKENS + 1);
+
+        for tokens in [8, 16, 24, 25, 32, 33, 34, 35] {
+            let mut ids = seed_ids[..tokens - 1].to_vec();
+            ids.push(eos);
+            let batch = [ids];
+            let (query, general) = encoder
+                .query_pool
+                .install(|| (encoder.run_ids(&batch, true).unwrap(), encoder.run_ids(&batch, false).unwrap()));
+            let pairs = query[0].iter().zip(&general[0]);
+            let max_diff = pairs.clone().map(|(x, y)| (x - y).abs()).fold(0.0_f32, f32::max);
+            let cosine: f32 = pairs.map(|(x, y)| x * y).sum();
+            assert!(
+                max_diff < 1e-4 && cosine > 0.99999,
+                "{tokens} tokens: max difference {max_diff}, cosine {cosine}"
+            );
+        }
+    }
 }

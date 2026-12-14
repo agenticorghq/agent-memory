@@ -2,16 +2,34 @@
 //! leaving the dot product in source order. The original weights stay in place.
 //! Other processors, document batches and larger shapes keep Candle's general path.
 
-use candle_core::{Result, Storage, Tensor};
+use std::sync::OnceLock;
+
+use candle_core::{DType, Result, Storage, Tensor};
 use candle_nn::Linear;
 use pulp::{x86::V3, Simd, WithSimd};
 use rayon::prelude::*;
 
+use super::SHORT_QUERY_TOKENS;
+
 pub(super) fn project(layer: &Linear, input: &Tensor) -> Result<Option<Tensor>> {
-    let Some(simd) = V3::try_new() else { return Ok(None) };
-    let (b, tokens, depth) = input.dims3()?;
-    let (outputs, inputs) = layer.weight().dims2()?;
-    if b != 1 || !(1..=24).contains(&tokens) || depth != inputs || depth == 0 || outputs == 0 || outputs % 24 != 0 || layer.bias().is_some()
+    static SIMD: OnceLock<Option<V3>> = OnceLock::new();
+    let Some(simd) = *SIMD.get_or_init(V3::try_new) else {
+        return Ok(None);
+    };
+    let [1, tokens, depth] = *input.dims() else {
+        return Ok(None);
+    };
+    let [outputs, inputs] = *layer.weight().dims() else {
+        return Ok(None);
+    };
+    if !(1..=SHORT_QUERY_TOKENS).contains(&tokens)
+        || depth != inputs
+        || depth == 0
+        || outputs == 0
+        || outputs % 24 != 0
+        || layer.bias().is_some()
+        || input.dtype() != DType::F32
+        || layer.weight().dtype() != DType::F32
     {
         return Ok(None);
     }
@@ -28,13 +46,16 @@ pub(super) fn project(layer: &Linear, input: &Tensor) -> Result<Option<Tensor>> 
     let y = match tokens {
         1..=8 => multiply::<1, 6>(simd, x, weights, tokens, depth, outputs),
         9..=16 => multiply::<2, 6>(simd, x, weights, tokens, depth, outputs),
-        _ => multiply::<3, 4>(simd, x, weights, tokens, depth, outputs),
+        17..=24 => multiply::<3, 4>(simd, x, weights, tokens, depth, outputs),
+        25..=32 => multiply::<4, 2>(simd, x, weights, tokens, depth, outputs),
+        _ => multiply::<5, 2>(simd, x, weights, tokens, depth, outputs),
     };
     Tensor::from_vec(y, (1, tokens, outputs), input.device()).map(Some)
 }
 
-// Keep up to twelve vector accumulators live and partition output channels over
-// the existing foreground pool. Pad only the scratch rows, never the attention mask.
+// B counts vectors of tokens and N counts output rows. Wider token tiles use fewer
+// output rows to keep at most twelve live accumulators in AVX2's sixteen registers.
+// Only scratch rows are padded. Output channels are partitioned over the foreground pool.
 fn multiply<const B: usize, const N: usize>(simd: V3, x: &[f32], weights: &[f32], tokens: usize, depth: usize, outputs: usize) -> Vec<f32> {
     let width = B * V3::F32_LANES;
     let mut packed = vec![0.0; depth * width];
@@ -99,16 +120,23 @@ mod tests {
     fn short_projections_handle_offsets_and_partial_tiles() {
         let k = 384;
         let outputs = 120;
-        let values = |n: usize| (0..n).map(|i| ((i * 193 % 89) as f32 - 40.) / 67.).collect::<Vec<_>>();
-        let w = Tensor::from_vec(values((outputs + 1) * k), (outputs + 1, k), &Device::Cpu).unwrap();
+        let values = |n: usize, mut state: u32| {
+            (0..n)
+                .map(|_| {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    ((state >> 16) as f32 - 32_768.0) / 65_536.0
+                })
+                .collect::<Vec<_>>()
+        };
+        let w = Tensor::from_vec(values((outputs + 1) * k, 0), (outputs + 1, k), &Device::Cpu).unwrap();
         let layer = Linear::new(w.narrow(0, 1, outputs).unwrap(), None);
-        for tokens in [1, 7, 8, 9, 15, 16, 17, 23, 24, 25] {
-            let input = Tensor::from_vec(values((tokens + 1) * k), (1, tokens + 1, k), &Device::Cpu)
+        for tokens in [1, 7, 8, 9, 15, 16, 17, 23, 24, 25, 31, 32, 33, 34, 35] {
+            let input = Tensor::from_vec(values((tokens + 1) * k, 1), (1, tokens + 1, k), &Device::Cpu)
                 .unwrap()
                 .narrow(1, 1, tokens)
                 .unwrap();
             let short = project(&layer, &input).unwrap();
-            if tokens > 24 || V3::try_new().is_none() {
+            if tokens > SHORT_QUERY_TOKENS || V3::try_new().is_none() {
                 assert!(short.is_none());
                 continue;
             }
@@ -117,6 +145,36 @@ mod tests {
             let actual = flatten(short.expect("supported projection"));
             assert_eq!(actual.len(), reference.len());
             assert!(reference.iter().zip(actual).all(|(a, b)| (a - b).abs() < 1e-4), "{tokens} tokens");
+        }
+    }
+
+    #[test]
+    fn unsupported_projections_use_the_general_linear_layer() {
+        let ones = |shape, dtype| Tensor::ones(shape, dtype, &Device::Cpu).unwrap();
+        let w = ones((24, 32), DType::F32);
+        let layer = Linear::new(w.clone(), None);
+        let input = Tensor::ones((1, 5, 32), DType::F32, &Device::Cpu).unwrap();
+        let bias = Tensor::ones(24, DType::F32, &Device::Cpu).unwrap();
+        let transposed = Tensor::ones((1, 32, 5), DType::F32, &Device::Cpu).unwrap().transpose(1, 2).unwrap();
+
+        for (layer, input) in [
+            (layer.clone(), input.squeeze(0).unwrap()),
+            (layer.clone(), input.repeat((2, 1, 1)).unwrap()),
+            (layer.clone(), transposed),
+            (Linear::new(w.clone(), Some(bias)), input.clone()),
+            (Linear::new(ones((25, 32), DType::F32), None), input.clone()),
+            (Linear::new(ones((32, 24), DType::F32).t().unwrap(), None), input.clone()),
+            (
+                Linear::new(w.to_dtype(DType::F64).unwrap(), None),
+                input.to_dtype(DType::F64).unwrap(),
+            ),
+        ] {
+            assert!(project(&layer, &input).unwrap().is_none());
+            let flatten = |t: Tensor| t.flatten_all().unwrap().to_dtype(DType::F32).unwrap().to_vec1::<f32>().unwrap();
+            let actual = super::super::project(&layer, &input, true).unwrap();
+            let expected = layer.forward(&input).unwrap();
+            assert_eq!(actual.dims(), expected.dims());
+            assert_eq!(flatten(actual), flatten(expected));
         }
     }
 }

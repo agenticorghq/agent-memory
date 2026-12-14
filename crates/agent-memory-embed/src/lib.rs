@@ -178,9 +178,11 @@ impl GraniteEmbedder {
         if config.hidden_size != m.dims as usize || config.pad_token_id != m.pad_id {
             return Err(EmbedError("config.json disagrees with the manifest".into()));
         }
+        // Tokenizer JSON decoding constructs a large temporary vocabulary.
+        // Let it drop before allocating the resident f32 projection weights.
+        let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
         let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
         let model = granite::Granite::load(file, &config, m.max_tokens as usize).map_err(|x| e("model", x))?;
-        let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
         let weights = m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default();
         Ok(GraniteEmbedder {
             spec: EmbeddingSpaceSpec {
