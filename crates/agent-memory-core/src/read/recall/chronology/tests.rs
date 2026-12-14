@@ -233,6 +233,7 @@ fn other_retrieval_intents_are_neutral() {
         "Who supervised Ana's instructor before the relocation?",
         "yesterday book history",
         "For how many days was the sensor broken?",
+        "How many weeks has the market been closed?",
         "What did Ana say about the library yesterday?",
         "What is the gap between the shelf and the wall?",
     ] {

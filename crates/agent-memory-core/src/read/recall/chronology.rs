@@ -82,7 +82,14 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
     // An aggregate can require multiple observations. Only raw event
     // histories take this route. Explicit comparisons took precedence,
     // and ordinary individual facts must still prove a requested count.
-    let aggregate = words.windows(2).any(|p| p == ["how", "many"])
+    // A copular duration ("how many weeks was it closed?") asks
+    // about a state. Summing observations would change the question.
+    let state_duration = words.windows(4).any(|p| {
+        matches!(p,
+            ["how", "many", unit, "was" | "were" | "is" | "are" | "has" | "have" | "had"] if temporal::unit_of(unit).is_some()
+        )
+    });
+    let aggregate = !state_duration && words.windows(2).any(|p| p == ["how", "many"])
         || words
             .iter()
             .any(|w| matches!(*w, "total" | "sum" | "combined" | "altogether" | "average"));
