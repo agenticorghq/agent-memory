@@ -1,0 +1,64 @@
+# M10 and M11 · first 704 known checks
+
+The integrated candidate at `9ad0007` passed **704/704** in a first
+regression run, up from 692/704 on the [M8/M9 engine](m8-m9-results.md).
+All four suites below informed development. They can detect a regression
+but cannot estimate performance on a new person's history.
+
+| Known suite | Earlier | Candidate | Gains | Losses |
+|---|---:|---:|---:|---:|
+| Fit | 176 | 176 | 0 | 0 |
+| Confirm | 176 | 176 | 0 | 0 |
+| Former held-out histories | 176 | 176 | 0 | 0 |
+| Disclosed M7 audit | 164 | 176 | 12 | 0 |
+
+Each row covers four histories with 44 checks each. The 12 gains
+comprise eight missing facts, two unresolved choices and two inconsistent
+accounts. In these four suites, the scorer found no unwanted retrieved
+content on negative Recall requests and no missing mandatory rules.
+A separate check of the rendered memory and relationship sections found
+no additional negative packs. Context controls count in the pass rate
+and have their own checks. The four suites each include 48 negative
+checks across methods.
+
+The candidate returned all primary evidence groups within the first
+ten results on 272/272 applicable requests. On 288 answerable Recall
+requests that passed on both versions, estimated usage moved from
+61,509 to 61,523 tokens. The confirm suite accounts for the change.
+It includes four pairs of related events where a host needs to know
+that the order and interval remain unverified.
+
+Across these runs 24 rendered UTC calculations used the expected pair
+of references and agreed with the two displayed dates. Four responses
+explicitly marked the comparison unverified and contained no arithmetic.
+See the [host guide](m10-m11-host.md) for what the agent can say in each
+case. The persona scorer checks the status and evidence. Direct API
+tests and the controlled matrix inspect the structured projection.
+
+## Reproduction
+
+Use the locked release benchmark and real Granite 384, seed 42, SQLite,
+server dispatch, settled mode, no reranker and a fresh store per history.
+Use one iteration with no preload. Match the ordered history hashes,
+checkpoint IDs and expected results before computing a change.
+
+```sh
+cargo build --locked --release -p agent-memory-bench
+for split in fit confirm heldout audit
+do
+  target/release/agent-memory-bench persona --backend sqlite --server \
+    --vectors on --seed 42 --split "$split" --personas 4 \
+    --out "$split.json"
+done
+```
+
+The candidate benchmark executable for these checks had SHA-256
+`f59a521df64ad9bb7987e9efaa10ab4d4d52651938e2865e95d56bf34c475ea0`.
+Use `first_iteration` for comparisons when repeating a run. Repeats
+check stability and add no new histories.
+
+The [verification plan](m10-m11-verification.md) also requires 176
+disclosed M8/M9 checks for a total of 880 known checks, plus **a
+separate first evaluation** on 176 new checks. Neither set is in the
+table. The 1,920 controlled variations per backend, large histories and
+latency trials also have separate denominators.
