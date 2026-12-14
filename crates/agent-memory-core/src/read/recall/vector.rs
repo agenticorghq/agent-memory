@@ -35,6 +35,28 @@ impl VectorBranch {
     pub(super) fn active(&self) -> bool {
         self.handle.is_some()
     }
+
+    /// Only a cold query submits a worker job. A cache hit already has its answer.
+    pub(super) fn submitted(&self) -> bool {
+        self.timing.is_some()
+    }
+
+    /// A worker may signal its result just as the timed wait expires. Only carry a completed
+    /// preparation into the evidence snapshot if the job finished by the original cutoff.
+    pub(super) fn wait_for_preparation(&self, cutoff: Instant) -> Embedded {
+        let result = embedded(self, cutoff);
+        let ended = self.timing.as_ref().and_then(|t| t.ended.lock().ok().and_then(|e| *e));
+        if ended.is_some_and(|end| end > cutoff) {
+            return Embedded::NotYet;
+        }
+        result
+    }
+
+    pub(super) fn abandon(&mut self) {
+        if let Some(h) = self.handle.take() {
+            h.abandon();
+        }
+    }
 }
 
 /// What waiting for the embedding gave.

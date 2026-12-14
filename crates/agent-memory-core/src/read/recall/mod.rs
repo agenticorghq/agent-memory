@@ -96,10 +96,35 @@ fn check_deadline(hard: Option<Instant>) -> Result<(), ApiError> {
 }
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
-    handle_attempt(ctx, input, true)
+    handle_attempt(ctx, input, true, None)
 }
 
-fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Output, ApiError> {
+fn checkout_recall<'s>(
+    store: &'s dyn Store,
+    remaining: &mut Duration,
+    hard: Option<Instant>,
+) -> Result<(Box<dyn ReadTxn + 's>, bool), ApiError> {
+    let started = Instant::now();
+    let deadline_error = || {
+        ApiError::new(
+            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
+            "recall could not acquire its evidence snapshot by the call's deadline",
+        )
+    };
+    if hard.is_some_and(|h| started >= h) {
+        return Err(deadline_error());
+    }
+    let wait = hard.map_or(*remaining, |h| (*remaining).min(h.saturating_duration_since(started)));
+    let result = store.read_recall_with_wait(wait);
+    let acquired = Instant::now();
+    *remaining = remaining.saturating_sub(acquired.duration_since(started));
+    if hard.is_some_and(|h| acquired >= h) {
+        return Err(deadline_error());
+    }
+    Ok(result?)
+}
+
+fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: Option<Duration>) -> Result<Output, ApiError> {
     let input: RecallInput = decode_input(input_bytes)?;
     let query = input.query.clone().unwrap_or_default();
     if query.len() > MAX_QUERY {
@@ -142,10 +167,70 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
     let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
+    let can_prepare = gens.vector && !vector_as_of && !query.trim().is_empty() && ctx.engine.embedder.is_some();
+    let rc = ctx.engine.recall_config();
+    // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
+    // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
+    let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
+    let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
+    let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
     let tracing = ctx.engine.recall_trace_on();
+    let mut tr = trace::RecallTrace::default();
+    let mut degraded: Vec<String> = Vec::new();
+    let mut vb = VectorBranch::off();
+    let mut vb_started = false;
+    let mut prepared = None;
+    let mut admitted_epoch = None;
+    let mut split = split_budget.is_some();
+    let mut remaining = split_budget.unwrap_or(READER_WAIT);
     let checkout = tracing.then(Instant::now);
-    let snapshot = store.read_recall()?;
-    let acquired = tracing.then(Instant::now);
+    let (mut snapshot, pressured) = if can_prepare || split {
+        checkout_recall(store.as_ref(), &mut remaining, hard)?
+    } else {
+        (store.read_recall()?, false)
+    };
+    let mut acquired = tracing.then(Instant::now);
+    if let (Some(checkout), Some(acquired)) = (checkout, acquired) {
+        tr.reader_wait_us = trace::us(acquired.duration_since(checkout));
+    }
+    if pressured && can_prepare && Instant::now() < cutoff {
+        let epoch = crate::model::forget::privacy_epoch(snapshot.as_ref())?;
+        vb = begin_vector(ctx, true, false, &query, epoch, ctx.query_cache_ticket.as_ref(), &mut degraded)?;
+        vb_started = true;
+        tr.pre_embed_us = trace::us(ctx.started.elapsed());
+        if vb.submitted() {
+            // The first snapshot admitted only the query job. Wait up to the original cutoff
+            // outside it, then collect all evidence from the next snapshot.
+            drop(snapshot);
+            split = true;
+            let released = Instant::now();
+            if let Some(acquired) = acquired {
+                tr.reader_hold_us = trace::us(released.duration_since(acquired));
+            }
+            match vb.wait_for_preparation(cutoff) {
+                Embedded::NotYet => {
+                    vb.abandon();
+                    degraded.push("vector_late".to_string());
+                    tr.late = true;
+                }
+                outcome => prepared = Some(outcome),
+            }
+            let checkout = Instant::now();
+            tr.wait_us = trace::us(checkout.duration_since(released));
+            snapshot = match checkout_recall(store.as_ref(), &mut remaining, hard) {
+                Ok((snapshot, _)) => snapshot,
+                Err(error) => {
+                    vb.abandon();
+                    return Err(error);
+                }
+            };
+            acquired = tracing.then(Instant::now);
+            if let Some(acquired) = acquired {
+                tr.reader_wait_us += trace::us(acquired.duration_since(checkout));
+            }
+            admitted_epoch = Some(epoch);
+        }
+    }
     let txn = snapshot.as_ref();
     let latest = txn.knowledge_revision()?;
     let knowledge = input.known_at_revision.map(Revision).unwrap_or(latest);
@@ -159,21 +244,25 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     // must not change an explicit revision query from hybrid to lexical.
     let historical = input.known_at_revision.is_some();
     let privacy = crate::read::privacy::Privacy::load(txn)?;
+    if admitted_epoch.is_some_and(|epoch| privacy.epoch() != epoch) {
+        drop(snapshot);
+        vb.abandon();
+        drop(prepared);
+        if retry {
+            return handle_attempt(ctx, input_bytes, false, Some(remaining));
+        }
+        return Err(ApiError::busy_because("privacy state changed during recall", 100));
+    }
     let scope = EpisodeEvidenceScope {
         effective_at: t,
         knowledge_revision: knowledge,
         include_untrusted: inc.untrusted == Some(true),
     };
-    let rc = ctx.engine.recall_config();
-    let mut tr = trace::RecallTrace::default();
-    let mut degraded: Vec<String> = Vec::new();
     if historical {
         degraded.push("historical_assertions".into());
     }
     // Experiment (`recall.embed_first`): the embedding is queued before spotting and the rules.
-    let mut vb = VectorBranch::off();
-    let mut vb_started = false;
-    if rc.embed_first {
+    if rc.embed_first && !vb_started {
         vb = begin_vector(
             ctx,
             gens.vector,
@@ -254,11 +343,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     };
     // A call that asks for more memories than 50 gets as many from the vector generator (round 47).
     let vsize = tuning.vector_size(gsize, k as usize);
-    // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
-    // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
-    let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
-    let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
-    let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
     // Everything starts at once: the query embedding is queued before L runs.
     if !vb_started {
         vb = begin_vector(
@@ -323,7 +407,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let mut v_hits: Vec<(MemRid, f64)> = vec![];
     if vb.active() {
         let until = if rc.graph_waits_for_vector { cutoff } else { Instant::now() };
-        match embedded(&vb, until) {
+        match prepared.unwrap_or_else(|| embedded(&vb, until)) {
             Embedded::Ready(v) => {
                 tr.embed_ready_after_l = true;
                 let t = Instant::now();
@@ -399,15 +483,13 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
             }
             Embedded::Failed => degraded.push("vector_unavailable".to_string()),
             Embedded::NotYet => {
-                if let Some(h) = &vb.handle {
-                    h.abandon();
-                }
+                vb.abandon();
                 degraded.push("vector_late".to_string());
                 tr.late = true;
             }
         }
     }
-    tr.wait_us = trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us - v_before_wait);
+    tr.wait_us += trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us - v_before_wait);
     let fuse_started = Instant::now();
     let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
     for m in txn.memories(&missing)? {
@@ -730,15 +812,22 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     }
     drop(snapshot);
     let released = tracing.then(Instant::now);
-    let Some(revision) = privacy.validated_revision(store.as_ref())? else {
+    let revision = privacy.validated_revision(store.as_ref());
+    if split && hard.is_some_and(|h| Instant::now() > h) {
+        return Err(ApiError::new(
+            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
+            "recall could not validate its evidence by the call's deadline",
+        ));
+    }
+    let Some(revision) = revision? else {
+        vb.abandon();
         if retry {
-            return handle_attempt(ctx, input_bytes, false);
+            return handle_attempt(ctx, input_bytes, false, split.then_some(remaining));
         }
         return Err(ApiError::busy_because("privacy state changed during recall", 100));
     };
-    if let (Some(checkout), Some(acquired), Some(released)) = (checkout, acquired, released) {
-        tr.reader_wait_us = trace::us(acquired.duration_since(checkout));
-        tr.reader_hold_us = trace::us(released.duration_since(acquired));
+    if let (Some(acquired), Some(released)) = (acquired, released) {
+        tr.reader_hold_us += trace::us(released.duration_since(acquired));
         tr.validation_us = trace::us(released.elapsed());
     }
     if let Some(sid) = ctx.session_id().filter(|_| !historical) {

@@ -26,19 +26,18 @@ impl EmbedTiming {
 /// Microseconds per branch of one call; `*_at_us` are counted from the call's receipt.
 #[derive(Debug, Default, Clone)]
 pub struct RecallTrace {
-    /// Time to acquire the main reader and establish the evidence snapshot.
+    /// Time to acquire the evidence snapshot, plus admission checkout if split.
     pub reader_wait_us: u64,
-    /// Time holding that snapshot, including the vector wait and release.
+    /// Time holding either snapshot, including release and any vector wait while held.
     pub reader_hold_us: u64,
     /// Fresh snapshot, privacy validation and response revision.
     pub validation_us: u64,
     /// Receipt to the embedding being queued: spotting, rules and the walk run first, unless
-    /// `recall.embed_first`.
+    /// the checkout was under pressure or `recall.embed_first` is set.
     pub pre_embed_us: u64,
-    /// Resolving `about` and spotting names in the query (inside `pre_embed_us` unless
-    /// `recall.embed_first`).
+    /// Resolving `about` and spotting names in the query.
     pub spot_us: u64,
-    /// The rules and the walk from the seeds (inside `pre_embed_us` unless `recall.embed_first`).
+    /// The rules and the walk from the seeds.
     pub walk_us: u64,
     /// Cutting the query to its first tokens (tokenizer), on the handler thread.
     pub cut_us: u64,
@@ -54,7 +53,8 @@ pub struct RecallTrace {
     pub v_search_us: u64,
     /// The graph's spreading activation.
     pub graph_us: u64,
-    /// Waiting for the embedding after the graph, until the cut-off.
+    /// Waiting for the embedding before the evidence snapshot under pressure or after the graph,
+    /// until the cut-off.
     pub wait_us: u64,
     /// The cross-encoder step (recall §3.7), inside `fuse_pack_us`.
     pub rerank_us: u64,

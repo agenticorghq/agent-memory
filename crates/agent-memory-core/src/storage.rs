@@ -8,6 +8,7 @@
 //! the store's writer lane; idempotent `put_*` and `enqueue`; object-safe; no generic methods.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 mod types;
 pub use types::*;
@@ -64,6 +65,8 @@ pub enum StoreErrorKind {
 
 /// The message of a [`StoreErrorKind::Busy`] from a reader pool that had no connection in time.
 pub const READER_BUSY_MESSAGE: &str = "no read connection free within 100 ms; retry";
+/// Maximum time waiting for reader capacity (storage §7.2).
+pub const READER_WAIT: Duration = Duration::from_millis(100);
 
 /// A typed storage failure; its message never carries row content.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,6 +176,11 @@ pub trait Store: Send + Sync {
     /// A snapshot for Recall evidence collection. Backends may limit concurrent long reads.
     fn read_recall(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
         self.read()
+    }
+    /// A Recall snapshot with a bounded checkout wait. The flag reports pressure on the backend's
+    /// Recall slots. Backends without split Recall checkout return false and use their usual read.
+    fn read_recall_with_wait(&self, _wait: Duration) -> Result<(Box<dyn ReadTxn + '_>, bool), StoreError> {
+        Ok((self.read_recall()?, false))
     }
     /// Called only by the store's writer lane.
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;

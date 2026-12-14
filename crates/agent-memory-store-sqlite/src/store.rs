@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use agent_memory_core::model::predicates::BUILTIN;
 use agent_memory_core::storage::*;
@@ -283,13 +284,13 @@ impl SqliteStore {
         self.readers.take(ReaderKind::Ordinary, || self.open_reader())
     }
 
-    fn snapshot(&self, kind: ReaderKind) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
-        let c = self.readers.take(kind, || self.open_reader())?;
+    fn snapshot(&self, kind: ReaderKind, wait: Duration) -> Result<SqliteReadTxn<'_>, StoreError> {
+        let c = self.readers.take_with_wait(kind, wait, || self.open_reader())?;
         // The snapshot starts with the transaction's first read: take it now.
         c.execute_batch("BEGIN")
             .and_then(|_| c.query_row("SELECT count(*) FROM store_meta", [], |r| r.get::<_, i64>(0)))
             .map_err(|e| err("read", e))?;
-        Ok(Box::new(SqliteReadTxn { conn: c }))
+        Ok(SqliteReadTxn { conn: c })
     }
 
     /// `PRAGMA integrity_check` and `foreign_key_check` of the whole store: the problems found,
@@ -365,11 +366,17 @@ impl Store for SqliteStore {
     }
 
     fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
-        self.snapshot(ReaderKind::Ordinary)
+        Ok(Box::new(self.snapshot(ReaderKind::Ordinary, READER_WAIT)?))
     }
 
     fn read_recall(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
-        self.snapshot(ReaderKind::Recall)
+        Ok(Box::new(self.snapshot(ReaderKind::Recall, READER_WAIT)?))
+    }
+
+    fn read_recall_with_wait(&self, wait: Duration) -> Result<(Box<dyn ReadTxn + '_>, bool), StoreError> {
+        let snapshot = self.snapshot(ReaderKind::Recall, wait)?;
+        let pressured = snapshot.conn.pressured;
+        Ok((Box::new(snapshot), pressured))
     }
 
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {

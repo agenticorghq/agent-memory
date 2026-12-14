@@ -67,7 +67,12 @@ fn recall_saturation_leaves_room_for_an_ordinary_snapshot() {
     let fleet = Fleet::new(4, 4);
     let handle = fleet.store(1);
     let store: &dyn Store = &handle;
-    let mut recalls: Vec<_> = (0..3).map(|_| store.read_recall().unwrap()).collect();
+    let mut recalls = Vec::new();
+    for expected in [false, false, true] {
+        let (snapshot, pressured) = store.read_recall_with_wait(Duration::from_millis(100)).unwrap();
+        assert_eq!(pressured, expected);
+        recalls.push(snapshot);
+    }
     let start = Instant::now();
     assert_busy(store.read_recall().err());
     assert!(start.elapsed() >= Duration::from_millis(90));
@@ -90,7 +95,8 @@ fn single_slot_recall_respects_the_global_budget_across_eviction_and_reopen() {
     let fleet = Fleet::new(1, 1);
     let first = fleet.store(1);
     let second = fleet.store(2);
-    let held = first.read_recall().unwrap();
+    let (held, pressured) = first.read_recall_with_wait(Duration::from_millis(100)).unwrap();
+    assert!(!pressured, "an uncontended sole Recall slot is not pressure");
     assert_busy(first.read().err());
     assert_busy(second.read_recall().err());
     assert_eq!(fleet.context.budget.live(), 1);
