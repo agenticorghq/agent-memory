@@ -1,7 +1,7 @@
 # M10 and M11 · evidence, transfer and recovery checks
 
-The integrated engine is `9ad0007`. These checks accompany the [first
-704 regressions](m10-m11-regression.md). The [verification plan](m10-m11-verification.md)
+The integrated engine is `9ad0007`. These checks accompany the
+[880 regressions](m10-m11-regression.md). The [verification plan](m10-m11-verification.md)
 defines the release gates. The results here describe several different
 populations. Adding up the denominators would count the same histories
 and prompts many times.
