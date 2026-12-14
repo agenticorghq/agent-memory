@@ -119,6 +119,52 @@ release optimization. The CLI used its shipping profile. Sorted CLI
 samples use zero-based index `min(n − 1, floor(n × p))`. The small
 Capture sample makes the tail particularly sensitive to one slow write.
 
+## A growing SQLite history
+
+The archive uses the server adapter, a fresh process for each size and
+one known history. Each background observation adds ten virtual minutes,
+so 100,000 rows cover roughly 694 virtual days. The harness lets queued
+work settle every 128 rows. The model and ordered input digests matched.
+This tests how background volume affects one person's history. It cannot
+establish generalization to new people or years of continuous uptime.
+
+### Real Granite embeddings
+
+Both builds passed all 44 checks at every size and recovered complete
+primary evidence on 17/17 requests at 10. Candidate NDCG@10 was .953 at
+all three sizes. The following table isolates the 23 ordinary hybrid
+calls from the eight time-scoped calls that report `vector_as_of`.
+Times use nearest-rank p50 / p95 / p99 in milliseconds. With so few
+queries p99 is the slowest observed request.
+
+| Rows | M7 hybrid | M8/M9 hybrid | Known revision, M7 → M8/M9 | Peak benchmark RSS, KiB, M7 → M8/M9 |
+|---|---:|---:|---:|---:|
+| 1,000 | 18.55 / 23.07 / 26.56 | 17.65 / 24.83 / 27.61 | 11.01 → 10.92 | 401,932 → 401,980 |
+| 10,000 | 16.59 / 21.16 / 21.95 | 18.49 / 25.48 / 27.16 | 40.68 → 36.80 | 451,428 → 443,564 |
+| 100,000 | 25.13 / 52.93 / 56.75 | 42.15 / 69.75 / 81.09 | 38.81 → 45.25 | 816,484 → 815,616 |
+
+**At 100k the candidate missed both hybrid latency goals.** Across all
+31 Recall requests, including time-scoped calls, M7 measured
+23.41 / 52.93 / 56.75 ms and M8/M9 measured 37.62 / 69.75 / 81.09 ms.
+One request exceeded 75 ms. Both builds warned of an incomplete
+`knowledge_window` at 10k and 100k. Even though the required revision
+was found here, an empty result from a bounded scan cannot establish
+that a person never did something.
+
+The 100k run took 2,187 seconds including load and checks, compared
+with 2,022 on M7. Benchmark RSS includes fixture generation, the engine
+and mapped model weights. The separate daemon measurements above use
+a prebuilt store. These single archive runs occurred at different times,
+so the observed slowdown warrants investigation on a matched machine.
+
+The largest observed combined SQLite file lengths for the candidate
+were 8.6, 44.2 and 777.0 MiB by size. At 100k the main file reached
+400.8 MiB alongside 375.5 MiB of write-ahead log and 0.8 MiB of shared
+memory. A separate observer sampled file lengths every 750 ms. These
+are transient logical sizes. Actual disk allocation, short peaks between
+samples and steady-state size after checkpointing can differ. The
+measurements alone cannot attribute the read slowdown to the log.
+
 ## Verification and limits
 
 The locked release workspace completed with **922 passed, zero failed
