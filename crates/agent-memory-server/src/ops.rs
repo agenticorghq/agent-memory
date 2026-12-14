@@ -132,7 +132,7 @@ pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput 
     HelloOutput {
         server: gw.info.name.clone(),
         protocol_major: 1,
-        protocol_minor: 2,
+        protocol_minor: 3,
         role: principal.map_or(Role::None, |p| p.role) as i32,
         capabilities: Some(Capabilities {
             lexical: "ready".into(),

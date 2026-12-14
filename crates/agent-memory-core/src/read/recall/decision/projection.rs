@@ -11,6 +11,7 @@ pub(in crate::read::recall) enum Decision {
     Answerable,
     Abstain,
     Ambiguous,
+    Alternatives([MemRid; 2]),
     Conflict,
     Supported {
         memories: Vec<MemRid>,
@@ -18,6 +19,34 @@ pub(in crate::read::recall) enum Decision {
         conflict: bool,
     },
     Pair([MemRid; 2]),
+    Observations([MemRid; 2]),
+}
+
+/// Keep dependent evidence atomic until packing has applied its limits.
+pub(in crate::read::recall) enum Comparison {
+    Verified(RecallEventSpan),
+    Observations,
+    Reports(usize),
+}
+
+impl Comparison {
+    pub(in crate::read::recall) fn required(&self) -> usize {
+        match self {
+            Self::Reports(n) => *n,
+            Self::Verified(_) | Self::Observations => 2,
+        }
+    }
+
+    pub(in crate::read::recall) fn deliver(self, warnings: &mut Vec<String>) -> Option<RecallEventSpan> {
+        match self {
+            Self::Reports(_) => None,
+            Self::Verified(span) => Some(span),
+            Self::Observations => {
+                warnings.push("event_span_unverified".into());
+                None
+            }
+        }
+    }
 }
 
 impl Decision {
@@ -38,11 +67,16 @@ impl Decision {
         ranked: &mut Vec<(Memory, f64)>,
         snippets: &mut Vec<Snippet>,
         notes: &mut HashMap<MemRid, String>,
-    ) -> (&'static str, Option<RecallEventSpan>) {
+    ) -> (&'static str, Option<Comparison>) {
         match self {
             Self::Answerable => ("answerable", None),
             Self::Conflict => ("conflict", None),
             Self::Ambiguous => ("ambiguous", None),
+            Self::Alternatives(ids) => {
+                ranked.retain(|(m, _)| ids.contains(&m.rid));
+                snippets.clear();
+                ("ambiguous", Some(Comparison::Reports(ids.len())))
+            }
             Self::Abstain => {
                 ranked.clear();
                 snippets.clear();
@@ -60,11 +94,29 @@ impl Decision {
                     index += 1;
                     keep
                 });
-                (if conflict { "conflict" } else { "answerable" }, None)
+                if conflict {
+                    ("conflict", Some(Comparison::Reports(memories.len() + selected.len())))
+                } else {
+                    ("answerable", None)
+                }
             }
-            Self::Pair(ids) => {
+            Self::Pair(ids) | Self::Observations(ids) => {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));
                 snippets.clear();
+                if matches!(self, Self::Observations(_)) {
+                    if ranked.len() != 2 || ranked[0].0.rid == ranked[1].0.rid {
+                        ranked.clear();
+                        return ("abstain", None);
+                    }
+                    // Keep retrieval order. Charge the caution to the first
+                    // line so even text-only clients see the qualification.
+                    let note = notes.entry(ranked[0].0.rid).or_default();
+                    if !note.is_empty() {
+                        note.push(' ');
+                    }
+                    note.push_str("(related observations, order and interval unverified)");
+                    return ("answerable", Some(Comparison::Observations));
+                }
                 // Comparisons have an intrinsic order. Preserve retrieval scores
                 // but present the same sequence in both output formats.
                 if ranked.len() == 2 && ranked[0].0.rid != ids[0] {
@@ -90,7 +142,7 @@ impl Decision {
                 }
                 let unit = if days == 1 { "day" } else { "days" };
                 note.push_str(&format!("({days} UTC calendar {unit} after {})", first.r#ref));
-                ("answerable", Some(span))
+                ("answerable", Some(Comparison::Verified(span)))
             }
         }
     }

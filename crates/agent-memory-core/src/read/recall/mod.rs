@@ -620,7 +620,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         &lex,
     )?;
     proof.annotate(&mut notes);
-    let (decision, mut span) = choice.apply(&mut ranked, &mut snippets, &mut notes);
+    let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
         snippets.clear();
@@ -658,11 +658,16 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         as_of.unwrap_or(t),
         &notes,
     );
-    if span.is_some() && packed.memories.len() != 2 {
-        // A derived duration is indivisible. A token or k cut can keep
-        // either endpoint in isolation. Remove both before any surface or
-        // exposure observes the partial answer. Preserve mandatory content.
-        span = None;
+    let mut withheld_reports = false;
+    if let Some(required) = comparison
+        .as_ref()
+        .map(|c| c.required())
+        .filter(|&n| n != packed.memories.len() + packed.evidence.len())
+    {
+        // Never show only one side of a comparison or selected disagreement.
+        // Repack before recording exposure and keep mandatory content.
+        withheld_reports = matches!(decision, "conflict" | "ambiguous");
+        comparison = None;
         packed = pack::pack(
             &delivered,
             &conflicts,
@@ -677,12 +682,12 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
             &notes,
         );
         packed.truncated = true;
-        packed.dropped = 2;
+        packed.dropped = u32::try_from(required).unwrap_or(u32::MAX);
     }
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }
-    let status = if packed.memories.is_empty() && packed.evidence.is_empty() && !ambiguous {
+    let status = if packed.memories.is_empty() && packed.evidence.is_empty() && !ambiguous && !withheld_reports {
         "abstain"
     } else {
         decision
@@ -690,7 +695,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let mut out = RecallOutput {
         knowledge_revision: Some(knowledge.0),
         answer_status: Some(status.into()),
-        event_span: span.filter(|_| inc_memories),
+        event_span: comparison.and_then(|pair| pair.deliver(&mut warnings)).filter(|_| inc_memories),
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
         conflicts,
         unmatched_terms: lex.unmatched.clone(),

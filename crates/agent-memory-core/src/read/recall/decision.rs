@@ -42,8 +42,7 @@ fn explicit_comparison(query: &str) -> bool {
     })
 }
 
-fn negated(text: &str) -> bool {
-    let tokens = fts::unicode61(text);
+fn negated(tokens: &[fts::FtsToken]) -> bool {
     tokens.iter().enumerate().any(|(i, t)| match t.text.as_str() {
         // A comparative bounds a quantity or date without denying the event.
         "no" | "not" if tokens.get(i + 2).is_some_and(|t| t.text == "than") => {
@@ -54,19 +53,8 @@ fn negated(text: &str) -> bool {
     })
 }
 
-fn contradictory(a: &str, b: &str, left: &HashSet<String>, right: &HashSet<String>) -> bool {
-    // Two reports must describe substantially the same thing. Mere disagreement of one
-    // word, or two unrelated numbers in a long result list, is insufficient.
-    let shared = left.intersection(right).count();
-    if shared < 4 || 2 * shared < left.len().min(right.len()) {
-        return false;
-    }
-    let quantity = |set: &HashSet<String>| {
-        let mut ns = set.iter().filter_map(|s| s.parse::<u64>().ok());
-        ns.next().filter(|_| ns.next().is_none())
-    };
-    negated(a) != negated(b) || matches!((quantity(left), quantity(right)), (Some(x), Some(y)) if x != y)
-}
+mod reports;
+use reports::contradictory;
 
 mod attribute;
 mod phrase;
@@ -244,6 +232,7 @@ pub(super) fn decide(
                 chronology::Selection::Unsupported => Decision::Abstain,
                 chronology::Selection::Events(ids) => Decision::selected(ids, vec![]),
                 chronology::Selection::Pair(ids) => Decision::Pair(ids),
+                chronology::Selection::Observations(ids) => Decision::Observations(ids),
             });
         }
     }
@@ -299,6 +288,12 @@ pub(super) fn decide(
     if !scoped || direct.is_empty() {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
     }
+    // Competing reports on a topic are not evidence for every property
+    // of that topic. Recognized slots compare only their own observations.
+    let qualifiers = reports::qualifiers(query, &topic);
+    if let Some(choice) = reports::competing(query, &topic, &qualifiers, &eligible) {
+        return Ok(choice);
+    }
     let mut strongest = 0;
     let mut aligned = Vec::new();
     for (m, _) in head {
@@ -320,7 +315,7 @@ pub(super) fn decide(
         .collect();
     for (i, (a, left, n)) in facts.iter().enumerate() {
         for (b, right, m) in &facts[i + 1..] {
-            if *n >= 2 && *m >= 2 && contradictory(&a.text, &b.text, left, right) {
+            if *n >= 2 && *m >= 2 && reports::same_qualifiers(&qualifiers, left, right) && contradictory(&a.text, &b.text, left, right) {
                 return Ok(Decision::Conflict);
             }
         }

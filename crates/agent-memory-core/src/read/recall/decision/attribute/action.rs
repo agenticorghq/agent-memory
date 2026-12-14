@@ -1,0 +1,122 @@
+//! Questions that ask who performed an action, whether it happened, or its date.
+
+use super::{auxiliary, finish, fts, normalize, query_terms, FtsToken, HashSet, Question, Value};
+
+pub(super) fn parse(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Question> {
+    let (first, body) = tokens.split_first()?;
+    if body
+        .iter()
+        .any(|t| matches!(t.text.as_str(), "and" | "or" | "whether" | "who" | "where"))
+    {
+        return None;
+    }
+    let (value, relation, subject) = match first.text.as_str() {
+        "did" => {
+            // Transfers have a direction. A plan or a reference to the object
+            // alone cannot establish that the transaction took place.
+            let relation = body
+                .iter()
+                .skip(1)
+                .position(|t| matches!(t.text.as_str(), "sell" | "buy" | "purchase" | "pay" | "lend" | "borrow" | "donate"))?
+                + 1;
+            (Value::Completion, relation, &body[..relation])
+        }
+        "when" if body.first().is_some_and(|t| auxiliary(&t.text)) => {
+            // Restrict this to explicit due dates and passive occurrences.
+            // A general "when" request can ask for a season or circumstance.
+            let relation = body
+                .iter()
+                .rposition(|t| {
+                    matches!(
+                        t.text.as_str(),
+                        "expire" | "expires" | "expired" | "renew" | "resume" | "reopen" | "return"
+                    )
+                })
+                .or_else(|| {
+                    matches!(body.first()?.text.as_str(), "was" | "were")
+                        .then(|| body.len() - 1)
+                        .filter(|&i| participle(&body[i].text))
+                })?;
+            if relation < 2 {
+                return None;
+            }
+            let subject = &body[1..relation];
+            let end = subject
+                .iter()
+                .position(|t| matches!(t.text.as_str(), "that" | "which" | "who"))
+                .unwrap_or(subject.len());
+            (Value::Calendar, relation, &subject[..end])
+        }
+        "who" if body.first().is_some_and(|t| !auxiliary(&t.text) && inflected(&t.text)) => (Value::Person, 0, &body[..0]),
+        "which" if body.len() > 2 && !auxiliary(&body[1].text) && active(&body[1].text) => (Value::Person, 1, &body[..0]),
+        "has" | "have" | "had" => {
+            // In a perfect question, the participle is after the subject.
+            // In the passive the auxiliary marks it explicitly.
+            let relation = body
+                .iter()
+                .position(|t| t.text == "been")
+                .map(|i| i + 1)
+                .filter(|&i| body.get(i).is_some_and(|t| participle(&t.text)))
+                .or_else(|| body.iter().skip(1).position(|t| participle(&t.text)).map(|i| i + 1))?;
+            (Value::Completion, relation, &body[..relation])
+        }
+        "on" if body.first().is_some_and(|t| t.text == "what") && body.get(1).is_some_and(|t| t.text == "date") => {
+            let relation = body
+                .windows(2)
+                .skip(3)
+                .position(|p| matches!(p[0].text.as_str(), "due" | "scheduled" | "expected") && p[1].text == "to")
+                .map(|i| i + 5)
+                .or_else(|| body.iter().skip(3).position(|t| participle(&t.text)).map(|i| i + 3))?;
+            let subject_end = if body.get(relation - 1).is_some_and(|t| t.text == "to") {
+                relation - 2
+            } else {
+                relation
+            };
+            (Value::Calendar, relation, &body[3..subject_end])
+        }
+        _ => return None,
+    };
+    let verb = body.get(relation)?;
+    let mut scope = query_terms(subject, topic);
+    // The following clause describes the object. Preserve descriptive words
+    // in the object, while leaving its finite relative clause to the caller's
+    // attribution and retrieval checks.
+    let tail = &body[relation + 1..];
+    let end = tail
+        .iter()
+        .position(|t| matches!(t.text.as_str(), "that" | "which"))
+        .unwrap_or(tail.len());
+    scope.extend(query_terms(&tail[..end], topic));
+    scope.retain(|t| !matches!(t.as_str(), "ani" | "origin" | "ever"));
+    if scope.is_empty() {
+        return None;
+    }
+    let mut property = if first.text == "which" {
+        query_terms(&body[..relation], topic)
+    } else {
+        Vec::new()
+    };
+    property.push(normalize(&verb.text, fts::stem(&verb.text)));
+    let mut question = finish(property, scope, value, false)?;
+    question.action = true;
+    if first.text == "did" {
+        question.actor = subject.iter().filter(|t| super::content(&t.text)).map(|t| t.text.clone()).collect();
+    }
+    Some(question)
+}
+
+pub(super) fn participle(word: &str) -> bool {
+    word.len() > 4 && word.ends_with("ed")
+        || matches!(
+            word,
+            "paid" | "sent" | "made" | "cut" | "built" | "done" | "read" | "written" | "bought" | "sold" | "lent" | "given" | "taken"
+        )
+}
+
+fn inflected(word: &str) -> bool {
+    participle(word) || word.len() > 3 && word.ends_with('s') || active(word)
+}
+
+fn active(word: &str) -> bool {
+    matches!(word, "wrote" | "made" | "cut" | "built" | "drew" | "sent" | "lent" | "sold")
+}

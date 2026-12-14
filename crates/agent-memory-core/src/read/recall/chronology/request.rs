@@ -1,0 +1,250 @@
+//! Syntax of explicit two-event comparisons.
+
+use super::{is_calendar_start, FtsToken};
+
+/// Recognize a two-event request. The inner `None` represents an incomplete
+/// comparison or a request for units that UTC calendar days cannot represent.
+type Endpoints<'a, 'q> = (&'a [&'q str], &'a [&'q str]);
+
+pub(super) struct Pair<'a, 'q> {
+    pub scope: &'a [&'q str],
+    pub endpoints: Endpoints<'a, 'q>,
+}
+
+pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> Option<Option<Pair<'a, 'q>>> {
+    let gap = |i: usize| &query[tokens[i - 1].end..tokens[i].start];
+    if matches!(words.first(), Some(&("for" | "on" | "in" | "during"))) {
+        if let Some(i) = (1..words.len()).find(|&i| gap(i).contains(',')) {
+            if let Some(endpoints) = pair_request(&words[i..]) {
+                return Some(endpoints.map(|endpoints| Pair {
+                    scope: &words[..i],
+                    endpoints,
+                }));
+            }
+        }
+    }
+    // A colon can separate a comparison's frame from the named occurrences.
+    // Terms in its frame qualify both witnesses.
+    if let Some(i) = (1..words.len()).find(|&i| gap(i).contains(':')) {
+        let frame = &words[..i];
+        if pair_request(words).is_some_and(|pair| pair.is_some()) && comparison_frame(frame) {
+            return Some(split_conjoined(&words[i..]).map(|endpoints| Pair { scope: frame, endpoints }));
+        }
+    }
+    contextual_pair(query, tokens, words)
+        .or_else(|| pair_request(words))
+        .map(|pair| pair.map(|endpoints| Pair { scope: &[], endpoints }))
+}
+
+fn comparison_frame(words: &[&str]) -> bool {
+    matches!(
+        words,
+        [
+            "what" | "which",
+            "came" | "happened" | "occurred" | "was",
+            "first" | "earlier" | "later",
+            ..
+        ]
+    )
+}
+
+fn contextual_pair<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>>> {
+    let breaks: Vec<_> = tokens
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, pair)| {
+            let gap = &query[pair[0].end..pair[1].start];
+            (gap.ends_with(char::is_whitespace) && gap.contains(['.', '!', '?', ';'])).then_some(i + 1)
+        })
+        .collect();
+    let &last = breaks.last()?;
+    let (context, question) = words.split_at(last);
+    let (units, refers_to_dates) = match question {
+        ["in", "what", "order", "did" | "were", "they", ..] | ["which", "came" | "happened", "first", ..] => (&[][..], true),
+        ["how", "many", tail @ ..] if tail.contains(&"between") || tail.contains(&"separated") => {
+            let marker = tail.iter().position(|w| matches!(*w, "between" | "separated"))?;
+            if !tail[..marker].contains(&"days") && !unsupported_units(&tail[..marker]) {
+                return None;
+            }
+            (
+                &tail[..marker],
+                matches!(
+                    &tail[marker + 1..],
+                    ["them"]
+                        | ["the" | "those" | "these", "dates" | "events" | "two"]
+                        | ["the" | "those" | "these", "two", "events" | "dates"]
+                ),
+            )
+        }
+        ["how", "long", "between", "them"] => (&[][..], true),
+        _ => return None,
+    };
+    if !refers_to_dates {
+        return None;
+    }
+    if unsupported_units(units) {
+        return Some(None);
+    }
+    let prior = breaks.iter().rev().nth(1).copied().unwrap_or(0);
+    let mentioned = &context[prior..];
+    let mut separators = mentioned.iter().enumerate().filter(|(_, w)| matches!(**w, "and" | "versus" | "vs"));
+    let pair = match (separators.next(), separators.next()) {
+        (Some((i, _)), None) => Some((&mentioned[..i], &mentioned[i + 1..])),
+        (None, None) if prior > 0 => {
+            let earlier = breaks.iter().rev().nth(2).copied().unwrap_or(0);
+            Some((&context[earlier..prior], mentioned))
+        }
+        _ => None,
+    };
+    Some(pair)
+}
+
+fn unsupported_units(words: &[&str]) -> bool {
+    words.iter().any(|w| {
+        matches!(
+            *w,
+            "business" | "working" | "hours" | "minutes" | "seconds" | "weeks" | "months" | "years" | "weekdays" | "nights"
+        )
+    })
+}
+
+fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>>> {
+    let has = |w: &str| words.contains(&w);
+    let at = |w: &str| words.iter().position(|&x| x == w);
+    let between = at("between");
+    let from = at("from");
+    let choice = at("or").or_else(|| at("versus")).or_else(|| at("vs"));
+    let relative = words
+        .iter()
+        .position(|&w| matches!(w, "before" | "after" | "precede" | "preceded" | "follow" | "followed"))
+        .or_else(|| {
+            words
+                .windows(2)
+                .position(|w| matches!(w, ["earlier" | "later", "than"]))
+                .map(|i| i + 1)
+        });
+    let chronological = has("earlier") || has("later") || has("chronological");
+    let first_event = matches!(words, ["what" | "which", "was" | "came" | "happened" | "occurred", "first", ..])
+        || has("first")
+            && words.iter().any(|&w| {
+                matches!(
+                    w,
+                    "came" | "come" | "occur" | "occurred" | "happen" | "happened" | "event" | "events"
+                )
+            });
+    let in_order = words.starts_with(&["in", "what", "order"]) || words.starts_with(&["what", "order"]);
+    let counted_time = (words.starts_with(&["how", "many"]) || words.starts_with(&["number", "of"]))
+        && words
+            .iter()
+            .take(5)
+            .any(|&w| matches!(w, "days" | "hours" | "minutes" | "seconds" | "weeks" | "months" | "years"));
+    let temporal_gap = (has("gap") || has("span")) && (has("time") || has("days") || has("calendar"));
+    let interval = temporal_gap
+        || words
+            .iter()
+            .any(|&w| matches!(w, "interval" | "duration" | "elapsed" | "apart" | "separated" | "separating"))
+        || words.starts_with(&["how", "long"])
+        || words.starts_with(&["how", "much", "time"])
+        || words.starts_with(&["days", "between"])
+        || (counted_time && !has("ago"));
+    let split = |start: usize, separators: &[&str]| {
+        let cut = words[start..].iter().position(|w| separators.contains(w))? + start;
+        Some((&words[start..cut], &words[cut + 1..]))
+    };
+    if let Some(after) = words.strip_prefix(&["by", "the", "time"]) {
+        if let Some(i) = after.iter().position(|w| *w == "had") {
+            let earlier = &after[i + 1..];
+            if earlier.contains(&"already") {
+                return Some(Some((&after[..i], earlier)));
+            }
+        }
+    }
+    let explicit_order = match words {
+        ["give" | "show" | "list", "the", "order", "of", rest @ ..] | ["sequence", rest @ ..] => Some(rest),
+        ["can" | "could" | "would", "you", "give" | "show" | "list", "the", "order", "of", rest @ ..] => Some(rest),
+        _ => None,
+    };
+    if let Some(endpoints) = explicit_order {
+        return split_conjoined(endpoints).map(Some);
+    }
+    let order_command = match words {
+        ["put" | "place" | "order" | "arrange" | "sort" | "list" | "show", ..] => Some(1),
+        ["can" | "could" | "would", "you", "put" | "place" | "order" | "arrange" | "sort" | "list" | "show", ..] => Some(3),
+        _ => None,
+    };
+    if let Some(start) = order_command {
+        let end = words
+            .windows(4)
+            .position(|w| matches!(w, ["from", "earliest", "to", "latest"] | ["from", "latest", "to", "earliest"]))
+            .or_else(|| {
+                words
+                    .windows(3)
+                    .position(|w| matches!(w, ["in", "chronological" | "date" | "time", "order"]))
+            })
+            .or_else(|| words.windows(2).position(|w| matches!(w, ["by", "date" | "time"])));
+        if let Some(end) = end.filter(|end| *end > start) {
+            return Some(split_conjoined(&words[start..end]));
+        }
+    }
+    if interval {
+        let separator = at("separated").or_else(|| at("separating"));
+        let pair = if let Some(i) = between {
+            split(i + 1, &["and", "to"])
+        } else if let Some(i) = separator.filter(|i| from.is_none_or(|f| *i < f)) {
+            split(i + 1, &["and", "from"])
+        } else if let Some(i) = from {
+            split(i + 1, &["to", "until", "through"])
+        } else if let Some(i) = relative {
+            // Endpoints can flank “after”, or follow it on either side of
+            // the auxiliary in “How many days after A did B happen?”
+            let right = &words[i + 1..];
+            if let Some(j) = right.iter().position(|w| matches!(*w, "did" | "was" | "were")) {
+                Some((&right[..j], &right[j + 1..]))
+            } else {
+                Some((&words[..i], right))
+            }
+        } else if has("apart") {
+            split(0, &["and", "or"])
+        } else {
+            return None;
+        };
+        let unit_end = [between, from, relative, separator].into_iter().flatten().min();
+        let unit_prefix = unit_end.map_or(words, |i| &words[..i]);
+        return Some(pair.filter(|_| !unsupported_units(unit_prefix)));
+    }
+    if chronological || first_event || in_order {
+        if let Some(start) = between.map(|i| i + 1) {
+            if let Some(end) = words[start..].iter().position(|w| matches!(*w, "which" | "what")) {
+                return Some(split_conjoined(&words[start..start + end]));
+            }
+        }
+        if let Some(i) = choice {
+            return Some(Some((&words[..i], &words[i + 1..])));
+        }
+        if in_order || first_event || has("chronological") {
+            // A first occurrence may be a one-event window, as in “What
+            // happened first yesterday?” Leave it to the window path.
+            if choice.is_none() && !has("and") && !in_order && !has("chronological") {
+                return None;
+            }
+            return Some(split(0, &["and"]));
+        }
+    }
+    if matches!(words.first(), Some(&("did" | "was" | "were"))) {
+        if let Some(i) = relative {
+            if words.get(i + 1).is_some_and(|w| !is_calendar_start(w)) {
+                return Some(Some((&words[..i], &words[i + 1..])));
+            }
+        }
+    }
+    None
+}
+
+fn split_conjoined<'a, 'q>(words: &'a [&'q str]) -> Option<Endpoints<'a, 'q>> {
+    let mut separators = words
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| matches!(**w, "and" | "or" | "versus" | "vs"));
+    let (i, _) = separators.next()?;
+    separators.next().is_none().then_some((&words[..i], &words[i + 1..]))
+}

@@ -17,7 +17,7 @@ pub(super) enum Evidence {
 pub(super) fn alternatives<'a>(query: &str, topic: &Words, rows: impl Iterator<Item = (&'a Words, Evidence)>) -> bool {
     let tokens = fts::unicode61(query);
     let mut anchors = topic.clone();
-    if tokens.first().is_some_and(|t| t.text == "which") {
+    if tokens.first().is_some_and(|t| t.text == "which" || t.text == "what") {
         if let Some(aux) = tokens.iter().skip(1).find(|t| {
             matches!(
                 t.text.as_str(),
@@ -41,7 +41,7 @@ pub(super) fn alternatives<'a>(query: &str, topic: &Words, rows: impl Iterator<I
                 anchors.remove(&word);
             }
         }
-    } else if !tokens.iter().any(|t| t.text == "where") {
+    } else if !tokens.iter().any(|t| matches!(t.text.as_str(), "where" | "when")) {
         return false;
     }
     // Break lexical ties in favor of a current, single-valued claim.

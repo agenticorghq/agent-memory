@@ -158,6 +158,7 @@ version and is documented here first):
 | `rule_contradiction` | Two delivered rules contradict each other |
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
+| `event_span_unverified` | Since protocol 1.3, Recall packed two relevant observations but cannot verify the requested comparison. Do not infer the order or duration from these timestamps. |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
 | `status_unavailable` | A write committed, but the read after it for `pending` and `revision` failed (`busy`): the write is answered ok with this warning, never as an error (round 19, audit finding 12) |
@@ -474,7 +475,17 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   leaves the stored records unchanged. Older servers may omit it.
   An unsatisfied comparison returns no span. An explicit `as_of` anchors
   relative dates. Otherwise the request clock is the anchor.
+  Protocol 1.3 adds a response-only warning, `meta.warnings` containing
+  `event_span_unverified`. In this case `answerable` applies to the two
+  related observations. Neither a computed interval nor a verified order
+  is available. The rendered evidence marks the limitation as well.
+  If either observation fails to fit, Recall returns neither and omits the
+  warning. A missing span alone never establishes that either event was absent.
 - `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
+  When Recall selects specific competing reports for a property or an
+  unresolved choice, the evidence must fit together. A partial selection
+  is withheld before rendering or recording exposure. The `conflict` or
+  `ambiguous` status survives truncation. Mandatory rules still apply.
 - `rules`: every delivered rule ([recall §8](agent-memory-recall.md#8-rules-delivery)), in delivery
   order, with `via` (`always`, `target`, `applies_to`, `path`) and the walk path; never dropped.
 - `memories` (with `include.memories`): the memories packed within `k` and `max_tokens`, in
@@ -1529,7 +1540,8 @@ message ResponseMeta {
                                         //   | historical_assertions | episode_candidates_exhausted | about_candidates_exhausted
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | knowledge_window | pipeline_backlog | status_unavailable | dead_jobs
+                                        //   fuzzy_match | lexical_window | knowledge_window | event_span_unverified |
+                                        //   pipeline_backlog | status_unavailable | dead_jobs
                                         //   (round 18: the four admin_* presence warnings removed); core_suppressed (P1b B6: a core
                                         //   memory left out of the self-model because its claim conflicts with an active rule)
   repeated string deprecations = 11;

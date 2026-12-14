@@ -5,6 +5,9 @@ use super::{fts, HashSet};
 use crate::model::feedback::STOP;
 use fts::FtsToken;
 
+mod action;
+mod observation;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Value {
     Open,
@@ -12,6 +15,10 @@ enum Value {
     Count,
     Money,
     Duration,
+    Distance,
+    Mass,
+    Calendar,
+    Completion,
 }
 
 pub(super) struct Question {
@@ -19,6 +26,9 @@ pub(super) struct Question {
     scope: Vec<String>,
     value: Value,
     exact: bool,
+    action: bool,
+    actor: Vec<String>,
+    owner: bool,
 }
 
 fn auxiliary(word: &str) -> bool {
@@ -51,17 +61,22 @@ fn modifier(word: &str) -> bool {
 fn normalize(word: &str, stem: String) -> String {
     let equivalent = match word {
         "price" | "prices" | "cost" | "costs" | "costing" => "price",
+        "charge" | "charges" | "charged" | "charging" => "charge",
+        "quote" | "quotes" | "quoted" | "quoting" => "quote",
         "colour" | "colours" | "color" | "colors" | "hue" | "hues" => "color",
         "length" | "lengths" | "long" => "length",
         "width" | "widths" | "wide" => "width",
         "height" | "heights" | "tall" => "height",
         "weight" | "weights" | "heavy" | "weigh" | "weighs" | "weighed" => "weight",
-        "duration" | "durations" | "last" | "lasts" | "lasted" | "take" | "takes" | "took" => "duration",
+        "duration" | "durations" | "runtime" | "last" | "lasts" | "lasted" | "take" | "takes" | "took" => "duration",
         "pay" | "pays" | "paid" | "paying" | "spend" | "spends" | "spent" => "pay",
         "buy" | "buys" | "bought" | "purchase" | "purchased" | "purchases" => "buy",
+        "sell" | "sells" | "sold" => "sell",
+        "lend" | "lends" | "lent" => "lend",
         "author" | "authors" | "authored" | "write" | "writes" | "written" | "wrote" => "author",
         "name" | "names" | "named" | "called" => "name",
         "warranty" | "warranties" | "guarantee" | "guarantees" | "guaranteed" => "warranti",
+        "expiry" | "expiration" | "expire" | "expires" | "expired" => "expir",
         _ => return stem,
     };
     equivalent.into()
@@ -200,6 +215,17 @@ fn stated_property(statement: &[FtsToken]) -> Option<&[FtsToken]> {
 }
 
 pub(super) fn parse(query: &str, topic: &HashSet<String>) -> Option<Question> {
+    let mut parsed = parse_request(query, topic)?;
+    parsed.owner = fts::unicode61(query).windows(2).any(|p| {
+        p[1].text == "s"
+            && matches!(&query[p[0].end..p[1].start], "'" | "’")
+            && content(&p[0].text)
+            && !topic.contains(&fts::stem(&p[0].text))
+    });
+    Some(parsed)
+}
+
+fn parse_request(query: &str, topic: &HashSet<String>) -> Option<Question> {
     let query = query.trim_end();
     let end = query.strip_suffix(['?', '？', '.'])?.len();
     if let Some((i, mark)) = boundary(&query[..end]) {
@@ -228,6 +254,9 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
     if tokens.len() > 64 {
         return None;
     }
+    if let Some(question) = action::parse(&tokens, topic) {
+        return Some(question);
+    }
     let wh = tokens
         .iter()
         .position(|t| matches!(t.text.as_str(), "what" | "which" | "who" | "how"));
@@ -243,10 +272,55 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
         return qualified_nominal(query, &tokens[verb + 1..], scope, topic);
     }
     let wh = wh?;
-    if !tokens[..wh].iter().all(|t| STOP.contains(&t.text.as_str()))
+    // Fronted measures ("at what rate did ...") and partitives
+    // ("what ratio of ...") ask for a value even without a copula.
+    if wh == 1 && matches!(tokens[0].text.as_str(), "at" | "with" | "to" | "under") && tokens[wh].text == "what" {
+        let body = &tokens[wh + 1..];
+        let aux = body.iter().position(|t| auxiliary(&t.text))?;
+        if aux == 0
+            || aux > 4
+            || body[..aux]
+                .iter()
+                .any(|t| matches!(t.text.as_str(), "time" | "date" | "hour" | "point" | "age" | "place"))
+            || body[aux + 1..]
+                .iter()
+                .any(|t| matches!(t.text.as_str(), "where" | "who" | "which" | "what"))
+        {
+            return None;
+        }
+        let tail = &body[aux + 1..];
+        let end = tail
+            .iter()
+            .position(|t| matches!(t.text.as_str(), "when" | "while" | "before" | "after"))
+            .unwrap_or(tail.len());
+        return finish(
+            query_terms(&body[..aux], topic),
+            query_terms(&tail[..end], topic),
+            Value::Open,
+            false,
+        );
+    }
+    if wh == 0 && matches!(tokens[0].text.as_str(), "which" | "what") && tokens.get(2).is_some_and(|t| t.text == "of") {
+        let slot = &tokens[1];
+        if matches!(
+            slot.text.as_str(),
+            "pair" | "set" | "ratio" | "ratios" | "proportion" | "proportions" | "percentage" | "fraction"
+        ) {
+            let tail = &tokens[3..];
+            let value = if matches!(slot.text.as_str(), "pair" | "set") {
+                Value::Open
+            } else {
+                Value::Count
+            };
+            return finish(query_terms(&tokens[1..2], topic), query_terms(tail, topic), value, false);
+        }
+    }
+    if !tokens[..wh]
+        .iter()
+        .all(|t| STOP.contains(&t.text.as_str()) || information_goal(&t.text))
         || tokens[wh + 1..]
             .iter()
-            .any(|t| matches!(t.text.as_str(), "or" | "whose" | "where" | "which" | "who" | "when"))
+            .any(|t| matches!(t.text.as_str(), "or" | "whose" | "where" | "which" | "who"))
     {
         return None;
     }
@@ -268,7 +342,11 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
             }
         }
     }
-    if tokens.iter().filter(|t| t.text == "of").count() > 1 {
+    if tokens.iter().filter(|t| t.text == "of").count() > 1
+        && !tokens
+            .iter()
+            .any(|t| matches!(t.text.as_str(), "price" | "cost" | "duration" | "warranty"))
+    {
         return None;
     }
     let exact = tokens.iter().any(|t| matches!(t.text.as_str(), "exact" | "exactly"));
@@ -281,12 +359,19 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
     let (slot, scope) = match wh_word {
         "how" => match first.text.as_str() {
             "wide" | "tall" | "heavy" if aux == Some(1) => {
-                value = Value::Count;
+                value = if first.text == "heavy" { Value::Mass } else { Value::Distance };
                 (&body[..1], &body[2..])
             }
             "many" => {
                 let aux = aux.filter(|i| *i > 1)?;
                 value = Value::Count;
+                // In "how many chairs in the hall were empty", only the
+                // chairs are being counted. The location still has to match.
+                if let Some(at) = (2..aux).find(|&i| preposition(&body[i].text)) {
+                    let mut scope = query_terms(&body[at + 1..aux], topic);
+                    scope.extend(query_terms(&body[aux + 1..], topic));
+                    return finish(query_terms(&body[1..at], topic), scope, value, exact);
+                }
                 (&body[1..aux], &body[aux + 1..])
             }
             "much" | "long" if aux == Some(1) => {
@@ -297,7 +382,7 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 let relation = event
                     .iter()
                     .position(|t| match (value, normalize(&t.text, fts::stem(&t.text)).as_str()) {
-                        (Value::Duration, "duration") | (Value::Money, "pay" | "price") => true,
+                        (Value::Duration, "duration" | "warranti") | (Value::Money, "pay" | "price" | "charge" | "quote") => true,
                         _ => false,
                     })?;
                 let mut scope = query_terms(&event[..relation], topic);
@@ -333,10 +418,15 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                     // A small class of verbal properties can supply their own
                     // requested slot. An arbitrary action question stays on the
                     // ordinary path because its object type is unknown here.
-                    let relation = tail
-                        .iter()
-                        .position(|t| matches!(normalize(&t.text, fts::stem(&t.text)).as_str(), "pay" | "price" | "author"))?;
-                    (&tail[relation..relation + 1], &tail[relation + 1..])
+                    let relation = tail.iter().position(|t| {
+                        matches!(
+                            normalize(&t.text, fts::stem(&t.text)).as_str(),
+                            "pay" | "price" | "charge" | "quote" | "author"
+                        )
+                    })?;
+                    let mut scope = query_terms(&tail[..relation], topic);
+                    scope.extend(query_terms(&tail[relation + 1..], topic));
+                    return finish(query_terms(&tail[relation..relation + 1], topic), scope, value, exact);
                 } else if start > 0 {
                     if let Some(i) = link {
                         // Both the possessive and the trailing phrase constrain
@@ -388,6 +478,11 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
         slot.remove(0);
     }
     let mut scope = query_terms(scope, topic);
+    if slot.as_slice() == ["price"] {
+        if let Some(position) = scope.iter().position(|word| matches!(word.as_str(), "quote" | "charge" | "pay")) {
+            slot[0] = scope.remove(position);
+        }
+    }
     scope.retain(|word| {
         !matches!(
             word.as_str(),
@@ -397,14 +492,20 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
     finish(slot, scope, value, exact)
 }
 
-fn finish(property: Vec<String>, mut scope: Vec<String>, mut value: Value, exact: bool) -> Option<Question> {
-    if property.is_empty() && (value == Value::Open || scope.is_empty()) || property.len() > 4 || scope.len() > 6 {
+fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, exact: bool) -> Option<Question> {
+    if property.is_empty() {
         return None;
+    }
+    if matches!(property.as_slice(), [name, label] if name == "expir" && label == "date" || name == "warranti" && label == "period") {
+        property.pop();
     }
     if value == Value::Open {
         value = match property.last().map(String::as_str) {
-            Some("price" | "pay") => Value::Money,
-            Some("duration") => Value::Duration,
+            Some("price" | "pay" | "charge" | "quote") => Value::Money,
+            Some("duration" | "warranti") => Value::Duration,
+            Some("length" | "width" | "height") => Value::Distance,
+            Some("weight") => Value::Mass,
+            Some("date" | "expir") => Value::Calendar,
             _ => Value::Open,
         };
     }
@@ -414,267 +515,10 @@ fn finish(property: Vec<String>, mut scope: Vec<String>, mut value: Value, exact
         scope,
         value,
         exact,
+        action: false,
+        actor: Vec::new(),
+        owner: false,
     })
-}
-
-struct Observation<'a> {
-    text: &'a str,
-    tokens: Vec<FtsToken>,
-    words: Vec<String>,
-}
-
-impl Observation<'_> {
-    fn raw(&self, i: usize) -> &str {
-        &self.tokens[i].text
-    }
-
-    fn gap(&self, i: usize) -> &str {
-        let end = self.tokens.get(i + 1).map_or(self.text.len(), |t| t.start);
-        &self.text[self.tokens[i].end..end]
-    }
-
-    fn candidate(&self, i: usize, q: &Question) -> bool {
-        let raw = self.raw(i);
-        if !content(raw) || q.scope.contains(&self.words[i]) || q.property.contains(&self.words[i]) {
-            return false;
-        }
-        if q.exact && number(raw) && self.imprecise(i) {
-            return false;
-        }
-        match q.value {
-            Value::Open | Value::Person => {
-                (q.value != Value::Person || !number(raw))
-                    && !approximate(raw)
-                    && !matches!(
-                        raw,
-                        "unknown"
-                            | "undetermined"
-                            | "unavailable"
-                            | "pending"
-                            | "missing"
-                            | "unspecified"
-                            | "unconfirmed"
-                            | "none"
-                            | "available"
-                            | "mentioned"
-                            | "discussed"
-                            | "reported"
-                            | "recorded"
-                            | "listed"
-                            | "asked"
-                            | "requested"
-                            | "required"
-                    )
-            }
-            Value::Count | Value::Money | Value::Duration => {
-                if !number(raw) {
-                    return raw == "free" && q.value == Value::Money;
-                }
-                match q.value {
-                    Value::Count => true,
-                    Value::Money => {
-                        let start = i.checked_sub(1).map_or(0, |i| self.tokens[i].end);
-                        let end = self.tokens.get(i + 1).map_or(self.text.len(), |t| t.start);
-                        let amount_only = q.property.last().is_some_and(|word| word == "price")
-                            && (self.gap(i).contains(',') || self.tokens.get(i + 1).is_none_or(|t| !content(&t.text) || number(&t.text)));
-                        amount_only
-                            || self.text[start..end].contains(['$', '£', '€', '¥'])
-                            || self.units(i, &["dollar", "pound", "euro", "yen", "cent", "usd", "eur", "gbp", "jpy"])
-                    }
-                    Value::Duration => self.units(i, &["second", "minute", "hour", "day", "week", "month", "year", "decad"]),
-                    Value::Open | Value::Person => unreachable!(),
-                }
-            }
-        }
-    }
-
-    fn units(&self, i: usize, units: &[&str]) -> bool {
-        // Compound amounts such as "one hundred dollars" and decimal amounts
-        // may put more than one numeric token before the unit.
-        self.tokens[i + 1..]
-            .iter()
-            .find(|t| !number(&t.text))
-            .is_some_and(|t| units.contains(&fts::stem(&t.text).as_str()))
-    }
-
-    fn imprecise(&self, i: usize) -> bool {
-        let prefix = &self.tokens[i.saturating_sub(3)..i];
-        let bound = prefix.iter().any(|t| approximate(&t.text))
-            || prefix.windows(2).any(|p| {
-                matches!(
-                    (p[0].text.as_str(), p[1].text.as_str()),
-                    ("at", "least" | "most") | ("up", "to") | ("more" | "less", "than")
-                )
-            });
-        let range_after = self.tokens.get(i + 1).is_some_and(|t| {
-            number(&t.text) && self.gap(i).contains(['-', '–', '—'])
-                || matches!(t.text.as_str(), "to" | "or") && self.tokens.get(i + 2).is_some_and(|t| number(&t.text))
-        });
-        let range_before = i.checked_sub(1).is_some_and(|j| {
-            number(self.raw(j)) && self.gap(j).contains(['-', '–', '—'])
-                || j > 0 && matches!(self.raw(j), "to" | "or") && number(self.raw(j - 1))
-        });
-        bound || range_after || range_before
-    }
-
-    fn fits(&self, q: &Question, names: &[String]) -> bool {
-        if self.tokens.first().is_none_or(|t| {
-            matches!(
-                t.text.as_str(),
-                "what" | "which" | "who" | "how" | "where" | "when" | "why" | "whether" | "if"
-            )
-        }) || self.tokens.windows(2).any(|pair| {
-            matches!(pair[0].text.as_str(), "asked" | "wondered" | "question")
-                && matches!(pair[1].text.as_str(), "what" | "which" | "who" | "how" | "where" | "when")
-        }) || !q.scope.iter().all(|term| self.words.contains(term))
-        {
-            return false;
-        }
-        let Some((head, descriptors)) = q.property.split_last() else {
-            return false;
-        };
-        self.words.iter().enumerate().any(|(i, term)| {
-            let is_head = term == head || (head == "pay" && term == "buy");
-            // Compounds such as "account name" and "preferred contact" keep
-            // their modifiers local to the head rather than pooling row words.
-            let local = &self.words[i.saturating_sub(3)..(i + 4).min(self.words.len())];
-            is_head && descriptors.iter().all(|term| local.contains(term)) && self.scope_near(i, q, names) && self.value_near(i, q)
-        })
-    }
-
-    fn scope_near(&self, property: usize, q: &Question, names: &[String]) -> bool {
-        if q.scope.is_empty() && names.is_empty() {
-            return true;
-        }
-        let cut = |i: usize| {
-            let raw = self.raw(i);
-            raw == "but"
-                || raw == "and"
-                    && i > 0
-                    && (self.gap(i - 1).contains(',')
-                        || (self.tokens[..i].iter().any(|t| auxiliary(&t.text))
-                            && (i + 1..(i + 5).min(self.tokens.len()))
-                                .any(|j| self.raw(j) == "s" && self.gap(j - 1).contains(['\'', '’']))))
-        };
-        let start = (0..property).rev().find(|&i| cut(i)).map_or(0, |i| i + 1);
-        let end = (property + 1..self.tokens.len()).find(|&i| cut(i)).unwrap_or(self.tokens.len());
-        let clause = &self.text[self.tokens[start].start..self.tokens[end - 1].end];
-        (names.is_empty() || names.iter().any(|name| super::query_names_subject(clause, name)))
-            && q.scope.iter().all(|term| self.words[start..end].contains(term))
-    }
-
-    fn affirmative(&self, before: usize, after: usize) -> bool {
-        !self.tokens[before.saturating_sub(4)..after].iter().any(|t| {
-            matches!(
-                t.text.as_str(),
-                "not" | "no" | "never" | "without" | "neither" | "cannot" | "isn" | "wasn" | "didn" | "doesn" | "don"
-            )
-        })
-    }
-
-    fn value_near(&self, property: usize, q: &Question) -> bool {
-        let raw_property = self.raw(property);
-        // Measurements are often postpositive ("three metres wide").
-        // Accept an amount right before the unit but never infer it from
-        // another number elsewhere in the record.
-        if q.value == Value::Count && matches!(raw_property, "wide" | "tall" | "heavy") && property >= 2 {
-            let at = property - 2;
-            if number(self.raw(at))
-                && self.candidate(at, q)
-                && self.affirmative(at, property)
-                && self.units(
-                    at,
-                    &[
-                        "metre", "meter", "metr", "cm", "mm", "km", "inch", "feet", "foot", "yard", "pound", "lb", "kg", "gram", "kilogram",
-                    ],
-                )
-            {
-                return true;
-            }
-        }
-        let mut cue = q.value != Value::Person && (self.gap(property).contains([':', '=']) || predicative(raw_property));
-        let mut seen_extra = false;
-        for i in property + 1..(property + 9).min(self.tokens.len()) {
-            let raw = self.raw(i);
-            let next = self.tokens.get(i + 1).map(|t| t.text.as_str());
-            if q.value == Value::Person && raw == "by" {
-                cue = true;
-                continue;
-            }
-            if q.value != Value::Person
-                && (copula(raw)
-                    || matches!(raw, "equals" | "lasts" | "lasted" | "covers" | "requires" | "costs" | "at" | "as")
-                    || matches!(raw, "set" | "listed" | "recorded" | "reported" | "given") && matches!(next, Some("to" | "as" | "at"))
-                    || self.gap(i).contains([':', '=']))
-            {
-                cue = true;
-                continue;
-            }
-            if !content(raw)
-                || self.gap(i).contains(['\'', '’'])
-                || approximate(raw)
-                || q.scope.contains(&self.words[i])
-                || q.property.contains(&self.words[i])
-            {
-                continue;
-            }
-            if (cue || !seen_extra && number(raw) && q.value != Value::Person) && self.candidate(i, q) && self.affirmative(property, i) {
-                return true;
-            }
-            seen_extra = true;
-            if q.value == Value::Open || cue {
-                break;
-            }
-        }
-        if seen_extra && q.value == Value::Open {
-            return false;
-        }
-        let start = property.saturating_sub(8);
-        let previous = (start..property)
-            .rev()
-            .find(|&i| content(self.raw(i)) && !q.property.contains(&self.words[i]));
-        previous.is_some_and(|i| {
-            self.candidate(i, q)
-                && self.affirmative(i, property)
-                && (number(self.raw(i))
-                    || matches!(raw_property, "wrote" | "writes" | "authored")
-                    || (i + 1..property).any(|j| copula(self.raw(j)))
-                    || (start..i).rev().take(3).any(|j| {
-                        matches!(
-                            self.raw(j),
-                            "has" | "had" | "have" | "with" | "uses" | "used" | "contains" | "includes"
-                        )
-                    }))
-        })
-    }
-}
-
-fn predicative(word: &str) -> bool {
-    matches!(
-        word,
-        "cost"
-            | "costs"
-            | "costing"
-            | "paid"
-            | "pay"
-            | "pays"
-            | "spent"
-            | "spend"
-            | "spends"
-            | "weighs"
-            | "weighed"
-            | "named"
-            | "called"
-            | "authored"
-            | "written"
-            | "lasts"
-            | "lasted"
-            | "takes"
-            | "took"
-            | "take"
-            | "bought"
-            | "purchased"
-    )
 }
 
 fn approximate(word: &str) -> bool {
@@ -683,86 +527,8 @@ fn approximate(word: &str) -> bool {
 
 fn number(word: &str) -> bool {
     (!word.is_empty() && word.as_bytes().iter().all(u8::is_ascii_digit))
-        || matches!(
-            word,
-            "zero"
-                | "one"
-                | "two"
-                | "three"
-                | "four"
-                | "five"
-                | "six"
-                | "seven"
-                | "eight"
-                | "nine"
-                | "ten"
-                | "eleven"
-                | "twelve"
-                | "thirteen"
-                | "fourteen"
-                | "fifteen"
-                | "sixteen"
-                | "seventeen"
-                | "eighteen"
-                | "nineteen"
-                | "twenty"
-                | "thirty"
-                | "forty"
-                | "fifty"
-                | "sixty"
-                | "seventy"
-                | "eighty"
-                | "ninety"
-                | "hundred"
-                | "thousand"
-                | "million"
-                | "billion"
-        )
-}
-
-fn observations(mut row: &str) -> impl Iterator<Item = &str> {
-    // Keep decimal values and version strings together. A question fragment
-    // cannot supply its own answer, even when it repeats the requested slot.
-    std::iter::from_fn(move || {
-        while !row.is_empty() {
-            let boundary = row.char_indices().find(|&(i, c)| {
-                matches!(c, '?' | '？' | '!' | '！' | '。' | ';' | '\n')
-                    || c == '.' && row[i + 1..].chars().next().is_none_or(char::is_whitespace)
-            });
-            let Some((i, mark)) = boundary else {
-                return Some(std::mem::take(&mut row));
-            };
-            let fragment = &row[..i];
-            row = &row[i + mark.len_utf8()..];
-            if !matches!(mark, '?' | '？') {
-                return Some(fragment);
-            }
-        }
-        None
-    })
-}
-
-impl Question {
-    pub(super) fn support<'a>(&self, row: &'a str, names: &[String], linked: bool) -> Option<&'a str> {
-        // A single, directly linked assertion can omit its subject. Neither
-        // another sentence in a gist nor the author of a quote can confer
-        // ownership on an otherwise unrelated observation.
-        let implicit = linked && observations(row).take(2).count() == 1;
-        observations(row).find(|text| {
-            let tokens = fts::unicode61(text);
-            let words = tokens.iter().map(|t| normalize(&t.text, fts::stem(&t.text))).collect();
-            let mentioned = names.iter().any(|name| super::query_names_subject(text, name));
-            let bound = if names.is_empty() || mentioned {
-                true
-            } else {
-                (implicit || tokens.first().is_some_and(|t| matches!(t.text.as_str(), "i" | "my" | "our")))
-                    && !tokens
-                        .windows(2)
-                        .any(|p| p[1].text == "s" && matches!(&text[p[0].end..p[1].start], "'" | "’"))
-            };
-            bound && Observation { text, tokens, words }.fits(self, if mentioned { names } else { &[] })
-        })
-    }
+        || super::reports::cardinal(word).is_some()
+        || matches!(word, "hundred" | "thousand" | "million" | "billion")
 }
 
 #[cfg(test)]

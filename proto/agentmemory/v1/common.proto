@@ -94,7 +94,8 @@ message ResponseMeta {
                                         //   | historical_assertions | episode_candidates_exhausted | about_candidates_exhausted
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | knowledge_window | pipeline_backlog | status_unavailable | dead_jobs
+                                        //   fuzzy_match | lexical_window | knowledge_window | event_span_unverified |
+                                        //   pipeline_backlog | status_unavailable | dead_jobs
                                         //   (round 18: the four admin_* presence warnings removed); core_suppressed (P1b B6: a core
                                         //   memory left out of the self-model because its claim conflicts with an active rule)
   repeated string deprecations = 11;

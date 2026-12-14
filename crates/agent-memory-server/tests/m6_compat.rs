@@ -640,7 +640,8 @@ fn current_hello(reply: &Reply, server_id: &str, role: Role, agent_id: Option<&s
     assert_eq!(hello.server_id, server_id);
     assert_eq!(hello.agent_id.as_deref(), agent_id);
     assert_eq!(hello.role, role as i32);
-    assert_eq!((hello.protocol_major, hello.protocol_minor), (1, 2));
+    // Minor 3 adds the event_span_unverified response warning.
+    assert_eq!((hello.protocol_major, hello.protocol_minor), (1, 3));
     let capabilities = hello.capabilities.as_ref().unwrap();
     assert!(capabilities.knowledge_revision);
     assert!(capabilities.context_brief);

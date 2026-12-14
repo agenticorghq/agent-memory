@@ -286,3 +286,176 @@ fn compare_two_explicit_events_across_common_question_forms() {
         assert_eq!(select(query, 0, &[&decoy, &feast]), Some(Selection::Unsupported), "{query}");
     }
 }
+
+#[test]
+fn action_paraphrases_require_affirmative_and_discriminating_evidence() {
+    let repair = event(11, -4 * DAY, "Riley repaired the telescope.");
+    let dispatch = event(3, -DAY, "Riley dispatched the lens.");
+    let another_repair = event(1, -3 * DAY, "Riley repaired the telescope again.");
+    let wrong_action = event(4, -4 * DAY, "Riley inspected the telescope.");
+    let wrong_object = event(5, -4 * DAY, "Riley repaired the spotlight.");
+    let wrong_actor = event(6, -4 * DAY, "Morgan repaired the telescope.");
+    let mixed = event(20, -4 * DAY, "Riley repaired the radio and inspected the telescope.");
+    let attribution = event(21, -4 * DAY, "Riley took notes while Morgan repaired the telescope.");
+    let plan = event(7, -4 * DAY, "Riley expected to repair the telescope.");
+    let denied = event(8, -4 * DAY, "Riley hadn't repaired the telescope.");
+    let mention = event(9, -4 * DAY, "Riley photographed the freshly repaired telescope.");
+    let future = event(10, DAY, "Riley repaired the telescope.");
+    let query = "How many days passed between Riley mending the telescope and Riley sending the lens?";
+    assert_eq!(
+        select(
+            query,
+            0,
+            &[
+                &dispatch,
+                &wrong_action,
+                &repair,
+                &wrong_object,
+                &wrong_actor,
+                &mixed,
+                &attribution,
+                &plan,
+                &mention,
+                &future
+            ],
+        ),
+        Some(Selection::Observations([repair.rid, dispatch.rid]))
+    );
+    for distractor in [
+        &wrong_action,
+        &wrong_object,
+        &wrong_actor,
+        &mixed,
+        &attribution,
+        &plan,
+        &denied,
+        &mention,
+        &future,
+    ] {
+        assert_eq!(
+            select(query, 0, &[&dispatch, distractor]),
+            Some(Selection::Unsupported),
+            "{}",
+            distractor.text
+        );
+    }
+    for competitor in [&another_repair, &denied] {
+        assert_eq!(
+            select(query, 0, &[&dispatch, &repair, competitor]),
+            Some(Selection::Unsupported),
+            "{}",
+            competitor.text
+        );
+    }
+    let one = event(12, -DAY, "Riley repaired the telescope and dispatched the lens.");
+    assert_eq!(select(query, 0, &[&one]), Some(Selection::Unsupported));
+}
+
+#[test]
+fn paraphrased_pairs_respect_endpoint_dates_and_shared_scope() {
+    let repair = event(61, day(2024, 2, 28), "Riley repaired the telescope.");
+    let dispatch = event(40, day(2024, 3, 1), "Riley dispatched the lens.");
+    let later = event(34, day(2024, 3, 1), "Riley repaired the telescope.");
+    let wrong_actor = event(18, day(2024, 3, 1), "Morgan dispatched the lens.");
+    let now = day(2024, 3, 2);
+    let query = "For Riley, how many days separated mending the telescope on February 28 from sending the lens on March 1?";
+    assert_eq!(
+        select(query, now, &[&wrong_actor, &later, &dispatch, &repair]),
+        Some(Selection::Observations([repair.rid, dispatch.rid]))
+    );
+    assert_eq!(select(query, now, &[&wrong_actor, &later, &dispatch]), Some(Selection::Unsupported));
+    assert_eq!(select(query, now, &[&wrong_actor, &later, &repair]), Some(Selection::Unsupported));
+    assert_eq!(
+        select(
+            "For Riley, how many days between mending the telescope on February 30 and sending the lens on March 1?",
+            now,
+            &[&repair, &dispatch]
+        ),
+        Some(Selection::Unsupported)
+    );
+}
+
+#[test]
+fn a_reference_to_an_earlier_event_does_not_certify_its_timestamp() {
+    let dispatched = event(24, -2 * DAY, "I dispatched the parcel.");
+    let reference = event(15, -DAY, "I filed a receipt after assembling the stand.");
+    let leading = event(19, -DAY, "After assembling the stand, I filed the receipt.");
+    let plan = event(14, -DAY, "I planned to file a receipt after assembling the stand.");
+    let future = event(12, -DAY, "I filed a receipt before assembling the stand.");
+    let instruction = event(11, -DAY, "File a receipt after assembling the stand.");
+    let adjective = event(10, -DAY, "File the signed receipt after assembling the stand.");
+    let query = "Which came first: dispatching the parcel or assembling the stand?";
+    for occurrence in [&reference, &leading] {
+        assert_eq!(
+            select(query, 0, &[&occurrence, &dispatched]),
+            Some(Selection::Observations([dispatched.rid, occurrence.rid]))
+        );
+        assert_eq!(
+            select(
+                "How many days between dispatching the parcel and assembling the stand yesterday?",
+                0,
+                &[&occurrence, &dispatched]
+            ),
+            Some(Selection::Unsupported)
+        );
+    }
+    for nonoccurrence in [&plan, &future, &instruction, &adjective] {
+        assert_eq!(select(query, 0, &[&nonoccurrence, &dispatched]), Some(Selection::Unsupported));
+    }
+}
+
+#[test]
+fn calendar_day_step_queries_keep_the_project_and_outcome() {
+    let done = event(60, -DAY, "Riley wrapped up the mural installation.");
+    let discussed = event(61, -DAY, "Riley discussed the mural installation.");
+    let planned = event(62, -DAY, "Riley intended to finish the mural installation.");
+    let mismatched = event(63, -DAY, "Riley wrapped up the ornament installation.");
+    let wrong_day = event(64, -2 * DAY, "Riley wrapped up the mural installation.");
+    let query = "What step on the mural did Riley complete yesterday?";
+    assert_eq!(
+        select(query, 0, &[&wrong_day, &mismatched, &planned, &discussed, &done]),
+        Some(Selection::Events(vec![done.rid]))
+    );
+    assert_eq!(
+        select(query, 0, &[&wrong_day, &mismatched, &planned, &discussed]),
+        Some(Selection::Unsupported)
+    );
+}
+
+#[test]
+fn nominal_actions_need_an_occurrence_not_an_announcement() {
+    let second = event(2, -DAY, "Nico opened the depot.");
+    let question = "Which came first, the elevator inspection or Nico opening the depot?";
+    for text in [
+        "Nico finished the elevator inspection.",
+        "The elevator inspection was completed by Nico.",
+    ] {
+        let first = event(1, -3 * DAY, text);
+        assert_eq!(
+            select(question, 0, &[&second, &first]),
+            Some(Selection::Pair([first.rid, second.rid])),
+            "{text}"
+        );
+    }
+    for text in [
+        "Nico read the elevator inspection report.",
+        "Nico planned the elevator inspection.",
+        "Nico completed the elevator inspection request.",
+    ] {
+        let first = event(1, -3 * DAY, text);
+        assert_eq!(select(question, 0, &[&second, &first]), Some(Selection::Unsupported), "{text}");
+    }
+}
+
+#[test]
+fn named_events_can_still_be_tentative_or_cancelled() {
+    let b = event(2, -DAY, "The summer concert took place.");
+    for verb in ["scheduled", "planned", "postponed", "cancelled"] {
+        let a = event(1, -3 * DAY, &format!("The club {verb} the spring picnic."));
+        assert_eq!(
+            select("Which came first, the spring picnic or the summer concert?", 0, &[&a, &b]),
+            Some(Selection::Unsupported),
+            "{verb}"
+        );
+    }
+}

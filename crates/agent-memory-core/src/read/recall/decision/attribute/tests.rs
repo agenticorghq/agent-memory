@@ -69,6 +69,17 @@ fn requires_a_value_even_when_the_property_is_repeated() {
 
 #[test]
 fn counts_require_a_number_on_the_requested_items() {
+    let rows = [
+        "The east hall had five empty chairs.",
+        "The east hall had five tables and empty chairs.",
+        "The west hall had four empty chairs.",
+    ];
+    assert_eq!(ask("How many chairs in the east hall were empty?", &[], &rows), Some(vec![0]));
+    let rows = [
+        "The first shipment had three faulty units.",
+        "The second shipment had three faulty units.",
+    ];
+    assert_eq!(ask("How many items in the first shipment were faulty?", &[], &rows), Some(vec![0]));
     let query = "How many trays does Hilda's kiln hold?";
     let rows = [
         "Hilda's kiln holds trays on several shelves.",
@@ -186,4 +197,125 @@ fn dimensional_questions_require_a_measurement() {
     ];
     assert_eq!(ask("How wide is the bookcase?", &[], &source), Some(vec![1, 2]));
     assert_eq!(ask("How tall is the bookcase?", &[], &source), Some(vec![]));
+}
+
+#[test]
+fn long_object_qualifiers_remain_part_of_the_question() {
+    let query = "What is the price of the refurbished floor polisher from the community center for the summer maintenance workshop?";
+    let rows = [
+        "The refurbished floor polisher from the community center for the summer maintenance workshop was delivered on 16 June.",
+        "The refurbished floor polisher from the community center for the summer maintenance workshop has a price sheet.",
+        "The refurbished floor polisher from the community center for the winter maintenance workshop costs $180.",
+        "The refurbished floor polisher from the community center for the summer maintenance workshop costs $180.",
+    ];
+    assert_eq!(ask(query, &[], &rows), Some(vec![3]));
+}
+
+#[test]
+fn money_and_duration_follow_the_requested_relation() {
+    let rows = [
+        "Rudy handed the clarinet over to the instrument shop for a quote.",
+        "The instrument shop quoted a turnaround of 12 days to mend the clarinet.",
+        "The instrument shop quoted $95 to mend the clarinet.",
+    ];
+    assert_eq!(
+        ask("What price did the instrument shop quote to mend the clarinet?", &[], &rows),
+        Some(vec![2])
+    );
+    let rows = [
+        "The shop repaired the turntable in November.",
+        "The warranty on the turntable was filed with a 90-day service notice.",
+        "The turntable includes a three-year guarantee.",
+        "The turntable is guaranteed for 24 months.",
+    ];
+    assert_eq!(ask("How long is the warranty on the turntable?", &[], &rows), Some(vec![2, 3]));
+}
+
+#[test]
+fn a_perfect_question_requires_a_statement_about_the_action() {
+    let query = "Has the review board approved the workshop layout?";
+    let rows = [
+        "The workshop layout was sent to the review board for approval.",
+        "The review board discussed whether to approve the workshop layout.",
+        "The review board plans to approve the workshop layout next Monday.",
+        "The review board approved the workshop layout on Monday.",
+        "The review board has not approved the workshop layout.",
+        "The review board noted that a vendor approved the workshop layout.",
+    ];
+    assert_eq!(ask(query, &[], &rows), Some(vec![3, 4]));
+}
+
+#[test]
+fn asks_for_the_date_of_the_requested_event() {
+    let query = "On what date is the registrar due to inspect the repaired trailer?";
+    let rows = [
+        "The registrar will inspect the repaired trailer once the staff return on 3 June.",
+        "The repaired trailer was delivered to the registrar on 5 May for an inspection.",
+        "The registrar is scheduled to inspect the repaired trailer on 7 May.",
+        "On May 7, the registrar is due to inspect the repaired trailer.",
+    ];
+    assert_eq!(ask(query, &[], &rows), Some(vec![2, 3]));
+}
+
+#[test]
+fn a_reporter_cannot_supply_ownership_to_another_persons_property() {
+    let query = "What is the finish on Dario's sideboard?";
+    let mut topic = super::super::terms(query);
+    topic.remove(&fts::stem("dario"));
+    let question = parse(query, &topic).unwrap();
+    let names = ["Dario".to_owned()];
+    assert!(question
+        .support("Dario reports that Mira's sideboard finish is satin.", &names, true)
+        .is_none());
+    assert!(question
+        .support("Mira reports that Dario's sideboard finish is satin.", &names, true)
+        .is_some());
+}
+
+#[test]
+fn recognizes_a_performer_when_the_role_is_explicit() {
+    let rows = [
+        "The organizer asked the actor playing Cassius in the spring production to arrive early.",
+        "Monica plays Cassius in the spring production.",
+        "Cassius is played by Selma in the spring production.",
+    ];
+    assert_eq!(ask("Who plays Cassius in the spring production?", &[], &rows), Some(vec![1, 2]));
+}
+
+#[test]
+fn action_specific_dates_and_transfers_need_local_evidence() {
+    let query = "Did Rae sell the painting?";
+    assert_eq!(
+        ask(query, &["Rae"], &["Rae sold the painting.", "Blake sold the painting to Rae."]),
+        Some(vec![0])
+    );
+    for (q, yes, no) in [
+        (
+            "When does the pass expire?",
+            "The pass expires on June 1.",
+            "We purchased the pass on June 1.",
+        ),
+        (
+            "When was the old piano delivered?",
+            "The old piano was delivered on 3 July.",
+            "An offer for the old piano was made on 3 July.",
+        ),
+        (
+            "Did Jamie sell the portrait?",
+            "Jamie sold the portrait.",
+            "Jamie hoped to sell the portrait.",
+        ),
+        (
+            "At what rate did the pump operate?",
+            "The pump operated at a rate of 18 litres per minute.",
+            "The pump operated all summer.",
+        ),
+        (
+            "What ratio of water and syrup did we use?",
+            "The ratio of water and syrup we used was two to one.",
+            "We used water and syrup.",
+        ),
+    ] {
+        assert_eq!(ask(q, &[], &[no, yes]), Some(vec![1]), "{q}");
+    }
 }
