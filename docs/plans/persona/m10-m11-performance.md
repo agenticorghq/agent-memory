@@ -101,3 +101,35 @@ long M8/M9, long M10/M11 in that order. This gives a nearby check of
 short-query performance on a shared VM and a way to identify errors
 if they recur. It cannot retroactively identify the cause of an
 earlier failure. Keep the four diagnostic runs out of both comparisons.
+
+## Longer-query results
+
+**Fewer vector delays, still unreliable at this rate.** Across three
+pairs, 892 of 1,800 candidate Recall attempts succeeded without a
+reported vector problem (49.6%), up from 444 (24.7%). The candidate
+had a lower median in each pair. The pooled p99 rose by 60 ms.
+Every attempt counts in the time distribution, including errors.
+
+| Operation | Attempts per build | M8/M9 p50 / p95 / p99, ms | M10/M11 p50 / p95 / p99, ms | Failed earlier / candidate |
+|---|---:|---:|---:|---:|
+| Recall | 1,800 | 99.17 / 354.25 / 588.44 | 89.95 / 345.59 / 648.48 | 50 / 38 |
+| Context | 900 | 13.57 / 134.05 / 294.29 | 9.07 / 99.25 / 289.85 | 22 / 19 |
+| Capture | 300 | 15.97 / 128.47 / 284.13 | 12.83 / 116.56 / 245.45 | 0 / 0 |
+
+* **Vector completion.** Late vector results fell from 1,306 to 870.
+  None of these overlapped with failed operations. Neither build
+  reported unavailable vectors. These flags describe service delivery.
+  The synthetic workload has no labels for answer quality.
+* **Waiting.** The candidate's p99 delay before starting Recall was
+  109.64 ms. Its p99 server duration was 498 ms. Queueing alone cannot
+  explain the result. Among successful candidate Recall calls, p50
+  was 89.15 ms and p99 was 577.58 ms. These include degraded calls.
+* **Memory.** The earlier daemon peaked at 577.2, 571.8 and 661.8 MiB.
+  The candidate peaked at 519.6, 497.3 and 557.7 MiB. Two of its three
+  trials exceeded 512 MiB on this workload.
+
+The short and longer query runs took place at different times on a
+shared worker. Pairing controls the input and schedule within each
+workload. It cannot attribute the entire difference between workloads
+to query length. Neither the isolated encoder improvement nor the
+longer-query median offsets the primary regression.

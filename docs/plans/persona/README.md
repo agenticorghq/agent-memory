@@ -1,12 +1,17 @@
 # Stateful persona memory · engineering handoff
 
-Start with the [M8/M9 assessment](m8-m9-results.md),
-[first independent comparison](m8-m9-independent.md) and
-[scoreboard](m8-m9-scoreboard.json). **Hold release.**
-The joint build passed 154/176 on the new histories. M7 passed 149/176
-on the same histories. The minimum was 173. Fewer unsupported answers
-reached the host, but seven previously successful time questions lost
-their evidence.
+Start with the [M10/M11 assessment](m10-m11-results.md),
+[first independent comparison](m10-m11-independent.md) and
+[scoreboard](m10-m11-scoreboard.json). **Hold release.**
+The candidate passed 156/176 on four new histories. The previous
+engine passed 154/176 on those same histories. The minimum was 173.
+Mixed daemon RSS was within budget at 100k. Median Recall still
+exceeded 25 ms.
+
+The [M8/M9 assessment](m8-m9-results.md),
+[independent comparison](m8-m9-independent.md) and
+[scoreboard](m8-m9-scoreboard.json) cover the previous evaluation.
+On those histories M8/M9 passed 154/176 and M7 passed 149/176.
 
 The [M7 assessment](m7-results.md), [independent evaluation](m7-audit-results.md)
 and [scoreboard](m7-scoreboard.json) cover a different set of histories.
@@ -20,6 +25,18 @@ different set of questions. That set became part of the M7 development
 checks.
 
 The design notes below record the plan based on the audit of `c61defdc937b`. See [M1 measurements](m1-results.md), [M2 evidence and revision](m2-results.md), [M3 hydration](m3-results.md), [M4 retention and removal](m4-results.md), [M5 performance](m5-results.md) and [M6 integration](m6-results.md) for what shipped and the measured limits. The current [specifications](../../README.md), decision ledger and generated IDL still describe the product. These milestone numbers belong to this improvement effort and do not renumber the repository's P1a, P1b or P2 work.
+
+## M10 and M11 in parallel
+
+The [architecture](m10-m11-architecture.md) and
+[work order and release checks](m10-m11-verification.md) describe
+the evidence and CPU changes. See the [host guide](m10-m11-host.md)
+for protocol 1.3, the [regression report](m10-m11-regression.md)
+for 880 known checks and the [control report](m10-m11-checks.md)
+for transfer, extraction and restart tests. The
+[paired measurements](m10-m11-performance.md) and
+[scale tests](m10-m11-scale.md) cover latency, resource consumption
+and write capacity.
 
 ## M8 and M9 in parallel
 
@@ -47,6 +64,10 @@ flowchart LR
     H --> J[M9 · Resolve time and changes]
     I --> K[Joint assessment]
     J --> K
+    K --> L[M10 · Evaluate evidence and uncertainty]
+    K --> M[M11 · Reduce CPU and memory cost]
+    L --> N[Independent evaluation and load tests]
+    M --> N
 ```
 
 | Read first | First assignment | Deliverable for the next milestone |
