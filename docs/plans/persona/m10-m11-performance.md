@@ -133,3 +133,74 @@ shared worker. Pairing controls the input and schedule within each
 workload. It cannot attribute the entire difference between workloads
 to query length. Neither the isolated encoder improvement nor the
 longer-query median offsets the primary regression.
+
+## What failed under load
+
+The [diagnostic design](#diagnostic-for-failed-requests) was frozen at
+`2d2c1f4`. Each row below is one extra trial of 1,000 scheduled calls,
+including 600 Recall requests. All 56 failed requests returned `busy`.
+None of the 400 Captures failed.
+
+| Workload and build, in run order | Recall p50 / p95 / p99, ms | Late vectors | Busy Recall | Busy Context |
+|---|---:|---:|---:|---:|
+| Short M10/M11 | 36.88 / 61.90 / 102.75 | 5 | 0 | 0 |
+| Short M8/M9 | 83.52 / 275.65 / 550.89 | 202 | 6 | 1 |
+| Longer M8/M9 | 125.42 / 411.72 / 579.11 | 515 | 22 | 4 |
+| Longer M10/M11 | 119.36 / 404.10 / 540.82 | 461 | 9 | 14 |
+
+Even the short workloads were slower in this block than in the primary
+runs. A single block on a shared VM cannot separate host variability
+from changes in service demand. The failure codes apply only to these
+additional trials. The original measurements remain unchanged.
+
+### SQLite reader contention
+
+A final, candidate-only check replayed the longer list under seed 43.
+It compared each `busy` response message directly with the
+[reader checkout error](../../../crates/agent-memory-core/src/storage.rs#L66).
+This diagnostic used the same image, 25 arrivals/s and eight client
+workers. It was outside the paired trials. **Every one of 142 failures
+matched the 100 ms reader timeout.** There were 98 failed Recall calls
+out of 600 and 44 failed Context calls out of 300. All 100 Captures
+completed. A further 471 Recall calls reported a late vector.
+Recall took 222.95 / 866.16 / 1,179.69 ms. Its p99 delay before client
+start was 509.78 ms. This was the most congested run, so the magnitude
+should be treated as an overload observation.
+
+The [SQLite reader pool](../../../crates/agent-memory-store-sqlite/src/readers.rs)
+can report the same error at the per-store and global limits.
+[Recall](../../../crates/agent-memory-core/src/read/recall/mod.rs#L145)
+opens its snapshot before starting the vector branch and can hold a
+reader while waiting for the embedding. The diagnostic identifies
+where requests failed. It cannot say which limit was reached or how
+much of the hold time went to embedding, SQLite or other work.
+
+Measure checkout wait, connection hold time, embedding queue time and
+compute time separately. Test bounded query preparation before reader
+checkout where the privacy and cache keys permit it. Compare against
+reserving capacity for Context. Each candidate must retain a single
+consistent evidence snapshot, check deletion and policy at delivery,
+and count queueing from the original arrival. Increasing the timeout
+alone could move failures into the latency tail.
+
+## Distance scan in isolation
+
+An isolated harness used the two revisions' unchanged `popcount.rs`
+files and the same filtering, histogram and tie logic. It checked the
+exact ordered shortlist for 16 synthetic queries under two filters
+on 100,000 six-word codes, keeping 640 candidates. The dense filter
+admitted about 30/32 rows and the sparse filter about 1/32.
+For timing, build order alternated over 14 batches of 16 lookups.
+The table gives the median batch time per lookup, in milliseconds.
+
+| Admitted rows and queries | M8/M9 | M10/M11 |
+|---|---:|---:|
+| Dense, repeated | 0.535 | 0.420 |
+| Dense, different | 0.744 | 0.578 |
+| Sparse, repeated | 0.627 | 0.472 |
+| Sparse, different | 0.602 | 0.517 |
+
+The measured median savings were below 0.2 ms in every case. The
+batch ranges overlap. The [code-index tests](../../../crates/agent-memory-core/src/runtime/codes/tests/oracle.rs)
+check exact distances and output against an independent implementation.
+For end-to-end decisions use the service results above.

@@ -89,11 +89,19 @@ The [longer-query follow-up](m10-m11-performance.md#longer-query-results)
 exposed a further limit. With 25 arrivals per second, **57 of 3,000
 operations failed** and **870 of 1,800 Recall calls** reported late
 vectors. Only 892 Recall attempts succeeded without a reported vector
-problem. Peak daemon RSS rose above budget in two trials. In the
-[scale tests](m10-m11-scale.md), one familiar history retained 44/44
+problem. Peak daemon RSS rose above budget in two trials.
+
+In a [separate overload diagnostic](m10-m11-performance.md#sqlite-reader-contention),
+142 reads failed while waiting for a SQLite reader, including 44
+turn-start Context requests. The diagnostic identified a failure mode
+that affects the agent's ability to recover its operating context.
+The earlier paired trials recorded no error messages, so their failures
+cannot be attributed to this cause from the data available.
+
+In the [scale tests](m10-m11-scale.md), one familiar history retained 44/44
 checks at every size up to 100k, both with and without embeddings.
-This gives evidence about interference at scale, with limited evidence
-about new people or novel requests.
+This tests interference from a large archive. It tells us little about
+new people or novel requests.
 
 The locked release workspace passed **945 tests**. Each of the five
 opt-in tests also passed when run separately. Generated files matched.
@@ -118,9 +126,10 @@ support. Keep automatic personal updates under review.
    endpoint identity and action matching on paraphrases, reversed order,
    future plans, repeated actions and missing endpoints. Require two
    unambiguous dated witnesses before computing an interval.
-3. **Profile the common case under load.** Measure queueing, embedding,
-   lexical expansion, evidence checks and packing on the 12–20 token
-   workload. Alternate builds on identical stores. Repeat durable write
+3. **Protect turn-start Context under load.** Measure how long Recall
+   holds a SQLite reader while waiting for query embeddings. Test
+   bounded preparation and reader capacity for Context on both query
+   lists. Alternate builds on identical stores. Repeat durable write
    and fault tests on reference storage before changing batching.
 4. **Freeze another independent evaluation before iterating.** The
    176 questions in this report are now disclosed. Keep them for

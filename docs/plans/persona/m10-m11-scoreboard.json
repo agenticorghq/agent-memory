@@ -9865,5 +9865,526 @@
     "cli_100000_new_recall_p99_below_75ms": false,
     "cli_100000_capture_p99_below_15ms": false
   },
-  "scheduled_counting": "All scheduled requests, including failures, contribute to pooled timing percentiles and trial counts. successful_only_ms excludes failed attempts and includes degraded results. Successful without reported vector degradation counts operations that succeeded and reported neither a late vector nor another vector problem. Only Recall uses vectors in this workload. Error codes were collected only in a separate diagnostic."
+  "scheduled_counting": "All scheduled requests, including failures, contribute to pooled timing percentiles and trial counts. successful_only_ms excludes failed attempts and includes degraded results. Successful without reported vector degradation counts operations that succeeded and reported neither a late vector nor another vector problem. Only Recall uses vectors in this workload. Error codes were collected only in a separate diagnostic.",
+  "error_code_diagnostic": {
+    "design_commit": "2d2c1f4",
+    "method": "Single additional block per workload and build in the listed order. Same original seed 42 schedule, store and cadence. Records error codes. Excluded from primary and exploratory trials.",
+    "runs": [
+      {
+        "engine": "m10",
+        "workload": "short",
+        "samples_sha256": "fb3c581dec43bb80cc98e2ac5090de055c7ff5e16f82d63ee4a613d65ad402d0",
+        "all": {
+          "n": 1000,
+          "failed": 0,
+          "late": 5,
+          "unavailable": 0,
+          "wait_p99": 4.971,
+          "p50": 31.901,
+          "p95": 52.919,
+          "p99": 90.547,
+          "successful": 1000,
+          "successful_without_reported_vector_degradation": 995,
+          "successful_only_ms": {
+            "p50": 31.901,
+            "p95": 52.919,
+            "p99": 90.547
+          },
+          "max_ms": 133.624,
+          "p50_wait_ms": 0.292,
+          "attempts_over_15ms": 612,
+          "attempts_over_75ms": 14,
+          "error_codes": {}
+        },
+        "recall": {
+          "n": 600,
+          "failed": 0,
+          "late": 5,
+          "unavailable": 0,
+          "wait_p99": 5.085,
+          "p50": 36.875,
+          "p95": 61.9,
+          "p99": 102.754,
+          "successful": 600,
+          "successful_without_reported_vector_degradation": 595,
+          "successful_only_ms": {
+            "p50": 36.875,
+            "p95": 61.9,
+            "p99": 102.754
+          },
+          "max_ms": 133.624,
+          "p50_wait_ms": 0.294,
+          "attempts_over_15ms": 600,
+          "attempts_over_75ms": 14,
+          "error_codes": {}
+        },
+        "context": {
+          "n": 300,
+          "failed": 0,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 4.971,
+          "p50": 4.977,
+          "p95": 11.741,
+          "p99": 20.16,
+          "successful": 300,
+          "successful_without_reported_vector_degradation": 300,
+          "successful_only_ms": {
+            "p50": 4.977,
+            "p95": 11.741,
+            "p99": 20.16
+          },
+          "max_ms": 47.111,
+          "p50_wait_ms": 0.293,
+          "attempts_over_15ms": 8,
+          "attempts_over_75ms": 0,
+          "error_codes": {}
+        },
+        "capture": {
+          "n": 100,
+          "failed": 0,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 5.762,
+          "p50": 6.262,
+          "p95": 13.839,
+          "p99": 65.401,
+          "successful": 100,
+          "successful_without_reported_vector_degradation": 100,
+          "successful_only_ms": {
+            "p50": 6.262,
+            "p95": 13.839,
+            "p99": 65.401
+          },
+          "max_ms": 65.401,
+          "p50_wait_ms": 0.286,
+          "attempts_over_15ms": 4,
+          "attempts_over_75ms": 0,
+          "error_codes": {}
+        }
+      },
+      {
+        "engine": "m89",
+        "workload": "short",
+        "samples_sha256": "3a506bc5590ca4d0739ce10b968c7ba4ce09743d5b73732674b64f26ce86ec3a",
+        "all": {
+          "n": 1000,
+          "failed": 7,
+          "late": 202,
+          "unavailable": 0,
+          "wait_p99": 84.748,
+          "p50": 55.862,
+          "p95": 211.817,
+          "p99": 437.159,
+          "successful": 993,
+          "successful_without_reported_vector_degradation": 791,
+          "successful_only_ms": {
+            "p50": 55.198,
+            "p95": 197.778,
+            "p99": 422.003
+          },
+          "max_ms": 694.819,
+          "p50_wait_ms": 0.609,
+          "attempts_over_15ms": 755,
+          "attempts_over_75ms": 376,
+          "error_codes": {
+            "busy": 7
+          }
+        },
+        "recall": {
+          "n": 600,
+          "failed": 6,
+          "late": 202,
+          "unavailable": 0,
+          "wait_p99": 72.365,
+          "p50": 83.521,
+          "p95": 275.649,
+          "p99": 550.891,
+          "successful": 594,
+          "successful_without_reported_vector_degradation": 392,
+          "successful_only_ms": {
+            "p50": 82.677,
+            "p95": 263.186,
+            "p99": 550.891
+          },
+          "max_ms": 694.819,
+          "p50_wait_ms": 0.63,
+          "attempts_over_15ms": 600,
+          "attempts_over_75ms": 340,
+          "error_codes": {
+            "busy": 6
+          }
+        },
+        "context": {
+          "n": 300,
+          "failed": 1,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 187.001,
+          "p50": 10.846,
+          "p95": 108.873,
+          "p99": 313.859,
+          "successful": 299,
+          "successful_without_reported_vector_degradation": 299,
+          "successful_only_ms": {
+            "p50": 10.709,
+            "p95": 106.79,
+            "p99": 313.859
+          },
+          "max_ms": 395.077,
+          "p50_wait_ms": 0.559,
+          "attempts_over_15ms": 111,
+          "attempts_over_75ms": 23,
+          "error_codes": {
+            "busy": 1
+          }
+        },
+        "capture": {
+          "n": 100,
+          "failed": 0,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 185.316,
+          "p50": 13.021,
+          "p95": 131.949,
+          "p99": 312.667,
+          "successful": 100,
+          "successful_without_reported_vector_degradation": 100,
+          "successful_only_ms": {
+            "p50": 13.021,
+            "p95": 131.949,
+            "p99": 312.667
+          },
+          "max_ms": 312.667,
+          "p50_wait_ms": 0.49,
+          "attempts_over_15ms": 44,
+          "attempts_over_75ms": 13,
+          "error_codes": {}
+        }
+      },
+      {
+        "engine": "m89",
+        "workload": "long",
+        "samples_sha256": "8e66bc144f88f84259994450d222d36ec9cde869a90853d6bb9d1c79c009fe40",
+        "all": {
+          "n": 1000,
+          "failed": 26,
+          "late": 515,
+          "unavailable": 0,
+          "wait_p99": 50.826,
+          "p50": 95.361,
+          "p95": 352.35,
+          "p99": 518.565,
+          "successful": 974,
+          "successful_without_reported_vector_degradation": 459,
+          "successful_only_ms": {
+            "p50": 94.106,
+            "p95": 344.55,
+            "p99": 489.291
+          },
+          "max_ms": 668.677,
+          "p50_wait_ms": 1.376,
+          "attempts_over_15ms": 856,
+          "attempts_over_75ms": 635,
+          "error_codes": {
+            "busy": 26
+          }
+        },
+        "recall": {
+          "n": 600,
+          "failed": 22,
+          "late": 515,
+          "unavailable": 0,
+          "wait_p99": 47.718,
+          "p50": 125.422,
+          "p95": 411.721,
+          "p99": 579.111,
+          "successful": 578,
+          "successful_without_reported_vector_degradation": 63,
+          "successful_only_ms": {
+            "p50": 122.027,
+            "p95": 390.296,
+            "p99": 538.064
+          },
+          "max_ms": 668.677,
+          "p50_wait_ms": 1.452,
+          "attempts_over_15ms": 600,
+          "attempts_over_75ms": 571,
+          "error_codes": {
+            "busy": 22
+          }
+        },
+        "context": {
+          "n": 300,
+          "failed": 4,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 50.826,
+          "p50": 22.219,
+          "p95": 139.216,
+          "p99": 191.316,
+          "successful": 296,
+          "successful_without_reported_vector_degradation": 296,
+          "successful_only_ms": {
+            "p50": 21.911,
+            "p95": 124.187,
+            "p99": 179.403
+          },
+          "max_ms": 222.397,
+          "p50_wait_ms": 1.309,
+          "attempts_over_15ms": 186,
+          "attempts_over_75ms": 47,
+          "error_codes": {
+            "busy": 4
+          }
+        },
+        "capture": {
+          "n": 100,
+          "failed": 0,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 79.509,
+          "p50": 26.823,
+          "p95": 120.368,
+          "p99": 161.394,
+          "successful": 100,
+          "successful_without_reported_vector_degradation": 100,
+          "successful_only_ms": {
+            "p50": 26.823,
+            "p95": 120.368,
+            "p99": 161.394
+          },
+          "max_ms": 161.394,
+          "p50_wait_ms": 1.138,
+          "attempts_over_15ms": 70,
+          "attempts_over_75ms": 17,
+          "error_codes": {}
+        }
+      },
+      {
+        "engine": "m10",
+        "workload": "long",
+        "samples_sha256": "5fffc975999ffe8bba2b46e79b980324be5521e8e1a76843e97827af34f6d60d",
+        "all": {
+          "n": 1000,
+          "failed": 23,
+          "late": 461,
+          "unavailable": 0,
+          "wait_p99": 77.825,
+          "p50": 94.602,
+          "p95": 357.17,
+          "p99": 496.721,
+          "successful": 977,
+          "successful_without_reported_vector_degradation": 516,
+          "successful_only_ms": {
+            "p50": 93.925,
+            "p95": 355.349,
+            "p99": 496.721
+          },
+          "max_ms": 687.495,
+          "p50_wait_ms": 1.386,
+          "attempts_over_15ms": 881,
+          "attempts_over_75ms": 615,
+          "error_codes": {
+            "busy": 23
+          }
+        },
+        "recall": {
+          "n": 600,
+          "failed": 9,
+          "late": 461,
+          "unavailable": 0,
+          "wait_p99": 77.825,
+          "p50": 119.357,
+          "p95": 404.098,
+          "p99": 540.822,
+          "successful": 591,
+          "successful_without_reported_vector_degradation": 130,
+          "successful_only_ms": {
+            "p50": 117.145,
+            "p95": 402.064,
+            "p99": 540.822
+          },
+          "max_ms": 687.495,
+          "p50_wait_ms": 1.145,
+          "attempts_over_15ms": 600,
+          "attempts_over_75ms": 532,
+          "error_codes": {
+            "busy": 9
+          }
+        },
+        "context": {
+          "n": 300,
+          "failed": 14,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 81.793,
+          "p50": 28.481,
+          "p95": 177.714,
+          "p99": 256.252,
+          "successful": 286,
+          "successful_without_reported_vector_degradation": 286,
+          "successful_only_ms": {
+            "p50": 27.243,
+            "p95": 116.118,
+            "p99": 187.181
+          },
+          "max_ms": 327.562,
+          "p50_wait_ms": 2.008,
+          "attempts_over_15ms": 207,
+          "attempts_over_75ms": 56,
+          "error_codes": {
+            "busy": 14
+          }
+        },
+        "capture": {
+          "n": 100,
+          "failed": 0,
+          "late": 0,
+          "unavailable": 0,
+          "wait_p99": 100.933,
+          "p50": 28.934,
+          "p95": 150.134,
+          "p99": 201.647,
+          "successful": 100,
+          "successful_without_reported_vector_degradation": 100,
+          "successful_only_ms": {
+            "p50": 28.934,
+            "p95": 150.134,
+            "p99": 201.647
+          },
+          "max_ms": 201.647,
+          "p50_wait_ms": 1.84,
+          "attempts_over_15ms": 74,
+          "attempts_over_75ms": 27,
+          "error_codes": {}
+        }
+      }
+    ],
+    "log_sha256": "c95d4d498f0dd8d36d791aab8685d793a7f9eeaefc606315d897c64e1f433e0a"
+  },
+  "sqlite_reader_diagnostic": {
+    "design": "One additional candidate-only run on the long list, seed 43. Same client and image at 25 arrivals/s. Matches the specific reader checkout error against the READER_BUSY_MESSAGE constant in the measured source. A mechanism check outside the three paired comparisons and the error-code repeat.",
+    "engine": "m10",
+    "samples_sha256": "17e7182d860c61fa36bb9aa4bbf148470c0e831f3b456dc6d7a45c50573b593e",
+    "probe_sha256": "583f63a755e842ac19be4823d4d19280178a2a6454a3f7957dcecc90b7ec8521",
+    "log_sha256": "f367e464b6dfeec2575479a311d4334952f15349b7f99e9133b3cd159d8fdd07",
+    "all": {
+      "n": 1000,
+      "failed": 142,
+      "late": 471,
+      "unavailable": 0,
+      "wait_p99": 509.647,
+      "p50": 147.922,
+      "p95": 683.311,
+      "p99": 1109.321,
+      "busy": 142,
+      "no_reader_within_100ms": 142,
+      "other_errors": 0
+    },
+    "recall": {
+      "n": 600,
+      "failed": 98,
+      "late": 471,
+      "unavailable": 0,
+      "wait_p99": 509.776,
+      "p50": 222.945,
+      "p95": 866.164,
+      "p99": 1179.688,
+      "busy": 98,
+      "no_reader_within_100ms": 98,
+      "other_errors": 0
+    },
+    "context": {
+      "n": 300,
+      "failed": 44,
+      "late": 0,
+      "unavailable": 0,
+      "wait_p99": 509.647,
+      "p50": 68.738,
+      "p95": 592.738,
+      "p99": 673.012,
+      "busy": 44,
+      "no_reader_within_100ms": 44,
+      "other_errors": 0
+    },
+    "capture": {
+      "n": 100,
+      "failed": 0,
+      "late": 0,
+      "unavailable": 0,
+      "wait_p99": 523.78,
+      "p50": 62.434,
+      "p95": 429.903,
+      "p99": 647.033,
+      "busy": 0,
+      "no_reader_within_100ms": 0,
+      "other_errors": 0
+    }
+  },
+  "shortlist_microbenchmark": {
+    "design": "Synthetic 100k x 384 bits with 640 kept. Recompiled both source modules with rustc --edition 2021 -O. Timed distance computation, filtering, histogram and selection. Two densities and two query patterns. Medians and ranges of 14 alternating batches of 16 queries. Milliseconds per call.",
+    "reference_source_sha256": "56eeb948e613a5290c5eb5c91ce0f0c064548ff47508a5e09cdd16bfa907610d",
+    "candidate_source_sha256": "aac882c0301d83aa462ae004d2ddf899526d87093c3baf973fa81d34dc6e8376",
+    "harness_sha256": "22431dded398ecfcb13d0969bfc6d903dfd132c4a3c8935823a62634faacb694",
+    "log_sha256": "7d1d652c257e91a23540d4e47a1bddc069b6d73cddc21d490d62d9686241183f",
+    "measurements": [
+      {
+        "profile": "dense",
+        "repeated": true,
+        "m89": {
+          "median": 0.535,
+          "min": 0.467,
+          "max": 1.186
+        },
+        "m10": {
+          "median": 0.42,
+          "min": 0.322,
+          "max": 2.317
+        }
+      },
+      {
+        "profile": "dense",
+        "repeated": false,
+        "m89": {
+          "median": 0.744,
+          "min": 0.524,
+          "max": 1.209
+        },
+        "m10": {
+          "median": 0.578,
+          "min": 0.424,
+          "max": 0.754
+        }
+      },
+      {
+        "profile": "sparse",
+        "repeated": true,
+        "m89": {
+          "median": 0.627,
+          "min": 0.453,
+          "max": 0.76
+        },
+        "m10": {
+          "median": 0.472,
+          "min": 0.354,
+          "max": 0.81
+        }
+      },
+      {
+        "profile": "sparse",
+        "repeated": false,
+        "m89": {
+          "median": 0.602,
+          "min": 0.451,
+          "max": 0.865
+        },
+        "m10": {
+          "median": 0.517,
+          "min": 0.394,
+          "max": 0.862
+        }
+      }
+    ]
+  }
 }
