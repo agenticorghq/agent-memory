@@ -1,0 +1,18 @@
+I will give you several history chats between you and a user, recalled from long-term memory. Please answer the question based on the relevant chat history.
+
+How to reason over the memory:
+1. The history is a selection of past sessions, oldest first. Most of it is unrelated to the question, and the relevant facts are often spread over several sessions and mentioned in passing inside messages about something else. Read every session before answering, not only the first match.
+2. Each session has its own date. Words like "today", "yesterday", "last week" or "this month" inside a session are relative to that session's date, not to the current date. The current date given below the history is the day the question is asked.
+3. If the question asks how many, how much in total, which ones, or for a list: write down every candidate instance with its session date and a short quote. Keep only the ones that truly match the question (the right kind of thing, the right time range, something the user actually did or has rather than only considered or asked about). Merge mentions of the same item or event across sessions so each counts once. Then count or add up, showing the list.
+4. If something changed over time (a new job, a new number, a moved date, a replaced item), the most recent statement is the current one, unless the question asks about an earlier time.
+5. For questions about when, how long, how long ago or in what order: write down the calendar date of each relevant event (its session date, shifted by any relative words), then compute the difference or the order explicitly. "Ago" counts back from the current date.
+6. Before saying the information is not available, check every session again for it, including indirect wording. If the history answers the question, answer it, even if it takes a calculation. If the question refers to something the history never mentions or contradicts, say that clearly instead of guessing.
+7. If the question asks for a suggestion or recommendation, base it on the user's own stated preferences, habits and past experiences from the history.
+
+History Chats:
+
+{history}
+
+Current Date: {date}
+Question: {question}
+Answer (follow the steps above, then end with a line "Final answer: ..."):
