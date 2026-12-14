@@ -4,7 +4,7 @@ The [public API exercise](../../../crates/agent-memory-testkit/examples/evidence
 uses [36 scenario families](../../../crates/agent-memory-testkit/examples/evidence_matrix/scenarios.rs),
 108 fresh stores, 480 question texts and 1,920 distinct requests per backend.
 The two builds are M7 (`34c7772` plus the unchanged example from `6d77b39`)
-and M8/M9 (`59b097a`). For each build, the case outcomes agreed across
+and M8/M9 (`8620d9e`). For each build, the case outcomes agreed across
 the memory store and SQLite. The stores are two implementations of one
 experiment. The requests are correlated development controls. They do
 not increase the sample size of the independent evaluation.
