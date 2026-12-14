@@ -20,6 +20,8 @@ Read the [evidence and time architecture](m8-m9-architecture.md), the
 The [host guide](m8-m9-host.md) covers the API contract. The
 [regression report](m8-m9-regression.md) and
 [paired checks](m8-m9-paired.md) isolate property and time errors.
+The [independent evaluation](m8-m9-independent.md) scored 154/176, below
+the minimum of 173. Hold release.
 Both milestones share one integration and release decision. The intended
 long-lived host retains policy, identity, binding and commitment state even
 when a factual request yields an abstention.
