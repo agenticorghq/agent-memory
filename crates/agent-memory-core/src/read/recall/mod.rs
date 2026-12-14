@@ -142,7 +142,10 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
     let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
-    let snapshot = store.read()?;
+    let tracing = ctx.engine.recall_trace_on();
+    let checkout = tracing.then(Instant::now);
+    let snapshot = store.read_recall()?;
+    let acquired = tracing.then(Instant::now);
     let txn = snapshot.as_ref();
     let latest = txn.knowledge_revision()?;
     let knowledge = input.known_at_revision.map(Revision).unwrap_or(latest);
@@ -162,7 +165,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         include_untrusted: inc.untrusted == Some(true),
     };
     let rc = ctx.engine.recall_config();
-    let tracing = ctx.engine.recall_trace_on();
     let mut tr = trace::RecallTrace::default();
     let mut degraded: Vec<String> = Vec::new();
     if historical {
@@ -618,6 +620,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         &snippets,
         &v_hits,
         &lex,
+        (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
     )?;
     proof.annotate(&mut notes);
     let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
@@ -726,11 +729,17 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         }
     }
     drop(snapshot);
-    if !privacy.is_current(store.read()?.as_ref())? {
+    let released = tracing.then(Instant::now);
+    let Some(revision) = privacy.validated_revision(store.as_ref())? else {
         if retry {
             return handle_attempt(ctx, input_bytes, false);
         }
         return Err(ApiError::busy_because("privacy state changed during recall", 100));
+    };
+    if let (Some(checkout), Some(acquired), Some(released)) = (checkout, acquired, released) {
+        tr.reader_wait_us = trace::us(acquired.duration_since(checkout));
+        tr.reader_hold_us = trace::us(released.duration_since(acquired));
+        tr.validation_us = trace::us(released.elapsed());
     }
     if let Some(sid) = ctx.session_id().filter(|_| !historical) {
         ctx.engine.focus.touch(ctx.agent()?, &sid, &rule_seeds);
@@ -765,6 +774,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         out.text = packed.text.clone();
     }
     let mut o = Output::new(&out);
+    o.revision = Some(revision);
     o.text = Some(packed.text);
     o.tokens = Some(packed.tokens);
     o.truncated = packed.truncated;
@@ -774,20 +784,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     if tracing {
         tr.fuse_pack_us = trace::us(fuse_started.elapsed());
         tr.total_us = trace::us(ctx.started.elapsed());
-        tr.embed_timing = vb.timing.clone();
-        tr.received = Some(ctx.started);
-        if let Some(t) = &vb.timing {
-            let at = |x: Instant| trace::us(x.saturating_duration_since(ctx.started));
-            let begun = t.begun.lock().ok().and_then(|b| *b);
-            let ended = t.ended.lock().ok().and_then(|e| *e);
-            if let Some(b) = begun {
-                tr.embed_queue_us = trace::us(b.saturating_duration_since(t.submitted));
-                if let Some(e) = ended {
-                    tr.embed_run_us = trace::us(e.saturating_duration_since(b));
-                    tr.embed_done_at_us = Some(at(e));
-                }
-            }
-        }
+        tr.record_job(ctx.started, vb.timing.clone());
         ctx.engine.put_recall_trace(tr);
     }
     Ok(o)

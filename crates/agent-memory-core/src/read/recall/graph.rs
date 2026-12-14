@@ -209,7 +209,7 @@ impl Support {
     }
 }
 
-fn relational_mention(m: &Mention) -> bool {
+pub(super) fn relational_mention(m: &Mention) -> bool {
     matches!(
         MentionRole::try_from(m.role),
         Ok(MentionRole::Subject | MentionRole::Object | MentionRole::Mention)

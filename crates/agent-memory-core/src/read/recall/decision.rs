@@ -42,21 +42,11 @@ fn explicit_comparison(query: &str) -> bool {
     })
 }
 
-fn negated(tokens: &[fts::FtsToken]) -> bool {
-    tokens.iter().enumerate().any(|(i, t)| match t.text.as_str() {
-        // A comparative bounds a quantity or date without denying the event.
-        "no" | "not" if tokens.get(i + 2).is_some_and(|t| t.text == "than") => {
-            !matches!(tokens[i + 1].text.as_str(), "later" | "earlier" | "more" | "less" | "fewer")
-        }
-        "no" | "not" | "never" | "neither" | "without" | "cannot" => true,
-        _ => false,
-    })
-}
-
 mod reports;
 use reports::contradictory;
 
 mod attribute;
+mod linked;
 mod phrase;
 mod projection;
 mod property;
@@ -102,6 +92,7 @@ pub(super) fn decide(
     snippets: &[Snippet],
     vectors: &[(MemRid, f64)],
     lex: &lexical::LexResult,
+    link_scope: Option<&crate::read::privacy::Privacy>,
 ) -> Result<Decision, StoreError> {
     if ambiguous {
         return Ok(Decision::Ambiguous);
@@ -271,6 +262,18 @@ pub(super) fn decide(
     if topic.is_empty() {
         return Ok(Decision::Answerable);
     }
+    // Both witnesses must already be eligible. A linked question may
+    // depend on a second row whose subject is the first row's answer.
+    if let (Some(privacy), [owner]) = (link_scope, named) {
+        if let Some(choice) = linked::select(txn, privacy, query, *owner, &names, head)? {
+            return Ok(choice);
+        }
+    }
+    if scoped {
+        if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
+            return Ok(choice);
+        }
+    }
     // A scoped question cannot borrow a value from a snippet about a
     // different subject. Use only visible snippet text or its actual author.
     let evidence: Vec<_> = snippets
@@ -287,6 +290,9 @@ pub(super) fn decide(
     }
     if !scoped || direct.is_empty() {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
+    }
+    if evidence.is_empty() && reports::other_owner(query, &topic, &names, &eligible) {
+        return Ok(Decision::Abstain);
     }
     // Competing reports on a topic are not evidence for every property
     // of that topic. Recognized slots compare only their own observations.
@@ -309,17 +315,8 @@ pub(super) fn decide(
     if !detail && evidence.is_empty() && (best == 0 || best * 2 < strongest) {
         return Ok(Decision::Abstain);
     }
-    let facts: Vec<_> = aligned
-        .iter()
-        .filter(|(m, _, n)| m.kind() == Kind::Fact && *n > 0 && m.triple.is_none())
-        .collect();
-    for (i, (a, left, n)) in facts.iter().enumerate() {
-        for (b, right, m) in &facts[i + 1..] {
-            if *n >= 2 && *m >= 2 && reports::same_qualifiers(&qualifiers, left, right) && contradictory(&a.text, &b.text, left, right) {
-                return Ok(Decision::Conflict);
-            }
-        }
-    }
+    // The question-bound comparison ran above. Repeating an unqualified
+    // comparison here could report a conflict about a different property.
     // Compare the competing facts on the user's actual qualifiers. The last
     // word in a question can be a verb or a name unrelated to the requested slot.
     if support::alternatives(

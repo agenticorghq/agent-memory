@@ -12,6 +12,7 @@ pub(in crate::read::recall) enum Decision {
     Abstain,
     Ambiguous,
     Alternatives([MemRid; 2]),
+    Linked([MemRid; 2]),
     Conflict,
     Supported {
         memories: Vec<MemRid>,
@@ -76,6 +77,11 @@ impl Decision {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));
                 snippets.clear();
                 ("ambiguous", Some(Comparison::Reports(ids.len())))
+            }
+            Self::Linked(ids) => {
+                ranked.retain(|(m, _)| ids.contains(&m.rid));
+                snippets.clear();
+                ("answerable", Some(Comparison::Reports(ids.len())))
             }
             Self::Abstain => {
                 ranked.clear();

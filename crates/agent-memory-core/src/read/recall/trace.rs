@@ -26,6 +26,12 @@ impl EmbedTiming {
 /// Microseconds per branch of one call; `*_at_us` are counted from the call's receipt.
 #[derive(Debug, Default, Clone)]
 pub struct RecallTrace {
+    /// Time to acquire the main reader and establish the evidence snapshot.
+    pub reader_wait_us: u64,
+    /// Time holding that snapshot, including the vector wait and release.
+    pub reader_hold_us: u64,
+    /// Fresh snapshot, privacy validation and response revision.
+    pub validation_us: u64,
     /// Receipt to the embedding being queued: spotting, rules and the walk run first, unless
     /// `recall.embed_first`.
     pub pre_embed_us: u64,
@@ -65,6 +71,22 @@ pub struct RecallTrace {
 }
 
 impl RecallTrace {
+    pub(super) fn record_job(&mut self, received: Instant, timing: Option<Arc<EmbedTiming>>) {
+        self.received = Some(received);
+        self.embed_timing = timing;
+        if let Some(t) = &self.embed_timing {
+            let begun = t.begun.lock().ok().and_then(|b| *b);
+            let ended = t.ended.lock().ok().and_then(|e| *e);
+            if let Some(b) = begun {
+                self.embed_queue_us = us(b.saturating_duration_since(t.submitted));
+                if let Some(e) = ended {
+                    self.embed_run_us = us(e.saturating_duration_since(b));
+                    self.embed_done_at_us = Some(us(e.saturating_duration_since(received)));
+                }
+            }
+        }
+    }
+
     /// Fills the embedding's numbers from its clock, waiting up to `wait` for a late one to end.
     pub fn finish_embedding(&mut self, wait: std::time::Duration) {
         let (Some(t), Some(rx)) = (self.embed_timing.clone(), self.received) else {

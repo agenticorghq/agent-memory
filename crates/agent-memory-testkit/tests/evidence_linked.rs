@@ -1,0 +1,207 @@
+//! Public API checks for linked evidence completeness and withholding.
+#![forbid(unsafe_code)]
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use agent_memory_core::pipeline::PipelineControl;
+use agent_memory_core::ports::{SeqIds, VirtualClock};
+use agent_memory_core::{Caller, Engine, EngineConfig};
+use agent_memory_testkit::BackendKind;
+use serde_json::{json, Value};
+
+const AGENT: &str = "agt_evidence_linked";
+const NOW: &str = "2026-03-10T12:00:00.000Z";
+
+struct Fx {
+    engine: Engine,
+    _dir: Option<agent_memory_testkit::backends::TempDir>,
+}
+fn fx(kind: BackendKind) -> Fx {
+    let inst = kind.make().unwrap();
+    let engine = Engine::open(
+        EngineConfig::default(),
+        inst.backend,
+        Arc::new(VirtualClock::new(agent_memory_core::proto::time::parse_ms(NOW).unwrap())),
+        Arc::new(SeqIds::new(191)),
+    );
+    let f = Fx { engine, _dir: inst.dir };
+    f.admin("AgentCreate", json!({}), json!({"agent_id":AGENT,"display_name":"Evidence linked"}));
+    f
+}
+fn both(f: impl Fn(BackendKind)) {
+    f(BackendKind::Memory);
+    f(BackendKind::Sqlite);
+}
+impl Fx {
+    fn call(&self, caller: &Caller, method: &str, meta: Value, input: Value) -> Value {
+        self.engine
+            .handle_json(caller, method, &json!({"meta":meta,"input":input}).to_string())
+            .to_amp_json()
+            .to_value()
+    }
+    fn admin(&self, method: &str, mut meta: Value, input: Value) -> Value {
+        if !meta.is_object() {
+            meta = json!({});
+        }
+        if method != "AgentCreate" {
+            meta["agent"] = json!(AGENT);
+        }
+        let out = self.call(&Caller::admin("adm_evidence_linked"), method, meta, input);
+        assert!(out["error"].is_null(), "{method}: {out}");
+        out["data"].clone()
+    }
+    fn remember(&self, text: &str, about: &[&str]) {
+        self.admin(
+            "Remember",
+            json!({}),
+            json!({"kind":"fact","text":text,"about":about,"valid_from":"2026-03-01T00:00:00Z"}),
+        );
+    }
+    fn settle(&self) {
+        self.engine
+            .drain(Some(&AGENT.to_string()), Instant::now() + Duration::from_secs(30))
+            .unwrap();
+    }
+    fn recall(&self, q: &str, about: &[&str], extra: Value) -> Value {
+        let mut input = json!({"query":q,"about":about,"k":20,"max_tokens":2000});
+        for (k, v) in extra.as_object().unwrap() {
+            input[k] = v.clone();
+        }
+        let out = self.call(
+            &Caller::agent(AGENT, "dev_evidence_linked"),
+            "Recall",
+            json!({"agent":AGENT,"render":"text"}),
+            input,
+        );
+        assert!(out["error"].is_null(), "{out}");
+        out
+    }
+}
+
+#[test]
+fn linked_question_requires_complete_bridge_evidence() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember(
+            "Mara told Elias that the blueprints were stored in the west archive.",
+            &["Mara", "Elias"],
+        );
+        f.remember("Elias works from the Harbor office.", &["Elias"]);
+        f.settle();
+        let q = "What did Mara say about the blueprints? Where is Elias's office?";
+        let full = f.recall(q, &["Mara"], json!({}));
+        assert_eq!(full["data"]["answer_status"], "answerable", "{kind:?}: {full}");
+        assert!(
+            full["data"].to_string().contains("west archive") && full["data"].to_string().contains("Harbor office"),
+            "{kind:?}: {full}"
+        );
+        assert_eq!(full["data"]["memories"].as_array().unwrap().len(), 2);
+        for field in ["text", "memories"] {
+            let delivered = full["data"][field].to_string();
+            assert!(
+                delivered.contains("west archive") && delivered.contains("Harbor office"),
+                "{kind:?}: {full}"
+            );
+        }
+        for extra in [json!({"k":1}), json!({"max_tokens":5})] {
+            let cut = f.recall(q, &["Mara"], extra);
+            assert_eq!(cut["data"]["answer_status"], "abstain", "{kind:?}: {cut}");
+            assert!(
+                !cut["data"].to_string().contains("west archive") && !cut["data"].to_string().contains("Harbor office"),
+                "{kind:?}: {cut}"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_shared_modifier_or_a_plan_cannot_supply_a_location() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("Amin maintains Bea's orchard pump.", &["Bea", "Amin"]);
+        f.remember("Amin keeps his spare motor in the attic.", &["Amin"]);
+        f.remember("Amin plans to put his spare seal in the closet.", &["Amin"]);
+        f.remember("Amin checked his spare seal at noon.", &["Amin"]);
+        f.settle();
+        let q = "Who maintains Bea's orchard pump, and where does that person keep his spare seal?";
+        let withheld = f.recall(q, &["Bea"], json!({}));
+        assert_eq!(withheld["data"]["answer_status"], "abstain", "{kind:?}: {withheld}");
+        assert!(withheld["data"]["memories"].as_array().unwrap().is_empty());
+        f.remember("Amin keeps his spare seal in the red tool chest.", &["Amin"]);
+        f.settle();
+        let found = f.recall(q, &["Bea"], json!({}));
+        assert_eq!(found["data"]["answer_status"], "answerable", "{kind:?}: {found}");
+        assert!(found["data"]["text"].as_str().unwrap().contains("red tool chest"));
+        assert_eq!(found["data"]["memories"].as_array().unwrap().len(), 2);
+        f.remember("Amin keeps his spare seal on the top shelf.", &["Amin"]);
+        f.settle();
+        let ambiguous = f.recall(q, &["Bea"], json!({}));
+        assert_eq!(ambiguous["data"]["answer_status"], "abstain", "{kind:?}: {ambiguous}");
+        assert!(ambiguous["data"]["memories"].as_array().unwrap().is_empty());
+    });
+}
+
+#[test]
+fn linked_question_does_not_cross_missing_or_different_bridge() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember(
+            "Nina told Oliver that the brass compass is in the north cabinet.",
+            &["Nina", "Oliver"],
+        );
+        f.settle();
+        let q = "What did Nina say about the compass? Where does Oliver keep his maps?";
+        let missing = f.recall(q, &["Nina"], json!({}));
+        assert_eq!(missing["data"]["answer_status"], "abstain", "{kind:?}: {missing}");
+        assert!(!missing["data"].to_string().contains("north cabinet"));
+
+        let g = fx(kind);
+        g.remember(
+            "Nina told Oliver that the brass compass is in the north cabinet.",
+            &["Nina", "Oliver"],
+        );
+        g.remember("Priya keeps her maps in the glass studio.", &["Priya"]);
+        g.settle();
+        let mismatch = g.recall(q, &["Nina"], json!({}));
+        assert_eq!(mismatch["data"]["answer_status"], "abstain", "{kind:?}: {mismatch}");
+        assert!(!mismatch["data"].to_string().contains("glass studio"));
+    });
+}
+
+#[test]
+fn opposite_state_conflicts_but_qualified_reports_are_compatible() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("A signed inspection says the greenhouse valve was open at noon.", &["Tessa"]);
+        f.remember("A signed inspection says the greenhouse valve was closed at noon.", &["Tessa"]);
+        f.settle();
+        let conflict = f.recall("Was Tessa's greenhouse valve open at noon?", &["Tessa"], json!({}));
+        assert_eq!(conflict["data"]["answer_status"], "conflict", "{kind:?}: {conflict}");
+        let cut = f.recall("Was Tessa's greenhouse valve open at noon?", &["Tessa"], json!({"k":1}));
+        assert_eq!(cut["data"]["answer_status"], "conflict", "{kind:?}: {cut}");
+        assert!(cut["data"]["memories"].as_array().unwrap().is_empty());
+        assert!(!cut["data"]["text"].as_str().unwrap_or("").contains("signed inspection"));
+
+        let g = fx(kind);
+        g.remember("At the morning inspection, Tessa's greenhouse valve was open.", &["Tessa"]);
+        g.remember("At the evening inspection, Tessa's greenhouse valve was closed.", &["Tessa"]);
+        g.settle();
+        let qualified = g.recall("Was Tessa's greenhouse valve open in the morning?", &["Tessa"], json!({}));
+        assert_eq!(qualified["data"]["answer_status"], "answerable", "{kind:?}: {qualified}");
+
+        let h = fx(kind);
+        h.remember(
+            "A signed inspection says Noel's greenhouse valve was open at noon.",
+            &["Tessa", "Noel"],
+        );
+        h.remember(
+            "A signed inspection says Noel's greenhouse valve was closed at noon.",
+            &["Tessa", "Noel"],
+        );
+        h.settle();
+        let unrelated = h.recall("Was Tessa's greenhouse valve open at noon?", &["Tessa"], json!({}));
+        assert_eq!(unrelated["data"]["answer_status"], "abstain", "{kind:?}: {unrelated}");
+        assert!(unrelated["data"]["memories"].as_array().unwrap().is_empty());
+    });
+}
