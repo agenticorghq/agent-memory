@@ -1,0 +1,146 @@
+# M8 and M9 release assessment
+
+**Hold release.** On four new histories the joint build passed **154/176**
+checks. M7 passed **149/176** on the same histories. The
+[predeclared minimum](m8-m9-verification.md) was 173. A host that
+delegates its memory to this build can miss two real experiences or
+receive a related fact in response to a question with no answer.
+
+| What the agent needs | What the first independent test found | Consequence for the host |
+|---|---|---|
+| A source for each claim | Unsupported material appeared on 9 of 44 negative Recall requests, down from 19. | Check the subject and requested property in the cited observation before relying on it. |
+| A usable history | Seven previously successful temporal requests lost their evidence. They included all four new interval questions. | Treat a missing comparison as unknown. Do not infer that the events never happened. |
+| Continuity through uncertainty | No mandatory rule was missed in 20 checks. Three conflicts and three ambiguous requests still failed. | Keep identity, policy and commitments active. Ask for clarification before changing state. |
+| A durable record | Fifty forced process restarts preserved every checked acknowledgment. Physical power loss remains untested. | Keep the receipt and distinguish capture from extraction or confirmation. |
+| Predictable resource use | At 100k and 25 requests/s, Recall median and peak daemon RSS exceeded their budgets in every trial. | Size capacity on the target device before enabling continuous use. |
+
+M8 binds the requested property and subject to eligible evidence. M9
+distinguishes effective time from knowledge time and adds an optional
+`RecallOutput.event_span`. The references for a computed interval must
+survive packing together. The count measures UTC calendar dates crossed.
+The [host guide](m8-m9-host.md) explains the contract, including old clients,
+zero days and missing spans. The changes add no production dependency,
+schema migration, persistent per-agent cache or remote inference on reads.
+
+The [architecture](m8-m9-architecture.md) and [work split](m8-m9-work.md)
+preceded implementation. These milestones share the decision and packing
+path. The measurements compare the integrated engine at `8620d9e` with
+the M7 checkout at `34c7772`. They cannot attribute the net change to
+either milestone alone.
+
+## Quality and token cost
+
+| Evaluation | M7 | M8/M9 |
+|---|---:|---:|
+| [First independent comparison](m8-m9-independent.md) | 149/176 | 154/176 |
+| Complete primary evidence at 10 on those histories | 67/68 | 60/68 |
+| Precision of explicit refusals | 25/26 | 35/43 |
+| Empty packs when evidence was needed | 1 | 8 |
+| Recall tokens, mean / median / p95 | 297.4 / 286 / 542 | 211.7 / 86 / 542 |
+| [Known histories](m8-m9-regression.md), including the disclosed M7 audit | 672/704 | 692/704 |
+| [Paired development variations](m8-m9-paired.md), each store | 192/1,920 | 1,885/1,920 |
+
+The new histories produced 14 gains and nine losses. The descriptive
+range for the paired change spans −1.14 to +6.82 percentage points.
+Fewer tokens sometimes reflect missing evidence. The 35 losses in
+the paired variations were all positive property questions using
+unfamiliar wording. They expose a cost of strict word matching even
+when a property really is present. Neither development set counts
+toward independent accuracy. Both strict independent runs completed
+and returned failure. The runtime stayed frozen after disclosure.
+
+### Transfer to existing workloads
+
+| Workload | M7 | M8/M9 |
+|---|---:|---:|
+| LongMemEval-S complete positive evidence at 10 | 28/30 | 28/30 |
+| LongMemEval-S negative requests returning material | 5/5 | 4/5 |
+| Exact calendar resolution / correctly unresolved | 72/72 and 24/24 | 72/72 and 24/24 |
+| Mean binary Recall@50 on 1,000 held-out sentences | .9963 | .9963 |
+| BEIR Natural Questions default NDCG / Recall at 10 | .5297 / .7432 | .5297 / .7432 |
+
+On the fixed 30 positive LongMemEval-S questions, Recall / NDCG / MRR /
+F1 at 10 stayed .9722 / .8302 / .7883 / .2562. Natural Questions used
+100,000 passages and 3,452 judged queries. Unwindowed BM25 scored
+.5335 / .7505 and took 224 seconds against 21 for the default.
+
+Extraction replay exited zero but failed 20/20 jobs on both builds due
+to missing recordings. No jobs were submitted and no memories resulted.
+The calendar controls cover date resolution only. The
+[M7 live extraction trial](m7-extraction.md) remains the last separate
+live measurement. Treat automatic extraction as supervised.
+
+## Mixed traffic at 100,000 memories
+
+Times are p50 / p95 / p99 in milliseconds from scheduled arrival to
+completion. This includes client queueing and process startup.
+
+| Operation | Calls per build | M7 | M8/M9 |
+|---|---:|---:|---:|
+| Recall | 1,800 | 26.700 / 36.221 / 54.859 | 26.072 / 33.659 / 43.883 |
+| Context | 900 | 3.044 / 4.553 / 11.038 | 3.036 / 4.245 / 6.940 |
+| Capture | 300 | 3.913 / 5.520 / 32.860 | 3.910 / 6.029 / 10.293 |
+
+- **Recall** missed the 25 ms median target. Both pooled p99s stayed
+  below 75 ms. Eleven M7 requests and four candidate requests exceeded
+  75 ms. The candidate maximum was 102.09 ms.
+- **Capture** met the 15 ms p99 target on the pooled candidate sample.
+  One candidate request reached 46.55 ms. In that trial the p99 of
+  100 samples equals the maximum by the chosen index convention.
+- **Daemon RSS** peaked at 584,176 KiB on M7 and 548,128 KiB on the
+  candidate. All candidate trials exceeded 512 MiB, reaching 535.3,
+  525.3 and 514.1 MiB. A smaller peak in this sample cannot establish
+  a durable reduction.
+- **Availability** was 3,000 completed calls per build. One Recall in
+  each build had a late vector. None reported unavailable vectors.
+
+Each trial used an independent copy of the same synthetic snapshot,
+a warmed Granite 384 model and the shipping CLI over pinned loopback
+TLS. An eight-worker client scheduled one request every 40 ms. Seeds
+42, 43 and 44 shuffled 600 distinct queries, 300 Context calls and
+100 small Captures per trial. Each pair used the same sequence.
+The candidate ran second, first and second. The three paired median
+differences for Recall averaged −0.546 ms. Resampling the three pairs
+gives a descriptive range of −1.636 to +0.256 ms. There is too little
+evidence to claim a speedup.
+
+The machine was a Linux cloud worker with AMD EPYC 9V74, a two-core
+quota and 8 GiB limit. Builds used Rust 1.100.1, the lockfile and
+release optimization. The CLI used its shipping profile. Sorted CLI
+samples use zero-based index `min(n − 1, floor(n × p))`. The small
+Capture sample makes the tail particularly sensitive to one slow write.
+
+## Verification and limits
+
+The locked release workspace completed with **922 passed, zero failed
+and five ignored**. All five opt-in tests passed separately, including
+the CLI budgets, reranker timing, two latency tests and crash loop.
+Generated contracts passed `agent-memory-codegen check`. The crash
+test used nine agents, 50 forced kills, 121,762 acknowledged writes
+and 199,445 presence checks across restarts. It found zero lost and
+zero duplicated writes.
+
+The in-memory, SQLite and server trace runs each passed 7,238 steps
+with 61 skipped and zero failures. Extended SQLite S7, S10 and S11
+passed 82, 54 and 122 steps respectively. S10 also passed all 54
+steps on the memory backend and with vectors disabled. No private
+or erased source surfaced in the new histories. The nine prohibited
+hits were unrelated answers from permitted records. The workspace
+includes authorization, trust, erasure, revision and compatibility
+tests. The Linux keyring test permits an early return on an unsupported
+host, so successful keyring storage is unconfirmed here.
+
+An early model reload under contention took 2.61 seconds against a
+two-second limit. A development run also exhausted temporary storage
+while workloads overlapped. Separate runs resolved the resource
+conflict. The final workspace passed and an isolated reload took
+570 ms. The earlier observations still matter when sizing a busy worker.
+
+The host denied creation of the network namespace for `recall-e2e`.
+The loopback results measure a real CLI and daemon without namespace
+isolation. LazyFS was unavailable and the block-level runner lacked
+device-mapper and loop devices. Run both storage checks on the target
+stack before relying on power-loss recovery. Follow the
+[verification runbook](verification.md) for the suite and the
+[independent protocol](m8-m9-independent.md#reproduction-and-integrity)
+for the first comparison.
