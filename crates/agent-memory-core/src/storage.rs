@@ -170,6 +170,10 @@ pub trait Store: Send + Sync {
     fn schema_version(&self) -> Result<SchemaVersion, StoreError>;
     /// A consistent snapshot of this store for the life of the transaction.
     fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError>;
+    /// A snapshot for Recall evidence collection. Backends may limit concurrent long reads.
+    fn read_recall(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
+        self.read()
+    }
     /// Called only by the store's writer lane.
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError>;
     fn close(&self) -> Result<(), StoreError>;

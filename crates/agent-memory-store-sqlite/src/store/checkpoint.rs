@@ -133,7 +133,7 @@ mod tests {
             assert!(frames(s) > 0);
             assert_eq!(count(), 0);
             old.execute_batch("ROLLBACK").unwrap();
-            s.give_back(old);
+            drop(old);
             s.checkpoint_gate.lock().unwrap().last_probe = None;
             s.passive_checkpoint().unwrap();
             assert_eq!(frames(s), 0);
@@ -171,7 +171,7 @@ mod tests {
             );
             s.writer.put(c);
             old.execute_batch("ROLLBACK").unwrap();
-            s.give_back(old);
+            drop(old);
         });
     }
 

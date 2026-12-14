@@ -3,16 +3,18 @@
 //! (default `max_open / 2`) reader connections, kept with the most recently used stores. A store
 //! that needs a reader when the global budget is spent takes the idle connection of the least
 //! recently used other store; with every reader in use it waits up to 100 ms, then answers `Busy`.
+//! Recall snapshots have a lower per-store cap so they leave room for ordinary readers.
 //!
-//! Lock order: the budget's lock, then a pool's lock; a pool's own lock is never held while
-//! calling into the budget.
+//! Lock order: the budget's lock, then pool locks. Checkout waits on the budget's condition
+//! variable with all pool locks released and neither reader capacity nor a Recall slot held.
 
 use std::collections::HashMap;
+use std::ops::Deref;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use agent_memory_core::storage::{StoreError, StoreErrorKind};
+use agent_memory_core::storage::{StoreError, StoreErrorKind, READER_BUSY_MESSAGE};
 use rusqlite::Connection;
 
 /// How long a request waits for a reader (storage §7.2).
@@ -23,6 +25,8 @@ struct BudgetInner {
     /// Reader connections alive in the process (idle and in use).
     live: usize,
     pools: HashMap<u64, Weak<PoolShared>>,
+    #[cfg(test)]
+    waiting: usize,
 }
 
 /// The process-wide reader budget.
@@ -69,7 +73,6 @@ impl ReaderBudget {
             budget: self.clone(),
             last_use: AtomicU64::new(self.tick.fetch_add(1, Ordering::Relaxed)),
             state: Mutex::new(PoolState::default()),
-            cv: Condvar::new(),
         });
         self.inner
             .lock()
@@ -79,22 +82,16 @@ impl ReaderBudget {
         p
     }
 
-    /// Reserves one global slot for `me`: a free one, or the idle connection of the least
-    /// recently used other store (its slot is taken over); waits until `deadline` for one.
-    fn reserve(&self, me: &PoolShared, deadline: Instant) -> Result<(), StoreError> {
-        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        loop {
-            if g.live < self.max {
-                g.live += 1;
-                return Ok(());
-            }
+    /// Close an idle reader so its global slot can be reused.
+    fn evict_idle(g: &BudgetInner, me: u64, deadline: Instant) -> bool {
+        while Instant::now() < deadline {
             let mut best: Option<(u64, Arc<PoolShared>)> = None;
             for w in g.pools.values() {
                 let Some(p) = w.upgrade() else { continue };
-                if p.id == me.id {
+                if p.id == me {
                     continue;
                 }
-                let has_idle = p.state.try_lock().map(|s| !s.idle.is_empty()).unwrap_or(false);
+                let has_idle = !p.state.lock().unwrap_or_else(|e| e.into_inner()).idle.is_empty();
                 if has_idle {
                     let last = p.last_use.load(Ordering::Relaxed);
                     if best.as_ref().is_none_or(|(l, _)| last < *l) {
@@ -102,35 +99,61 @@ impl ReaderBudget {
                     }
                 }
             }
-            if let Some((_, victim)) = best {
-                let taken = {
-                    let mut st = victim.state.lock().unwrap_or_else(|e| e.into_inner());
-                    let c = st.idle.pop();
-                    if c.is_some() {
-                        st.live -= 1;
-                    }
-                    c
-                };
-                if let Some(c) = taken {
-                    // The slot moves from the victim to the caller; `live` is unchanged.
-                    drop(c);
-                    return Ok(());
+            let Some((_, victim)) = best else {
+                return false;
+            };
+            let taken = {
+                let mut st = victim.state.lock().unwrap_or_else(|e| e.into_inner());
+                let c = st.idle.pop();
+                if c.is_some() {
+                    st.live -= 1;
                 }
-                continue;
+                c
+            };
+            // Another reader may take the chosen connection without the budget lock.
+            if let Some(c) = taken {
+                drop(c);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn reserve_slot(&self, g: &mut BudgetInner, me: u64, deadline: Instant) -> bool {
+        if g.live == self.max {
+            return Self::evict_idle(g, me, deadline);
+        }
+        g.live += 1;
+        true
+    }
+
+    fn acquire<'p>(&self, pool: &'p PoolShared, kind: ReaderKind, deadline: Instant) -> Result<ReaderLease<'p>, StoreError> {
+        let mut budget = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        while Instant::now() < deadline {
+            {
+                let mut state = pool.state.lock().unwrap_or_else(|e| e.into_inner());
+                if pool.admits(&state, kind) {
+                    if let Some(c) = state.idle.pop() {
+                        return Ok(pool.lease(&mut state, kind, Some(c)));
+                    }
+                    if state.live < pool.per_store && self.reserve_slot(&mut budget, pool.id, deadline) {
+                        state.live += 1;
+                        return Ok(pool.lease(&mut state, kind, None));
+                    }
+                }
             }
             let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(StoreError::new(
-                    StoreErrorKind::Busy,
-                    agent_memory_core::storage::READER_BUSY_MESSAGE,
-                ));
+            #[cfg(test)]
+            {
+                budget.waiting += 1;
             }
-            g = self
-                .cv
-                .wait_timeout(g, left.min(Duration::from_millis(5)))
-                .unwrap_or_else(|e| e.into_inner())
-                .0;
+            budget = self.cv.wait_timeout(budget, left).unwrap_or_else(|e| e.into_inner()).0;
+            #[cfg(test)]
+            {
+                budget.waiting -= 1;
+            }
         }
+        Err(StoreError::new(StoreErrorKind::Busy, READER_BUSY_MESSAGE))
     }
 
     fn release(&self, n: usize) {
@@ -141,6 +164,7 @@ impl ReaderBudget {
 
     fn wake(&self) {
         let _g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        // A waiter may still be ineligible for a connection because of its store or its role.
         self.cv.notify_all();
     }
 }
@@ -148,8 +172,9 @@ impl ReaderBudget {
 #[derive(Default)]
 struct PoolState {
     idle: Vec<Connection>,
-    /// Connections of this store alive (idle and in use).
+    /// Connections idle, in use or opening.
     live: usize,
+    recall: usize,
 }
 
 struct PoolShared {
@@ -158,7 +183,63 @@ struct PoolShared {
     budget: Arc<ReaderBudget>,
     last_use: AtomicU64,
     state: Mutex<PoolState>,
-    cv: Condvar,
+}
+
+impl PoolShared {
+    fn admits(&self, state: &PoolState, kind: ReaderKind) -> bool {
+        kind == ReaderKind::Ordinary || state.recall < self.per_store.saturating_sub(1).max(1)
+    }
+
+    fn lease(&self, state: &mut PoolState, kind: ReaderKind, conn: Option<Connection>) -> ReaderLease<'_> {
+        state.recall += usize::from(kind == ReaderKind::Recall);
+        ReaderLease { pool: self, kind, conn }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReaderKind {
+    Ordinary,
+    Recall,
+}
+
+/// Holds both the reader slot and (for Recall) the long-read permit.
+pub(crate) struct ReaderLease<'p> {
+    pool: &'p PoolShared,
+    kind: ReaderKind,
+    conn: Option<Connection>,
+}
+
+impl Deref for ReaderLease<'_> {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        self.conn.as_ref().expect("checked-out reader")
+    }
+}
+
+impl Drop for ReaderLease<'_> {
+    fn drop(&mut self) {
+        let reusable = self
+            .conn
+            .take()
+            .filter(|c| c.is_autocommit() || c.execute_batch("ROLLBACK").is_ok());
+        let freed = reusable.is_none();
+        let p = self.pool;
+        {
+            let mut state = p.state.lock().unwrap_or_else(|e| e.into_inner());
+            state.recall -= usize::from(self.kind == ReaderKind::Recall);
+            if let Some(c) = reusable {
+                state.idle.push(c);
+            } else {
+                state.live -= 1;
+            }
+        }
+        if freed {
+            p.budget.release(1);
+        } else {
+            p.budget.wake();
+        }
+    }
 }
 
 /// One store's readers.
@@ -198,58 +279,25 @@ impl ReaderPool {
 
     /// A pooled connection, or a new one from `open` when the store and the process are below
     /// their limits, or one freed within 100 ms; else `Busy`.
-    pub fn take(&self, open: impl FnOnce() -> Result<Connection, StoreError>) -> Result<Connection, StoreError> {
+    pub fn take(&self, kind: ReaderKind, open: impl FnOnce() -> Result<Connection, StoreError>) -> Result<ReaderLease<'_>, StoreError> {
+        let deadline = Instant::now() + WAIT;
         let p = &self.shared;
         self.touch();
-        let deadline = Instant::now() + WAIT;
-        let mut g = p.state.lock().unwrap_or_else(|e| e.into_inner());
-        loop {
-            if let Some(c) = g.idle.pop() {
-                return Ok(c);
-            }
-            if g.live < p.per_store {
-                g.live += 1;
-                drop(g);
-                let made = p
-                    .budget
-                    .reserve(p, deadline)
-                    .and_then(|()| open().inspect_err(|_| p.budget.release(1)))
-                    .inspect(|_| {
-                        p.budget.opened.fetch_add(1, Ordering::Relaxed);
-                    });
-                if made.is_err() {
-                    let mut g = p.state.lock().unwrap_or_else(|e| e.into_inner());
-                    g.live -= 1;
-                    p.cv.notify_one();
+        // An idle connection at this store needs only its local lock.
+        {
+            let mut state = p.state.lock().unwrap_or_else(|e| e.into_inner());
+            if p.admits(&state, kind) {
+                if let Some(c) = state.idle.pop() {
+                    return Ok(p.lease(&mut state, kind, Some(c)));
                 }
-                return made;
             }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(StoreError::new(
-                    StoreErrorKind::Busy,
-                    agent_memory_core::storage::READER_BUSY_MESSAGE,
-                ));
-            }
-            g = p.cv.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner()).0;
         }
-    }
-
-    /// Returns a connection whose transaction ended cleanly.
-    pub fn give_back(&self, c: Connection) {
-        let p = &self.shared;
-        p.state.lock().unwrap_or_else(|e| e.into_inner()).idle.push(c);
-        p.cv.notify_one();
-        p.budget.wake();
-    }
-
-    /// A connection that cannot be reused is dropped and its slots freed.
-    pub fn discard(&self, c: Connection) {
-        drop(c);
-        let p = &self.shared;
-        p.state.lock().unwrap_or_else(|e| e.into_inner()).live -= 1;
-        p.cv.notify_one();
-        p.budget.release(1);
+        let mut lease = p.budget.acquire(p, kind, deadline)?;
+        if lease.conn.is_none() {
+            lease.conn = Some(open()?);
+            p.budget.opened.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(lease)
     }
 
     /// Keeps the idle connections for which `keep` answers true (it may change them in place) and
@@ -288,5 +336,103 @@ impl Drop for ReaderPool {
         b.pools.remove(&p.id);
         b.live = b.live.saturating_sub(n);
         p.budget.cv.notify_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+
+    use super::*;
+
+    fn checkout(pool: &ReaderPool, kind: ReaderKind) -> ReaderLease<'_> {
+        pool.take(kind, || Ok(Connection::open_in_memory().unwrap())).unwrap()
+    }
+
+    fn wait_for_sleepers(budget: &ReaderBudget, count: usize) {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            if budget.inner.lock().unwrap().waiting >= count {
+                return;
+            }
+            assert!(Instant::now() < deadline, "expected {count} reader waiters");
+            thread::yield_now();
+        }
+    }
+
+    #[test]
+    fn returning_an_ordinary_reader_wakes_its_waiter_with_recalls_still_saturated() {
+        let budget = ReaderBudget::new(4);
+        let pool = ReaderPool::new(&budget, 2);
+        let recall = checkout(&pool, ReaderKind::Recall);
+        let ordinary = checkout(&pool, ReaderKind::Ordinary);
+        thread::scope(|s| {
+            let waiting_recall = s.spawn(|| drop(checkout(&pool, ReaderKind::Recall)));
+            let waiting_ordinary = s.spawn(|| drop(checkout(&pool, ReaderKind::Ordinary)));
+            wait_for_sleepers(&budget, 2);
+            drop(ordinary);
+            waiting_ordinary.join().unwrap();
+            drop(recall);
+            waiting_recall.join().unwrap();
+        });
+        assert_eq!(budget.opens(), 2);
+    }
+
+    #[test]
+    fn a_local_return_wakes_a_waiter_even_when_the_global_budget_stays_full() {
+        let budget = ReaderBudget::new(2);
+        let pool = ReaderPool::new(&budget, 2);
+        let other_pool = ReaderPool::new(&budget, 2);
+        let ordinary = checkout(&pool, ReaderKind::Ordinary);
+        let _other = checkout(&other_pool, ReaderKind::Recall);
+        thread::scope(|s| {
+            let waiter = s.spawn(|| drop(checkout(&pool, ReaderKind::Recall)));
+            wait_for_sleepers(&budget, 1);
+            drop(ordinary);
+            waiter.join().unwrap();
+        });
+        assert_eq!(budget.opens(), 2, "the waiter should reuse the local connection");
+    }
+
+    #[test]
+    fn a_return_at_another_store_wakes_a_waiter_for_global_capacity() {
+        let budget = ReaderBudget::new(1);
+        let pool = ReaderPool::new(&budget, 2);
+        let other_pool = ReaderPool::new(&budget, 2);
+        let ordinary = checkout(&pool, ReaderKind::Ordinary);
+        thread::scope(|s| {
+            let waiter = s.spawn(|| drop(checkout(&other_pool, ReaderKind::Recall)));
+            wait_for_sleepers(&budget, 1);
+            drop(ordinary);
+            waiter.join().unwrap();
+        });
+        assert_eq!(pool.live(), 0);
+        assert_eq!(other_pool.live(), 1);
+        assert_eq!(budget.opens(), 2);
+        assert_eq!(budget.live(), 1);
+    }
+
+    #[test]
+    fn opening_errors_and_unwinds_return_both_slots() {
+        let budget = ReaderBudget::new(1);
+        let pool = ReaderPool::new(&budget, 1);
+        let error = StoreError::new(StoreErrorKind::Io, "reader open error");
+        let got = pool.take(ReaderKind::Recall, || Err(error.clone())).err();
+        assert_eq!(got, Some(error));
+        assert_eq!((budget.live(), pool.live()), (0, 0));
+        let panic = std::panic::catch_unwind(|| {
+            let _ = pool.take(ReaderKind::Recall, || panic!("reader open panic"));
+        });
+        assert!(panic.is_err());
+        assert_eq!((budget.live(), pool.live()), (0, 0));
+        let panic = std::panic::catch_unwind(|| {
+            let reader = checkout(&pool, ReaderKind::Recall);
+            reader.execute_batch("BEGIN").unwrap();
+            panic!("reader transaction panic");
+        });
+        assert!(panic.is_err());
+        let reader = checkout(&pool, ReaderKind::Recall);
+        assert!(reader.is_autocommit(), "unwinding should roll the transaction back");
+        assert_eq!(budget.opens(), 1);
     }
 }
