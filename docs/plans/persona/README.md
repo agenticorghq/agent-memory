@@ -17,6 +17,8 @@ The design notes below record the plan based on the audit of `c61defdc937b`. See
 
 Read the [evidence and time architecture](m8-m9-architecture.md), the
 [work packages](m8-m9-work.md) and the [lead review and evaluation gates](m8-m9-verification.md).
+The [host guide](m8-m9-host.md) covers the API contract. The
+[paired checks](m8-m9-paired.md) isolate property and time errors.
 Both milestones share one integration and release decision. The intended
 long-lived host retains policy, identity, binding and commitment state even
 when a factual request yields an abstention.
