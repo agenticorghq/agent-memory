@@ -107,7 +107,8 @@ calls. This measures a different request from small Capture.
 ## Fleet access
 
 The candidate served two clients across 20 stores containing 1,000
-memories each, with at most eight stores open. Each distribution
+memories each, with at most eight stores open. This test used lexical
+retrieval and a mix of 90% Recall and 10% Remember. Each distribution
 used 1,000 requests. All completed. A higher Zipf exponent concentrates
 requests on a few agents.
 

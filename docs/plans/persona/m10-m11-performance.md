@@ -12,7 +12,10 @@ A new CLI process called the daemon over pinned TLS on loopback every
 40 ms. The client measured time from the scheduled start, including any
 delay waiting to issue the call. Eight workers could overlap. A shuffled
 trial used 600 Recall, 300 Context and 100 Capture calls with the same
-seed on both builds. Trial order was earlier/candidate, candidate/earlier
+seed on both builds (42, 43 and 44). The short queries are from the
+[M5 timing list](m5-results.md#paired-100k-loopback-measurement).
+The store has synthetic vectors and the query encoder uses the pinned
+Granite 384 model. Trial order was earlier/candidate, candidate/earlier
 and earlier/candidate. All 6,000 calls completed and no embedding model
 was unavailable.
 
@@ -29,6 +32,8 @@ blocks this is a description of these trials. Both builds met the pooled
 Recall p99 target of 75 ms. The candidate had three late vector results
 versus two on the earlier build. Capture stayed below 15 ms at the
 pooled p99 but exceeded that threshold at the p99 in two individual trials.
+Eight candidate Recall requests exceeded 75 ms, up from five. The
+slowest took 112.21 ms. Both builds had two Captures over 15 ms.
 
 The median server-reported Recall duration rounded to 23 ms on both
 versions. Its p99 rose from 39 to 46 ms. Median delay before the client
@@ -41,6 +46,8 @@ went from 541.1, 546.7 and 542.7 MiB to 479.5, 446.4 and 456.3 MiB.
 These values cover the daemon, including the model and resident database
 pages. The benchmark process that grows a new archive has a different
 memory footprint.
+See the [scale and write measurements](m10-m11-scale.md) for the
+separate serial tests, archive sizes and multi-agent results.
 
 ## Encoder width
 
@@ -80,3 +87,17 @@ first 600 positions, three schedules and build order. The existing
 these 600 longer queries reach 25–34 tokens. The other 45 use 23 or
 24 tokens. Report all 600 together as an exploratory test. Do not mix
 these trials into the primary performance gate.
+
+### Diagnostic for failed requests
+
+The first pair of longer trials recorded 35 failed operations on
+M8/M9 and 28 on M10/M11. The original timing client retained elapsed
+time, success and degradation flags, but omitted error codes. Preserve
+those runs in full. After all three pairs, repeat the first schedule
+once on each query list and each build, recording the response error
+code for failures. Use seed 42, 25 arrivals/s, the same store image
+and the same eight-worker client. Run short M10/M11, short M8/M9,
+long M8/M9, long M10/M11 in that order. This gives a nearby check of
+short-query performance on a shared VM and a way to identify errors
+if they recur. It cannot retroactively identify the cause of an
+earlier failure. Keep the four diagnostic runs out of both comparisons.
