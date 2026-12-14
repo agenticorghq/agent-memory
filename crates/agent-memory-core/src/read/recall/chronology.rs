@@ -35,7 +35,8 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
         return None;
     }
     let events = || rows.iter().copied().filter(move |m| m.kind() == Kind::Event && m.valid_from <= now);
-    if let Some(pair) = pair_request(words) {
+    let tokens = &tokens[tokens.len() - words.len()..];
+    if let Some(pair) = contextual_pair(query, tokens, words).or_else(|| pair_request(words)) {
         let Some((left, right)) = pair else {
             return Some(Selection::Unsupported);
         };
@@ -68,26 +69,28 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
         pair.sort_unstable_by_key(|m| (m.valid_from, m.rid));
         return Some(Selection::Pair(pair.map(|m| m.rid)));
     }
-    if !event_question(words) {
-        return None;
-    }
-    let windows = date_windows(query, &tokens, now)?;
-    let subject = words.strip_prefix(&["what", "took", "place"]).unwrap_or(words);
-    let subject = if matches!(subject.first(), Some(&("give" | "describe"))) {
-        &subject[1..]
-    } else {
-        subject
-    };
+    let (subject, focused) = window_request(words)?;
+    let windows = date_windows(query, tokens, now)?;
     let question_noun = subject
         .iter()
         .position(|&w| w == "did")
         .filter(|_| matches!(subject.first(), Some(&("which" | "what"))));
-    let milestone = question_noun.is_some_and(|end| subject[..end].contains(&"milestone"));
+    let milestone = question_noun.is_some_and(|end| {
+        subject[..end].contains(&"milestone")
+            || subject[end + 1..]
+                .iter()
+                .any(|w| matches!(*w, "finish" | "complete" | "accomplish"))
+    });
     let topic = terms(subject.iter().enumerate().filter_map(|(i, &w)| {
-        let generic_category = question_noun.is_some_and(|end| i < end && matches!(w, "activity" | "event" | "milestone"));
-        let occurrence = milestone && matches!(w, "finish" | "complete");
-        (!calendar_word(subject, i) && !generic_category && !occurrence).then_some(w)
+        let generic_category = question_noun
+            .is_some_and(|end| i < end && (matches!(w, "activity" | "event" | "milestone") || milestone && matches!(w, "part" | "work")));
+        let occurrence = milestone && matches!(w, "finish" | "complete" | "accomplish" | "reach");
+        let wrapper = focused && matches!(w, "dated" | "held" | "only" | "entry" | "record");
+        (!calendar_word(subject, i) && !generic_category && !occurrence && !wrapper).then_some(w)
     }));
+    if focused && topic.is_empty() {
+        return Some(Selection::Unsupported);
+    }
     let mut matched: Vec<_> = events()
         .filter(|m| windows.iter().any(|&(start, end)| start <= m.valid_from && m.valid_from < end))
         .filter(|m| {
@@ -109,6 +112,7 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                                     | "submit"
                                     | "accept"
                                     | "award"
+                                    | "sign"
                                     | "ship"
                             )
                         }))
@@ -126,8 +130,15 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
 }
 
 fn endpoint_terms(left: &[&str], right: &[&str]) -> (BTreeSet<String>, BTreeSet<String>) {
+    let left = left.strip_suffix(&["only"]).unwrap_or(left);
     let mut lhs = terms(left.iter().copied());
-    let mut rhs = terms(right.iter().copied());
+    let note = right.windows(3).position(|w| matches!(w, ["in", "my" | "our" | "the", "notes"]));
+    let mut rhs = terms(
+        right
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &w)| (Some(i) != note.map(|n| n + 2)).then_some(w)),
+    );
     // Coordinated gerunds can share an object. A possessive pronoun can
     // carry an object into the other endpoint (“planting the hedge and its removal”).
     if let (Some(a), Some(b)) = (left.first(), right.first()) {
@@ -140,7 +151,15 @@ fn endpoint_terms(left: &[&str], right: &[&str]) -> (BTreeSet<String>, BTreeSet<
             rhs.extend(lhs.iter().filter(|term| **term != action).cloned());
         }
     }
-    if rhs.len() == 1 && right.contains(&"it") {
+    if right
+        .windows(3)
+        .any(|w| matches!(w, ["take" | "taking" | "took", "it" | "them", "down"]))
+    {
+        rhs.remove("take");
+        rhs.remove("down");
+        rhs.insert("remov".into());
+    }
+    if rhs.len() == 1 && right.iter().any(|w| matches!(*w, "it" | "them")) {
         if let Some(head) = left.iter().rev().map(|w| event_term(w)).find(|w| lhs.contains(w)) {
             if lhs.len() > 1 {
                 rhs.insert(head);
@@ -178,39 +197,128 @@ fn is_planning(words: &[&str]) -> bool {
         })
 }
 
-fn event_question(words: &[&str]) -> bool {
-    match words {
-        ["what", "happened" | "occurred", ..] | ["what", "took", "place", ..] => true,
-        ["what" | "which" | "who" | "where" | "when", rest @ ..] if rest.contains(&"did") => !rest.iter().any(|w| {
-            matches!(
-                *w,
-                "think"
-                    | "know"
-                    | "prefer"
-                    | "want"
-                    | "need"
-                    | "believe"
-                    | "like"
-                    | "own"
-                    | "live"
-                    | "belong"
-                    | "mean"
-                    | "say"
-                    | "cost"
-                    | "favorite"
-                    | "usual"
-            )
-        }),
-        ["what" | "which" | "list" | "show" | "give" | "recap" | "describe" | "summarize", rest @ ..] => {
-            rest.iter().any(|w| matches!(*w, "event" | "events" | "timeline" | "happened"))
+fn window_request<'a, 'q>(words: &'a [&'q str]) -> Option<(&'a [&'q str], bool)> {
+    // A fronted date is still read by date_windows. The following clause
+    // determines whether this is a lookup and what evidence it needs.
+    if let ["on" | "in" | "yesterday" | "today" | "looking", ..] = words {
+        if let Some(i) = words
+            .iter()
+            .position(|w| matches!(*w, "what" | "which" | "did" | "was" | "were" | "do"))
+        {
+            return window_request(&words[i..]);
         }
-        _ => false,
     }
+    match words {
+        ["what", "happened" | "occurred", rest @ ..] | ["what", "took", "place", rest @ ..] => Some((rest, false)),
+        ["was" | "were", "there", rest @ ..] => Some((rest, true)),
+        ["was" | "were", rest @ ..] if rest.iter().any(|w| matches!(*w, "held" | "performed" | "conducted")) => Some((rest, true)),
+        ["can" | "could" | "would", "you", "find" | "retrieve" | "show", rest @ ..] => Some((rest, true)),
+        ["find" | "retrieve", rest @ ..] => Some((rest, true)),
+        ["what", "is" | "was", "the", "record", "of", rest @ ..]
+        | ["do" | "does" | "did", "we" | "you", "have", "a" | "the", "record", "of", rest @ ..] => Some((rest, true)),
+        ["did", rest @ ..] if !state_question(rest) => Some((rest, true)),
+        ["i", "d" | "would", "like", rest @ ..] => {
+            let end = rest.iter().position(|w| *w == "dated")?;
+            let entry = rest[..end].iter().position(|w| matches!(*w, "event" | "entry" | "record"))?;
+            // These are retrieval nouns in a request for a dated record.
+            (entry > 0).then_some((rest, true))
+        }
+        ["what" | "which" | "who" | "where" | "when", rest @ ..] if rest.contains(&"did") && !state_question(rest) => Some((words, false)),
+        ["what" | "which" | "list" | "show" | "give" | "recap" | "describe" | "summarize", rest @ ..]
+            if rest.iter().any(|w| matches!(*w, "event" | "events" | "timeline" | "happened")) =>
+        {
+            Some((rest, false))
+        }
+        _ => None,
+    }
+}
+
+fn state_question(words: &[&str]) -> bool {
+    words.iter().any(|w| {
+        matches!(
+            *w,
+            "think"
+                | "know"
+                | "prefer"
+                | "want"
+                | "need"
+                | "believe"
+                | "like"
+                | "own"
+                | "live"
+                | "belong"
+                | "mean"
+                | "say"
+                | "cost"
+                | "favorite"
+                | "usual"
+        )
+    })
 }
 
 /// Recognize a two-event request. The inner `None` represents an incomplete
 /// comparison or a request for units that UTC calendar days cannot represent.
 type Endpoints<'a, 'q> = (&'a [&'q str], &'a [&'q str]);
+
+fn contextual_pair<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>>> {
+    let breaks: Vec<_> = tokens
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, pair)| {
+            let gap = &query[pair[0].end..pair[1].start];
+            (gap.ends_with(char::is_whitespace) && gap.contains(['.', '!', '?', ';'])).then_some(i + 1)
+        })
+        .collect();
+    let &last = breaks.last()?;
+    let (context, question) = words.split_at(last);
+    let (units, refers_to_dates) = match question {
+        ["in", "what", "order", "did" | "were", "they", ..] | ["which", "came" | "happened", "first", ..] => (&[][..], true),
+        ["how", "many", tail @ ..] if tail.contains(&"between") || tail.contains(&"separated") => {
+            let marker = tail.iter().position(|w| matches!(*w, "between" | "separated"))?;
+            if !tail[..marker].contains(&"days") && !unsupported_units(&tail[..marker]) {
+                return None;
+            }
+            (
+                &tail[..marker],
+                matches!(
+                    &tail[marker + 1..],
+                    ["them"]
+                        | ["the" | "those" | "these", "dates" | "events" | "two"]
+                        | ["the" | "those" | "these", "two", "events" | "dates"]
+                ),
+            )
+        }
+        ["how", "long", "between", "them"] => (&[][..], true),
+        _ => return None,
+    };
+    if !refers_to_dates {
+        return None;
+    }
+    if unsupported_units(units) {
+        return Some(None);
+    }
+    let prior = breaks.iter().rev().nth(1).copied().unwrap_or(0);
+    let mentioned = &context[prior..];
+    let mut separators = mentioned.iter().enumerate().filter(|(_, w)| matches!(**w, "and" | "versus" | "vs"));
+    let pair = match (separators.next(), separators.next()) {
+        (Some((i, _)), None) => Some((&mentioned[..i], &mentioned[i + 1..])),
+        (None, None) if prior > 0 => {
+            let earlier = breaks.iter().rev().nth(2).copied().unwrap_or(0);
+            Some((&context[earlier..prior], mentioned))
+        }
+        _ => None,
+    };
+    Some(pair)
+}
+
+fn unsupported_units(words: &[&str]) -> bool {
+    words.iter().any(|w| {
+        matches!(
+            *w,
+            "business" | "working" | "hours" | "minutes" | "seconds" | "weeks" | "months" | "years" | "weekdays" | "nights"
+        )
+    })
+}
 
 fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>>> {
     let has = |w: &str| words.contains(&w);
@@ -255,6 +363,33 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
         let cut = words[start..].iter().position(|w| separators.contains(w))? + start;
         Some((&words[start..cut], &words[cut + 1..]))
     };
+    if let Some(after) = words.strip_prefix(&["by", "the", "time"]) {
+        if let Some(i) = after.iter().position(|w| *w == "had") {
+            let earlier = &after[i + 1..];
+            if earlier.contains(&"already") {
+                return Some(Some((&after[..i], earlier)));
+            }
+        }
+    }
+    let order_command = match words {
+        ["put" | "order" | "arrange" | "sort" | "list" | "show", ..] => Some(1),
+        ["can" | "could" | "would", "you", "put" | "order" | "arrange" | "sort" | "list" | "show", ..] => Some(3),
+        _ => None,
+    };
+    if let Some(start) = order_command {
+        let end = words
+            .windows(4)
+            .position(|w| matches!(w, ["from", "earliest", "to", "latest"] | ["from", "latest", "to", "earliest"]))
+            .or_else(|| {
+                words
+                    .windows(3)
+                    .position(|w| matches!(w, ["in", "chronological" | "date" | "time", "order"]))
+            })
+            .or_else(|| words.windows(2).position(|w| matches!(w, ["by", "date" | "time"])));
+        if let Some(end) = end.filter(|end| *end > start) {
+            return Some(split_conjoined(&words[start..end]));
+        }
+    }
     if interval {
         let pair = if let Some(i) = between {
             split(i + 1, &["and", "to"])
@@ -277,16 +412,14 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
             return None;
         };
         let unit_prefix = between.or(from).or(relative).map_or(words, |i| &words[..i]);
-        return Some(pair.filter(|_| {
-            !unit_prefix.iter().any(|w| {
-                matches!(
-                    *w,
-                    "business" | "working" | "hours" | "minutes" | "seconds" | "weeks" | "months" | "years" | "weekdays" | "nights"
-                )
-            })
-        }));
+        return Some(pair.filter(|_| !unsupported_units(unit_prefix)));
     }
     if chronological || first_event || in_order {
+        if let Some(start) = between.map(|i| i + 1) {
+            if let Some(end) = words[start..].iter().position(|w| matches!(*w, "which" | "what")) {
+                return Some(split_conjoined(&words[start..start + end]));
+            }
+        }
         if let Some(i) = choice {
             return Some(Some((&words[..i], &words[i + 1..])));
         }
@@ -307,6 +440,15 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
         }
     }
     None
+}
+
+fn split_conjoined<'a, 'q>(words: &'a [&'q str]) -> Option<Endpoints<'a, 'q>> {
+    let mut separators = words
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| matches!(**w, "and" | "or" | "versus" | "vs"));
+    let (i, _) = separators.next()?;
+    separators.next().is_none().then_some((&words[..i], &words[i + 1..]))
 }
 
 fn event_term(w: &str) -> String {
@@ -342,10 +484,12 @@ fn event_term(w: &str) -> String {
 
 fn terms<'a>(words: impl Iterator<Item = &'a str>) -> BTreeSet<String> {
     words
+        .filter(|w| !STOP.contains(w))
         .filter(|w| {
             !matches!(
                 *w,
                 "ago"
+                    | "already"
                     | "also"
                     | "apart"
                     | "before"
@@ -509,6 +653,15 @@ fn calendar_word(words: &[&str], i: usize) -> bool {
 }
 
 fn date_windows(query: &str, tokens: &[FtsToken], now: i64) -> Option<Vec<(i64, i64)>> {
+    if let Some(phrase) = tokens
+        .windows(3)
+        .find(|w| w[0].text == "day" && w[1].text == "before" && w[2].text == "today")
+    {
+        // The source parser resolves “yesterday” to exactly one UTC day.
+        // Preserve the rest of the query so additional dates remain visible.
+        let corrected = format!("{}yesterday{}", &query[..phrase[0].start], &query[phrase[2].end..]);
+        return one_window(&corrected, now);
+    }
     let part = |start: usize, end: usize| &query[tokens[start].start..tokens[end - 1].end];
     for (i, t) in tokens
         .iter()

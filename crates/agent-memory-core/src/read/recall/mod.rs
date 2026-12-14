@@ -197,7 +197,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let explicit_workspace = workspace.as_ref().filter(|_| input.about.iter().any(|name| name == ".")).cloned();
     let touched = input.touched.as_ref().map_or(&[][..], |t| t.entities.as_slice());
     let set = SeedSet::resolve(txn, &query, &input.about, touched, explicit_workspace, &privacy)?;
-    let named = &set.named;
     let scoped_privacy = privacy.with_hidden_nodes(&set.excluded);
     let rule_seeds: Vec<NodeRid> = set.seeds.iter().map(|(n, _)| n.rid).collect();
     // Weak seeds (recall §2.3): the workspace repository at 0.2 and the session's focus, up to 0.3.
@@ -273,8 +272,10 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     }
     tr.cut_us = vb.cut_us;
     let lex_started = Instant::now();
+    let mut past = history::Subjects::default();
     let mut lex = if historical {
-        history::search(txn, &filter, scope, &query, &rule_seeds, &kinds, gsize)?
+        past = history::Subjects::from_request(txn, &input.about, &privacy)?;
+        history::search(txn, &filter, scope, &query, &mut past, &kinds, gsize)?
     } else if gens.lexical && !query.trim().is_empty() {
         let mut lc = ctx.engine.lexical_config();
         if let Some(n) = rc.lexical_max_terms {
@@ -283,6 +284,11 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
         lexical::search(txn, &filter, &query, gsize as u32, &lc)?
     } else {
         lexical::LexResult::default()
+    };
+    let (named, ambiguous, scoped_privacy) = if historical {
+        (&past.named, past.ambiguous, std::borrow::Cow::Borrowed(&privacy))
+    } else {
+        (&set.named, set.ambiguous, scoped_privacy)
     };
     // Never let an inaccessible lexical head become a graph seed.
     if !scoped_privacy.is_empty() {
@@ -339,7 +345,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     let mut g_list = Vec::new();
     let graph_started = Instant::now();
     let mut support = graph::Support::default();
-    if gens.graph && !historical && !set.ambiguous {
+    if gens.graph && !historical && !ambiguous {
         let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
         for (node, w) in &weak {
             match seeds.iter_mut().find(|s| s.node == *node) {
@@ -567,8 +573,14 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     };
     // The episode generator E is kept apart from the fusion (recall §3.1): its snippets get their
     // own share of the budget in the packer.
-    let mut snippets = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !set.ambiguous {
-        let (snippets, exhausted) = episodes::generate(txn, &query, &rule_seeds, scope, &scoped_privacy)?;
+    let mut snippets = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
+        let (snippets, exhausted) = episodes::generate(
+            txn,
+            &query,
+            if historical { &past.named } else { &rule_seeds },
+            scope,
+            &scoped_privacy,
+        )?;
         if exhausted {
             degraded.push("episode_candidates_exhausted".into());
         }
@@ -578,27 +590,38 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     };
     // A sole spotted identity can bind a question. Never use session
     // focus, touched resources or a current alias to bind a past snapshot.
-    let named = if named.is_empty() && input.about.is_empty() && !historical && query.trim_end().ends_with(['?', '？']) {
+    let named = if named.is_empty()
+        && input.about.is_empty()
+        && !historical
+        && (query.trim_end().ends_with(['?', '？', '.']) || ranked.iter().take(24).any(|(m, _)| m.kind() == Kind::Event))
+    {
         set.mentioned.as_slice()
     } else {
         named.as_slice()
     };
+    // A suppressed output cannot constitute evidence or a visible exposure.
+    if !inc_memories && !ctx.render_text() {
+        ranked.clear();
+    }
+    let mut proof = decision::Proof::default();
     let choice = decision::decide(
         txn,
         &query,
         named,
         &input.about,
-        set.ambiguous,
+        ambiguous,
         historical,
         t,
-        kinds.as_slice() == [Kind::Event],
+        &kinds,
+        &mut proof,
         &ranked,
         &snippets,
         &v_hits,
         &lex,
     )?;
+    proof.annotate(&mut notes);
     let (decision, mut span) = choice.apply(&mut ranked, &mut snippets, &mut notes);
-    if set.ambiguous {
+    if ambiguous {
         ranked.clear();
         snippets.clear();
     }
@@ -608,7 +631,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     for (n, _) in &set.seeds {
         if !historical
             && as_of.is_none()
-            && !set.ambiguous
+            && !ambiguous
             && decision != "abstain"
             && relationship.len() < 2
             && matches!(n.kind.as_str(), "person" | "agent")
@@ -659,7 +682,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }
-    let status = if packed.memories.is_empty() && packed.evidence.is_empty() && !set.ambiguous {
+    let status = if packed.memories.is_empty() && packed.evidence.is_empty() && !ambiguous {
         "abstain"
     } else {
         decision
@@ -676,7 +699,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool) -> Result<Outp
     };
     if inc_memories {
         for (m, score) in &packed.memories {
-            let mut wm = memory_to_wire(m, txn, None)?;
+            let mut wm = memory_to_wire(m, txn, proof.details.remove(&m.rid))?;
             if historical {
                 // Node names and alias bindings are current projections.
                 wm.mentions.clear();

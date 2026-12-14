@@ -271,3 +271,106 @@ fn effective_residence_and_known_revision_are_independent_clocks() {
         assert!(!historical.to_string().contains("Maple Ridge"), "{kind:?}: {historical}");
     });
 }
+#[test]
+fn an_observation_about_another_owner_cannot_supply_a_missing_price() {
+    both(|kind| {
+        let f = fx(kind);
+        f.admin(
+            "Remember",
+            json!({}),
+            json!({"about":["Nora"],"text":"Nora repaired the desk lamp. Mara’s desk lamp price is $24."}),
+        );
+        f.settle();
+        let out = f.recall("What is the price of Nora’s desk lamp?", json!({"about":["Nora"]}));
+        assert_eq!(out["data"]["answer_status"], "abstain", "{kind:?}: {out}");
+        assert!(!out["data"]["text"].as_str().unwrap().contains("$24"));
+    });
+}
+
+#[test]
+fn incompatible_prices_survive_a_single_result_limit_as_uncertainty() {
+    both(|kind| {
+        let f = fx(kind);
+        for amount in [24, 36] {
+            f.admin(
+                "Remember",
+                json!({}),
+                json!({"about":["Nora"],"text":format!("Nora’s desk lamp price is ${amount}.")}),
+            );
+        }
+        f.settle();
+        for k in [1, 2] {
+            let out = f.recall("What is the price of Nora’s desk lamp?", json!({"about":["Nora"],"k":k}));
+            assert_eq!(out["data"]["answer_status"], "conflict", "{kind:?}: {out}");
+        }
+    });
+}
+
+#[test]
+fn detail_proof_has_to_reach_the_caller_and_fit_the_budget() {
+    both(|kind| {
+        let f = fx(kind);
+        f.admin(
+            "Remember",
+            json!({}),
+            json!({"about":["Nora"],"text":"Nora cataloged the desk lamp.","detail":"Nora’s desk lamp price is $24."}),
+        );
+        f.settle();
+        let q = "What is the price of Nora’s desk lamp?";
+        let out = f.recall(q, json!({"about":["Nora"]}));
+        assert_eq!(out["data"]["answer_status"], "answerable", "{kind:?}: {out}");
+        assert!(out["data"]["memories"][0]["detail"].as_str().unwrap().contains("$24"));
+        assert!(out["data"]["text"].as_str().unwrap().contains("$24"));
+        let cut = f.recall(q, json!({"about":["Nora"],"max_tokens":5}));
+        assert_eq!(cut["data"]["answer_status"], "abstain", "{kind:?}: {cut}");
+        assert!(!cut["data"].to_string().contains("$24"));
+    });
+}
+
+#[test]
+fn interval_requires_at_least_one_visible_channel() {
+    both(|kind| {
+        let f = fx(kind);
+        let first = f.event("The Alder bridge opened to traffic.", "2026-03-02T23:59:00Z");
+        let last = f.event("The Alder bridge closed for repairs.", "2026-03-06T00:01:00Z");
+        f.settle();
+        let q = "How many days passed between the Alder bridge opening and closing?";
+        let text_only = f.recall(q, json!({"include":{"memories":false}}));
+        let rendered = text_only["data"]["text"].as_str().unwrap();
+        assert!(rendered.contains(&first) && rendered.contains(&last) && rendered.contains("4 UTC calendar days"));
+        assert!(text_only["data"]["event_span"].is_null());
+        let none = f.call(
+            &Caller::agent(AGENT, "dev_evidence_time"),
+            "Recall",
+            json!({"agent":AGENT,"render":"none"}),
+            json!({"query":q,"include":{"memories":false}}),
+        );
+        assert_eq!(none["data"]["answer_status"], "abstain", "{kind:?}: {none}");
+        assert!(!none["data"].to_string().contains(&first));
+        assert!(!none["data"].to_string().contains(&last));
+    });
+}
+
+#[test]
+fn an_alias_acquired_later_cannot_change_a_pinned_residence() {
+    both(|kind| {
+        let f = fx(kind);
+        f.home("Oakview", "2026-03-01T00:00:00Z");
+        f.settle();
+        let q = "Where does Nora live?";
+        let revision = f.recall(q, json!({}))["data"]["knowledge_revision"].clone();
+        let before = f.recall(q, json!({"about":["Nora"],"known_at_revision":revision}));
+        assert_eq!(before["data"]["answer_status"], "answerable", "{kind:?}: {before}");
+        f.admin(
+            "EntityLink",
+            json!({}),
+            json!({"name":"A different person", "kind":"person","identity":"example:staff/763","aliases":["Nora"]}),
+        );
+        f.settle();
+        let after = f.recall(q, json!({"about":["Nora"],"known_at_revision":revision}));
+        assert_eq!(before["data"]["memories"], after["data"]["memories"], "{kind:?}: {after}");
+        assert_eq!(after["data"]["answer_status"], "answerable");
+        let now = f.recall(q, json!({"about":["Nora"]}));
+        assert_eq!(now["data"]["answer_status"], "ambiguous", "{kind:?}: {now}");
+    });
+}

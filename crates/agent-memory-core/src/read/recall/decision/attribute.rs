@@ -14,7 +14,7 @@ enum Value {
     Duration,
 }
 
-struct Question {
+pub(super) struct Question {
     property: Vec<String>,
     scope: Vec<String>,
     value: Value,
@@ -85,22 +85,190 @@ fn query_terms(tokens: &[FtsToken], topic: &HashSet<String>) -> Vec<String> {
     terms
 }
 
-fn parse(query: &str, topic: &HashSet<String>) -> Option<Question> {
-    let query = query.trim_end();
-    if !query.ends_with(['?', '？', '.']) {
+fn reporting(word: &str) -> bool {
+    matches!(
+        fts::stem(word).as_str(),
+        "record" | "report" | "list" | "note" | "state" | "specifi" | "document" | "mention" | "give" | "show"
+    )
+}
+
+fn information_goal(word: &str) -> bool {
+    matches!(
+        fts::stem(word).as_str(),
+        "know" | "learn" | "confirm" | "identifi" | "determin" | "find" | "check" | "look" | "seek"
+    )
+}
+
+// A documentation verb can introduce a nominal property without supplying
+// the property itself. Keep an explicit reporting actor as a constraint.
+fn qualified_nominal(query: &str, phrase: &[FtsToken], mut scope: Vec<String>, topic: &HashSet<String>) -> Option<Question> {
+    let first_link = phrase.iter().position(|t| preposition(&t.text)).unwrap_or(phrase.len());
+    let possessive = phrase[..first_link]
+        .windows(2)
+        .rposition(|pair| pair[1].text == "s" && matches!(&query[pair[0].end..pair[1].start], "'" | "’"));
+    let start = possessive.map_or(0, |i| i + 2);
+    let head = phrase[start..].iter().position(|t| content(&t.text)).map(|i| i + start)?;
+    if head > start
+        && phrase[start..head].iter().any(|t| {
+            !matches!(
+                t.text.as_str(),
+                "a" | "an" | "the" | "my" | "our" | "its" | "their" | "his" | "her" | "your"
+            ) && !modifier(&t.text)
+        })
+    {
         return None;
     }
+    let count = matches!(phrase[head].text.as_str(), "number" | "count") && phrase.get(head + 1).is_some_and(|t| t.text == "of");
+    let slot_start = if count { head + 2 } else { head };
+    let link = phrase
+        .iter()
+        .enumerate()
+        .skip(slot_start + 1)
+        .find(|(_, t)| preposition(&t.text))
+        .map(|(i, _)| i);
+    // A qualified request identifies the bearer of its property. Leave broad
+    // actions and potentially chained relations on the ordinary path.
+    if slot_start == phrase.len()
+        || possessive.is_none() && link.is_none() && scope.is_empty()
+        || phrase[slot_start..].iter().filter(|t| t.text == "of").count() > 1
+        || phrase
+            .iter()
+            .any(|t| matches!(t.text.as_str(), "and" | "or" | "whose" | "which" | "where" | "when"))
+    {
+        return None;
+    }
+    scope.extend(query_terms(&phrase[..start], topic));
+    if let Some(i) = link {
+        scope.extend(query_terms(&phrase[i + 1..], topic));
+    }
+    let exact = phrase.iter().any(|t| matches!(t.text.as_str(), "exact" | "exactly"));
+    let value = if count { Value::Count } else { Value::Open };
+    finish(
+        query_terms(&phrase[slot_start..link.unwrap_or(phrase.len())], topic),
+        scope,
+        value,
+        exact,
+    )
+}
+
+fn boundary(query: &str) -> Option<(usize, char)> {
+    query.char_indices().rev().find(|&(i, mark)| {
+        matches!(mark, '.' | '!' | '?' | '。' | '！' | '？') && query[i + mark.len_utf8()..].chars().next().is_some_and(char::is_whitespace)
+    })
+}
+
+fn refers_back(tokens: &[FtsToken]) -> bool {
+    let implicit = tokens.first().is_some_and(|t| t.text == "what") && tokens.iter().any(|t| reporting(&t.text));
+    let pronoun = tokens.iter().any(|t| matches!(t.text.as_str(), "it" | "that" | "this"));
+    (implicit || pronoun)
+        && tokens.iter().any(|t| auxiliary(&t.text))
+        && tokens
+            .iter()
+            .all(|t| STOP.contains(&t.text.as_str()) || modifier(&t.text) || reporting(&t.text) || information_goal(&t.text))
+}
+
+fn stated_property(statement: &[FtsToken]) -> Option<&[FtsToken]> {
+    let first_person = |t: &FtsToken| matches!(t.text.as_str(), "i" | "we");
+    if statement.first().is_some_and(first_person) {
+        let prefix = statement.iter().take(6);
+        let goal = prefix
+            .clone()
+            .position(|t| matches!(t.text.as_str(), "need" | "want") || information_goal(&t.text))?;
+        if !statement[1..goal]
+            .iter()
+            .all(|t| STOP.contains(&t.text.as_str()) || matches!(t.text.as_str(), "m" | "re" | "d" | "trying"))
+        {
+            return None;
+        }
+        let mut phrase = &statement[goal + 1..];
+        if phrase.first().is_some_and(|t| t.text == "to") {
+            if !phrase.get(1).is_some_and(|t| information_goal(&t.text)) {
+                return None;
+            }
+            phrase = &phrase[2..];
+        }
+        if phrase.first().is_some_and(|t| t.text == "for") && information_goal(&statement[goal].text) {
+            phrase = &phrase[1..];
+        }
+        return Some(phrase);
+    }
+    let link = statement
+        .windows(2)
+        .position(|pair| copula(&pair[0].text) && pair[1].text == "what")?;
+    let tail = &statement[link + 2..];
+    (tail.first().is_some_and(first_person) && tail.iter().any(|t| information_goal(&t.text))).then_some(&statement[..link])
+}
+
+pub(super) fn parse(query: &str, topic: &HashSet<String>) -> Option<Question> {
+    let query = query.trim_end();
+    let end = query.strip_suffix(['?', '？', '.'])?.len();
+    if let Some((i, mark)) = boundary(&query[..end]) {
+        let question = query[i + mark.len_utf8()..].trim_start();
+        if let Some(parsed) = parse_question(question, topic) {
+            return Some(parsed);
+        }
+        let followup = fts::unicode61(question);
+        if matches!(mark, '.' | '!' | '。' | '！') && refers_back(&followup) {
+            let context = &query[..i];
+            let start = boundary(context).map_or(0, |(j, mark)| j + mark.len_utf8());
+            let statement = &context[start..];
+            let tokens = fts::unicode61(statement);
+            if tokens.len() <= 64 {
+                let mut parsed = qualified_nominal(statement, stated_property(&tokens)?, Vec::new(), topic)?;
+                parsed.exact |= followup.iter().any(|t| matches!(t.text.as_str(), "exact" | "exactly"));
+                return Some(parsed);
+            }
+        }
+    }
+    parse_question(query, topic)
+}
+
+fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
     let tokens = fts::unicode61(query);
+    if tokens.len() > 64 {
+        return None;
+    }
     let wh = tokens
         .iter()
-        .position(|t| matches!(t.text.as_str(), "what" | "which" | "who" | "how"))?;
-    if tokens.len() > 64
-        || !tokens[..wh].iter().all(|t| STOP.contains(&t.text.as_str()))
+        .position(|t| matches!(t.text.as_str(), "what" | "which" | "who" | "how"));
+    if wh.is_none() && tokens.first().is_some_and(|t| matches!(t.text.as_str(), "do" | "does" | "did")) {
+        // A yes/no question about recorded information can still name a
+        // property, for example "Do the records give the flask's capacity?"
+        let verb = tokens[1..].iter().rposition(|t| reporting(&t.text))? + 1;
+        if tokens[1..verb].iter().any(|t| matches!(t.text.as_str(), "not" | "never")) {
+            return None;
+        }
+        let mut scope = query_terms(&tokens[1..verb], topic);
+        scope.retain(|term| !reporting(term));
+        return qualified_nominal(query, &tokens[verb + 1..], scope, topic);
+    }
+    let wh = wh?;
+    if !tokens[..wh].iter().all(|t| STOP.contains(&t.text.as_str()))
         || tokens[wh + 1..]
             .iter()
             .any(|t| matches!(t.text.as_str(), "or" | "whose" | "where" | "which" | "who" | "when"))
-        || tokens.iter().filter(|t| t.text == "of").count() > 1
     {
+        return None;
+    }
+    if tokens[wh].text == "what" {
+        let tail = &tokens[wh + 1..];
+        if let Some(aux) = tail
+            .iter()
+            .take_while(|t| auxiliary(&t.text) || modifier(&t.text))
+            .position(|t| auxiliary(&t.text))
+        {
+            if let Some(as_word) = tail[aux + 1..].iter().position(|t| t.text == "as").map(|i| aux + i + 1) {
+                if as_word > aux + 1 && reporting(&tail[as_word - 1].text) {
+                    let mut scope = query_terms(&tail[aux + 1..as_word - 1], topic);
+                    scope.retain(|term| !reporting(term));
+                    let mut parsed = qualified_nominal(query, &tail[as_word + 1..], scope, topic)?;
+                    parsed.exact |= tail[..as_word].iter().any(|t| matches!(t.text.as_str(), "exact" | "exactly"));
+                    return Some(parsed);
+                }
+            }
+        }
+    }
+    if tokens.iter().filter(|t| t.text == "of").count() > 1 {
         return None;
     }
     let exact = tokens.iter().any(|t| matches!(t.text.as_str(), "exact" | "exactly"));
@@ -345,7 +513,7 @@ impl Observation<'_> {
         bound || range_after || range_before
     }
 
-    fn fits(&self, q: &Question) -> bool {
+    fn fits(&self, q: &Question, names: &[String]) -> bool {
         if self.tokens.first().is_none_or(|t| {
             matches!(
                 t.text.as_str(),
@@ -366,12 +534,12 @@ impl Observation<'_> {
             // Compounds such as "account name" and "preferred contact" keep
             // their modifiers local to the head rather than pooling row words.
             let local = &self.words[i.saturating_sub(3)..(i + 4).min(self.words.len())];
-            is_head && descriptors.iter().all(|term| local.contains(term)) && self.scope_near(i, q) && self.value_near(i, q)
+            is_head && descriptors.iter().all(|term| local.contains(term)) && self.scope_near(i, q, names) && self.value_near(i, q)
         })
     }
 
-    fn scope_near(&self, property: usize, q: &Question) -> bool {
-        if q.scope.is_empty() {
+    fn scope_near(&self, property: usize, q: &Question, names: &[String]) -> bool {
+        if q.scope.is_empty() && names.is_empty() {
             return true;
         }
         let cut = |i: usize| {
@@ -386,7 +554,9 @@ impl Observation<'_> {
         };
         let start = (0..property).rev().find(|&i| cut(i)).map_or(0, |i| i + 1);
         let end = (property + 1..self.tokens.len()).find(|&i| cut(i)).unwrap_or(self.tokens.len());
-        q.scope.iter().all(|term| self.words[start..end].contains(term))
+        let clause = &self.text[self.tokens[start].start..self.tokens[end - 1].end];
+        (names.is_empty() || names.iter().any(|name| super::query_names_subject(clause, name)))
+            && q.scope.iter().all(|term| self.words[start..end].contains(term))
     }
 
     fn affirmative(&self, before: usize, after: usize) -> bool {
@@ -550,20 +720,35 @@ fn observations(mut row: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Returns the positions of observations supporting a recognized property, or
-/// `None` when the query should stay on the ordinary retrieval path.
+impl Question {
+    pub(super) fn support<'a>(&self, row: &'a str, names: &[String], linked: bool) -> Option<&'a str> {
+        // A single, directly linked assertion can omit its subject. Neither
+        // another sentence in a gist nor the author of a quote can confer
+        // ownership on an otherwise unrelated observation.
+        let implicit = linked && observations(row).take(2).count() == 1;
+        observations(row).find(|text| {
+            let tokens = fts::unicode61(text);
+            let words = tokens.iter().map(|t| normalize(&t.text, fts::stem(&t.text))).collect();
+            let mentioned = names.iter().any(|name| super::query_names_subject(text, name));
+            let bound = if names.is_empty() || mentioned {
+                true
+            } else {
+                (implicit || tokens.first().is_some_and(|t| matches!(t.text.as_str(), "i" | "my" | "our")))
+                    && !tokens
+                        .windows(2)
+                        .any(|p| p[1].text == "s" && matches!(&text[p[0].end..p[1].start], "'" | "’"))
+            };
+            bound && Observation { text, tokens, words }.fits(self, if mentioned { names } else { &[] })
+        })
+    }
+}
+
+#[cfg(test)]
 pub(super) fn supported<'a>(query: &str, topic: &HashSet<String>, rows: impl Iterator<Item = &'a str>) -> Option<Vec<usize>> {
     let question = parse(query, topic)?;
     Some(
         rows.enumerate()
-            .filter_map(|(i, row)| {
-                let supported = observations(row).any(|text| {
-                    let tokens = fts::unicode61(text);
-                    let words = tokens.iter().map(|t| normalize(&t.text, fts::stem(&t.text))).collect();
-                    Observation { text, tokens, words }.fits(&question)
-                });
-                supported.then_some(i)
-            })
+            .filter_map(|(i, row)| question.support(row, &[], true).map(|_| i))
             .collect(),
     )
 }
@@ -574,141 +759,4 @@ fn missing<'a>(query: &str, topic: &HashSet<String>, rows: impl Iterator<Item = 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn ask(query: &str, topic_without: &[&str], rows: &[&str]) -> Option<Vec<usize>> {
-        let mut topic = super::super::terms(query);
-        for name in topic_without {
-            for stem in fts::terms(name) {
-                topic.remove(&stem);
-            }
-        }
-        supported(query, &topic, rows.iter().copied())
-    }
-
-    #[test]
-    fn same_observation_must_supply_the_slot_and_its_referent() {
-        let query = "What is the operating voltage of Nora’s desk lamp?";
-        let rows = [
-            "Nora's desk lamp has an adjustable arm.",
-            "The sound mixer has an operating voltage of 24 volts.",
-            "Nora's desk lamp is adjustable. The ceiling light's operating voltage is 120 volts.",
-            "Nora's desk lamp is adjustable, and the ceiling light's operating voltage is 120 volts.",
-            "Operating voltage for Nora's desk lamp: 12 volts.",
-        ];
-        assert_eq!(ask(query, &["Nora"], &rows), Some(vec![4]));
-        assert_eq!(ask(query, &["Nora"], &rows[..4]), Some(vec![]));
-    }
-
-    #[test]
-    fn recognizes_possessives_lexical_equivalents_and_intervening_words() {
-        assert_eq!(
-            ask(
-                "Can you tell me what exactly was Vera’s bike frame color?",
-                &["Vera"],
-                &["Vera's bike frame colour was listed as indigo."],
-            ),
-            Some(vec![0])
-        );
-        assert_eq!(
-            ask(
-                "What is the seal material on Hazel's flask?",
-                &["Hazel"],
-                &["Hazel's flask seal material is silicone.", "The flask is steel."],
-            ),
-            Some(vec![0])
-        );
-        assert_eq!(
-            ask(
-                "What kind of clasp is on the satchel?",
-                &[],
-                &["The satchel uses a magnetic clasp."],
-            ),
-            Some(vec![0])
-        );
-    }
-
-    #[test]
-    fn requires_a_value_even_when_the_property_is_repeated() {
-        let query = "What is the finish of the display cabinet?";
-        let rows = [
-            "What is the finish of the display cabinet?",
-            "Lina asked what the finish of the display cabinet is",
-            "The finish of the display cabinet was recorded.",
-            "The display cabinet's finish is not matte.",
-            "The display cabinet's finish is matte, not gloss.",
-            "The doors close smoothly. The finish of the display cabinet is satin.",
-        ];
-        assert_eq!(ask(query, &[], &rows), Some(vec![4, 5]));
-        assert!(missing(query, &super::super::terms(query), rows[..4].iter().copied()));
-    }
-
-    #[test]
-    fn counts_require_a_number_on_the_requested_items() {
-        let query = "How many trays does Hilda's kiln hold?";
-        let rows = [
-            "Hilda's kiln holds trays on several shelves.",
-            "Hilda's kiln was built in 2024 and holds trays on shelves.",
-            "Hilda's kiln holds 4 trays.",
-            "Hilda's kiln holds seven trays.",
-        ];
-        assert_eq!(ask(query, &["Hilda"], &rows), Some(vec![2, 3]));
-        assert_eq!(
-            ask(
-                "How many trays exactly does the kiln hold?",
-                &[],
-                &["The kiln holds around 10 trays.", "The kiln holds 8–12 trays."]
-            ),
-            Some(vec![])
-        );
-    }
-
-    #[test]
-    fn binds_verbal_price_and_duration_to_the_event() {
-        let query = "How much did Reed spend on the stapler?";
-        let rows = [
-            "Reed bought the stapler on June 17.",
-            "Reed paid for the stapler with the same card as the $8 charger.",
-            "Reed purchased the stapler for $8.50.",
-            "Reed paid nine dollars for the stapler.",
-        ];
-        assert_eq!(ask(query, &["Reed"], &rows), Some(vec![2, 3]));
-        let query = "How long did the gasket installation take?";
-        let rows = [
-            "Gasket installation took place at noon.",
-            "Gasket installation began at 2; 3 hours later the testing was over.",
-            "Gasket installation took roughly 2 hours.",
-        ];
-        assert_eq!(ask(query, &[], &rows), Some(vec![2]));
-    }
-
-    #[test]
-    fn binds_person_answers_to_active_or_passive_author_relations() {
-        assert_eq!(
-            ask(
-                "Who authored the hiking leaflet?",
-                &[],
-                &[
-                    "The hiking leaflet was written in 2018.",
-                    "Yvonne wrote the hiking leaflet.",
-                    "The hiking leaflet was written by Yvonne.",
-                ],
-            ),
-            Some(vec![1, 2])
-        );
-    }
-
-    #[test]
-    fn lets_other_retrieval_paths_handle_broad_choices_and_multi_hop_questions() {
-        for query in [
-            "Which station did we visit on Monday?",
-            "What is the name of the owner of Sophia's guesthouse?",
-            "What neighborhood is the library where Ruth works in?",
-            "¿Cuál es la dirección de la tienda?",
-            "List everything about the equipment.",
-        ] {
-            assert_eq!(ask(query, &[], &["The excursion ended in Bath"]), None, "{query}");
-        }
-    }
-}
+mod tests;

@@ -20,6 +20,28 @@ fn terms(text: &str) -> HashSet<String> {
         .collect()
 }
 
+fn explicit_comparison(query: &str) -> bool {
+    query.split_ascii_whitespace().any(|word| {
+        let w = word.trim_matches(|c: char| c.is_ascii_punctuation());
+        [
+            "between",
+            "interval",
+            "elapsed",
+            "days",
+            "chronological",
+            "order",
+            "first",
+            "earlier",
+            "later",
+            "yesterday",
+            "today",
+            "tomorrow",
+        ]
+        .iter()
+        .any(|signal| w.eq_ignore_ascii_case(signal))
+    })
+}
+
 fn negated(text: &str) -> bool {
     let tokens = fts::unicode61(text);
     tokens.iter().enumerate().any(|(i, t)| match t.text.as_str() {
@@ -49,6 +71,8 @@ fn contradictory(a: &str, b: &str, left: &HashSet<String>, right: &HashSet<Strin
 mod attribute;
 mod phrase;
 mod projection;
+mod property;
+pub(super) use property::Proof;
 mod state;
 mod support;
 pub(super) use projection::Decision;
@@ -84,7 +108,8 @@ pub(super) fn decide(
     ambiguous: bool,
     historical: bool,
     clock: i64,
-    events_only: bool,
+    kinds: &[Kind],
+    proof: &mut Proof,
     rows: &[(Memory, f64)],
     snippets: &[Snippet],
     vectors: &[(MemRid, f64)],
@@ -152,9 +177,10 @@ pub(super) fn decide(
             pending_direct.clear();
         }
     }
+    let events_only = kinds == [Kind::Event];
     let temporal = events_only || head.iter().any(|(m, _)| m.kind() == Kind::Event);
     let scoped = named.len() == 1 || !pending_direct.is_empty();
-    if !question && !temporal || named.len() > 1 {
+    if !question && !temporal || named.len() > 1 || kinds == [Kind::Preference] {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped || named.len() > 1);
     }
     if question && scoped {
@@ -190,7 +216,11 @@ pub(super) fn decide(
 
     // A pair or a time window is evidence in its own right. A question
     // about a difference need not state the computed value in either row.
-    if temporal && (!eligible.is_empty() || events_only) {
+    // A report may itself mention an earlier meeting. Do not silently
+    // change a question about this fact into an event-only query because
+    // an unrelated event happened to rank further down the list.
+    let top_event = eligible.first().is_some_and(|m| m.kind() == Kind::Event);
+    if temporal && (top_event || events_only || explicit_comparison(query)) {
         if let Some(selection) = chronology::select(query, clock, &eligible) {
             return Ok(match selection {
                 chronology::Selection::Unsupported => Decision::Abstain,
@@ -199,18 +229,20 @@ pub(super) fn decide(
             });
         }
     }
-    if !question {
+    if !question || events_only {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
     }
     let mut topic = terms(query);
-    for subject in subjects {
-        for stem in fts::terms(&subject) {
+    let mut names: Vec<_> = subjects.into_iter().collect();
+    for subject in &names {
+        for stem in fts::terms(subject) {
             topic.remove(&stem);
         }
     }
     if !historical && !named.is_empty() {
         for node in txn.nodes(named)? {
             for name in std::iter::once(&node.name).chain(node.aliases.iter()) {
+                names.push(name.clone());
                 for stem in fts::terms(name) {
                     topic.remove(&stem);
                 }
@@ -220,6 +252,7 @@ pub(super) fn decide(
         for (m, _) in rows {
             if let Some(t) = &m.triple {
                 if m.subject_rid.is_some_and(|id| named.contains(&id)) {
+                    names.push(t.subject.clone());
                     for stem in fts::terms(&t.subject) {
                         topic.remove(&stem);
                     }
@@ -242,34 +275,8 @@ pub(super) fn decide(
                 || requested.iter().any(|subject| query_names_subject(&s.text, subject))
         })
         .collect();
-    if let Some(indices) = attribute::supported(
-        query,
-        &topic,
-        eligible
-            .iter()
-            .map(|m| m.text.as_str())
-            .chain(evidence.iter().map(|(_, s)| s.text.as_str())),
-    ) {
-        let mut ids = Vec::new();
-        let mut selected = Vec::new();
-        for index in indices {
-            if index < eligible.len() {
-                ids.push(eligible[index].rid);
-            } else {
-                selected.push(evidence[index - eligible.len()].0);
-            }
-        }
-        // Never consult current detail rows to interpret an old revision.
-        if ids.is_empty() && selected.is_empty() && !historical {
-            let details: Vec<_> = eligible.iter().filter(|m| m.has_detail).map(|m| m.rid).collect();
-            if !details.is_empty() {
-                let rows = txn.details(&details)?;
-                if let Some(hits) = attribute::supported(query, &topic, rows.iter().map(|(_, text)| text.as_str())) {
-                    ids.extend(hits.into_iter().map(|n| rows[n].0));
-                }
-            }
-        }
-        return Ok(Decision::selected(ids, selected));
+    if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
+        return Ok(choice);
     }
     if !scoped || direct.is_empty() {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);

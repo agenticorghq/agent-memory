@@ -463,6 +463,9 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 **Typed results** (they carry what `data.text` renders, so a host using `render: none` loses nothing):
 
 - `knowledge_revision` identifies the assertion snapshot used for this response. Reuse it with `as_of` to distinguish what was known at the time from later corrections. Historical search uses stored assertions, without unversioned ranking signals, relationship summaries or vector expansion. Erasure and active always-rules apply at read time.
+  Historical selectors match stable node references or endpoint names on
+  eligible assertion versions. A later alias is insufficient evidence of
+  historical identity. Use a node reference for disambiguation.
 - `event_span` is present for a supported two-event comparison when both
   chronological endpoints fit and structured memories are enabled. Its
   `first_ref` and `last_ref` identify two distinct returned events.
@@ -478,7 +481,12 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   descending final score (chronological for an event pair), with `score` set,
   excluding rules. Include external-trust memories only with
   `include.untrusted`. Recall@K and NDCG@K are computed on this list. Relationship core memories and
-  reminders appear only in the text.
+  reminders appear only in the text. When the evidence for a property is
+  in a short current detail, Recall can include that complete `detail`
+  (up to 400 bytes) and charge the quote against the same text budget.
+  A quote or an event comparison is dropped with its source. With
+  structured memories disabled and no text rendering, hidden memories
+  cannot establish an answer or count as shown to the agent.
 - `conflicts`: as in `check`.
 - `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
   message `seq`, author ref, time, score and the snippet (≤ 300 bytes).

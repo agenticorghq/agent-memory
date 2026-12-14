@@ -12,7 +12,11 @@ pub(in crate::read::recall) enum Decision {
     Abstain,
     Ambiguous,
     Conflict,
-    Supported { memories: Vec<MemRid>, snippets: Vec<usize> },
+    Supported {
+        memories: Vec<MemRid>,
+        snippets: Vec<usize>,
+        conflict: bool,
+    },
     Pair([MemRid; 2]),
 }
 
@@ -21,7 +25,11 @@ impl Decision {
         if memories.is_empty() && snippets.is_empty() {
             Self::Abstain
         } else {
-            Self::Supported { memories, snippets }
+            Self::Supported {
+                memories,
+                snippets,
+                conflict: false,
+            }
         }
     }
 
@@ -43,6 +51,7 @@ impl Decision {
             Self::Supported {
                 memories,
                 snippets: selected,
+                conflict,
             } => {
                 ranked.retain(|(m, _)| memories.contains(&m.rid));
                 let mut index = 0;
@@ -51,7 +60,7 @@ impl Decision {
                     index += 1;
                     keep
                 });
-                ("answerable", None)
+                (if conflict { "conflict" } else { "answerable" }, None)
             }
             Self::Pair(ids) => {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));

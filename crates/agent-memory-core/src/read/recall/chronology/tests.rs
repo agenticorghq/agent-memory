@@ -239,3 +239,49 @@ fn other_retrieval_intents_are_neutral() {
         assert_eq!(select(query, 0, &[&e]), None, "{query}");
     }
 }
+
+#[test]
+fn dated_lookup_forms_require_the_requested_event() {
+    let now = day(2024, 3, 1);
+    let earlier = event(2, now - 2 * DAY, "The band held its rehearsal at the hall.");
+    let target = event(3, now - DAY, "The band rehearsal took place at the hall.");
+    let unrelated = event(4, now - DAY, "The band held a fundraiser at the hall.");
+    for query in [
+        "Did the band have its rehearsal yesterday?",
+        "On 2024-02-29, was there a band rehearsal at the hall?",
+        "Can you find yesterday's band rehearsal at the hall?",
+        "Looking back at yesterday only, do we have a record of the rehearsal at the hall?",
+        "Was the band rehearsal held the day before today?",
+        "I'd like the rehearsal entry for the band dated 2024-02-29. Is there one?",
+        "What is the record of the band rehearsal from yesterday?",
+    ] {
+        assert_eq!(
+            select(query, now, &[&earlier, &target, &unrelated]),
+            Some(Selection::Events(vec![target.rid])),
+            "{query}"
+        );
+        assert_eq!(select(query, now, &[&earlier, &unrelated]), Some(Selection::Unsupported), "{query}");
+    }
+}
+
+#[test]
+fn compare_two_explicit_events_across_common_question_forms() {
+    let feast = event(3, -DAY, "The orchard festival hosted a feast.");
+    let ceremony = event(9, -2 * DAY, "The orchard festival opened with a ceremony.");
+    let decoy = event(1, -3 * DAY, "The orchard festival held a parade.");
+    for query in [
+        "Between the orchard festival's opening ceremony and feast, which was the earlier event?",
+        "Can you order the orchard festival's feast and opening ceremony from earliest to latest?",
+        "There was an opening ceremony and a feast at the orchard festival. How many days lay between those dates?",
+        "I have the feast and the opening ceremony in my notes for the orchard festival. In what order did they occur?",
+        "The ceremony opened the orchard festival. The orchard festival hosted a feast. How many days fell between those events?",
+        "By the time the orchard festival hosted a feast, had it already opened with a ceremony?",
+    ] {
+        assert_eq!(
+            select(query, 0, &[&feast, &decoy, &ceremony]),
+            Some(Selection::Pair([ceremony.rid, feast.rid])),
+            "{query}"
+        );
+        assert_eq!(select(query, 0, &[&decoy, &feast]), Some(Selection::Unsupported), "{query}");
+    }
+}
