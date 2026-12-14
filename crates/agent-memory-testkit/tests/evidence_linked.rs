@@ -205,3 +205,113 @@ fn opposite_state_conflicts_but_qualified_reports_are_compatible() {
         assert!(unrelated["data"]["memories"].as_array().unwrap().is_empty());
     });
 }
+
+#[test]
+fn requested_person_and_object_must_match_both_link_legs() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("Lena asked Omar to deliver the cedar sketches to the depot.", &["Lena", "Omar"]);
+        f.remember("Omar left the oak sketches at the mill.", &["Omar"]);
+        f.remember("Ivo left the cedar sketches at the mill.", &["Ivo"]);
+        f.settle();
+        let questions = [
+            "Where did Lena ask Omar to deliver the cedar sketches, and where did Omar leave them?",
+            "Who did Lena ask to deliver the cedar sketches, and where did that person leave the cedar sketches?",
+        ];
+        let withheld = |q, extra| {
+            let cut = f.recall(q, &["Lena"], extra);
+            assert_eq!(cut["data"]["answer_status"], "abstain", "{kind:?}: {cut}");
+            assert!(cut["data"]["memories"].as_array().unwrap().is_empty());
+            assert!(!cut["data"]["text"].to_string().contains("sketches"));
+        };
+        for q in questions {
+            withheld(q, json!({}));
+        }
+        f.remember("Omar left the cedar sketches at the river depot.", &["Omar"]);
+        f.settle();
+        for q in questions {
+            let found = f.recall(q, &["Lena"], json!({}));
+            assert_eq!(found["data"]["answer_status"], "answerable", "{kind:?}: {found}");
+            assert_eq!(found["data"]["memories"].as_array().unwrap().len(), 2);
+            for field in ["text", "memories"] {
+                let evidence = found["data"][field].to_string();
+                assert!(evidence.contains("Lena asked") && evidence.contains("river depot"));
+                assert!(!evidence.contains("mill"));
+            }
+            withheld(q, json!({"k":1}));
+        }
+    });
+}
+
+#[test]
+fn equal_value_and_different_qualifier_are_not_conflicts() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("A signed invoice records that Rafi paid 240 dollars for the repair.", &["Rafi"]);
+        f.remember("A signed receipt records that Rafi paid $240 for the repair.", &["Rafi"]);
+        f.remember("A signed invoice records that Rafi paid 90 dollars for the inspection.", &["Rafi"]);
+        f.settle();
+        let out = f.recall("How much did Rafi pay for the repair?", &["Rafi"], json!({}));
+        assert_eq!(out["data"]["answer_status"], "answerable", "{kind:?}: {out}");
+        assert!(out["data"]["text"].to_string().contains("240"));
+        assert!(!out["data"]["text"].to_string().contains("90 dollars"));
+    });
+}
+
+#[test]
+fn choices_with_independent_contexts_preserve_both_sources() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("For the spring outing, Mina chose the Canal Trail.", &["Mina"]);
+        f.remember("For the summer outing, Mina picked a shaded route along the ridge.", &["Mina"]);
+        f.remember("Mina picked up maps for the outing at reception.", &["Mina"]);
+        f.settle();
+        let q = "Which route did Mina select for the outing?";
+        let out = f.recall(q, &["Mina"], json!({}));
+        assert_eq!(out["data"]["answer_status"], "ambiguous", "{kind:?}: {out}");
+        assert_eq!(out["data"]["memories"].as_array().unwrap().len(), 2);
+        for field in ["text", "memories"] {
+            let evidence = out["data"][field].to_string();
+            assert!(evidence.contains("Canal Trail") && evidence.contains("ridge"));
+            assert!(!evidence.contains("reception"));
+        }
+    });
+}
+
+#[test]
+fn a_report_author_is_not_the_payer() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("Ari's receipt says that Vic paid $75 for the van hire.", &["Ari", "Vic"]);
+        f.remember("Ari's receipt says that Vic paid $95 for the van hire.", &["Ari", "Vic"]);
+        f.settle();
+        let author = f.recall("How much did Ari pay for the van hire?", &["Ari"], json!({}));
+        assert_eq!(author["data"]["answer_status"], "abstain", "{kind:?}: {author}");
+        assert!(author["data"]["memories"].as_array().unwrap().is_empty());
+        assert!(!author["data"]["text"].to_string().contains("receipt"));
+        let payer = f.recall("How much did Vic pay for the van hire?", &["Vic"], json!({}));
+        assert_eq!(payer["data"]["answer_status"], "conflict", "{kind:?}: {payer}");
+        assert_eq!(payer["data"]["memories"].as_array().unwrap().len(), 2);
+    });
+}
+
+#[test]
+fn signed_money_disagreement_is_a_conflict() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("A signed receipt records that Jo paid 240 dollars for the kiln repair.", &["Jo"]);
+        f.remember("A signed receipt records that Jo paid 310 dollars for the kiln repair.", &["Jo"]);
+        f.settle();
+        let q = "How much did Jo pay for the kiln repair?";
+        let out = f.recall(q, &["Jo"], json!({}));
+        assert_eq!(out["data"]["answer_status"], "conflict", "{kind:?}: {out}");
+        for field in ["text", "memories"] {
+            let evidence = out["data"][field].to_string();
+            assert!(evidence.contains("240 dollars") && evidence.contains("310 dollars"));
+        }
+        let cut = f.recall(q, &["Jo"], json!({"k":1}));
+        assert_eq!(cut["data"]["answer_status"], "conflict", "{kind:?}: {cut}");
+        assert!(cut["data"]["memories"].as_array().unwrap().is_empty());
+        assert!(!cut["data"]["text"].to_string().contains("dollars"));
+    });
+}

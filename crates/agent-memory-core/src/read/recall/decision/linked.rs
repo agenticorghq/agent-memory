@@ -1,7 +1,9 @@
 //! A location follow-up about a person or object identified in a first
 //! question needs a second assertion. Work only on already eligible facts.
 
-use super::{fts, query_names_subject, terms, Decision, HashSet, Kind, MemRid, Memory, NodeRid, ReadTxn, StoreError};
+use std::collections::HashMap;
+
+use super::{fts, query_names_subject, terms, Decision, HashSet, Kind, MemRid, Memory, Mention, NodeRid, ReadTxn, StoreError};
 use crate::read::privacy::Privacy;
 use crate::read::recall::graph::relational_mention;
 use crate::read::recall::pack::GIST_MAX;
@@ -10,6 +12,7 @@ struct Request<'a> {
     first: &'a str,
     second: &'a str,
     refers_back: bool,
+    two_places: bool,
 }
 
 fn request(query: &str) -> Option<Request<'_>> {
@@ -23,20 +26,24 @@ fn request(query: &str) -> Option<Request<'_>> {
     } else {
         coordinated(query)?
     };
-    let asks_identity = fts::unicode61(first)
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "who" | "what" | "which"));
+    let start = fts::unicode61(first);
+    let asks_identity = start.iter().any(|t| matches!(t.text.as_str(), "who" | "what" | "which"));
+    let two_places = start.first().is_some_and(|t| t.text == "where");
     let tail = fts::unicode61(second);
     let place = tail
         .iter()
         .any(|t| matches!(t.text.as_str(), "where" | "location" | "address" | "whereabouts"));
-    let reference = tail
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "that" | "this" | "their" | "his" | "her" | "its" | "they" | "it"));
-    (asks_identity && place).then_some(Request {
+    let reference = tail.iter().any(|t| {
+        matches!(
+            t.text.as_str(),
+            "that" | "this" | "their" | "his" | "her" | "its" | "they" | "them" | "it"
+        )
+    });
+    ((asks_identity || two_places) && place).then_some(Request {
         first,
         second,
         refers_back: reference,
+        two_places,
     })
 }
 
@@ -91,52 +98,123 @@ fn names_entity(text: &str, forms: &[String]) -> bool {
 
 // For "its spare keys" require "keys". Matching the modifier alone
 // would let an unrelated spare object supply the requested location.
-fn focus(query: &str, keys: &HashSet<String>) -> Option<String> {
+fn focus(query: &str, keys: &HashSet<String>) -> Vec<String> {
     let tokens = fts::unicode61(query);
-    let start = tokens
+    let Some(start) = tokens
         .iter()
-        .rposition(|t| matches!(t.text.as_str(), "its" | "his" | "her" | "their" | "s" | "the"))?;
+        .rposition(|t| matches!(t.text.as_str(), "its" | "his" | "her" | "their" | "s" | "the"))
+    else {
+        return Vec::new();
+    };
     tokens[start + 1..]
         .iter()
         .take_while(|t| {
             !matches!(
                 t.text.as_str(),
-                "for" | "of" | "in" | "at" | "on" | "as" | "with" | "to" | "are" | "is" | "which" | "that" | "who"
+                "for" | "of" | "in" | "at" | "on" | "as" | "with" | "to" | "from" | "are" | "is" | "which" | "that" | "who"
             )
         })
         .filter(|t| !matches!(t.text.as_str(), "kept" | "stored" | "located" | "found" | "held"))
         .map(|w| fts::stem(&w.text))
         .filter(|w| keys.contains(w))
-        .last()
+        .collect()
 }
 
-fn located(text: &str, keys: &HashSet<String>, forms: &[String]) -> bool {
+fn target(q: &Request<'_>, forms: &[String], first: &HashSet<String>, anchor: &HashSet<String>) -> HashSet<String> {
+    let mut keys = anchors(q.second, forms);
+    // Resolve the requested noun before subtracting shared background
+    // words. A repeated object may be the only link to its location.
+    let mut object = focus(q.second, &keys);
+    if object.is_empty() && fts::unicode61(q.second).iter().any(|w| matches!(w.text.as_str(), "them" | "it")) {
+        object = focus(q.first, first);
+        if object.is_empty() || object.iter().any(|w| !anchor.contains(w)) {
+            return HashSet::new();
+        }
+    }
+    if let Some(head) = object.pop() {
+        // A modifier on a different first-leg noun is not shared
+        // evidence about this object.
+        let mut required: HashSet<_> = object
+            .into_iter()
+            .filter(|w| anchor.contains(&head) && anchor.contains(w))
+            .collect();
+        required.insert(head);
+        return required;
+    }
+    keys.retain(|w| !anchor.contains(w));
+    keys
+}
+
+// Restrict both sides of the join to complete, visible gists in the
+// ranked head. Store row positions to preserve order even if mentions
+// arrive in a different order or several roles point to the same node.
+struct Neighborhood {
+    nodes: HashMap<MemRid, Vec<NodeRid>>,
+    sources: HashMap<NodeRid, Vec<usize>>,
+}
+
+impl Neighborhood {
+    fn new(rows: &[(Memory, f64)], mentions: &[Mention], privacy: &Privacy) -> Self {
+        let mut nodes: HashMap<_, Vec<_>> = HashMap::new();
+        for m in mentions {
+            if relational_mention(m) && !privacy.hides_node(m.node) {
+                nodes.entry(m.memory).or_default().push(m.node);
+            }
+        }
+        let mut sources: HashMap<_, Vec<_>> = HashMap::new();
+        for (index, (m, _)) in rows.iter().enumerate() {
+            if m.kind() != Kind::Fact || m.triple.is_some() || m.text.len() > GIST_MAX {
+                continue;
+            }
+            if let Some(ids) = nodes.get_mut(&m.rid) {
+                ids.sort_unstable();
+                ids.dedup();
+                for id in ids {
+                    sources.entry(*id).or_default().push(index);
+                }
+            }
+        }
+        Self { nodes, sources }
+    }
+
+    fn facts<'a>(&'a self, rows: &'a [(Memory, f64)], node: NodeRid) -> impl Iterator<Item = &'a Memory> {
+        self.sources.get(&node).into_iter().flatten().map(|&i| &rows[i].0)
+    }
+}
+
+fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bool) -> bool {
     text.split(['.', '!', ';', '?', '？', '\n']).any(|s| {
-        if !assertion(s) || !names_entity(s, forms) {
+        if !assertion(s) {
             return false;
         }
         let tokens = fts::unicode61(s);
         tokens.iter().enumerate().any(|(i, t)| {
             if i == 0
                 || i + 1 == tokens.len()
-                || !matches!(
-                    t.text.as_str(),
-                    "in" | "on"
-                        | "at"
-                        | "inside"
-                        | "under"
-                        | "near"
-                        | "behind"
-                        | "beside"
-                        | "above"
-                        | "below"
-                        | "beneath"
-                        | "by"
-                        | "within"
-                        | "from"
-                        | "outside"
-                )
+                || !(destination && t.text == "to" && matches!(tokens[i + 1].text.as_str(), "the" | "a" | "an"))
+                    && !matches!(
+                        t.text.as_str(),
+                        "in" | "on"
+                            | "at"
+                            | "inside"
+                            | "under"
+                            | "near"
+                            | "behind"
+                            | "beside"
+                            | "above"
+                            | "below"
+                            | "beneath"
+                            | "by"
+                            | "within"
+                            | "from"
+                            | "outside"
+                    )
             {
+                return false;
+            }
+            // A name in an address or a later clause cannot bind the
+            // preceding observation to the requested person.
+            if !names_entity(&s[..t.start], forms) {
                 return false;
             }
             let tail = &tokens[i + 1..];
@@ -155,8 +233,7 @@ fn located(text: &str, keys: &HashSet<String>, forms: &[String]) -> bool {
             // qualified place name. An unqualified repeat adds no fact.
             let place = terms(&s[t.end..]);
             !place.is_subset(keys)
-                && (!terms(&s[..t.start]).is_disjoint(keys)
-                    || (!place.is_disjoint(keys) && s[first.start..].starts_with(char::is_uppercase)))
+                && (keys.is_subset(&terms(&s[..t.start])) || (keys.is_subset(&place) && s[first.start..].starts_with(char::is_uppercase)))
         })
     })
 }
@@ -168,35 +245,20 @@ pub(super) fn select(
     owner: NodeRid,
     names: &[String],
     rows: &[(Memory, f64)],
+    mentions: &[Mention],
 ) -> Result<Option<Decision>, StoreError> {
     let Some(q) = request(query) else { return Ok(None) };
-    // A detail or a long gist may not reach the output. Do not rely on
-    // either for a derived link. Exclude typed state and duplicate notes.
-    let facts: Vec<_> = rows
-        .iter()
-        .map(|(m, _)| m)
-        .filter(|m| m.kind() == Kind::Fact && m.triple.is_none() && m.text.len() <= GIST_MAX)
-        .collect();
-    let ids: Vec<_> = facts.iter().map(|m| m.rid).collect();
-    let mut mentions = txn.mentions_in(&ids)?;
-    mentions.retain(|m| relational_mention(m) && !privacy.hides_node(m.node));
-    let has = |id: MemRid, node: NodeRid| mentions.iter().any(|m| m.memory == id && m.node == node);
+    let graph = Neighborhood::new(rows, mentions, privacy);
     let first = anchors(q.first, names);
-    let mut asked = q.refers_back;
+    let mut asked = q.refers_back || q.two_places;
     let mut candidates = Vec::new();
     let mut ids = Vec::new();
-    for anchor in facts.iter().filter(|m| has(m.rid, owner)) {
+    for anchor in graph.facts(rows, owner) {
         let words = terms(&anchor.text);
         if words.is_disjoint(&first) || !assertion(&anchor.text) || !names_entity(&anchor.text, names) {
             continue;
         }
-        let mut bridges: Vec<_> = mentions
-            .iter()
-            .filter(|m| m.memory == anchor.rid && m.node != owner)
-            .map(|m| m.node)
-            .collect();
-        bridges.sort_unstable();
-        bridges.dedup();
+        let bridges: Vec<_> = graph.nodes[&anchor.rid].iter().copied().filter(|id| *id != owner).collect();
         if bridges.is_empty() || bridges.len() > 2 {
             continue;
         }
@@ -209,7 +271,7 @@ pub(super) fn select(
     // At most two bridge nodes per eligible anchor, one batch read.
     ids.sort_unstable();
     ids.dedup();
-    let nodes: std::collections::HashMap<_, Vec<_>> = txn
+    let nodes: HashMap<_, Vec<_>> = txn
         .nodes(&ids)?
         .into_iter()
         .map(|node| (node.rid, std::iter::once(node.name).chain(node.aliases).collect()))
@@ -219,6 +281,9 @@ pub(super) fn select(
         for id in &bridges {
             let Some(forms) = nodes.get(id) else { continue };
             let explicit = names_entity(q.second, forms);
+            if q.two_places && (!explicit || !names_entity(q.first, forms)) {
+                continue;
+            }
             if !explicit && (!q.refers_back || bridges.len() != 1) {
                 continue;
             }
@@ -226,19 +291,15 @@ pub(super) fn select(
             if !names_entity(&anchor.text, forms) {
                 continue;
             }
-            let mut keys = anchors(q.second, forms);
-            keys.retain(|w| !words.contains(w));
-            if let Some(head) = focus(q.second, &keys) {
-                keys.retain(|w| *w == head);
-            }
-            if keys.is_empty() {
+            let keys = target(&q, forms, &first, &words);
+            if keys.is_empty() || q.two_places && !located(&anchor.text, &keys, forms, true) {
                 continue;
             }
-            for other in facts
-                .iter()
-                .filter(|m| m.rid != anchor.rid && m.text_hash != anchor.text_hash && has(m.rid, *id))
+            for other in graph
+                .facts(rows, *id)
+                .filter(|m| m.rid != anchor.rid && m.text_hash != anchor.text_hash)
             {
-                if !assertion(&other.text) || !located(&other.text, &keys, forms) {
+                if !located(&other.text, &keys, forms, false) {
                     continue;
                 }
                 let pair = [anchor.rid, other.rid];

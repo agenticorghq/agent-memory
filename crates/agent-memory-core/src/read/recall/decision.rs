@@ -187,6 +187,14 @@ pub(super) fn decide(
             });
         }
     }
+    // Keep the original edges alongside the direct IDs. Linked requests
+    // need the role and the other endpoint of each mention, but must not
+    // expand the authorized shortlist or consult current aliases in history.
+    let mentions = if !historical && !named.is_empty() {
+        txn.mentions_in(&ids)?
+    } else {
+        Vec::new()
+    };
     let mut direct: HashSet<_> = if named.is_empty() {
         HashSet::new()
     } else if historical {
@@ -200,11 +208,7 @@ pub(super) fn decide(
             })
             .collect()
     } else {
-        txn.mentions_in(&ids)?
-            .into_iter()
-            .filter(|m| named.contains(&m.node))
-            .map(|m| m.memory)
-            .collect()
+        mentions.iter().filter(|m| named.contains(&m.node)).map(|m| m.memory).collect()
     };
     direct.extend(pending_direct);
     let eligible: Vec<&Memory> = head.iter().map(|(m, _)| m).filter(|m| !scoped || direct.contains(&m.rid)).collect();
@@ -265,7 +269,7 @@ pub(super) fn decide(
     // Both witnesses must already be eligible. A linked question may
     // depend on a second row whose subject is the first row's answer.
     if let (Some(privacy), [owner]) = (link_scope, named) {
-        if let Some(choice) = linked::select(txn, privacy, query, *owner, &names, head)? {
+        if let Some(choice) = linked::select(txn, privacy, query, *owner, &names, head, &mentions)? {
             return Ok(choice);
         }
     }
@@ -297,7 +301,7 @@ pub(super) fn decide(
     // Competing reports on a topic are not evidence for every property
     // of that topic. Recognized slots compare only their own observations.
     let qualifiers = reports::qualifiers(query, &topic);
-    if let Some(choice) = reports::competing(query, &topic, &qualifiers, &eligible) {
+    if let Some(choice) = reports::competing(query, &topic, &qualifiers, &names, &eligible) {
         return Ok(choice);
     }
     let mut strongest = 0;
