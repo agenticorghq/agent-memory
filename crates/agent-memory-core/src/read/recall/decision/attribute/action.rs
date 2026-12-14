@@ -1,24 +1,24 @@
 //! Questions that ask who performed an action, whether it happened, or its date.
 
-use super::{auxiliary, finish, fts, normalize, query_terms, FtsToken, HashSet, Question, Value};
+use super::{auxiliary, content, finish, fts, modifier, normalize, query_terms, reporting, FtsToken, HashSet, Question, Value};
 
-pub(super) fn parse(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Question> {
+pub(super) fn parse(query: &str, tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Question> {
     let (first, body) = tokens.split_first()?;
-    if body
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "and" | "or" | "whether" | "who" | "where"))
-    {
+    if body.iter().any(|t| {
+        matches!(
+            t.text.as_str(),
+            "and" | "or" | "whether" | "who" | "where" | "which" | "how" | "why"
+        )
+    }) {
         return None;
     }
+    let mut passive = false;
     let (value, relation, subject) = match first.text.as_str() {
         "did" => {
-            // Transfers have a direction. A plan or a reference to the object
-            // alone cannot establish that the transaction took place.
-            let relation = body
-                .iter()
-                .skip(1)
-                .position(|t| matches!(t.text.as_str(), "sell" | "buy" | "purchase" | "pay" | "lend" | "borrow" | "donate"))?
-                + 1;
+            let relation = finite_verb(query, body)?;
+            if reporting(&body[relation].text) || body[relation + 1..].iter().any(|t| t.text == "what") {
+                return None;
+            }
             (Value::Completion, relation, &body[..relation])
         }
         "when" if body.first().is_some_and(|t| auxiliary(&t.text)) => {
@@ -52,12 +52,17 @@ pub(super) fn parse(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Ques
         "has" | "have" | "had" => {
             // In a perfect question, the participle is after the subject.
             // In the passive the auxiliary marks it explicitly.
-            let relation = body
+            let explicit_passive = body
                 .iter()
                 .position(|t| t.text == "been")
                 .map(|i| i + 1)
-                .filter(|&i| body.get(i).is_some_and(|t| participle(&t.text)))
-                .or_else(|| body.iter().skip(1).position(|t| participle(&t.text)).map(|i| i + 1))?;
+                .filter(|&i| body.get(i).is_some_and(|t| participle(&t.text)));
+            passive = explicit_passive.is_some();
+            let relation = explicit_passive.or_else(|| {
+                finite_verb(query, body)
+                    .filter(|&i| participle(&body[i].text))
+                    .or_else(|| body.iter().skip(1).position(|t| participle(&t.text)).map(|i| i + 1))
+            })?;
             (Value::Completion, relation, &body[..relation])
         }
         "on" if body.first().is_some_and(|t| t.text == "what") && body.get(1).is_some_and(|t| t.text == "date") => {
@@ -77,7 +82,12 @@ pub(super) fn parse(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Ques
         _ => return None,
     };
     let verb = body.get(relation)?;
-    let mut scope = query_terms(subject, topic);
+    let actor = actor_terms(subject);
+    let mut scope = if value == Value::Completion {
+        Vec::new()
+    } else {
+        query_terms(subject, topic)
+    };
     // The following clause describes the object. Preserve descriptive words
     // in the object, while leaving its finite relative clause to the caller's
     // attribution and retrieval checks.
@@ -88,7 +98,7 @@ pub(super) fn parse(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Ques
         .unwrap_or(tail.len());
     scope.extend(query_terms(&tail[..end], topic));
     scope.retain(|t| !matches!(t.as_str(), "ani" | "origin" | "ever"));
-    if scope.is_empty() {
+    if scope.is_empty() && (value != Value::Completion || actor.is_empty()) {
         return None;
     }
     let mut property = if first.text == "which" {
@@ -99,9 +109,117 @@ pub(super) fn parse(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Ques
     property.push(normalize(&verb.text, fts::stem(&verb.text)));
     let mut question = finish(property, scope, value, false)?;
     question.action = true;
-    if first.text == "did" {
-        question.actor = subject.iter().filter(|t| super::content(&t.text)).map(|t| t.text.clone()).collect();
+    if value == Value::Completion {
+        question.actor = actor;
+        let object_end = tail.iter().take(end).position(|t| object_boundary(&t.text)).unwrap_or(end);
+        question.object = query_terms(&tail[..object_end], topic);
+        question.passive = passive;
     }
+    Some(question)
+}
+
+// After an inverted auxiliary, a pronoun or capitalized name ends the
+// subject directly. For common noun phrases require an overt complement
+// boundary. Long or opaque sequences stay on the ordinary path.
+fn finite_verb(query: &str, body: &[FtsToken]) -> Option<usize> {
+    let head = body.first()?;
+    let capital = |t: &FtsToken| super::capitalized(query, t);
+    let pronoun = matches!(head.text.as_str(), "i" | "we" | "you" | "he" | "she" | "it" | "they");
+    let explicit = if pronoun {
+        Some(1)
+    } else if capital(head) {
+        let names = body.iter().take_while(|t| capital(t)).count();
+        (!body
+            .get(names)
+            .is_some_and(|t| t.text == "s" && query[body[names - 1].end..t.start].contains(['\'', '’'])))
+        .then_some(names)
+    } else {
+        None
+    };
+    let boundary = explicit.or_else(|| {
+        (1..body.len().min(9)).find(|&i| {
+            let raw = body[i].text.as_str();
+            !super::preposition(raw)
+                && content(raw)
+                && body.get(i + 1).is_some_and(|next| {
+                    matches!(
+                        next.text.as_str(),
+                        "a" | "an" | "the" | "my" | "our" | "their" | "his" | "her" | "its" | "any" | "to"
+                    ) || capital(next)
+                })
+                && body[..i].iter().any(|t| content(&t.text))
+        })
+    })?;
+    (boundary..body.len())
+        .find(|&i| !adjunct(&body[i].text))
+        .filter(|&i| content(&body[i].text))
+}
+
+fn actor_terms(subject: &[FtsToken]) -> Vec<String> {
+    subject
+        .iter()
+        .filter(|t| content(&t.text) && !adjunct(&t.text))
+        .map(|t| t.text.clone())
+        .collect()
+}
+
+pub(super) fn adjunct(word: &str) -> bool {
+    modifier(word) || matches!(word, "already" | "ever" | "still" | "just" | "not" | "never" | "yet")
+}
+
+pub(super) fn object_boundary(word: &str) -> bool {
+    super::preposition(word)
+        || matches!(
+            word,
+            "near" | "beside" | "behind" | "before" | "after" | "until" | "while" | "when" | "because"
+        )
+}
+
+pub(super) fn measure(
+    query: &str,
+    body: &[FtsToken],
+    topic: &HashSet<String>,
+    value: Value,
+    exact: bool,
+    passive: bool,
+) -> Option<Question> {
+    if body
+        .iter()
+        .any(|t| matches!(t.text.as_str(), "and" | "or" | "then" | "where" | "when" | "who" | "which" | "what"))
+    {
+        return None;
+    }
+    let verb = if passive {
+        body.len().checked_sub(1).filter(|&i| participle(&body[i].text))?
+    } else {
+        finite_verb(query, body).or_else(|| {
+            // A stranded preposition or a typed question word can represent
+            // the missing complement of a terminal verb.
+            let verb = body.iter().rposition(|t| !super::preposition(&t.text))?;
+            (verb > 1 && verb < 10 && content(&body[verb].text) && !adjunct(&body[verb].text)).then_some(verb)
+        })?
+    };
+    measured_relation(body, verb, topic, value, exact, passive)
+}
+
+pub(super) fn measured_relation(
+    body: &[FtsToken],
+    verb: usize,
+    topic: &HashSet<String>,
+    value: Value,
+    exact: bool,
+    passive: bool,
+) -> Option<Question> {
+    let actor = actor_terms(&body[..verb]);
+    let scope = query_terms(&body[verb + 1..], topic);
+    if actor.is_empty() && scope.is_empty() {
+        return None;
+    }
+    let property = vec![normalize(&body[verb].text, fts::stem(&body[verb].text))];
+    let mut question = finish(property, scope, value, exact)?;
+    question.action = true;
+    question.actor = actor;
+    question.passive = passive;
     Some(question)
 }
 
@@ -109,7 +227,20 @@ pub(super) fn participle(word: &str) -> bool {
     word.len() > 4 && word.ends_with("ed")
         || matches!(
             word,
-            "paid" | "sent" | "made" | "cut" | "built" | "done" | "read" | "written" | "bought" | "sold" | "lent" | "given" | "taken"
+            "paid"
+                | "sent"
+                | "made"
+                | "cut"
+                | "built"
+                | "done"
+                | "read"
+                | "written"
+                | "bought"
+                | "sold"
+                | "lent"
+                | "given"
+                | "taken"
+                | "held"
         )
 }
 

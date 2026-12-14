@@ -17,6 +17,8 @@ enum Value {
     Duration,
     Distance,
     Mass,
+    Temperature,
+    Year,
     Calendar,
     Completion,
 }
@@ -28,6 +30,8 @@ pub(super) struct Question {
     exact: bool,
     action: bool,
     actor: Vec<String>,
+    object: Vec<String>,
+    passive: bool,
     owner: bool,
 }
 
@@ -75,6 +79,11 @@ fn normalize(word: &str, stem: String) -> String {
         "lend" | "lends" | "lent" => "lend",
         "author" | "authors" | "authored" | "write" | "writes" | "written" | "wrote" => "author",
         "name" | "names" | "named" | "called" => "name",
+        "build" | "builds" | "built" => "build",
+        "make" | "makes" | "made" => "make",
+        "send" | "sends" | "sent" => "send",
+        "hold" | "holds" | "held" => "hold",
+        "give" | "gives" | "gave" | "given" => "give",
         "warranty" | "warranties" | "guarantee" | "guarantees" | "guaranteed" => "warranti",
         "expiry" | "expiration" | "expire" | "expires" | "expired" => "expir",
         _ => return stem,
@@ -84,6 +93,10 @@ fn normalize(word: &str, stem: String) -> String {
 
 fn content(word: &str) -> bool {
     (word.len() > 1 || number(word)) && !STOP.contains(&word) && !preposition(word) && !auxiliary(word) && !modifier(word)
+}
+
+fn capitalized(text: &str, token: &FtsToken) -> bool {
+    text[token.start..token.end].chars().next().is_some_and(char::is_uppercase)
 }
 
 fn query_terms(tokens: &[FtsToken], topic: &HashSet<String>) -> Vec<String> {
@@ -250,11 +263,27 @@ fn parse_request(query: &str, topic: &HashSet<String>) -> Option<Question> {
 }
 
 fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
-    let tokens = fts::unicode61(query);
+    let mut tokens = fts::unicode61(query);
     if tokens.len() > 64 {
         return None;
     }
-    if let Some(question) = action::parse(&tokens, topic) {
+    if let Some(i) = tokens.windows(2).position(|pair| {
+        matches!(pair[0].text.as_str(), "what" | "which" | "who" | "how")
+            && pair[1].text == "s"
+            && matches!(&query[pair[0].end..pair[1].start], "'" | "’")
+    }) {
+        tokens[i + 1].text = "is".into();
+    }
+    if tokens.iter().any(|t| t.text == "and")
+        && tokens
+            .iter()
+            .filter(|t| matches!(t.text.as_str(), "what" | "which" | "who" | "whose" | "where" | "when" | "how"))
+            .count()
+            > 1
+    {
+        return None;
+    }
+    if let Some(question) = action::parse(query, &tokens, topic) {
         return Some(question);
     }
     let wh = tokens
@@ -293,12 +322,13 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
             .iter()
             .position(|t| matches!(t.text.as_str(), "when" | "while" | "before" | "after"))
             .unwrap_or(tail.len());
-        return finish(
-            query_terms(&body[..aux], topic),
-            query_terms(&tail[..end], topic),
-            Value::Open,
-            false,
-        );
+        let property = query_terms(&body[..aux], topic);
+        if property.last().is_some_and(|word| word == "temperatur") {
+            if let Some(question) = action::measure(query, &tail[..end], topic, Value::Temperature, false, false) {
+                return Some(question);
+            }
+        }
+        return finish(property, query_terms(&tail[..end], topic), Value::Open, false);
     }
     if wh == 0 && matches!(tokens[0].text.as_str(), "which" | "what") && tokens.get(2).is_some_and(|t| t.text == "of") {
         let slot = &tokens[1];
@@ -379,12 +409,27 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 // by a unit or currency, even when the question has no slot noun.
                 value = if first.text == "long" { Value::Duration } else { Value::Money };
                 let event = &body[2..];
-                let relation = event
-                    .iter()
-                    .position(|t| match (value, normalize(&t.text, fts::stem(&t.text)).as_str()) {
-                        (Value::Duration, "duration" | "warranti") | (Value::Money, "pay" | "price" | "charge" | "quote") => true,
-                        _ => false,
-                    })?;
+                let relation = event.iter().position(|t| {
+                    matches!(
+                        (value, normalize(&t.text, fts::stem(&t.text)).as_str()),
+                        (Value::Duration, "duration" | "warranti") | (Value::Money, "pay" | "price" | "charge" | "quote" | "weight")
+                    )
+                });
+                let Some(relation) = relation else {
+                    return if value == Value::Duration && copula(&body[1].text) {
+                        finish(vec!["length".into()], query_terms(event, topic), Value::Distance, exact)
+                    } else if value == Value::Duration {
+                        action::measure(query, event, topic, value, exact, false)
+                    } else {
+                        None
+                    };
+                };
+                if normalize(&event[relation].text, fts::stem(&event[relation].text)) == "weight" {
+                    value = Value::Mass;
+                }
+                if value == Value::Money && matches!(body[1].text.as_str(), "do" | "does" | "did") {
+                    return action::measured_relation(event, relation, topic, value, exact, false);
+                }
                 let mut scope = query_terms(&event[..relation], topic);
                 scope.extend(query_terms(&event[relation + 1..], topic));
                 return finish(query_terms(&event[relation..relation + 1], topic), scope, value, exact);
@@ -399,6 +444,18 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
             let aux = aux?;
             if aux == 0 || body[..aux].iter().all(|t| modifier(&t.text)) {
                 let tail = &body[aux + 1..];
+                if copula(&body[aux].text)
+                    && tail
+                        .windows(2)
+                        .any(|p| matches!(p[0].text.as_str(), "number" | "count") && p[1].text == "of")
+                {
+                    if let Some(mut count) = qualified_nominal(query, tail, Vec::new(), topic) {
+                        if count.value == Value::Count {
+                            count.exact |= exact;
+                            return Some(count);
+                        }
+                    }
+                }
                 // The last possessive divides "Tess's camera's color" into a
                 // referent and a property. Apostrophes are available in offsets.
                 let first_link = tail.iter().position(|t| preposition(&t.text));
@@ -452,6 +509,27 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 // no literal mention of the requested answer class in the fact.
                 let slot = &body[..aux];
                 let tail = &body[aux + 1..];
+                let slot_terms = query_terms(slot, topic);
+                let kind = slot_terms.last().map(String::as_str);
+                // A measurement may be requested as the missing argument of
+                // a verb: "What temperature did they fire the glaze at?"
+                let measure = match kind {
+                    Some("temperatur") => Some(Value::Temperature),
+                    Some("year") => Some(Value::Year),
+                    Some("denomin") => Some(Value::Money),
+                    _ => None,
+                };
+                if let Some(value) = measure {
+                    // A copula needs a participle to introduce a passive
+                    // action. The last word of a name is not a verb.
+                    let passive = copula(&body[aux].text);
+                    if let Some(question) = action::measure(query, tail, topic, value, exact, passive) {
+                        return Some(question);
+                    }
+                    if copula(&body[aux].text) {
+                        return finish(slot_terms, query_terms(tail, topic), value, exact);
+                    }
+                }
                 let scoped = wh_word == "what"
                     && tail
                         .iter()
@@ -459,7 +537,7 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                 let typed = copula(&body[aux].text) && slot.first().is_some_and(|t| matches!(t.text.as_str(), "kind" | "type" | "sort"));
                 if !scoped
                     && !typed
-                    && !query_terms(slot, topic).iter().any(|t| {
+                    && !slot_terms.iter().any(|t| {
                         matches!(
                             t.as_str(),
                             "price" | "color" | "length" | "width" | "height" | "weight" | "duration"
@@ -505,6 +583,8 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
             Some("duration" | "warranti") => Value::Duration,
             Some("length" | "width" | "height") => Value::Distance,
             Some("weight") => Value::Mass,
+            Some("temperatur") => Value::Temperature,
+            Some("year") => Value::Year,
             Some("date" | "expir") => Value::Calendar,
             _ => Value::Open,
         };
@@ -517,12 +597,18 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
         exact,
         action: false,
         actor: Vec::new(),
+        object: Vec::new(),
+        passive: false,
         owner: false,
     })
 }
 
 fn approximate(word: &str) -> bool {
     matches!(word, "about" | "approximately" | "roughly" | "around" | "nearly" | "between")
+}
+
+pub(super) fn is_prospective_or_denied(tokens: &[FtsToken]) -> bool {
+    tokens.iter().any(|t| observation::pending(&t.text) || observation::denied(&t.text))
 }
 
 fn number(word: &str) -> bool {

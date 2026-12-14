@@ -319,3 +319,98 @@ fn action_specific_dates_and_transfers_need_local_evidence() {
         assert_eq!(ask(q, &[], &[no, yes]), Some(vec![1]), "{q}");
     }
 }
+
+#[test]
+fn a_measure_belongs_to_the_requested_event_and_performer() {
+    let rows = [
+        "Hugo fired the clay owl at 980°C.",
+        "Hugo fired the clay owl at 1760 degrees Fahrenheit.",
+        "Hugo fired the clay owl after the spare kiln reached 980°C.",
+        "Hugo discussed the clay owl. Fran fired the clay owl at 980°C.",
+        "Hugo intends to fire the clay owl at 980°C.",
+        "Hugo fired the clay owl at 8 in the morning.",
+    ];
+    for query in [
+        "What temperature did Hugo fire the clay owl at?",
+        "At what temperature did Hugo fire the clay owl?",
+    ] {
+        assert_eq!(ask(query, &["Hugo"], &rows), Some(vec![0, 1]), "{query}");
+        assert_eq!(ask(query, &["Hugo"], &rows[2..]), Some(vec![]), "{query}");
+    }
+}
+
+#[test]
+fn asks_for_the_occurrence_in_either_voice() {
+    let rows = [
+        "The hygienist cleared the treatment room.",
+        "The treatment room was cleared by the hygienist.",
+        "The hygienist did not clear the treatment room.",
+        "The hygienist intends to clear the treatment room.",
+        "The hygienist said that the porter cleared the treatment room.",
+        "The hygienist cleared the trolley near the treatment room.",
+        "The treatment room was cleared for the hygienist.",
+    ];
+    for query in [
+        "Did the hygienist clear the treatment room?",
+        "Has the hygienist cleared the treatment room?",
+    ] {
+        assert_eq!(ask(query, &[], &rows), Some(vec![0, 1, 2]), "{query}");
+        assert_eq!(ask(query, &[], &rows[3..]), Some(vec![]), "{query}");
+    }
+    assert_eq!(ask("Has the treatment room been cleared?", &[], &rows[..2]), Some(vec![0, 1]));
+}
+
+#[test]
+fn dates_and_units_must_be_attached_to_the_requested_value() {
+    for (query, yes, no) in [
+        (
+            "What year was the projection booth built?",
+            "The projection booth was built in 1986.",
+            "The projection booth was built after the inspector relocated in 1986.",
+        ),
+        (
+            "How much does the counterweight weigh?",
+            "The counterweight weighs 12.5kg.",
+            "The counterweight has a label for a 12.5kg bracket.",
+        ),
+        (
+            "What's the number of vials in the foam rack?",
+            "The foam rack contains seven vials.",
+            "The vials in the foam rack are seven inches tall.",
+        ),
+    ] {
+        assert_eq!(ask(query, &[], &[no, yes]), Some(vec![1]), "{query}");
+    }
+}
+
+#[test]
+fn a_named_possessor_can_qualify_the_measured_subject() {
+    let rows = [
+        "Owen's postage meter accepts 25-cent coins.",
+        "Zoe's postage meter accepts 25-cent coins.",
+        "Owen's postage meter is next to a 25-cent sticker.",
+    ];
+    let query = "What coin denomination does Owen's postage meter currently accept?";
+    assert_eq!(ask(query, &["Owen"], &rows), Some(vec![0]));
+    assert_eq!(ask(query, &["Owen"], &rows[1..]), Some(vec![]));
+}
+
+#[test]
+fn linked_and_elapsed_questions_keep_their_own_decision_paths() {
+    for query in [
+        "Which ceramicist made the tile and what studio employs her?",
+        "What is the maker's name and what city does she work in?",
+        "How long after the cart arrived did unloading start?",
+    ] {
+        assert_eq!(ask(query, &[], &[]), None, "{query}");
+    }
+}
+
+#[test]
+fn a_copula_before_a_named_subject_does_not_create_an_action() {
+    let q = "Can you tell me what the water temperature actually is for Lake Rose?";
+    let good = "For Lake Rose, the water temperature is twenty degrees Celsius.";
+    let other = "For Lake Moon, the water temperature is twenty degrees Celsius.";
+    let missing = "Lake Rose has an automated water temperature sensor.";
+    assert_eq!(ask(q, &[], &[good, other, missing]), Some(vec![0]));
+}
