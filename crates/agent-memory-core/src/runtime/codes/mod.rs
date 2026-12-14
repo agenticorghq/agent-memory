@@ -494,6 +494,7 @@ mod tests {
     use super::*;
     use crate::model::enums::Status;
     use crate::model::vectors::code_flags;
+    use std::collections::BTreeMap;
 
     fn unit(mut v: Vec<f32>) -> Vec<f32> {
         let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
@@ -592,18 +593,18 @@ mod tests {
         assert!(centred_small > plain + 0.05, "centred {centred_small} vs plain {plain}");
     }
 
-    fn one_word_space() -> EmbeddingSpace {
+    fn test_space(dims: u32) -> EmbeddingSpace {
         EmbeddingSpace {
             id: 3,
             name: "t".into(),
             model: "t".into(),
             weights_hash: "0".into(),
-            dims: 64,
+            dims,
             pooling: "cls".into(),
             query_prefix: String::new(),
             doc_prefix: String::new(),
             max_tokens: 8,
-            code_center: vec![0.0; 64],
+            code_center: vec![0.0; dims as usize],
             center_hash: String::new(),
             state: SpaceState::Active,
             created_at: 0,
@@ -618,7 +619,7 @@ mod tests {
             code: vec![b; 8],
             flags: hot,
         };
-        let mut ix = CodeIndex::build(&one_word_space(), vec![row(1, 0xff), row(2, 0x00)]);
+        let mut ix = CodeIndex::build(&test_space(64), vec![row(1, 0xff), row(2, 0x00)]);
         let q = vec![1.0f32; 64];
         let f = MemoryFilter::current(0);
         let adm = |fl| admits_flags(&f, false, fl);
@@ -652,7 +653,7 @@ mod tests {
             (26, 0xe7, hot),
             (28, 0xff, hot),
         ];
-        let mut ix = CodeIndex::with_capacity(&one_word_space(), rows.len());
+        let mut ix = CodeIndex::with_capacity(&test_space(64), rows.len());
         for &(rid, byte, flags) in &rows {
             ix.add(VecRid(rid), &[byte; 8], flags);
         }
@@ -683,9 +684,11 @@ mod tests {
         }
     }
 
+    mod oracle;
+
     #[test]
     fn flag_admission_matches_direct_filter_in_shortlist() {
-        let mut ix = CodeIndex::with_capacity(&one_word_space(), 256);
+        let mut ix = CodeIndex::with_capacity(&test_space(64), 256);
         for flags in 0..DEAD {
             // Repeat distances so the test exercises the row-ID tie break.
             let code = [flags & 7; 8];
