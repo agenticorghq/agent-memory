@@ -61,6 +61,35 @@ fn relation(query: &str) -> Option<&'static str> {
     None
 }
 
+/// A short "who/what <relation> <object>" question requests incoming
+/// edges. Match the complete predicate and object on a single assertion.
+/// The gist can use a different inflection from the stored relation.
+pub(super) fn incoming(query: &str, rows: &[(Memory, f64)], named: &[NodeRid], requested: &[String]) -> Option<Vec<MemRid>> {
+    use crate::text::name_key;
+    let (word, body) = query.trim().trim_end_matches(['?', '？', '.']).split_once(char::is_whitespace)?;
+    if !word.eq_ignore_ascii_case("who") && !word.eq_ignore_ascii_case("what") {
+        return None;
+    }
+    let body = name_key(body);
+    let mut ids = Vec::new();
+    for (m, _) in rows {
+        let Some(t) = &m.triple else { continue };
+        if !named.is_empty() && !m.object_rid.is_some_and(|id| named.contains(&id))
+            || named.is_empty() && !requested.is_empty() && !requested.iter().any(|s| name_key(s) == name_key(&t.object))
+        {
+            continue;
+        }
+        let relation = name_key(predicates::canonical(&t.predicate));
+        let Some(object) = body.strip_prefix(&relation).and_then(|s| s.strip_prefix('_')) else {
+            continue;
+        };
+        if !object.is_empty() && object == name_key(&t.object) {
+            ids.push(m.rid);
+        }
+    }
+    (!ids.is_empty()).then_some(ids)
+}
+
 /// Return only assertions directed *from* this subject. A mention, a
 /// graph neighbour or a similarly named object is not interchangeable.
 pub(super) fn select(query: &str, rows: &[(Memory, f64)], named: &[NodeRid], pending: &HashSet<MemRid>) -> Option<Vec<MemRid>> {

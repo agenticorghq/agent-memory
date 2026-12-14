@@ -165,7 +165,12 @@ impl Subjects {
             (m.subject_rid, m.triple.as_ref().map(|t| &t.subject)),
             (m.object_rid, m.triple.as_ref().map(|t| &t.object)),
         ] {
-            let Some(rid) = rid else { continue };
+            let Some(rid) = rid else {
+                // Receipt precedes linking. A label stored in this version
+                // can still seed retrieval, but it does not mint a node ID.
+                found |= label.is_some_and(|s| self.keys.contains(&crate::text::name_key(s)));
+                continue;
+            };
             if !self.pins.contains(&rid) {
                 let Some(label) = label else { continue };
                 let key = crate::text::name_key(label);

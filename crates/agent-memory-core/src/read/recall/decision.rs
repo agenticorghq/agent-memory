@@ -121,14 +121,6 @@ pub(super) fn decide(
     if rows.is_empty() && snippets.is_empty() {
         return Ok(Decision::Abstain);
     }
-    if historical && !requested.is_empty() && named.is_empty() {
-        // Do not silently drop an explicit historical selector when
-        // its only binding is a name introduced after that revision.
-        return Ok(Decision::Abstain);
-    }
-    if query.trim().is_empty() {
-        return Ok(Decision::Answerable);
-    }
     let head = &rows[..rows.len().min(24)];
     let ids: Vec<_> = head.iter().map(|(m, _)| m.rid).collect();
     // Before linkage the write still carries the original subject and about
@@ -137,6 +129,11 @@ pub(super) fn decide(
     let mut pending_direct = HashSet::new();
     let mut subjects = HashSet::new();
     let question = query.trim_end().ends_with(['?', '.', '？']);
+    if question && named.len() <= 1 && requested.len() <= 1 {
+        if let Some(ids) = state::incoming(query, head, named, requested) {
+            return Ok(Decision::selected(ids, vec![]));
+        }
+    }
     if !historical && question && named.len() <= 1 && requested.len() <= 1 {
         let pending: Vec<_> = head
             .iter()
@@ -168,19 +165,33 @@ pub(super) fn decide(
     }
     // A prior revision cannot be scoped by current aliases. The subject
     // stored on the eligible version itself remains admissible evidence.
-    if historical && question && named.is_empty() && requested.is_empty() {
+    if historical && named.is_empty() && (question || !requested.is_empty()) {
+        let selectors: HashSet<_> = requested.iter().map(|name| crate::text::name_key(name)).collect();
         for (m, _) in head {
             if let Some(t) = &m.triple {
-                if query_names_subject(query, &t.subject) {
-                    subjects.insert(crate::text::name_key(&t.subject));
+                let key = crate::text::name_key(&t.subject);
+                if !key.is_empty() && (selectors.contains(&key) || selectors.is_empty() && query_names_subject(query, &t.subject)) {
+                    subjects.insert(key);
                     pending_direct.insert(m.rid);
                 }
             }
         }
-        if subjects.len() > 1 {
+        if !selectors.is_empty() {
+            // A name introduced after the snapshot must never widen an
+            // unresolved explicit selector to a whole-store lookup.
+            if pending_direct.is_empty() {
+                return Ok(Decision::Abstain);
+            }
+            if query.trim().is_empty() {
+                return Ok(Decision::selected(pending_direct.into_iter().collect(), vec![]));
+            }
+        } else if subjects.len() > 1 {
             subjects.clear();
             pending_direct.clear();
         }
+    }
+    if query.trim().is_empty() {
+        return Ok(Decision::Answerable);
     }
     let events_only = kinds == [Kind::Event];
     let temporal = events_only || head.iter().any(|(m, _)| m.kind() == Kind::Event);

@@ -387,3 +387,47 @@ fn the_object_of_a_directed_claim_does_not_inherit_the_subjects_state() {
         assert_eq!(wrong["data"]["answer_status"], "abstain", "{kind:?}: {wrong}");
     });
 }
+
+#[test]
+fn an_unlinked_revision_can_use_its_own_name_but_no_future_alias_or_value() {
+    both(|kind| {
+        let f = fx(kind);
+        f.home("Oakview", "2026-03-01T00:00:00Z");
+        let question = "Which town should we use as Nora's home address?";
+        let revision = f.recall(question, json!({"about":["Nora"]}))["data"]["knowledge_revision"].clone();
+        assert!(!revision.is_null());
+        let pinned = |name| f.recall(question, json!({"about":[name],"known_at_revision":revision}));
+        let check = || {
+            let old = pinned("Nora");
+            assert_eq!(old["data"]["answer_status"], "answerable", "{kind:?}: {old}");
+            assert!(old["data"]["text"].as_str().unwrap().contains("Oakview"));
+            assert!(!old["data"].to_string().contains("Newhaven"));
+            assert_eq!(pinned("Nori")["data"]["answer_status"], "abstain");
+        };
+        check();
+        f.home("Newhaven", "2026-03-02T00:00:00Z");
+        f.settle();
+        f.admin(
+            "EntityLink",
+            json!({}),
+            json!({"name":"Nora","kind":"person","identity":"example:staff/244","aliases":["Nori"]}),
+        );
+        check();
+    });
+}
+
+#[test]
+fn an_incoming_relation_can_be_asked_by_its_predicate_when_the_gist_is_inflected() {
+    both(|kind| {
+        let f = fx(kind);
+        let source = f.admin(
+            "Remember",
+            json!({}),
+            json!({"text":"Paula built the Cedar Pavilion.","triple":{"subject":"Paula","predicate":"BUILDS","object":"Cedar Pavilion"}}),
+        );
+        f.settle();
+        let reply = f.recall("Who builds Cedar Pavilion?", json!({}));
+        assert_eq!(reply["data"]["answer_status"], "answerable", "{kind:?}: {reply}");
+        assert_eq!(reply["data"]["memories"][0]["ref"], source["written"][0]["ref"]);
+    });
+}
