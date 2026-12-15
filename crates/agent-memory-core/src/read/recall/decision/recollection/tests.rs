@@ -183,3 +183,19 @@ fn quotation_boundaries_and_work_are_bounded() {
         [quote, "Copper pots need a soft cloth."],
     );
 }
+
+#[test]
+fn a_personal_follow_up_requires_a_real_topic_and_user_source() {
+    use crate::model::enums::Kind;
+    let q = dialogue::Dialogue::parse("Looking back at our previous chat about paper making, which fibers came up?").unwrap();
+    let mut m = row("Which fibers are suitable for making paper from cotton?");
+    assert_eq!(m.kind(), Kind::Observation);
+    assert_eq!(q.passages(&m, false), [m.text.as_str()]);
+    m.trust = Trust::External;
+    assert!(q.passages(&m, true).is_empty());
+    assert!(q.passages(&row("Can I use a sheet of paper?"), true).is_empty());
+    let advice = dialogue::Dialogue::parse("I want to cycle along the river. Any suggestions?").unwrap();
+    let m = row("I usually follow the river north.");
+    assert!(advice.passages(&m, false).is_empty());
+    assert_eq!(advice.passages(&m, true), [m.text.as_str()]);
+}

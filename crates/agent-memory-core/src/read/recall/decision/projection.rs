@@ -12,6 +12,7 @@ pub(in crate::read::recall) enum Decision {
     Abstain,
     Ambiguous,
     Context(Vec<MemRid>),
+    Corroborated(MemRid, usize),
     Alternatives([MemRid; 2]),
     Linked([MemRid; 2]),
     RoleContext {
@@ -76,6 +77,16 @@ impl Decision {
         match self {
             Self::Answerable => ("answerable", None),
             Self::Ambiguous => ("ambiguous", None),
+            Self::Corroborated(rid, index) => {
+                ranked.retain(|(m, _)| m.rid == rid);
+                let mut cursor = 0;
+                snippets.retain(|_| {
+                    let keep = cursor == index;
+                    cursor += 1;
+                    keep
+                });
+                ("answerable", Some(Comparison::Reports(2)))
+            }
             Self::Context(ids) => {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));
                 snippets.clear();

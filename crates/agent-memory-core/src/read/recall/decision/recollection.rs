@@ -12,6 +12,7 @@ use crate::read::recall::pack::GIST_MAX;
 const QUERY_BYTES: usize = 384;
 const QUERY_TOKENS: usize = 48;
 const PASSAGES_PER_ROW: usize = 2;
+pub(super) mod dialogue;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Purpose {

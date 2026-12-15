@@ -50,6 +50,7 @@ pub enum ReviewResult {
     Competing,
     Message,
     Assertion,
+    Corroborated,
     Context,
 }
 

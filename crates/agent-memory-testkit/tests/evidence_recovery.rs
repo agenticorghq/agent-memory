@@ -334,3 +334,29 @@ fn a_ranking_margin_cannot_resolve_incompatible_instructions() {
         }
     });
 }
+
+#[test]
+fn an_offer_and_its_attribution_are_packed_together() {
+    both(|backend| {
+        let f = Fixture::new(backend);
+        let id = "person:ira-dalton-proofreader";
+        let author = json!({"identity":id, "name":"Ira Dalton", "kind":"person"});
+        f.call(&Caller::admin("adm_recovery"), "EntityLink", json!({"agent":AGENT}), author.clone());
+        let query = "Who offered to proofread the annual report?";
+        let quote = "I can proofread the annual report.";
+        f.episode(json!([{"role":"user","text":quote, "author":author}]));
+        assert_withheld(&f.recall(query, "text", ROOMY, json!({})), &[quote]);
+        let fact = "Ira Dalton volunteered to proofread the annual report.";
+        f.remember("fact", &[id], fact);
+        f.engine.set_recall_trace(true);
+        for render in ["json", "text"] {
+            let out = f.recall(query, render, ROOMY, json!({}));
+            let trace = f.engine.take_recall_trace().unwrap().evidence;
+            assert_eq!((trace.selected, trace.packed), (2, 2));
+            assert_witness(&out, render, "memories", fact);
+            assert_witness(&out, render, "evidence", quote);
+            let budget = out["meta"]["tokens"].as_u64().unwrap() as u32 - 1;
+            assert_withheld(&f.recall(query, render, budget, json!({})), &[fact, quote]);
+        }
+    })
+}

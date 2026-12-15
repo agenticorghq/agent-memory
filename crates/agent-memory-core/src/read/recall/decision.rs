@@ -27,6 +27,7 @@ mod reports;
 use reports::contradictory;
 
 mod assertion;
+mod attestation;
 mod attribute;
 mod contextual;
 mod ground;
@@ -219,7 +220,9 @@ pub(super) fn decide(
     // Keep the original edges alongside the direct IDs. Linked requests
     // need the role and the other endpoint of each mention, but must not
     // expand the authorized shortlist or consult current aliases in history.
-    let mentions = if !historical && !named.is_empty() {
+    let attested =
+        conversational && link_scope.is_some() && attestation::requested(query) && snippets.iter().any(|s| s.hit.author.is_some());
+    let mentions = if !historical && (!named.is_empty() || attested) {
         txn.mentions_in(&ids)?
     } else {
         Vec::new()
@@ -338,9 +341,16 @@ pub(super) fn decide(
     let typed_preference = kinds == [Kind::Preference] && scoped;
     let review = review::Review {
         query,
-        names: &names,
+        // A historical assertion must contain the name as requested.
+        // Never consult a present-day alias to supplement that version.
+        names: if historical && typed_preference && !requested.is_empty() {
+            requested
+        } else {
+            &names
+        },
         rows: &eligible,
         snippets: &evidence,
+        mentions: &mentions,
         speakers,
         vectors,
         conversational,
