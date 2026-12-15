@@ -189,15 +189,32 @@ fn a_blocked_cold_query_frees_the_last_recall_slot_and_reads_fresh_evidence() {
 }
 
 #[test]
-fn a_blocked_cold_query_releases_its_reader_even_with_spare_slots() {
+fn an_isolated_cold_query_keeps_its_snapshot_for_concurrent_lexical_search() {
     let f = Fixture::new();
     let (_, capacity) = f.recall_during(0, |store| {
-        let recalls = (0..3).map(|_| store.read_recall()).collect::<Result<Vec<_>, _>>()?;
+        let recalls = [store.read_recall()?, store.read_recall()?];
+        let ordinary = store.read()?;
+        let full = store
+            .read_recall_with_wait(Duration::ZERO)
+            .err()
+            .expect("the first Recall still holds a reader");
+        assert_eq!(full.kind, agent_memory_core::storage::StoreErrorKind::Busy);
+        drop((recalls, ordinary));
+        Ok::<(), agent_memory_core::storage::StoreError>(())
+    });
+    capacity.expect("two Recall readers and the ordinary reserve remain available");
+}
+
+#[test]
+fn a_second_blocked_cold_query_yields_while_one_recall_slot_is_still_free() {
+    let f = Fixture::new();
+    let (_, capacity) = f.recall_during(1, |store| {
+        let recalls = [store.read_recall()?, store.read_recall()?];
         let ordinary = store.read()?;
         drop((recalls, ordinary));
         Ok::<(), agent_memory_core::storage::StoreError>(())
     });
-    capacity.expect("three Recall readers and the ordinary reserve are available during encoding");
+    capacity.expect("one held reader plus two new Recalls and the ordinary reserve during encoding");
 }
 
 #[test]

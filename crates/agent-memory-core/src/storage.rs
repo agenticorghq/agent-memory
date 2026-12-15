@@ -182,7 +182,7 @@ pub trait Store: Send + Sync {
     fn read_recall_with_wait(&self, _wait: Duration) -> Result<(Box<dyn ReadTxn + '_>, bool), StoreError> {
         Ok((self.read_recall()?, false))
     }
-    /// Release the first Recall snapshot during cold embedding even with spare reader capacity.
+    /// Advisory early release during cold embedding, before Recall slots are exhausted.
     fn prefers_split_recall(&self) -> bool {
         false
     }

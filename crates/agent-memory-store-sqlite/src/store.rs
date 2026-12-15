@@ -380,7 +380,7 @@ impl Store for SqliteStore {
     }
 
     fn prefers_split_recall(&self) -> bool {
-        true
+        self.readers.prefers_split_recall()
     }
 
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {

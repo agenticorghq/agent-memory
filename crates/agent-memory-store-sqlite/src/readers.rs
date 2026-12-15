@@ -294,6 +294,20 @@ impl ReaderPool {
         self.shared.last_use.store(t, Ordering::Relaxed);
     }
 
+    /// Called with the admission lease already held. Preserve overlap between
+    /// lexical search and encoding when a lone Recall has room. Near the cap,
+    /// keep one more slot available while another Recall is in progress.
+    pub(crate) fn prefers_split_recall(&self) -> bool {
+        let pool = &self.shared;
+        if pool.per_store == 1 || pool.budget.max() == 1 {
+            return true;
+        }
+        // This is a hint only. Never queue for a lock to decide whether to yield.
+        pool.state
+            .try_lock()
+            .map_or(true, |s| s.recall > 1 && pool.recall_limit().saturating_sub(s.recall) <= 1)
+    }
+
     /// A pooled connection, or a new one from `open` when the store and the process are below
     /// their limits, or one freed within 100 ms; else `Busy`.
     pub fn take(&self, kind: ReaderKind, open: impl FnOnce() -> Result<Connection, StoreError>) -> Result<ReaderLease<'_>, StoreError> {
