@@ -20,6 +20,8 @@ struct Request {
     focus: HashSet<String>,
     personal: bool,
     inverted_condition: bool,
+    owners: Vec<Vec<String>>,
+    topic: Option<HashSet<String>>,
 }
 
 fn anchors(text: &str, names: &[String]) -> HashSet<String> {
@@ -66,6 +68,30 @@ fn inverted(word: &str) -> bool {
     matches!(word, "not" | "never" | "without" | "t" | "unless" | "except")
 }
 
+// In a question about manner the named topic can be embedded inside
+// a longer description of the desired action. Preserve the modifiers
+// of that noun phrase and stop before its relative clause.
+fn topic_of(query: &str, names: &[String]) -> Option<HashSet<String>> {
+    let tokens = fts::unicode61(query);
+    if tokens.first()?.text != "how" {
+        return None;
+    }
+    let i = tokens.iter().position(|t| pref(&t.text))?;
+    let (_, after) = tokens.split_at(i + 1);
+    let i = after
+        .iter()
+        .position(|t| matches!(t.text.as_str(), "of" | "for" | "about" | "regarding"))?;
+    let after = &after[i + 1..];
+    let start = after.first()?.start;
+    let end = after
+        .iter()
+        .skip(1)
+        .find(|t| matches!(t.text.as_str(), "who" | "which" | "that") || t.text.ends_with("ing"))
+        .map_or(query.len(), |t| t.start);
+    let topic = anchors(&query[start..end], names);
+    (!topic.is_empty()).then_some(topic)
+}
+
 impl Request {
     fn parse(query: &str, names: &[String]) -> Option<Self> {
         let tokens = fts::unicode61(query);
@@ -108,6 +134,13 @@ impl Request {
             personal,
             inverted_condition: fts::unicode61(context).iter().any(|t| inverted(&t.text))
                 || tokens.iter().any(|t| matches!(t.text.as_str(), "unless" | "except")),
+            owners: names
+                .iter()
+                .map(|name| fts::unicode61(name).into_iter().map(|t| t.text).collect())
+                .collect(),
+            topic: (frame == Frame::Default && !personal && !names.is_empty())
+                .then(|| topic_of(query, names))
+                .flatten(),
         })
     }
 
@@ -120,6 +153,25 @@ impl Request {
         let Some(index) = tokens.iter().position(|t| pref(&t.text)) else {
             return false;
         };
+        if !self.personal && !self.owners.is_empty() {
+            let prefix: Vec<_> = tokens[..index].iter().map(|t| &t.text).collect();
+            let end = prefix
+                .iter()
+                .rposition(|w| {
+                    !matches!(
+                        w.as_str(),
+                        "s" | "usually" | "now" | "currently" | "previously" | "still" | "used" | "to"
+                    )
+                })
+                .map_or(0, |i| i + 1);
+            if !self
+                .owners
+                .iter()
+                .any(|name| !name.is_empty() && end >= name.len() && prefix[end - name.len()..end].iter().copied().eq(name))
+            {
+                return false;
+            }
+        }
         // A first-person possessive in a condition or another person's
         // description does not identify the speaker as the experiencer.
         if self.personal
@@ -202,7 +254,12 @@ impl Request {
         !words
             .iter()
             .any(|t| inverted(&t.text) || matches!(t.text.as_str(), "maybe" | "might" | "would" | "could"))
-            && self.focus.is_subset(&terms(part))
+            && (self.focus.is_subset(&terms(part))
+                || self.topic.as_ref().is_some_and(|topic| {
+                    !former
+                        && !part.trim_end().trim_end_matches(['.', '!']).contains(['.', ';', '!'])
+                        && topic.is_subset(&terms(&part[words[predicate].end..]))
+                }))
     }
 }
 
@@ -227,6 +284,15 @@ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory]) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn manner_question_needs_the_requested_topic_and_experiencer() {
+        let names = ["Rae Lin".to_string()];
+        let request = Request::parse("How does Rae Lin prefer to be notified about missing parcels?", &names).unwrap();
+        assert!(request.accepts("Rae Lin prefers email for missing parcels."));
+        assert!(!request.accepts("Rae Lin prefers email for incoming parcels."));
+        assert!(!request.accepts("Pat prefers email for missing parcels on behalf of Rae Lin."));
+        assert!(!request.accepts("Rae Lin prefers email. Pat prefers calls about missing parcels."));
+    }
     #[test]
     fn exception_and_transition_do_not_supply_unstated_values() {
         let source = "I used to prefer coffee, but since my surgery, I've switched to tea unless I'm travelling.";

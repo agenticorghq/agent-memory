@@ -430,6 +430,9 @@ impl<'a> Proof<'a> {
             if observed.len() > MAX_TOKENS || matches!(end, Some('?' | '？')) {
                 return false;
             }
+            if context::contextual_placement(self.query, &observed, &self.names) {
+                return true;
+            }
             if matches!(self.question, Question::Label) {
                 return sentence
                     .split([',', ':', '(', ')'])

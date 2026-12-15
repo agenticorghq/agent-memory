@@ -5,6 +5,42 @@ fn matches(query: &str, observation: &str) -> bool {
 }
 
 #[test]
+fn owner_relative_search_preserves_object_and_modifiers() {
+    let names = ["Rui Vega".to_owned()];
+    let box_query = "I need more violin strings. Where does Rui Vega keep the extra box?";
+    assert!(supports(
+        box_query,
+        &names,
+        "Rui Vega keeps the spare box of violin strings in the top cubby."
+    ));
+    assert!(!supports(
+        box_query,
+        &names,
+        "Rui Vega keeps the spare box of cello strings beside the violin strings."
+    ));
+    let source = "Rui Vega hangs the spare wool mittens from the iron rail.";
+    for query in [
+        "Where can I pick up the extra mittens Rui Vega put away?",
+        "Where do the mittens for Rui Vega's wool collection go?",
+    ] {
+        assert!(supports(query, &names, source), "{query}");
+    }
+    for query in [
+        "Where can I pick up the extra hats Rui Vega put away?",
+        "Where does Rui Vega keep the cotton mittens?",
+        "Where do the mittens for Rui Vega's cotton collection go?",
+        "Where does Rui Vega keep the extra hat?",
+    ] {
+        assert!(!supports(query, &names, source), "{query}");
+    }
+    assert!(!supports(
+        "Where does Rui Vega keep the invoices?",
+        &names,
+        "Rui Vega keeps the folder for invoices on the side table."
+    ));
+}
+
+#[test]
 fn label_needs_all_anchors_in_one_phrase() {
     for query in ["copper bracelets", "copper bracelets?", "copper bracelets."] {
         assert!(matches(query, "The catalog lists copper bracelets."));

@@ -51,8 +51,36 @@ pub(super) fn account(query: &[Word], words: &[Word], author: Option<&[Word]>, n
 fn location_verb(w: &Word) -> bool {
     matches!(
         w.stem.as_str(),
-        "store" | "keep" | "put" | "place" | "hang" | "sit" | "stand" | "slide" | "leav" | "return" | "stash" | "hold"
+        "store"
+            | "keep"
+            | "put"
+            | "place"
+            | "hang"
+            | "sit"
+            | "stand"
+            | "slide"
+            | "leav"
+            | "return"
+            | "stash"
+            | "hold"
+            | "file"
+            | "park"
+            | "attach"
+            | "clip"
+            | "stack"
+            | "tuck"
     ) || matches!(w.raw.as_str(), "kept" | "left" | "held" | "hung" | "stood" | "slid")
+}
+
+fn pickup(words: &[Word]) -> bool {
+    words.windows(2).any(|p| p[0].raw == "pick" && p[1].raw == "up")
+}
+
+fn object_term(word: &Word) -> &str {
+    match word.raw.as_str() {
+        "extra" | "spare" | "backup" | "reserve" => "spare",
+        _ => &word.stem,
+    }
 }
 
 fn direction(w: &Word) -> bool {
@@ -66,11 +94,15 @@ fn direction(w: &Word) -> bool {
 /// an object. Require the destination after the same owner's placement
 /// verb and keep material modifiers of simple objects mandatory.
 pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> bool {
+    let collect = pickup(query);
+    let goes = query.last().is_some_and(|w| matches!(w.raw.as_str(), "go" | "goes"));
     if !query.first().is_some_and(|w| w.raw == "where")
         || names.is_empty()
-        || !query
-            .iter()
-            .any(|w| location_verb(w) || matches!(w.raw.as_str(), "find" | "look" | "locate" | "collect" | "grab"))
+        || !collect
+            && !goes
+            && !query
+                .iter()
+                .any(|w| location_verb(w) || matches!(w.raw.as_str(), "find" | "look" | "locate" | "collect" | "grab"))
         || words.iter().any(|w| negative(w) || super::modal(w) || super::conditional(w))
     {
         return false;
@@ -85,7 +117,10 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
         return false;
     };
     let tail = &words[verb + 1..];
-    let Some(dest) = tail.iter().position(direction) else {
+    let Some(dest) = tail
+        .iter()
+        .position(|w| direction(w) || w.raw == "from" && matches!(words[verb].stem.as_str(), "hang" | "hung"))
+    else {
         return false;
     };
     let (object, location) = tail.split_at(dest);
@@ -96,11 +131,20 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
         topical(w)
             && !name.iter().any(|n| n.raw == w.raw)
             && !location_verb(w)
+            && !(collect && matches!(w.raw.as_str(), "pick" | "up"))
+            && !(goes && matches!(w.raw.as_str(), "go" | "goes"))
             && !matches!(w.raw.as_str(), "find" | "look" | "locate" | "grab" | "collect" | "away")
     };
     let keys: Vec<_> = query.iter().filter(required).collect();
-    let matches = |key: &&Word| object.iter().any(|w| w.stem == key.stem);
-    if keys.is_empty() || !object.last().is_some_and(|last| keys.iter().any(|w| w.stem == last.stem)) {
+    // Keep an adjunct describing a purpose separate from the object.
+    // "A tray for invoices" does not name a storage location for invoices.
+    let head = object
+        .iter()
+        .position(|w| matches!(w.raw.as_str(), "for" | "of"))
+        .unwrap_or(object.len());
+    let Some(last) = object[..head].last() else { return false };
+    let matches = |key: &&Word| object.iter().any(|w| object_term(w) == object_term(key));
+    if keys.is_empty() || !keys.iter().any(|w| w.stem == last.stem) {
         return false;
     }
     if keys.iter().all(matches) {
@@ -114,14 +158,47 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
         .enumerate()
         .find(|(i, w)| w.raw == "for" && query.get(i.saturating_sub(1)).is_some_and(|a| a.raw != "look"))
         .map(|(i, _)| i);
-    let end = if bound > 2 && query[..bound].iter().any(|w| w.raw == "the") {
-        Some(bound)
-    } else {
-        purpose
-    };
+    // A following possessor introduces the object, whereas a relative
+    // clause after the object introduces a description of its use.
+    let relative =
+        (bound > 2 && query[..bound].iter().any(article) && query.get(bound + name.len()).is_none_or(|w| w.raw != "s")).then_some(bound);
+    let end = purpose.into_iter().chain(relative).min();
     let Some(end) = end else { return false };
     let direct: Vec<_> = query[..end].iter().filter(required).collect();
-    !direct.is_empty() && direct.iter().all(matches)
+    if direct.is_empty() || !direct.last().is_some_and(|key| key.stem == last.stem) || !direct.iter().all(matches) {
+        return false;
+    }
+    // For an otherwise bare object qualified by purpose, require an
+    // additional descriptive word attached to the same placement.
+    direct.len() > 1 || purpose != Some(end) || query[end + 1..].iter().filter(required).any(|key| matches(&key))
+}
+
+// A leading sentence may name the contents of a container in the
+// question. Require both the container and the contents in the object
+// phrase. A description of a different box in the same room is no help.
+pub(super) fn contextual_placement(query: &str, observed: &[Word], names: &[Vec<Word>]) -> bool {
+    let Some((context, question)) = query.rsplit_once('.') else {
+        return false;
+    };
+    if context.contains(['?', '？', '!']) || !question.trim_start().to_ascii_lowercase().starts_with("where ") {
+        return false;
+    }
+    let rest = super::words(question);
+    if !placement(&rest, observed, names) {
+        return false;
+    }
+    let Some(index) = observed.iter().position(location_verb) else {
+        return false;
+    };
+    let object = &observed[index + 1..];
+    let end = object.iter().position(direction).unwrap_or(object.len());
+    let Some(content) = object[..end].iter().position(|w| w.raw == "of") else {
+        return false;
+    };
+    let words = super::words(context);
+    words
+        .windows(2)
+        .any(|p| p.iter().all(topical) && object[content + 1..end].windows(2).any(|o| super::same(p, o)))
 }
 
 pub(super) fn time_word(word: &str) -> bool {
