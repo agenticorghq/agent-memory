@@ -1,7 +1,37 @@
 //! Support for unscoped searches. Match content within one eligible source,
 //! so fragments of several unrelated hits cannot together prove a phrase.
 
-use super::{feedback, fts, lexical, HashSet, MemRid, Memory, ReadTxn, Snippet, StoreError};
+use super::{feedback, fts, lexical, Decision, HashSet, MemRid, Memory, ReadTxn, Snippet, StoreError};
+
+/// Keyword searches may include contextual hits (e.g. messages from a
+/// longer thread). At least one visible source must corroborate the
+/// search independently. Punctuation and query order do not change this.
+pub(super) fn keywords(query: &str, rows: &[(Memory, f64)], snippets: &[Snippet]) -> Option<Decision> {
+    let tokens = lexical::query_terms(query);
+    let keys = content(&tokens);
+    if keys.len() < 2 {
+        return None;
+    }
+    let mut matched = false;
+    let mut relevant = |text: &str| {
+        let mut visible = text.len().min(super::super::pack::GIST_MAX);
+        while !text.is_char_boundary(visible) {
+            visible -= 1;
+        }
+        let words = fts::terms(&text[..visible]);
+        let mut common = words.iter().filter(|w| keys.contains(w.as_str()));
+        let first = common.next()?;
+        matched |= common.any(|word| word != first);
+        Some(())
+    };
+    let ids = rows.iter().filter_map(|(m, _)| relevant(&m.text).map(|_| m.rid)).collect();
+    let selected = snippets
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| relevant(&s.text).map(|_| i))
+        .collect();
+    matched.then(|| Decision::selected(ids, selected))
+}
 
 pub(super) fn supported(
     txn: &dyn ReadTxn,

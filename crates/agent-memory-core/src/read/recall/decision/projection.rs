@@ -13,7 +13,6 @@ pub(in crate::read::recall) enum Decision {
     Ambiguous,
     Alternatives([MemRid; 2]),
     Linked([MemRid; 2]),
-    Conflict,
     Supported {
         memories: Vec<MemRid>,
         snippets: Vec<usize>,
@@ -71,7 +70,6 @@ impl Decision {
     ) -> (&'static str, Option<Comparison>) {
         match self {
             Self::Answerable => ("answerable", None),
-            Self::Conflict => ("conflict", None),
             Self::Ambiguous => ("ambiguous", None),
             Self::Alternatives(ids) => {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));

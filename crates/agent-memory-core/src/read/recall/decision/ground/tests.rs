@@ -1,0 +1,196 @@
+use super::*;
+
+fn matches(query: &str, observation: &str) -> bool {
+    Proof::parse(query, &[]).is_some_and(|proof| proof.supports(observation, None, None))
+}
+
+#[test]
+fn label_needs_all_anchors_in_one_phrase() {
+    for query in ["copper bracelets", "copper bracelets?", "copper bracelets."] {
+        assert!(matches(query, "The catalog lists copper bracelets."));
+        assert!(!matches(query, "The catalog lists copper coins."));
+        assert!(!matches(query, "Copper spoons, silver bracelets."));
+        assert!(!matches(query, "I cataloged copper. Bracelets are next."));
+    }
+    assert!(matches("青い傘", "青い傘"));
+}
+
+#[test]
+fn factual_question_needs_the_actor_object_and_slot() {
+    let query = "Where did June repair the folding bicycle";
+    for yes in [
+        "June repaired the folding bicycle in the workshop.",
+        "At the workshop, June repaired the folding bicycle.",
+        "The folding bicycle was repaired by June in the workshop.",
+    ] {
+        assert!(matches(query, yes), "{yes}");
+    }
+    for no in [
+        "Taylor repaired the folding bicycle in the workshop.",
+        "June repaired the folding chair in the workshop.",
+        "June repaired the bicycle in the workshop.",
+        "June repaired the folding bicycle.",
+        "June repaired the folding bicycle and packed the parts at the workshop.",
+        "June repaired the folding bicycle while Taylor was in the workshop.",
+        "Taylor repaired June in the folding bicycle workshop.",
+        "The workshop repaired the folding bicycle for June.",
+        "June repaired the folding bicycle in March.",
+        "June repaired the folding bicycle at the workshop?",
+        "June considered repairing the folding bicycle in the workshop.",
+        "June repaired the folding bicycle in the workshop if the electrician was available.",
+        "June did not repair the folding bicycle in the workshop.",
+    ] {
+        assert!(!matches(query, no), "{no}");
+    }
+}
+
+#[test]
+fn a_person_question_can_bind_the_actor_from_the_statement() {
+    assert!(matches("Who delivered the parcel?", "Taylor delivered the parcel."));
+    assert!(!matches("Who delivered the parcel?", "The parcel was delivered."));
+    assert!(matches("What did Taylor deliver?", "Taylor delivered the parcel."));
+    assert!(!matches("What did Taylor deliver?", "Taylor delivered."));
+    assert!(matches("Which parcel did Taylor deliver?", "Taylor delivered the marked parcel."));
+    assert!(!matches("Which parcel did Taylor deliver?", "Taylor delivered a sealed envelope."));
+}
+
+#[test]
+fn attribution_uses_the_subject_role_or_the_actual_first_person_author() {
+    let names = ["Bo Chan".into(), "Bo".into()];
+    let proof = Proof::parse("What did Bo distribute?", &names).unwrap();
+    assert!(proof.supports("Bo Chan distributed flyers.", None, None));
+    assert!(proof.supports("I distributed flyers.", Some("Bo Chan"), None));
+    assert!(!proof.supports("I distributed flyers.", Some("Nora"), None));
+    assert!(!proof.supports("Nora distributed flyers to Bo Chan.", None, None));
+    assert!(!proof.supports("Distributed flyers.", None, None));
+}
+
+#[test]
+fn the_model_receives_only_structurally_complete_pairs() {
+    let proof = Proof::parse("Where did Ana assemble the maple cabinet?", &[]).unwrap();
+    let positive = "Ana completed assembly of the maple cabinet at Pier Studio.";
+    assert!(!proof.supports(positive, None, None));
+    let accept: Alignment = Some(|_, _| true);
+    assert!(proof.supports(positive, None, accept));
+    for rejected in [
+        "Ana completed assembly of the maple table at Pier Studio.",
+        "Ana completed assembly of the cabinet at Pier Studio.",
+        "Maya completed assembly of the maple cabinet at Pier Studio.",
+        "Ana completed assembly of the maple cabinet.",
+        "Ana completed certification of the maple cabinet at Pier Studio.",
+    ] {
+        assert!(!proof.supports(rejected, None, accept), "{rejected}");
+    }
+}
+
+#[test]
+fn a_clipped_or_unrelated_episode_statement_cannot_supply_a_missing_value() {
+    let query = "Where did Taylor deliver the parcel?";
+    assert!(!matches(query, "Taylor delivered the parcel. The post office was nearby."));
+    assert!(!matches(query, "... Taylor delivered the parcel at Oak..."));
+    assert!(matches(query, "... wrapping. Taylor delivered the parcel at Oak Depot. Later..."));
+}
+
+#[test]
+fn an_answer_is_distinct_from_the_requested_qualifier() {
+    let query = "Where did June paint the sign at the station?";
+    assert!(!matches(query, "June painted the sign at the station."));
+    assert!(matches(query, "At the station, June painted the sign near the ticket office."));
+    assert!(!matches(query, "June paints the sign near the ticket office at the station."));
+}
+
+#[test]
+fn a_stranded_preposition_still_requires_its_own_complement() {
+    assert!(matches("What did Mina sit on?", "Mina sat on the step."));
+    assert!(!matches("What did Mina sit on?", "Mina sat in the garden."));
+}
+
+#[test]
+fn symbolic_and_learned_alignment_bind_the_same_nominalization() {
+    let proof = Proof::parse("Where did Ana assemble the maple cabinet?", &[]).unwrap();
+    let observation = "Ana completed assembly of the maple cabinet at Pier Studio.";
+    assert!(!proof.supports(observation, None, None));
+    for compare in [learned::symbolic as fn(&str, &str) -> bool, learned::supports] {
+        assert!(proof.supports(observation, None, Some(compare)));
+        assert!(!proof.supports("Ana completed assembly of the cabinet at Pier Studio.", None, Some(compare)));
+        assert!(!proof.supports("Maya completed assembly of the maple cabinet at Pier Studio.", None, Some(compare)));
+        assert!(!proof.supports("Ana completed assembly of the maple cabinet.", None, Some(compare)));
+    }
+}
+
+#[test]
+fn selection_keeps_only_the_supporting_episode_index() {
+    use crate::model::{episode::EpisodeHit, memory::EpisodeRid};
+
+    fn snippet(text: &str) -> Snippet {
+        Snippet {
+            hit: EpisodeHit {
+                episode: EpisodeRid(1),
+                episode_ref: "e-1".into(),
+                seq: 0,
+                author: None,
+                score: 0.0,
+                at: 0,
+                text: text.into(),
+            },
+            author_ref: None,
+            author_name: None,
+            text: text.into(),
+        }
+    }
+
+    let unmatched = snippet("The folding bicycle was in the workshop.");
+    let incomplete = snippet("June repaired the folding bicycle.");
+    let supported = snippet("June repaired the folding bicycle in the workshop.");
+    let query = "Where did June repair the folding bicycle?";
+    assert!(matches!(
+        select(query, &[], &[], &[(3, &unmatched), (5, &incomplete)]),
+        Decision::Abstain
+    ));
+    assert!(matches!(
+        select(query, &[], &[], &[(3, &unmatched), (5, &incomplete), (8, &supported)]),
+        Decision::Supported { memories, snippets, conflict: false } if memories.is_empty() && snippets == [8]
+    ));
+}
+
+#[test]
+fn a_more_specific_object_cannot_rebind_the_requested_head() {
+    assert!(matches("Where did Ana put the books?", "Ana put the heavy books on the counter."));
+    assert!(!matches("Where did Ana put the books?", "Ana put the book covers on the counter."));
+    assert!(!matches(
+        "Where did Ana put the red books?",
+        "Ana put the green books on the counter."
+    ));
+    assert!(!matches("Where did Ana put the books?", "Ana put the books on Monday."));
+    assert!(!matches(
+        "Where did Ana assemble the motor?",
+        "Ana denied having assembled the motor at the workshop."
+    ));
+}
+
+#[test]
+fn account_needs_speaker_and_topic() {
+    let proof = Proof::parse("What did Yan share about painting?", &[]).unwrap();
+    let statement = "I like painting in the morning.";
+    assert!(proof.supports(statement, Some("Yan"), None));
+    assert!(!proof.supports(statement, Some("Yana"), None));
+    assert!(!proof.supports("Mary told Yan about painting.", None, None));
+    assert!(!proof.supports("Yan has been painting all week.", Some("Mary"), None));
+    assert!(!proof.supports("I like running in the morning.", Some("Yan"), None));
+    assert!(proof.supports("Yan takes a painting class on Fridays.", None, None));
+}
+
+#[test]
+fn a_placement_is_about_a_particular_object_and_owner() {
+    let proof = Proof::parse("Where can I find the yellow rope that Yan keeps?", &["Yan".into()]).unwrap();
+    assert!(proof.supports("Yan hangs the yellow rope on the hook.", None, None));
+    for wrong in [
+        "Jon hangs the yellow rope on the hook.",
+        "Yan hangs the yellow tape on the hook.",
+        "Yan hangs the blue rope on the hook.",
+        "Yan will hang the yellow rope on the hook.",
+        "Yan hangs the yellow rope on Thursday.",
+    ] {
+        assert!(!proof.supports(wrong, None, None), "{wrong}");
+    }
+}

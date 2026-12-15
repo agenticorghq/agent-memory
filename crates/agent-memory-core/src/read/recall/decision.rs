@@ -27,8 +27,11 @@ mod reports;
 use reports::contradictory;
 
 mod attribute;
+mod ground;
+mod learned;
 mod linked;
 mod phrase;
+mod preference;
 mod projection;
 mod property;
 pub(super) use property::Proof;
@@ -163,7 +166,7 @@ pub(super) fn decide(
     let events_only = kinds == [Kind::Event];
     let temporal = events_only || head.iter().any(|(m, _)| m.kind() == Kind::Event);
     let scoped = named.len() == 1 || !pending_direct.is_empty();
-    if !question && !temporal || named.len() > 1 || kinds == [Kind::Preference] {
+    if !plan.factual() && !temporal {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped || named.len() > 1);
     }
     if question && scoped {
@@ -172,7 +175,11 @@ pub(super) fn decide(
             return Ok(if ids.len() <= 1 {
                 Decision::selected(ids, vec![])
             } else {
-                Decision::Conflict
+                Decision::Supported {
+                    memories: ids,
+                    snippets: vec![],
+                    conflict: true,
+                }
             });
         }
     }
@@ -221,8 +228,13 @@ pub(super) fn decide(
             });
         }
     }
-    if !question || events_only {
+    if !plan.factual() {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
+    }
+    if !question {
+        if let Some(matches) = phrase::keywords(query, head, snippets) {
+            return Ok(matches);
+        }
     }
     let mut topic = terms(query);
     let mut names: Vec<_> = subjects.into_iter().collect();
@@ -231,7 +243,7 @@ pub(super) fn decide(
             topic.remove(&stem);
         }
     }
-    if !historical && !named.is_empty() {
+    if !historical && scoped && !named.is_empty() {
         for node in txn.nodes(named)? {
             for name in std::iter::once(&node.name).chain(node.aliases.iter()) {
                 names.push(name.clone());
@@ -241,7 +253,7 @@ pub(super) fn decide(
             }
         }
     } else {
-        for (m, _) in rows {
+        for (m, _) in head {
             if let Some(t) = &m.triple {
                 if m.subject_rid.is_some_and(|id| named.contains(&id)) {
                     names.push(t.subject.clone());
@@ -253,8 +265,30 @@ pub(super) fn decide(
         }
     }
 
-    if topic.is_empty() {
-        return Ok(Decision::Answerable);
+    // A scoped question cannot borrow a value from a snippet about a
+    // different subject. Use only visible snippet text or its actual author.
+    let evidence: Vec<_> = snippets
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            !scoped
+                || s.hit.author.is_some_and(|id| named.contains(&id))
+                || names.iter().chain(requested).any(|subject| query_names_subject(&s.text, subject))
+        })
+        .collect();
+    if topic.is_empty() && scoped {
+        return Ok(Decision::selected(
+            eligible.iter().map(|m| m.rid).collect(),
+            evidence.iter().map(|(i, _)| *i).collect(),
+        ));
+    }
+
+    if !question {
+        return observation(txn, query, &names, &eligible, &evidence, historical, proof);
+    }
+    if let Some(choice) = preference::select(query, &names, &eligible) {
+        *operator = Operator::Preference;
+        return Ok(choice);
     }
     // Both witnesses must already be eligible. A linked question may
     // depend on a second row whose subject is the first row's answer.
@@ -264,29 +298,27 @@ pub(super) fn decide(
             return Ok(choice);
         }
     }
-    if scoped {
-        if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
-            *operator = Operator::Conflict;
-            return Ok(choice);
-        }
+    if kinds == [Kind::Preference] && scoped {
+        *operator = Operator::Preference;
+        return Ok(Decision::selected(
+            eligible
+                .iter()
+                .filter(|m| !terms(&m.text).is_disjoint(&topic))
+                .map(|m| m.rid)
+                .collect(),
+            vec![],
+        ));
     }
-    // A scoped question cannot borrow a value from a snippet about a
-    // different subject. Use only visible snippet text or its actual author.
-    let evidence: Vec<_> = snippets
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| {
-            !scoped
-                || s.hit.author.is_some_and(|id| named.contains(&id))
-                || requested.iter().any(|subject| query_names_subject(&s.text, subject))
-        })
-        .collect();
+    if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
+        *operator = Operator::Conflict;
+        return Ok(choice);
+    }
     if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
         *operator = Operator::Property;
         return Ok(choice);
     }
     if !scoped || direct.is_empty() {
-        return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
+        return observation(txn, query, &names, &eligible, &evidence, historical, proof);
     }
     if evidence.is_empty() && reports::other_owner(query, &topic, &names, &eligible) {
         return Ok(Decision::Abstain);
@@ -331,7 +363,34 @@ pub(super) fn decide(
     ) {
         return Ok(Decision::Ambiguous);
     }
-    Ok(Decision::Answerable)
+    observation(txn, query, &names, &eligible, &evidence, historical, proof)
+}
+
+fn observation(
+    txn: &dyn ReadTxn,
+    query: &str,
+    names: &[String],
+    rows: &[&Memory],
+    snippets: &[(usize, &Snippet)],
+    historical: bool,
+    proof: &mut Proof,
+) -> Result<Decision, StoreError> {
+    let choice = ground::select(query, names, rows, snippets);
+    if !matches!(choice, Decision::Abstain) || historical {
+        return Ok(choice);
+    }
+    let ids: Vec<_> = rows.iter().filter(|m| m.has_detail).map(|m| m.rid).collect();
+    if ids.is_empty() {
+        return Ok(choice);
+    }
+    let mut selected = Vec::new();
+    for (id, text) in txn.details(&ids)? {
+        if ids.contains(&id) && text.len() <= super::pack::GIST_MAX && ground::supports(query, names, &text) {
+            selected.push(id);
+            proof.details.insert(id, text);
+        }
+    }
+    Ok(Decision::selected(selected, vec![]))
 }
 
 #[allow(clippy::too_many_arguments)]
