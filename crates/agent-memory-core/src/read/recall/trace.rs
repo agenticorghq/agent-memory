@@ -23,9 +23,38 @@ impl EmbedTiming {
     }
 }
 
+/// What the selected operator required. This contains no user data, scores or source IDs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Operator {
+    #[default]
+    Browse,
+    Identity,
+    State,
+    Time,
+    Linked,
+    Conflict,
+    Property,
+    Preference,
+    Observation,
+}
+
+/// Subtractive stages of a single call, available only to the local tracing harness.
+/// A nonempty shortlist doesn't tell us whether the *right* evidence was retrieved.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EvidenceTrace {
+    pub operator: Operator,
+    pub question: bool,
+    pub eligible_memories: usize,
+    pub eligible_snippets: usize,
+    pub selected: usize,
+    pub packed: usize,
+    pub verification_us: u64,
+}
+
 /// Microseconds per branch of one call; `*_at_us` are counted from the call's receipt.
 #[derive(Debug, Default, Clone)]
 pub struct RecallTrace {
+    pub evidence: EvidenceTrace,
     /// Time to acquire the evidence snapshot, plus admission checkout if split.
     pub reader_wait_us: u64,
     /// Time holding either snapshot, including release and any vector wait while held.

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use super::{chronology, episodes::Snippet};
+use super::{chronology, episodes::Snippet, trace::Operator};
 use crate::model::{enums::Kind, feedback, predicates};
 use crate::read::lexical;
 use crate::storage::*;
@@ -20,27 +20,8 @@ fn terms(text: &str) -> HashSet<String> {
         .collect()
 }
 
-fn explicit_comparison(query: &str) -> bool {
-    query.split_ascii_whitespace().any(|word| {
-        let w = word.trim_matches(|c: char| c.is_ascii_punctuation());
-        [
-            "between",
-            "interval",
-            "elapsed",
-            "days",
-            "chronological",
-            "order",
-            "first",
-            "earlier",
-            "later",
-            "yesterday",
-            "today",
-            "tomorrow",
-        ]
-        .iter()
-        .any(|signal| w.eq_ignore_ascii_case(signal))
-    })
-}
+mod plan;
+pub(super) use plan::Plan;
 
 mod reports;
 use reports::contradictory;
@@ -80,7 +61,8 @@ fn pending_subjects(triple: Option<&crate::model::memory::RawTriple>, hints: &cr
 #[allow(clippy::too_many_arguments)]
 pub(super) fn decide(
     txn: &dyn ReadTxn,
-    query: &str,
+    plan: Plan<'_>,
+    operator: &mut Operator,
     named: &[NodeRid],
     requested: &[String],
     ambiguous: bool,
@@ -94,8 +76,13 @@ pub(super) fn decide(
     lex: &lexical::LexResult,
     link_scope: Option<&crate::read::privacy::Privacy>,
 ) -> Result<Decision, StoreError> {
+    let query = plan.query;
     if ambiguous {
+        *operator = Operator::Identity;
         return Ok(Decision::Ambiguous);
+    }
+    if plan.factual() {
+        *operator = Operator::Observation;
     }
     if rows.is_empty() && snippets.is_empty() {
         return Ok(Decision::Abstain);
@@ -107,9 +94,10 @@ pub(super) fn decide(
     // a whole name in the question. Never add a row to the retrieval set here.
     let mut pending_direct = HashSet::new();
     let mut subjects = HashSet::new();
-    let question = query.trim_end().ends_with(['?', '.', '？']);
+    let question = plan.question();
     if question && named.len() <= 1 && requested.len() <= 1 {
         if let Some(ids) = state::incoming(query, head, named, requested) {
+            *operator = Operator::State;
             return Ok(Decision::selected(ids, vec![]));
         }
     }
@@ -180,6 +168,7 @@ pub(super) fn decide(
     }
     if question && scoped {
         if let Some(ids) = state::select(query, head, named, &pending_direct) {
+            *operator = Operator::State;
             return Ok(if ids.len() <= 1 {
                 Decision::selected(ids, vec![])
             } else {
@@ -219,8 +208,9 @@ pub(super) fn decide(
     // change a question about this fact into an event-only query because
     // an unrelated event happened to rank further down the list.
     let top_event = eligible.first().is_some_and(|m| m.kind() == Kind::Event);
-    if temporal && (top_event || events_only || explicit_comparison(query)) {
+    if temporal && (top_event || events_only || plan.time) {
         if let Some(selection) = chronology::select(query, clock, &eligible) {
+            *operator = Operator::Time;
             return Ok(match selection {
                 chronology::Selection::Retrieve if scoped => Decision::selected(eligible.iter().map(|m| m.rid).collect(), vec![]),
                 chronology::Selection::Retrieve => return ordinary(txn, query, rows, snippets, vectors, lex, historical, false),
@@ -270,11 +260,13 @@ pub(super) fn decide(
     // depend on a second row whose subject is the first row's answer.
     if let (Some(privacy), [owner]) = (link_scope, named) {
         if let Some(choice) = linked::select(txn, privacy, query, *owner, &names, head, &mentions)? {
+            *operator = Operator::Linked;
             return Ok(choice);
         }
     }
     if scoped {
         if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
+            *operator = Operator::Conflict;
             return Ok(choice);
         }
     }
@@ -290,6 +282,7 @@ pub(super) fn decide(
         })
         .collect();
     if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
+        *operator = Operator::Property;
         return Ok(choice);
     }
     if !scoped || direct.is_empty() {
@@ -302,6 +295,7 @@ pub(super) fn decide(
     // of that topic. Recognized slots compare only their own observations.
     let qualifiers = reports::qualifiers(query, &topic);
     if let Some(choice) = reports::competing(query, &topic, &qualifiers, &names, &eligible) {
+        *operator = Operator::Conflict;
         return Ok(choice);
     }
     let mut strongest = 0;

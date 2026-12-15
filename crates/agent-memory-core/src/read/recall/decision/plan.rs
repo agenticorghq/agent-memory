@@ -1,0 +1,116 @@
+//! A query describes what we need to prove. A rank or an empty result from a
+//! particular generator must never change that requirement.
+
+use super::fts;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::read::recall) enum Intent {
+    Browse,
+    Label,
+    Question,
+    Comparison,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(in crate::read::recall) struct Plan<'a> {
+    pub query: &'a str,
+    pub intent: Intent,
+    pub time: bool,
+}
+
+impl<'a> Plan<'a> {
+    pub(in crate::read::recall) fn compile(query: &'a str) -> Self {
+        let tokens = fts::unicode61(query);
+        let mut words = tokens.iter().map(|t| t.text.as_str());
+        let first = words.next().unwrap_or_default();
+        let initial = if first == "please" {
+            words.next().unwrap_or_default()
+        } else {
+            first
+        };
+        let mut time = false;
+        let mut wh = false;
+        let mut comparison = false;
+        for token in &tokens {
+            let word = token.text.as_str();
+            wh |= matches!(word, "who" | "what" | "which" | "where" | "when" | "how" | "whose" | "why" | "whom");
+            comparison |= matches!(word, "between" | "interval" | "elapsed" | "chronological" | "earlier" | "later");
+            time |= matches!(
+                word,
+                "days" | "order" | "first" | "yesterday" | "today" | "tomorrow" | "when" | "date"
+            );
+        }
+        let auxiliary = matches!(
+            initial,
+            "can"
+                | "could"
+                | "would"
+                | "will"
+                | "should"
+                | "may"
+                | "has"
+                | "have"
+                | "had"
+                | "did"
+                | "does"
+                | "do"
+                | "am"
+                | "is"
+                | "are"
+                | "was"
+                | "were"
+        );
+        // Bare labels keep the same obligations with or without a terminal
+        // mark. A full inverted question can omit the mark entirely.
+        let body = query.trim().trim_end_matches(['?', '？', '.', '!']).trim_end();
+        let literal = body.contains(['/', '\\', '_', '`', '=', '{', '}', ':']);
+        let task = matches!(
+            initial,
+            "search" | "list" | "show" | "browse" | "summarize" | "review" | "explore" | "find"
+        );
+        let question = tokens.len() > 1 && (wh || auxiliary || !task && tokens.len() > 8 && query.trim_end().ends_with(['?', '？']));
+        let intent = if question && comparison {
+            Intent::Comparison
+        } else if question {
+            Intent::Question
+        } else if (2..=8).contains(&tokens.len()) && !literal && !task {
+            Intent::Label
+        } else {
+            Intent::Browse
+        };
+        Self {
+            query,
+            intent,
+            time: time || comparison,
+        }
+    }
+
+    pub(in crate::read::recall) fn question(self) -> bool {
+        matches!(self.intent, Intent::Question | Intent::Comparison)
+    }
+
+    pub(super) fn factual(self) -> bool {
+        self.intent != Intent::Browse
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn intent_is_independent_of_terminal_punctuation() {
+        for end in ["", "?", ".", "？", "  "] {
+            for (question, intent) in [
+                ("pine box", Intent::Label),
+                ("Where is the pine box", Intent::Question),
+                ("was our cupboard moved", Intent::Question),
+                ("During the visit, who arrived earlier", Intent::Comparison),
+                ("show all our recent letters", Intent::Browse),
+                ("src/lib.rs", Intent::Browse),
+            ] {
+                assert_eq!(Plan::compile(&format!("{question}{end}")).intent, intent);
+            }
+        }
+    }
+}

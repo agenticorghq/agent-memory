@@ -573,12 +573,14 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     } else {
         vec![]
     };
+    let verifying = tracing.then(Instant::now);
+    let plan = decision::Plan::compile(&query);
     // A sole spotted identity can bind a question. Never use session
     // focus, touched resources or a current alias to bind a past snapshot.
     let named = if named.is_empty()
         && input.about.is_empty()
         && !historical
-        && (query.trim_end().ends_with(['?', '？', '.']) || ranked.iter().take(24).any(|(m, _)| m.kind() == Kind::Event))
+        && (plan.question() || ranked.iter().take(24).any(|(m, _)| m.kind() == Kind::Event))
     {
         set.mentioned.as_slice()
     } else {
@@ -591,7 +593,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let mut proof = decision::Proof::default();
     let choice = decision::decide(
         txn,
-        &query,
+        plan,
+        &mut tr.evidence.operator,
         named,
         &input.about,
         ambiguous,
@@ -606,10 +609,17 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
     )?;
     proof.annotate(&mut notes);
+    tr.evidence.question = plan.question();
+    tr.evidence.eligible_memories = ranked.len();
+    tr.evidence.eligible_snippets = snippets.len();
     let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
         snippets.clear();
+    }
+    if let Some(started) = verifying {
+        tr.evidence.selected = ranked.len() + snippets.len();
+        tr.evidence.verification_us = trace::us(started.elapsed());
     }
     // RELATIONSHIP lines (recall §10 step 3): the relationship core memory of each spotted person or
     // agent, at most 2; they appear only in the text.
@@ -772,6 +782,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     o.degraded = degraded;
     o.warnings = warnings;
     if tracing {
+        tr.evidence.packed = packed.memories.len() + packed.evidence.len();
         tr.fuse_pack_us = trace::us(fuse_started.elapsed());
         tr.total_us = trace::us(ctx.started.elapsed());
         tr.record_job(ctx.started, vb.timing.clone());
