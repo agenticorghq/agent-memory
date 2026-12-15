@@ -13,6 +13,8 @@ struct Request<'a> {
     second: &'a str,
     refers_back: bool,
     two_places: bool,
+    object: bool,
+    implicit: bool,
 }
 
 fn request(query: &str) -> Option<Request<'_>> {
@@ -36,24 +38,57 @@ fn request(query: &str) -> Option<Request<'_>> {
     let reference = tail.iter().any(|t| {
         matches!(
             t.text.as_str(),
-            "that" | "this" | "their" | "his" | "her" | "its" | "they" | "them" | "it"
+            "that" | "this" | "their" | "his" | "her" | "its" | "he" | "she" | "they" | "them" | "it"
         )
     });
-    ((asks_identity || two_places) && place).then_some(Request {
+    let object = !place && reference && tail.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which"));
+    // A second clause can omit the referent in a coordinated question.
+    // Require two independently anchored clauses and one bridge below.
+    let implicit = !reference && place && first.len() < query.len() && query[first.len()..].trim_start().starts_with("and ");
+    ((asks_identity || two_places) && (place || object)).then_some(Request {
         first,
         second,
         refers_back: reference,
         two_places,
+        object,
+        implicit,
     })
 }
 
 fn coordinated(query: &str) -> Option<(&str, &str)> {
-    if !query.as_bytes().windows(5).any(|s| s.eq_ignore_ascii_case(b"where")) {
+    if !query.as_bytes().windows(3).any(|p| p.eq_ignore_ascii_case(b"and")) {
         return None;
     }
     let tokens = fts::unicode61(query);
-    let link = tokens.windows(2).find(|p| p[0].text == "and" && p[1].text == "where")?;
+    let link = tokens
+        .windows(2)
+        .find(|p| p[0].text == "and" && matches!(p[1].text.as_str(), "where" | "what" | "which"))?;
     Some((&query[..link[0].start], &query[link[1].start..]))
+}
+
+// Reuse the single-clause check after resolving the anaphor. Never add
+// the substituted text to a pack or to the persistent store.
+fn answers_object(question: &str, forms: &[String], text: &str) -> bool {
+    let tokens = fts::unicode61(question);
+    let Some(i) = tokens
+        .iter()
+        .position(|t| matches!(t.text.as_str(), "they" | "it" | "he" | "she" | "that" | "this"))
+    else {
+        return false;
+    };
+    let end = if matches!(tokens[i].text.as_str(), "that" | "this") {
+        let Some(noun) = tokens.get(i + 1) else { return false };
+        noun.end
+    } else {
+        tokens[i].end
+    };
+    forms
+        .iter()
+        .filter(|name| !name.is_empty() && query_names_subject(text, name))
+        .any(|name| {
+            let resolved = format!("{}{}{}", &question[..tokens[i].start], name, &question[end..]);
+            super::ground::supports(&resolved, std::slice::from_ref(name), text)
+        })
 }
 
 fn anchors(query: &str, names: &[String]) -> HashSet<String> {
@@ -284,7 +319,14 @@ pub(super) fn select(
             if q.two_places && (!explicit || !names_entity(q.first, forms)) {
                 continue;
             }
-            if !explicit && (!q.refers_back || bridges.len() != 1) {
+            let implicit = q.implicit
+                && !explicit
+                && first.intersection(&words).count() >= 2
+                && !fts::unicode61(q.second)
+                    .iter()
+                    .skip(1)
+                    .any(|t| q.second[t.start..].starts_with(char::is_uppercase));
+            if !explicit && (!(q.refers_back || implicit) || bridges.len() != 1) {
                 continue;
             }
             asked = true;
@@ -292,14 +334,19 @@ pub(super) fn select(
                 continue;
             }
             let keys = target(&q, forms, &first, &words);
-            if keys.is_empty() || q.two_places && !located(&anchor.text, &keys, forms, true) {
+            if keys.is_empty() || implicit && keys.len() < 2 || q.two_places && !located(&anchor.text, &keys, forms, true) {
                 continue;
             }
             for other in graph
                 .facts(rows, *id)
                 .filter(|m| m.rid != anchor.rid && m.text_hash != anchor.text_hash)
             {
-                if !located(&other.text, &keys, forms, false) {
+                let supported = if q.object {
+                    answers_object(q.second, forms, &other.text)
+                } else {
+                    located(&other.text, &keys, forms, false)
+                };
+                if !supported {
                     continue;
                 }
                 let pair = [anchor.rid, other.rid];

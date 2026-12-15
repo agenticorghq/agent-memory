@@ -116,6 +116,27 @@ fn linked_question_requires_complete_bridge_evidence() {
 }
 
 #[test]
+fn second_object_must_be_supported_after_resolving_the_person() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("Amin maintains Bea's orchard pump.", &["Bea", "Amin"]);
+        f.remember("Amin repaired a copper hose.", &["Amin"]);
+        f.remember("Fiona repaired the inlet valve.", &["Fiona"]);
+        f.settle();
+        let q = "Who maintains Bea's orchard pump, and which valve did that person repair?";
+        let missing = f.recall(q, &["Bea"], json!({}));
+        assert_eq!(missing["data"]["answer_status"], "abstain", "{kind:?}: {missing}");
+        f.remember("Amin repaired the intake valve.", &["Amin"]);
+        f.settle();
+        let supported = f.recall(q, &["Bea"], json!({}));
+        assert_eq!(supported["data"]["answer_status"], "answerable", "{kind:?}: {supported}");
+        assert_eq!(supported["data"]["memories"].as_array().unwrap().len(), 2);
+        assert!(!supported["data"].to_string().contains("Fiona"));
+        assert!(!supported["data"].to_string().contains("copper"));
+    });
+}
+
+#[test]
 fn a_shared_modifier_or_a_plan_cannot_supply_a_location() {
     both(|kind| {
         let f = fx(kind);
