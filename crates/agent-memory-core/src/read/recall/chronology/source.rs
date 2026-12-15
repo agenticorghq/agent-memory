@@ -687,14 +687,14 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
                 .iter()
                 .enumerate()
                 .skip(i + 1)
+                // A venue or agent can itself sound like an activity.
+                // Only search the direct object, as in requested_action.
+                .take_while(|(_, w)| !boundary(w))
                 .find_map(|(j, _)| nominal_action(local, j, Some(i)))
             {
                 action = inner;
             } else if let Some(inner) = (0..i).find_map(|j| nominal_action(local, j, None)) {
                 action = inner;
-                // In a passive completion the activity is the subject.
-                // Its site follows the outer verb.
-                action.arguments.extend(roles::leading_location(&local[i + 1..]));
             }
         } else if matches!(word, "occurred" | "happened") || matches!(&local[i..], ["took", "place", ..]) {
             if let Some(inner) = nominal_subject(&local[..i]) {

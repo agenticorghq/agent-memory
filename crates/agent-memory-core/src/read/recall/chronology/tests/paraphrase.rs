@@ -131,6 +131,23 @@ fn a_passive_completion_keeps_the_site_of_the_outer_verb() {
 }
 
 #[test]
+fn a_venue_with_a_noun_suffix_is_not_the_completed_activity() {
+    let now = day(2024, 6, 8);
+    for venue in ["Stone Terminal", "High Settlement", "West Crossing"] {
+        let start = event(781, now - 2 * DAY, &format!("The drum lesson was completed at {venue}."));
+        let end = event(782, now - DAY, &format!("The puppet show was completed at {venue}."));
+        let other = event(783, now - DAY, &format!("The puppet show was completed at East Hall for {venue}."));
+        let q = format!("At {venue}, which came first, the drum lesson or the puppet show?");
+        assert_eq!(
+            select(&q, now, &[&end, &start]),
+            Some(Selection::Pair([start.rid, end.rid])),
+            "{venue}"
+        );
+        assert_eq!(select(&q, now, &[&other, &start]), Some(Selection::Unsupported), "{venue}");
+    }
+}
+
+#[test]
 fn a_shared_location_and_result_clause_keep_the_occurrence_local() {
     let now = day(2024, 6, 8);
     let sign = event(
