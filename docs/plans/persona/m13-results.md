@@ -98,6 +98,17 @@ returned exit 1 after reporting those failures. Network namespace
 creation was denied. Block-device fault injection and LazyFS
 power-loss tests require another host.
 
-The 100k archive profiles and 50-cycle process recovery run are
-pending. The release decision already follows from the accuracy,
-latency, memory and durable throughput results.
+## Follow-up during M14
+
+The resumed M13 archive runs used the preserved `0644076` benchmark.
+At 1k, 10k and 100k memories each vector-on and vector-off history
+passed 44/44. At 100k the process peaked at 796 MiB with vectors and
+408 MiB without them, including construction. Peak observed combined
+database, WAL and shared memory sizes were 785.3 and 376.0 MiB.
+Other jobs shared the worker. The two large builds took 15,158 and
+7,674 seconds and cannot establish comparative speed.
+
+The 50-cycle restart check on the M13 source completed 215,566
+presence checks across nine agents. None of the 187,667 acknowledged
+writes was missing or duplicated. The storage fault controls above
+remain unverified. These results leave the release decision unchanged.

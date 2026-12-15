@@ -97,3 +97,39 @@ Both evidence matrices still passed 1,887/1,920 with no changes in
 which cases passed. The 108 wording results matched byte for byte.
 Both immediate reads still missed the handoff. These results confirm
 the scope of the fixes. The independent quality gate remains open.
+
+## Workspace and recovery
+
+With the required local model, the corrected release workspace passed
+1,066 tests with zero failures and six ignored measurements. Cargo
+and code generation both exited 0. The previously failing replay test
+passed. The [50-cycle check](m14-verification.md) was then run
+separately. The release test driver launches development builds of
+the CLI and daemon for this fault test.
+
+| 50 forced restarts, nine agents | M13 | Corrected M14 |
+| --- | ---: | ---: |
+| Acknowledged writes | 187,667 | 163,573 |
+| Presence checks | 215,566 | 201,612 |
+| Lost or duplicated writes | 0 | 0 |
+
+These are separate fault schedules. Write counts do not measure
+comparative throughput. The network namespace command exited 1
+because the host denied `unshare`. Block fault injection exited 3
+without device support. The power-loss check exited 1 without a
+LazyFS mount. None counts as a pass.
+
+## External controls
+
+On the 100k-passage Natural Questions subset, the default lexical
+generator scored 0.5297 NDCG@10 and 0.7432 recall@10. Unwindowed
+BM25 scored 0.5335 and 0.7505. With 10k embeddings and a 1,600-code
+shortlist the mean recall@50 was 0.9963 for held-out sentences and
+0.9953 for questions. The worst five percent averaged 0.9632 and
+0.9588 respectively. These values matched M13.
+
+The fixed calendar control correctly resolved 72 dates and left
+24 absent. The LongMemEval extraction replay had no recording for
+any of 20 jobs, submitted nothing and exited 1 on each revision.
+The [separate retrieval sample](m14-transfer/README.md) uncovered a
+large regression even with unchanged generator scores.
