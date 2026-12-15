@@ -120,6 +120,17 @@ fn a_numbered_occurrence_and_implicit_actor_must_agree() {
 }
 
 #[test]
+fn a_passive_completion_keeps_the_site_of_the_outer_verb() {
+    let now = day(2024, 6, 8);
+    let start = event(771, day(2024, 6, 2), "The band rehearsal was completed at Pine Hall.");
+    let end = event(772, day(2024, 6, 5), "The stage cleaning was completed at Pine Hall.");
+    let other = event(773, end.valid_from, "The stage cleaning for Pine Hall was completed at Oak Court.");
+    let q = "At Pine Hall, which came first, the stage cleaning or the band rehearsal?";
+    assert_eq!(select(q, now, &[&end, &start]), Some(Selection::Pair([start.rid, end.rid])));
+    assert_eq!(select(q, now, &[&other, &start]), Some(Selection::Unsupported));
+}
+
+#[test]
 fn a_shared_location_and_result_clause_keep_the_occurrence_local() {
     let now = day(2024, 6, 8);
     let sign = event(
