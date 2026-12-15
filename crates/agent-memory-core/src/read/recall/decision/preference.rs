@@ -19,6 +19,7 @@ struct Request {
     context: HashSet<String>,
     focus: HashSet<String>,
     personal: bool,
+    inverted_condition: bool,
 }
 
 fn anchors(text: &str, names: &[String]) -> HashSet<String> {
@@ -57,6 +58,12 @@ fn anchors(text: &str, names: &[String]) -> HashSet<String> {
 
 fn pref(word: &str) -> bool {
     matches!(word, "prefer" | "prefers" | "preferred" | "preference" | "preferences")
+}
+
+// Lexical stop-word removal discards "not". Check polarity before
+// stemming a condition so that its opposite cannot satisfy it.
+fn inverted(word: &str) -> bool {
+    matches!(word, "not" | "never" | "without" | "t" | "unless" | "except")
 }
 
 impl Request {
@@ -99,11 +106,13 @@ impl Request {
             context: anchors(context, names),
             focus: anchors(focus, names),
             personal,
+            inverted_condition: fts::unicode61(context).iter().any(|t| inverted(&t.text))
+                || tokens.iter().any(|t| matches!(t.text.as_str(), "unless" | "except")),
         })
     }
 
     fn accepts(&self, text: &str) -> bool {
-        if text.len() > GIST_MAX || text.contains(['?', '？']) {
+        if self.inverted_condition || text.len() > GIST_MAX || text.contains(['?', '？']) {
             return false;
         }
         let tokens = fts::unicode61(text);
@@ -146,11 +155,7 @@ impl Request {
             // mention only after "unless" cannot fill that role.
             let Some(token) = condition else { return false };
             let condition = main[token.end..].split([',', '.', ';']).next().unwrap_or_default();
-            if !self.context.is_subset(&terms(condition))
-                || fts::unicode61(condition)
-                    .iter()
-                    .any(|t| matches!(t.text.as_str(), "not" | "never" | "without" | "t"))
-            {
+            if !self.context.is_subset(&terms(condition)) || fts::unicode61(condition).iter().any(|t| inverted(&t.text)) {
                 return false;
             }
         } else if condition.is_some() {
@@ -177,12 +182,26 @@ impl Request {
             main
         };
         let words = fts::unicode61(part);
-        words
+        let Some(predicate) = words
             .iter()
-            .any(|t| pref(&t.text) || matches!(t.text.as_str(), "switched" | "changed"))
-            && !words
+            .position(|t| pref(&t.text) || matches!(t.text.as_str(), "switched" | "changed"))
+        else {
+            return false;
+        };
+        // A speaker's old preference is no proof of whose choice comes
+        // after the transition. Bind the new assertion independently.
+        if former && !previous && self.personal {
+            let subject = words[..predicate]
                 .iter()
-                .any(|t| matches!(t.text.as_str(), "maybe" | "might" | "would" | "could"))
+                .rev()
+                .find(|t| !matches!(t.text.as_str(), "now" | "have" | "ve" | "currently"));
+            if !subject.is_some_and(|t| matches!(t.text.as_str(), "i" | "my")) {
+                return false;
+            }
+        }
+        !words
+            .iter()
+            .any(|t| inverted(&t.text) || matches!(t.text.as_str(), "maybe" | "might" | "would" | "could"))
             && self.focus.is_subset(&terms(part))
     }
 }
@@ -230,6 +249,13 @@ mod tests {
             assert!(!Request::parse(question, &[]).unwrap().accepts(source), "{question}");
         }
         let explicit = "I prefer water when travelling.";
+        for q in ["What do I prefer when not travelling?", "What do I prefer unless travelling?"] {
+            assert!(!Request::parse(q, &[]).unwrap().accepts(explicit));
+        }
+        let current = Request::parse("What do I prefer now?", &[]).unwrap();
+        assert!(!current.accepts("I used to prefer rice, but Mia now prefers pasta."));
+        assert!(!current.accepts("I used to prefer rice, but I have not switched to pasta."));
+        assert!(current.accepts("I used to prefer rice, but I now prefer pasta."));
         let trip = Request::parse("What do I prefer when travelling?", &[]).unwrap();
         assert!(!trip.accepts("I prefer tea when not travelling."));
         assert!(!trip.accepts("My partner prefers tea when travelling."));
