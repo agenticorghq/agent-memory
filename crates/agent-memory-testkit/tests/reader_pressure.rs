@@ -115,10 +115,10 @@ impl Fixture {
         );
     }
 
-    fn recall_during<T>(&self, action: impl FnOnce(&dyn Store) -> T) -> (RecallOutput, T) {
+    fn recall_during<T>(&self, held_recalls: usize, action: impl FnOnce(&dyn Store) -> T) -> (RecallOutput, T) {
         let store = self.engine.store(AGENT).unwrap().unwrap();
         // SQLite's four pooled readers allow three concurrent Recall snapshots.
-        let held: Vec<_> = (0..2).map(|_| store.read_recall().unwrap()).collect();
+        let held: Vec<_> = (0..held_recalls).map(|_| store.read_recall().unwrap()).collect();
         let (reply, result) = std::thread::scope(|s| {
             let engine = &self.engine;
             let worker = s.spawn(move || recall(engine));
@@ -171,7 +171,7 @@ fn recall(engine: &Engine) -> RecallOutput {
 #[test]
 fn a_blocked_cold_query_frees_the_last_recall_slot_and_reads_fresh_evidence() {
     let f = Fixture::new();
-    let (output, revision) = f.recall_during(|store| {
+    let (output, revision) = f.recall_during(2, |store| {
         let probe = store.read_recall();
         assert!(
             probe.is_ok(),
@@ -189,10 +189,22 @@ fn a_blocked_cold_query_frees_the_last_recall_slot_and_reads_fresh_evidence() {
 }
 
 #[test]
+fn a_blocked_cold_query_releases_its_reader_even_with_spare_slots() {
+    let f = Fixture::new();
+    let (_, capacity) = f.recall_during(0, |store| {
+        let recalls = (0..3).map(|_| store.read_recall()).collect::<Result<Vec<_>, _>>()?;
+        let ordinary = store.read()?;
+        drop((recalls, ordinary));
+        Ok::<(), agent_memory_core::storage::StoreError>(())
+    });
+    capacity.expect("three Recall readers and the ordinary reserve are available during encoding");
+}
+
+#[test]
 fn a_privacy_change_retries_without_reusing_or_caching_the_admitted_vector() {
     let f = Fixture::new();
     f.remember();
-    let (output, ()) = f.recall_during(|_| {
+    let (output, ()) = f.recall_during(2, |_| {
         call(
             &f.engine,
             &Caller::admin("admin"),

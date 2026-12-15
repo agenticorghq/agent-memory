@@ -1,5 +1,5 @@
 //! Admission to Recall. Bound the request, then acquire the one snapshot that supplies evidence.
-//! Only a contended, cold query may release its initial reader during vector preparation.
+//! A cold query may release its initial reader during vector preparation.
 
 use std::time::{Duration, Instant};
 
@@ -114,7 +114,7 @@ pub(super) fn acquire<'s>(
     if let (Some(checkout), Some(acquired)) = (checkout, acquired) {
         tr.reader_wait_us = trace::us(acquired.duration_since(checkout));
     }
-    if pressured && can_prepare && Instant::now() < cutoff {
+    if can_prepare && (pressured || store.prefers_split_recall()) && Instant::now() < cutoff {
         let epoch = crate::model::forget::privacy_epoch(snapshot.as_ref())?;
         vb = begin_vector(ctx, true, false, query, epoch, ctx.query_cache_ticket.as_ref(), &mut degraded)?;
         vb_started = true;

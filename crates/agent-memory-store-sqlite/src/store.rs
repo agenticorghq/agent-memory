@@ -379,6 +379,10 @@ impl Store for SqliteStore {
         Ok((Box::new(snapshot), pressured))
     }
 
+    fn prefers_split_recall(&self) -> bool {
+        true
+    }
+
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {
         let c = self.writer.take()?;
         if self.mmap_dirty.swap(false, Ordering::AcqRel) {

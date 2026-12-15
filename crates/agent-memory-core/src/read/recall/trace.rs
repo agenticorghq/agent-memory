@@ -61,8 +61,8 @@ pub struct RecallTrace {
     pub reader_hold_us: u64,
     /// Fresh snapshot, privacy validation and response revision.
     pub validation_us: u64,
-    /// Receipt to the embedding being queued: spotting, rules and the walk run first, unless
-    /// the checkout was under pressure or `recall.embed_first` is set.
+    /// Receipt to the embedding being queued. Early admission or `recall.embed_first`
+    /// queues it before spotting, rules and the walk.
     pub pre_embed_us: u64,
     /// Resolving `about` and spotting names in the query.
     pub spot_us: u64,
@@ -82,8 +82,8 @@ pub struct RecallTrace {
     pub v_search_us: u64,
     /// The graph's spreading activation.
     pub graph_us: u64,
-    /// Waiting for the embedding before the evidence snapshot under pressure or after the graph,
-    /// until the cut-off.
+    /// Waiting for the embedding before a split evidence snapshot or after the graph,
+    /// until the original cut-off.
     pub wait_us: u64,
     /// The cross-encoder step (recall §3.7), inside `fuse_pack_us`.
     pub rerank_us: u64,
