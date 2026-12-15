@@ -1,0 +1,26 @@
+{
+  "cases": 176,
+  "completed": [
+    176,
+    176
+  ],
+  "engine_git_sha": [
+    "b819dded9bb435ade6d84b5435bb53462b82d9d1bfd5d9202f4492ab490abb19",
+    "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38"
+  ],
+  "exposed_negative_recall": [
+    0,
+    0
+  ],
+  "gains": [],
+  "losses": [],
+  "passed": [
+    129,
+    129
+  ],
+  "shared_positive_recall": 29,
+  "shared_positive_tokens": [
+    2302,
+    2302
+  ]
+}
