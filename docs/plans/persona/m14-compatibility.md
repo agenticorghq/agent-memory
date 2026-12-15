@@ -66,3 +66,34 @@ One first-run failure was an offline replay check. The local queue
 still held two records after reconnection. No spool, retry, timeout
 or durability code was changed. A subsequent pass alone cannot
 explain the original failure.
+
+## What changed at `92a84b2`
+
+| Trace | First reader | Corrected reader | Skipped on both |
+| --- | ---: | ---: | ---: |
+| SQLite | 7,206 passed, 32 failed | 7,238 passed, 0 failed | 61 |
+| Memory | 7,206 passed, 32 failed | 7,238 passed, 0 failed | 61 |
+| SQLite server | 7,206 passed, 32 failed | 7,238 passed, 0 failed | 61 |
+| Extended S7, SQLite | 81/82 | 82/82 | 0 |
+| Extended S10, SQLite, memory and SQLite without a model | 54/54 each | 54/54 each | 0 |
+| Extended S11, SQLite | 122/122 | 122/122 | 0 |
+
+These are the totals inside the reports. Each regular trace command
+exited successfully on both revisions. The five extended traces had
+no failures on the corrected reader.
+
+All 1,584 first-iteration outcomes across the 36 histories matched
+the first reader when paired by history, checkpoint and expectation.
+This includes 1,345/1,408 on the prior 32 and 153/176 on the four
+newly disclosed histories. Primary completeness, negative evidence
+exposure and total tokens on common successes were unchanged in each
+set. The M13 baseline report for the last four was reused. The paired
+report differs from the [first comparison](m14-first-pair.json)
+only in the candidate revision. Rebuilding the ordinary benchmark
+and repeating the four regular audit histories reproduced their
+individual outcomes.
+
+Both evidence matrices still passed 1,887/1,920 with no changes in
+which cases passed. The 108 wording results matched byte for byte.
+Both immediate reads still missed the handoff. These results confirm
+the scope of the fixes. The independent quality gate remains open.

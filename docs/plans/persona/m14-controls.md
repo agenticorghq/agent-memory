@@ -2,7 +2,9 @@
 
 Use reader `88bab2b` for the M14 side of the
 [verification procedure](m14-verification.md). Development runs are
-[reported separately](m14-development.md).
+[reported separately](m14-development.md). The [compatibility
+replay](m14-compatibility.md) at `92a84b2` reproduced the same
+history, evidence matrix and wording outcomes.
 
 ## All 32 disclosed histories
 
