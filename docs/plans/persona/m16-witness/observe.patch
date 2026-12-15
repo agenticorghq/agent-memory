@@ -1,0 +1,41 @@
+--- a/crates/agent-memory-core/src/read/recall/mod.rs
++++ b/crates/agent-memory-core/src/read/recall/mod.rs
+@@ -10,2 +10,13 @@
+ //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
++
++// Diagnostic export only. Access is serialized by the one-persona replay.
++// Take the observations out after every probe, before scoring.
++pub type Witnesses = Vec<(String, u32, bool)>;
++pub static OBSERVER: std::sync::Mutex<Option<(Witnesses, Witnesses, String)>> = std::sync::Mutex::new(None);
++fn visible_messages(items: &[episodes::Snippet]) -> Witnesses {
++    items.iter().map(|s| {
++        let intact = s.hit.text.split_whitespace().eq(s.text.split_whitespace());
++        (s.hit.episode_ref.clone(), s.hit.seq, intact)
++    }).collect()
++}
+
+@@ -575,2 +586,3 @@
+     };
++    let incoming = visible_messages(&snippets);
+     let verifying = tracing.then(Instant::now);
+@@ -618,2 +630,3 @@
+     let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
++    *OBSERVER.lock().unwrap() = Some((incoming, visible_messages(&snippets), format!("{:?}", tr.evidence.operator)));
+     if ambiguous {
+--- a/crates/agent-memory-testkit/src/persona/replay.rs
++++ b/crates/agent-memory-testkit/src/persona/replay.rs
+@@ -64,2 +64,14 @@
+         let result = run.step(step);
++        if step.probe && step.method == "Recall" {
++            let (incoming, selected, route) = agent_memory_core::read::recall::OBSERVER.lock().unwrap().take().unwrap_or_default();
++            let labels = |items: &[(String, u32, bool)]| items.iter().filter_map(|(id, seq, intact)| {
++                let (label, _) = run.bindings.episodes.get(id)?;
++                Some((format!("{label}#{seq}"), *intact))
++            }).collect::<Vec<_>>();
++            eprintln!("witness {}", json!({
++                "checkpoint":step.id, "route":route,
++                "accepted":run.bindings.episodes.values().map(|(label, _)|label).collect::<Vec<_>>(),
++                "eligible":labels(&incoming), "selected":labels(&selected), "packed":result.snippets
++            }));
++        }
+         // Keep backlogs bounded for large archives, including real embedding jobs. An
