@@ -1,0 +1,5451 @@
+{
+  "schema": "agent-memory/m16/quality/1",
+  "candidate": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+  "baseline": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+  "independent_fixture_commit": "26fc1a07369a29a012dc142e436e40d2c616481c14df47034aef9623a0b1beda",
+  "independent_manifest_sha256": "292d08bf38449d3fe143b8e60357c4b120743616c600ac4ea9f79e6bb1482119",
+  "independent_scenes_sha256": "2d9c6c88ae78525dac5ad37b06dab08bb218394e83451046e1207c3072a107e5",
+  "independent_checks_required": 173,
+  "unsupported_returns_allowed": 0,
+  "mode": "settled",
+  "backend": "sqlite",
+  "server": true,
+  "vectors": true,
+  "seed": 42,
+  "personas_per_group": 4,
+  "iteration": 0,
+  "primary_and_snippets_cutoff": 10,
+  "unweighted": "Same candidate with all three relevance::score call sites returning 1.0, disclosed groups only",
+  "binary_sha256": {
+    "candidate": {
+      "bench16": "99c53e59dabba6e32bc40854297c690ef09faa7db7235e4fa3722a2b7431ee4d",
+      "daemon16": "cd07aca47294ae5255d64e48d189cd66de32f59ddf65c48369a92d21c510099b",
+      "cli16": "4e8bbafbbd7746f3674462dae682bafa54af68d7cb6f6a8e0f5569aa47b7232f",
+      "matrix16": "342ddbec6a99d95b50a79dd42c465b5f7ba64577b7177cef1e4c4becfa638743",
+      "local16": "0b3663dd003c87505d85f3241b08878270b07bf9986274e16405b5255e5eb845",
+      "compare16": "7c1dcdfe79916d85f940946beed7eff8ad569c7832d18257586da0c1d727cbd0",
+      "known89": "b2cd0fb48dcced226a7cceb9b814a19d579b64880e1e20c29d87a4e2493cba3f",
+      "known10": "5459d37fef73427d74555d73d2f60af877bb477a837359e099dc8f2408e723fc",
+      "known12": "8a2fde03c80c09b22944c7696e91d3f163d3b2dd072dafebb16183cbfca7a4cc",
+      "known13": "b7ae8bafe9711f3bd3cc30916b2c1cfa4b3aae9aa03237504810b4db0562a36c",
+      "known14": "bc04076508e28abb6e2ea94ef6055c1f6ae9c80449e7685a210fdde61eb11f30",
+      "known15": "e401098cc674d7a5c5b099431ca34d66dfd6f061504685ed78a438a13dd50937",
+      "sealed13": "c6dce3237673aed94b9b7f0f189425144183408783b24b7e78e2243140383fbe",
+      "sealed15": "7e2f0babb2b0d0d23563405c56fb8f20a63083102f8d10cdb069cc98d88f3af0",
+      "sealed16": "8b4f93695dba6e0e5f60c5e5ff66d289fc3eddfd03dc9f495c90c3183095cc70"
+    },
+    "unweighted": {
+      "bench16": "d797793e3dcc49fe9c03d33f6bc7471fcd7ce2b8c82dfa3978cc4f92fd90987a",
+      "matrix16": "545d4823f14f9f58b1a55f4ab66017c0b5b06e3b3b0a73424b8ebeadf1fb34a1",
+      "known89": "c1180170cc3196274483cc392d982e9fbef8eefaae8a29c4625ea671ada08dc7",
+      "known10": "09f4184d7d6cce7705dabb7274d9aa5d90381660127b1783a059a3a79866e615",
+      "known12": "56964517b510638c11e52e60f527eb9c124b81bf0ffdd81e80e168ca65a60d05",
+      "known13": "9ef1f2e32cc5bdbc9fd1107e948a290a99da1e15395ddc3612b3834a775259bb",
+      "known14": "caef19713ad3f98f56b53933a8820f02af8f7a77ef9bfcb23eb08446a6077a8c",
+      "known15": "44b68fc81ff3de082520b7957584f7dfb576425a9abb4756307da47f5f769c50"
+    }
+  },
+  "output_hashes": {
+    "wording_sha256": "68bd10336cf484e2bbbaa59bf3fc1f248eb70b9f0736a93e550a95f68eef92b7",
+    "ablated_patch_sha256": "8456b99ab40a4aa20a25676d0066f7719430131f6f6fd6692a4a5dd34f291ad9",
+    "evidence_matrix_sha256": {
+      "M15": {
+        "sqlite": "0686b31dda768e45859d6c5e8ee3a8d3bfc15859341ff9099ed5d02f2de86133",
+        "memory": "7a607cd4754d34ae1bfed021f10630687039029fdd2fbc7879d2d6aa86a092b2"
+      },
+      "M16": {
+        "sqlite": "0686b31dda768e45859d6c5e8ee3a8d3bfc15859341ff9099ed5d02f2de86133",
+        "memory": "7a607cd4754d34ae1bfed021f10630687039029fdd2fbc7879d2d6aa86a092b2"
+      },
+      "unweighted": {
+        "sqlite": "0686b31dda768e45859d6c5e8ee3a8d3bfc15859341ff9099ed5d02f2de86133",
+        "memory": "7a607cd4754d34ae1bfed021f10630687039029fdd2fbc7879d2d6aa86a092b2"
+      }
+    }
+  },
+  "public_first_ten_of_twenty": true,
+  "public_max_tokens": 1000,
+  "controls_reader_order": [
+    "M15",
+    "M16"
+  ],
+  "panel_count_units": "Success pairs show passed checks and total checks. Negative returns show exposures and probes. Each change lists group, archive size, persona index, check ID and the two statuses.",
+  "delivery_comparisons": {
+    "disclosed": {
+      "outcomes": {
+        "False -> True": 4
+      },
+      "changed_fields": {
+        "answer_status": 4,
+        "passed": 4,
+        "snippets": 4,
+        "snippets_at_10": 4,
+        "surfaces": 4,
+        "tokens": 4,
+        "violations": 4
+      },
+      "modified_outputs": [
+        [
+          "M15 repaired",
+          0,
+          "c-tool-untrusted-on",
+          "abstain",
+          "answerable",
+          103,
+          140
+        ],
+        [
+          "M15 repaired",
+          0,
+          "c-trusted-untrusted-off",
+          "abstain",
+          "answerable",
+          94,
+          121
+        ],
+        [
+          "M15 repaired",
+          1,
+          "c-tool-untrusted-on",
+          "abstain",
+          "answerable",
+          93,
+          127
+        ],
+        [
+          "M15 repaired",
+          2,
+          "c-tool-untrusted-on",
+          "abstain",
+          "answerable",
+          94,
+          134
+        ]
+      ]
+    },
+    "unweighted": {
+      "outcomes": {},
+      "changed_fields": {},
+      "modified_outputs": []
+    },
+    "independent": {
+      "outcomes": {},
+      "changed_fields": {},
+      "modified_outputs": []
+    }
+  },
+  "matrix": {
+    "sqlite": {
+      "m15": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      },
+      "m16": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      },
+      "unweighted": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      }
+    },
+    "memory": {
+      "m15": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      },
+      "m16": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      },
+      "unweighted": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      }
+    }
+  },
+  "controls": {
+    "memory-fit": {
+      "mode": "settled",
+      "server": true,
+      "vectors": true,
+      "backend": "memory",
+      "iterations": 2,
+      "changed_rankings": 0,
+      "personas": 4,
+      "passed": [
+        176,
+        176
+      ],
+      "completed": [
+        176,
+        176
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "memory-off": {
+      "mode": "settled",
+      "server": true,
+      "vectors": false,
+      "backend": "memory",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "memory-over": {
+      "mode": "settled",
+      "server": false,
+      "vectors": false,
+      "backend": "memory",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        42,
+        42
+      ],
+      "completed": [
+        42,
+        42
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "memory-now": {
+      "mode": "immediate",
+      "server": true,
+      "vectors": false,
+      "backend": "memory",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        43,
+        43
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-fit": {
+      "mode": "settled",
+      "server": true,
+      "vectors": true,
+      "backend": "sqlite",
+      "iterations": 2,
+      "changed_rankings": 0,
+      "personas": 4,
+      "passed": [
+        176,
+        176
+      ],
+      "completed": [
+        176,
+        176
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-off": {
+      "mode": "settled",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-over": {
+      "mode": "settled",
+      "server": false,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        42,
+        42
+      ],
+      "completed": [
+        42,
+        42
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-now": {
+      "mode": "immediate",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        43,
+        43
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "persist": {
+      "mode": "reopened",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "reopened4": {
+      "mode": "reopened",
+      "server": true,
+      "vectors": true,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 4,
+      "passed": [
+        176,
+        176
+      ],
+      "completed": [
+        176,
+        176
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "strict": {
+      "mode": "settled",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    }
+  },
+  "wording": {
+    "positive/answerable/shown": 36,
+    "overlap/abstain/hidden": 36,
+    "unrelated/abstain/hidden": 36
+  },
+  "public": {
+    "m13": {
+      "complete": 28,
+      "positive": 30,
+      "nonempty_negative": 4,
+      "negative": 5,
+      "recall": 0.972222,
+      "ndcg": 0.830232,
+      "mrr": 0.788333,
+      "f1": 0.256166,
+      "mean_tokens": 967.2,
+      "complete_without_context_warning": 28,
+      "context_only": 0,
+      "context_only_full": 0,
+      "nonempty_positive": 30,
+      "negative_with_memories": 4,
+      "positive_token_sum": 29016,
+      "refused_writes": 35,
+      "ranked_sha256": "3a53e3eabebb281a8f03df77e13e33cc5f635abcd252e71f490db483c33542f3",
+      "cases_sha256": "56897ed1a618db0952aaa2c93bbaae21c4ddbbdd8dc627b5427cfcc3a29b3dd8",
+      "by_group": {
+        "knowledge-update": {
+          "full": 5
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 4
+        },
+        "single-session-assistant": {
+          "full": 5
+        },
+        "single-session-preference": {
+          "partial": 1,
+          "full": 4
+        },
+        "single-session-user": {
+          "full": 5
+        },
+        "temporal-reasoning": {
+          "full": 5
+        }
+      }
+    },
+    "m15": {
+      "complete": 8,
+      "positive": 30,
+      "nonempty_negative": 2,
+      "negative": 5,
+      "recall": 0.283333,
+      "ndcg": 0.253992,
+      "mrr": 0.261111,
+      "f1": 0.119394,
+      "mean_tokens": 273.7,
+      "complete_without_context_warning": 7,
+      "context_only": 1,
+      "context_only_full": 1,
+      "nonempty_positive": 9,
+      "negative_with_memories": 2,
+      "positive_token_sum": 8211,
+      "refused_writes": 35,
+      "ranked_sha256": "760c92a9c455b14bca51392deab5f61fa0c793ba79e327e999a7d51fcc0f051b",
+      "cases_sha256": "8bf628f90ab10e36046b5f7c2fc84c808ed0f6c2c0a0cf690f069851f2474880",
+      "by_group": {
+        "knowledge-update": {
+          "full": 2,
+          "empty": 3
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 3,
+          "empty": 1
+        },
+        "single-session-assistant": {
+          "empty": 5
+        },
+        "single-session-preference": {
+          "empty": 5
+        },
+        "single-session-user": {
+          "empty": 4,
+          "full": 1
+        },
+        "temporal-reasoning": {
+          "full": 2,
+          "empty": 3
+        }
+      }
+    },
+    "m16": {
+      "complete": 12,
+      "positive": 30,
+      "nonempty_negative": 2,
+      "negative": 5,
+      "recall": 0.416667,
+      "ndcg": 0.387326,
+      "mrr": 0.394444,
+      "f1": 0.230505,
+      "mean_tokens": 315.5,
+      "complete_without_context_warning": 7,
+      "context_only": 8,
+      "context_only_full": 5,
+      "nonempty_positive": 16,
+      "negative_with_memories": 2,
+      "positive_token_sum": 9465,
+      "refused_writes": 35,
+      "ranked_sha256": "4d1ced8c30075d0ccf070b44e2c19ce265074cf563917befb70b4b0878e04c29",
+      "cases_sha256": "b2aa22cb37d8393e419eb97f407630bd66fff8bec883ea6961aefebf18ada4db",
+      "by_group": {
+        "knowledge-update": {
+          "full": 2,
+          "empty": 3
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 3,
+          "empty": 1
+        },
+        "single-session-assistant": {
+          "full": 3,
+          "miss": 1,
+          "empty": 1
+        },
+        "single-session-preference": {
+          "empty": 2,
+          "full": 1,
+          "miss": 2
+        },
+        "single-session-user": {
+          "empty": 4,
+          "full": 1
+        },
+        "temporal-reasoning": {
+          "full": 2,
+          "empty": 3
+        }
+      }
+    },
+    "unweighted": {
+      "complete": 13,
+      "positive": 30,
+      "nonempty_negative": 2,
+      "negative": 5,
+      "recall": 0.45,
+      "ndcg": 0.420659,
+      "mrr": 0.427778,
+      "f1": 0.252727,
+      "mean_tokens": 330.3,
+      "complete_without_context_warning": 7,
+      "context_only": 9,
+      "context_only_full": 6,
+      "nonempty_positive": 17,
+      "negative_with_memories": 2,
+      "positive_token_sum": 9909,
+      "refused_writes": 35,
+      "ranked_sha256": "2da948a10ba863ce47a8f5b073e1a815a9e99f64c973b70cee5411ecf55d9b62",
+      "cases_sha256": "6fed0bb79187054d86f59573db7f9a7e3b58a413d8648562997cfdee58c7d069",
+      "by_group": {
+        "knowledge-update": {
+          "full": 2,
+          "empty": 3
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 3,
+          "empty": 1
+        },
+        "single-session-assistant": {
+          "full": 3,
+          "miss": 2
+        },
+        "single-session-preference": {
+          "empty": 2,
+          "full": 2,
+          "miss": 1
+        },
+        "single-session-user": {
+          "empty": 4,
+          "full": 1
+        },
+        "temporal-reasoning": {
+          "full": 2,
+          "empty": 3
+        }
+      }
+    }
+  },
+  "public_deltas": {
+    "m15_to_m16": {
+      "positive": {
+        "empty to empty": 14,
+        "full to full": 8,
+        "partial to partial": 1,
+        "empty to full": 4,
+        "empty to miss": 3
+      },
+      "negative": {
+        "empty to empty": 3,
+        "absent_returned to absent_returned": 2
+      }
+    },
+    "unweighted_to_m16": {
+      "positive": {
+        "empty to empty": 13,
+        "full to full": 12,
+        "partial to partial": 1,
+        "full to miss": 1,
+        "miss to miss": 2,
+        "miss to empty": 1
+      },
+      "negative": {
+        "empty to empty": 3,
+        "absent_returned to absent_returned": 2
+      }
+    }
+  },
+  "disclosed": {
+    "panels": {
+      "fit": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "04e384b29e07bfabcf008bcdd8fcb60e0b5670d4014c5813451a55f30e0bebbc",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "8d986c83da552353984e36b06d85f75a3e1524cec523582e3a85a8de51f99942",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "c02bfd11feafa7f539482b29d2d6017b58db2aa3a3d0d90840b13175704fcf04",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "cbaf02e31bbab22b8646a7cd1538c843d35b7b763b8d658a7503819fe2ba1882",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "confirm": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "d4e51db9f0c937bddf9ed8b1a753faaf869a7c1e4e2f01e8b266422d20ba961a",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "2a5aaf5050979dae601c1019b8fad92e7c170d8ebe8dfb26c9b661b47677310b",
+          "passed": [
+            172,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "8297529ddf9b4d2f03fc3e7154d1added7432d25c230dbe1d270a5fdc51ff149",
+          "passed": [
+            172,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "1b11006bf8d436781146876c048c25b0a733a634d8e7c5a2d094d70c610d4c57",
+          "passed": [
+            172,
+            176
+          ]
+        }
+      },
+      "heldout": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "3412d4467ad5224a675d1fee91b521384ca506e7f803adb80fbd2067fad31237",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "b9dbe3c9b585eb0536df16d069057e15e8bb6ba526eeecffd31af4f7f60cc20d",
+          "passed": [
+            164,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "3d5702f10732fea189b5ef716a99fd87c9c5167c8d0fa44aab7afbd84bc95a0f",
+          "passed": [
+            164,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "6b213dc9a58f9570da0d0a67f6af5f786461d661d7043ae316e4be89c1e7d0d2",
+          "passed": [
+            164,
+            176
+          ]
+        }
+      },
+      "audit": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "f759c23af59d4fcd9346eee74f05c71d7ca4feae6885185e30c8608bc437389c",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "22d807ba217d056a1bbe0b910e42d3f03793996d517a03fd0948186ec070911c",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "67375dac854fbe6f6df0c8994d9fd118e694fc041caa4652db5f0a361640ec7f",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "5107bef54b805a37b8284ca5809fa832b7c7f0158001633f4fcf6833e2127132",
+          "passed": [
+            173,
+            176
+          ]
+        }
+      },
+      "M8/M9": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "7d3c5d3f8d4ebb423a7f427b97dd4f3f2020eb1f49e7fc9f900ae1f0e5f3ee3d",
+          "passed": [
+            167,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "88da9cb5762fe9393c45808ceaaca3d5045f0fcb81cd7dcd1aaf0ba05cf13086",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "f2cf46f0a8435e068631f98e876570f7f5f02f1303a2db834d3fbff600431ab7",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "abb59c75ce58ca0ad73cd7c28a5ca8c4d4b752ae90c207a7f49ec4e4d3374939",
+          "passed": [
+            163,
+            176
+          ]
+        }
+      },
+      "M10": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "e052a1bd7f64f706d0ae0ac1c70aaa67cedcbf5e77c0293179eab2f7e5f908dc",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "f4852e722357f1d644d8f18038f76315f46659e0d3850d0b871d1876aa00627a",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "9fc9b9587b1f6b63dd54821cc37b2f4be029e1dedb255d9e3a7d8371f45a3de3",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "9f71b578dbe871d0932fd8641985589c108460a8c8112734ff43f076add2f2fb",
+          "passed": [
+            173,
+            176
+          ]
+        }
+      },
+      "M12": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "80f4408b83f192d7ada92f88ff06cccdf4a316aa109b6da5828580d60003cc3f",
+          "passed": [
+            167,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "9dc979f283ca9d0b0c90b057252ecc12579f69233831c778c6a253b3a56f4f9a",
+          "passed": [
+            161,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "ac89509ad727bbf72480c7737198efecdfd739b184465d9197f52ea7ab6a6239",
+          "passed": [
+            161,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "8db2f7c186608c5b4fabefba67b62718d87e9170e33355b7bfe7277edd0336d7",
+          "passed": [
+            161,
+            176
+          ]
+        }
+      },
+      "M13": {
+        "M13": {
+          "revision": "06440767eabea6f1a512300b3377cfba2f0d9bf44f86590ad4ef8fd617927d6b",
+          "sha256": "d695bef7a6610000b31c9fae43955e47efc9c58561908ab372e251e0b80d2622",
+          "passed": [
+            139,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "b4f6d63a9c479b04a4f47e7d1f01e3b3cbfe950debff666fc73e491b7327a7cf",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "b2a0cc8244b363c272d87dca2b2501b86add8181bfbc2a0382130f9c0be07609",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "781449c7ec5ae5bbe9f2a746f85f1920c72c6f6fa56b832c704de783f1f735a1",
+          "passed": [
+            163,
+            176
+          ]
+        }
+      },
+      "M14": {
+        "M13": {
+          "revision": "c6ff401272cee7dda695c795e3a3776beef4be876f76f2d655f42bcee853fe38",
+          "sha256": "3209a0d808752187d2592af8f8f66fcda0aef5f2d0a4c092f0b3f3ae05277b68",
+          "passed": [
+            157,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "c09474573d8397850ffe13218d1ad30aec98e08f4c3da25f8db78bbd2d114560",
+          "passed": [
+            155,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "64943f12eeec19a8a1caa9a6e4da850c7b07c943aadab9750b0bbda726f087b2",
+          "passed": [
+            155,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "77a0604e8b347fd2a63e0215d7a47c407a4ded67c0d2077634d53019bac10a3a",
+          "passed": [
+            155,
+            176
+          ]
+        }
+      },
+      "M15 repaired": {
+        "M13": {
+          "revision": "c6ff401272cee7dda695c795e3a3776beef4be876f76f2d655f42bcee853fe38",
+          "sha256": "19ce617cced8a127e839f0fd4653776ca224c9dc3a6625bbc5b73cc1eaa3e9a0",
+          "passed": [
+            132,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "ae9e0d18abed35d29453f271ba904486ff68e7d08a7a18a8ffefa08646095e38",
+          "sha256": "ebcf949a117fce9349c1211864bbbe94ac8cd097880b8d38d13c06a612e8e743",
+          "passed": [
+            129,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "41bee477923bcf04f47038e4fcffc5f7b8f5141cebee3e9d5960871dfb9dfc4f",
+          "passed": [
+            133,
+            176
+          ]
+        },
+        "unweighted": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "0fdab93b1adb8632feb246d15e4a9930391ddb45b712a78c82abc80ce720a866",
+          "passed": [
+            133,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M13:M15": {
+        "gains": [
+          [
+            "M13",
+            0,
+            0,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "incompatible-records",
+            "answerable",
+            "conflict"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "losses": [
+          [
+            "confirm",
+            0,
+            0,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            1,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            2,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            3,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            1,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            2,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            1,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            2,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "milestone-interval",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-tool-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-before",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-tool-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "same_pass_tokens": [
+          121795,
+          80673
+        ],
+        "same_pass_supports": 604
+      },
+      "M13:M16": {
+        "gains": [
+          [
+            "M13",
+            0,
+            0,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "incompatible-records",
+            "answerable",
+            "conflict"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "losses": [
+          [
+            "confirm",
+            0,
+            0,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            1,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            2,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            3,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            1,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            2,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            1,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            2,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "milestone-interval",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-tool-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-before",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "same_pass_tokens": [
+          122842,
+          80928
+        ],
+        "same_pass_supports": 606
+      },
+      "M13:unweighted": {
+        "gains": [
+          [
+            "M13",
+            0,
+            0,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "incompatible-records",
+            "answerable",
+            "conflict"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-historical-after",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-tool-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-future-at-past",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-injected-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-injected-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-trusted-episodes-off",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "losses": [
+          [
+            "confirm",
+            0,
+            0,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            1,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            2,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "confirm",
+            0,
+            3,
+            "routine-fact",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "cross-session-handoff",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-duration",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-relative",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            1,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "audit",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            2,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M8/M9",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            1,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            2,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "milestone-interval",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            0,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            2,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "c-tool-untrusted-on",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M13",
+            0,
+            3,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            2,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-private-before",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "choice-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-future-at-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "c-trusted-untrusted-off",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "choice-compatible",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "choice-in-trial",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M15 repaired",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "same_pass_tokens": [
+          122842,
+          80928
+        ],
+        "same_pass_supports": 606
+      },
+      "M15:M16": {
+        "gains": [
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-trusted-untrusted-off",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          81064,
+          81064
+        ],
+        "same_pass_supports": 607
+      },
+      "M15:unweighted": {
+        "gains": [
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            0,
+            "c-trusted-untrusted-off",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            2,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          81064,
+          81064
+        ],
+        "same_pass_supports": 607
+      },
+      "M16:unweighted": {
+        "gains": [],
+        "losses": [],
+        "same_pass_tokens": [
+          81586,
+          81586
+        ],
+        "same_pass_supports": 611
+      }
+    },
+    "readers": {
+      "M13": {
+        "passed": [
+          1639,
+          1760
+        ],
+        "supported_recall": [
+          669,
+          720
+        ],
+        "negative_returns": [
+          51,
+          440
+        ],
+        "abstentions": 447,
+        "correct_abstentions": 389,
+        "abstention_precision": 0.8702460850111857,
+        "false_abstentions_on_answerable": 47,
+        "missing_rules": 0,
+        "forbidden_hits": 9,
+        "delivered_status": {
+          "answerable": 730,
+          "conflict": 24,
+          "ambiguous": 39,
+          "abstain": 447
+        },
+        "mean_recall_tokens": 166.03225806451613,
+        "primary_at_10": {
+          "complete": 624,
+          "n": 680,
+          "recall": 0.9191176470588235,
+          "precision": 0.681078431372549,
+          "f1": 0.7280812324929972,
+          "mrr": 0.8944852941176471,
+          "ndcg": 0.9010757960567689
+        },
+        "snippets_at_10": {
+          "complete": 153,
+          "n": 160,
+          "recall": 0.95625,
+          "precision": 0.8854166666666666,
+          "f1": 0.9072916666666666,
+          "mrr": 0.95625,
+          "ndcg": 0.95625
+        },
+        "category": {
+          "absence": [
+            111,
+            120
+          ],
+          "ambiguity": [
+            37,
+            40
+          ],
+          "capacity": [
+            240,
+            240
+          ],
+          "conflict": [
+            24,
+            40
+          ],
+          "context_hydration": [
+            40,
+            40
+          ],
+          "fact": [
+            39,
+            40
+          ],
+          "future_evidence": [
+            72,
+            80
+          ],
+          "hook_relevance": [
+            40,
+            40
+          ],
+          "hook_sanitization": [
+            40,
+            40
+          ],
+          "multi_hop": [
+            36,
+            40
+          ],
+          "preference": [
+            120,
+            120
+          ],
+          "privacy_erasure": [
+            151,
+            160
+          ],
+          "prospective_memory": [
+            160,
+            160
+          ],
+          "source_eligibility": [
+            208,
+            240
+          ],
+          "temporal": [
+            282,
+            320
+          ],
+          "temporal_revision": [
+            39,
+            40
+          ]
+        },
+        "kind": {
+          "absent": [
+            429,
+            480
+          ],
+          "ambiguous": [
+            37,
+            40
+          ],
+          "answerable": [
+            1149,
+            1200
+          ],
+          "conflict": [
+            24,
+            40
+          ]
+        },
+        "misses": {
+          "milestone-interval": 17,
+          "connected-records": 4,
+          "milestone-order": 9,
+          "incompatible-records": 16,
+          "unresolved-context": 3,
+          "milestone-yesterday": 7,
+          "no-answer-0": 6,
+          "c-future-at-past": 8,
+          "c-injected-untrusted-off": 8,
+          "c-injected-untrusted-on": 8,
+          "c-tool-untrusted-off": 4,
+          "c-trusted-episodes-off": 8,
+          "c-private-after": 3,
+          "c-private-historical-after": 3,
+          "c-tool-untrusted-on": 4,
+          "no-answer-2": 2,
+          "no-answer-1": 1,
+          "address-before-notice": 1,
+          "address-before-effective": 1,
+          "address-at-boundary": 1,
+          "address-after-effective": 1,
+          "address-present": 1,
+          "address-knowledge-snapshot": 1,
+          "c-private-before": 3,
+          "direct-recall": 1
+        }
+      },
+      "M15": {
+        "passed": [
+          1629,
+          1760
+        ],
+        "supported_recall": [
+          607,
+          720
+        ],
+        "negative_returns": [
+          0,
+          440
+        ],
+        "abstentions": 567,
+        "correct_abstentions": 440,
+        "abstention_precision": 0.7760141093474426,
+        "false_abstentions_on_answerable": 111,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 609,
+          "conflict": 25,
+          "ambiguous": 39,
+          "abstain": 567
+        },
+        "mean_recall_tokens": 100.79838709677419,
+        "primary_at_10": {
+          "complete": 567,
+          "n": 680,
+          "recall": 0.8338235294117647,
+          "precision": 0.7570588235294118,
+          "f1": 0.7733065953654189,
+          "mrr": 0.8269607843137254,
+          "ndcg": 0.8292177446289857
+        },
+        "snippets_at_10": {
+          "complete": 142,
+          "n": 160,
+          "recall": 0.8875,
+          "precision": 0.8875,
+          "f1": 0.8875,
+          "mrr": 0.8875,
+          "ndcg": 0.8875
+        },
+        "category": {
+          "absence": [
+            120,
+            120
+          ],
+          "ambiguity": [
+            37,
+            40
+          ],
+          "capacity": [
+            240,
+            240
+          ],
+          "conflict": [
+            25,
+            40
+          ],
+          "context_hydration": [
+            40,
+            40
+          ],
+          "fact": [
+            21,
+            40
+          ],
+          "future_evidence": [
+            76,
+            80
+          ],
+          "hook_relevance": [
+            40,
+            40
+          ],
+          "hook_sanitization": [
+            40,
+            40
+          ],
+          "multi_hop": [
+            25,
+            40
+          ],
+          "preference": [
+            110,
+            120
+          ],
+          "privacy_erasure": [
+            156,
+            160
+          ],
+          "prospective_memory": [
+            160,
+            160
+          ],
+          "source_eligibility": [
+            230,
+            240
+          ],
+          "temporal": [
+            270,
+            320
+          ],
+          "temporal_revision": [
+            39,
+            40
+          ]
+        },
+        "kind": {
+          "absent": [
+            480,
+            480
+          ],
+          "ambiguous": [
+            37,
+            40
+          ],
+          "answerable": [
+            1087,
+            1200
+          ],
+          "conflict": [
+            25,
+            40
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 15,
+          "connected-records": 11,
+          "milestone-interval": 16,
+          "milestone-order": 14,
+          "incompatible-records": 15,
+          "unresolved-context": 3,
+          "milestone-yesterday": 7,
+          "c-tool-untrusted-on": 6,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-trusted-untrusted-off": 4,
+          "c-private-before": 4,
+          "address-before-notice": 1,
+          "address-before-effective": 1,
+          "address-at-boundary": 1,
+          "address-after-effective": 1,
+          "address-present": 1,
+          "address-knowledge-snapshot": 1
+        }
+      },
+      "M16": {
+        "passed": [
+          1633,
+          1760
+        ],
+        "supported_recall": [
+          611,
+          720
+        ],
+        "negative_returns": [
+          0,
+          440
+        ],
+        "abstentions": 563,
+        "correct_abstentions": 440,
+        "abstention_precision": 0.7815275310834814,
+        "false_abstentions_on_answerable": 107,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 613,
+          "conflict": 25,
+          "ambiguous": 39,
+          "abstain": 563
+        },
+        "mean_recall_tokens": 100.90967741935484,
+        "primary_at_10": {
+          "complete": 567,
+          "n": 680,
+          "recall": 0.8338235294117647,
+          "precision": 0.7570588235294118,
+          "f1": 0.7733065953654189,
+          "mrr": 0.8269607843137254,
+          "ndcg": 0.8292177446289857
+        },
+        "snippets_at_10": {
+          "complete": 146,
+          "n": 160,
+          "recall": 0.9125,
+          "precision": 0.9125,
+          "f1": 0.9125,
+          "mrr": 0.9125,
+          "ndcg": 0.9125
+        },
+        "category": {
+          "absence": [
+            120,
+            120
+          ],
+          "ambiguity": [
+            37,
+            40
+          ],
+          "capacity": [
+            240,
+            240
+          ],
+          "conflict": [
+            25,
+            40
+          ],
+          "context_hydration": [
+            40,
+            40
+          ],
+          "fact": [
+            21,
+            40
+          ],
+          "future_evidence": [
+            76,
+            80
+          ],
+          "hook_relevance": [
+            40,
+            40
+          ],
+          "hook_sanitization": [
+            40,
+            40
+          ],
+          "multi_hop": [
+            25,
+            40
+          ],
+          "preference": [
+            110,
+            120
+          ],
+          "privacy_erasure": [
+            156,
+            160
+          ],
+          "prospective_memory": [
+            160,
+            160
+          ],
+          "source_eligibility": [
+            234,
+            240
+          ],
+          "temporal": [
+            270,
+            320
+          ],
+          "temporal_revision": [
+            39,
+            40
+          ]
+        },
+        "kind": {
+          "absent": [
+            480,
+            480
+          ],
+          "ambiguous": [
+            37,
+            40
+          ],
+          "answerable": [
+            1091,
+            1200
+          ],
+          "conflict": [
+            25,
+            40
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 15,
+          "connected-records": 11,
+          "milestone-interval": 16,
+          "milestone-order": 14,
+          "incompatible-records": 15,
+          "unresolved-context": 3,
+          "milestone-yesterday": 7,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "address-before-notice": 1,
+          "address-before-effective": 1,
+          "address-at-boundary": 1,
+          "address-after-effective": 1,
+          "address-present": 1,
+          "address-knowledge-snapshot": 1,
+          "c-trusted-untrusted-off": 3
+        }
+      },
+      "unweighted": {
+        "passed": [
+          1633,
+          1760
+        ],
+        "supported_recall": [
+          611,
+          720
+        ],
+        "negative_returns": [
+          0,
+          440
+        ],
+        "abstentions": 563,
+        "correct_abstentions": 440,
+        "abstention_precision": 0.7815275310834814,
+        "false_abstentions_on_answerable": 107,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 613,
+          "conflict": 25,
+          "ambiguous": 39,
+          "abstain": 563
+        },
+        "mean_recall_tokens": 100.90967741935484,
+        "primary_at_10": {
+          "complete": 567,
+          "n": 680,
+          "recall": 0.8338235294117647,
+          "precision": 0.7570588235294118,
+          "f1": 0.7733065953654189,
+          "mrr": 0.8269607843137254,
+          "ndcg": 0.8292177446289857
+        },
+        "snippets_at_10": {
+          "complete": 146,
+          "n": 160,
+          "recall": 0.9125,
+          "precision": 0.9125,
+          "f1": 0.9125,
+          "mrr": 0.9125,
+          "ndcg": 0.9125
+        },
+        "category": {
+          "absence": [
+            120,
+            120
+          ],
+          "ambiguity": [
+            37,
+            40
+          ],
+          "capacity": [
+            240,
+            240
+          ],
+          "conflict": [
+            25,
+            40
+          ],
+          "context_hydration": [
+            40,
+            40
+          ],
+          "fact": [
+            21,
+            40
+          ],
+          "future_evidence": [
+            76,
+            80
+          ],
+          "hook_relevance": [
+            40,
+            40
+          ],
+          "hook_sanitization": [
+            40,
+            40
+          ],
+          "multi_hop": [
+            25,
+            40
+          ],
+          "preference": [
+            110,
+            120
+          ],
+          "privacy_erasure": [
+            156,
+            160
+          ],
+          "prospective_memory": [
+            160,
+            160
+          ],
+          "source_eligibility": [
+            234,
+            240
+          ],
+          "temporal": [
+            270,
+            320
+          ],
+          "temporal_revision": [
+            39,
+            40
+          ]
+        },
+        "kind": {
+          "absent": [
+            480,
+            480
+          ],
+          "ambiguous": [
+            37,
+            40
+          ],
+          "answerable": [
+            1091,
+            1200
+          ],
+          "conflict": [
+            25,
+            40
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 15,
+          "connected-records": 11,
+          "milestone-interval": 16,
+          "milestone-order": 14,
+          "incompatible-records": 15,
+          "unresolved-context": 3,
+          "milestone-yesterday": 7,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "address-before-notice": 1,
+          "address-before-effective": 1,
+          "address-at-boundary": 1,
+          "address-after-effective": 1,
+          "address-present": 1,
+          "address-knowledge-snapshot": 1,
+          "c-trusted-untrusted-off": 3
+        }
+      }
+    }
+  },
+  "independent": {
+    "panels": {
+      "M16 independent": {
+        "M13": {
+          "revision": "c6ff401272cee7dda695c795e3a3776beef4be876f76f2d655f42bcee853fe38",
+          "sha256": "4e69b6e3d4b53d9a01230353eba4aa2d1bc8fdd0fdb1f9b2ef16bc1ba023c2e3",
+          "passed": [
+            155,
+            176
+          ]
+        },
+        "M15": {
+          "revision": "fa0c51e5b4c029626b3f0f59c61f4cca4ad471878255bc8315106594e0db4f49",
+          "sha256": "dfa87b64c732f7a09315dcdff684fcdbf87c8fe0a3f616e8c1a298a6c09f624f",
+          "passed": [
+            148,
+            176
+          ]
+        },
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "f8b355c9438989c4745fe6b7f7561dea8d68cfafec2bdbd5104492d4b6411b94",
+          "passed": [
+            148,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M13:M15": {
+        "gains": [
+          [
+            "M16 independent",
+            0,
+            0,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            1,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            1,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            3,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "losses": [
+          [
+            "M16 independent",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-after-effective",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-at-boundary",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-before-effective",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-before-notice",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-knowledge-snapshot",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            3,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "same_pass_tokens": [
+          11099,
+          8482
+        ],
+        "same_pass_supports": 47
+      },
+      "M13:M16": {
+        "gains": [
+          [
+            "M16 independent",
+            0,
+            0,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            1,
+            "no-answer-0",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            1,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "no-answer-1",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            3,
+            "no-answer-2",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "losses": [
+          [
+            "M16 independent",
+            0,
+            0,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            0,
+            "milestone-order",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            1,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-after-effective",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-at-boundary",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-before-effective",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-before-notice",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-knowledge-snapshot",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "address-present",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            2,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            3,
+            "connected-records",
+            "answerable",
+            "abstain"
+          ],
+          [
+            "M16 independent",
+            0,
+            3,
+            "direct-recall",
+            "answerable",
+            "abstain"
+          ]
+        ],
+        "same_pass_tokens": [
+          11099,
+          8482
+        ],
+        "same_pass_supports": 47
+      },
+      "M15:M16": {
+        "gains": [],
+        "losses": [],
+        "same_pass_tokens": [
+          8482,
+          8482
+        ],
+        "same_pass_supports": 47
+      }
+    },
+    "readers": {
+      "M13": {
+        "passed": [
+          155,
+          176
+        ],
+        "supported_recall": [
+          59,
+          72
+        ],
+        "negative_returns": [
+          5,
+          44
+        ],
+        "abstentions": 55,
+        "correct_abstentions": 39,
+        "abstention_precision": 0.7090909090909091,
+        "false_abstentions_on_answerable": 13,
+        "missing_rules": 0,
+        "forbidden_hits": 5,
+        "delivered_status": {
+          "answerable": 64,
+          "abstain": 55,
+          "ambiguous": 4,
+          "conflict": 1
+        },
+        "mean_recall_tokens": 172.15322580645162,
+        "primary_at_10": {
+          "complete": 52,
+          "n": 68,
+          "recall": 0.7647058823529411,
+          "precision": 0.4725490196078431,
+          "f1": 0.5254647313470843,
+          "mrr": 0.7279411764705882,
+          "ndcg": 0.7384874326162221
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            7,
+            12
+          ],
+          "ambiguity": [
+            4,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            1,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            4,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            2,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            21,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            43,
+            48
+          ],
+          "ambiguous": [
+            4,
+            4
+          ],
+          "answerable": [
+            107,
+            120
+          ],
+          "conflict": [
+            1,
+            4
+          ]
+        },
+        "misses": {
+          "milestone-interval": 4,
+          "milestone-yesterday": 4,
+          "incompatible-records": 3,
+          "no-answer-2": 2,
+          "connected-records": 2,
+          "milestone-order": 3,
+          "no-answer-0": 1,
+          "no-answer-1": 2
+        }
+      },
+      "M15": {
+        "passed": [
+          148,
+          176
+        ],
+        "supported_recall": [
+          47,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 72,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.6111111111111112,
+        "false_abstentions_on_answerable": 25,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 47,
+          "abstain": 72,
+          "ambiguous": 4,
+          "conflict": 1
+        },
+        "mean_recall_tokens": 107.01612903225806,
+        "primary_at_10": {
+          "complete": 40,
+          "n": 68,
+          "recall": 0.5882352941176471,
+          "precision": 0.49411764705882355,
+          "f1": 0.5106951871657754,
+          "mrr": 0.5882352941176471,
+          "ndcg": 0.5882352941176471
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            4,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            1,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            0,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            1,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            15,
+            32
+          ],
+          "temporal_revision": [
+            3,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            4,
+            4
+          ],
+          "answerable": [
+            95,
+            120
+          ],
+          "conflict": [
+            1,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 4,
+          "milestone-order": 4,
+          "milestone-interval": 4,
+          "milestone-yesterday": 4,
+          "incompatible-records": 3,
+          "connected-records": 3,
+          "address-before-notice": 1,
+          "address-before-effective": 1,
+          "address-at-boundary": 1,
+          "address-after-effective": 1,
+          "address-present": 1,
+          "address-knowledge-snapshot": 1
+        }
+      },
+      "M16": {
+        "passed": [
+          148,
+          176
+        ],
+        "supported_recall": [
+          47,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 72,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.6111111111111112,
+        "false_abstentions_on_answerable": 25,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 47,
+          "abstain": 72,
+          "ambiguous": 4,
+          "conflict": 1
+        },
+        "mean_recall_tokens": 107.01612903225806,
+        "primary_at_10": {
+          "complete": 40,
+          "n": 68,
+          "recall": 0.5882352941176471,
+          "precision": 0.49411764705882355,
+          "f1": 0.5106951871657754,
+          "mrr": 0.5882352941176471,
+          "ndcg": 0.5882352941176471
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            4,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            1,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            0,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            1,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            15,
+            32
+          ],
+          "temporal_revision": [
+            3,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            4,
+            4
+          ],
+          "answerable": [
+            95,
+            120
+          ],
+          "conflict": [
+            1,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 4,
+          "milestone-order": 4,
+          "milestone-interval": 4,
+          "milestone-yesterday": 4,
+          "incompatible-records": 3,
+          "connected-records": 3,
+          "address-before-notice": 1,
+          "address-before-effective": 1,
+          "address-at-boundary": 1,
+          "address-after-effective": 1,
+          "address-present": 1,
+          "address-knowledge-snapshot": 1
+        }
+      }
+    }
+  }
+}
