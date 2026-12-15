@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use super::units::{attached_unit, DISTANCE_UNITS, MASS_UNITS, MEASUREMENT_UNITS, MONEY_UNITS, TIME_UNITS, VOLUME_UNITS};
 use super::{action, approximate, auxiliary, content, copula, fts, normalize, number, FtsToken, Question, Value};
 
 struct Observation<'a> {
@@ -521,78 +522,6 @@ impl<'a> Observation<'a> {
                 })
         })
     }
-}
-
-const TIME_UNITS: &[&str] = &[
-    "second", "sec", "minut", "min", "hour", "hr", "day", "week", "month", "year", "decad",
-];
-const DISTANCE_UNITS: &[&str] = &[
-    "metr",
-    "meter",
-    "m",
-    "centimetr",
-    "centimet",
-    "cm",
-    "millimetr",
-    "millimet",
-    "mm",
-    "kilometr",
-    "kilomet",
-    "km",
-    "inch",
-    "feet",
-    "foot",
-    "yard",
-    "mile",
-    "ft",
-];
-const MASS_UNITS: &[&str] = &[
-    "pound",
-    "lb",
-    "kg",
-    "g",
-    "mg",
-    "gram",
-    "kilogram",
-    "milligram",
-    "ounc",
-    "oz",
-    "ton",
-    "tonn",
-];
-const VOLUME_UNITS: &[&str] = &[
-    "litr",
-    "liter",
-    "l",
-    "millilitr",
-    "millilit",
-    "ml",
-    "gallon",
-    "gal",
-    "quart",
-    "qt",
-    "pint",
-    "cup",
-];
-const MONEY_UNITS: &[&str] = &["dollar", "pound", "euro", "yen", "cent", "usd", "eur", "gbp", "jpy"];
-const MEASUREMENT_UNITS: &[&str] = &["degre", "volt", "watt", "hertz"];
-
-pub(super) fn measure_unit(word: &str) -> Option<Value> {
-    let stem = fts::stem(word);
-    [
-        (DISTANCE_UNITS, Value::Distance),
-        (MASS_UNITS, Value::Mass),
-        (VOLUME_UNITS, Value::Amount),
-        (TIME_UNITS, Value::Duration),
-    ]
-    .into_iter()
-    .find(|(units, _)| units.contains(&word) || units.contains(&stem.as_str()))
-    .map(|(_, measure)| measure)
-}
-
-fn attached_unit(raw: &str, units: &[&str]) -> bool {
-    raw.find(|c: char| !c.is_ascii_digit())
-        .is_some_and(|i| i > 0 && units.contains(&&raw[i..]))
 }
 
 fn month(word: &str) -> bool {

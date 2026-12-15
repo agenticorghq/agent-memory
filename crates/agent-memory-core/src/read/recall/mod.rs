@@ -9,6 +9,7 @@
 //! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
+mod admission;
 mod chronology;
 pub mod dates;
 mod decision;
@@ -40,9 +41,10 @@ use crate::model::memory_to_wire;
 use crate::read::lexical;
 use crate::read::walk::{self, Key};
 use crate::storage::*;
+use admission::{check_deadline, Admission};
 use graph::Seed;
 use seeds::SeedSet;
-use vector::{begin_vector, embedded, vector_search, Embedded, VectorBranch};
+use vector::{begin_vector, embedded, vector_search, Embedded};
 
 /// Candidates per generator (recall §3.1).
 pub const GENERATOR_SIZE: usize = 50;
@@ -84,70 +86,14 @@ impl Generators {
     }
 }
 
-/// `deadline_exceeded` when an explicit `deadline_ms` has passed.
-fn check_deadline(hard: Option<Instant>) -> Result<(), ApiError> {
-    if hard.is_some_and(|h| Instant::now() > h) {
-        return Err(ApiError::new(
-            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
-            "the lexical or graph generator was not done by the call's deadline",
-        ));
-    }
-    Ok(())
-}
-
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     handle_attempt(ctx, input, true, None)
-}
-
-fn checkout_recall<'s>(
-    store: &'s dyn Store,
-    remaining: &mut Duration,
-    hard: Option<Instant>,
-) -> Result<(Box<dyn ReadTxn + 's>, bool), ApiError> {
-    let started = Instant::now();
-    let deadline_error = || {
-        ApiError::new(
-            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
-            "recall could not acquire its evidence snapshot by the call's deadline",
-        )
-    };
-    if hard.is_some_and(|h| started >= h) {
-        return Err(deadline_error());
-    }
-    let wait = hard.map_or(*remaining, |h| (*remaining).min(h.saturating_duration_since(started)));
-    let result = store.read_recall_with_wait(wait);
-    let acquired = Instant::now();
-    *remaining = remaining.saturating_sub(acquired.duration_since(started));
-    if hard.is_some_and(|h| acquired >= h) {
-        return Err(deadline_error());
-    }
-    Ok(result?)
 }
 
 fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: Option<Duration>) -> Result<Output, ApiError> {
     let input: RecallInput = decode_input(input_bytes)?;
     let query = input.query.clone().unwrap_or_default();
-    if query.len() > MAX_QUERY {
-        return Err(ApiError::invalid("query", "query is at most 2,000 bytes"));
-    }
-    if query.trim().is_empty() && input.about.is_empty() {
-        return Err(ApiError::invalid("query", "recall needs a query or about"));
-    }
-    if input.about.len() > MAX_ABOUT {
-        return Err(ApiError::invalid("about", "about holds at most 32 entities"));
-    }
-    let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
-    if max_tokens == 0 || max_tokens > MAX_MAX_TOKENS {
-        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 32,000"));
-    }
-    let k = input.k.unwrap_or(DEFAULT_K);
-    if k == 0 || k > MAX_K {
-        return Err(ApiError::invalid("k", "k is 1 to 200"));
-    }
-    let mut kinds = Vec::new();
-    for (i, w) in input.kinds.iter().enumerate() {
-        kinds.push(Kind::from_wire(*w).ok_or_else(|| ApiError::invalid(format!("kinds[{i}]"), "unknown kind"))?);
-    }
+    let (max_tokens, k, kinds) = admission::validate(&input, &query)?;
     let inc = input.include.unwrap_or_default();
     let (inc_conflicts, inc_untrusted, inc_memories) = (
         inc.conflicts.unwrap_or(true),
@@ -174,63 +120,18 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
     let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
     let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
-    let tracing = ctx.engine.recall_trace_on();
-    let mut tr = trace::RecallTrace::default();
-    let mut degraded: Vec<String> = Vec::new();
-    let mut vb = VectorBranch::off();
-    let mut vb_started = false;
-    let mut prepared = None;
-    let mut admitted_epoch = None;
-    let mut split = split_budget.is_some();
-    let mut remaining = split_budget.unwrap_or(READER_WAIT);
-    let checkout = tracing.then(Instant::now);
-    let (mut snapshot, pressured) = if can_prepare || split {
-        checkout_recall(store.as_ref(), &mut remaining, hard)?
-    } else {
-        (store.read_recall()?, false)
-    };
-    let mut acquired = tracing.then(Instant::now);
-    if let (Some(checkout), Some(acquired)) = (checkout, acquired) {
-        tr.reader_wait_us = trace::us(acquired.duration_since(checkout));
-    }
-    if pressured && can_prepare && Instant::now() < cutoff {
-        let epoch = crate::model::forget::privacy_epoch(snapshot.as_ref())?;
-        vb = begin_vector(ctx, true, false, &query, epoch, ctx.query_cache_ticket.as_ref(), &mut degraded)?;
-        vb_started = true;
-        tr.pre_embed_us = trace::us(ctx.started.elapsed());
-        if vb.submitted() {
-            // The first snapshot admitted only the query job. Wait up to the original cutoff
-            // outside it, then collect all evidence from the next snapshot.
-            drop(snapshot);
-            split = true;
-            let released = Instant::now();
-            if let Some(acquired) = acquired {
-                tr.reader_hold_us = trace::us(released.duration_since(acquired));
-            }
-            match vb.wait_for_preparation(cutoff) {
-                Embedded::NotYet => {
-                    vb.abandon();
-                    degraded.push("vector_late".to_string());
-                    tr.late = true;
-                }
-                outcome => prepared = Some(outcome),
-            }
-            let checkout = Instant::now();
-            tr.wait_us = trace::us(checkout.duration_since(released));
-            snapshot = match checkout_recall(store.as_ref(), &mut remaining, hard) {
-                Ok((snapshot, _)) => snapshot,
-                Err(error) => {
-                    vb.abandon();
-                    return Err(error);
-                }
-            };
-            acquired = tracing.then(Instant::now);
-            if let Some(acquired) = acquired {
-                tr.reader_wait_us += trace::us(acquired.duration_since(checkout));
-            }
-            admitted_epoch = Some(epoch);
-        }
-    }
+    let Admission {
+        snapshot,
+        acquired,
+        admitted_epoch,
+        split_budget,
+        mut vb,
+        mut vb_started,
+        prepared,
+        mut degraded,
+        mut tr,
+    } = admission::acquire(ctx, store.as_ref(), &query, can_prepare, split_budget, cutoff, hard)?;
+    let tracing = acquired.is_some();
     let txn = snapshot.as_ref();
     let latest = txn.knowledge_revision()?;
     let knowledge = input.known_at_revision.map(Revision).unwrap_or(latest);
@@ -249,7 +150,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         vb.abandon();
         drop(prepared);
         if retry {
-            return handle_attempt(ctx, input_bytes, false, Some(remaining));
+            return handle_attempt(ctx, input_bytes, false, split_budget);
         }
         return Err(ApiError::busy_because("privacy state changed during recall", 100));
     }
@@ -813,7 +714,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     drop(snapshot);
     let released = tracing.then(Instant::now);
     let revision = privacy.validated_revision(store.as_ref());
-    if split && hard.is_some_and(|h| Instant::now() > h) {
+    if split_budget.is_some() && hard.is_some_and(|h| Instant::now() > h) {
         return Err(ApiError::new(
             agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
             "recall could not validate its evidence by the call's deadline",
@@ -822,7 +723,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let Some(revision) = revision? else {
         vb.abandon();
         if retry {
-            return handle_attempt(ctx, input_bytes, false, split.then_some(remaining));
+            return handle_attempt(ctx, input_bytes, false, split_budget);
         }
         return Err(ApiError::busy_because("privacy state changed during recall", 100));
     };

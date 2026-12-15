@@ -7,6 +7,7 @@ use fts::FtsToken;
 
 mod action;
 mod observation;
+mod units;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Value {
@@ -426,7 +427,7 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                     return Some(q);
                 }
                 let aux = aux.filter(|i| *i > 1)?;
-                if let Some(measure) = observation::measure_unit(&body[1].text) {
+                if let Some(measure) = units::measure_unit(&body[1].text) {
                     if body[aux + 1..].iter().any(|t| t.text == "between") {
                         return None;
                     }
