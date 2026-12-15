@@ -103,8 +103,12 @@ pub fn generate(
 }
 
 /// Aligned with generator order until the verifier selects its witnesses.
-/// A user role permits first-person interpretation, not identity verification.
-pub(super) type UserTurns = [bool; GENERATOR as usize];
+/// A declared role does not authenticate a person. Keep role hints private.
+#[derive(Default)]
+pub(super) struct Speakers {
+    pub first_person: [bool; GENERATOR as usize],
+    pub reviewable: [bool; GENERATOR as usize],
+}
 
 pub(super) fn with_speakers(
     txn: &dyn ReadTxn,
@@ -112,8 +116,8 @@ pub(super) fn with_speakers(
     seeds: &[NodeRid],
     scope: EpisodeEvidenceScope,
     privacy: &Privacy,
-) -> Result<(Vec<Snippet>, bool, UserTurns), StoreError> {
-    let mut users = UserTurns::default();
+) -> Result<(Vec<Snippet>, bool, Speakers), StoreError> {
+    let mut users = Speakers::default();
     let terms = query_terms(query);
     if terms.is_empty() {
         return Ok((vec![], false, users));
@@ -153,7 +157,11 @@ pub(super) fn with_speakers(
         hit.episode_ref.clone_from(&ep.r#ref);
         hit.at = ep.occurred_at;
         hit.text.clone_from(&message.text);
-        users[hits.len()] = message.role == "user" && message.source != crate::model::enums::Trust::External && hit.author.is_none();
+        let user = message.role == "user" && message.source != crate::model::enums::Trust::External;
+        users.first_person[hits.len()] = user && hit.author.is_none();
+        // A permitted tool result can support a lookup. It cannot
+        // speak for a user, even when it contains first-person text.
+        users.reviewable[hits.len()] = user || (message.role == "tool" && hit.author.is_none());
         hits.push(hit);
         if hits.len() == GENERATOR as usize {
             break;

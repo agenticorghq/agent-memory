@@ -26,16 +26,22 @@ pub(super) use plan::Plan;
 mod reports;
 use reports::contradictory;
 
+mod assertion;
 mod attribute;
 mod contextual;
 mod ground;
 mod learned;
+mod lexicon;
 mod linked;
+mod message;
 mod personal;
 mod phrase;
 mod preference;
 mod projection;
 mod property;
+mod recollection;
+mod relevance;
+mod review;
 pub(super) use property::Proof;
 mod state;
 mod support;
@@ -88,7 +94,7 @@ pub(super) fn decide(
     proof: &mut Proof,
     rows: &[(Memory, f64)],
     snippets: &[Snippet],
-    user_turns: &super::episodes::UserTurns,
+    speakers: &super::episodes::Speakers,
     vectors: &[(MemRid, f64)],
     lex: &lexical::LexResult,
     link_scope: Option<&crate::read::privacy::Privacy>,
@@ -187,7 +193,7 @@ pub(super) fn decide(
             *operator = Operator::Context;
             let ids = proof.passages(&visible, matches);
             return Ok(if ids.is_empty() {
-                Decision::Abstain
+                review::context(query, &visible, vectors, operator, proof)
             } else {
                 Decision::Context(ids)
             });
@@ -329,11 +335,30 @@ pub(super) fn decide(
     if !question {
         return observation(txn, query, &names, &eligible, &evidence, historical, proof);
     }
+    let typed_preference = kinds == [Kind::Preference] && scoped;
+    let review = review::Review {
+        query,
+        names: &names,
+        rows: &eligible,
+        snippets: &evidence,
+        speakers,
+        vectors,
+        conversational,
+        scoped,
+        historical,
+        typed_preference,
+        kinds,
+        multiple: named.len() > 1 && requested.is_empty(),
+        blocked: plan.time || requested.len() > 1 || !requested.is_empty() && !scoped,
+    };
     // A personal property can itself have a preference qualifier. Bind
     // the requested object before interpreting a generic preference.
     if conversational && !plan.time && query.len() <= 384 {
-        if let Some(matches) = personal::resolve(query, &eligible, &evidence, user_turns) {
+        if let Some(matches) = personal::resolve(query, &eligible, &evidence, &speakers.first_person) {
             *operator = Operator::Personal;
+            if matches.blocked {
+                return Ok(Decision::Abstain);
+            }
             let ids = proof.passages(&eligible, matches.statements);
             // A preferred property for a class of objects does not
             // establish which physical item the speaker currently owns.
@@ -345,10 +370,10 @@ pub(super) fn decide(
                 *operator = Operator::Context;
                 return Ok(Decision::Context(ids));
             }
-            return Ok(Decision::selected(ids, matches.episode.into_iter().collect()));
+            let choice = Decision::selected(ids, matches.episode.into_iter().collect());
+            return Ok(review.resolve(choice, operator, proof));
         }
     }
-    let typed_preference = kinds == [Kind::Preference] && scoped;
     if typed_preference && requested.len() == 1 {
         if let Some(choice) = preference::follow_up(query, &requested[0], &eligible) {
             *operator = Operator::Preference;
@@ -358,7 +383,7 @@ pub(super) fn decide(
     if !typed_preference || !preference::application(query) {
         if let Some(choice) = preference::select(query, &names, &eligible) {
             *operator = Operator::Preference;
-            return Ok(choice);
+            return Ok(review.resolve(choice, operator, proof));
         }
     }
     // Both witnesses must already be eligible. A linked question may
@@ -386,10 +411,11 @@ pub(super) fn decide(
     }
     if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
         *operator = Operator::Property;
-        return Ok(choice);
+        return Ok(review.resolve(choice, operator, proof));
     }
     if !scoped || direct.is_empty() {
-        return observation(txn, query, &names, &eligible, &evidence, historical, proof);
+        let choice = observation(txn, query, &names, &eligible, &evidence, historical, proof)?;
+        return Ok(review.resolve(choice, operator, proof));
     }
     if evidence.is_empty() && reports::other_owner(query, &topic, &names, &eligible) {
         return Ok(Decision::Abstain);
@@ -434,7 +460,8 @@ pub(super) fn decide(
     ) {
         return Ok(Decision::Ambiguous);
     }
-    observation(txn, query, &names, &eligible, &evidence, historical, proof)
+    let choice = observation(txn, query, &names, &eligible, &evidence, historical, proof)?;
+    Ok(review.resolve(choice, operator, proof))
 }
 
 fn observation(

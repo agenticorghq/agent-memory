@@ -40,10 +40,33 @@ pub enum Operator {
     Context,
 }
 
+/// Reason for the result of the bounded second look, before packing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReviewResult {
+    #[default]
+    Skipped,
+    NoWitness,
+    Weak,
+    Competing,
+    Message,
+    Assertion,
+    Context,
+}
+
+/// Counts only. Keep even a rejected candidate's identity and score private.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReviewTrace {
+    pub result: ReviewResult,
+    pub considered: usize,
+    pub scored: usize,
+    pub above_floor: usize,
+}
+
 /// Subtractive stages of a single call, available only to the local tracing harness.
 /// A nonempty shortlist doesn't tell us whether the *right* evidence was retrieved.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EvidenceTrace {
+    pub review: ReviewTrace,
     pub operator: Operator,
     pub question: bool,
     pub eligible_memories: usize,

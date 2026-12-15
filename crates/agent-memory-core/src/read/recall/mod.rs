@@ -558,7 +558,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     };
     // The episode generator E is kept apart from the fusion (recall §3.1): its snippets get their
     // own share of the budget in the packer.
-    let (mut snippets, user_turns) = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
+    let (mut snippets, speakers) = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
         let (snippets, exhausted, users) = episodes::with_speakers(
             txn,
             &query,
@@ -571,7 +571,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         }
         (snippets, users)
     } else {
-        (vec![], episodes::UserTurns::default())
+        (vec![], episodes::Speakers::default())
     };
     let verifying = tracing.then(Instant::now);
     let plan = decision::Plan::compile(&query);
@@ -605,7 +605,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &mut proof,
         &ranked,
         &snippets,
-        &user_turns,
+        &speakers,
         &v_hits,
         &lex,
         (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
@@ -613,6 +613,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     proof.annotate(&mut notes);
     let choice = decision::episode_context(choice, &query, &input.about, &snippets);
     tr.evidence.question = plan.question();
+    tr.evidence.review = proof.review;
     tr.evidence.eligible_memories = ranked.len();
     tr.evidence.eligible_snippets = snippets.len();
     let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);

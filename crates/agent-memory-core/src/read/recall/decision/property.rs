@@ -11,6 +11,7 @@ use crate::text::name_key;
 /// The packer charges it with the original memory and discards both together.
 #[derive(Default)]
 pub(in crate::read::recall) struct Proof {
+    pub review: crate::read::recall::trace::ReviewTrace,
     pub details: HashMap<MemRid, String>,
     quotes: Vec<(MemRid, String)>,
 }

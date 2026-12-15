@@ -16,6 +16,8 @@ const WORD_MAX: usize = 48;
 pub(super) struct Selection {
     pub statements: Vec<(MemRid, String)>,
     pub episode: Option<usize>,
+    /// An explicit denial or incompatible values preclude another route.
+    pub blocked: bool,
 }
 
 pub(super) fn resolve(query: &str, rows: &[&Memory], snippets: &[(usize, &Snippet)], users: &[bool]) -> Option<Selection> {
@@ -71,10 +73,16 @@ pub(super) fn resolve(query: &str, rows: &[&Memory], snippets: &[(usize, &Snippe
                 continue;
             };
             let Answer::Value(answer) = answer else {
-                return Some(Selection::default());
+                return Some(Selection {
+                    blocked: true,
+                    ..Selection::default()
+                });
             };
             if value.as_ref().is_some_and(|prior| prior != &answer) {
-                return Some(Selection::default());
+                return Some(Selection {
+                    blocked: true,
+                    ..Selection::default()
+                });
             }
             value = Some(answer);
             if selected.len() < 3 && !selected.iter().any(|(id, _)| *id == m.rid) {
@@ -87,10 +95,11 @@ pub(super) fn resolve(query: &str, rows: &[&Memory], snippets: &[(usize, &Snippe
     // reports can reach this proof.
     let episode = action
         .filter(|q| selected.is_empty() && matches!(q.slot, Slot::Place) && q.tense == Tense::Past)
-        .and_then(|q| q.placement(query, snippets, users));
+        .map_or(Ok(None), |q| q.placement(query, snippets, users));
     Some(Selection {
         statements: selected,
-        episode,
+        blocked: episode.is_err(),
+        episode: episode.ok().flatten(),
     })
 }
 
@@ -135,7 +144,8 @@ enum Answer {
 }
 
 impl<'a> Question<'a> {
-    fn placement(&self, query: &str, snippets: &[(usize, &Snippet)], users: &[bool]) -> Option<usize> {
+    // Distinguish missing evidence from evidence against reopening the question.
+    fn placement(&self, query: &str, snippets: &[(usize, &Snippet)], users: &[bool]) -> Result<Option<usize>, ()> {
         let mut support = None;
         for &(index, snippet) in snippets {
             if users.get(index) != Some(&true) || snippet.text.starts_with("...") || snippet.text.ends_with("...") {
@@ -151,18 +161,18 @@ impl<'a> Question<'a> {
                     continue;
                 }
                 if matches!(self.answer(clause), Some(Answer::Denied)) {
-                    return None;
+                    return Err(());
                 }
                 if ground::placement(query, clause) {
                     // A second placement needs temporal resolution.
                     if support.is_some() {
-                        return None;
+                        return Err(());
                     }
                     support = Some(index);
                 }
             }
         }
-        support
+        Ok(support)
     }
 
     fn parse(words: &'a [Word<'a>], embedded: bool) -> Option<Self> {
