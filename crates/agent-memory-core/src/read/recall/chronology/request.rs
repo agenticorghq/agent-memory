@@ -10,6 +10,7 @@ pub(super) struct Pair<'a, 'q> {
     pub scope: &'a [&'q str],
     pub actor: &'a [&'q str],
     pub object: &'a [&'q str],
+    pub shared_topic: bool,
     pub endpoints: Endpoints<'a, 'q>,
 }
 
@@ -25,6 +26,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                     scope: &words[..i],
                     actor: &[],
                     object: &[],
+                    shared_topic: false,
                     endpoints,
                 }));
             }
@@ -38,6 +40,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                     scope: &[],
                     actor: &[],
                     object: &[],
+                    shared_topic: false,
                     endpoints: (first, second),
                 }));
             }
@@ -47,18 +50,75 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                 scope,
                 actor,
                 object,
+                shared_topic: false,
                 endpoints,
             }));
         }
+    }
+    if let Some(start) = order_noun_prefix(words) {
+        return Some(split_conjoined(&words[start..]).map(|(left, right)| {
+            let right_start = words.len() - right.len();
+            let (right, scope, actor) = shared_context(query, &tokens[right_start..], right);
+            Pair {
+                scope,
+                actor,
+                object: &[],
+                shared_topic: !scope.is_empty(),
+                endpoints: (left, right),
+            }
+        }));
     }
     contextual_pair(query, tokens, words).or_else(|| pair_request(words)).map(|pair| {
         pair.map(|endpoints| Pair {
             scope: &[],
             actor: &[],
             object: &[],
+            shared_topic: false,
             endpoints,
         })
     })
+}
+
+fn order_noun_prefix(words: &[&str]) -> Option<usize> {
+    match words {
+        ["what", "is" | "was", "the", "order" | "sequence", "of" | "between", ..] => Some(5),
+        ["in", "what", "order", "were" | "did", ..] => Some(4),
+        _ => None,
+    }
+}
+
+/// A restrictive clause can identify the object common to both episodes.
+/// With an implicit relative pronoun, require a written proper name before the
+/// finite clause. An ordinary adjunct remains attached to its own endpoint.
+fn shared_context<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> (&'a [&'q str], &'a [&'q str], &'a [&'q str]) {
+    let unchanged = (words, &words[0..0], &words[0..0]);
+    let Some(copula) = words
+        .windows(2)
+        .rposition(|w| matches!(w[0], "is" | "was" | "are" | "were") && w[1].len() > 4 && w[1].ends_with("ing"))
+    else {
+        return unchanged;
+    };
+    let subject = words[..copula]
+        .iter()
+        .rposition(|w| matches!(*w, "that" | "which"))
+        .map(|i| (i, i + 1))
+        .or_else(|| {
+            let name = tokens[..copula]
+                .iter()
+                .rposition(|t| !query[t.start..t.end].chars().next().is_some_and(char::is_uppercase))?
+                + 1;
+            (name < copula).then_some((name, name))
+        });
+    let Some((end, actor)) = subject.filter(|&(end, actor)| end > 2 && actor < copula) else {
+        return unchanged;
+    };
+    let Some(i) = words[1..end]
+        .iter()
+        .rposition(|w| matches!(*w, "on" | "in" | "at" | "for" | "with"))
+    else {
+        return unchanged;
+    };
+    (&words[..i + 1], &words[i + 2..end], &words[actor..copula])
 }
 
 type Frame<'a, 'q> = (&'a [&'q str], &'a [&'q str], &'a [&'q str]);

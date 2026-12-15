@@ -3,6 +3,7 @@
 use super::{
     calendar_word, event_term, fts, is_calendar_start,
     occurrence::{self, DayProof},
+    roles::{self, Argument},
     temporal, terms, BTreeSet, Memory,
 };
 
@@ -31,24 +32,9 @@ pub(super) struct Action {
     pub head: Option<String>,
     pub elided_object: bool,
     pub date: DayProof,
-}
-
-impl Action {
-    pub(super) fn matches(&self, observed: &Self) -> bool {
-        self.predicate == observed.predicate
-            && (self.actor.is_empty() || self.actor == observed.actor)
-            && self.object.is_subset(&observed.object)
-            && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head))
-    }
-
-    pub(super) fn asserts_label(&self, head: &str) -> bool {
-        match self.predicate.as_str() {
-            "occur" | "happen" | "take" => self.actor.contains(head),
-            "open" | "close" => self.actor.contains(head) || self.head.as_deref() == Some(head),
-            "hold" | "host" | "attend" | "celebr" | "finish" | "conduct" | "perform" => self.head.as_deref() == Some(head),
-            _ => false,
-        }
-    }
+    pub arguments: Vec<Argument>,
+    pub noun_predicate: bool,
+    pub ordinal: Option<u8>,
 }
 
 pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
@@ -98,7 +84,9 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
             continue;
         };
         let proof = |local: &[&str]| {
-            let Some(first) = local.first() else { return DayProof::Unverified };
+            let Some(first) = local.first() else {
+                return DayProof::Unverified;
+            };
             let Some(start) = words.iter().position(|w| std::ptr::eq(w, first)) else {
                 return DayProof::Unverified;
             };
@@ -179,7 +167,9 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
                 continue;
             }
             let reported = &body[i + 2..];
-            let Some(assertion) = assertion(reported) else { continue };
+            let Some(assertion) = assertion(reported) else {
+                continue;
+            };
             source_clause(
                 reported,
                 if assertion == Assertion::Event && proof(reported) != DayProof::Explicit {
@@ -392,6 +382,8 @@ fn boundary(w: &&str) -> bool {
             | "but"
             | "about"
             | "at"
+            | "beside"
+            | "behind"
             | "by"
             | "during"
             | "for"
@@ -399,6 +391,7 @@ fn boundary(w: &&str) -> bool {
             | "in"
             | "into"
             | "of"
+            | "off"
             | "on"
             | "onto"
             | "per"
@@ -418,11 +411,21 @@ fn boundary(w: &&str) -> bool {
 }
 
 fn phrase<'a, 'q>(words: &'a [&'q str]) -> &'a [&'q str] {
-    &words[..words.iter().position(boundary).unwrap_or(words.len())]
+    let relative = words.windows(3).position(|w| {
+        (temporal::number(w[0]).is_some() || w[0] == "the")
+            && temporal::unit_of(w[1]).is_some()
+            && matches!(w[2], "ago" | "before" | "after")
+    });
+    let end = relative
+        .into_iter()
+        .chain(words.iter().position(boundary))
+        .min()
+        .unwrap_or(words.len());
+    &words[..end]
 }
 
 fn action_terms(words: &[&str]) -> BTreeSet<String> {
-    terms(words.iter().copied().filter(|w| !w.ends_with("ly")))
+    terms(words.iter().copied().filter(|w| !w.ends_with("ly") && !roles::possessive(w)))
 }
 
 fn head(words: &[&str]) -> Option<String> {
@@ -442,7 +445,7 @@ pub(super) fn shared_object(words: &[&str]) -> (BTreeSet<String>, Option<String>
 fn particle(words: &[&str], i: usize, stem: &str) -> Option<usize> {
     let tail = &words[i + 1..];
     let first = tail.iter().position(|w| !matches!(*w, "it" | "them"))?;
-    let position = |name| tail.iter().take_while(|w| !boundary(w)).position(|w| *w == name);
+    let position = |name| tail.iter().take_while(|w| !boundary(w) || **w == name).position(|w| *w == name);
     match stem {
         "take" => position("down").or_else(|| position("off")),
         "wrap" => (tail[first] == "up").then_some(first),
@@ -493,7 +496,8 @@ fn actor_prefix(words: &[&str]) -> BTreeSet<String> {
 fn direct_action(words: &[&str], i: usize) -> Action {
     let stem = event_term(words[i]);
     let particle = particle(words, i, &stem);
-    let object_start = i + 1 + usize::from(particle == Some(i + 1));
+    let through = matches!(&words[i..], ["made" | "make", "it", "through", ..]);
+    let object_start = i + 1 + usize::from(particle == Some(i + 1)) + 2 * usize::from(through);
     let object_end = particle.filter(|p| *p >= object_start).unwrap_or(words.len());
     let following = &words[object_start..object_end];
     let following = following.strip_prefix(&["of"]).unwrap_or(following);
@@ -515,17 +519,20 @@ fn direct_action(words: &[&str], i: usize) -> Action {
         (actor_prefix(&words[..i]), object)
     };
     Action {
-        predicate: predicate(&stem, particle).into(),
+        predicate: if through { "finish" } else { predicate(&stem, particle) }.into(),
         wording: terms(std::iter::once(words[i]).chain(particle.map(|p| words[p]))),
         actor,
         object: action_terms(object),
         head: head(object),
         elided_object: passive(words, i).is_none() && matches!(following, [] | ["it" | "them" | "ones", ..]),
         date: DayProof::Stored,
+        arguments: roles::obliques(following),
+        noun_predicate: false,
+        ordinal: roles::ordinal(object),
     }
 }
 
-fn nominal(w: &str) -> Option<String> {
+fn nominal(w: &str, completed: bool) -> Option<String> {
     let stem = event_term(w);
     let predicate = match w {
         "delivery" => "deliv",
@@ -535,13 +542,15 @@ fn nominal(w: &str) -> Option<String> {
         "submission" => "submit",
         "inspection" => "inspect",
         "repair" | "dispatch" | "purchase" | "launch" => action(&stem),
+        w if w.len() > 4 && w.ends_with("ing") => action(&stem),
+        w if completed => return roles::deverbal_base(w),
         _ => return None,
     };
     Some(predicate.into())
 }
 
 fn nominal_action(words: &[&str], i: usize, completion: Option<usize>) -> Option<Action> {
-    let predicate = nominal(words[i])?;
+    let predicate = nominal(words[i], completion.is_some())?;
     let prefix = &words[completion.map_or(0, |i| i + 1)..i];
     let possessive = prefix.iter().rposition(|w| *w == "s");
     let object = match &words[i + 1..] {
@@ -566,6 +575,9 @@ fn nominal_action(words: &[&str], i: usize, completion: Option<usize>) -> Option
         head: head(object),
         elided_object: words.contains(&"its"),
         date: DayProof::Stored,
+        arguments: roles::obliques(&words[i + 1..]),
+        noun_predicate: true,
+        ordinal: roles::ordinal(object),
     })
 }
 
@@ -621,6 +633,16 @@ pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
                         action.wording.insert(event_term(word));
                         return Some(action);
                     }
+                }
+                if let Some(mut action) = words
+                    .iter()
+                    .enumerate()
+                    .skip(i + 1)
+                    .take_while(|(_, w)| !boundary(w))
+                    .find_map(|(j, _)| nominal_action(words, j, Some(i)))
+                {
+                    action.wording.insert(event_term(word));
+                    return Some(action);
                 }
             }
             return Some(direct_action(words, i));
@@ -716,6 +738,9 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
                     head: head(&local[..i]),
                     elided_object: false,
                     date: action.date,
+                    arguments: Vec::new(),
+                    noun_predicate: false,
+                    ordinal: None,
                 },
                 literal.clone(),
             ));

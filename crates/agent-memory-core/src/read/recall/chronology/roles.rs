@@ -1,0 +1,133 @@
+//! Grammatical arguments that can survive a change in wording.
+
+use super::{calendar_word, event_term, terms, BTreeSet};
+
+pub(super) struct Argument {
+    relation: String,
+    pub terms: BTreeSet<String>,
+    head: Option<String>,
+}
+
+pub(super) fn obliques(words: &[&str]) -> Vec<Argument> {
+    let relation = |w: &str| {
+        matches!(
+            w,
+            "at" | "by" | "for" | "from" | "in" | "into" | "of" | "off" | "on" | "onto" | "to" | "with"
+        )
+    };
+    words
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &w)| {
+            if !relation(w) {
+                return None;
+            }
+            let end = (i + 1..words.len())
+                .find(|&j| {
+                    relation(words[j])
+                        || calendar_word(words, j)
+                        || matches!(words[j], "and" | "or" | "but" | "while" | "before" | "after" | "since")
+                })
+                .unwrap_or(words.len());
+            let phrase = &words[i + 1..end];
+            let anchors = terms(phrase.iter().copied());
+            let head = phrase.last().map(|w| event_term(w)).filter(|head| anchors.contains(head));
+            (!anchors.is_empty()).then_some(Argument {
+                relation: w.into(),
+                terms: anchors,
+                head,
+            })
+        })
+        .collect()
+}
+
+impl Argument {
+    pub(super) fn context(&self) -> bool {
+        matches!(self.relation.as_str(), "at" | "for" | "in" | "of" | "on" | "onto" | "to" | "with")
+    }
+
+    pub(super) fn target(&self) -> bool {
+        matches!(self.relation.as_str(), "in" | "into" | "on" | "onto" | "to")
+    }
+
+    pub(super) fn same_context(&self, observed: &Self) -> bool {
+        self.relation == observed.relation && self.names_object(observed.head.as_deref(), &observed.terms)
+    }
+
+    pub(super) fn names_object(&self, head: Option<&str>, anchors: &BTreeSet<String>) -> bool {
+        head.is_some() && self.head.as_deref() == head && self.terms.is_subset(anchors)
+    }
+
+    pub(super) fn matches_head(&self, head: Option<&str>, anchors: &BTreeSet<String>) -> bool {
+        head.is_some() && self.head.as_deref() == head && anchors.is_subset(&self.terms)
+    }
+
+    pub(super) fn alternative_object(&self, verb: &str) -> bool {
+        // Some verbs can take the surface or container as their direct
+        // object ("scraped the bowl" / "scraped residue off the bowl").
+        match verb {
+            "clean" | "clear" | "drain" | "empti" | "scrape" | "strip" | "unload" => {
+                matches!(self.relation.as_str(), "from" | "off")
+            }
+            "cover" | "fill" | "load" | "pack" => {
+                matches!(self.relation.as_str(), "in" | "into" | "on" | "onto")
+            }
+            _ => false,
+        }
+    }
+}
+
+/// A deverbal noun can share a productive suffix with its verb. Require a
+/// substantial lexical base and leave the actor and argument checks to the caller.
+pub(super) fn deverbal_base(word: &str) -> Option<String> {
+    ["ation", "ition", "tion", "ment", "ance", "ence", "al"]
+        .iter()
+        .any(|suffix| word.strip_suffix(suffix).is_some_and(|base| base.len() >= 5))
+        .then(|| event_term(word))
+}
+
+pub(super) fn possessive(w: &str) -> bool {
+    matches!(w, "my" | "your" | "his" | "her" | "its" | "our" | "their")
+}
+
+pub(super) fn ordinal(words: &[&str]) -> Option<u8> {
+    let word = words.iter().find(|w| !matches!(**w, "a" | "an" | "the") && !possessive(w))?;
+    match *word {
+        "first" | "1st" => Some(1),
+        "second" | "2nd" => Some(2),
+        "third" | "3rd" => Some(3),
+        _ => None,
+    }
+}
+
+impl super::source::Action {
+    pub(super) fn matches(&self, observed: &Self) -> bool {
+        self.same_predicate(observed)
+            && (self.actor.is_empty() || self.actor == observed.actor)
+            && self.object.is_subset(&observed.object)
+            && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head))
+    }
+
+    pub(super) fn same_predicate(&self, observed: &Self) -> bool {
+        self.predicate == observed.predicate
+            || self.noun_predicate
+                && self
+                    .predicate
+                    .strip_suffix("tr")
+                    .is_some_and(|base| observed.predicate.strip_suffix('t') == Some(base))
+            || observed.noun_predicate
+                && observed
+                    .predicate
+                    .strip_suffix("tr")
+                    .is_some_and(|base| self.predicate.strip_suffix('t') == Some(base))
+    }
+
+    pub(super) fn asserts_label(&self, head: &str) -> bool {
+        match self.predicate.as_str() {
+            "occur" | "happen" | "take" => self.actor.contains(head),
+            "open" | "close" => self.actor.contains(head) || self.head.as_deref() == Some(head),
+            "hold" | "host" | "attend" | "celebr" | "finish" | "conduct" | "perform" => self.head.as_deref() == Some(head),
+            _ => false,
+        }
+    }
+}

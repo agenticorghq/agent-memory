@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 mod occurrence;
 mod pair;
 mod request;
+mod roles;
 mod source;
 
 use source::{source_clauses, Assertion};
@@ -117,7 +118,26 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
             rest.iter()
                 .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make"))
         })?;
-        Some(terms(rest[..end].iter().copied()))
+        Some(terms(
+            rest[..end]
+                .iter()
+                .copied()
+                .enumerate()
+                .filter_map(|(i, w)| (!calendar_word(rest, i)).then_some(w)),
+        ))
+    });
+    let target = question_noun.and_then(|i| {
+        let rest = &subject[i + 1..];
+        let i = rest.windows(2).position(|w| w == ["do", "to"])?;
+        let rest = &rest[i + 2..];
+        let target: Vec<_> = rest
+            .iter()
+            .enumerate()
+            .take_while(|(i, w)| !calendar_word(rest, *i) && !matches!(**w, "for" | "at" | "in"))
+            .map(|(_, &w)| w)
+            .collect();
+        let object = source::shared_object(&target);
+        object.1.is_some().then_some(object)
     });
     let mut matched: Vec<_> = events()
         .filter(|m| windows.iter().any(|&(start, end)| start <= m.valid_from && m.valid_from < end))
@@ -147,6 +167,13 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                                             action.date != occurrence::DayProof::Unverified
                                                 && &action.actor == actor
                                                 && topic.is_subset(local)
+                                                && target.as_ref().is_none_or(|(anchors, head)| {
+                                                    (head == &action.head && anchors.is_subset(&action.object))
+                                                        || action.arguments.iter().any(|arg| {
+                                                            (arg.target() || arg.alternative_object(&action.predicate))
+                                                                && arg.matches_head(head.as_deref(), anchors)
+                                                        })
+                                                })
                                         })
                                 })
                         },
@@ -204,7 +231,15 @@ fn is_planning(words: &[&str]) -> bool {
 fn window_request<'a, 'q>(words: &'a [&'q str]) -> Option<(&'a [&'q str], bool)> {
     // A fronted date is still read by date_windows. The following clause
     // determines whether this is a lookup and what evidence it needs.
-    if let ["on" | "in" | "during" | "within" | "over" | "since" | "last" | "this" | "yesterday" | "today" | "looking", ..] = words {
+    let fronted = matches!(
+        words,
+        [
+            "on" | "in" | "during" | "within" | "over" | "since" | "last" | "this" | "yesterday" | "today" | "looking",
+            ..
+        ]
+    ) || matches!(words, [count, unit, "ago" | "before" | "after", ..] if
+            (temporal::number(count).is_some() || *count == "the") && temporal::unit_of(unit).is_some());
+    if fronted {
         if let Some(i) = words
             .iter()
             .position(|w| matches!(*w, "what" | "which" | "did" | "was" | "were" | "do"))
@@ -360,6 +395,7 @@ fn terms<'a>(words: impl Iterator<Item = &'a str>) -> BTreeSet<String> {
                     | "them"
                     | "s"
                     | "both"
+                    | "his"
             )
         })
         .map(event_term)
@@ -469,6 +505,13 @@ fn one_window(query: &str, now: i64) -> Option<Vec<(i64, i64)>> {
     if let Some(window) = relative_day(&tokens, now) {
         return Some(window.into_iter().collect());
     }
+    if tokens
+        .windows(3)
+        .any(|w| temporal::number(&w[0]).is_some() && temporal::unit_of(&w[1]).is_some() && w[2] == "ago")
+        && dates::event_date_with_order(query, now, NumericDateOrder::Unspecified).is_none()
+    {
+        return Some(Vec::new());
+    }
     if let Some(start) = dates::event_date_with_order(query, now, NumericDateOrder::Unspecified) {
         return Some(vec![(start, start + DAY)]);
     }
@@ -493,7 +536,9 @@ fn one_window(query: &str, now: i64) -> Option<Vec<(i64, i64)>> {
             .windows(2)
             .find_map(|w| (w[0] == "on").then(|| temporal::weekday_of(&w[1])).flatten());
         let weekday = weekday.or_else(|| {
-            let [one] = tokens.as_slice() else { return None };
+            let [one] = tokens.as_slice() else {
+                return None;
+            };
             temporal::weekday_of(one)
         });
         if let Some(weekday) = weekday {
@@ -506,7 +551,9 @@ fn one_window(query: &str, now: i64) -> Option<Vec<(i64, i64)>> {
 
 fn relative_day(words: &[String], now: i64) -> Option<Option<(i64, i64)>> {
     let mut offsets = words.windows(3).enumerate().filter_map(|(i, phrase)| {
-        let [unit, direction, anchor] = phrase else { return None };
+        let [unit, direction, anchor] = phrase else {
+            return None;
+        };
         if !matches!(unit.as_str(), "day" | "days") {
             return None;
         }
@@ -535,7 +582,7 @@ fn relative_day(words: &[String], now: i64) -> Option<Option<(i64, i64)>> {
         || i.checked_sub(2).is_some_and(|j| {
             matches!(
                 words[j].as_str(),
-                "about" | "around" | "roughly" | "approximately" | "least" | "than"
+                "about" | "around" | "roughly" | "approximately" | "nearly" | "almost" | "least" | "than"
             )
         })
         || (0..i.saturating_sub(1))
@@ -544,9 +591,9 @@ fn relative_day(words: &[String], now: i64) -> Option<Option<(i64, i64)>> {
     {
         return Some(None);
     }
-    Some(offset.filter(|offset| *offset >= 0).map(|offset| {
-        let start = temporal::day_start(now) - offset * DAY;
-        (start, start + DAY)
+    Some(offset.filter(|offset| *offset >= 0).and_then(|offset| {
+        let start = now.div_euclid(DAY).checked_sub(offset)?.checked_mul(DAY)?;
+        Some((start, start.checked_add(DAY)?))
     }))
 }
 

@@ -654,3 +654,4 @@ fn a_completed_activity_name_survives_gerunds_and_shared_context() {
 }
 
 mod occurrence;
+mod paraphrase;

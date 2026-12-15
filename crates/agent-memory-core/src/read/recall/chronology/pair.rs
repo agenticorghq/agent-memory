@@ -4,6 +4,7 @@ use super::{
     calendar_word, date_windows, elapsed_days, event_term, fts,
     occurrence::DayProof,
     request,
+    roles::{self, Argument},
     source::{self, source_clauses, Assertion, Clause},
     terms, BTreeSet, FtsToken, Memory, Selection,
 };
@@ -20,6 +21,7 @@ pub(super) fn select<'a>(
         scope,
         actor,
         object,
+        shared_topic,
         endpoints: (left, right),
     }) = result
     else {
@@ -53,6 +55,8 @@ pub(super) fn select<'a>(
     right.inherit_object(&left, object);
     left.inherit_actor(&right, &shared_actor);
     right.inherit_actor(&left, &shared_actor);
+    left.inherit_possessor(&right);
+    right.inherit_possessor(&left);
     if left.terms.is_empty() || right.terms.is_empty() {
         return Some(Selection::Unsupported);
     }
@@ -66,12 +70,24 @@ pub(super) fn select<'a>(
     let mut right_matches = Matches::default();
     let bounded = shared_windows.is_some();
     for event in events.filter(|event| contains(&shared_windows, event.valid_from)) {
-        for clause in source_clauses(event) {
+        for mut clause in source_clauses(event) {
             if !shared.is_subset(&clause.literal) {
                 continue;
             }
-            left_matches.add(event, &left, &clause, (&shared, &shared_actor), bounded);
-            right_matches.add(event, &right, &clause, (&shared, &shared_actor), bounded);
+            if shared_topic {
+                let head = source::label_head(scope);
+                clause.actions.retain(|(action, _)| {
+                    (head == action.head && shared.is_subset(&action.object))
+                        || action.arguments.iter().any(|arg| {
+                            (arg.target() || arg.alternative_object(&action.predicate)) && arg.matches_head(head.as_deref(), &shared)
+                        })
+                });
+                if clause.actions.is_empty() {
+                    continue;
+                }
+            }
+            left_matches.add(event, &left, &clause, &shared, bounded, shared_topic);
+            right_matches.add(event, &right, &clause, &shared, bounded, shared_topic);
         }
     }
     let (Some((a, first)), Some((b, second))) = (left_matches.unique(), right_matches.unique()) else {
@@ -92,7 +108,7 @@ pub(super) fn select<'a>(
     let mut pair = [a, b];
     pair.sort_unstable_by_key(|m| (m.valid_from, m.rid));
     let ids = pair.map(|m| m.rid);
-    Some(if !projected && first == Proof::Exact && second == Proof::Exact {
+    Some(if !projected && !shared_topic && first == Proof::Exact && second == Proof::Exact {
         Selection::Pair(ids)
     } else {
         Selection::Observations(ids)
@@ -106,6 +122,9 @@ struct Endpoint<'q> {
     terms: BTreeSet<String>,
     windows: Windows,
     action: Option<source::Action>,
+    actor: BTreeSet<String>,
+    possessor: BTreeSet<String>,
+    arguments: Vec<Argument>,
 }
 
 impl<'q> Endpoint<'q> {
@@ -120,6 +139,7 @@ impl<'q> Endpoint<'q> {
             })
             .collect();
         let action = source::requested_action(&words);
+        let arguments = roles::obliques(&words);
         let terms = terms(words.iter().copied().enumerate().filter_map(|(i, w)| {
             let wrapper = w == "work" && i > 0 && words[i - 1] == "s" && words.get(i + 1).is_some_and(|w| w.ends_with("ing"));
             (!wrapper && !matches!(w, "only" | "his" | "hers")).then_some(w)
@@ -129,11 +149,16 @@ impl<'q> Endpoint<'q> {
             terms,
             windows,
             action,
+            actor: BTreeSet::new(),
+            possessor: BTreeSet::new(),
+            arguments,
         }
     }
 
     fn inherit_object(&mut self, other: &Self, shared_object: &[&str]) {
-        let Some(action) = &mut self.action else { return };
+        let Some(action) = &mut self.action else {
+            return;
+        };
         let other_action = other.action.as_ref().filter(|a| a.head.is_some());
         let replaces =
             action.head.as_deref() == Some("replac") && self.words.windows(2).any(|p| matches!(p, ["its" | "the", "replacement"]));
@@ -172,8 +197,21 @@ impl<'q> Endpoint<'q> {
     }
 
     fn inherit_actor(&mut self, other: &Self, shared: &BTreeSet<String>) {
-        let Some(action) = &mut self.action else { return };
         let subject = self.words.strip_prefix(&["did"]).unwrap_or(&self.words);
+        self.actor.extend(shared.iter().cloned());
+        if subject
+            .first()
+            .is_some_and(|w| matches!(*w, "he" | "she" | "they" | "his" | "her" | "their"))
+        {
+            if let Some(other) = other.action.as_ref().filter(|action| !action.actor.is_empty()) {
+                self.actor.extend(other.actor.iter().cloned());
+            } else if let Some(i) = other.words.iter().position(|w| *w == "s") {
+                self.actor.extend(terms(other.words[..i].iter().copied()));
+            }
+        }
+        let Some(action) = &mut self.action else {
+            return;
+        };
         if action.actor.is_empty()
             && subject
                 .first()
@@ -183,7 +221,37 @@ impl<'q> Endpoint<'q> {
                 action.actor.extend(other.actor.iter().cloned());
             }
         }
-        action.actor.extend(shared.iter().cloned());
+        action.actor.extend(self.actor.iter().cloned());
+        self.actor.clone_from(&action.actor);
+    }
+
+    fn inherit_possessor(&mut self, other: &Self) {
+        if !self.words.contains(&"its")
+            || !self
+                .action
+                .as_ref()
+                .is_some_and(|action| !action.elided_object && action.head.is_some())
+        {
+            return;
+        }
+        let mut contexts = other.arguments.iter().filter(|arg| arg.context());
+        if let Some(argument) = contexts.next().filter(|_| contexts.next().is_none()) {
+            self.possessor.clone_from(&argument.terms);
+        }
+    }
+
+    fn binds(&self, observed: &source::Action) -> bool {
+        (self.actor.is_empty() || self.actor == observed.actor)
+            && self.possessor.is_subset(&observed.object)
+            && roles::ordinal(&self.words).is_none_or(|ordinal| observed.ordinal == Some(ordinal))
+    }
+
+    fn nominal_context(&self, action: &source::Action, observed: &source::Action) -> bool {
+        !action.noun_predicate
+            || self.arguments.iter().filter(|arg| arg.context()).all(|requested| {
+                requested.names_object(observed.head.as_deref(), &observed.object)
+                    || observed.arguments.iter().any(|found| requested.same_context(found))
+            })
     }
 
     fn normalized(&self) -> BTreeSet<&str> {
@@ -231,8 +299,9 @@ impl<'a> Matches<'a> {
         event: &'a Memory,
         endpoint: &Endpoint<'_>,
         clause: &Clause,
-        scope: (&BTreeSet<String>, &BTreeSet<String>),
+        scope: &BTreeSet<String>,
         bounded: bool,
+        shared_topic: bool,
     ) {
         if !contains(&endpoint.windows, event.valid_from)
             || clause.assertion == Assertion::Reference && (bounded || endpoint.windows.is_some())
@@ -241,7 +310,7 @@ impl<'a> Matches<'a> {
         }
         let proof = endpoint.proof(clause, scope, bounded || endpoint.windows.is_some()).or_else(|| {
             endpoint
-                .related(clause, scope, bounded || endpoint.windows.is_some())
+                .related(clause, scope, bounded || endpoint.windows.is_some(), shared_topic)
                 .then_some(Proof::Related)
         });
         let Some(proof) = proof else { return };
@@ -288,10 +357,10 @@ impl Endpoint<'_> {
     /// Local predicate and argument agreement can support a pair of
     /// observations even when an object modifier moves across a preposition
     /// or an event is named with a deverbal noun. Never use this for dates.
-    fn related(&self, clause: &Clause, (scope, actor): (&BTreeSet<String>, &BTreeSet<String>), bounded: bool) -> bool {
+    fn related(&self, clause: &Clause, scope: &BTreeSet<String>, bounded: bool, shared_topic: bool) -> bool {
         clause.actions.iter().any(|(observed, local)| {
             if !scope.is_subset(local)
-                || !actor.is_empty() && *actor != observed.actor
+                || !self.binds(observed)
                 || bounded && observed.date == DayProof::Unverified && clause.assertion != Assertion::Denial
             {
                 return false;
@@ -306,7 +375,15 @@ impl Endpoint<'_> {
                 let observed_record = matches!(observed.predicate.as_str(), "log" | "record" | "document")
                     && observed.head.as_ref().is_some_and(|w| self.terms.contains(w));
                 let approved = observed.predicate == "sign" && local.contains("off") && self.words.iter().any(|w| w.ends_with("ing"));
-                return (named || completed || state_change || observed_record || approved)
+                let applied_object = observed.predicate == "appli"
+                    && source::label_head(&self.words) == observed.head
+                    && (shared_topic
+                        || self
+                            .arguments
+                            .iter()
+                            .filter(|arg| arg.target())
+                            .any(|requested| observed.arguments.iter().any(|found| requested.same_context(found))));
+                return (named || completed || state_change || observed_record || approved || applied_object)
                     && self.terms.is_subset(local)
                     && (self.terms.len() >= 2 || named && !observed.object.is_empty());
             };
@@ -355,7 +432,16 @@ impl Endpoint<'_> {
             {
                 return true;
             }
-            if same_object && agrees && (complementary || action.predicate == observed.predicate) {
+            if same_object && agrees && (complementary || action.same_predicate(observed)) && self.nominal_context(action, observed) {
+                return true;
+            }
+            if action.same_predicate(observed)
+                && agrees
+                && observed
+                    .arguments
+                    .iter()
+                    .any(|arg| arg.alternative_object(&observed.predicate) && arg.matches_head(action.head.as_deref(), &action.object))
+            {
                 return true;
             }
             // An action may be attested by a signed approval or an
@@ -372,7 +458,7 @@ impl Endpoint<'_> {
         })
     }
 
-    fn proof(&self, clause: &Clause, (scope, actor): (&BTreeSet<String>, &BTreeSet<String>), bounded: bool) -> Option<Proof> {
+    fn proof(&self, clause: &Clause, scope: &BTreeSet<String>, bounded: bool) -> Option<Proof> {
         let certify = |date, literal| match date {
             DayProof::Explicit => Some(Proof::Exact),
             DayProof::Stored if literal => Some(Proof::Exact),
@@ -381,7 +467,7 @@ impl Endpoint<'_> {
             DayProof::Unverified => Some(Proof::Related),
         };
         if clause.completed.len() >= 2
-            && actor.is_empty()
+            && self.actor.is_empty()
             && self
                 .words
                 .windows(clause.completed.len())
@@ -405,7 +491,7 @@ impl Endpoint<'_> {
                 .actions
                 .iter()
                 .filter_map(|(observed, local)| {
-                    if !scope.is_subset(local) || !action.actor.is_empty() && action.actor != observed.actor {
+                    if !scope.is_subset(local) || !self.binds(observed) {
                         return None;
                     }
                     // A completed activity can be named by a compound
@@ -428,7 +514,7 @@ impl Endpoint<'_> {
                             }
                         });
                     }
-                    if !action.matches(observed) {
+                    if !action.matches(observed) || !self.nominal_context(action, observed) {
                         return None;
                     }
                     self.terms
@@ -444,10 +530,7 @@ impl Endpoint<'_> {
             .actions
             .iter()
             .filter(|(action, local)| {
-                action.asserts_label(&head)
-                    && (actor.is_empty() || actor == &action.actor)
-                    && scope.is_subset(local)
-                    && self.terms.is_subset(local)
+                action.asserts_label(&head) && self.binds(action) && scope.is_subset(local) && self.terms.is_subset(local)
             })
             .filter_map(|(action, _)| certify(action.date, true))
             .max()

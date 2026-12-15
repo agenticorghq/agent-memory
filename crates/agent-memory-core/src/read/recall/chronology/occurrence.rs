@@ -1,6 +1,6 @@
 //! Validate the day attached to a local occurrence assertion.
 
-use super::{dates, elapsed_days, temporal, FtsToken, Memory, NumericDateOrder, DAY};
+use super::{dates, elapsed_days, relative_day, temporal, FtsToken, Memory, NumericDateOrder, DAY};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DayProof {
@@ -38,6 +38,13 @@ pub(super) fn day_proof(event: &Memory, text: &str, tokens: &[FtsToken]) -> DayP
         return DayProof::Unverified;
     }
     let local = &text[tokens[0].start..tokens[tokens.len() - 1].end];
+    if let Some(window) = relative_day(&temporal::words(local), event.recorded_at) {
+        return if window.is_some_and(|(start, end)| start <= event.valid_from && event.valid_from < end) {
+            DayProof::Explicit
+        } else {
+            DayProof::Unverified
+        };
+    }
     if dates::source_event_date(local, clock, NumericDateOrder::Unspecified)
         .is_some_and(|date| elapsed_days(date.instant(), event.valid_from) == 0)
     {
@@ -55,11 +62,17 @@ fn date_cue(text: &str, tokens: &[FtsToken], i: usize) -> Option<usize> {
     let w = word(i)?;
     let next = word(i + 1);
     if matches!(w, "today" | "yesterday" | "tonight" | "tomorrow") {
-        return Some(if i >= 2 && prev == Some("before") && word(i - 2) == Some("day") {
-            i - 2
-        } else {
-            i
-        });
+        return Some(
+            if i >= 2 && matches!(prev, Some("before" | "after")) && matches!(word(i - 2), Some("day" | "days")) {
+                if i >= 3 && word(i - 3).and_then(temporal::number).is_some() {
+                    i - 3
+                } else {
+                    i - 2
+                }
+            } else {
+                i
+            },
+        );
     }
     if temporal::month_of(w).is_some()
         && (next.is_some_and(|next| next.as_bytes().first().is_some_and(u8::is_ascii_digit))
