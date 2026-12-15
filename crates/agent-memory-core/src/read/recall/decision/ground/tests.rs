@@ -194,3 +194,15 @@ fn a_placement_is_about_a_particular_object_and_owner() {
         assert!(!proof.supports(wrong, None, None), "{wrong}");
     }
 }
+
+#[test]
+fn fronted_context_keeps_the_requested_time_and_location_bound() {
+    let q = "Was the entrance locked in the evening?";
+    assert!(matches(q, "At the evening inspection, the entrance was locked."));
+    assert!(!matches(q, "After the evening inspection, the entrance was locked."));
+    assert!(!matches(q, "At the evening inspection, the corridor was locked."));
+    let venue = "Where did Hana rent the autumn conference room?";
+    assert!(matches(venue, "For the autumn conference, Hana rented Bay House for the room."));
+    assert!(!matches(venue, "For the spring conference, Hana rented Bay House for the room."));
+    assert!(!matches(venue, "For the autumn conference, Hana rented a projector for the room."));
+}

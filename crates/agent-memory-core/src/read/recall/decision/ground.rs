@@ -516,10 +516,27 @@ impl<'a> Proof<'a> {
         let Some(i) = observed.iter().position(copula) else {
             return false;
         };
-        if !value(subject) || !object_matches(subject, &observed[..i]) || observed.iter().any(|w| modal(w) || negative(w)) {
+        if !value(subject) || observed.iter().any(|w| modal(w) || negative(w)) {
             return false;
         }
         let tail = Arguments::parse(&observed[i + 1..]);
+        if slot == Slot::YesNo {
+            let Some((bearer, requested)) = subject.split_at_checked(i) else {
+                return false;
+            };
+            if !same(bearer, &observed[..i]) || !value(bearer) {
+                return false;
+            }
+            let state = Arguments::parse(requested);
+            return value(state.head)
+                && same(state.head, tail.head)
+                && state.qualifiers.iter().all(|(link, phrase)| {
+                    tail.has(link, phrase) || Arguments::parse(front).has(link, phrase) || context::named_time(link, phrase, front)
+                });
+        }
+        if !object_matches(subject, &observed[..i]) {
+            return false;
+        }
         match slot {
             Slot::Object => value(tail.head) && !same(subject, tail.head) && !observed[i + 1..].iter().any(helper),
             Slot::Place | Slot::Time => {
@@ -597,7 +614,8 @@ impl<'a> Proof<'a> {
                     return false;
                 }
                 if predicate(verb) == predicate(action) {
-                    return answer(slot, &required, class, rest, front, false);
+                    return answer(slot, &required, class, rest, front, false)
+                        || slot == Slot::Place && context::venue(verb, &required, rest, front);
                 }
                 let Some((source, verify)) = alignment else {
                     return false;

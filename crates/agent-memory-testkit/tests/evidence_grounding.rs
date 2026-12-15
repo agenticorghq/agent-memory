@@ -264,3 +264,53 @@ fn preference_exceptions_require_their_own_grounded_answer_and_respect_correctio
         }
     });
 }
+
+/// A small, repeatable cost breakdown. These observations are local to
+/// one warm reader with no encoder. They do not measure transport or load.
+#[test]
+#[ignore = "release profile timing diagnostic"]
+fn report_verification_cost() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("The blue vase is in the study.");
+        f.remember("Ana completed assembly of the maple cabinet at Pier Studio.");
+        for (text, date) in [
+            ("The Cedar station began service.", "2026-03-01T00:00:00Z"),
+            ("The Cedar station ended service.", "2026-03-05T00:00:00Z"),
+        ] {
+            f.admin("Remember", json!({}), json!({"kind":"event","text":text,"valid_from":date}));
+        }
+        f.settle();
+        f.engine.set_recall_trace(true);
+        for (task, query, expected, kinds) in [
+            ("direct", "Where is the blue vase?", 1, json!(["fact"])),
+            ("nominal", "Where did Ana assemble the maple cabinet?", 1, json!(["fact"])),
+            ("missing", "Where is the blue basket?", 0, json!(["fact"])),
+            (
+                "pair",
+                "How many days between the Cedar station beginning and ending service?",
+                2,
+                json!(["event"]),
+            ),
+        ] {
+            let mut verify = Vec::new();
+            let mut elapsed = Vec::new();
+            for index in 0..210 {
+                let out = f.recall(query, json!({"kinds":kinds}), "text");
+                let trace = f.engine.take_recall_trace().unwrap();
+                assert_eq!(trace.evidence.packed, expected, "{task} {out}");
+                if index >= 10 {
+                    verify.push(trace.evidence.verification_us);
+                    elapsed.push(trace.total_us);
+                }
+            }
+            for (stage, times) in [("verification", &mut verify), ("engine", &mut elapsed)] {
+                times.sort_unstable();
+                println!(
+                    "{kind:?} {task} {stage} n=200 us p50={} p95={} p99={}",
+                    times[99], times[189], times[197]
+                );
+            }
+        }
+    });
+}

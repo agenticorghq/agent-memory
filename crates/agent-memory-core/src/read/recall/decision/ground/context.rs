@@ -160,3 +160,44 @@ pub(super) fn temporal(link: &Word, phrase: &[Word]) -> bool {
         || matches!(phrase, [year] if year.raw.len() == 4 && year.raw.parse::<u16>().is_ok())
         || matches!(phrase, [h, m, ..] if link.raw=="at" && h.raw.parse::<u8>().is_ok_and(|n| n<24) && m.raw.len() == 2 && m.raw.parse::<u8>().is_ok_and(|n| n<60))
 }
+
+/// A period may qualify an observation through a fronted adjunct.
+/// "At the evening meeting" can witness "in the evening". An event
+/// described as occurring *after* that meeting cannot.
+pub(super) fn named_time(link: &Word, phrase: &[Word], front: &[Word]) -> bool {
+    let Some((prep, rest)) = front.split_first() else { return false };
+    if !matches!(link.raw.as_str(), "in" | "at" | "on") || !matches!(prep.raw.as_str(), "in" | "at" | "on" | "during") {
+        return false;
+    }
+    let mut keys = phrase.iter().filter(|w| !article(w));
+    let Some(key) = keys.next() else { return false };
+    time_word(&key.raw) && keys.next().is_none() && rest.iter().find(|w| !article(w)).is_some_and(|w| w.raw == key.raw)
+}
+
+/// A named venue can be the direct object of a reservation. Bind *all*
+/// requested details to the purpose of that same action, independently
+/// of the choice of venue. A bare name in a different clause cannot win.
+pub(super) fn venue(verb: &Word, request: &super::Arguments<'_>, observed: &[Word], front: &[Word]) -> bool {
+    if !matches!(verb.stem.as_str(), "book" | "reserv" | "rent" | "hir" | "leas")
+        || !request.qualifiers.is_empty()
+        || !super::value(request.head)
+    {
+        return false;
+    }
+    let args = super::Arguments::parse(observed);
+    if !super::value(args.head) || !args.head.iter().any(|w| w.capitalized) || args.head.iter().any(|w| !w.capitalized && !article(w)) {
+        return false;
+    }
+    let purpose = |link: &Word| matches!(link.raw.as_str(), "for" | "during");
+    let prefix = front
+        .split_first()
+        .filter(|(link, _)| purpose(link))
+        .map_or(&[][..], |(_, rest)| rest);
+    let additional = args.qualifiers.iter().filter(|(link, _)| purpose(link));
+    let context: Vec<_> = prefix.iter().chain(additional.flat_map(|(_, text)| text.iter())).collect();
+    request
+        .head
+        .iter()
+        .filter(|w| !article(w))
+        .all(|w| context.iter().any(|k| k.stem == w.stem))
+}
