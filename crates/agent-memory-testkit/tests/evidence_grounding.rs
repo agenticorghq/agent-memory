@@ -93,6 +93,102 @@ fn assert_absent(out: &Value, excluded: &[&str]) {
 }
 
 #[test]
+fn discussion_leads_are_qualified_and_only_if_delivered() {
+    both(|kind| {
+        let f = fx(kind);
+        f.remember("A nylon brush cleans brass hinges gently.");
+        f.remember("A red cloth protects the copper hinges.");
+        f.settle();
+        let query = "Could you recommend a way to clean brass hinges?";
+        for render in ["json", "text"] {
+            let out = f.recall(query, json!({}), render);
+            assert_eq!(out["data"]["answer_status"], "ambiguous", "{kind:?} {out}");
+            assert!(out["meta"]["warnings"].to_string().contains("conversation_context_only"), "{out}");
+            assert_eq!(out["data"]["memories"].as_array().unwrap().len(), 1);
+            assert!(out["data"]["memories"][0]["text"].to_string().contains("nylon"));
+            assert!(!out["data"].to_string().contains("red cloth"));
+            if render == "text" {
+                assert!(out["data"]["text"].to_string().contains("answer unverified"));
+            }
+        }
+        for extra in [json!({"max_tokens":1}), json!({"include":{"memories":false}})] {
+            let out = f.recall(query, extra, "json");
+            assert_absent(&out, &["nylon"]);
+            assert!(!out["meta"]["warnings"].to_string().contains("conversation_context_only"));
+        }
+        for request in [
+            "Can you recommend a way to clean brass plates?",
+            "Who bought the nylon brush for the brass hinges?",
+        ] {
+            assert_absent(&f.recall(request, json!({}), "text"), &["cleans brass", "red cloth"]);
+        }
+    });
+}
+
+#[test]
+fn a_personal_statement_beyond_the_gist_is_delivered_or_withheld_as_a_unit() {
+    both(|kind| {
+        let f = fx(kind);
+        let quote = "I stored the striped scarf in the cedar chest.";
+        let source = format!("{}{quote}", "The attic was quiet. ".repeat(23));
+        f.admin("Remember", json!({"content_trust":"person"}), json!({"kind":"fact","text":source}));
+        f.remember("Pia stored the striped scarf in the locker.");
+        f.settle();
+        let query = "Where did I store the striped scarf?";
+        for (render, structured) in [("json", true), ("text", false), ("text", true)] {
+            let out = f.recall(query, json!({"include":{"memories":structured}}), render);
+            assert_eq!(out["data"]["answer_status"], "answerable", "{kind:?} {out}");
+            assert_eq!(out["data"]["text"].to_string().contains(quote), render == "text", "{out}");
+            assert_eq!(out["data"]["memories"].to_string().contains(quote), structured, "{out}");
+            assert!(!out["data"].to_string().contains("locker"));
+        }
+        assert_absent(&f.recall(query, json!({"max_tokens":24}), "text"), &["cedar", "locker"]);
+        assert_absent(
+            &f.recall("Where did I store the checked scarf?", json!({}), "text"),
+            &["cedar", "locker"],
+        );
+        f.admin("Forget", json!({}), json!({"agent_wide":true}));
+        assert_absent(&f.recall(query, json!({}), "text"), &["cedar", "locker"]);
+    });
+}
+
+#[test]
+fn a_single_addressee_can_carry_a_typed_follow_up_across_an_effective_change() {
+    both(|kind| {
+        let f = fx(kind);
+        let before = f.admin(
+            "Remember",
+            json!({}),
+            json!({"kind":"preference","about":["Lee Yu"],
+            "text":"Lee Yu prefers a phone call when arranging a visit.","valid_from":"2026-03-01T10:00:00Z"}),
+        );
+        f.admin(
+            "Remember",
+            json!({}),
+            json!({"kind":"preference","about":["Lee Yu"],
+            "text":"Lee Yu now asks for visits to be arranged by email.","valid_from":"2026-03-05T10:00:00Z",
+            "replaces":before["written"][0]["ref"]}),
+        );
+        f.settle();
+        let ask = |q, when| f.recall(q, json!({"about":["Lee Yu"],"kinds":["preference"],"as_of":when}), "text");
+        let q = "A visit needs arranging with Lee Yu. Which channel do they prefer we use?";
+        for (time, yes, no) in [
+            ("2026-03-03T10:00:00Z", "phone", "email"),
+            ("2026-03-06T10:00:00Z", "email", "phone"),
+        ] {
+            let out = ask(q, time);
+            assert_eq!(out["data"]["answer_status"], "answerable", "{kind:?} {out}");
+            for key in ["text", "memories"] {
+                let content = out["data"][key].to_string();
+                assert!(content.contains(yes) && !content.contains(no), "{out}");
+            }
+        }
+        let ambiguous = "A visit needs arranging with Sol and Lee Yu. Which channel do they prefer we use?";
+        assert_absent(&ask(ambiguous, "2026-03-06T10:00:00Z"), &["phone", "email"]);
+    });
+}
+
+#[test]
 fn a_symbol_pair_preserves_direction_and_requires_a_relation() {
     both(|kind| {
         let q = "Does North_App run on Green_Host?";

@@ -7,6 +7,7 @@ use std::cell::OnceCell;
 
 mod alternatives;
 mod attributed;
+mod order;
 mod quantity;
 mod records;
 mod rivals;
@@ -14,6 +15,10 @@ use alternatives::{choice_values, method_disagreement, opposite, opposite_propos
 use quantity::quantities_disagree;
 
 type Words = HashSet<String>;
+
+pub(super) fn order_conflict(query: &str, names: &[String], rows: &[&Memory]) -> Option<Decision> {
+    order::select(query, names, rows)
+}
 
 pub(super) fn cardinal(word: &str) -> Option<u64> {
     const SMALL: [&str; 20] = [

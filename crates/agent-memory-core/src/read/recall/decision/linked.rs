@@ -211,6 +211,54 @@ fn names_entity(text: &str, forms: &[String]) -> bool {
     forms.iter().any(|f| query_names_subject(text, f))
 }
 
+// A definite role in a second clause must be supplied by the first
+// assertion. Otherwise two mentions can connect an unrelated person to
+// the request. Keep all modifiers on the object following the verb.
+fn role_object(q: &Request<'_>) -> Option<(String, HashSet<String>)> {
+    let tokens = fts::unicode61(q.second);
+    let [place, aux, article, role, verb, object, ..] = &tokens[..] else {
+        return None;
+    };
+    (place.text == "where"
+        && matches!(aux.text.as_str(), "do" | "does" | "did")
+        && article.text == "the"
+        && matches!(verb.text.as_str(), "keep" | "store" | "put" | "leave" | "accept" | "receive"))
+    .then(|| (role.text.clone(), anchors(&q.second[object.start..], &[])))
+}
+
+fn fills_role(text: &str, forms: &[String], role: &str, first: &HashSet<String>) -> bool {
+    let stem = fts::stem(role);
+    if first.contains(&stem) && assigned_role(text, forms, &HashSet::from([stem.clone()])) {
+        return true;
+    }
+    let action = role
+        .strip_suffix("er")
+        .map(fts::stem)
+        .filter(|base| first.contains(base))
+        .unwrap_or(stem);
+    if !first.contains(&action) {
+        return false;
+    }
+    let words = fts::unicode61(text);
+    // Both “appointed Jo to inspect” and “sent it to Jo for review”
+    // bind a role. A review merely mentioned near Jo does not.
+    forms.iter().any(|form| {
+        let name = fts::unicode61(form);
+        !name.is_empty()
+            && words.windows(name.len()).enumerate().any(|(i, part)| {
+                if i == 0 || !part.iter().map(|t| &t.text).eq(name.iter().map(|t| &t.text)) {
+                    return false;
+                }
+                let [link, duty, ..] = &words[i + name.len()..] else { return false };
+                let assigned = matches!(
+                    (words[i - 1].text.as_str(), link.text.as_str()),
+                    ("appointed" | "chose" | "selected" | "assigned" | "asked", "to") | ("to", "for")
+                );
+                assigned && fts::stem(&duty.text) == action
+            })
+    })
+}
+
 // For "its spare keys" require "keys". Matching the modifier alone
 // would let an unrelated spare object supply the requested location.
 fn focus(query: &str, keys: &HashSet<String>) -> Vec<String> {
@@ -370,6 +418,9 @@ pub(super) fn select(
     let mut authority = None;
     let mut competing = false;
     let mut asked = q.refers_back || q.two_places;
+    let repeated = role_object(&q);
+    let mut role_owner = None;
+    asked |= repeated.is_some();
     let mut candidates = Vec::new();
     let mut ids = Vec::new();
     for anchor in graph.facts(rows, owner) {
@@ -431,8 +482,21 @@ pub(super) fn select(
                 }
                 continue;
             }
-            let keys = target(&q, forms, &first, &words);
-            if keys.is_empty() || implicit && keys.len() < 2 || q.two_places && !located(&anchor.text, &keys, forms, true) {
+            let keys = if let Some((role, object)) = &repeated {
+                if bridges.len() != 1 || !fills_role(&anchor.text, forms, role, &first) {
+                    continue;
+                }
+                if role_owner.replace(*id).is_some_and(|earlier| earlier != *id) {
+                    return Ok(Some(Decision::Abstain));
+                }
+                object.clone()
+            } else {
+                target(&q, forms, &first, &words)
+            };
+            if keys.is_empty()
+                || implicit && repeated.is_none() && keys.len() < 2
+                || q.two_places && !located(&anchor.text, &keys, forms, true)
+            {
                 continue;
             }
             for other in graph

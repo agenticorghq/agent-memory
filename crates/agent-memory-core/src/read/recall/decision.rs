@@ -27,9 +27,11 @@ mod reports;
 use reports::contradictory;
 
 mod attribute;
+mod contextual;
 mod ground;
 mod learned;
 mod linked;
+mod personal;
 mod phrase;
 mod preference;
 mod projection;
@@ -38,6 +40,16 @@ pub(super) use property::Proof;
 mod state;
 mod support;
 pub(super) use projection::Decision;
+
+/// Bound the work on a long gist without discarding a complete statement
+/// simply because it starts beyond the packer's normal rendering limit.
+fn passage_window(text: &str) -> &str {
+    let mut end = text.len().min(4096);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
 
 /// A pending hint is useful as current subject evidence only when the query names
 /// that subject as a whole token phrase. This deliberately does not use edit distance,
@@ -167,6 +179,19 @@ pub(super) fn decide(
     let events_only = kinds == [Kind::Event];
     let temporal = events_only || head.iter().any(|(m, _)| m.kind() == Kind::Event);
     let scoped = named.len() == 1 || !pending_direct.is_empty();
+    let conversational = named.is_empty() && requested.is_empty() && !scoped && kinds.is_empty() && !historical;
+    if conversational && !plan.time && query.len() <= 384 {
+        let visible: Vec<_> = head.iter().map(|(m, _)| m).collect();
+        if let Some(matches) = contextual::select(query, &visible) {
+            *operator = Operator::Context;
+            let ids = proof.passages(&visible, matches);
+            return Ok(if ids.is_empty() {
+                Decision::Abstain
+            } else {
+                Decision::Context(ids)
+            });
+        }
+    }
     if !plan.factual() && !temporal {
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped || named.len() > 1);
     }
@@ -216,6 +241,12 @@ pub(super) fn decide(
     // change a question about this fact into an event-only query because
     // an unrelated event happened to rank further down the list.
     let top_event = eligible.first().is_some_and(|m| m.kind() == Kind::Event);
+    if question && !events_only && eligible.len() >= 2 {
+        if let Some(choice) = reports::order_conflict(query, requested, &eligible) {
+            *operator = Operator::Conflict;
+            return Ok(choice);
+        }
+    }
     if temporal && (top_event || events_only || plan.time) {
         if let Some(selection) = chronology::select(query, clock, &eligible) {
             *operator = Operator::Time;
@@ -298,6 +329,12 @@ pub(super) fn decide(
         return observation(txn, query, &names, &eligible, &evidence, historical, proof);
     }
     let typed_preference = kinds == [Kind::Preference] && scoped;
+    if typed_preference && requested.len() == 1 {
+        if let Some(choice) = preference::follow_up(query, &requested[0], &eligible) {
+            *operator = Operator::Preference;
+            return Ok(choice);
+        }
+    }
     if !typed_preference || !preference::application(query) {
         if let Some(choice) = preference::select(query, &names, &eligible) {
             *operator = Operator::Preference;
@@ -326,6 +363,12 @@ pub(super) fn decide(
     if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
         *operator = Operator::Conflict;
         return Ok(choice);
+    }
+    if conversational && !plan.time && query.len() <= 384 {
+        if let Some(matches) = personal::select(query, &eligible) {
+            *operator = Operator::Personal;
+            return Ok(Decision::selected(proof.passages(&eligible, matches), vec![]));
+        }
     }
     if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
         *operator = Operator::Property;
@@ -392,6 +435,10 @@ fn observation(
     let choice = ground::select(query, names, rows, snippets);
     if !matches!(choice, Decision::Abstain) || historical {
         return Ok(choice);
+    }
+    let tail = ground::beyond_prefix(query, names, rows);
+    if !tail.is_empty() {
+        return Ok(Decision::selected(proof.passages(rows, tail), vec![]));
     }
     let ids: Vec<_> = rows.iter().filter(|m| m.has_detail).map(|m| m.rid).collect();
     if ids.is_empty() {

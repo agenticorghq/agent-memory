@@ -482,6 +482,14 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   If either observation fails to fit, Recall returns neither and omits the
   warning. A missing span alone never establishes that either event was absent.
 - `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
+  An explicit request for advice or a previous discussion may produce
+  `ambiguous` with the warning `conversation_context_only`. In this case
+  the memories supply related passages. Ask for clarification before
+  relying on them as a factual answer or an enduring user preference.
+  Each delivered line carries the qualification. The warning is absent
+  when no such passage fits. A quotation beyond the usual 400-byte
+  preview consumes the same token budget as its source and is dropped
+  with that source.
   When Recall selects specific competing reports for a property or an
   unresolved choice, the evidence must fit together. A partial selection
   is withheld before rendering or recording exposure. The `conflict` or

@@ -116,6 +116,30 @@ fn linked_question_requires_complete_bridge_evidence() {
 }
 
 #[test]
+fn a_repeated_role_needs_an_assignment_and_an_unambiguous_bridge() {
+    both(|kind| {
+        let f = fx(kind);
+        let ask = |role: &str| {
+            let q = format!("Who reviews Ada's orchard permits, and where does the {role} keep blank receipts?");
+            f.recall(&q, &["Ada"], json!({}))
+        };
+        f.remember("Ada assigned Jo Wells to review orchard permits.", &["Ada", "Jo Wells"]);
+        f.settle();
+        assert_eq!(ask("reviewer")["data"]["answer_status"], "abstain");
+        f.remember("Jo Wells keeps blank receipts in the metal drawer.", &["Jo Wells"]);
+        f.settle();
+        let out = ask("reviewer");
+        assert_eq!(out["data"]["answer_status"], "answerable", "{kind:?} {out}");
+        assert_eq!(out["data"]["memories"].as_array().unwrap().len(), 2);
+        assert_eq!(ask("inspector")["data"]["answer_status"], "abstain");
+        f.remember("Ada assigned Jan Bell to review orchard permits.", &["Ada", "Jan Bell"]);
+        f.settle();
+        let out = ask("reviewer");
+        assert_eq!(out["data"]["answer_status"], "abstain", "{kind:?} {out}");
+    });
+}
+
+#[test]
 fn open_delegation_keeps_the_role_without_conferring_authority() {
     both(|kind| {
         let f = fx(kind);

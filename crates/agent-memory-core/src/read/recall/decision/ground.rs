@@ -8,6 +8,8 @@ use crate::text::fts;
 
 mod context;
 mod episode;
+mod passage;
+pub(super) use passage::beyond_prefix;
 
 const MAX_QUERY_BYTES: usize = 384;
 const MAX_TOKENS: usize = 48;
@@ -753,20 +755,24 @@ fn label(query: &[Word], observed: &[Word]) -> bool {
 }
 
 fn sentences(text: &str) -> impl Iterator<Item = (&str, Option<char>)> {
+    spans(text).map(move |(start, end, mark)| (&text[start..end], mark))
+}
+
+fn spans(text: &str) -> impl Iterator<Item = (usize, usize, Option<char>)> + '_ {
     let mut start = 0;
     let mut skip_next = text.starts_with("...");
     let mut chars = text.char_indices().filter(move |&(i, c)| sentence_mark(text, i, c));
     std::iter::from_fn(move || {
         for (i, c) in chars.by_ref() {
-            let sentence = &text[start..i];
+            let from = start;
             start = i + c.len_utf8();
             if !std::mem::take(&mut skip_next) {
-                return Some((sentence, Some(c)));
+                return Some((from, i, Some(c)));
             }
         }
-        let tail = &text[start..];
+        let from = start;
         start = text.len();
-        (!skip_next && !tail.is_empty() && !tail.ends_with("...")).then_some((tail, None))
+        (!skip_next && from < text.len() && !text[from..].ends_with("...")).then_some((from, text.len(), None))
     })
 }
 

@@ -36,6 +36,8 @@ pub enum Operator {
     Property,
     Preference,
     Observation,
+    Personal,
+    Context,
 }
 
 /// Subtractive stages of a single call, available only to the local tracing harness.

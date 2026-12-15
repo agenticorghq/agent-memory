@@ -11,6 +11,7 @@ pub(in crate::read::recall) enum Decision {
     Answerable,
     Abstain,
     Ambiguous,
+    Context(Vec<MemRid>),
     Alternatives([MemRid; 2]),
     Linked([MemRid; 2]),
     RoleContext {
@@ -75,6 +76,18 @@ impl Decision {
         match self {
             Self::Answerable => ("answerable", None),
             Self::Ambiguous => ("ambiguous", None),
+            Self::Context(ids) => {
+                ranked.retain(|(m, _)| ids.contains(&m.rid));
+                snippets.clear();
+                for (m, _) in ranked {
+                    let note = notes.entry(m.rid).or_default();
+                    if !note.is_empty() {
+                        note.push(' ');
+                    }
+                    note.push_str("(related conversation only, answer unverified)");
+                }
+                ("ambiguous", None)
+            }
             Self::Alternatives(ids) => {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));
                 snippets.clear();

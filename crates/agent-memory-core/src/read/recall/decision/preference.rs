@@ -5,6 +5,9 @@
 use super::{fts, terms, Decision, HashSet, Kind, Memory};
 use crate::read::recall::pack::GIST_MAX;
 
+mod follow_up;
+pub(super) use follow_up::select as follow_up;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Frame {
     Default,

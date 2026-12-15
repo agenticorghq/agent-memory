@@ -16,6 +16,28 @@ pub(in crate::read::recall) struct Proof {
 }
 
 impl Proof {
+    /// Validate each proposed passage against the same eligible version. A
+    /// quotation outside the rendered prefix travels with its source line.
+    pub(super) fn passages(&mut self, sources: &[&Memory], matches: Vec<(MemRid, String)>) -> Vec<MemRid> {
+        let mut ids = Vec::new();
+        for (rid, text) in matches.into_iter().take(3) {
+            if text.trim().is_empty() || text.len() > GIST_MAX || ids.contains(&rid) {
+                continue;
+            }
+            let Some(source) = sources.iter().find(|m| m.rid == rid) else {
+                continue;
+            };
+            let Some(start) = super::passage_window(&source.text).find(&text) else {
+                continue;
+            };
+            if start + text.len() > GIST_MAX {
+                self.quotes.push((rid, text));
+            }
+            ids.push(rid);
+        }
+        ids
+    }
+
     pub(in crate::read::recall) fn annotate(&self, notes: &mut HashMap<MemRid, String>) {
         for (rid, text) in &self.quotes {
             quote(notes, *rid, text);

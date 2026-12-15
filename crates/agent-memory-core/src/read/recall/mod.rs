@@ -690,6 +690,9 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     } else {
         decision
     };
+    if matches!(tr.evidence.operator, trace::Operator::Context) && !packed.memories.is_empty() {
+        warnings.push("conversation_context_only".into());
+    }
     let mut out = RecallOutput {
         knowledge_revision: Some(knowledge.0),
         answer_status: Some(status.into()),
