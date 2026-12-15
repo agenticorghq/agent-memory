@@ -98,9 +98,25 @@ pub fn generate(
     scope: EpisodeEvidenceScope,
     privacy: &Privacy,
 ) -> Result<(Vec<Snippet>, bool), StoreError> {
+    let (snippets, exhausted, _) = with_speakers(txn, query, seeds, scope, privacy)?;
+    Ok((snippets, exhausted))
+}
+
+/// Aligned with generator order until the verifier selects its witnesses.
+/// A user role permits first-person interpretation, not identity verification.
+pub(super) type UserTurns = [bool; GENERATOR as usize];
+
+pub(super) fn with_speakers(
+    txn: &dyn ReadTxn,
+    query: &str,
+    seeds: &[NodeRid],
+    scope: EpisodeEvidenceScope,
+    privacy: &Privacy,
+) -> Result<(Vec<Snippet>, bool, UserTurns), StoreError> {
+    let mut users = UserTurns::default();
     let terms = query_terms(query);
     if terms.is_empty() {
-        return Ok((vec![], false));
+        return Ok((vec![], false, users));
     }
     let q = LexQuery {
         index: LexIndex::Memories,
@@ -137,6 +153,7 @@ pub fn generate(
         hit.episode_ref.clone_from(&ep.r#ref);
         hit.at = ep.occurred_at;
         hit.text.clone_from(&message.text);
+        users[hits.len()] = message.role == "user" && message.source != crate::model::enums::Trust::External && hit.author.is_none();
         hits.push(hit);
         if hits.len() == GENERATOR as usize {
             break;
@@ -163,7 +180,7 @@ pub fn generate(
             }
         })
         .collect();
-    Ok((snippets, exhausted))
+    Ok((snippets, exhausted, users))
 }
 
 #[cfg(test)]

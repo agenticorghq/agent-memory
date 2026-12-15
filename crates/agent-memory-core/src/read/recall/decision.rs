@@ -88,6 +88,7 @@ pub(super) fn decide(
     proof: &mut Proof,
     rows: &[(Memory, f64)],
     snippets: &[Snippet],
+    user_turns: &super::episodes::UserTurns,
     vectors: &[(MemRid, f64)],
     lex: &lexical::LexResult,
     link_scope: Option<&crate::read::privacy::Privacy>,
@@ -331,9 +332,9 @@ pub(super) fn decide(
     // A personal property can itself have a preference qualifier. Bind
     // the requested object before interpreting a generic preference.
     if conversational && !plan.time && query.len() <= 384 {
-        if let Some(matches) = personal::select(query, &eligible) {
+        if let Some(matches) = personal::resolve(query, &eligible, &evidence, user_turns) {
             *operator = Operator::Personal;
-            let ids = proof.passages(&eligible, matches);
+            let ids = proof.passages(&eligible, matches.statements);
             // A preferred property for a class of objects does not
             // establish which physical item the speaker currently owns.
             if !ids.is_empty()
@@ -344,7 +345,7 @@ pub(super) fn decide(
                 *operator = Operator::Context;
                 return Ok(Decision::Context(ids));
             }
-            return Ok(Decision::selected(ids, vec![]));
+            return Ok(Decision::selected(ids, matches.episode.into_iter().collect()));
         }
     }
     let typed_preference = kinds == [Kind::Preference] && scoped;

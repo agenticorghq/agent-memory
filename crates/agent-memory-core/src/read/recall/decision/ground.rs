@@ -15,6 +15,13 @@ const MAX_QUERY_BYTES: usize = 384;
 const MAX_TOKENS: usize = 48;
 type Alignment = Option<fn(&str, &str) -> bool>;
 
+/// Apply only the episode action proof to an already bound first-person question.
+pub(super) fn placement(query: &str, statement: &str) -> bool {
+    let question = words(query);
+    let statement = words(statement);
+    question.len() <= MAX_TOKENS && statement.len() <= MAX_TOKENS && episode::supports(&question, &statement)
+}
+
 pub(super) fn select(query: &str, names: &[String], rows: &[&Memory], snippets: &[(usize, &Snippet)]) -> Decision {
     let Some(proof) = Proof::parse(query, names) else {
         return Decision::Abstain;

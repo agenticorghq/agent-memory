@@ -558,8 +558,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     };
     // The episode generator E is kept apart from the fusion (recall §3.1): its snippets get their
     // own share of the budget in the packer.
-    let mut snippets = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
-        let (snippets, exhausted) = episodes::generate(
+    let (mut snippets, user_turns) = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
+        let (snippets, exhausted, users) = episodes::with_speakers(
             txn,
             &query,
             if historical { &past.named } else { &rule_seeds },
@@ -569,9 +569,9 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         if exhausted {
             degraded.push("episode_candidates_exhausted".into());
         }
-        snippets
+        (snippets, users)
     } else {
-        vec![]
+        (vec![], episodes::UserTurns::default())
     };
     let verifying = tracing.then(Instant::now);
     let plan = decision::Plan::compile(&query);
@@ -605,6 +605,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &mut proof,
         &ranked,
         &snippets,
+        &user_turns,
         &v_hits,
         &lex,
         (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),

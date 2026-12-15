@@ -5,6 +5,10 @@ use crate::model::{
 };
 use crate::ports::Uuid;
 
+fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, String)>> {
+    resolve(query, rows, &[], &[]).map(|selection| selection.statements)
+}
+
 fn row(rid: u64, text: &str) -> Memory {
     Memory {
         rid: MemRid(rid),

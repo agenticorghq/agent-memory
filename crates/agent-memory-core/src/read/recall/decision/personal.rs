@@ -2,7 +2,7 @@
 //! unscoped observation read. The grammar binds a speaker's own assertion
 //! to one action and one missing argument, without borrowing another clause.
 
-use super::{attribute, fts, passage_window, terms, Kind, MemRid, Memory};
+use super::{attribute, fts, ground, passage_window, terms, Kind, MemRid, Memory, Snippet};
 use crate::model::{enums::Trust, memory::Origin};
 use crate::read::recall::pack::GIST_MAX;
 
@@ -12,7 +12,13 @@ mod reference;
 const QUERY_MAX: usize = 384;
 const WORD_MAX: usize = 48;
 
-pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, String)>> {
+#[derive(Default)]
+pub(super) struct Selection {
+    pub statements: Vec<(MemRid, String)>,
+    pub episode: Option<usize>,
+}
+
+pub(super) fn resolve(query: &str, rows: &[&Memory], snippets: &[(usize, &Snippet)], users: &[bool]) -> Option<Selection> {
     if query.len() > QUERY_MAX {
         return None;
     }
@@ -65,10 +71,10 @@ pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, Strin
                 continue;
             };
             let Answer::Value(answer) = answer else {
-                return Some(Vec::new());
+                return Some(Selection::default());
             };
             if value.as_ref().is_some_and(|prior| prior != &answer) {
-                return Some(Vec::new());
+                return Some(Selection::default());
             }
             value = Some(answer);
             if selected.len() < 3 && !selected.iter().any(|(id, _)| *id == m.rid) {
@@ -76,7 +82,16 @@ pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, Strin
             }
         }
     }
-    Some(selected)
+    // The episode lane has its own budget and source filters. A placement
+    // may be recorded only there. Neither a rejected property nor conflicting
+    // reports can reach this proof.
+    let episode = action
+        .filter(|q| selected.is_empty() && matches!(q.slot, Slot::Place) && q.tense == Tense::Past)
+        .and_then(|q| q.placement(query, snippets, users));
+    Some(Selection {
+        statements: selected,
+        episode,
+    })
 }
 
 fn self_report(m: &Memory) -> bool {
@@ -120,6 +135,36 @@ enum Answer {
 }
 
 impl<'a> Question<'a> {
+    fn placement(&self, query: &str, snippets: &[(usize, &Snippet)], users: &[bool]) -> Option<usize> {
+        let mut support = None;
+        for &(index, snippet) in snippets {
+            if users.get(index) != Some(&true) || snippet.text.starts_with("...") || snippet.text.ends_with("...") {
+                continue;
+            }
+            for (_, sentence) in sentences(&snippet.text) {
+                let Some(clause) = assertion(sentence) else { continue };
+                if !clause
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(self.speaker))
+                {
+                    continue;
+                }
+                if matches!(self.answer(clause), Some(Answer::Denied)) {
+                    return None;
+                }
+                if ground::placement(query, clause) {
+                    // A second placement needs temporal resolution.
+                    if support.is_some() {
+                        return None;
+                    }
+                    support = Some(index);
+                }
+            }
+        }
+        support
+    }
+
     fn parse(words: &'a [Word<'a>], embedded: bool) -> Option<Self> {
         let (ask, rest) = words.split_first()?;
         let i = rest

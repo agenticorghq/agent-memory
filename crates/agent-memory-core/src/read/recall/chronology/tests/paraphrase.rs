@@ -131,6 +131,26 @@ fn a_passive_completion_keeps_the_site_of_the_outer_verb() {
 }
 
 #[test]
+fn a_possessive_project_is_a_frame_for_observations_and_not_a_venue() {
+    let now = day(2024, 6, 8);
+    let start = event(
+        791,
+        now - 2 * DAY,
+        "Mira Fox removed the cracked dial from the Atlas Lantern clock.",
+    );
+    let end = event(792, now - DAY, "Mira Fox fitted the replacement dial to the Atlas Lantern clock.");
+    let q = "Which came first in Mira Fox's Atlas Lantern project, removing the cracked dial or fitting its replacement?";
+    assert_eq!(select(q, now, &[&end, &start]), Some(Selection::Observations([start.rid, end.rid])));
+    for other in [
+        "Mira Fox fitted the replacement dial to the River Ferry clock.",
+        "Max Field fitted the replacement dial to the Atlas Lantern clock.",
+    ] {
+        let absent = event(793, now - DAY, other);
+        assert_eq!(select(q, now, &[&absent, &start]), Some(Selection::Unsupported), "{other}");
+    }
+}
+
+#[test]
 fn a_venue_with_a_noun_suffix_is_not_the_completed_activity() {
     let now = day(2024, 6, 8);
     for venue in ["Stone Terminal", "High Settlement", "West Crossing"] {

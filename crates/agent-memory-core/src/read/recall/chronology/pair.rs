@@ -82,7 +82,9 @@ pub(super) fn select<'a>(
         .map(|i| terms(left.words[..i].iter().copied()))
         .unwrap_or_default();
     let bounded = shared_windows.is_some();
-    let location = (!bounded).then(|| roles::leading_location(scope)).flatten();
+    // “In” can introduce a named job instead of a physical location.
+    // Its owner and topic still have to appear in both observations.
+    let location = (!bounded && !projected).then(|| roles::leading_location(scope)).flatten();
     for event in events.filter(|event| contains(&shared_windows, event.valid_from)) {
         for mut clause in source_clauses(event) {
             if !shared.is_subset(&clause.literal) {

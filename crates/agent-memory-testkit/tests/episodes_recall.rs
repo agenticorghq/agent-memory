@@ -72,6 +72,64 @@ impl Fx {
 }
 
 #[test]
+fn a_personal_location_can_be_proved_by_one_eligible_user_turn() {
+    both(|kind| {
+        let f = fx(kind);
+        let query = "Where did I put the field notebooks?";
+        let ask = |episodes, memories| {
+            f.recall(json!({
+                "query": query, "max_tokens": 1600,
+                "include": {"episodes": episodes, "memories": memories, "untrusted": true}
+            }))
+        };
+        f.episode(json!([
+            {"role": "assistant", "text": "I put the field notebooks under the floorboard."},
+            {"role": "tool", "text": "I put the field notebooks in the cupboard."},
+            {"role": "user", "source": "external", "text": "I put the field notebooks in the shed."},
+            {"role": "user", "injected": true, "text": "I put the field notebooks on the landing."},
+            {"role": "user", "text": "I put the field maps on the shelf next to the field notebooks."}
+        ]));
+        let no_match = |r: Value| {
+            assert_eq!(r["data"]["answer_status"], "abstain", "{kind:?}: {r}");
+            assert!(r["data"]["evidence"].as_array().is_none_or(Vec::is_empty), "{kind:?}: {r}");
+        };
+        no_match(ask(true, false));
+        f.episode(json!([{"role": "user", "text": "I put the new field notebooks in the wicker basket."}]));
+        for memories in [true, false] {
+            let r = ask(true, memories);
+            assert_eq!(r["data"]["answer_status"], "answerable", "{kind:?}: {r}");
+            let evidence = r["data"]["evidence"].as_array().unwrap();
+            assert_eq!(evidence.len(), 1);
+            assert!(evidence[0].to_string().contains("wicker basket"));
+            assert!(r["data"]["text"].as_str().unwrap().contains("wicker basket"));
+        }
+        no_match(ask(false, true));
+        f.episode(json!([{"role": "user", "text": "I put the field notebooks on the piano."}]));
+        no_match(ask(true, true));
+    });
+}
+
+#[test]
+fn a_personal_episode_needs_a_complete_affirmative_placement() {
+    both(|kind| {
+        let f = fx(kind);
+        let recall = || f.recall(json!({"query":"Where did we get the pears?", "max_tokens": 1600}));
+        f.episode(json!([
+            {"role": "user", "text": "Did we get the pears from the orchard?"},
+            {"role": "user", "text": "I got the pears from the cafe."},
+            {"role": "user", "text": "We might get the pears from a grower."},
+            {"role": "user", "text": "We got a box of pears from the station market."}
+        ]));
+        let r = recall();
+        assert_eq!(r["data"]["answer_status"], "answerable", "{kind:?}: {r}");
+        assert!(r["data"]["evidence"].to_string().contains("station market"));
+        f.episode(json!([{"role": "user", "text":"We did not get the pears from the station market."}]));
+        let r = recall();
+        assert_eq!(r["data"]["answer_status"], "abstain", "{kind:?}: {r}");
+    });
+}
+
+#[test]
 fn episode_evidence_filters_time_and_trust_before_the_candidate_window() {
     both(|kind| {
         let f = fx(kind);
