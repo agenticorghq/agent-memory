@@ -15,7 +15,9 @@ fn topical(w: &Word) -> bool {
 /// Direct speech can be attributed by an eligible message's author. For
 /// reported information, require the source in the assertion itself.
 pub(super) fn account(query: &[Word], words: &[Word], author: Option<&[Word]>, names: &[Vec<Word>]) -> Option<bool> {
-    let [what, aux, rest @ ..] = query else { return None };
+    let [what, aux, rest @ ..] = query else {
+        return None;
+    };
     if what.raw != "what" || !helper(aux) {
         return None;
     }
@@ -38,6 +40,18 @@ pub(super) fn account(query: &[Word], words: &[Word], author: Option<&[Word]>, n
     if !author.map_or_else(|| attributed(words), attributed) {
         return Some(false);
     }
+    // A third-person possessive in the question can refer to the
+    // statement's author speaking in the first person.
+    let topic = if author.is_some()
+        && topic.first().is_some_and(|w| matches!(w.raw.as_str(), "his" | "her" | "their"))
+        && words
+            .windows(topic.len())
+            .any(|phrase| phrase[0].raw == "my" && super::same(&phrase[1..], &topic[1..]))
+    {
+        &topic[1..]
+    } else {
+        topic
+    };
     let keys: Vec<_> = topic.iter().filter(|w| topical(w)).collect();
     Some(
         !keys.is_empty()
@@ -142,7 +156,9 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
         .iter()
         .position(|w| matches!(w.raw.as_str(), "for" | "of"))
         .unwrap_or(object.len());
-    let Some(last) = object[..head].last() else { return false };
+    let Some(last) = object[..head].last() else {
+        return false;
+    };
     let matches = |key: &&Word| object.iter().any(|w| object_term(w) == object_term(key));
     if keys.is_empty() || !keys.iter().any(|w| w.stem == last.stem) {
         return false;
@@ -218,6 +234,7 @@ pub(super) fn time_word(word: &str) -> bool {
                 | "night"
                 | "time"
                 | "hour"
+                | "day"
                 | "week"
                 | "month"
                 | "year"
@@ -242,7 +259,9 @@ pub(super) fn temporal(link: &Word, phrase: &[Word]) -> bool {
 /// "At the evening meeting" can witness "in the evening". An event
 /// described as occurring *after* that meeting cannot.
 pub(super) fn named_time(link: &Word, phrase: &[Word], front: &[Word]) -> bool {
-    let Some((prep, rest)) = front.split_first() else { return false };
+    let Some((prep, rest)) = front.split_first() else {
+        return false;
+    };
     if !matches!(link.raw.as_str(), "in" | "at" | "on") || !matches!(prep.raw.as_str(), "in" | "at" | "on" | "during") {
         return false;
     }

@@ -7,6 +7,7 @@ use crate::read::recall::pack::GIST_MAX;
 use crate::text::fts;
 
 mod context;
+mod episode;
 
 const MAX_QUERY_BYTES: usize = 384;
 const MAX_TOKENS: usize = 48;
@@ -168,28 +169,36 @@ fn object_matches(required: &[Word], observed: &[Word]) -> bool {
     }
     let mut supplied = observed.iter().rev().filter(|w| !article(w));
     let mut asked = required.iter().rev().filter(|w| !article(w));
-    let Some(head) = asked.next() else { return false };
+    let Some(head) = asked.next() else {
+        return false;
+    };
     if supplied.next().is_none_or(|word| word.stem != head.stem) {
         return false;
     }
     let mut remaining = 3;
     for modifier in asked {
         loop {
-            let Some(word) = supplied.next() else { return false };
+            let Some(word) = supplied.next() else {
+                return false;
+            };
             if modifier.stem == word.stem {
                 break;
             }
-            if remaining == 0 || !content(word) || past(word) {
+            if remaining == 0 || !descriptive(word) {
                 return false;
             }
             remaining -= 1;
         }
     }
     supplied.all(|w| {
-        let accept = remaining > 0 && content(w) && !past(w) && !negative(w) && !links(w);
+        let accept = remaining > 0 && descriptive(w);
         remaining -= usize::from(accept);
         accept
     })
+}
+
+fn descriptive(w: &Word) -> bool {
+    content(w) && !negative(w) && !links(w) && (!past(w) || w.raw.starts_with("un") && w.raw.ends_with("ed") && w.raw.len() > 5)
 }
 
 fn same_name(a: &[Word], b: &[Word]) -> bool {
@@ -238,7 +247,12 @@ fn irregular(word: &str) -> Option<&'static str> {
 }
 
 fn predicate(w: &Word) -> &str {
-    irregular(&w.raw).unwrap_or(if w.raw == "goes" { "go" } else { &w.stem })
+    irregular(&w.raw).unwrap_or(match w.raw.as_str() {
+        "goes" => "go",
+        "buy" | "buys" => "buy",
+        "say" | "says" => "say",
+        _ => &w.stem,
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -403,7 +417,12 @@ impl<'a> Proof<'a> {
             None if slot == Slot::YesNo => Question::Label,
             None => return None,
         };
-        if !matches!(question, Question::Label) && words.iter().any(|w| conditional(w) || conjunction(w) || negative(w)) {
+        if !matches!(question, Question::Label)
+            && words
+                .iter()
+                .enumerate()
+                .any(|(i, w)| conditional(w) || conjunction(w) && !(i == 0 && w.raw == "when") || negative(w))
+        {
             return None;
         }
         let names = names
@@ -440,6 +459,9 @@ impl<'a> Proof<'a> {
             }
             if let Some(ok) = context::account(&self.words, &observed, author.as_deref(), &self.names) {
                 return ok;
+            }
+            if episode::supports(&self.words, &observed) {
+                return true;
             }
             if context::placement(&self.words, &observed, &self.names) {
                 return true;

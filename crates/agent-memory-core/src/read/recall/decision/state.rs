@@ -10,7 +10,14 @@ fn relation(query: &str) -> Option<&'static str> {
         .iter()
         .position(|w| matches!(*w, "where" | "what" | "which" | "who" | "identify" | "name" | "give"))?;
     let q = &words[at..];
-    let any = |terms: &[&str]| q.iter().any(|w| terms.contains(w));
+    // A fronted field label can be the only indication of the requested
+    // relation. Keep its qualifications as well as the field itself.
+    let field = at > 0
+        && matches!(words[0], "under" | "regarding" | "about" | "for" | "in" | "on")
+        && query[..tokens[at].start].trim_end().ends_with([',', ':'])
+        && matches!(q.first(), Some(&("what" | "which" | "where")));
+    let scope = if field { &words[..] } else { q };
+    let any = |terms: &[&str]| scope.iter().any(|w| terms.contains(w));
     // A qualified request for part of an address, an employment date, or
     // somebody else's state cannot be proved by the bare endpoint.
     if any(&[
@@ -117,6 +124,9 @@ mod tests {
     fn distinguishes_subject_roles_and_narrower_requested_properties() {
         assert_eq!(relation("Where does Neve live?"), Some("LIVES_IN"));
         assert_eq!(relation("What city is Neve resident in?"), Some("LIVES_IN"));
+        assert_eq!(relation("Under residence on Neve's form, what should I write?"), Some("LIVES_IN"));
+        assert_eq!(relation("Under previous residence, what should I enter?"), None);
+        assert_eq!(relation("Under residence, what is the postal code?"), None);
         assert_eq!(relation("Where does Neve work?"), Some("WORKS_AT"));
         assert_eq!(relation("What is Neve's occupation?"), Some("WORKS_AS"));
         assert_eq!(relation("Where is the tower located?"), Some("LOCATED_IN"));

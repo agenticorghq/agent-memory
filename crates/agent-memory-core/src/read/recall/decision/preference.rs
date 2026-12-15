@@ -62,6 +62,20 @@ fn pref(word: &str) -> bool {
     matches!(word, "prefer" | "prefers" | "preferred" | "preference" | "preferences")
 }
 
+// A task asking how to apply someone's preferences calls for the
+// relevant preference records. It does not assert a new preference.
+pub(super) fn application(query: &str) -> bool {
+    let words = fts::unicode61(query);
+    words.iter().any(|w| matches!(w.text.as_str(), "should" | "could" | "would"))
+        && words.iter().any(|w| matches!(w.text.as_str(), "preference" | "preferences"))
+        && !words.iter().any(|w| {
+            matches!(
+                w.text.as_str(),
+                "my" | "unless" | "except" | "if" | "never" | "not" | "prefer" | "preferred" | "prefers"
+            )
+        })
+}
+
 // Lexical stop-word removal discards "not". Check polarity before
 // stemming a condition so that its opposite cannot satisfy it.
 fn inverted(word: &str) -> bool {
@@ -284,6 +298,13 @@ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory]) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn applying_a_preference_is_a_typed_retrieval_intent() {
+        assert!(application("Which invitation should I send to respect Jo's preferences?"));
+        assert!(!application("What would Jo prefer for the invitation?"));
+        assert!(!application("What should my preference be when travelling?"));
+    }
+
     #[test]
     fn manner_question_needs_the_requested_topic_and_experiencer() {
         let names = ["Rae Lin".to_string()];

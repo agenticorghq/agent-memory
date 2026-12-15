@@ -29,7 +29,20 @@ impl Reading {
     }
 
     fn addresses(&self, question: &Self) -> bool {
-        self.subject == question.subject && self.outer == question.outer && self.window == question.window
+        if self.subject != question.subject || self.window != question.window {
+            return false;
+        }
+        if self.outer == question.outer {
+            return true;
+        }
+        // A report *for* an occurrence describes what happened *in*
+        // that occurrence. Keep the ordinal and full name, and still
+        // require the two independent source scopes to agree exactly.
+        matches!((&self.outer[..], &question.outer[..]),
+            ([source, ordinal, event @ ..], [query, requested, target @ ..])
+            if source == "for" && (query == "in" || query == &predicate_stem("during"))
+                && matches!(ordinal.as_str(), "first" | "second" | "third" | "fourth" | "fifth" | "sixth" | "seventh" | "eighth" | "ninth" | "tenth" | "last")
+                && ordinal == requested && !event.is_empty() && event == target)
     }
 
     fn confirms(&self, question: &Self) -> bool {

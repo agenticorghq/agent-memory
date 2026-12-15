@@ -286,9 +286,12 @@ pub(super) fn decide(
     if !question {
         return observation(txn, query, &names, &eligible, &evidence, historical, proof);
     }
-    if let Some(choice) = preference::select(query, &names, &eligible) {
-        *operator = Operator::Preference;
-        return Ok(choice);
+    let typed_preference = kinds == [Kind::Preference] && scoped;
+    if !typed_preference || !preference::application(query) {
+        if let Some(choice) = preference::select(query, &names, &eligible) {
+            *operator = Operator::Preference;
+            return Ok(choice);
+        }
     }
     // Both witnesses must already be eligible. A linked question may
     // depend on a second row whose subject is the first row's answer.
@@ -298,7 +301,7 @@ pub(super) fn decide(
             return Ok(choice);
         }
     }
-    if kinds == [Kind::Preference] && scoped {
+    if typed_preference {
         *operator = Operator::Preference;
         return Ok(Decision::selected(
             eligible

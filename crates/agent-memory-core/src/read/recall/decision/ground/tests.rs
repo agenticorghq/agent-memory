@@ -41,6 +41,71 @@ fn owner_relative_search_preserves_object_and_modifiers() {
 }
 
 #[test]
+fn episode_questions_bind_action_time_and_item() {
+    let q = Proof::parse("What did Tom mention about his flute?", &[]).unwrap();
+    assert!(q.supports("I repaired my flute yesterday.", Some("Tom Hall"), None));
+    assert!(!q.supports("I repaired my flute yesterday.", Some("Jan Hall"), None));
+    assert!(!q.supports("I repaired my oboe yesterday.", Some("Tom Hall"), None));
+    assert!(!q.supports("I repaired my oboe and Jan's flute.", Some("Tom Hall"), None));
+    assert!(matches(
+        "Where did Ana put the books?",
+        "Ana put the unopened books under the stairs."
+    ));
+    assert!(matches("When did the shop sell out?", "The shop sold out on the third day."));
+    let where_from = "Where did we buy the peaches?";
+    assert!(matches(where_from, "We bought a bag of peaches from the river market."));
+    assert!(!matches(where_from, "We bought a sketch of peaches from the river market."));
+    let where_found = "Where did the missing tokens turn up?";
+    assert!(matches(where_found, "Nia found the missing tokens under the desk."));
+    assert!(!matches(where_found, "Nia never found the missing tokens under the desk."));
+    let action = "What did Hana do with the books?";
+    assert!(matches(action, "Hana packed the books in the crate."));
+    assert!(!matches(action, "Hana packed the pens with the books."));
+    assert!(!matches(action, "Pat packed the books in the crate."));
+    let time = "When did the light return?";
+    assert!(matches(time, "The log shows that the light returned at noon."));
+    assert!(!matches(time, "The log shows that the light failed at noon."));
+    assert!(!matches(time, "The log does not show that the light returned at noon."));
+}
+
+#[test]
+fn reported_state_preserves_the_reporter_and_the_subject() {
+    let q = "Which condition does the panel display for the boiler?";
+    let s = "The panel reports that the boiler has been cold since Friday.";
+    assert!(matches(q, s));
+    assert!(matches(q, "The panel recorded the boiler as operational."));
+    for (from, to) in [
+        ("the boiler", "the boiler room"),
+        ("panel", "manual"),
+        ("reports", "might report"),
+        ("has been cold", "has been"),
+        ("the boiler", "the pump next to the boiler"),
+    ] {
+        assert!(!matches(q, &s.replace(from, to)), "{from} -> {to}");
+    }
+    assert!(!matches("What temperature does the panel display for the boiler?", s));
+}
+
+#[test]
+fn physical_custody_is_evidence_for_the_matching_object_only() {
+    let q = "Which door can Lou Ramos unlock?";
+    let s = "The key to the green door stays with Lou Ramos.";
+    assert!(matches(q, s));
+    assert!(matches(q, "Lou Ramos has the keys for the north door."));
+    for (from, to) in [
+        ("the green door", "the door cabinet"),
+        ("Lou Ramos", "Lou Ramos Jr"),
+        ("key", "label"),
+        ("stays", "might stay"),
+        ("stays", "is no longer"),
+    ] {
+        assert!(!matches(q, &s.replace(from, to)));
+    }
+    assert!(!matches("Which red door can Lou Ramos unlock?", s));
+    assert!(!matches("Which door may Lou Ramos unlock?", s));
+}
+
+#[test]
 fn label_needs_all_anchors_in_one_phrase() {
     for query in ["copper bracelets", "copper bracelets?", "copper bracelets."] {
         assert!(matches(query, "The catalog lists copper bracelets."));

@@ -358,6 +358,19 @@ fn an_interruption_refutes_only_a_continuous_state_of_the_same_object() {
 }
 
 #[test]
+fn a_report_for_an_occurrence_describes_the_interval_in_that_occurrence() {
+    let a = "The service log for the third rehearsal says the booth light stayed on throughout the sound check.";
+    let b = "The stage log for the third rehearsal says the booth light went off midway through the sound check.";
+    let q = "Was the booth light on for the entire sound check in the third rehearsal?";
+    assert!(interval_conflict(q, a, b));
+    assert!(interval_conflict(&q.replace("in the", "during the"), b, a));
+    for (from, to) in [("third", "first"), ("rehearsal", "show"), ("in the", "after the")] {
+        assert!(!interval_conflict(&q.replace(from, to), a, b));
+    }
+    assert!(!interval_conflict(q, a, &b.replace("for the", "during the")));
+}
+
+#[test]
 fn the_same_change_has_to_bind_the_actor_object_and_event() {
     let a = "The note says Nina Marsh modified the component specification during the annual service.";
     let b = "According to the technician’s report during the annual service, the component specification was unchanged by Nina Marsh.";
