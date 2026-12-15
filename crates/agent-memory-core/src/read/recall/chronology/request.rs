@@ -34,6 +34,27 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
     }
     if let Some(i) = (1..words.len()).find(|&i| gap(i).contains([':', ','])) {
         let (frame, endpoints) = words.split_at(i);
+        // A fronted comparison names both events before the question.
+        // A place or time following the measure qualifies both of them.
+        if let Some(events) = frame.strip_prefix(&["between"]) {
+            if matches!(endpoints.first(), Some(&("how" | "what" | "which")))
+                && endpoints
+                    .iter()
+                    .any(|w| matches!(*w, "days" | "earlier" | "later" | "first" | "elapsed" | "interval"))
+            {
+                if unsupported_units(endpoints) {
+                    return Some(None);
+                }
+                let start = endpoints.iter().position(|w| matches!(*w, "at" | "on" | "in" | "during" | "for"));
+                return Some(split_conjoined(events).map(|endpoints_pair| Pair {
+                    scope: start.map_or(&[][..], |index| &endpoints[index..]),
+                    actor: &[],
+                    object: &[],
+                    shared_topic: false,
+                    endpoints: endpoints_pair,
+                }));
+            }
+        }
         if let Some(first) = frame.strip_prefix(&["when"]) {
             if let Some(second) = endpoints.strip_prefix(&["had"]).filter(|w| w.contains(&"already")) {
                 return Some(Some(Pair {

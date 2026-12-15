@@ -673,10 +673,27 @@ fn a_completed_activity_name_survives_gerunds_and_shared_context() {
     let last = event(402, -2 * DAY, "The mural painting was completed at West Quay.");
     let other = event(403, -2 * DAY, "The mural painting was completed at East Quay.");
     let plan = event(404, -2 * DAY, "The mural painting was scheduled at West Quay.");
-    assert_eq!(select(q, 0, &[&last, &first]), Some(Selection::Pair([first.rid, last.rid])));
-    for absent in [&other, &plan] {
-        assert_eq!(select(q, 0, &[&first, absent]), Some(Selection::Unsupported));
+    for query in [
+        q,
+        "Between the safety inspection and mural painting, how many days passed at West Quay?",
+        "Which came first: West Quay's mural painting or safety inspection?",
+        "Between West Quay's safety inspection and mural painting, which happened first?",
+    ] {
+        assert_eq!(
+            select(query, 0, &[&last, &first]),
+            Some(Selection::Pair([first.rid, last.rid])),
+            "{query}"
+        );
+        for absent in [&other, &plan] {
+            assert_eq!(select(query, 0, &[&first, absent]), Some(Selection::Unsupported), "{query}");
+        }
     }
+    let second = event(405, -DAY, "The training session was held at West Quay.");
+    let request = "Can you order West Quay's safety inspection and training session from earliest to latest?";
+    assert_eq!(
+        select(request, 0, &[&second, &first]),
+        Some(Selection::Pair([first.rid, second.rid]))
+    );
 }
 
 mod occurrence;

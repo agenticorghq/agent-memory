@@ -68,10 +68,22 @@ pub(super) fn select<'a>(
 
     let mut left_matches = Matches::default();
     let mut right_matches = Matches::default();
+    let owner = left
+        .words
+        .iter()
+        .position(|w| *w == "s")
+        .filter(|_| !right.words.contains(&"s"))
+        .map(|i| terms(left.words[..i].iter().copied()))
+        .unwrap_or_default();
     let bounded = shared_windows.is_some();
     for event in events.filter(|event| contains(&shared_windows, event.valid_from)) {
         for mut clause in source_clauses(event) {
             if !shared.is_subset(&clause.literal) {
+                continue;
+            }
+            // A joint possessive on two named activities also scopes
+            // the second completion. Do not mix sites or owners.
+            if !clause.completed.is_empty() && !owner.is_subset(&clause.literal) {
                 continue;
             }
             if shared_topic {
@@ -481,7 +493,7 @@ impl Endpoint<'_> {
             DayProof::Unverified => Some(Proof::Related),
         };
         if clause.completed.len() >= 2
-            && self.actor.is_empty()
+            && (self.actor.is_empty() || self.completed_at_owner(clause))
             && self
                 .words
                 .windows(clause.completed.len())
@@ -548,5 +560,20 @@ impl Endpoint<'_> {
             })
             .filter_map(|(action, _)| certify(action.date, true))
             .max()
+    }
+
+    fn completed_at_owner(&self, clause: &Clause) -> bool {
+        let bound = match self.words.iter().position(|w| *w == "s") {
+            Some(i) => terms(self.words[..i].iter().copied()) == self.actor,
+            // A coordinated activity may inherit its actor. Permit this
+            // only when the entire phrase names the reported completion.
+            None => self.words.iter().map(|w| event_term(w)).eq(clause.completed.iter().cloned()),
+        };
+        bound
+            && !self.actor.is_empty()
+            && clause
+                .actions
+                .iter()
+                .any(|(a, _)| a.arguments.iter().any(|arg| arg.context() && arg.terms == self.actor))
     }
 }
