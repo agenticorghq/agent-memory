@@ -5,6 +5,9 @@ returns seen in M13. They also withheld evidence on nine additional
 answerable requests. All nine losses were abstentions, bringing the
 candidate to 153/176 against a minimum of 173.
 
+See the [machine-readable comparison](m14-first-pair.json) and
+[subsequent compatibility work](m14-compatibility.md).
+
 ## Matched evaluation
 
 The [fixture](m14-independent/scenes.rs) was sealed in `9724166`
