@@ -40,9 +40,22 @@ impl<'a> Observation<'a> {
                 && head == "capac"
                 && descriptors.is_empty()
                 && matches!(term.as_str(), "hold" | "seat" | "accommod");
-            if term != head && !equivalent_unit && !price_of_purchase && !capacity && !equivalent_decision {
+            // An agent noun can express both the action and its role.
+            // Remove only the descriptor that is part of this noun.
+            let derived = q.agentive
+                && head == "agent"
+                && descriptors.last().is_some_and(|stem| {
+                    let raw = self.raw(i);
+                    stem.len() >= 4
+                        && raw
+                            .strip_suffix("er")
+                            .or_else(|| raw.strip_suffix("or"))
+                            .is_some_and(|root| fts::stem(root) == *stem)
+                });
+            if term != head && !equivalent_unit && !price_of_purchase && !capacity && !equivalent_decision && !derived {
                 continue;
             }
+            let descriptors = &descriptors[..descriptors.len() - usize::from(derived)];
             let mut clause = self.clause(i);
             // A name in a reporting clause cannot bind the assertion that
             // follows it. A question embedded in the report asserts nothing.

@@ -6,6 +6,7 @@ use crate::model::feedback::STOP;
 use fts::FtsToken;
 
 mod action;
+mod field;
 mod observation;
 mod units;
 
@@ -40,6 +41,7 @@ pub(super) struct Question {
     object: Vec<String>,
     passive: bool,
     owner: bool,
+    agentive: bool,
 }
 
 fn auxiliary(word: &str) -> bool {
@@ -238,8 +240,10 @@ fn stated_property(statement: &[FtsToken]) -> Option<&[FtsToken]> {
 }
 
 pub(super) fn parse(query: &str, topic: &HashSet<String>) -> Option<Question> {
-    let mut parsed = parse_request(query, topic)?;
-    parsed.owner = fts::unicode61(query).windows(2).any(|p| {
+    let mut parsed = parse_request(query, topic).or_else(|| field::parse(query, topic))?;
+    let tokens = fts::unicode61(query);
+    parsed.agentive = !parsed.action && tokens.windows(2).any(|p| p[0].text.ends_with("ing") && p[1].text == "agent");
+    parsed.owner = tokens.windows(2).any(|p| {
         p[1].text == "s"
             && matches!(&query[p[0].end..p[1].start], "'" | "’")
             && content(&p[0].text)
@@ -723,6 +727,7 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
         object: Vec::new(),
         passive: false,
         owner: false,
+        agentive: false,
     })
 }
 

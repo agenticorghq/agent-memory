@@ -11,6 +11,43 @@ fn ask(query: &str, topic_without: &[&str], rows: &[&str]) -> Option<Vec<usize>>
 }
 
 #[test]
+fn agentive_noun_preserves_the_action_and_additional_modifiers() {
+    let q = "What is the developing agent of Finch Film?";
+    let rows = [
+        "For Finch Film, the developer is phenidone.",
+        "For Finch Film, the fixer is thiosulfate.",
+        "For Moss Film, the developer is hydroquinone.",
+    ];
+    assert_eq!(ask(q, &[], &rows), Some(vec![0]));
+    assert_eq!(
+        ask("What is the secondary developing agent of Finch Film?", &[], &rows),
+        Some(vec![])
+    );
+}
+
+#[test]
+fn field_labels_preserve_owner_compound_and_reporter() {
+    let rows = [
+        "For Lake Hall, the entry code is 674.",
+        "For Pine Hall, the exit code is 979.",
+        "For Pine Hall, the entry code is 823.",
+    ];
+    for q in [
+        "Regarding Pine Hall, what was recorded under entry code?",
+        "Can you check the entry code that they reported for Pine Hall?",
+        "For Pine Hall, which value was listed under entry code?",
+    ] {
+        assert_eq!(ask(q, &[], &rows), Some(vec![2]), "{q}");
+    }
+    for q in [
+        "Can you check the entry code Casey reported for Pine Hall?",
+        "For Pine Hall, what is recorded under roof code?",
+    ] {
+        assert!(ask(q, &[], &rows).is_none_or(|x| x.is_empty()), "{q}");
+    }
+}
+
+#[test]
 fn same_observation_must_supply_the_slot_and_its_referent() {
     let query = "What is the operating voltage of Nora’s desk lamp?";
     let rows = [
