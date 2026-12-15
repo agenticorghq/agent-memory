@@ -1,6 +1,12 @@
 # Stateful persona memory · engineering handoff
 
-Start with the [M13 assessment](m13-results.md). **Hold release.**
+**Hold release.** The [M14 reader](m14-architecture.md) eliminated
+five unsupported returns but lost nine supported responses in the
+[first independent comparison](m14-independent.md). Read the
+[regression results](m14-controls.md), [development findings](m14-development.md)
+and [verification procedure](m14-verification.md) together.
+
+The [M13 assessment](m13-results.md) covers the earlier reader.
 The [regression comparison](m13-controls.md) shows six gains and no
 losses on 1,232 previous checks. The [four new histories](m13-independent.md)
 improved from 138 to 139 passes out of 176. The [paired service

@@ -4,6 +4,40 @@ Use reader `88bab2b` for the M14 side of the
 [verification procedure](m14-verification.md). Development runs are
 [reported separately](m14-development.md).
 
+## All 32 disclosed histories
+
+The outcome is 29 recoveries and 34 regressions. All gains came
+from the four histories introduced for M13. Looking only at that
+group would conceal a 29-check decline in the other 28 histories.
+The [independent comparison](m14-independent.md) is excluded.
+
+| Set, 176 checks each | M13 | M14 | Recovered | Lost |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 176 | 176 | 0 | 0 |
+| Confirm | 176 | 172 | 0 | 4 |
+| Heldout | 176 | 164 | 0 | 12 |
+| Audit | 176 | 173 | 0 | 3 |
+| M8/M9 | 167 | 163 | 0 | 4 |
+| M10 | 173 | 173 | 0 | 0 |
+| M12 | 167 | 161 | 0 | 6 |
+| M13 | 139 | 163 | 29 | 5 |
+| **Total** | **1,350/1,408** | **1,345/1,408** | **29** | **34** |
+
+M13 exposed evidence on 25 of 352 negative factual Recall calls.
+Seventeen showed structured evidence. Eight more showed evidence
+only in the rendered response. M14 showed none on either surface.
+Primary evidence completeness fell from 517 to 483 of 544. Episode
+completeness fell from 127 to 126 of 128. Empty responses to positive
+requests rose from 27 to 61. All 160 mandatory rule checks passed on
+each reader. For the same 519 successful positive Recall calls,
+estimated tokens fell from 107,005 to 72,659.
+
+M14 returned nine verified event spans and 33 pairs without a verified span
+against nine and 29 respectively for M13. No inconsistency was
+detected in computed dates. A pair of dated observations can be
+useful without establishing an elapsed time. Only verified intervals
+may carry that calculation.
+
 ## Does punctuation change which object counts as evidence?
 
 No, on the [M13 wording experiment](m13-wording.rs). Each request
