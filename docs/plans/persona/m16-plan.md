@@ -104,3 +104,25 @@ must include minimal pairs where overlap alone gives the wrong result.
 * Publish the measured scorecard, caveats, failures and next decision.
   Keep all implementation commits on `codex/persona-memory-m1-m2`.
   Do not merge or deploy during measurement.
+
+## 5. Design review before calibration trials
+
+The first separated training calibration retained 95% of positive
+passages at the lower cutoff but admitted almost 97% of unanswerable
+questions there. A related passage commonly omits the requested
+detail. Apply the lower floor only *after* independent direct support.
+Use a higher threshold or corroborating local semantic retrieval
+for qualified conversation. Measure the effect of replacing learned
+scores by unweighted admission on the same permitted candidates.
+
+One obstruction in the independently written tests is whether a
+stated preference belongs to the requested class. Before adding any
+special vocabulary, test a compact, general noun hierarchy generated
+offline from [Princeton WordNet 3.0](https://wordnet.princeton.edu/).
+Pin the distribution archive at SHA-256
+`640db279c949a88f61f851dd54ebbb22d003f8b90b85267042ef85a3781d3a52`.
+Use tagged single-word noun senses and bounded direct hypernym paths.
+No broad approximate string matching or benchmark vocabulary as
+input. Carry the license, generator and negative checks with any
+shipped data. Do not use a class alone to infer ownership, an action
+or the truth of a claim. Measure size and retain only if useful.
