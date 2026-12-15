@@ -93,6 +93,29 @@ fn assert_absent(out: &Value, excluded: &[&str]) {
 }
 
 #[test]
+fn a_symbol_pair_preserves_direction_and_requires_a_relation() {
+    both(|kind| {
+        let q = "Does North_App run on Green_Host?";
+        for (text, present) in [
+            ("North_App uses Green_Host to process orders.", true),
+            ("Green_Host uses North_App to process orders.", false),
+            ("North_App and Green_Host both process orders.", false),
+            ("North_App uses Green_Host_Replica to process orders.", false),
+        ] {
+            let f = fx(kind);
+            f.remember(text);
+            f.settle();
+            let out = f.recall(q, json!({}), "text");
+            if present {
+                assert!(out["data"]["text"].as_str().unwrap_or_default().contains(text), "{out}");
+            } else {
+                assert_absent(&out, &["process orders"]);
+            }
+        }
+    });
+}
+
+#[test]
 fn labels_and_questions_need_the_same_object_on_both_surfaces() {
     both(|kind| {
         for (object, present) in [("woven hamper", true), ("woven blanket", false), ("garden chair", false)] {

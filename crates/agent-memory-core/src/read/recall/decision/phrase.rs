@@ -74,11 +74,11 @@ pub(super) fn technical(query: &str, rows: &[&Memory]) -> Option<Decision> {
     }
     let mut ids = Vec::new();
     for m in rows {
-        if m.text.len() > super::super::pack::GIST_MAX
-            || !symbols
-                .iter()
-                .all(|symbol| m.text.split(boundary).any(|s| s.eq_ignore_ascii_case(symbol)))
-        {
+        if m.text.len() > super::super::pack::GIST_MAX {
+            continue;
+        }
+        let mut source = m.text.split(boundary);
+        if !symbols.iter().all(|symbol| source.any(|s| s.eq_ignore_ascii_case(symbol))) {
             continue;
         }
         let mut words = super::terms(&m.text);
@@ -89,9 +89,11 @@ pub(super) fn technical(query: &str, rows: &[&Memory]) -> Option<Decision> {
             words.extend(fts::terms(&t.predicate));
             words.extend(fts::terms(&t.object));
         }
+        let deployment = m.triple.is_some() && !words.is_disjoint(&topic)
+            || symbols.len() == 2 && m.text.split(boundary).any(|w| matches!(w, "uses" | "runs" | "requires"));
         if topic
             .iter()
-            .all(|word| words.contains(word) || (symbols.len() > 1 || m.triple.is_some()) && matches!(word.as_str(), "run" | "use"))
+            .all(|word| words.contains(word) || deployment && matches!(word.as_str(), "run" | "use"))
         {
             ids.push(m.rid);
         }
