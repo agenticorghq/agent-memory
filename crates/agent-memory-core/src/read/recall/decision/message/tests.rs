@@ -49,6 +49,22 @@ fn a_location_needs_the_requested_item_and_an_actual_location() {
 }
 
 #[test]
+fn owner_and_field_surround_one_explicit_value() {
+    check(
+        "What reference code does the travel voucher have?",
+        None,
+        false,
+        "The booking system returned reference code ND-407 for the travel voucher.",
+        &[
+            "The booking system returned reference code ND-407 for the travel policy.",
+            "The booking system returned account code ND-407 for the travel voucher.",
+            "The booking system returned reference code pending for the travel voucher.",
+            "The booking system returned reference code for the travel voucher.",
+        ],
+    );
+}
+
+#[test]
 fn a_report_has_the_requested_speaker_and_topic() {
     let query = "What did Eloise Trent say about the stage curtain?";
     check(

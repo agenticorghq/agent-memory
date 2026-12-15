@@ -23,7 +23,9 @@ pub(super) fn has_relative_boundary(query: Words<'_>, observed: Words<'_>) -> bo
 fn scope_start(words: Words<'_>) -> Option<usize> {
     let at = first_link(words);
     let scope = words.get(at..)?;
-    (matches!(first(scope), "for" | "during" | "before" | "after") && value(&scope[1..]) && first_link(&scope[1..]) == scope.len() - 1)
+    (matches!(first(scope), "to" | "for" | "during" | "before" | "after")
+        && value(&scope[1..])
+        && first_link(&scope[1..]) == scope.len() - 1)
         .then_some(at)
 }
 
@@ -77,7 +79,7 @@ fn directive(query: Words<'_>, source: Words<'_>, query_text: &str, text: &str, 
         .take_while(|(i, _)| *i < first_link(asked))
         .any(|(i, verb)| {
             !article(&asked[0])
-                && raw(&asked[i - 1]).ends_with('s')
+                && (raw(&asked[i - 1]).ends_with('s') || matches!(raw(&asked[i - 1]), "people" | "children"))
                 && asked[..i]
                     .iter()
                     .all(|w| raw(w) != "s" && query_text[w.start..w.end].chars().all(char::is_lowercase))
@@ -95,6 +97,11 @@ fn reported(query: Words<'_>, source: Words<'_>, text: &str, speaker: Speaker<'_
     };
     let label = &query[1..aux];
     let rest = &query[aux + 1..];
+    if let Some((verb, owner)) = rest.split_last() {
+        if raw(verb) == "have" && raw(&query[aux]) != "did" && concrete(label) && !owner.is_empty() {
+            return attributed_field(label, owner, source, text, speaker);
+        }
+    }
     let Some(scope) = scope_start(rest) else { return false };
     let Some((verb, actor)) = rest[..scope].split_last() else {
         return false;
@@ -117,8 +124,31 @@ fn reported(query: Words<'_>, source: Words<'_>, text: &str, speaker: Speaker<'_
 fn reporting_value(verb: &str) -> bool {
     matches!(
         predicate(verb).as_str(),
-        "give" | "list" | "record" | "state" | "specifi" | "report" | "document" | "show" | "indic"
+        "give" | "list" | "record" | "state" | "specifi" | "report" | "document" | "show" | "indic" | "return"
     )
+}
+
+// An explicit field in a lookup result may precede the object it
+// describes. Require the exact owner and field on either side of the
+// value, and never infer a person or property from the value itself.
+fn attributed_field(label: Words<'_>, owner: Words<'_>, source: Words<'_>, text: &str, speaker: Speaker<'_>) -> bool {
+    let Some(at) = source.iter().position(|w| reporting_value(raw(w))) else {
+        return false;
+    };
+    let reporter = bare(&source[..at]);
+    if !concrete(reporter) || reporter.iter().any(|w| pending(raw(w))) {
+        return false;
+    }
+    let body = &source[at + 1..];
+    let end = first_link(body);
+    let (observed, scope) = body.split_at(end);
+    if first(scope) != "for" || !phrase(owner, &scope[1..], speaker, false) {
+        return false;
+    }
+    let Some((field, answer)) = bare(observed).split_at_checked(bare(label).len()) else {
+        return false;
+    };
+    noun(bare(label), field) && typed(label, answer, text)
 }
 
 fn concrete(answer: Words<'_>) -> bool {
