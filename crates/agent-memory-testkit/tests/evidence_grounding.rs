@@ -126,6 +126,24 @@ fn discussion_leads_are_qualified_and_only_if_delivered() {
 }
 
 #[test]
+fn preferred_material_is_context_and_does_not_prove_ownership() {
+    both(|kind| {
+        let f = fx(kind);
+        f.admin(
+            "Remember",
+            json!({"content_trust":"person"}),
+            json!({"kind":"event","text":"Oak has been my preferred material for desk tops."}),
+        );
+        f.settle();
+        let out = f.recall("What material are my preferred desk tops?", json!({}), "text");
+        assert_eq!(out["data"]["answer_status"], "ambiguous", "{kind:?} {out}");
+        assert!(out["meta"]["warnings"].to_string().contains("conversation_context_only"));
+        assert!(out["data"]["text"].to_string().contains("Oak"));
+        assert_absent(&f.recall("What material are my desk tops?", json!({}), "text"), &["Oak"]);
+    });
+}
+
+#[test]
 fn a_personal_statement_beyond_the_gist_is_delivered_or_withheld_as_a_unit() {
     both(|kind| {
         let f = fx(kind);

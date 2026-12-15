@@ -9,10 +9,15 @@ use std::collections::HashSet;
 const QUERY_BYTES: usize = 384;
 const QUERY_TOKENS: usize = 48;
 
+struct Topic {
+    terms: HashSet<String>,
+    goal: Option<Vec<String>>,
+}
+
 pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, String)>> {
     let anchors = anchors(query)?;
     let mut selected = Vec::new();
-    if anchors.len() < 2 {
+    if anchors.terms.len() < 2 {
         return Some(selected);
     }
     for row in rows.iter().take(24) {
@@ -31,7 +36,7 @@ pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, Strin
     Some(selected)
 }
 
-fn anchors(query: &str) -> Option<HashSet<String>> {
+fn anchors(query: &str) -> Option<Topic> {
     if query.len() > QUERY_BYTES {
         return None;
     }
@@ -63,7 +68,10 @@ fn anchors(query: &str) -> Option<HashSet<String>> {
         // first-person description of a problem or goal.
         if !matches!(
             advice(opening(request))?,
-            [] | ["for", "me" | "us" | "this" | "that"] | ["about" | "on" | "with", "this" | "that"]
+            [] | ["for", "me" | "us" | "this" | "that"]
+                | ["about" | "on" | "with", "this" | "that"]
+                | ["about" | "on", "how", "to", "get", "started"]
+                | ["ways", "to", "get", "started"]
         ) {
             return None;
         }
@@ -92,7 +100,24 @@ fn anchors(query: &str) -> Option<HashSet<String>> {
     } else {
         request(&tokens)?
     };
-    if topic.iter().any(|word| {
+    if unsupported(topic) {
+        return None;
+    }
+    let actionable = first_break.is_some()
+        && match topic {
+            ["to", action, ..] => topical(action),
+            [action, ..] => action.ends_with("ing") && topical(action),
+            _ => false,
+        };
+    let terms: Vec<_> = topic.iter().filter(|w| topical(w)).map(|w| fts::stem(w)).collect();
+    Some(Topic {
+        terms: terms.iter().cloned().collect(),
+        goal: actionable.then_some(terms),
+    })
+}
+
+fn unsupported(topic: &[&str]) -> bool {
+    topic.iter().any(|word| {
         blocked(word)
             || matches!(
                 *word,
@@ -135,10 +160,6 @@ fn anchors(query: &str) -> Option<HashSet<String>> {
     }) || topic
         .windows(2)
         .any(|p| matches!(p[0], "and" | "also" | "then") && matches!(p[1], "tell" | "show" | "give" | "list" | "report" | "need"))
-    {
-        return None;
-    }
-    Some(topic.iter().filter(|w| topical(w)).map(|w| fts::stem(w)).collect())
 }
 
 fn opening<'a>(words: &'a [&'a str]) -> &'a [&'a str] {
@@ -156,16 +177,65 @@ fn request<'a>(words: &'a [&'a str]) -> Option<&'a [&'a str]> {
 }
 
 fn problem<'a>(words: &'a [&'a str]) -> Option<&'a [&'a str]> {
-    match words {
-        ["i", "am" | "m", "struggling" | "trying", topic @ ..]
-        | ["i", "am" | "m", "looking", "for", "ideas" | "ways" | "advice", topic @ ..]
-        | ["i", "struggle", "with", topic @ ..]
-        | ["i", "have", "a", "problem", "with", topic @ ..]
-        | ["i", "have", "trouble", "with", topic @ ..]
-        | ["i", "m" | "am", "having", "trouble", "with", topic @ ..]
-        | ["i", "need", "help", "with", topic @ ..] => Some(topic),
-        _ => None,
+    let words = words.strip_prefix(&["i"])?;
+    let topic = match words {
+        ["am" | "m", rest @ ..] | ["have" | "ve", "been", rest @ ..] => match rest {
+            ["struggling" | "trying" | "working" | "wanting" | "meaning" | "hoping", topic @ ..]
+            | ["thinking", "about" | "of", topic @ ..]
+            | ["considering", topic @ ..]
+            | ["having", "trouble", "with", topic @ ..]
+            | ["looking", "for", "ideas" | "ways" | "advice" | "help", topic @ ..] => topic,
+            _ => return None,
+        },
+        ["struggle", "with", topic @ ..]
+        | ["have", "a", "problem", "with", topic @ ..]
+        | ["have", "trouble", "with", topic @ ..]
+        | ["need", "help", "with", topic @ ..] => topic,
+        ["want" | "hope" | "need", "to", ..] => &words[1..],
+        ["would" | "d", "like", "to", ..] => &words[2..],
+        ["have" | "ve", "thought", "about" | "of", topic @ ..] => topic,
+        _ => return None,
+    };
+    Some(goal_topic(topic))
+}
+
+fn goal_topic<'a>(topic: &'a [&'a str]) -> &'a [&'a str] {
+    let topic = match topic {
+        ["with" | "on" | "for", rest @ ..] => rest,
+        _ => topic,
+    };
+    match topic {
+        ["to", "find" | "get", "help" | "advice", "with" | "on", rest @ ..]
+        | ["find" | "get" | "finding" | "getting", "help" | "advice", "with" | "on", rest @ ..] => rest,
+        ["trying" | "ways" | "how", "to", ..] => &topic[1..],
+        ["to", "find", "ways", "to", ..] => &topic[3..],
+        ["to", "get", "better", "at", rest @ ..] | ["get" | "getting", "better", "at", rest @ ..] => rest,
+        _ => topic,
     }
+}
+
+fn prior_goal(words: &[&str], topic: &Topic) -> bool {
+    let Some(required) = &topic.goal else {
+        return false;
+    };
+    let goal = match words {
+        ["how", "can" | "could" | "should", "i", rest @ ..]
+        | ["what", "can" | "should", "i", "do", "to", rest @ ..]
+        | ["can" | "could", "you", "help", "me", rest @ ..] => rest,
+        _ => return false,
+    };
+    let goal = goal_topic(goal);
+    let goal = goal.strip_prefix(&["to"]).unwrap_or(goal);
+    if unsupported(goal) {
+        return false;
+    }
+    // Keep the action and direct target together before another action.
+    let mut terms = goal
+        .iter()
+        .take_while(|word| !matches!(**word, "and" | "or" | "then"))
+        .filter(|word| topical(word))
+        .map(|word| fts::stem(word));
+    topic.terms.len() >= 2 && required.iter().all(|word| terms.next().as_ref() == Some(word))
 }
 
 fn discussion<'a>(words: &'a [&'a str]) -> Option<&'a [&'a str]> {
@@ -297,7 +367,7 @@ fn boundary(text: &str, i: usize, c: char) -> bool {
     }
 }
 
-fn quotation<'a>(text: &'a str, anchors: &HashSet<String>) -> Option<&'a str> {
+fn quotation<'a>(text: &'a str, anchors: &Topic) -> Option<&'a str> {
     let window = passage_window(text);
     let end = window.len();
     let mut start = 0;
@@ -310,15 +380,14 @@ fn quotation<'a>(text: &'a str, anchors: &HashSet<String>) -> Option<&'a str> {
             let passage = text[start..end].trim();
             start = end;
             (passage.len() <= GIST_MAX
-                && !matches!(mark, Some('?' | '？'))
                 && !passage.contains(['…', '\u{fffd}'])
                 && !passage.contains("...")
-                && relevant(passage, anchors))
+                && relevant(passage, anchors, matches!(mark, Some('?' | '？'))))
             .then_some(passage)
         })
 }
 
-fn relevant(passage: &str, anchors: &HashSet<String>) -> bool {
+fn relevant(passage: &str, anchors: &Topic, question: bool) -> bool {
     let words = fts::unicode61(passage);
     if words.iter().any(|word| {
         blocked(&word.text)
@@ -330,6 +399,15 @@ fn relevant(passage: &str, anchors: &HashSet<String>) -> bool {
     {
         return false;
     }
+    let openings = [
+        "who", "what", "where", "why", "when", "how", "which", "did", "do", "does", "is", "are", "can", "could", "should",
+    ];
+    if question || words.first().is_some_and(|word| openings.contains(&word.text.as_str())) {
+        let tokens: Vec<_> = words.iter().map(|word| word.text.as_str()).collect();
+        return !passage.contains([',', ':', '：'])
+            && !tokens.iter().any(|word| matches!(*word, "but" | "while" | "whereas" | "however"))
+            && prior_goal(&tokens, anchors);
+    }
     // An anchor in a separate clause does not complete the first topic.
     words
         .split(|word| matches!(word.text.as_str(), "but" | "while" | "whereas" | "however"))
@@ -339,7 +417,7 @@ fn relevant(passage: &str, anchors: &HashSet<String>) -> bool {
                 .filter(|word| topical(&word.text))
                 .map(|word| fts::stem(&word.text))
                 .collect();
-            anchors.is_subset(&terms) && terms.len() > anchors.len()
+            anchors.terms.is_subset(&terms) && terms.len() > anchors.terms.len()
         })
 }
 

@@ -74,12 +74,84 @@ fn a_problem_can_supply_the_topic_of_open_advice() {
 }
 
 #[test]
+fn reflections_and_contracted_setups_retain_the_goal() {
+    for (query, passage) in [
+        (
+            "I’ve been hoping to keep ceramic glazes from cracking. Any suggestions?",
+            "A slower cooling cycle helps keep ceramic glazes from cracking.",
+        ),
+        (
+            "I've been thinking about ways to prevent lint buildup. Can you suggest ways to get started?",
+            "Cleaning the filter every week helps prevent lint buildup.",
+        ),
+        (
+            "I'd like to get better at sketching marine birds. Any ideas?",
+            "A field notebook is helpful for sketching marine birds.",
+        ),
+        (
+            "I've been trying to find help with polishing jade beads. Any ideas?",
+            "Diamond paste works for polishing jade beads.",
+        ),
+    ] {
+        let keys = anchors(query).unwrap();
+        assert_eq!(quotation(passage, &keys), Some(passage));
+    }
+
+    for query in [
+        "I've been wondering whether my ceramic glazes cracked. Any ideas?",
+        "I've been trying to find ways to remember which kiln I used. Any ideas?",
+        "I'd like to sketch marine birds. Can you tell me what I sketched before?",
+        "I've been thinking about washing the filter. Did I clean it? Any ideas?",
+        "I haven't been trying to prevent lint buildup. Any suggestions?",
+    ] {
+        assert!(anchors(query).is_none(), "{query}");
+    }
+}
+
+#[test]
+fn interrogative_context_requires_the_same_first_person_goal() {
+    let keys = anchors("I’ve been thinking about restoring brass hinges. Any advice?").unwrap();
+    for passage in [
+        "How can I restore brass hinges?",
+        "How can I restore the brass hinges with household supplies?",
+        "Could you help me with restoring brass hinges?",
+        "How can I get better at restoring brass hinges?",
+        "What should I do to restore brass hinges?",
+        "How can I restore brass hinges",
+    ] {
+        assert_eq!(quotation(passage, &keys), Some(passage));
+    }
+    for passage in [
+        "How can I restore steel hinges?",
+        "How can I restore a case for brass hinges?",
+        "How can I restore brass handles and polish hinges?",
+        "How can I polish restored brass hinges?",
+        "How can she restore brass hinges?",
+        "How can I avoid restoring brass hinges?",
+        "Did I restore brass hinges with oil?",
+        "Did I restore brass hinges with oil",
+        "Could you help me remember whether I restored the brass hinges?",
+        "How can I restore brass hinges if I can borrow some lacquer?",
+    ] {
+        assert!(quotation(passage, &keys).is_none(), "{passage}");
+    }
+    for query in [
+        "Any advice for restoring brass hinges?",
+        "I’ve been thinking about brass hinges. Any ideas?",
+        "I’ve been thinking about ways to restore. Any ideas?",
+    ] {
+        let keys = anchors(query).unwrap();
+        assert!(quotation("How can I restore brass hinges?", &keys).is_none(), "{query}");
+    }
+}
+
+#[test]
 fn requires_distinctive_terms_in_one_passage() {
     let query = "Do you have tips for brass hinges?";
     let keys = anchors(query).unwrap();
     assert_eq!(select(query, &[]), Some(Vec::new()));
     assert_eq!(select("Any advice about hinges?", &[]), Some(Vec::new()));
-    assert_eq!(anchors("Any advice about hinges and hinged?").unwrap().len(), 1);
+    assert_eq!(anchors("Any advice about hinges and hinged?").unwrap().terms.len(), 1);
     assert_eq!(
         quotation("A nylon brush cleans brass hinges gently.", &keys),
         Some("A nylon brush cleans brass hinges gently.")

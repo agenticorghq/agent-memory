@@ -328,6 +328,25 @@ pub(super) fn decide(
     if !question {
         return observation(txn, query, &names, &eligible, &evidence, historical, proof);
     }
+    // A personal property can itself have a preference qualifier. Bind
+    // the requested object before interpreting a generic preference.
+    if conversational && !plan.time && query.len() <= 384 {
+        if let Some(matches) = personal::select(query, &eligible) {
+            *operator = Operator::Personal;
+            let ids = proof.passages(&eligible, matches);
+            // A preferred property for a class of objects does not
+            // establish which physical item the speaker currently owns.
+            if !ids.is_empty()
+                && fts::unicode61(query).windows(2).any(|p| {
+                    matches!(p[0].text.as_str(), "my" | "our") && matches!(p[1].text.as_str(), "preferred" | "favorite" | "favourite")
+                })
+            {
+                *operator = Operator::Context;
+                return Ok(Decision::Context(ids));
+            }
+            return Ok(Decision::selected(ids, vec![]));
+        }
+    }
     let typed_preference = kinds == [Kind::Preference] && scoped;
     if typed_preference && requested.len() == 1 {
         if let Some(choice) = preference::follow_up(query, &requested[0], &eligible) {
@@ -363,12 +382,6 @@ pub(super) fn decide(
     if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
         *operator = Operator::Conflict;
         return Ok(choice);
-    }
-    if conversational && !plan.time && query.len() <= 384 {
-        if let Some(matches) = personal::select(query, &eligible) {
-            *operator = Operator::Personal;
-            return Ok(Decision::selected(proof.passages(&eligible, matches), vec![]));
-        }
     }
     if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
         *operator = Operator::Property;

@@ -482,9 +482,12 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   If either observation fails to fit, Recall returns neither and omits the
   warning. A missing span alone never establishes that either event was absent.
 - `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
-  An explicit request for advice or a previous discussion may produce
+  An explicit request for advice, a previous discussion or the
+  attributes of a favorite item may produce
   `ambiguous` with the warning `conversation_context_only`. In this case
-  the memories supply related passages. Ask for clarification before
+  the memories supply related passages. For example, a preferred
+  brand for a product cannot establish which product the speaker
+  currently owns. Ask for clarification before
   relying on them as a factual answer or an enduring user preference.
   Each delivered line carries the qualification. The warning is absent
   when no such passage fits. A quotation beyond the usual 400-byte

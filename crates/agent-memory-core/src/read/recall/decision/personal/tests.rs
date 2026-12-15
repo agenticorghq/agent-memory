@@ -49,6 +49,41 @@ fn row(rid: u64, text: &str) -> Memory {
 }
 
 #[test]
+fn explicitly_scoped_choice_is_distinct_from_ownership() {
+    let r = row(9, "Linen has been my favourite material to date for travel shirts.");
+    assert_eq!(select("What material are my favorite travel shirts?", &[&r]).unwrap().len(), 1);
+    for q in ["What material are my travel shirts?", "What material are my favorite dress shirts?"] {
+        assert_eq!(select(q, &[&r]), Some(vec![]));
+    }
+}
+
+#[test]
+fn current_location_can_use_one_explicit_object_within_a_quoted_passage() {
+    let query = "Where do I currently store my spare cables?";
+    for quote in [
+        "I unpacked my spare cables. I currently store them in the top drawer.",
+        "I found my spare cables, I've been storing them beside my desk.",
+        "I repaired my spare cables, I have been storing them in the closet, and they're tidy.",
+    ] {
+        let report = row(10, quote);
+        assert_eq!(select(query, &[&report]), Some(vec![(report.rid, quote.to_string())]), "{quote}");
+    }
+    for text in [
+        "I unpacked my spare cables. I presently store it in the top drawer.",
+        "I organized my blue cables. I've been storing them in my bag.",
+        "I found my keys and my spare cables, I currently store them in my bag.",
+        "I unpacked my spare cables. I would store them in the top drawer.",
+        "I unpacked my spare cables. I have been storing them in my bag until yesterday.",
+        "I found my spare cables. We currently store them by the door.",
+        "I found my spare cables. I have been storing them near my desk, but I moved them.",
+        "I unpacked my spare cables. I found my keys. I currently store them in my bag.",
+        "I found my spare cables. Mina said: I currently store them in the top drawer.",
+    ] {
+        assert_eq!(select(query, &[&row(10, text)]), Some(vec![]), "{text}");
+    }
+}
+
+#[test]
 fn matches_actor_action_object_and_tense() {
     let q = "Where did I store the striped scarf?";
     let source = "I stored the striped scarf in the cedar chest.";

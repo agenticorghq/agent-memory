@@ -7,6 +7,7 @@ use crate::model::{enums::Trust, memory::Origin};
 use crate::read::recall::pack::GIST_MAX;
 
 mod possessive;
+mod reference;
 
 const QUERY_MAX: usize = 384;
 const WORD_MAX: usize = 48;
@@ -32,15 +33,35 @@ pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, Strin
     let mut selected = Vec::new();
     let mut value = None;
     for m in rows.iter().take(24).filter(|m| self_report(m)) {
-        for sentence in sentences(&m.text) {
+        let mut previous = None;
+        let mut cursor = 0;
+        let window = passage_window(&m.text);
+        for (start, sentence) in sentences(&m.text) {
+            let adjacent = previous.filter(|_| window[cursor..start].trim().is_empty());
+            previous = Some(start);
+            cursor = start + sentence.len();
             let Some(clause) = assertion(sentence) else {
                 continue;
             };
-            let Some(answer) = possessive
+            let direct = possessive
                 .as_ref()
                 .and_then(|question| question.answer(clause))
-                .or_else(|| action.as_ref().and_then(|question| question.answer(clause)))
-            else {
+                .or_else(|| action.as_ref().and_then(|question| question.answer(clause)));
+            let Some((answer, passage)) = direct.map(|a| (a, sentence)).or_else(|| {
+                let question = action.as_ref()?;
+                if let Some((first, second)) = clause.split_once([',', ';']) {
+                    if let Some(answer) = reference::resolve(question, first, second.trim()) {
+                        return Some((answer, sentence));
+                    }
+                }
+                let from = adjacent?;
+                let pair = &window[from..cursor];
+                if pair.len() > GIST_MAX {
+                    return None;
+                }
+                let setup = assertion(window[from..start].trim())?;
+                Some((reference::resolve(question, setup, clause)?, pair))
+            }) else {
                 continue;
             };
             let Answer::Value(answer) = answer else {
@@ -51,7 +72,7 @@ pub(super) fn select(query: &str, rows: &[&Memory]) -> Option<Vec<(MemRid, Strin
             }
             value = Some(answer);
             if selected.len() < 3 && !selected.iter().any(|(id, _)| *id == m.rid) {
-                selected.push((m.rid, sentence.to_owned()));
+                selected.push((m.rid, passage.to_owned()));
             }
         }
     }
@@ -493,7 +514,7 @@ fn place(phrase: &[Word<'_>]) -> bool {
     noun(phrase)
         && phrase
             .iter()
-            .any(|w| article(w) || w.raw.starts_with(char::is_uppercase) || matches!(w.lower(), "home" | "work" | "school"))
+            .any(|w| article(w) || w.raw.starts_with(char::is_uppercase) || matches!(w.lower(), "home" | "work" | "school" | "my" | "our"))
         && !phrase.iter().any(|w| {
             [
                 "monday",
@@ -549,7 +570,7 @@ fn phrase_key(relation: &str, words: &[Word<'_>]) -> String {
 
 /// Bound the scan without accepting the truncated tail. An inner quote
 /// has its own speaker even when punctuation precedes a first-person verb.
-fn sentences(text: &str) -> impl Iterator<Item = &str> {
+fn sentences(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let window = passage_window(text);
     let end = window.len();
     let mut start = 0;
@@ -600,16 +621,16 @@ fn sentences(text: &str) -> impl Iterator<Item = &str> {
                 _ => false,
             };
             if mark {
-                let sentence = text[start..i + c.len_utf8()].trim();
+                let part = text[start..i + c.len_utf8()].trim_start();
                 start = i + c.len_utf8();
                 if !marked_line {
-                    return Some(sentence);
+                    return Some((start - part.len(), part.trim_end()));
                 }
             }
         }
-        let tail = &text[start..end].trim();
+        let tail = text[start..end].trim_start();
         start = end;
-        (end == text.len() && quoted.is_none() && !marked_line && !tail.is_empty()).then_some(*tail)
+        (end == text.len() && quoted.is_none() && !marked_line && !tail.is_empty()).then_some((end - tail.len(), tail.trim_end()))
     })
 }
 
