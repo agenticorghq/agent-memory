@@ -41,6 +41,17 @@ pub(super) fn obliques(words: &[&str]) -> Vec<Argument> {
         .collect()
 }
 
+pub(super) fn leading_location(words: &[&str]) -> Option<Argument> {
+    if matches!(words.first(), Some(&("at" | "in"))) {
+        obliques(words)
+            .into_iter()
+            .next()
+            .filter(|arg| matches!(arg.relation.as_str(), "at" | "in"))
+    } else {
+        None
+    }
+}
+
 impl Argument {
     pub(super) fn origin_is(&self, actor: &BTreeSet<String>) -> bool {
         self.relation == "from" && !actor.is_empty() && *actor == self.terms
@@ -56,6 +67,12 @@ impl Argument {
 
     pub(super) fn same_context(&self, observed: &Self) -> bool {
         self.relation == observed.relation && self.names_object(observed.head.as_deref(), &observed.terms)
+    }
+
+    pub(super) fn same_location(&self, observed: &Self) -> bool {
+        matches!(self.relation.as_str(), "at" | "in")
+            && matches!(observed.relation.as_str(), "at" | "in")
+            && self.names_object(observed.head.as_deref(), &observed.terms)
     }
 
     pub(super) fn names_object(&self, head: Option<&str>, anchors: &BTreeSet<String>) -> bool {
@@ -84,6 +101,9 @@ impl Argument {
 /// A deverbal noun can share a productive suffix with its verb. Require a
 /// substantial lexical base and leave the actor and argument checks to the caller.
 pub(super) fn deverbal_base(word: &str) -> Option<String> {
+    if let Some(base) = word.strip_suffix("ification").filter(|base| base.len() >= 3) {
+        return Some(event_term(&format!("{base}ify")));
+    }
     ["ation", "ition", "tion", "ment", "ance", "ence", "al"]
         .iter()
         .any(|suffix| word.strip_suffix(suffix).is_some_and(|base| base.len() >= 5))

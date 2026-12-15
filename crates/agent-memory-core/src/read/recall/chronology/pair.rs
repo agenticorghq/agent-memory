@@ -65,7 +65,10 @@ pub(super) fn select<'a>(
     }
     let left_norm = left.normalized();
     let right_norm = right.normalized();
-    if (left_norm.is_subset(&right_norm) || right_norm.is_subset(&left_norm)) && !disjoint(&left.windows, &right.windows) {
+    if (left_norm.is_subset(&right_norm) || right_norm.is_subset(&left_norm))
+        && !left.reverses_roles(&right)
+        && !disjoint(&left.windows, &right.windows)
+    {
         return Some(Selection::Unsupported);
     }
 
@@ -79,6 +82,7 @@ pub(super) fn select<'a>(
         .map(|i| terms(left.words[..i].iter().copied()))
         .unwrap_or_default();
     let bounded = shared_windows.is_some();
+    let location = (!bounded).then(|| roles::leading_location(scope)).flatten();
     for event in events.filter(|event| contains(&shared_windows, event.valid_from)) {
         for mut clause in source_clauses(event) {
             if !shared.is_subset(&clause.literal) {
@@ -88,6 +92,18 @@ pub(super) fn select<'a>(
             // the second completion. Do not mix sites or owners.
             if !clause.completed.is_empty() && !owner.is_subset(&clause.literal) {
                 continue;
+            }
+            if let Some(requested) = &location {
+                clause.actions.retain(|(action, _)| {
+                    clause
+                        .location
+                        .iter()
+                        .chain(&action.arguments)
+                        .any(|found| requested.same_location(found))
+                });
+                if clause.actions.is_empty() {
+                    continue;
+                }
             }
             if shared_topic {
                 let head = source::label_head(scope);
@@ -306,6 +322,17 @@ impl<'q> Endpoint<'q> {
             terms.insert(&action.predicate);
         }
         terms
+    }
+
+    fn reverses_roles(&self, other: &Self) -> bool {
+        matches!((&self.action, &other.action), (Some(a), Some(b))
+            if !a.actor.is_empty()
+                && !b.actor.is_empty()
+                && a.actor != b.actor
+                && a.head.is_some()
+                && b.head.is_some()
+                && a.actor == b.object
+                && b.actor == a.object)
     }
 
     fn possessive_activity(&self) -> bool {

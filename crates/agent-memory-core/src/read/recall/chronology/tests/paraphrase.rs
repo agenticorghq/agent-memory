@@ -118,3 +118,94 @@ fn a_numbered_occurrence_and_implicit_actor_must_agree() {
         assert_eq!(select(query, now, &[&rehearsal, &other]), Some(Selection::Unsupported), "{text}");
     }
 }
+
+#[test]
+fn a_shared_location_and_result_clause_keep_the_occurrence_local() {
+    let now = day(2024, 6, 8);
+    let sign = event(
+        751,
+        day(2024, 6, 2),
+        "At Cedar Annex, Mira Sen signed the pressure inspection on June 2, clearing the line for restart.",
+    );
+    let dispatch = event(752, day(2024, 6, 5), "Lee Orr dispatched the crate in Cedar Annex on June 5.");
+    let query = "At Cedar Annex, how many days between Mira Sen's signing of the pressure inspection and Lee Orr's dispatch of the crate?";
+    assert_eq!(
+        select(query, now, &[&dispatch, &sign]),
+        Some(Selection::Pair([sign.rid, dispatch.rid]))
+    );
+    let offset_text =
+        "At Cedar Annex, Mira Sen signed the pressure inspection at 2024-06-01T23:30:00-03:00, clearing the line for restart.";
+    let offset = event(755, sign.valid_from, offset_text);
+    let wrong_day = event(756, sign.valid_from - DAY, offset_text);
+    assert_eq!(
+        select(query, now, &[&dispatch, &offset]),
+        Some(Selection::Pair([offset.rid, dispatch.rid]))
+    );
+    assert!(!matches!(select(query, now, &[&dispatch, &wrong_day]), Some(Selection::Pair(_))));
+    assert_eq!(select(query, now, &[&sign]), Some(Selection::Unsupported));
+    for text in [
+        "Mira Sen signed the pressure inspection for Cedar Annex on June 2.",
+        "Lee Orr signed the pressure inspection for Mira Sen at Cedar Annex on June 2.",
+        "Mira Sen signed the pressure inspection form at Cedar Annex on June 2.",
+    ] {
+        let other = event(753, sign.valid_from, text);
+        assert_eq!(select(query, now, &[&dispatch, &other]), Some(Selection::Unsupported), "{text}");
+    }
+    for text in [
+        "At Cedar Annex, Mira Sen signed the pressure inspection, clearing the line for restart on June 2.",
+        "On June 2, the log says that Mira Sen signed the pressure inspection at Cedar Annex.",
+    ] {
+        let other = event(754, sign.valid_from, text);
+        assert!(
+            !matches!(select(query, now, &[&dispatch, &other]), Some(Selection::Pair(_))),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn reversing_actor_and_object_names_two_distinct_occurrences() {
+    let now = day(2024, 6, 8);
+    let first = event(761, day(2024, 6, 2), "Aria Chen photographed Ben Malik on June 2.");
+    let last = event(762, day(2024, 6, 5), "Aria Chen was photographed by Ben Malik on June 5.");
+    let query = "How many days between Aria Chen's photographing of Ben Malik and Ben Malik's photographing of Aria Chen?";
+    assert_eq!(select(query, now, &[&last, &first]), Some(Selection::Pair([first.rid, last.rid])));
+    assert_eq!(select(query, now, &[&first]), Some(Selection::Unsupported));
+    for text in [
+        "Aria Chen photographed Ben Malik on June 5.",
+        "Ben Malik photographed an assistant for Aria Chen on June 5.",
+    ] {
+        let other = event(763, last.valid_from, text);
+        assert_eq!(select(query, now, &[&first, &other]), Some(Selection::Unsupported), "{text}");
+    }
+}
+
+#[test]
+fn an_explicitly_occurring_nominal_subject_can_prove_a_verbal_request() {
+    let now = day(2024, 5, 18);
+    let sensor = event(771, day(2024, 5, 15), "Lee shipped the sensor on May 15.");
+    let query = "How many days between Uma certifying the bridge gauge and Lee shipping the sensor?";
+    let gauge = event(
+        772,
+        day(2024, 5, 10),
+        "The certification of the bridge gauge by Uma took place on May 10.",
+    );
+    assert_eq!(
+        select(query, now, &[&sensor, &gauge]),
+        Some(Selection::Pair([gauge.rid, sensor.rid]))
+    );
+    let nominal_query = "How many days between the certification of the bridge gauge by Uma and Lee shipping the sensor?";
+    let verbal = event(774, gauge.valid_from, "Uma certified the bridge gauge on May 10.");
+    assert_eq!(
+        select(nominal_query, now, &[&sensor, &verbal]),
+        Some(Selection::Pair([verbal.rid, sensor.rid]))
+    );
+    for text in [
+        "The review of the certification of the bridge gauge by Uma took place on May 10.",
+        "The certification of the bridge gauge by Uma was scheduled for May 10.",
+        "The certification of the bridge gauge by Uma was recorded on May 10.",
+    ] {
+        let other = event(773, gauge.valid_from, text);
+        assert_eq!(select(query, now, &[&sensor, &other]), Some(Selection::Unsupported), "{text}");
+    }
+}

@@ -18,7 +18,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
     let gap = |i: usize| &query[tokens[i - 1].end..tokens[i].start];
     if matches!(
         words.first(),
-        Some(&("for" | "on" | "in" | "during" | "over" | "within" | "since" | "last" | "this" | "yesterday"))
+        Some(&("for" | "at" | "on" | "in" | "during" | "over" | "within" | "since" | "last" | "this" | "yesterday"))
     ) {
         if let Some(i) = (1..words.len()).find(|&i| gap(i).contains(',')) {
             if let Some(endpoints) = pair_request(&words[i..]) {

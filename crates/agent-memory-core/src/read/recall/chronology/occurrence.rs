@@ -1,6 +1,6 @@
 //! Validate the day attached to a local occurrence assertion.
 
-use super::{dates, elapsed_days, relative_day, temporal, FtsToken, Memory, NumericDateOrder, DAY};
+use super::{calendar_word, dates, elapsed_days, relative_day, temporal, FtsToken, Memory, NumericDateOrder, DAY};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DayProof {
@@ -10,6 +10,36 @@ pub(super) enum DayProof {
     Explicit,
     /// The available date is approximate, unattached, or disagrees.
     Unverified,
+}
+
+pub(super) fn date_frame(words: &[&str]) -> bool {
+    words.iter().enumerate().all(|(i, w)| {
+        calendar_word(words, i)
+            || matches!(
+                *w,
+                "on" | "at" | "in" | "during" | "the" | "of" | "last" | "this" | "ago" | "before"
+            )
+    })
+}
+
+pub(super) fn indirect(words: &[&str]) -> bool {
+    words
+        .iter()
+        .any(|w| matches!(*w, "after" | "before" | "since" | "until" | "while" | "because" | "that"))
+}
+
+/// A comma-delimited result or relative clause may have its own object
+/// and date. Keep its words out of the primary action and its arguments.
+pub(super) fn main_assertion<'a, 'q>(text: &str, tokens: &[FtsToken], words: &[&str], body: &'a [&'q str]) -> &'a [&'q str] {
+    let Some(offset) = body.first().and_then(|first| words.iter().position(|w| std::ptr::eq(w, first))) else {
+        return body;
+    };
+    let boundary = (1..body.len()).find(|&i| {
+        let next = body[i];
+        (matches!(next, "which" | "who") || next.len() > 4 && next.ends_with("ing"))
+            && text[tokens[offset + i - 1].end..tokens[offset + i].start].contains(',')
+    });
+    boundary.map_or(body, |i| &body[..i])
 }
 
 pub(super) fn day_proof(event: &Memory, text: &str, tokens: &[FtsToken]) -> DayProof {

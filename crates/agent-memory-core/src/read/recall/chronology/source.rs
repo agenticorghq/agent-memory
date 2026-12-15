@@ -19,6 +19,7 @@ pub(super) struct Clause {
     pub actions: Vec<(Action, BTreeSet<String>)>,
     pub assertion: Assertion,
     pub date: DayProof,
+    pub location: Option<Argument>,
     /// Ordered subject of an explicit passive completion. A gerund
     /// inside this phrase can name the activity, not another actor.
     pub completed: Vec<String>,
@@ -99,10 +100,11 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
                     && (matches!(
                         main.first(),
                         Some(&("on" | "at" | "in" | "for" | "during" | "according" | "as" | "yesterday" | "today" | "last" | "this"))
-                    ) || date_frame(&main[..=*i]) && proof(&main[..=*i]) != DayProof::Stored)
+                    ) || occurrence::date_frame(&main[..=*i]) && proof(&main[..=*i]) != DayProof::Stored)
             })
             .filter(|_| main.as_ptr() == words.as_ptr());
         let body = frame.map_or(main, |i| &main[i + 1..]);
+        let body = occurrence::main_assertion(text, &tokens, &words, body);
         let alternative_dates = if let Some(i) = body.iter().position(|w| *w == "or") {
             if !body[i + 1..].first().is_some_and(|w| is_calendar_start(w)) {
                 continue;
@@ -115,11 +117,12 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         let frame_date = frame.filter(|_| !report_frame).map_or(DayProof::Stored, |i| {
             let prefix = &main[..=i];
             match proof(prefix) {
-                DayProof::Explicit if !date_frame(prefix) => DayProof::Unverified,
+                DayProof::Explicit if !occurrence::date_frame(prefix) => DayProof::Unverified,
                 date => date,
             }
         });
-        let detached_date = sentences.len() > 1 || (main.len() != words.len() || indirect(body)) && proof(&words) != DayProof::Stored;
+        let detached_date =
+            sentences.len() > 1 || (body.len() != words.len() || occurrence::indirect(body)) && proof(&words) != DayProof::Stored;
         let coordinated_date = body.iter().any(|w| matches!(*w, "and" | "but" | "while" | "then")) && proof(body) != DayProof::Stored;
         let date = |local: &[&str]| {
             if alternative_dates {
@@ -205,6 +208,7 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         if let Some(i) = frame {
             let scope = terms(main[..=i].iter().copied());
             current.literal.extend(scope.iter().cloned());
+            current.location = roles::leading_location(&main[..=i]);
             for (_, local) in &mut current.actions {
                 local.extend(scope.iter().cloned());
             }
@@ -227,22 +231,6 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         clauses.push(current);
     }
     clauses
-}
-
-fn date_frame(words: &[&str]) -> bool {
-    words.iter().enumerate().all(|(i, w)| {
-        calendar_word(words, i)
-            || matches!(
-                *w,
-                "on" | "at" | "in" | "during" | "the" | "of" | "last" | "this" | "ago" | "before"
-            )
-    })
-}
-
-fn indirect(words: &[&str]) -> bool {
-    words
-        .iter()
-        .any(|w| matches!(*w, "after" | "before" | "since" | "until" | "while" | "because" | "that"))
 }
 
 pub(super) fn denied(words: &[&str]) -> bool {
@@ -532,7 +520,7 @@ pub(super) fn direct_action(words: &[&str], i: usize) -> Action {
     }
 }
 
-fn nominal(w: &str, completed: bool) -> Option<String> {
+fn nominal(w: &str, has_occurrence_syntax: bool) -> Option<String> {
     let stem = event_term(w);
     let predicate = match w {
         "delivery" => "deliv",
@@ -543,14 +531,14 @@ fn nominal(w: &str, completed: bool) -> Option<String> {
         "inspection" => "inspect",
         "repair" | "dispatch" | "purchase" | "launch" => action(&stem),
         w if w.len() > 4 && w.ends_with("ing") => action(&stem),
-        w if completed => return roles::deverbal_base(w),
+        w if has_occurrence_syntax => return roles::deverbal_base(w),
         _ => return None,
     };
     Some(predicate.into())
 }
 
 fn nominal_action(words: &[&str], i: usize, completion: Option<usize>) -> Option<Action> {
-    let predicate = nominal(words[i], completion.is_some())?;
+    let predicate = nominal(words[i], completion.is_some() || words.get(i + 1) == Some(&"of"))?;
     let prefix = &words[completion.map_or(0, |i| i + 1)..i];
     let possessive = prefix.iter().rposition(|w| *w == "s");
     let object = match &words[i + 1..] {
@@ -702,7 +690,11 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
                 .find_map(|(j, _)| nominal_action(local, j, Some(i)))
             {
                 action = inner;
-            } else if let Some(inner) = local.iter().enumerate().take(i).find_map(|(j, _)| nominal_action(local, j, None)) {
+            } else if let Some(inner) = (0..i).find_map(|j| nominal_action(local, j, None)) {
+                action = inner;
+            }
+        } else if matches!(word, "occurred" | "happened") || matches!(&local[i..], ["took", "place", ..]) {
+            if let Some(inner) = nominal_subject(&local[..i]) {
                 action = inner;
             }
         }
@@ -750,6 +742,15 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
     actions
 }
 
+fn nominal_subject(words: &[&str]) -> Option<Action> {
+    words
+        .iter()
+        .take_while(|w| !boundary(w))
+        .enumerate()
+        .find_map(|(i, _)| nominal_action(words, i, None))
+        .filter(|action| action.head.is_some())
+}
+
 fn source_clause(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]) -> DayProof) -> Clause {
     let completed = words
         .windows(2)
@@ -789,6 +790,7 @@ fn source_clause(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]) -
         actions,
         assertion,
         date,
+        location: None,
         completed,
     }
 }
