@@ -10,16 +10,28 @@ Use the [M14 verification commands](m14-verification.md) and
 | M14 | `b819dde` | Fresh release benchmark, CLI and daemon for the public sample, service and independent comparison |
 | M14 | `ac01192` | Previously completed 36-history regression and two evidence matrices |
 | M14 | `92a84b2` | Published [archive](m14-scale.md) and engine reference measurements, taken before the final M14 event correction |
-| M15 | `256aedd` | Integrated reader for regression and service tests |
+| M15 pilot | `256aedd` | First public, matrix and service diagnostics |
+| M15 pilot | `365b22d` | Follow-up reader, public sample and matrix diagnostics |
+| M15 | `a4ef046` | Integrated reader with the calendar correction for the full comparison |
 | New audit | [Manifest](m15-independent.sha256) at `e26458c` | Four new histories, 44 checks per history |
 
 The production and test sources for `ac01192` and `b819dde` match.
 Verify that with `git diff --exit-code ac01192 b819dde -- apps crates proto Cargo.*`.
 For an independent replay set `group=15` in the M14 procedure. Use
-`b819dde` as the first version and the reviewed candidate as the
+`b819dde` as the first version and `a4ef046` as the
 second. The control author worked from the fixture contract and
 generator only. The history shape and chronology tests ran in a
 separate export before integrated scoring.
+
+The two pilots each lost five cases in the same disclosed timeline
+on both stores. In a passive completion the reader could incorrectly
+interpret a venue name with an action-noun suffix as the completed
+activity. Adding the outer location to the subject alone did not
+resolve this. The candidate stops looking for a direct object at the
+first prepositional boundary, matching the query parser. A synthetic
+test reproduced the error with an unrelated venue before this change.
+It checks three venues and three nearby counterexamples. Neither pilot
+scored the M15 histories.
 
 ## Evidence
 
