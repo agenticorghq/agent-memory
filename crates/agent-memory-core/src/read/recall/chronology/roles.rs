@@ -42,6 +42,10 @@ pub(super) fn obliques(words: &[&str]) -> Vec<Argument> {
 }
 
 impl Argument {
+    pub(super) fn origin_is(&self, actor: &BTreeSet<String>) -> bool {
+        self.relation == "from" && !actor.is_empty() && *actor == self.terms
+    }
+
     pub(super) fn context(&self) -> bool {
         matches!(self.relation.as_str(), "at" | "for" | "in" | "of" | "on" | "onto" | "to" | "with")
     }

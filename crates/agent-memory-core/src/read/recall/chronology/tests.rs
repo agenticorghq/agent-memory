@@ -121,6 +121,20 @@ fn ranges_are_chronological_and_exclude_future_state_and_plans() {
 }
 
 #[test]
+fn returned_object_can_be_documented_by_the_recipient() {
+    let first = event(1, 0, "Rae Moran repaired the amplifier.");
+    let last = event(2, DAY, "The studio got the amplifier back from Rae Moran.");
+    let other = event(3, DAY, "The studio got the amplifier back from Iris Cole.");
+    let wrong = event(4, DAY, "The studio got the turntable back from Rae Moran.");
+    let q = "Which came first: Rae Moran returning the amplifier or repairing the amplifier?";
+    assert_eq!(
+        select(q, 4 * DAY, &[&first, &last]),
+        Some(Selection::Observations([first.rid, last.rid]))
+    );
+    assert_eq!(select(q, 4 * DAY, &[&first, &other, &wrong]), Some(Selection::Unsupported));
+}
+
+#[test]
 fn a_shared_patient_can_be_the_subject_of_an_intransitive_transition() {
     let a = event(1, 0, "The East viaduct opened to traffic.");
     let b = event(2, 4 * DAY, "The East viaduct closed for repairs.");

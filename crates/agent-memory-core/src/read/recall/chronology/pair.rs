@@ -359,11 +359,25 @@ impl Endpoint<'_> {
     /// or an event is named with a deverbal noun. Never use this for dates.
     fn related(&self, clause: &Clause, scope: &BTreeSet<String>, bounded: bool, shared_topic: bool) -> bool {
         clause.actions.iter().any(|(observed, local)| {
-            if !scope.is_subset(local)
-                || !self.binds(observed)
-                || bounded && observed.date == DayProof::Unverified && clause.assertion != Assertion::Denial
-            {
+            if !scope.is_subset(local) || bounded && observed.date == DayProof::Unverified && clause.assertion != Assertion::Denial {
                 return false;
+            }
+            // A transfer can be reported by the recipient. The origin of
+            // "got it back from ..." is the actor of the return. Require
+            // the affected object and every qualifier in this clause. This
+            // is corroboration only, never an independently certified date.
+            if !self.binds(observed) {
+                return self.action.as_ref().is_some_and(|action| {
+                    action.predicate == "return"
+                        && matches!(observed.predicate.as_str(), "get" | "got" | "receiv")
+                        && observed.object.contains("back")
+                        && !action.object.is_empty()
+                        && action.object.is_subset(&observed.object)
+                        && self.terms.is_subset(local)
+                        && self.possessor.is_subset(&observed.object)
+                        && roles::ordinal(&self.words).is_none_or(|ordinal| observed.ordinal == Some(ordinal))
+                        && observed.arguments.iter().any(|arg| arg.origin_is(&self.actor))
+                });
             }
             let Some(action) = &self.action else {
                 // A nominal endpoint still needs a matching main verb
