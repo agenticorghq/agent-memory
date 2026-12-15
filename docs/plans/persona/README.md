@@ -1,7 +1,19 @@
 # Stateful persona memory · engineering handoff
 
-**Hold release.** The [M14 assessment](m14-results.md) covers the
-latest [reader](m14-architecture.md). It eliminated
+**Hold release.** The [M15 assessment](m15-results.md) covers the
+[reader and SQLite changes](m15-architecture.md). On 36 known
+histories M15 gained two checks with no losses. The [four new
+histories](m15-independent.md) showed no gain. After repairing
+four identity strings, both readers passed 129/176. The [public
+sample](m15-transfer.md) gained one related passage with a warning.
+Fewer vectors arrived late on long [concurrent reads](m15-service.md),
+but both long Recall and Capture p99 worsened. See the [scale
+results](m15-scale.md), [test and recovery checks](m15-checks.md),
+[verification procedure](m15-verification.md) and
+[scoreboard](m15-scoreboard.json).
+
+The [M14 assessment](m14-results.md) covers the
+previous [reader](m14-architecture.md). It eliminated
 five unsupported returns but lost nine supported responses in the
 [first independent comparison](m14-independent.md). Read the
 [regression results](m14-controls.md), [compatibility fixes](m14-compatibility.md),
