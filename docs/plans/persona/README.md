@@ -1,12 +1,14 @@
 # Stateful persona memory · engineering handoff
 
-The [M13 comparison](m13-controls.md) shows six gains and no losses
-on 1,232 previous checks. The [four new histories](m13-independent.md)
-improved from 138 to 139 passes out of 176. Release remains on hold.
+Start with the [M13 assessment](m13-results.md). **Hold release.**
+The [regression comparison](m13-controls.md) shows six gains and no
+losses on 1,232 previous checks. The [four new histories](m13-independent.md)
+improved from 138 to 139 passes out of 176. The [paired service
+results](m13-service.md) show little change to median Recall latency.
 
-The last complete review is the [M12 assessment](m12-results.md) and
-[scoreboard](m12-scoreboard.json). **Hold release.** Both engines passed
-161/176 on the [four new histories](m12-independent.md), below the
+The [M12 assessment](m12-results.md) and [scoreboard](m12-scoreboard.json)
+describe a different set of histories. Both engines passed
+161/176 on the [first comparison](m12-independent.md), below the
 minimum of 173. The candidate passed 1,044/1,056 on known histories.
 Review the [evidence controls](m12-controls.md), [paired service
 results](m12-service.md) and [scale checks](m12-scale.md) before deployment.
