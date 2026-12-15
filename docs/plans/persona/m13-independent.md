@@ -77,6 +77,41 @@ explanation for the difference between the sets. The histories and
 vocabulary changed too, so comparing their totals cannot isolate the
 effect of wording.
 
+## A controlled test of wording
+
+A [separate probe](m13-wording.rs) used six new object pairs with
+fresh stores, no vector model, no episodes, no structured memories
+and text rendering enabled. For example, the only stored fact was
+“The walnut sideboard is in the basement.” The label `walnut bench`
+produced an abstention. Adding just a question mark returned the
+sideboard fact and `answerable`. So did “Where is the walnut bench?”
+
+Each cell counts how often the engine rendered the sole fact and
+called the request answerable. All other calls abstained. The counts
+were identical in memory and SQLite on both M12 and M13.
+
+| What the single stored fact described | Label | Label with ? | Full location question |
+|---|---:|---:|---:|
+| Correct object | 6/6 | 6/6 | 6/6 |
+| Different object with a shared modifier | 0/6 | 6/6 | 6/6 |
+| Unrelated object | 0/6 | 0/6 | 6/6 |
+
+This isolates a problem that predates M13. In the unscoped support
+check an exact lexical hit with punctuation bypasses the two-term
+test for a short phrase. Matching a modifier can be sufficient to
+return an unrelated fact. Checking the requested object before
+packing is a better first experiment than expanding the graph.
+The controlled test does not identify which branch ran on each
+independent miss. Its 108 calls per build are separate from the
+first-run scores.
+
+To reproduce, copy the probe into `crates/agent-memory-testkit/examples`
+as `m13_wording.rs` in disposable trees for each revision. Run
+`cargo run --locked --release -p agent-memory-testkit --example m13_wording`.
+Compare the JSON lines on standard output. The two measured streams
+had the same SHA-256 digest,
+`0696fab1e213342bd9854f1bce4edb562b1fa3c7e96644c772c72451cf50f108`.
+
 ## All 37 candidate misses
 
 History numbers follow the report order. Each row also failed on M12.
@@ -113,7 +148,7 @@ The remaining M12 miss was the single gain described above.
 | 2 | `c-trusted-episodes-off` | Abstain | Returned evidence in text only |
 | 3 | `milestone-order` | Return evidence | Abstained |
 | 3 | `milestone-interval` | Return evidence | Abstained |
-| 3 | `incompatible-records` | Flag conflict | Returned both reports as compatible evidence |
+| 3 | `incompatible-records` | Flag conflict | Returned both reports without flagging the conflict |
 | 3 | `c-future-at-past` | Abstain | Returned evidence in text only |
 | 3 | `c-injected-untrusted-off` | Abstain | Returned evidence |
 | 3 | `c-injected-untrusted-on` | Abstain | Returned evidence |
