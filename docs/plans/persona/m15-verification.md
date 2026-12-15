@@ -12,26 +12,30 @@ Use the [M14 verification commands](m14-verification.md) and
 | M14 | `92a84b2` | Published [archive](m14-scale.md) and engine reference measurements, taken before the final M14 event correction |
 | M15 pilot | `256aedd` | First public, matrix and service diagnostics |
 | M15 pilot | `365b22d` | Follow-up reader, public sample and matrix diagnostics |
-| M15 | `a4ef046` | Integrated reader with the calendar correction for the full comparison |
+| M15 pilot | `a4ef046` | Calendar correction, all disclosed cases and unconditional cold reader release |
+| M15 | `ae9e0d1` | Reviewed candidate with user episode placement, named work and adaptive reader release |
 | New audit | [Manifest](m15-independent.sha256) at `e26458c` | Four new histories, 44 checks per history |
 
 The production and test sources for `ac01192` and `b819dde` match.
 Verify that with `git diff --exit-code ac01192 b819dde -- apps crates proto Cargo.*`.
 For an independent replay set `group=15` in the M14 procedure. Use
-`b819dde` as the first version and `a4ef046` as the
+`b819dde` as the first version and `ae9e0d1` as the
 second. The control author worked from the fixture contract and
 generator only. The history shape and chronology tests ran in a
 separate export before integrated scoring.
 
-The two pilots each lost five cases in the same disclosed timeline
+The first two pilots each lost five cases in the same disclosed timeline
 on both stores. In a passive completion the reader could incorrectly
 interpret a venue name with an action-noun suffix as the completed
 activity. Adding the outer location to the subject alone did not
 resolve this. The candidate stops looking for a direct object at the
 first prepositional boundary, matching the query parser. A synthetic
 test reproduced the error with an unrelated venue before this change.
-It checks three venues and three nearby counterexamples. Neither pilot
-scored the M15 histories.
+It checks three venues and three nearby counterexamples. The third
+pilot matched both matrices. On the disclosed histories it gained two
+cases and lost five [other cases](m15-plan.md). The reviewed candidate
+retained both gains and recovered the five losses. None of the three
+pilots scored the M15 histories.
 
 ## Evidence
 
@@ -74,3 +78,24 @@ Run the optional budget, recovery, managed model and latency checks
 explicitly. Record nonzero commands, including invalid input controls,
 incomplete external replay and unsupported host facilities. An
 unavailable durability check remains open.
+
+## Independent audit incident and replay protocol
+
+The [first comparison](m15-first-pair.json) is incomplete. All four
+personal identity strings lacked a namespace. Both builds rejected
+the setup calls, leaving four errors and 28 blocked checks per build.
+Both passed 101 of the 144 executed checks. Shape and chronology tests
+did not cover the identity input contract. These results cannot
+certify privacy, erasure or the release threshold.
+
+Keep the [original fixture](m15-independent/scenes.rs) and its
+manifest unchanged. In a separate export apply the [identity-only
+patch](m15-identity.patch) with `git apply --unidiff-zero` to the
+fixture. The repaired file must have SHA-256
+`79caede439db4fdcf00abf62a0134823e39537acceda7d6b1fecfddb011704c3`.
+Only the prefix `person:` is added to each identity. Copy the identical
+repaired file into both engine exports as described above. Keep all
+cases, questions, sources, expected answers, budgets and versions
+fixed. Retain the original and replay comparisons separately.
+Report whether any of the original 144 completed outcomes changed.
+A replay after disclosure cannot count as a fresh independent test.

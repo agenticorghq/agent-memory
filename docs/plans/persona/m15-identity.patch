@@ -1,0 +1,14 @@
+--- a/docs/plans/persona/m15-independent/scenes.rs
++++ b/docs/plans/persona/m15-independent/scenes.rs
+@@ -81 +81 @@
+-            person_identity: "selah-ortiz-audio",
++            person_identity: "person:selah-ortiz-audio",
+@@ -135 +135 @@
+-            person_identity: "nadia-kerr-clay",
++            person_identity: "person:nadia-kerr-clay",
+@@ -189 +189 @@
+-            person_identity: "lucian-frost-water",
++            person_identity: "person:lucian-frost-water",
+@@ -243 +243 @@
+-            person_identity: "irene-kwan-transit",
++            person_identity: "person:irene-kwan-transit",

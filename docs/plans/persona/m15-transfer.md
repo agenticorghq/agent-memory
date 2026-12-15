@@ -15,7 +15,7 @@ retrieval, `k=20` and 1,000 tokens, we counted how many questions had
 every tagged target turn among the first ten. The sample measures
 retrieval. It does not score answer correctness.
 
-| Answerable questions | M14 `b819dde` | M15 `a4ef046` | M15 empty rankings |
+| Answerable questions | M14 `b819dde` | M15 `ae9e0d1` | M15 empty rankings |
 | --- | ---: | ---: | ---: |
 | Single session, user | 0/5 | 1/5 | 4 |
 | Single session, assistant | 0/5 | 0/5 | 5 |
@@ -34,9 +34,9 @@ retrieval. It does not score answer correctness.
   reason to inspect those responses. It does not establish that the
   downstream agent would invent an answer.
 * The first M15 pilot (`256aedd`) tied M14 on complete coverage.
-  The second (`365b22d`) and final build both retrieved eight full
-  sets. These questions informed development. The result cannot
-  estimate performance on unseen conversations.
+  Subsequent pilots (`365b22d` and `a4ef046`) and the reviewed build
+  each retrieved eight full sets. These questions informed development.
+  The result cannot estimate performance on unseen conversations.
 
 ## Controls
 
