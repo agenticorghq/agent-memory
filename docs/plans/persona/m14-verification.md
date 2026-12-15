@@ -4,6 +4,8 @@ Follow the [design](m14-architecture.md), [acceptance plan](m14-plan.md)
 and [engineering suite](verification.md). Save both sources, binaries
 and reports. Run the entire comparison with the same Granite 384 model
 and the same host configuration. Preserve nonzero results.
+Keep a disposable copy of the settled LongMemEval stores to
+[check evidence coverage](m14-transfer/README.md) after scoring.
 
 ## Freeze the inputs
 

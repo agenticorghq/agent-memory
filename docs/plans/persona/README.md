@@ -5,7 +5,9 @@ five unsupported returns but lost nine supported responses in the
 [first independent comparison](m14-independent.md). Read the
 [regression results](m14-controls.md), [compatibility fixes](m14-compatibility.md),
 [development findings](m14-development.md) and
-[verification procedure](m14-verification.md) together.
+[verification procedure](m14-verification.md) together. The
+[LongMemEval diagnostic](m14-transfer/README.md) locates 21 lost
+answers at the single-observation verifier.
 
 The [M13 assessment](m13-results.md) covers the earlier reader.
 The [regression comparison](m13-controls.md) shows six gains and no
