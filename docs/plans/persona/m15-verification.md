@@ -99,3 +99,22 @@ cases, questions, sources, expected answers, budgets and versions
 fixed. Retain the original and replay comparisons separately.
 Report whether any of the original 144 completed outcomes changed.
 A replay after disclosure cannot count as a fresh independent test.
+
+## Fixture preflight for future audits
+
+The [additional test](audit-identity-preflight.rs) inspects generated
+API inputs, including nested authors, with the engine's identity
+validator and EntityLink length limits. It does not retrieve or score
+anything. On the original M15 fixture the two existing tests passed
+and this one failed. On the namespace repair all three passed.
+
+Have the fixture author run this in a separate disposable export before
+sealing a group. Set `tree` to the export with the proposed fixture
+already installed. Preserve the untouched harness for measurement.
+
+```bash
+set -euo pipefail
+tests=crates/agent-memory-testkit/src/persona/audit/tests.rs
+cat docs/plans/persona/audit-identity-preflight.rs >>"$tree/$tests"
+(cd "$tree" && cargo test --locked -p agent-memory-testkit --lib persona::audit::tests)
+```
