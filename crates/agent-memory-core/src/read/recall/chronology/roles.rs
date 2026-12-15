@@ -102,10 +102,24 @@ pub(super) fn ordinal(words: &[&str]) -> Option<u8> {
 
 impl super::source::Action {
     pub(super) fn matches(&self, observed: &Self) -> bool {
-        self.same_predicate(observed)
-            && (self.actor.is_empty() || self.actor == observed.actor)
-            && self.object.is_subset(&observed.object)
-            && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head))
+        if !self.same_predicate(observed) || !self.actor.is_empty() && self.actor != observed.actor {
+            return false;
+        }
+        // A state change can be reported intransitively. The affected
+        // thing in "the session ending" is the subject of "the session
+        // ended". Require the entire subject and no competing object.
+        if self.actor.is_empty()
+            && !self.object.is_empty()
+            && observed.object.is_empty()
+            && self.object == observed.actor
+            && matches!(
+                self.predicate.as_str(),
+                "open" | "close" | "begin" | "start" | "stop" | "end" | "finish"
+            )
+        {
+            return true;
+        }
+        self.object.is_subset(&observed.object) && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head))
     }
 
     pub(super) fn same_predicate(&self, observed: &Self) -> bool {

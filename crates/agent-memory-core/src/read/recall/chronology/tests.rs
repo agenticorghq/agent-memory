@@ -121,6 +121,18 @@ fn ranges_are_chronological_and_exclude_future_state_and_plans() {
 }
 
 #[test]
+fn a_shared_patient_can_be_the_subject_of_an_intransitive_transition() {
+    let a = event(1, 0, "The East viaduct opened to traffic.");
+    let b = event(2, 4 * DAY, "The East viaduct closed for repairs.");
+    let other = event(3, DAY, "The West viaduct closed for repairs.");
+    let active = event(4, DAY, "The East viaduct closed the lane.");
+    let q = "How many days passed between the East viaduct opening and closing?";
+    assert_eq!(select(q, 9 * DAY, &[&a, &b, &other]), Some(Selection::Pair([a.rid, b.rid])));
+    assert_eq!(select(q, 9 * DAY, &[&a, &other]), Some(Selection::Unsupported));
+    assert_eq!(select(q, 9 * DAY, &[&a, &active]), Some(Selection::Unsupported));
+}
+
+#[test]
 fn pair_endpoints_each_need_direct_evidence() {
     let purchase = event(15, day(2024, 2, 28), "We bought the radio.");
     let repair = event(1, day(2024, 3, 1), "We repaired the radio after the purchase.");
