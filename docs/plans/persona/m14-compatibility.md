@@ -133,3 +133,53 @@ The fixed calendar control correctly resolved 72 dates and left
 any of 20 jobs, submitted nothing and exited 1 on each revision.
 The [separate retrieval sample](m14-transfer/README.md) uncovered a
 large regression even with unchanged generator scores.
+
+## What the optional checks caught
+
+The managed model reload, reranker diagnostic, branch and length
+measurements completed successfully. The diagnostic reranker took
+587.5 ms for 20 pairs. The CLI and verification tests each exited
+101 on the frozen `92a84b2` build. These checks are opt-in, so the
+workspace total above excludes them.
+
+The stripped CLI measured 1,657,208 bytes. The local timing limits
+are p50 at most 3 ms and p95 at most 6 ms for each transport.
+All three runs missed at least one limit. These runs differ from
+the [scheduled service load](m14-service.md).
+
+| Run, p50 / p95 in ms | Unix socket | Loopback TLS |
+| --- | ---: | ---: |
+| 1 | 3.71 / 9.88 | 6.53 / 18.57 |
+| 2 | 2.06 / 5.90 | 3.15 / 6.68 |
+| 3 | 1.40 / 3.51 | 2.47 / 7.33 |
+
+The verification test stopped twice because it expected two dated
+events and got none. In “the station beginning and ending service”
+the parser treated the station as the object of the first verb.
+Repeating “service” after each verb recovered both sources. The
+station alone is insufficient to identify both events. The activity
+must match too.
+
+## Follow-up at `ac01192`
+
+When two coordinated verbs share a trailing object, the reader now
+checks the same subject and object on each leg. The new normal tests
+require both source references and the four-day interval, and reject
+a different actor, another object or an unrelated change of state.
+The [verification procedure](m14-verification.md) and acceptance
+thresholds are unchanged.
+
+* The targeted debug run passed 358 tests and the separate diagnostic.
+  The required-model release workspace passed 1,068 tests with no
+  failures and six ignored measurements. Code generation and both
+  comparison tool tests passed.
+* The release diagnostic completed on both stores. Median verification
+  times in microseconds for direct, nominal, missing and paired
+  evidence were 37, 47, 34 and 44 in memory and 47, 60, 45 and 65 on
+  SQLite. Each figure comes from 200 measured calls after ten warmups.
+  A concurrent archive run shared the worker. Use these as local
+  observations only.
+* Both evidence matrices reproduced the same 1,887 passes and 33
+  misses. The four ordinary sets of histories had no changed outcomes.
+  All of these replays are regression checks. Service, durability and
+  archive measurements remain attributed to the frozen build.
