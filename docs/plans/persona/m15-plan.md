@@ -70,3 +70,36 @@ pairs at 25 calls/s with eight workers on a quiet host. Include
 capacity and resource costs. Record nonzero exits and unavailable
 external facilities. Publish the exact revisions, limits and release
 decision on the branch. Keep release on hold while any gate remains open.
+
+## 5. Public pilot review before independent scoring
+
+The first implementation at `256aedd` tied the M14 public result on
+every question. Seven of the 30 positive queries had all target turns.
+Twenty-two had no turns and one had partial coverage. Two of five
+negative queries returned turns. The new audit is still sealed.
+
+The conversational sources show a representation gap. One turn can
+introduce an object, refer to it in a later clause or give a value
+before the name of its property. The initial selector requires the
+literal subject and predicate together and in a fixed order. Review
+three bounded changes in isolation before selecting a candidate.
+
+1. Reuse an explicit first-person subject inside one contiguous
+   passage. Require one compatible antecedent, a present assertion
+   by that speaker and an unambiguous object. Keep both clauses in
+   the visible quotation. A hypothetical change, a second possible
+   object, attributed speech or a missing value defeats the proof.
+2. Compare the property, owner, preference, value and object
+   independently of which side of a copula contains the value.
+   Normalize equivalent spelling and word order. Require explicit
+   scope. Withhold an unrelated product, tentative value or denial.
+3. For an open request for ideas, recognize a topic in a preceding
+   first-person goal. A source must support that same goal with
+   distinctive anchors. Continue to withhold unsupported factual
+   answers and to label contextual leads on both surfaces.
+
+Keep the primary evidence limit and the 400-byte complete passage
+limit. Develop on synthetic minimal pairs. Compare the same 35
+public questions, ordinary persona panels and matrices before
+freezing. A positive transfer change is development evidence only.
+Retain the first pilot and run the independent protocol once.
