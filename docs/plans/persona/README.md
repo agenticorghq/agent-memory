@@ -10,7 +10,8 @@ five unsupported returns but lost nine supported responses in the
 [LongMemEval diagnostic](m14-transfer/README.md) locates 21 lost
 answers at the single-observation verifier.
 The [paired service trials](m14-service.md) also found more reader
-timeouts on the long list.
+timeouts on the long list. The [archive results](m14-scale.md) and
+[scoreboard](m14-scoreboard.json) include scale through 100k records.
 
 The [M13 assessment](m13-results.md) covers the earlier reader.
 The [regression comparison](m13-controls.md) shows six gains and no

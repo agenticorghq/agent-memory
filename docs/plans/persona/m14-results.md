@@ -6,6 +6,9 @@ scored **153/176**, below M13's 157 and the minimum of 173. It also
 lost 21 complete answers on the fixed LongMemEval sample. In every
 one of those losses the correct turns reached the verifier.
 
+[Machine-readable scoreboard](m14-scoreboard.json) ·
+[Service performance](m14-service.md) · [Archive and engine cost](m14-scale.md)
+
 ## Which build the numbers describe
 
 | Source | Evidence |
@@ -118,6 +121,12 @@ list increased from 95 to 164 across 3,000 operations. Single-agent
 and 100-agent durable throughput was 1,354 and 654 acknowledgements/s,
 below 2,000 and 10,000. The largest mixed-load daemon peak was
 496.1 MiB on M14, within the 512 MiB limit.
+
+The [archive checks](m14-scale.md) passed 44/44 at 1k, 10k and
+100k records with vectors on and off on both versions. Peak M14
+process memory at 100k, including construction, was 793.9 MiB with
+vectors and 405.5 MiB without them. The 10k lexical p95 target
+was missed on both frequent and mixed queries.
 
 The [workspace and recovery report](m14-compatibility.md) records
 the initial failures, corrected builds, opt-in checks and remaining
