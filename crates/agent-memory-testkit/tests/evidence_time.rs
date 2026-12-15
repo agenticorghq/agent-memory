@@ -144,6 +144,28 @@ fn absent_property_does_not_borrow_a_near_match_but_supported_followup_does() {
 }
 
 #[test]
+fn a_shared_service_requires_the_same_subject_at_both_dates() {
+    both(|kind| {
+        let f = fx(kind);
+        let first = f.event("The Cedar station began service.", "2026-03-01T00:00:00Z");
+        f.event("The Elm station ended service.", "2026-03-02T00:00:00Z");
+        let q = "How many days between the Cedar station beginning and ending service?";
+        f.settle();
+        let absent = f.recall(q, json!({}));
+        assert_eq!(absent["data"]["answer_status"], "abstain", "{kind:?}: {absent}");
+        assert!(absent["data"]["event_span"].is_null());
+
+        let last = f.event("The Cedar station ended service.", "2026-03-05T00:00:00Z");
+        f.settle();
+        let out = f.recall(q, json!({}));
+        let span = &out["data"]["event_span"];
+        assert_eq!(span["first_ref"], first, "{kind:?}: {out}");
+        assert_eq!(span["last_ref"], last, "{kind:?}: {out}");
+        assert_eq!(span["calendar_days"], 4, "{kind:?}: {out}");
+    });
+}
+
+#[test]
 fn ordered_events_return_references_and_calendar_day_difference() {
     both(|kind| {
         let f = fx(kind);

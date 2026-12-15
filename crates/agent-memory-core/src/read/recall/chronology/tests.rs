@@ -147,6 +147,23 @@ fn a_shared_patient_can_be_the_subject_of_an_intransitive_transition() {
 }
 
 #[test]
+fn coordinated_verbs_bind_both_the_actor_and_the_trailing_object() {
+    let open = event(1, DAY, "The garden club opened the hall.");
+    let close = event(2, 4 * DAY, "The garden club closed the hall.");
+    let other_actor = event(3, 5 * DAY, "The chess club closed the hall.");
+    let other_object = event(4, 2 * DAY, "The garden club opened the shed.");
+    let intransitive = event(5, DAY, "The garden club opened.");
+    let q = "How many days between the garden club opening and closing the hall?";
+    assert_eq!(
+        select(q, 9 * DAY, &[&open, &close, &other_actor, &other_object]),
+        Some(Selection::Pair([open.rid, close.rid]))
+    );
+    for pair in [[&open, &other_actor], [&other_object, &close], [&intransitive, &close]] {
+        assert_eq!(select(q, 9 * DAY, &pair), Some(Selection::Unsupported));
+    }
+}
+
+#[test]
 fn pair_endpoints_each_need_direct_evidence() {
     let purchase = event(15, day(2024, 2, 28), "We bought the radio.");
     let repair = event(1, day(2024, 3, 1), "We repaired the radio after the purchase.");

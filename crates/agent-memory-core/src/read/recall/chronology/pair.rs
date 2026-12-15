@@ -51,6 +51,9 @@ pub(super) fn select<'a>(
     let mut left = Endpoint::new(left, windows(left));
     let mut right = Endpoint::new(right, windows(right));
     let shared_actor = terms(actor.iter().copied());
+    if object.is_empty() {
+        left.coordinate_subject(&right);
+    }
     left.inherit_object(&right, object);
     right.inherit_object(&left, object);
     left.inherit_actor(&right, &shared_actor);
@@ -164,6 +167,36 @@ impl<'q> Endpoint<'q> {
             actor: BTreeSet::new(),
             possessor: BTreeSet::new(),
             arguments,
+        }
+    }
+
+    // In "the club opening and closing the hall", "club" is the
+    // subject of both verbs. In "the hall opening and closing" there
+    // is no trailing object and the nominal reading still applies.
+    fn coordinate_subject(&mut self, next: &Self) {
+        let (Some(left), Some(right)) = (&self.action, &next.action) else {
+            return;
+        };
+        let (Some((&first, subject)), Some(&second)) = (self.words.split_last(), next.words.first()) else {
+            return;
+        };
+        if !left.noun_predicate
+            || !left.actor.is_empty()
+            || left.object.is_empty()
+            || subject.contains(&"s")
+            || !first.ends_with("ing")
+            || !second.ends_with("ing")
+            || right.noun_predicate
+            || !right.actor.is_empty()
+            || right.head.is_none()
+            || right.elided_object
+            || !right.wording.contains(&event_term(second))
+        {
+            return;
+        }
+        let verb = source::direct_action(&self.words, subject.len());
+        if verb.actor == left.object && verb.same_predicate(left) && verb.elided_object {
+            self.action = Some(verb);
         }
     }
 

@@ -493,7 +493,7 @@ fn actor_prefix(words: &[&str]) -> BTreeSet<String> {
     action_terms(subject)
 }
 
-fn direct_action(words: &[&str], i: usize) -> Action {
+pub(super) fn direct_action(words: &[&str], i: usize) -> Action {
     let stem = event_term(words[i]);
     let particle = particle(words, i, &stem);
     let through = matches!(&words[i..], ["made" | "make", "it", "through", ..]);
