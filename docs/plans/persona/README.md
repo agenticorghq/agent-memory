@@ -1,6 +1,10 @@
 # Stateful persona memory · engineering handoff
 
-Start with the [M12 assessment](m12-results.md) and
+The [M13 checkpoint](m13-checkpoint.md) covers the new local evidence
+and reader changes. Verification of the revised code is incomplete.
+The four independent histories remain unscored.
+
+The last complete review is the [M12 assessment](m12-results.md) and
 [scoreboard](m12-scoreboard.json). **Hold release.** Both engines passed
 161/176 on the [four new histories](m12-independent.md), below the
 minimum of 173. The candidate passed 1,044/1,056 on known histories.
