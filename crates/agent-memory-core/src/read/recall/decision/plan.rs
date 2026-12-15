@@ -63,14 +63,28 @@ impl<'a> Plan<'a> {
         // Bare labels keep the same obligations with or without a terminal
         // mark. A full inverted question can omit the mark entirely.
         let body = query.trim().trim_end_matches(['?', '？', '.', '!']).trim_end();
-        let literal = body.contains(['/', '\\', '_', '`', '=', '{', '}', ':']);
+        let literal = body.contains(['/', '\\', '_', '`', '=', '{', '}', ':']) || body.contains('-') && !body.contains(char::is_whitespace);
         let task = matches!(
             initial,
             "search" | "list" | "show" | "browse" | "summarize" | "review" | "explore" | "find"
         );
         let question = tokens.len() > 1 && (wh || auxiliary || !task && tokens.len() > 8 && query.trim_end().ends_with(['?', '？']));
+        // A request for instructions asks for relevant procedures. A
+        // memory about a previous attempt or a person's preference is
+        // still a factual question, even with the same opening word.
+        let procedural = initial == "how"
+            && match words.next() {
+                Some("to") => true,
+                Some("do" | "can" | "should") => matches!(words.next(), Some("we" | "i")),
+                _ => false,
+            }
+            && !tokens
+                .iter()
+                .any(|t| matches!(t.text.as_str(), "prefer" | "like" | "feel" | "usually" | "normally" | "always"));
         let intent = if question && comparison {
             Intent::Comparison
+        } else if procedural && !time {
+            Intent::Browse
         } else if question {
             Intent::Question
         } else if (2..=8).contains(&tokens.len()) && !literal && !task {
@@ -107,6 +121,11 @@ mod tests {
                 ("was our cupboard moved", Intent::Question),
                 ("During the visit, who arrived earlier", Intent::Comparison),
                 ("show all our recent letters", Intent::Browse),
+                ("how to adjust a cabinet door", Intent::Browse),
+                ("how do we rotate a certificate", Intent::Browse),
+                ("how did we rotate the certificate", Intent::Question),
+                ("how do I prefer to travel", Intent::Question),
+                ("build-cache", Intent::Browse),
                 ("src/lib.rs", Intent::Browse),
             ] {
                 assert_eq!(Plan::compile(&format!("{question}{end}")).intent, intent);

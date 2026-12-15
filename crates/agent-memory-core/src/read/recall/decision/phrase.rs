@@ -24,13 +24,79 @@ pub(super) fn keywords(query: &str, rows: &[(Memory, f64)], snippets: &[Snippet]
         matched |= common.any(|word| word != first);
         Some(())
     };
-    let ids = rows.iter().filter_map(|(m, _)| relevant(&m.text).map(|_| m.rid)).collect();
+    let mut ids: Vec<_> = rows.iter().take(24).filter_map(|(m, _)| relevant(&m.text).map(|_| m.rid)).collect();
     let selected = snippets
         .iter()
         .enumerate()
         .filter_map(|(i, s)| relevant(&s.text).map(|_| i))
         .collect();
-    matched.then(|| Decision::selected(ids, selected))
+    if !matched {
+        return None;
+    }
+    // A wide kind-filtered search may request more results than the
+    // proof shortlist. Only append complete lexical hits from the
+    // requested window. They cannot establish support for the search.
+    for (m, _) in rows.iter().skip(24) {
+        let end = m.text.len().min(super::super::pack::GIST_MAX);
+        let end = (0..=end).rev().find(|&i| m.text.is_char_boundary(i)).unwrap_or_default();
+        let words = fts::terms(&m.text[..end]);
+        if keys.iter().all(|key| words.iter().any(|w| w.as_str() == *key)) {
+            ids.push(m.rid);
+        }
+    }
+    Some(Decision::selected(ids, selected))
+}
+
+// Technical questions may name a literal program symbol as well as a
+// relation. A typed predicate can supply the relation even when the
+// sentence only gives its value. Match every intact identifier and
+// bind the remaining search terms within the same visible record.
+pub(super) fn technical(query: &str, rows: &[&Memory]) -> Option<Decision> {
+    if !query.contains('_') {
+        return None;
+    }
+    let boundary = |c: char| !c.is_alphanumeric() && c != '_';
+    let symbols: Vec<_> = query
+        .split(boundary)
+        .filter(|s| s.contains('_') && s.split('_').all(|part| !part.is_empty()))
+        .collect();
+    if symbols.is_empty() || query.contains([';', '\n']) {
+        return None;
+    }
+    let mut topic = super::terms(query);
+    for symbol in &symbols {
+        for term in fts::terms(symbol) {
+            topic.remove(&term);
+        }
+    }
+    if topic.is_empty() {
+        return None;
+    }
+    let mut ids = Vec::new();
+    for m in rows {
+        if m.text.len() > super::super::pack::GIST_MAX
+            || !symbols
+                .iter()
+                .all(|symbol| m.text.split(boundary).any(|s| s.eq_ignore_ascii_case(symbol)))
+        {
+            continue;
+        }
+        let mut words = super::terms(&m.text);
+        if let Some(t) = &m.triple {
+            if !t.subject.eq_ignore_ascii_case(symbols[0]) {
+                continue;
+            }
+            words.extend(fts::terms(&t.predicate));
+            words.extend(fts::terms(&t.object));
+        }
+        if topic
+            .iter()
+            .all(|word| words.contains(word) || (symbols.len() > 1 || m.triple.is_some()) && matches!(word.as_str(), "run" | "use"))
+        {
+            ids.push(m.rid);
+        }
+    }
+    (!ids.is_empty()).then(|| Decision::selected(ids, vec![]))
 }
 
 pub(super) fn supported(

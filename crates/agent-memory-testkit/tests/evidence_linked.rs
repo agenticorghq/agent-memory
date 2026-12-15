@@ -116,6 +116,40 @@ fn linked_question_requires_complete_bridge_evidence() {
 }
 
 #[test]
+fn open_delegation_keeps_the_role_without_conferring_authority() {
+    both(|kind| {
+        let f = fx(kind);
+        let q = "Who is the Brook Club coordinator, and what may she allow members to visit?";
+        f.remember("Brook Club names Jia Su as coordinator.", &["Brook Club", "Jia Su"]);
+        f.remember("Jia Su ordered postcards from the art gallery.", &["Jia Su"]);
+        f.remember("Oren has permission for the train depot.", &["Jia Su"]);
+        f.settle();
+        let role = f.recall(q, &["Brook Club"], json!({}));
+        assert_eq!(role["data"]["answer_status"], "ambiguous", "{kind:?}: {role}");
+        assert_eq!(role["data"]["memories"].as_array().unwrap().len(), 1);
+        assert!(!role["data"].to_string().contains("gallery"));
+        assert!(!role["data"].to_string().contains("depot"));
+
+        f.remember("Jia Su holds a permit for the reading hall.", &["Jia Su"]);
+        f.settle();
+        let one = f.recall(q, &["Brook Club"], json!({}));
+        assert_eq!(one["data"]["answer_status"], "ambiguous", "{kind:?}: {one}");
+        assert_eq!(one["data"]["memories"].as_array().unwrap().len(), 2);
+        assert!(one["data"]["text"].as_str().unwrap().contains("scope of permission unverified"));
+        let tight = f.recall(q, &["Brook Club"], json!({"k":1}));
+        assert!(tight["data"]["memories"].as_array().unwrap().is_empty());
+
+        f.remember("Jia Su has access to the rehearsal room.", &["Jia Su"]);
+        f.settle();
+        let many = f.recall(q, &["Brook Club"], json!({}));
+        assert_eq!(many["data"]["answer_status"], "ambiguous", "{kind:?}: {many}");
+        assert_eq!(many["data"]["memories"].as_array().unwrap().len(), 1);
+        assert!(!many["data"].to_string().contains("reading hall"));
+        assert!(!many["data"].to_string().contains("rehearsal room"));
+    });
+}
+
+#[test]
 fn second_object_must_be_supported_after_resolving_the_person() {
     both(|kind| {
         let f = fx(kind);

@@ -91,6 +91,86 @@ fn answers_object(question: &str, forms: &[String], text: &str) -> bool {
         })
 }
 
+// "What can they allow ...?" asks about the scope of a role. A
+// credential is useful context, but it does not prove a specific
+// delegation. Keep concrete object and location requests on their
+// stricter two-witness path.
+fn open_delegation(q: &Request<'_>) -> bool {
+    if !q.object {
+        return false;
+    }
+    let subject = fts::unicode61(q.first);
+    if !matches!(&subject[..], [who, is, ..] if who.text == "who" && is.text == "is") {
+        return false;
+    }
+    let tokens = fts::unicode61(q.second);
+    let words: Vec<_> = tokens.iter().map(|t| t.text.as_str()).collect();
+    matches!(
+        words.as_slice(),
+        [
+            "what",
+            "can" | "may",
+            "he" | "she" | "they",
+            "let" | "allow" | "authorize" | "permit",
+            ..
+        ]
+    ) && !words.iter().any(|w| matches!(*w, "not" | "never" | "unless" | "if" | "and" | "or"))
+}
+
+// Do not treat a mere mention of the role beside a person's name as
+// an appointment. The person must be the subject of "is/serves as"
+// or the named object of a role assignment.
+fn assigned_role(text: &str, forms: &[String], role: &HashSet<String>) -> bool {
+    let tokens = fts::unicode61(text);
+    forms.iter().any(|name| {
+        let name = fts::unicode61(name);
+        !name.is_empty()
+            && tokens.windows(name.len()).enumerate().any(|(i, part)| {
+                if !part.iter().map(|t| &t.text).eq(name.iter().map(|t| &t.text)) {
+                    return false;
+                }
+                let rest = &tokens[i + name.len()..];
+                let assigned = match rest {
+                    [is, ..] if i == 0 && is.text == "is" => true,
+                    [serves, prep, ..] if i == 0 && serves.text == "serves" && prep.text == "as" => true,
+                    [prep, ..] if i > 0 && prep.text == "as" => matches!(
+                        tokens[i - 1].text.as_str(),
+                        "lists" | "names" | "identifies" | "appointed" | "designated"
+                    ),
+                    _ => false,
+                };
+                assigned && role.is_subset(&terms(&text[rest[0].start..]))
+            })
+    })
+}
+
+fn authority_record(text: &str, forms: &[String]) -> bool {
+    if !assertion(text) {
+        return false;
+    }
+    let tokens = fts::unicode61(text);
+    let Some(i) = tokens.iter().position(|t| matches!(t.text.as_str(), "has" | "holds" | "possesses")) else {
+        return false;
+    };
+    let subject = &tokens[..i];
+    if subject.is_empty()
+        || !forms
+            .iter()
+            .any(|f| fts::unicode61(f).iter().map(|t| &t.text).eq(subject.iter().map(|t| &t.text)))
+    {
+        return false;
+    }
+    let mut rest = tokens[i + 1..]
+        .iter()
+        .map(|t| t.text.as_str())
+        .skip_while(|w| matches!(*w, "a" | "an" | "the" | "only" | "sole"));
+    matches!(
+        rest.next(),
+        Some("authority" | "permission" | "permit" | "license" | "licence" | "access" | "clearance")
+    ) && matches!(rest.next(), Some("for" | "to" | "over"))
+        && rest.any(|w| !crate::model::feedback::STOP.contains(&w))
+}
+
 fn anchors(query: &str, names: &[String]) -> HashSet<String> {
     let mut keys = terms(query);
     for name in names {
@@ -285,6 +365,10 @@ pub(super) fn select(
     let Some(q) = request(query) else { return Ok(None) };
     let graph = Neighborhood::new(rows, mentions, privacy);
     let first = anchors(q.first, names);
+    let delegation = open_delegation(&q);
+    let mut role = None;
+    let mut authority = None;
+    let mut competing = false;
     let mut asked = q.refers_back || q.two_places;
     let mut candidates = Vec::new();
     let mut ids = Vec::new();
@@ -333,6 +417,20 @@ pub(super) fn select(
             if !names_entity(&anchor.text, forms) {
                 continue;
             }
+            if delegation {
+                if bridges.len() != 1 || first.is_empty() || !first.is_subset(&words) || !assigned_role(&anchor.text, forms, &first) {
+                    continue;
+                }
+                if role.replace(anchor.rid).is_some_and(|earlier| earlier != anchor.rid) {
+                    return Ok(Some(Decision::Abstain));
+                }
+                for other in graph.facts(rows, *id) {
+                    if other.rid != anchor.rid && other.text_hash != anchor.text_hash && authority_record(&other.text, forms) {
+                        competing |= authority.replace(other.rid).is_some_and(|earlier| earlier != other.rid);
+                    }
+                }
+                continue;
+            }
             let keys = target(&q, forms, &first, &words);
             if keys.is_empty() || implicit && keys.len() < 2 || q.two_places && !located(&anchor.text, &keys, forms, true) {
                 continue;
@@ -356,6 +454,12 @@ pub(super) fn select(
                 found = Some(pair);
             }
         }
+    }
+    if let Some(anchor) = role {
+        return Ok(Some(Decision::RoleContext {
+            anchor,
+            credential: if competing { None } else { authority },
+        }));
     }
     Ok(asked.then(|| found.map_or(Decision::Abstain, Decision::Linked)))
 }

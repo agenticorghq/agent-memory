@@ -106,6 +106,7 @@ fn links(w: &Word) -> bool {
             | "during"
             | "because"
             | "since"
+            | "until"
             | "against"
             | "without"
             | "around"
@@ -233,6 +234,7 @@ fn irregular(word: &str) -> Option<&'static str> {
         "ran" => "run",
         "sent" => "send",
         "held" => "hold",
+        "kept" => "keep",
         "met" => "meet",
         "found" => "find",
         "saw" | "seen" => "see",
@@ -546,10 +548,38 @@ impl<'a> Proof<'a> {
         }
         let tail = Arguments::parse(&observed[i + 1..]);
         if slot == Slot::YesNo {
-            let Some((bearer, requested)) = subject.split_at_checked(i) else {
+            // A qualifying phrase after the complete observed subject
+            // can narrow a state. It cannot change which noun is the
+            // subject, nor supply the state that follows the copula.
+            let bound = observed[..i]
+                .iter()
+                .position(|w| matches!(w.raw.as_str(), "at" | "in" | "on" | "for"))
+                .filter(|&j| j > 0 && value(&observed[j + 1..i]) && !observed[j + 1..i].iter().any(helper))
+                .filter(|&j| {
+                    subject.get(..j).is_some_and(|s| same(s, &observed[..j])) && same(Arguments::parse(&subject[j..]).head, tail.head)
+                })
+                .unwrap_or(i);
+            let (bound, compound) = if bound == i {
+                let part = observed[..i].iter().position(|w| matches!(w.raw.as_str(), "to" | "for" | "of"));
+                match part {
+                    Some(j)
+                        if j > 0
+                            && j + 1 < i
+                            && subject.len() >= i
+                            && same(&subject[..i - j - 1], &observed[j + 1..i])
+                            && same(&subject[i - j - 1..i - 1], &observed[..j]) =>
+                    {
+                        (i - 1, true)
+                    }
+                    _ => (bound, false),
+                }
+            } else {
+                (bound, false)
+            };
+            let Some((bearer, requested)) = subject.split_at_checked(bound) else {
                 return false;
             };
-            if !same(bearer, &observed[..i]) || !value(bearer) {
+            if !compound && !same(bearer, &observed[..bound]) || !value(bearer) {
                 return false;
             }
             let state = Arguments::parse(requested);
@@ -559,6 +589,15 @@ impl<'a> Proof<'a> {
                     tail.has(link, phrase) || Arguments::parse(front).has(link, phrase) || context::named_time(link, phrase, front)
                 });
         }
+        // In a passive location or time question, inversion leaves the
+        // participle after the subject. Require that same predicate in
+        // the evidence before comparing the two subjects.
+        let subject = match (slot, subject.split_last(), tail.head) {
+            (Slot::Place | Slot::Time, Some((action, bearer)), [stated]) if past(action) && action.raw == stated.raw && value(bearer) => {
+                bearer
+            }
+            _ => subject,
+        };
         if !object_matches(subject, &observed[..i]) {
             return false;
         }

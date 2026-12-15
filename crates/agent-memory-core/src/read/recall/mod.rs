@@ -601,6 +601,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         historical,
         t,
         &kinds,
+        k as usize,
         &mut proof,
         &ranked,
         &snippets,
@@ -609,6 +610,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
     )?;
     proof.annotate(&mut notes);
+    let choice = decision::episode_context(choice, &query, &input.about, &snippets);
     tr.evidence.question = plan.question();
     tr.evidence.eligible_memories = ranked.len();
     tr.evidence.eligible_snippets = snippets.len();

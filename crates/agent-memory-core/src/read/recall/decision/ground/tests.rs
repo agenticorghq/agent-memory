@@ -106,6 +106,39 @@ fn physical_custody_is_evidence_for_the_matching_object_only() {
 }
 
 #[test]
+fn passive_lookups_bind_the_subject_and_the_participle() {
+    let q = "Where is the backup journal kept?";
+    assert!(matches(q, "The backup journal is kept in Oslo."));
+    assert!(matches(
+        "When was the annual report published?",
+        "The annual report was published in April."
+    ));
+    for s in [
+        "The backup journal is printed in Oslo.",
+        "The backup journal is not kept in Oslo.",
+        "The backup key is kept in Oslo.",
+        "The backup journal is kept until April.",
+    ] {
+        assert!(!matches(q, s), "{s}");
+    }
+}
+
+#[test]
+fn a_subject_qualifier_can_narrow_but_not_replace_the_assertion() {
+    let q = "Are passenger ferries suspended?";
+    assert!(matches(q, "Passenger ferries on the River Lea are suspended until June."));
+    assert!(!matches(q, "Inspections on passenger ferries are suspended until June."));
+    assert!(!matches(q, "Passenger ferries on the River Lea are delayed until June."));
+    let route = "Are London deliveries suspended on Tuesdays?";
+    assert!(matches(route, "Deliveries to London are suspended on Tuesdays."));
+    assert!(!matches(route, "Deliveries to London are suspended on Wednesdays."));
+    assert!(!matches(
+        "Are passenger ferries on the canal suspended?",
+        "Passenger ferries on the River Lea are suspended."
+    ));
+}
+
+#[test]
 fn label_needs_all_anchors_in_one_phrase() {
     for query in ["copper bracelets", "copper bracelets?", "copper bracelets."] {
         assert!(matches(query, "The catalog lists copper bracelets."));

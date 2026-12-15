@@ -13,6 +13,10 @@ pub(in crate::read::recall) enum Decision {
     Ambiguous,
     Alternatives([MemRid; 2]),
     Linked([MemRid; 2]),
+    RoleContext {
+        anchor: MemRid,
+        credential: Option<MemRid>,
+    },
     Supported {
         memories: Vec<MemRid>,
         snippets: Vec<usize>,
@@ -80,6 +84,19 @@ impl Decision {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));
                 snippets.clear();
                 ("answerable", Some(Comparison::Reports(ids.len())))
+            }
+            Self::RoleContext { anchor, credential } => {
+                ranked.retain(|(m, _)| m.rid == anchor || Some(m.rid) == credential);
+                snippets.clear();
+                if ranked.len() == 2 && ranked[0].0.rid != anchor {
+                    ranked.swap(0, 1);
+                }
+                let note = notes.entry(anchor).or_default();
+                if !note.is_empty() {
+                    note.push(' ');
+                }
+                note.push_str("(role identified, scope of permission unverified)");
+                ("ambiguous", Some(Comparison::Reports(1 + usize::from(credential.is_some()))))
             }
             Self::Abstain => {
                 ranked.clear();

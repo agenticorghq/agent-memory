@@ -72,6 +72,7 @@ pub(super) fn decide(
     historical: bool,
     clock: i64,
     kinds: &[Kind],
+    k: usize,
     proof: &mut Proof,
     rows: &[(Memory, f64)],
     snippets: &[Snippet],
@@ -232,8 +233,18 @@ pub(super) fn decide(
         return ordinary(txn, query, rows, snippets, vectors, lex, historical, scoped);
     }
     if !question {
-        if let Some(matches) = phrase::keywords(query, head, snippets) {
+        let hits = if kinds.is_empty() || scoped {
+            head
+        } else {
+            &rows[..rows.len().min(k.max(head.len()))]
+        };
+        if let Some(matches) = phrase::keywords(query, hits, snippets) {
             return Ok(matches);
+        }
+    }
+    if question && !historical && requested.is_empty() && !plan.time && !events_only {
+        if let Some(hit) = phrase::technical(query, &eligible) {
+            return Ok(hit);
         }
     }
     let mut topic = terms(query);
@@ -394,6 +405,59 @@ fn observation(
         }
     }
     Ok(Decision::selected(selected, vec![]))
+}
+
+// For an unscoped discussion search a directly attributed answer may
+// have an adjacent, unattributed message repeating the same assertion.
+// Include it as context only after the actual author supplied evidence.
+// It must never provide an answer by itself or replace that evidence.
+pub(super) fn episode_context(mut choice: Decision, query: &str, requested: &[String], snippets: &[Snippet]) -> Decision {
+    let Decision::Supported {
+        memories,
+        snippets: selected,
+        conflict: false,
+    } = &mut choice
+    else {
+        return choice;
+    };
+    if !requested.is_empty() || !memories.is_empty() || selected.len() != 1 || snippets.len() < 2 {
+        return choice;
+    }
+    let index = selected[0];
+    let witness = &snippets[index];
+    if witness.hit.author.is_none() || !witness.author_name.as_ref().is_some_and(|who| query_names_subject(query, who)) {
+        return choice;
+    }
+    let question = fts::unicode61(query);
+    let Some(about) = question.iter().find(|t| t.text == "about") else {
+        return choice;
+    };
+    let topic = terms(&query[about.end..]);
+    if topic.len() < 3 {
+        return choice;
+    }
+    let source = fts::terms(&witness.text);
+    for (i, context) in snippets.iter().enumerate().take(10).skip(index + 1) {
+        if context.hit.episode != witness.hit.episode
+            || context.hit.seq.abs_diff(witness.hit.seq) != 1
+            || context.hit.author.is_some()
+            || context.author_name.is_some()
+            || context.author_ref.is_some()
+        {
+            continue;
+        }
+        let words = fts::terms(&context.text);
+        let prefix: HashSet<_> = words
+            .iter()
+            .zip(&source)
+            .take_while(|(a, b)| a == b)
+            .map(|(w, _)| w.clone())
+            .collect();
+        if topic.is_subset(&prefix) {
+            selected.push(i);
+        }
+    }
+    choice
 }
 
 #[allow(clippy::too_many_arguments)]
