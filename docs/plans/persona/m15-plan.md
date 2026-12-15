@@ -103,3 +103,42 @@ limit. Develop on synthetic minimal pairs. Compare the same 35
 public questions, ordinary persona panels and matrices before
 freezing. A positive transfer change is development evidence only.
 Retain the first pilot and run the independent protocol once.
+
+## 6. Disclosed regression review
+
+At `a4ef046` the matrices agreed with M14, but the 36 histories
+showed two gains and five losses. Four requests for personal locations
+lost their episode witnesses. The new personal reader only checks
+memory rows. One request for two steps of a named project lost both
+observations because a project introduced by “in” had to match a
+physical venue. All five losses were abstentions.
+
+Preserve the following distinctions before freezing the reader.
+
+* Carry user-role eligibility from the episode generator for at most
+  ten visible messages. Use the existing placement proof on a single
+  intact statement from the user. Reject external, attributed, injected
+  and non-user turns, even when the caller can retrieve them for other
+  purposes. Withhold conflicting or denied placements. Do not treat
+  the role as independent authentication of a person's identity.
+* Keep named work as a project frame. Match both observations to the
+  frame and retain the interval warning. Keep location checks for
+  physical venues. Verify a different actor, project and site.
+* Repeat the full disclosed comparison, matrices, public sample and
+  service schedule on the resulting release binaries. Keep the new
+  histories sealed until then.
+
+## 7. Reader policy after the first complete service schedule
+
+The pilot with unconditional release helped in an overloaded trial.
+In three alternating pairs at `a4ef046` the baseline had no busy
+errors and the policy serialized otherwise concurrent lexical search
+and embedding. On 1,800 long requests it increased late vectors from
+120 to 275. On short requests it increased them from 59 to 103.
+
+Keep the original pressure flag and the fast path for an isolated
+reader. Yield a cold reader earlier when another Recall already holds
+a lease and at most one more Recall slot is available. If no separate
+ordinary reader can exist, yield on the first cold query. Keep this
+decision nonblocking. Verify the isolated, intermediate and saturated
+cases independently. Recheck all budgets and publish both schedules.

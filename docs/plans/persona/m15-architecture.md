@@ -110,3 +110,24 @@ answers. Measure busy responses, queueing, late and disabled vectors,
 successful full-vector Recall, context and capture tails, WAL growth
 and capacity. Do not improve a percentile by dropping requests,
 shortening the input, increasing deadlines or turning off retrieval.
+
+## Changes following the disclosed trials
+
+The [development comparisons](m15-plan.md) identified two distinctions
+to preserve.
+
+1. A captured turn can be the sole witness to a personal location.
+   The episode generator carries a request-local user-role flag at each
+   of its ten positions. Only a visible, non-external user message
+   without a separately attributed author qualifies. Use the existing
+   episode proof for a past placement. A conflicting placement or a
+   matched denial blocks selection. Preserve the excerpt channel and
+   budget. This does not turn the excerpt into a durable fact.
+2. Splitting every cold checkout prevents lexical work from overlapping
+   the encoder on an idle store. Preserve that overlap for a lone reader
+   with capacity for ordinary reads. On the default four-reader pool,
+   one busy Recall and a second cold call trigger release before all
+   three Recall slots are taken. A one-connection pool releases on the
+   first cold call. This is a nonblocking hint. A contended pool lock
+   also favors early release. Existing hard pressure and deadline
+   checks still apply.
