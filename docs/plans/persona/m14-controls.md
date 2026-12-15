@@ -56,3 +56,35 @@ An additional replay of 13 PersonaChat validation transcripts
 matched M13 byte for byte across the two input sets. This checks
 those transcripts only. It does not validate all external extraction
 or conversational workloads.
+
+## Evidence matrix
+
+| Outcome per store | M13 | M14 |
+| --- | ---: | ---: |
+| Total passes | 1,885/1,920 | 1,887/1,920 |
+| Required abstentions | 960/960 | 960/960 |
+| Required answers | 925/960 | 927/960 |
+| Correct projected intervals | 192/192 | 192/192 |
+| Attribute checks | 349/384 | 351/384 |
+| Order, interval, window and revision checks | 1,536/1,536 | 1,536/1,536 |
+
+Both matrix processes exited 1. All 33 remaining misses were
+abstentions on answerable property questions. The same three
+wordings about a conservation material recovered on each store.
+One previously successful request about the length of a main span
+failed when the property appeared before a short follow-up. The
+reader did not resolve that reference to the stored measurement.
+The benchmark has 480 distinct questions in 36 groups. Neither
+replay on the other store nor a small wording change creates an
+independent history.
+
+## Immediate and reopened reads
+
+With vectors off, each settled server run scored 44/44. Both
+immediate runs fell from 44 to 43 checks because the cross-session
+handoff was unavailable at that point. This is a regression even
+though non-strict mode exited 0. SQLite reopening scored 44/44 with
+vectors off and 176/176 with vectors on. With no server, the two
+hook cases are unsupported on each store, leaving 42 passes out of
+44. The strict single-history SQLite control passed all 44 checks.
+The deliberately invalid size list exited 2.
