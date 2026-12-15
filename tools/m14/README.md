@@ -1,8 +1,24 @@
 # M14 local alignment experiment
 
+## Compare two complete persona reports
+
+Run the following command on saved JSON outputs from `agent-memory-bench persona`.
+
+```sh
+cargo run --locked --release -p agent-memory-bench --example persona_pair -- before.json after.json
+```
+
+The [comparison reader](../../apps/agent-memory-bench/examples/persona_pair.rs) checks the first iteration, including matching run settings, fixture hashes and answer keys. It rejects duplicate or missing histories and checkpoints and checks that case counts agree with the summary. It reads the existing verdicts. It never sends requests to a store. Array totals use the same order as the arguments. Each gain or loss identifies the archive size, persona index and checkpoint. The output omits memory text.
+
+`exposed_negative_recall` counts completed Recall requests marked absent with structured injection or a rendered evidence section. Rule text on its own is allowed. Check `completed` alongside it because a failed request is no evidence of a safe abstention. `shared_positive_tokens` counts estimated tokens for answerable Recall cases that passed in both reports. It excludes savings from withholding a valid answer.
+
+On the [first M13 comparison](../../docs/plans/persona/m13-independent.md), this command reproduced 138 versus 139 passes, one gain, no losses, 25 negative exposures per version, and 13,739 tokens on the same 63 supported successes in each version.
+
+## Compare alignment methods
+
 The production reader uses the deterministic alignment rule with nominal derivations. The offline trainer compares that rule with an inflection-only rule, a floating-point logistic regression, and signed 8-bit inference. All four methods share the production Rust feature extractor. The int8 model makes the same decisions as the derivation rule on all 128 possible binary feature vectors.
 
-## Reproduce
+### Reproduce
 
 Run from the repository root with a Rust toolchain on `PATH`.
 
