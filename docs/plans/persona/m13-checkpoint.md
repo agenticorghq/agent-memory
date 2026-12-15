@@ -1,10 +1,9 @@
 # M13 · Verification checkpoint
 
-**Hold release.** The current code is `7725a6f`. The measured results
-below belong to `bcecf07`, before a file split. The
-[last complete release assessment](m12-results.md) remains in effect.
-We have no M13 score on the four independent histories and no paired
-service measurement yet.
+This is the record of an interrupted run. See the [subsequent
+regression comparison](m13-controls.md) and [independent
+comparison](m13-independent.md) for the results after recovery.
+The observations below belong to `bcecf07`, before a file split.
 
 ## What changed
 
@@ -47,7 +46,7 @@ intervals and why the remaining property refusals matter. The earlier
 histories are regression checks. Their results cannot establish the
 accuracy of a long-lived agent on new conversations.
 
-## What remains to verify
+## Remaining work at the time of the interruption
 
 The workspace test found four Rust files above 800 lines. In `7725a6f`
 snapshot admission, units, alternative claims and occurrence tests

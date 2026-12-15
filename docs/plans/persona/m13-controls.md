@@ -1,9 +1,43 @@
 # M13 · What the controls establish
 
 The [protocol](m13-verification.md) fixes the builds and comparison.
-This review covers previously seen examples. It measures the combined
-candidate `bcecf07` against M12. It cannot isolate the effect of any
-one algorithm.
+This review covers previously seen examples. After the file split,
+`0644076` reproduced the `bcecf07` pass results and rankings for the
+first 704 checks and both matrix reports byte for byte. The full
+comparison below uses `0644076`. The [first independent
+comparison](m13-independent.md) measures generalization separately.
+
+## What actually improved over M12?
+
+| Previously disclosed histories | M12 | M13 | Gains | Losses |
+|---|---:|---:|---:|---:|
+| Original 16 | 704/704 | 704/704 | 0 | 0 |
+| M8/M9 | 167/176 | 167/176 | 0 | 0 |
+| M10/M11 | 173/176 | 173/176 | 0 | 0 |
+| M12 | 161/176 | 167/176 | 6 | 0 |
+| All 28 | 1,205/1,232 | 1,211/1,232 | 6 | 0 |
+
+This is a gain of 0.49 percentage points, from 97.81% to 98.30%.
+All six gains were on the most recently disclosed set. Three
+missing-property probes now produce abstentions. One linked question
+now returns both required sources. One lookup for the previous day
+now returns the intended action. One disagreement now returns both
+reports with a conflict flag. Across these histories M13 still missed
+14 temporal checks, four conflicts, two ambiguities and one link.
+
+| Across the same 28 histories | M12 | M13 |
+|---|---:|---:|
+| Required primary evidence complete at ten | 456/476 | 459/476 |
+| Negative Recall probes exposing evidence | 3/308 | 0/308 |
+| Explicit UTC day differences among displayed pairs | 1/36 | 8/36 |
+| Mandatory rules present | 140/140 | 140/140 |
+| Privacy and erasure checks | 112/112 | 112/112 |
+| Tokens on 487 common positive Recall successes | 103,378 | 103,354 |
+
+The original 16 histories had no room for a higher pass count.
+The [new histories](m13-independent.md) gained only one pass and the
+evidence matrix below recovered none. The 98.30% regression score
+does not estimate accuracy on a new user's history.
 
 ## Connecting two facts
 

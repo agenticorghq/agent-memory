@@ -1,8 +1,8 @@
 # Stateful persona memory · engineering handoff
 
-The [M13 checkpoint](m13-checkpoint.md) covers the new local evidence
-and reader changes. Verification of the revised code is incomplete.
-The four independent histories remain unscored.
+The [M13 comparison](m13-controls.md) shows six gains and no losses
+on 1,232 previous checks. The [four new histories](m13-independent.md)
+improved from 138 to 139 passes out of 176. Release remains on hold.
 
 The last complete review is the [M12 assessment](m12-results.md) and
 [scoreboard](m12-scoreboard.json). **Hold release.** Both engines passed
