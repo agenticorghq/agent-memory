@@ -16,7 +16,8 @@ used to choose the reader or adjust its rules.
 Run SQLite with Granite 384, hybrid retrieval, `k=20`, 1,000 tokens
 and the ordinary question clock. Each group has five answerable
 questions. A complete result contains every required turn in the
-first ten. This measures retrieval, not downstream answer accuracy.
+first ten. The sample measures retrieval. It does not evaluate the
+downstream answer.
 
 | Group | M13 complete | M14 complete | M14 empty rankings |
 | --- | ---: | ---: | ---: |

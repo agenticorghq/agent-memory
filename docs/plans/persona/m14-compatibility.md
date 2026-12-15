@@ -180,6 +180,8 @@ thresholds are unchanged.
   A concurrent archive run shared the worker. Use these as local
   observations only.
 * Both evidence matrices reproduced the same 1,887 passes and 33
-  misses. The four ordinary sets of histories had no changed outcomes.
+  misses. All 1,584 individual outcomes across the 36 histories
+  matched `92a84b2`. Rebuilding the ordinary audit reproduced its
+  173 passes and three failures. No reported event span was invalid.
   All of these replays are regression checks. Service, durability and
   archive measurements remain attributed to the frozen build.

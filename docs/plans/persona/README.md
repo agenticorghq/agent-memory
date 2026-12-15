@@ -1,6 +1,7 @@
 # Stateful persona memory · engineering handoff
 
-**Hold release.** The [M14 reader](m14-architecture.md) eliminated
+**Hold release.** The [M14 assessment](m14-results.md) covers the
+latest [reader](m14-architecture.md). It eliminated
 five unsupported returns but lost nine supported responses in the
 [first independent comparison](m14-independent.md). Read the
 [regression results](m14-controls.md), [compatibility fixes](m14-compatibility.md),
