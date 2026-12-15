@@ -12,6 +12,7 @@ mod units;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Value {
     Open,
+    Material,
     Person,
     Count,
     Money,
@@ -20,6 +21,9 @@ enum Value {
     Mass,
     Amount,
     Temperature,
+    Voltage,
+    Frequency,
+    Power,
     Year,
     Calendar,
     Completion,
@@ -246,7 +250,7 @@ pub(super) fn parse(query: &str, topic: &HashSet<String>) -> Option<Question> {
 
 fn parse_request(query: &str, topic: &HashSet<String>) -> Option<Question> {
     let query = query.trim_end();
-    let end = query.strip_suffix(['?', '？', '.'])?.len();
+    let end = query.strip_suffix(['?', '？', '.']).unwrap_or(query).len();
     if let Some((i, mark)) = boundary(&query[..end]) {
         let question = query[i + mark.len_utf8()..].trim_start();
         if let Some(parsed) = parse_question(question, topic) {
@@ -295,6 +299,9 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
         .any(|p| p[0].text == "how" && matches!(p[1].text.as_str(), "long" | "soon") && matches!(p[2].text.as_str(), "before" | "after"))
     {
         return None;
+    }
+    if let Some(question) = material_question(&tokens, topic) {
+        return Some(question);
     }
     if let Some(question) = action::parse(query, &tokens, topic) {
         return Some(question);
@@ -617,7 +624,17 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                     && !slot_terms.iter().any(|t| {
                         matches!(
                             t.as_str(),
-                            "price" | "color" | "length" | "width" | "height" | "weight" | "duration"
+                            "price"
+                                | "color"
+                                | "length"
+                                | "width"
+                                | "height"
+                                | "weight"
+                                | "duration"
+                                | "voltag"
+                                | "frequenc"
+                                | "power"
+                                | "materi"
                         )
                     })
                 {
@@ -647,6 +664,29 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
     finish(slot, scope, value, exact)
 }
 
+// A stranded construction can identify the facet even though its noun
+// is absent. Its subject is still required in the observed construction.
+fn material_question(tokens: &[FtsToken], topic: &HashSet<String>) -> Option<Question> {
+    let (what, body) = tokens.split_first()?;
+    if what.text != "what" {
+        return None;
+    }
+    let body = match body {
+        [f, rest @ ..] if copula(&f.text) => rest,
+        [kind, f, rest @ ..] if fts::stem(&kind.text) == "materi" && copula(&f.text) => rest,
+        _ => return None,
+    };
+    let [subject @ .., made, link] = body else { return None };
+    if !construction(&made.text, &link.text) || !subject.iter().any(|t| content(&t.text)) {
+        return None;
+    }
+    finish(vec!["materi".into()], query_terms(subject, topic), Value::Material, false)
+}
+
+fn construction(verb: &str, link: &str) -> bool {
+    matches!((verb, link), ("made" | "constructed", "of" | "from") | ("composed", "of"))
+}
+
 fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, exact: bool) -> Option<Question> {
     if property.is_empty() {
         return None;
@@ -662,6 +702,10 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
             Some("weight") => Value::Mass,
             Some("capac") => Value::Amount,
             Some("temperatur") => Value::Temperature,
+            Some("voltag") => Value::Voltage,
+            Some("frequenc") => Value::Frequency,
+            Some("power") => Value::Power,
+            Some("materi") => Value::Material,
             Some("year") => Value::Year,
             Some("date" | "expir") => Value::Calendar,
             _ => Value::Open,
@@ -680,6 +724,31 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
         passive: false,
         owner: false,
     })
+}
+
+impl Question {
+    pub(super) fn qualifiers(&self, observation: &str) -> HashSet<(String, String)> {
+        let tokens = fts::unicode61(observation);
+        let mut qualifiers = HashSet::new();
+        for (i, marker) in tokens.iter().enumerate() {
+            if !matches!(
+                marker.text.as_str(),
+                "for" | "in" | "on" | "during" | "at" | "under" | "before" | "after" | "when"
+            ) {
+                continue;
+            }
+            for token in &tokens[i + 1..] {
+                if preposition(&token.text) || auxiliary(&token.text) || matches!(token.text.as_str(), "but" | "and" | "during") {
+                    break;
+                }
+                let term = normalize(&token.text, fts::stem(&token.text));
+                if content(&token.text) && !self.scope.contains(&term) && !self.property.contains(&term) {
+                    qualifiers.insert((marker.text.clone(), term));
+                }
+            }
+        }
+        qualifiers
+    }
 }
 
 fn approximate(word: &str) -> bool {

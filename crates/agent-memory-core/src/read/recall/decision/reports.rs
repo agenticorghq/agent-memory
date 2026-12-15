@@ -9,6 +9,7 @@ mod alternatives;
 mod attributed;
 mod quantity;
 mod records;
+mod rivals;
 use alternatives::{choice_values, method_disagreement, opposite, opposite_proposition, proposition};
 use quantity::quantities_disagree;
 
@@ -128,6 +129,14 @@ fn document(word: &str) -> bool {
 }
 
 fn assertion<'a>(text: &str, tokens: &'a [FtsToken]) -> (&'a [FtsToken], &'a [FtsToken]) {
+    if matches!(tokens, [according, to, ..] if according.text == "according" && to.text == "to") {
+        if let Some(i) = tokens.windows(2).position(|p| text[p[0].end..p[1].start].contains(',')) {
+            let frame = (2..=i)
+                .find(|&j| records::contextual(&tokens[j].text))
+                .map_or(&tokens[..0], |j| &tokens[j..=i]);
+            return (&tokens[i + 1..], frame);
+        }
+    }
     let mut document_position = None;
     for (i, t) in tokens.iter().enumerate() {
         let next = tokens.get(i + 1);
@@ -298,6 +307,7 @@ struct Clause<'a> {
     words: Vec<String>,
     scope: Vec<String>,
     claims: [Option<records::Claim>; 2],
+    interval: Option<rivals::Reading>,
 }
 
 fn leading_scope<'a>(text: &str, tokens: &'a [FtsToken]) -> (&'a [FtsToken], &'a [FtsToken]) {
@@ -324,14 +334,17 @@ fn assertions(text: &str) -> Vec<Clause<'_>> {
             scope.extend(normalized(text, introduction));
             scope.extend(normalized(text, claim_prefix));
             let claims = records::claims(text, claim, &scope, &words);
-            Clause {
+            let mut clause = Clause {
                 text,
                 tokens,
                 claim: range,
                 words,
                 scope,
                 claims,
-            }
+                interval: None,
+            };
+            clause.interval = rivals::reading(&clause);
+            clause
         })
         .collect()
 }
@@ -519,6 +532,7 @@ pub(super) fn claim_conflict<'a>(query: &str, topic: &Words, names: &[String], r
         .find(|p| p[0].text == "how" && p[1].text == "many")
         .map(|p| fts::stem(&p[2].text));
     let required = qualifiers(query, topic);
+    let interval = rivals::question(query, &query_tokens);
     let names: Vec<_> = names
         .iter()
         .map(|name| fts::unicode61(name).into_iter().map(|t| t.text).collect::<Vec<_>>())
@@ -563,20 +577,31 @@ pub(super) fn claim_conflict<'a>(query: &str, topic: &Words, names: &[String], r
         .collect();
     for (i, (a, an, aw, assertions_a)) in facts.iter().enumerate() {
         for (b, bn, bw, assertions_b) in &facts[i + 1..] {
-            if a.rid == b.rid || aw.is_disjoint(bw) {
+            if a.rid == b.rid || a.supersedes == Some(b.rid) || b.supersedes == Some(a.rid) || aw.is_disjoint(bw) {
                 continue;
             }
             let left = assertions_a.get_or_init(|| scoped_claims(a));
             let right = assertions_b.get_or_init(|| scoped_claims(b));
-            let aligned = compare_assertions(left, right, options, count.as_deref(), an == bn, |heads, left, right| {
-                addresses_question(&query_tokens, &required, left, right, heads, options)
+            let interval_conflict = interval.as_ref().is_some_and(|question| {
+                left.iter().filter_map(|c| c.interval.as_ref()).any(|a| {
+                    right
+                        .iter()
+                        .filter_map(|c| c.interval.as_ref())
+                        .any(|b| rivals::disagree(question, a, b))
+                })
             });
+            let aligned = interval_conflict
+                || compare_assertions(left, right, options, count.as_deref(), an == bn, |heads, left, right| {
+                    addresses_question(&query_tokens, &required, left, right, heads, options)
+                });
             // A report may give the event frame in its attribution
             // instead of the assertion. This fallback requires two
             // single-claim sources. Never splice unrelated clauses.
             if aligned
-                || matches!((left.as_slice(), right.as_slice()), ([x], [y])
-                if x.text == a.text.trim().trim_end_matches(['.', '!'])
+                || !names.is_empty()
+                    && matches!((left.as_slice(), right.as_slice()), ([x], [y])
+                if !(x.interval.is_some() && y.interval.is_some())
+                    && x.text == a.text.trim().trim_end_matches(['.', '!'])
                     && y.text == b.text.trim().trim_end_matches(['.', '!'])
                     && attributed::disagree(&query_tokens, topic, options, (x, aw, *an), (y, bw, *bn)))
             {
@@ -655,7 +680,9 @@ fn selection(tokens: &[FtsToken], names: &[String], question: bool) -> Option<St
         }
         if names.iter().any(|name| {
             let actor = fts::unicode61(name);
-            let Some(start) = i.checked_sub(actor.len()) else { return false };
+            let Some(start) = i.checked_sub(actor.len()) else {
+                return false;
+            };
             !actor.is_empty()
                 && (!question || start > 0 && tokens[start - 1].text == "did")
                 && tokens[start..i].iter().map(|t| &t.text).eq(actor.iter().map(|t| &t.text))

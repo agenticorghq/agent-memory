@@ -509,3 +509,93 @@ fn a_decision_and_its_execution_are_separate_actions() {
     assert_eq!(ask("Did the council move the clinic?", &[], &rows), Some(vec![6]));
     assert_eq!(ask("Was the clinic moved?", &[], &rows), Some(vec![6]));
 }
+
+#[test]
+fn a_predicative_measure_needs_its_subject_and_its_unit_dimension() {
+    let rows = [
+        "The ballast is 4.5 kg.",
+        "The ballast is a 4.5 kg counterweight.",
+        "The ballast is beside a counterweight that is 4.5 kg.",
+        "The ballast will be 4.5 kg.",
+        "The ballast is not 4.5 kg.",
+        "The ballast is 4.5 metres.",
+        "The ballast is 4.5 pounds.",
+        "The ballast is estimated to be 4.5 kg.",
+        "The ballast's case is 4.5 kg.",
+    ];
+    assert_eq!(ask("What is the weight of the ballast", &[], &rows), Some(vec![0]));
+    assert_eq!(ask("How heavy is the ballast?", &[], &rows), Some(vec![0]));
+    assert_eq!(ask("How wide is the ballast?", &[], &rows), Some(vec![]));
+    assert_eq!(
+        ask(
+            "What voltage is the adapter?",
+            &[],
+            &["The adapter is 24 V.", "The adapter is 24 W."]
+        ),
+        Some(vec![0])
+    );
+}
+
+#[test]
+fn a_construction_and_a_material_label_bind_the_same_facet() {
+    let rows = [
+        "The garden bench is constructed from larch.",
+        "The garden bench's material is oak.",
+        "The garden bench's leg is constructed from larch.",
+        "The garden bench is beside a larch planter.",
+        "The garden bench is made from larch if enough is available.",
+        "The garden bench is to be made of larch.",
+        "The garden bench is made of an unspecified material.",
+    ];
+    for query in ["What is the material of the garden bench?", "What is the garden bench made of?"] {
+        assert_eq!(ask(query, &[], &rows), Some(vec![0, 1]), "{query}");
+    }
+}
+
+#[test]
+fn nominal_facet_binds_to_the_bearer_instead_of_the_neighboring_object() {
+    let rows = [
+        "The writing desk has a satin finish.",
+        "Finish of the writing desk: satin.",
+        "The writing desk faces the sideboard's satin finish.",
+        "The cabinet for the writing desk has a satin finish.",
+        "The writing desk has a drawer with a satin finish.",
+        "The writing desk arrived next to a cabinet, which has a satin finish.",
+        "The writing desk has a finish pending inspection.",
+        "The cabinet's finish is satin beside the writing desk.",
+        "The writing desk has a satin finish if the sample was approved.",
+        "If the new varnish can be ordered, the writing desk's finish is satin.",
+    ];
+    assert_eq!(ask("What is the finish of the writing desk?", &[], &rows), Some(vec![0, 1]));
+}
+
+#[test]
+fn only_the_speaker_can_attest_a_first_person_episode_assertion() {
+    let query = "What is Alina's stool made of?";
+    let mut topic = super::super::terms(query);
+    topic.remove(&fts::stem("alina"));
+    let parsed = parse(query, &topic).unwrap();
+    let names = ["Alina".into()];
+    let snippet = "My stool is made of ash.";
+    assert!(parsed.support_snippet(snippet, &names, true).is_some());
+    assert!(parsed.support_snippet(snippet, &names, false).is_none());
+    assert!(parsed
+        .support_snippet("Alina says that Rowan's stool is made of ash.", &names, false)
+        .is_none());
+    assert!(parsed
+        .support_snippet("Rowan says that Alina's stool is made of ash.", &names, false)
+        .is_some());
+}
+
+#[test]
+fn a_named_bearer_can_supply_the_whole_construction_subject() {
+    let query = "What is the Atrium Bench made of?";
+    let mut topic = super::super::terms(query);
+    for stem in fts::terms("Atrium Bench") {
+        topic.remove(&stem);
+    }
+    let question = parse(query, &topic).unwrap();
+    let names = ["Atrium Bench".into()];
+    assert!(question.support("The Atrium Bench is made of oak.", &names, false).is_some());
+    assert!(question.support("The Atrium Bench's leg is made of oak.", &names, false).is_none());
+}

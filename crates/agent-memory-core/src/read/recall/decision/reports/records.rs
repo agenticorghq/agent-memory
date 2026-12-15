@@ -54,7 +54,7 @@ impl Claim {
             (Value::Category(x), Value::Category(y)) if x != y => {
                 // A report can restate a completion category using another
                 // participle, just as a predicate can change voice.
-                if completion(x).zip(completion(y)).is_some_and(|(a, b)| a == b) {
+                if category(x) == category(y) {
                     return None;
                 }
                 (x, y)
@@ -82,6 +82,9 @@ impl Claim {
                     .into_iter()
                     .map(str::to_owned),
             );
+        }
+        if heads.contains("chang") {
+            heads.extend(["alter", "modifi", "unchang"].into_iter().map(str::to_owned));
         }
         Some(heads)
     }
@@ -161,10 +164,12 @@ fn nominal_value<'a>(text: &str, tokens: &'a [FtsToken], name: &[String]) -> Opt
     }
     let end = tokens.iter().position(|t| contextual(&t.text)).unwrap_or(tokens.len());
     let words = normalized(text, &tokens[..end]);
-    let [value] = words.as_slice() else { return None };
+    let [value] = words.as_slice() else {
+        return None;
+    };
     if matches!(
         value.as_str(),
-        "unknown" | "unclear" | "uncertain" | "possibl" | "undetermin" | "tbd"
+        "unknown" | "unclear" | "uncertain" | "possibl" | "undetermin" | "undecid" | "tbd" | "none"
     ) {
         return None;
     }
@@ -232,9 +237,34 @@ fn completion(word: &str) -> Option<bool> {
     }
 }
 
-fn predicate(word: &str, negative: bool) -> Value {
-    let head = predicate_stem(word);
-    let (word, negative) = completion(&head).map_or((head, negative), |pending| ("complet".into(), negative ^ pending));
+fn category(word: &str) -> &str {
+    match word {
+        "win" | "victori" => "win",
+        "loss" | "defeat" => "loss",
+        "draw" | "tie" => "draw",
+        _ => match completion(word) {
+            Some(false) => "complet",
+            Some(true) => "pend",
+            None => word,
+        },
+    }
+}
+
+fn predicate(word: &str, mut negative: bool) -> Value {
+    let mut word = predicate_stem(word);
+    if let Some(pending) = completion(&word) {
+        word = "complet".into();
+        negative ^= pending;
+    } else {
+        match word.as_str() {
+            "alter" | "modifi" => word = "chang".into(),
+            "unchang" | "unalter" | "unmodifi" => {
+                word = "chang".into();
+                negative = !negative;
+            }
+            _ => {}
+        }
+    }
     Value::Predicate { word, negative }
 }
 

@@ -302,3 +302,91 @@ fn reported_count_and_actor_count_keep_the_counted_group() {
         "The blue booth was reserved."
     ));
 }
+
+fn interval_conflict(query: &str, a: &str, b: &str) -> bool {
+    let tokens = fts::unicode61(query);
+    let Some(query) = rivals::question(query, &tokens) else {
+        return false;
+    };
+    let (left, right) = (assertions(a), assertions(b));
+    left.iter().filter_map(|c| c.interval.as_ref()).any(|a| {
+        right
+            .iter()
+            .filter_map(|c| c.interval.as_ref())
+            .any(|b| rivals::disagree(&query, a, b))
+    })
+}
+
+#[test]
+fn an_interruption_refutes_only_a_continuous_state_of_the_same_object() {
+    let a = "The maintenance report for the evening run says the Cobalt beacon stayed on throughout the pump test.";
+    let b = "The dispatch log for the evening run says the Cobalt beacon went off partway through the pump test.";
+    let q = "Was the Cobalt beacon on for the entire pump test for the evening run?";
+    assert!(interval_conflict(q, a, b));
+    assert!(interval_conflict(
+        "Did the Cobalt beacon remain on all through the pump test for the evening run",
+        b,
+        a
+    ));
+    for (from, to) in [
+        ("evening run", "morning run"),
+        ("Cobalt beacon", "Cobalt fan"),
+        ("pump test", "cooling test"),
+        ("partway through", "after"),
+        ("went off", "went on"),
+        ("went off", "might go off"),
+        ("went off", "did not go off"),
+    ] {
+        assert!(!interval_conflict(q, a, &b.replace(from, to)), "{from} -> {to}");
+    }
+    assert!(!interval_conflict("Was the Cobalt beacon ever on during the pump test?", a, b));
+    assert!(!interval_conflict(&q.replace("on for", "off for"), a, b));
+    assert!(!interval_conflict(q, a, &a.replace("stayed on", "remained on")));
+
+    let a = "The service desk was available throughout the upgrade.";
+    let b = "The service desk became unavailable during the upgrade.";
+    assert!(interval_conflict(
+        "Was the service desk available for the duration of the upgrade?",
+        a,
+        b
+    ));
+    assert!(!interval_conflict(
+        "Was the service desk available throughout the upgrade?",
+        a,
+        &b.replace("during", "after")
+    ));
+}
+
+#[test]
+fn the_same_change_has_to_bind_the_actor_object_and_event() {
+    let a = "The note says Nina Marsh modified the component specification during the annual service.";
+    let b = "According to the technician’s report during the annual service, the component specification was unchanged by Nina Marsh.";
+    let q = "Did Nina Marsh change the component specification during the annual service?";
+    assert!(addressed(q, a, b));
+    for (from, to) in [
+        ("Nina Marsh", "Omar Marsh"),
+        ("annual service", "weekly service"),
+        ("component specification", "component label"),
+        ("was unchanged", "might have remained unchanged"),
+        ("was unchanged", "was altered"),
+    ] {
+        assert!(!addressed(q, a, &b.replace(from, to)), "{from} -> {to}");
+    }
+}
+
+#[test]
+fn categorical_rivals_require_distinct_known_values_for_the_same_facet() {
+    let a = "The result of the Saturday doubles match in the third heat was a draw.";
+    let q = "What was the result of the Saturday doubles match in the third heat?";
+    let b = a.replace("a draw", "a win");
+    assert!(addressed(q, a, &b));
+    for (from, to) in [
+        ("a win", "a tie"),
+        ("a win", "unknown"),
+        ("third heat", "fourth heat"),
+        ("Saturday doubles", "Sunday doubles"),
+        ("doubles match", "singles match"),
+    ] {
+        assert!(!addressed(q, a, &b.replace(from, to)), "{from} -> {to}");
+    }
+}

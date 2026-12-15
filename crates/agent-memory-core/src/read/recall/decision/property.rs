@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use super::{attribute, contradictory, terms, Decision, HashSet, MemRid, Memory, ReadTxn, Snippet, StoreError};
 use crate::read::recall::pack::GIST_MAX;
+use crate::text::name_key;
 
 /// Supplemental evidence is carried only for the lifetime of this request.
 /// The packer charges it with the original memory and discards both together.
@@ -49,55 +50,152 @@ pub(super) fn select(
     let Some(question) = attribute::parse(query, topic) else {
         return Ok(None);
     };
-    let mut ids = Vec::new();
-    let mut selected = Vec::new();
-    let mut observations = Vec::new();
-    for m in rows {
-        if let Some(text) = question.support(&m.text, names, true) {
-            if m.text.len() > GIST_MAX && !m.text.get(..GIST_MAX).is_some_and(|s| s.contains(text)) {
-                if text.len() > GIST_MAX {
-                    continue;
-                }
-                proof.quotes.push((m.rid, text.to_owned()));
+    let mut witnesses = Vec::new();
+    let links_owner = |m: &Memory| {
+        m.triple
+            .as_ref()
+            .is_none_or(|t| names.is_empty() || names.iter().any(|name| name_key(name) == name_key(&t.subject)))
+    };
+    for &m in rows {
+        if let Some(text) = question.support(&m.text, names, links_owner(m)) {
+            let quote = m.text.len() > GIST_MAX && !m.text.get(..GIST_MAX).is_some_and(|s| s.contains(text));
+            if !quote || text.len() <= GIST_MAX {
+                witnesses.push(Witness {
+                    source: Source::Memory(m, quote),
+                    text,
+                });
             }
-            observations.push(text);
-            ids.push(m.rid);
         }
     }
     for (index, s) in snippets {
-        if let Some(text) = question.support(&s.text, names, false) {
-            observations.push(text);
-            selected.push(*index);
+        let authored = s
+            .author_name
+            .as_ref()
+            .is_some_and(|author| names.iter().any(|name| name_key(name) == name_key(author)));
+        if let Some(text) = question.support_snippet(&s.text, names, authored) {
+            witnesses.push(Witness {
+                source: Source::Snippet(*index),
+                text,
+            });
         }
     }
     // Never use a present-day detail as evidence for an old revision.
     // Avoid partial details on the wire and unbounded text in the pack.
     let details;
-    if ids.is_empty() && selected.is_empty() && !historical {
+    if witnesses.is_empty() && !historical {
         let with_detail: Vec<_> = rows.iter().filter(|m| m.has_detail).map(|m| m.rid).collect();
         if !with_detail.is_empty() {
             details = txn.details(&with_detail)?;
             for (id, detail) in &details {
-                if detail.len() <= GIST_MAX {
-                    if let Some(text) = question.support(detail, names, true) {
-                        observations.push(text);
-                        proof.details.insert(*id, detail.clone());
-                        ids.push(*id);
+                if detail.len() > GIST_MAX {
+                    continue;
+                }
+                if let Some(m) = rows.iter().copied().find(|m| m.rid == *id) {
+                    if let Some(text) = question.support(detail, names, links_owner(m)) {
+                        witnesses.push(Witness {
+                            source: Source::Detail(m, detail),
+                            text,
+                        });
                     }
                 }
             }
         }
     }
-    let mut decision = Decision::selected(ids, selected);
-    if observations.len() > 1 {
-        let sets: Vec<_> = observations.iter().map(|s| terms(s)).collect();
-        let disagreement = observations
-            .iter()
-            .enumerate()
-            .any(|(i, a)| (i + 1..observations.len()).any(|j| contradictory(a, observations[j], &sets[i], &sets[j])));
-        if let Decision::Supported { conflict, .. } = &mut decision {
-            *conflict = disagreement;
+    let pair = disagreement(&witnesses, &question);
+    let mut ids = Vec::new();
+    let mut selected = Vec::new();
+    for (i, witness) in witnesses.into_iter().enumerate() {
+        if pair.is_some_and(|pair| !pair.contains(&i)) {
+            continue;
+        }
+        match witness.source {
+            Source::Memory(m, quote) => {
+                if quote {
+                    proof.quotes.push((m.rid, witness.text.to_owned()));
+                }
+                ids.push(m.rid);
+            }
+            Source::Detail(m, detail) => {
+                proof.details.insert(m.rid, detail.to_owned());
+                ids.push(m.rid);
+            }
+            Source::Snippet(index) => selected.push(index),
         }
     }
+    let mut decision = Decision::selected(ids, selected);
+    if let Decision::Supported { conflict, .. } = &mut decision {
+        *conflict = pair.is_some();
+    }
     Ok(Some(decision))
+}
+
+enum Source<'a> {
+    Memory(&'a Memory, bool),
+    Detail(&'a Memory, &'a str),
+    Snippet(usize),
+}
+
+impl Source<'_> {
+    fn memory(&self) -> Option<&Memory> {
+        match self {
+            Self::Memory(m, _) | Self::Detail(m, _) => Some(m),
+            Self::Snippet(_) => None,
+        }
+    }
+
+    fn compatible_with(&self, other: &Self) -> bool {
+        self.memory().zip(other.memory()).is_some_and(|(a, b)| {
+            a.rid == b.rid
+                || a.supersedes == Some(b.rid)
+                || b.supersedes == Some(a.rid)
+                || a.subject_rid.zip(b.subject_rid).is_some_and(|(a, b)| a != b)
+        })
+    }
+}
+
+struct Witness<'a> {
+    source: Source<'a>,
+    text: &'a str,
+}
+
+fn disagreement(witnesses: &[Witness<'_>], question: &attribute::Question) -> Option<[usize; 2]> {
+    if witnesses.len() < 2 {
+        return None;
+    }
+    let keys: Vec<_> = witnesses.iter().map(|w| (terms(w.text), question.qualifiers(w.text))).collect();
+    for (i, a) in witnesses.iter().enumerate() {
+        for (j, b) in witnesses.iter().enumerate().skip(i + 1) {
+            if !a.source.compatible_with(&b.source) && keys[i].1 == keys[j].1 && contradictory(a.text, b.text, &keys[i].0, &keys[j].0) {
+                return Some([i, j]);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comparison_selects_two_witnesses_to_the_same_facet_and_context() {
+        let query = "What is the lamp price?";
+        let question = attribute::parse(query, &terms(query)).unwrap();
+        let rows = [
+            "The lamp price is $24 in spring.",
+            "The lamp price is $30 in winter.",
+            "The lamp price is $36 in spring.",
+            "The lamp price is $24 in spring.",
+        ];
+        let witnesses: Vec<_> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, row)| Witness {
+                source: Source::Snippet(i),
+                text: question.support(row, &[], false).unwrap(),
+            })
+            .collect();
+        assert_eq!(disagreement(&witnesses[..2], &question), None);
+        assert_eq!(disagreement(&witnesses, &question), Some([0, 2]));
+    }
 }

@@ -54,6 +54,9 @@ pub(super) const VOLUME_UNITS: &[&str] = &[
     "cup",
 ];
 pub(super) const MONEY_UNITS: &[&str] = &["dollar", "pound", "euro", "yen", "cent", "usd", "eur", "gbp", "jpy"];
+pub(super) const VOLTAGE_UNITS: &[&str] = &["volt", "v", "kv", "kilovolt", "mv", "millivolt"];
+pub(super) const FREQUENCY_UNITS: &[&str] = &["hertz", "hz", "khz", "kilohertz", "mhz", "megahertz", "ghz", "gigahertz"];
+pub(super) const POWER_UNITS: &[&str] = &["watt", "w", "kilowatt", "kw", "megawatt", "mw"];
 pub(super) const MEASUREMENT_UNITS: &[&str] = &["degre", "volt", "watt", "hertz"];
 
 pub(super) fn measure_unit(word: &str) -> Option<Value> {

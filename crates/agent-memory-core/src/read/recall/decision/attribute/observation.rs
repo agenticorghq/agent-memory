@@ -3,7 +3,10 @@
 use std::ops::Range;
 
 use super::units::{attached_unit, DISTANCE_UNITS, MASS_UNITS, MEASUREMENT_UNITS, MONEY_UNITS, TIME_UNITS, VOLUME_UNITS};
+use super::units::{FREQUENCY_UNITS, POWER_UNITS, VOLTAGE_UNITS};
 use super::{action, approximate, auxiliary, content, copula, fts, normalize, number, FtsToken, Question, Value};
+
+mod facet;
 
 struct Observation<'a> {
     text: &'a str,
@@ -65,17 +68,20 @@ impl<'a> Observation<'a> {
                 } else if capacity {
                     self.capacity(i, &clause, q)
                 } else {
-                    self.value(i, &clause, q)
+                    self.facet_bearer(i, &clause, q) && self.value(i, &clause, q)
                 }
             {
-                let start = self.tokens[clause.start].start;
-                let end = self.tokens[clause.end - 1].end;
-                // Preserve paired currency markers and other punctuation
-                // after the final token when the clause supplies a reading.
-                return Some(self.text[start..end + self.gap(clause.end - 1).trim_end().len()].trim());
+                return Some(self.quotation(clause));
             }
         }
-        None
+        self.predication(q, names)
+    }
+
+    fn quotation(&self, clause: Range<usize>) -> &'a str {
+        let start = self.tokens[clause.start].start;
+        let end = self.tokens[clause.end - 1].end;
+        // Preserve paired currency markers and other punctuation after the reading.
+        self.text[start..end + self.gap(clause.end - 1).trim_end().len()].trim()
     }
 
     fn clause(&self, property: usize) -> Range<usize> {
@@ -318,7 +324,7 @@ impl<'a> Observation<'a> {
             return false;
         }
         match q.value {
-            Value::Open | Value::Person => !approximate(raw) && !missing_value(raw),
+            Value::Open | Value::Material | Value::Person => !approximate(raw) && !missing_value(raw),
             Value::Count => {
                 number(raw)
                     && !self.units(i, end, MEASUREMENT_UNITS)
@@ -349,6 +355,9 @@ impl<'a> Observation<'a> {
                 self.quantity(i, end, &["degre", "celsius", "fahrenheit", "kelvin"])
                     || number(raw) && i + 1 < end && self.gap(i).contains('°') && matches!(self.raw(i + 1), "c" | "f" | "k")
             }
+            Value::Voltage => self.quantity(i, end, VOLTAGE_UNITS),
+            Value::Frequency => self.quantity(i, end, FREQUENCY_UNITS),
+            Value::Power => self.quantity(i, end, POWER_UNITS),
             Value::Year => {
                 raw.len() == 4
                     && raw.parse::<u16>().is_ok_and(|n| (1000..=9999).contains(&n))
@@ -487,7 +496,7 @@ impl<'a> Observation<'a> {
             blocked = true;
             break;
         }
-        if blocked && q.value == Value::Open {
+        if blocked && matches!(q.value, Value::Open | Value::Material) {
             return false;
         }
         if matches!(q.value, Value::Count | Value::Distance | Value::Mass | Value::Duration) {
@@ -704,6 +713,14 @@ fn observations(mut row: &str) -> impl Iterator<Item = &str> {
 
 impl Question {
     pub(in super::super) fn support<'a>(&self, row: &'a str, names: &[String], linked: bool) -> Option<&'a str> {
+        self.support_in(row, names, linked, linked)
+    }
+
+    pub(in super::super) fn support_snippet<'a>(&self, row: &'a str, names: &[String], authored: bool) -> Option<&'a str> {
+        self.support_in(row, names, false, authored)
+    }
+
+    fn support_in<'a>(&self, row: &'a str, names: &[String], linked: bool, authored: bool) -> Option<&'a str> {
         // A single, directly linked assertion can omit its subject. Neither
         // another sentence in a gist nor the author of a quote can confer
         // ownership on an otherwise unrelated observation.
@@ -715,7 +732,7 @@ impl Question {
             let bound = if names.is_empty() || mentioned {
                 true
             } else {
-                (implicit || tokens.first().is_some_and(|t| matches!(t.text.as_str(), "i" | "my" | "our")))
+                (implicit || authored && tokens.first().is_some_and(|t| matches!(t.text.as_str(), "i" | "my" | "our")))
                     && !(self.owner
                         && tokens.first().is_some_and(|t| {
                             content(&t.text)
