@@ -14,6 +14,12 @@ pairs one and three. Each trial started from its own copy of the
 same indexed 100k store, with the Granite 384 model warmed up.
 No archive, build or recovery workload ran concurrently.
 
+The [timing fixture](../../../crates/agent-memory-testkit/src/latency_store.rs)
+embeds 2,000 documents and fills the remaining index with perturbed
+copies. Every query uses the real local encoder. The query words come
+from the documentation vocabulary. Use these inputs to compare cost
+at fixed work. [Quality](m17-quality.md) uses separate histories.
+
 The release CLI made one loopback TLS request per process. Eight
 workers received 25 scheduled calls per second over 40 seconds.
 Each trial included 600 Recall, 300 Context and 100 Capture requests,

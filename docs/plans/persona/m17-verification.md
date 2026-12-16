@@ -94,7 +94,7 @@ Only the four reserved histories measure their transfer to new inputs.
 
 ## Performance and reliability
 
-Use the [paired arrival schedules](m16-service.md) with the earlier
+Use the [paired arrival schedules](m17-service.md) with the earlier
 reader first in blocks one and three. Use a fresh copy of the indexed
 100k store per trial, release CLI and loopback TLS. Keep all 12,000
 scheduled attempts, including late vectors and failures. The
@@ -112,3 +112,57 @@ separate from scheduled latency. Use the [test commands](verification.md)
 with `AGENT_MEMORY_REQUIRE_MODEL=1`, serial test threads, all six
 ignored measurements, the three standard trace modes, extended
 traces, saved replay, date, extraction, network and recovery checks.
+
+## Repeating the scheduled trials
+
+[arrivals.py](../../../tools/m17/arrivals.py) is a standalone Linux
+replay of the measurement client. Use Python 3.12 and the standard
+library. The [first 300 queries](../../../tools/m17/arrival_seed.txt)
+are synthetic timing inputs. The program rebuilds and checks the
+requested 1,000-line list from the [M5](m5-results.md) and
+[M10](m10-m11-performance.md) protocols. Each trial consumes 600
+queries. Seeds 42, 43 and 44 determine the operation order.
+
+Prepare a disposable 100k fixture with `agent-memory-bench remember-e2e`
+using `--sizes 100000 --calls 100 --work "$work"`, then stop the
+fixture daemon. Use one fixed source directory for both builds.
+The historical measurements used the stored M6 fixture. Rebuilding
+it on another revision may change the document vocabulary and
+timestamps. The runner copies the fixture into a private temporary
+directory, issues a local test token and runs only on loopback.
+Keep the original fixture private. It contains test credentials.
+
+Use the release CLI and embed-enabled daemon for each revision.
+For each schedule run the six trials in order, first M16 then M17
+for trial 1, M17 then M16 for trial 2, and M16 then M17 for trial 3.
+For example, with the paths and trial variables set, run
+
+```sh
+python3 tools/m17/arrivals.py --store "$work/n100000" \
+  --cli "$cli" --daemon "$daemon" --model "$AGENT_MEMORY_MODEL_DIR" \
+  --schedule "$schedule" --trial "$trial" > "$build-$schedule-$trial.json"
+```
+
+Each run emits one JSON report with all scheduled calls, the
+daemon high-water mark in KiB and binary and query hashes. Failed
+calls produce a nonzero exit after the report is written. Keep
+those reports. A setup error yields no usable measurement.
+[summarize.py](../../../tools/m17/summarize.py) checks the build,
+query schedule and trial order before pooling. For example, run
+
+```sh
+python3 tools/m17/summarize.py m17-long-1.json m17-long-2.json m17-long-3.json
+```
+
+For the delay analysis, the zero-based index gives the due time
+in 40 ms steps. An earlier call at index `i` was still pending at
+index `j` when its `ms` exceeded `40 × (j − i)`. Each row has
+`wait_ms` before launching the CLI and `elapsed` for timed engine
+work in whole milliseconds. Subtract both from `ms` on that same
+row to estimate the remaining overhead.
+
+We checked the two query hashes, all 12,000 recorded operation
+positions and the pooled summary against the original measurements.
+An additional live validation used the rebuilt M17 store and the
+second long schedule. All 1,000 calls completed with one late vector.
+That trial is excluded from the three-pair comparison.
