@@ -1,6 +1,19 @@
 //! Grammatical arguments that can survive a change in wording.
 
-use super::{calendar_word, event_term, terms, BTreeSet};
+use super::{calendar_word, event_term, occurrence::DayProof, terms, BTreeSet};
+
+pub(super) struct Action {
+    pub predicate: String,
+    pub wording: BTreeSet<String>,
+    pub actor: BTreeSet<String>,
+    pub object: BTreeSet<String>,
+    pub head: Option<String>,
+    pub elided_object: bool,
+    pub date: DayProof,
+    pub arguments: Vec<Argument>,
+    pub noun_predicate: bool,
+    pub ordinal: Option<u8>,
+}
 
 pub(super) struct Argument {
     relation: String,
@@ -65,6 +78,23 @@ impl Argument {
         matches!(self.relation.as_str(), "in" | "into" | "on" | "onto" | "to")
     }
 
+    pub(super) fn instrument(&self) -> bool {
+        self.relation == "with"
+    }
+
+    fn directional(&self) -> bool {
+        matches!(self.relation.as_str(), "from" | "off" | "to" | "into" | "onto")
+    }
+
+    fn same_direction(&self, observed: &Self) -> bool {
+        (self.relation == observed.relation
+            || matches!(
+                (self.relation.as_str(), observed.relation.as_str()),
+                ("off", "from") | ("from", "off")
+            ))
+            && self.names_object(observed.head.as_deref(), &observed.terms)
+    }
+
     pub(super) fn same_context(&self, observed: &Self) -> bool {
         self.relation == observed.relation && self.names_object(observed.head.as_deref(), &observed.terms)
     }
@@ -124,9 +154,9 @@ pub(super) fn ordinal(words: &[&str]) -> Option<u8> {
     }
 }
 
-impl super::source::Action {
+impl Action {
     pub(super) fn matches(&self, observed: &Self) -> bool {
-        if !self.same_predicate(observed) || !self.actor.is_empty() && self.actor != observed.actor {
+        if !self.same_predicate(observed) || !self.actor.is_empty() && self.actor != observed.actor || !self.directions_match(observed) {
             return false;
         }
         // A state change can be reported intransitively. The affected
@@ -158,6 +188,13 @@ impl super::source::Action {
                     .predicate
                     .strip_suffix("tr")
                     .is_some_and(|base| self.predicate.strip_suffix('t') == Some(base))
+    }
+
+    pub(super) fn directions_match(&self, observed: &Self) -> bool {
+        self.arguments
+            .iter()
+            .filter(|arg| arg.directional() && arg.head.is_some())
+            .all(|requested| observed.arguments.iter().any(|found| requested.same_direction(found)))
     }
 
     pub(super) fn asserts_label(&self, head: &str) -> bool {

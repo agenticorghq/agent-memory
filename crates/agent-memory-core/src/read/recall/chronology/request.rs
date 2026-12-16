@@ -21,6 +21,28 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
         Some(&("for" | "at" | "on" | "in" | "during" | "over" | "within" | "since" | "last" | "this" | "yesterday"))
     ) {
         if let Some(i) = (1..words.len()).find(|&i| gap(i).contains(',')) {
+            if let Some(j) = (i + 1..words.len()).find(|&j| gap(j).contains([':', ','])) {
+                let person = match &words[i..j] {
+                    ["what" | "which", "came" | "happened" | "occurred" | "was", "first" | "earlier" | "later", "for", actor @ ..]
+                        if !actor.is_empty()
+                            && tokens[i + 4..j]
+                                .iter()
+                                .all(|t| query[t.start..t.end].starts_with(char::is_uppercase)) =>
+                    {
+                        Some(actor)
+                    }
+                    _ => None,
+                };
+                if let Some(actor) = person {
+                    return Some(split_conjoined(&words[j..]).map(|endpoints| Pair {
+                        scope: &words[..i],
+                        actor,
+                        object: &[],
+                        shared_topic: false,
+                        endpoints,
+                    }));
+                }
+            }
             if let Some(endpoints) = pair_request(&words[i..]) {
                 return Some(endpoints.map(|endpoints| Pair {
                     scope: &words[..i],

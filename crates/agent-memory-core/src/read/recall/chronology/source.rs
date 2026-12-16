@@ -2,7 +2,7 @@
 
 use super::{
     calendar_word, event_term, fts, is_calendar_start,
-    occurrence::{self, DayProof},
+    occurrence::{self, past_form, DayProof},
     roles::{self, Argument},
     temporal, terms, BTreeSet, Memory,
 };
@@ -25,18 +25,7 @@ pub(super) struct Clause {
     pub completed: Vec<String>,
 }
 
-pub(super) struct Action {
-    pub predicate: String,
-    pub wording: BTreeSet<String>,
-    pub actor: BTreeSet<String>,
-    pub object: BTreeSet<String>,
-    pub head: Option<String>,
-    pub elided_object: bool,
-    pub date: DayProof,
-    pub arguments: Vec<Argument>,
-    pub noun_predicate: bool,
-    pub ordinal: Option<u8>,
-}
+pub(super) use roles::Action;
 
 pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
     let mut clauses = Vec::new();
@@ -103,7 +92,12 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
                     ) || occurrence::date_frame(&main[..=*i]) && proof(&main[..=*i]) != DayProof::Stored)
             })
             .filter(|_| main.as_ptr() == words.as_ptr());
-        let body = frame.map_or(main, |i| &main[i + 1..]);
+        let heading = (main.len() == words.len())
+            .then(|| occurrence::heading(text, &tokens, &words))
+            .flatten()
+            .map(|(end, body)| (proof(&words[..end]), body))
+            .filter(|(date, _)| *date != DayProof::Stored);
+        let body = heading.map_or_else(|| frame.map_or(main, |i| &main[i + 1..]), |(_, i)| &main[i..]);
         let body = occurrence::main_assertion(text, &tokens, &words, body);
         let alternative_dates = if let Some(i) = body.iter().position(|w| *w == "or") {
             if !body[i + 1..].first().is_some_and(|w| is_calendar_start(w)) {
@@ -114,23 +108,31 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
             false
         };
         let report_frame = frame.is_some_and(|_| matches!(main.first(), Some(&("according" | "as"))));
-        let frame_date = frame.filter(|_| !report_frame).map_or(DayProof::Stored, |i| {
-            let prefix = &main[..=i];
-            match proof(prefix) {
-                DayProof::Explicit if !occurrence::date_frame(prefix) => DayProof::Unverified,
-                date => date,
-            }
+        let frame_date = heading.map(|(date, _)| date).unwrap_or_else(|| {
+            frame.filter(|_| !report_frame).map_or(DayProof::Stored, |i| {
+                let prefix = &main[..=i];
+                match proof(prefix) {
+                    DayProof::Explicit if !occurrence::date_frame(prefix) => DayProof::Unverified,
+                    date => date,
+                }
+            })
         });
         let detached_date =
             sentences.len() > 1 || (body.len() != words.len() || occurrence::indirect(body)) && proof(&words) != DayProof::Stored;
         let coordinated_date = body.iter().any(|w| matches!(*w, "and" | "but" | "while" | "then")) && proof(body) != DayProof::Stored;
+        // An exact date heading can scope simple coordinated assertions.
+        // A separate local date or a sequential contrast breaks the scope.
+        let coordinated_heading = heading.is_some()
+            && proof(body) == DayProof::Stored
+            && !occurrence::indirect(body)
+            && !body.iter().any(|w| matches!(*w, "but" | "then" | "later" | "subsequently"));
         let date = |local: &[&str]| {
             if alternative_dates {
                 return DayProof::Unverified;
             }
             let local_date = proof(local);
             match (local_date, frame_date) {
-                (DayProof::Stored, DayProof::Explicit) if local.as_ptr() == body.as_ptr() => DayProof::Explicit,
+                (DayProof::Stored, DayProof::Explicit) if local.as_ptr() == body.as_ptr() || coordinated_heading => DayProof::Explicit,
                 (DayProof::Explicit, DayProof::Unverified) => DayProof::Unverified,
                 (DayProof::Stored, _) if detached_date || coordinated_date || frame_date != DayProof::Stored => DayProof::Unverified,
                 _ => local_date,
@@ -313,43 +315,6 @@ pub(super) fn action(stem: &str) -> &str {
     }
 }
 
-fn past_form(word: &str) -> bool {
-    word.len() > 3 && word.ends_with("ed")
-        || matches!(
-            word,
-            "sent"
-                | "held"
-                | "made"
-                | "took"
-                | "went"
-                | "built"
-                | "bought"
-                | "began"
-                | "found"
-                | "flew"
-                | "left"
-                | "brought"
-                | "gave"
-                | "sold"
-                | "paid"
-                | "ran"
-                | "wrote"
-                | "saw"
-                | "spoke"
-                | "met"
-                | "cut"
-                | "set"
-                | "put"
-                | "hung"
-                | "drew"
-                | "read"
-                | "did"
-                | "had"
-                | "got"
-                | "told"
-        )
-}
-
 fn premise_form(words: &[&str], i: usize, assertion: Assertion) -> bool {
     let word = words[i];
     let preceding = &words[..i];
@@ -447,6 +412,7 @@ fn predicate(stem: &str, particle: Option<usize>) -> &str {
     match (stem, particle) {
         ("take", Some(_)) => "remov",
         ("wrap" | "close", Some(_)) => "finish",
+        ("sign", Some(_)) => "approv",
         _ => action(stem),
     }
 }
@@ -483,12 +449,17 @@ fn actor_prefix(words: &[&str]) -> BTreeSet<String> {
 
 pub(super) fn direct_action(words: &[&str], i: usize) -> Action {
     let stem = event_term(words[i]);
-    let particle = particle(words, i, &stem);
+    let approval = stem == "sign" && words[i + 1..].starts_with(&["off", "on"]);
+    let particle = if approval { Some(i + 1) } else { particle(words, i, &stem) };
     let through = matches!(&words[i..], ["made" | "make", "it", "through", ..]);
     let object_start = i + 1 + usize::from(particle == Some(i + 1)) + 2 * usize::from(through);
     let object_end = particle.filter(|p| *p >= object_start).unwrap_or(words.len());
     let following = &words[object_start..object_end];
-    let following = following.strip_prefix(&["of"]).unwrap_or(following);
+    let following = if approval {
+        &following[1..]
+    } else {
+        following.strip_prefix(&["of"]).unwrap_or(following)
+    };
     let (actor, object) = if let Some(auxiliary) = passive(words, i) {
         let by = words[i + 1..].iter().position(|w| *w == "by").map_or(words.len(), |p| i + 2 + p);
         (actor_prefix(phrase(&words[by..])), &words[..auxiliary])
@@ -514,7 +485,7 @@ pub(super) fn direct_action(words: &[&str], i: usize) -> Action {
         head: head(object),
         elided_object: passive(words, i).is_none() && matches!(following, [] | ["it" | "them" | "ones", ..]),
         date: DayProof::Stored,
-        arguments: roles::obliques(following),
+        arguments: roles::obliques(if approval { &words[i + 2..] } else { &words[object_start..] }),
         noun_predicate: false,
         ordinal: roles::ordinal(object),
     }
@@ -611,7 +582,9 @@ pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
             || completion(word) && words.get(i + 1).is_some_and(|w| w.ends_with("ing"))
             || past_form(word)
             || (known_verb(&event_term(word)) || (auxiliary || i == 0) && !super::STOP.contains(&word))
-                && words.get(i + 1).is_some_and(|w| determiner(w) || matches!(*w, "it" | "them"));
+                && words
+                    .get(i + 1)
+                    .is_some_and(|w| determiner(w) || matches!(*w, "it" | "them") || known_verb(&event_term(word)) && boundary(w));
         if !attributive && verbal {
             if completion(word) || matches!(word, "finishing") {
                 if let Some(next) = words.get(i + 1).filter(|w| w.ends_with("ing")) {
@@ -658,6 +631,8 @@ fn known_verb(stem: &str) -> bool {
                 | "repair"
                 | "return"
                 | "send"
+                | "sign"
+                | "approv"
                 | "start"
                 | "stop"
                 | "submit"
@@ -701,7 +676,7 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
                 action = inner;
             }
         }
-        if action.actor.is_empty() {
+        if action.actor.is_empty() && local[..i].iter().all(|w| w.ends_with("ly") || matches!(*w, "did" | "had" | "been")) {
             action.actor.clone_from(&actor);
         } else {
             actor.clone_from(&action.actor);

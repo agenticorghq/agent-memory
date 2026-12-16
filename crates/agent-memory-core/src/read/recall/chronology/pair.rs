@@ -462,7 +462,7 @@ impl Endpoint<'_> {
                     && observed.head.as_ref().is_some_and(|w| self.terms.contains(w));
                 let observed_record = matches!(observed.predicate.as_str(), "log" | "record" | "document")
                     && observed.head.as_ref().is_some_and(|w| self.terms.contains(w));
-                let approved = observed.predicate == "sign" && local.contains("off") && self.words.iter().any(|w| w.ends_with("ing"));
+                let approved = observed.wording.contains("sign") && local.contains("off") && self.words.iter().any(|w| w.ends_with("ing"));
                 let applied_object = observed.predicate == "appli"
                     && source::label_head(&self.words) == observed.head
                     && (shared_topic
@@ -475,6 +475,9 @@ impl Endpoint<'_> {
                     && self.terms.is_subset(local)
                     && (self.terms.len() >= 2 || named && !observed.object.is_empty());
             };
+            if action.same_predicate(observed) && !action.directions_match(observed) {
+                return false;
+            }
             // A possessive activity ("Lee’s pottery firing") puts the
             // object before the gerund. Do not treat it as part of the name.
             if self.words.last().is_some_and(|w| w.ends_with("ing")) && action.predicate == observed.predicate {
@@ -534,7 +537,7 @@ impl Endpoint<'_> {
             }
             // An action may be attested by a signed approval or an
             // activity log. Its performance date remains unverified.
-            if observed.predicate == "sign" && local.contains("off") && self.terms.is_subset(local) {
+            if observed.wording.contains("sign") && local.contains("off") && self.terms.is_subset(local) {
                 return self.terms.len() >= 2 && action.head.is_some();
             }
             if matches!(observed.predicate.as_str(), "log" | "record" | "document" | "report")

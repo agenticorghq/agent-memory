@@ -102,13 +102,20 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
     }
     let names_occurrence =
         focused && words.first() == Some(&"did") && subject.windows(2).any(|p| matches!(p, ["have", "its" | "the" | "a"]));
-    let action = if focused && words.first() == Some(&"did") && !names_occurrence {
+    let action = |subject: &[&str]| {
         let subject: Vec<_> = subject
             .iter()
             .enumerate()
             .filter_map(|(i, &w)| (!calendar_word(subject, i)).then_some(w))
             .collect();
         source::requested_action(&subject)
+    };
+    let action = if focused && words.first() == Some(&"did") && !names_occurrence {
+        action(subject)
+    } else if !milestone && completed.is_none() && words.starts_with(&["what", "did"]) {
+        // The unknown can be the patient of a named action. Preserve the
+        // actor when the query says “What did Kim sign off on yesterday?”
+        action(&words[1..]).filter(|action| !action.actor.is_empty())
     } else {
         None
     };
@@ -116,7 +123,7 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
         let rest = &subject[start + 1..];
         let end = completed.map(|i| i - start - 1).or_else(|| {
             rest.iter()
-                .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make"))
+                .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make" | "reach"))
         })?;
         Some(terms(
             rest[..end]
@@ -128,7 +135,8 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
     });
     let target = question_noun.and_then(|i| {
         let rest = &subject[i + 1..];
-        let i = rest.windows(2).position(|w| w == ["do", "to"])?;
+        let i = rest.windows(2).position(|w| matches!(w, ["do", "to" | "with"]))?;
+        let with = rest[i + 1] == "with";
         let rest = &rest[i + 2..];
         let target: Vec<_> = rest
             .iter()
@@ -137,12 +145,24 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
             .map(|(_, &w)| w)
             .collect();
         let object = source::shared_object(&target);
-        object.1.is_some().then_some(object)
+        object.1.is_some().then_some((object, with))
     });
+    let matches_action = |observed: &source::Action, local: &BTreeSet<String>| {
+        action.as_ref().is_some_and(|action| {
+            action.matches(observed) && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
+        })
+    };
+    let mut denials = BTreeSet::new();
     let mut matched: Vec<_> = events()
         .filter(|m| windows.iter().any(|&(start, end)| start <= m.valid_from && m.valid_from < end))
         .filter(|m| {
-            source_clauses(m).iter().any(|clause| {
+            let clauses = source_clauses(m);
+            if clauses.iter().any(|clause| {
+                clause.assertion == Assertion::Denial && clause.actions.iter().any(|(observed, local)| matches_action(observed, local))
+            }) {
+                denials.insert(m.valid_from.div_euclid(DAY));
+            }
+            clauses.iter().any(|clause| {
                 clause.assertion == Assertion::Event
                     && clause
                         .actions
@@ -167,21 +187,21 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                                             action.date != occurrence::DayProof::Unverified
                                                 && &action.actor == actor
                                                 && topic.is_subset(local)
-                                                && target.as_ref().is_none_or(|(anchors, head)| {
+                                                && target.as_ref().is_none_or(|((anchors, head), with)| {
                                                     (head == &action.head && anchors.is_subset(&action.object))
                                                         || action.arguments.iter().any(|arg| {
-                                                            (arg.target() || arg.alternative_object(&action.predicate))
+                                                            (arg.target()
+                                                                || *with && arg.instrument()
+                                                                || arg.alternative_object(&action.predicate))
                                                                 && arg.matches_head(head.as_deref(), anchors)
                                                         })
                                                 })
                                         })
                                 })
                         },
-                        |action| {
+                        |_| {
                             clause.actions.iter().any(|(observed, local)| {
-                                observed.date != occurrence::DayProof::Unverified
-                                    && action.matches(observed)
-                                    && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
+                                observed.date != occurrence::DayProof::Unverified && matches_action(observed, local)
                             })
                         },
                     )
@@ -208,6 +228,7 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
             })
         })
         .collect();
+    matched.retain(|m| !denials.contains(&m.valid_from.div_euclid(DAY)));
     matched.sort_unstable_by_key(|m| (m.valid_from, m.rid));
     matched.dedup_by_key(|m| m.rid);
     let ids = matched.into_iter().map(|m| m.rid).collect::<Vec<_>>();
@@ -531,6 +552,9 @@ fn one_window(query: &str, now: i64) -> Option<Vec<(i64, i64)>> {
         return Some(Vec::new());
     }
     let mut windows = temporal::spot(query, now).windows;
+    if windows.len() > 1 && tokens.iter().any(|token| token == "or") {
+        return Some(Vec::new());
+    }
     if windows.is_empty() {
         let weekday = tokens
             .windows(2)

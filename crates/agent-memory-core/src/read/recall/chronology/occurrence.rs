@@ -22,6 +22,22 @@ pub(super) fn date_frame(words: &[&str]) -> bool {
     })
 }
 
+/// A date heading or an inverted date clause can introduce a complete
+/// assertion: “2024-06-08 — ...” or “2024-06-08 was the day ...”.
+pub(super) fn heading(text: &str, tokens: &[FtsToken], words: &[&str]) -> Option<(usize, usize)> {
+    let boundary = (1..words.len()).find_map(|i| {
+        let gap = &text[tokens[i - 1].end..tokens[i].start];
+        if gap.contains(['—', '–']) || gap.contains(':') && gap.ends_with(char::is_whitespace) {
+            Some((i, i))
+        } else if matches!(&words[i..], ["was" | "is", "the", "day", _, ..]) {
+            Some((i, i + 3 + usize::from(words[i + 3] == "that")))
+        } else {
+            None
+        }
+    })?;
+    (boundary.1 < words.len() && date_frame(&words[..boundary.0])).then_some(boundary)
+}
+
 pub(super) fn indirect(words: &[&str]) -> bool {
     words
         .iter()
@@ -145,4 +161,40 @@ fn date_cue(text: &str, tokens: &[FtsToken], i: usize) -> Option<usize> {
         }
     }
     None
+}
+pub(super) fn past_form(word: &str) -> bool {
+    word.len() > 3 && word.ends_with("ed")
+        || matches!(
+            word,
+            "sent"
+                | "held"
+                | "made"
+                | "took"
+                | "went"
+                | "built"
+                | "bought"
+                | "began"
+                | "found"
+                | "flew"
+                | "left"
+                | "brought"
+                | "gave"
+                | "sold"
+                | "paid"
+                | "ran"
+                | "wrote"
+                | "saw"
+                | "spoke"
+                | "met"
+                | "cut"
+                | "set"
+                | "put"
+                | "hung"
+                | "drew"
+                | "read"
+                | "did"
+                | "had"
+                | "got"
+                | "told"
+        )
 }
