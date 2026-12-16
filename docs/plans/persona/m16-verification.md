@@ -1,7 +1,8 @@
 # M16 verification
 
 [Architecture](m16-architecture.md) · [Plan and gates](m16-plan.md) ·
-[Prior measurements](m15-verification.md)
+[Results](m16-results.md) · [Scoreboard](m16-scoreboard.json) ·
+[Previous procedure](m15-verification.md)
 
 ## Pinned sources
 

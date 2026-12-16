@@ -7,7 +7,8 @@ both passed 148/176 on four new histories. The [selection trace](m16-witness/ind
 found every required reference in the top three eligible records on
 all 28 misses. Read the [quality comparison](m16-quality.md),
 [paired results](m16-quality.json), [service trials](m16-service.md),
-[tests and recovery](m16-checks.md) and [reproduction guide](m16-verification.md).
+[archive and CLI measurements](m16-scale.md), [tests and recovery](m16-checks.md),
+[combined scoreboard](m16-scoreboard.json) and [reproduction guide](m16-verification.md).
 
 The [M15 assessment](m15-results.md) covers the
 [reader and SQLite changes](m15-architecture.md). On 36 known

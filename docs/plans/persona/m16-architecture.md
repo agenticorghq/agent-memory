@@ -1,6 +1,7 @@
 # M16 · Recovering useful memories without overstating certainty
 
-[Plan and release criteria](m16-plan.md) · [M15 assessment](m15-results.md) ·
+[Plan and release criteria](m16-plan.md) · [Measured results](m16-results.md) ·
+[M15 assessment](m15-results.md) ·
 [M14 trace](m14-transfer/README.md)
 
 ## Why change the decision

@@ -8,7 +8,8 @@ score could contribute.
 
 [Architecture](m16-architecture.md) · [Plan](m16-plan.md) ·
 [Quality](m16-quality.md) · [Failure analysis](m16-witness/independent.md) ·
-[Service](m16-service.md) · [Tests and recovery](m16-checks.md) ·
+[Service](m16-service.md) · [Scale](m16-scale.md) ·
+[Scoreboard](m16-scoreboard.json) · [Tests and recovery](m16-checks.md) ·
 [Reproduction](m16-verification.md)
 
 ## What changed
@@ -80,6 +81,12 @@ development.
   from 2,270 to 2,118 acknowledged writes per second against a target
   of 10,000. The single-agent median reached 3,587 against 2,000.
   No scheduled request or capacity write failed.
+* **Scale.** The same history passed 44/44 at 1k, 10k and 100k
+  with vectors both on and off. At 100k with vectors, the benchmark
+  process including the server peaked at 795 MiB. The 23 current
+  Recall requests took 25.36 ms at the median and 54.43 ms at p99.
+  The separate serial CLI run met both Recall targets at 100k,
+  but Capture still took 17.57 ms at p99.
 * **Verification.** The workspace passed 1,156 tests, and the six
   ignored checks passed separately. Two process-crash runs preserved
   240,541 acknowledged writes across 100 forced restarts. The host
