@@ -24,12 +24,15 @@ sessions and recovery after a restart. In a running project, try
 
 The [specifications](docs/README.md), [current decisions](docs/REVIEW.md#current-decisions)
 and [implementation plan](docs/agent-memory-implementation-plan.md) describe the broader
-system. The [M16 release assessment](docs/plans/persona/m16-results.md)
-keeps release on hold. M16 and M15 each passed 148 of 176
-[independent checks](docs/plans/persona/m16-quality.md), below the
-threshold of 173. Both withheld evidence on all 44 unsupported Recall
-requests. The [failure analysis](docs/plans/persona/m16-witness/independent.md)
-shows where the reader missed useful evidence.
+system. The [M17 release assessment](docs/plans/persona/m17-results.md)
+keeps release on hold. M16 and M17 each passed 158 of 176
+[independent checks](docs/plans/persona/m17-quality.md), below the
+threshold of 173. Both withheld evidence on all 44 unsupported
+requests. The [warm daemon](docs/plans/persona/m17-service.md) used
+22% less peak memory in the paired trials. Long Recall and Capture
+still miss latency targets, and [large archive maintenance](docs/plans/persona/m17-memory.md)
+still exceeds the memory budget.
+
 The [host guide](docs/plans/persona/m10-m11-host.md)
 explains how to check cited evidence, handle disagreements and distinguish
 related observations from a verified event interval.

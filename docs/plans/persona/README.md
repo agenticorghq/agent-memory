@@ -1,6 +1,16 @@
 # Stateful persona memory · engineering handoff
 
-**Hold release.** The [M16 assessment](m16-results.md) covers the
+**Hold release.** The [M17 assessment](m17-results.md) covers the
+[architecture](m17-architecture.md) and [implementation plan](m17-plan.md).
+[Evidence selection](m17-quality.md) gained 15 passes on 44 known
+histories. M16 and M17 each passed 158/176 on the four independent
+histories. [Scheduled traffic](m17-service.md) used less peak
+daemon memory. Long Recall, Capture and [archive maintenance](m17-memory.md)
+still miss their targets. See the [paired quality data](m17-quality.json),
+[archive and CLI runs](m17-scale.md), [tests and recovery](m17-checks.md),
+[scoreboard](m17-scoreboard.json) and [reproduction guide](m17-verification.md).
+
+The [M16 assessment](m16-results.md) covers the
 [second review](m16-architecture.md) and its [evaluation plan](m16-plan.md).
 It recovered four episode excerpts on known histories. M15 and M16
 both passed 148/176 on four new histories. The [selection trace](m16-witness/independent.md)
