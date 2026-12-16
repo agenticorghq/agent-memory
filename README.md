@@ -15,6 +15,9 @@ for the browser UI, scripts and other languages. Each agent is named by a commit
 file in its repository; an agent sees only its own memory and the admin manages everything. Hosts
 such as Agentic Org are admin clients of its protobuf contract; it depends on no host.
 
+**Continuing development?** [Start here](START_HERE.md) for the current
+release decision, the next engineering tasks and how to verify changes.
+
 ## Use it in an agent
 
 Start with the [persona quickstart](docs/persona-quickstart.md). Run the CLI and

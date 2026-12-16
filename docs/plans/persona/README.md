@@ -1,5 +1,8 @@
 # Stateful persona memory · engineering handoff
 
+[Start here](../../../START_HERE.md) to resume work. This index preserves
+the design decisions, results and verification procedures for each milestone.
+
 **Hold release.** The [M17 assessment](m17-results.md) covers the
 [architecture](m17-architecture.md) and [implementation plan](m17-plan.md).
 [Evidence selection](m17-quality.md) gained 15 passes on 44 known
