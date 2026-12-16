@@ -24,10 +24,12 @@ sessions and recovery after a restart. In a running project, try
 
 The [specifications](docs/README.md), [current decisions](docs/REVIEW.md#current-decisions)
 and [implementation plan](docs/agent-memory-implementation-plan.md) describe the broader
-system. The [M13 release assessment](docs/plans/persona/m13-results.md)
-keeps release on hold. M13 passed 139 of 176
-[independent checks](docs/plans/persona/m13-independent.md),
-one more than M12 on the same histories and below the threshold of 173.
+system. The [M16 release assessment](docs/plans/persona/m16-results.md)
+keeps release on hold. M16 and M15 each passed 148 of 176
+[independent checks](docs/plans/persona/m16-quality.md), below the
+threshold of 173. Both withheld evidence on all 44 unsupported Recall
+requests. The [failure analysis](docs/plans/persona/m16-witness/independent.md)
+shows where the reader missed useful evidence.
 The [host guide](docs/plans/persona/m10-m11-host.md)
 explains how to check cited evidence, handle disagreements and distinguish
 related observations from a verified event interval.
