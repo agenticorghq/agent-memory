@@ -80,3 +80,35 @@ with every idle page released. A future file-backed solution must fail
 before its first data write if it cannot guarantee anonymous scratch.
 The tests above cover application-level erasure on SQLite files. They
 cannot establish physical media sanitization.
+
+## What exceeded 512 MiB
+
+On the 100k vector archive the benchmark process reported a peak
+of 748,864 KiB (731.3 MiB), down from 814,104 KiB (795.0 MiB) on
+M16. This includes the workload generator and embedded server.
+The [separate daemon](m17-service.md) peaked at 374.4 MiB during
+scheduled traffic. The archive result still fails the memory gate.
+
+An observer read the benchmark's Linux process status approximately
+every 250 ms throughout the 2,013-second run. The table shows MiB
+relative to the sample with the highest resident set. Thirteen of
+8,012 samples exceeded the limit. The largest observed value differs
+from the benchmark peak by 200 KiB. These are separate kernel
+measurements, both well above budget.
+
+| Seconds from peak | Resident | Anonymous | File-backed |
+| ---: | ---: | ---: | ---: |
+| −6.03 | 342.1 | 316.1 | 26.1 |
+| −2.51 | 498.0 | 483.6 | 14.4 |
+| −1.51 | 698.6 | 684.2 | 14.4 |
+| 0.00 | 731.5 | 716.4 | 15.1 |
+| +1.00 | 336.0 | 321.2 | 14.9 |
+
+During the rise, anonymous memory grew by 400.3 MiB while mapped
+file residency decreased. The database file measured 400.8 MiB
+at maximum combined file size. The size and timing of the increase
+are consistent with full in-memory vacuum. Process samples do not
+identify the owner of every allocation. Eliminating all 15.1 MiB
+of mapped pages at that point would still leave over 716 MiB of
+anonymous memory. Further lowering the mapping limit alone cannot
+close this gap.
