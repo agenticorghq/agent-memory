@@ -31,6 +31,8 @@ The prior [M16 score of 148/176](m16-quality.md) came from different
 histories. Comparing that score to 158 would overstate progress. On
 the same new inputs the two builds have the same pass/fail results,
 ranked references, snippets, delivery surfaces and token counts.
+Each abstained 62 times, correctly in 44 cases (71.0% precision).
+The other 18 calls needed an answer, a conflict or a clarification.
 
 | Where all 18 misses occurred | Misses |
 | --- | ---: |
@@ -85,6 +87,34 @@ These gains cover four histories and were measured on known inputs.
 Neither the new handoff logic nor the report comparisons gained a
 passing checkpoint on these groups. They have positive and adversarial
 unit tests. Reliable transfer to other phrasing remains unproven.
+
+On these histories the temporal category rose from 285 to 298
+out of 352 and temporal revision improved from 42 to 44 out of 44.
+All other category counts were unchanged. Abstention precision
+rose from 484/635 (76.2%) to 484/620 (78.1%). The four remaining
+misses in the privacy category concern [retrieval before deletion](m16-quality.md).
+
+## What changed since M13
+
+The [M16 comparison](m16-quality.json) scored M13 on the same
+40 disclosed and four then-independent histories. All 11 M16
+report hashes in those two groups match the M16 inputs here.
+We summed the recorded M13 counts across both groups. M13 has
+no score on the four new M17 histories.
+
+| Same 44 histories | M13 | M16 | M17 |
+| --- | ---: | ---: | ---: |
+| Passed out of 1,936 | 1,794 | 1,781 | 1,796 |
+| Supported answers out of 792 | 728 | 658 | 673 |
+| Evidence returned on 484 unsupported requests | 56 | 0 | 0 |
+| Cases with forbidden matches | 14 | 0 | 0 |
+| Abstentions on answerable requests | 60 | 132 | 117 |
+
+M17 passed two more checks overall than M13. It returned evidence
+on 56 fewer unsupported requests and gave 55 fewer supported answers.
+These counts describe different measures and cannot be added to
+reconstruct the total. The unresolved problem is recovering supported
+answers without reintroducing unrelated or forbidden evidence.
 
 ## Other checks on the same build
 
