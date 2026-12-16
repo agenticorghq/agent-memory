@@ -1,4 +1,4 @@
-# Repository instructions
+# Instructions for [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
 Read [START_HERE.md](START_HERE.md) at the start of each session, before
 planning or editing. Check the current branch and working tree against

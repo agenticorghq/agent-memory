@@ -1,11 +1,11 @@
-# Start here · agent-memory
+# Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
+
+Working branch [`codex/persona-memory-m1-m2`](https://github.com/agenticorghq/agent-memory/tree/codex/persona-memory-m1-m2)
 
 **M17 is complete. Release is on hold.** The next engineering task
 is to write and review the [proposed M18 architecture and implementation
 plan](#proposed-m18-work). M18 implementation has not started.
 
-Work on `codex/persona-memory-m1-m2` in
-[agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory).
 The M17 measurements used runtime commit `a490083`. Commit `6dd12c5`
 published the [release assessment](docs/plans/persona/m17-results.md)
 and [scoreboard](docs/plans/persona/m17-scoreboard.json). Both
