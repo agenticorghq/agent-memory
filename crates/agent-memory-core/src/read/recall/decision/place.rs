@@ -11,6 +11,8 @@ use crate::text::fts::{self, FtsToken};
 const MAX_QUERY: usize = 384;
 const MAX_TOKENS: usize = 48;
 
+mod field;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tense {
     Present,
@@ -653,6 +655,9 @@ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory], historical
         return None;
     }
     let words = scoped_words(query);
+    if let Some(decision) = field::select(&words, names, rows) {
+        return Some(decision);
+    }
     let request = Request::parse(&words, names, historical)?;
     let mut answer = None;
     let mut transition = None;

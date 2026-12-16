@@ -107,3 +107,80 @@ fn a_day_lookup_binds_the_named_object_to_the_local_occurrence() {
     );
     assert_eq!(select(query, date + DAY, &[&distractor]), Some(Selection::Unsupported));
 }
+
+#[test]
+fn completed_activities_share_a_location_in_a_duration_question() {
+    let a = day(2024, 4, 4);
+    let b = day(2024, 4, 14);
+    let first = event(920, a, "The drain cleaning was completed at Harbor Square.");
+    let last = event(921, b, "The safety test was completed at Harbor Square.");
+    let q = "How many calendar days separated the drain cleaning and the safety test at Harbor Square?";
+    assert_eq!(select(q, b + DAY, &[&first, &last]), Some(Selection::Pair([first.rid, last.rid])));
+}
+#[test]
+fn a_particle_in_a_question_names_the_action_and_leaves_the_object_open() {
+    let then = day(2024, 4, 14);
+    let source = "Alma Holt put up the diversion boards along the route from the library to the station on 2024-04-14.";
+    let q = "What did Alma Holt put up on the route from the library to the station yesterday?";
+    let lookup = |text: &str| select(q, then + DAY, &[&event(924, then, text)]);
+    assert_eq!(lookup(source), Some(Selection::Events(vec![MemRid(924)])));
+    for changed in [
+        source.replace("Alma", "Don"),
+        source.replace("put up", "took down"),
+        source.replace("put up", "put away"),
+        source.replace("from the library to the station", "from the station to the library"),
+    ] {
+        assert_eq!(lookup(&changed), Some(Selection::Unsupported), "{changed}");
+    }
+}
+#[test]
+fn removal_can_name_the_surface_when_no_other_origin_is_stated() {
+    let a = day(2024, 4, 4);
+    let b = day(2024, 4, 14);
+    let first = "Eve Hart took down the old signs on the east workshop wall on April 4.";
+    let last = event(931, b, "On April 14, Eve Hart installed the new signs on the east workshop wall.");
+    let q = "How many days between Eve Hart taking the old signs off the east wall and installing the new ones?";
+    let lookup = |text: &str| select(q, b + DAY, &[&event(930, a, text), &last]);
+    assert_eq!(lookup(first), Some(Selection::Pair([MemRid(930), MemRid(931)])));
+    assert_eq!(lookup(&first.replace("east", "west")), Some(Selection::Unsupported));
+    assert_eq!(
+        lookup(&first.replace("signs on", "signs from the west wall on")),
+        Some(Selection::Unsupported)
+    );
+}
+#[test]
+fn labels_in_ordering_questions_can_name_a_test_and_a_sign_off() {
+    let a = day(2024, 4, 4);
+    let b = day(2024, 4, 14);
+    let first = event(940, a, "Kai Ross recorded the ambient effects for the River Dawn show on April 4.");
+    let last = event(
+        941,
+        b,
+        "On April 14, Kai Ross signed off on the final broadcast mix of the River Dawn show.",
+    );
+    let query = "For River Dawn, place Kai Ross's ambient recording and final mix sign-off in chronological order.";
+    assert_eq!(
+        select(query, b + DAY, &[&first, &last]),
+        Some(Selection::Observations([first.rid, last.rid]))
+    );
+}
+#[test]
+fn location_and_test_label_can_scope_both_endpoints() {
+    let a = day(2024, 4, 4);
+    let b = day(2024, 4, 14);
+    let first = event(
+        942,
+        a,
+        "Lei Kim installed the portable beacon at Lake Harbor for the winter exercise on April 4.",
+    );
+    let last = event(
+        943,
+        b,
+        "On April 14 Lei Kim completed the crew's radio coverage test of the Lake Harbor beacon.",
+    );
+    let query = "Give the order of the installation and the radio coverage test for Lei Kim's Lake Harbor beacon.";
+    assert_eq!(
+        select(query, b + DAY, &[&first, &last]),
+        Some(Selection::Observations([first.rid, last.rid]))
+    );
+}

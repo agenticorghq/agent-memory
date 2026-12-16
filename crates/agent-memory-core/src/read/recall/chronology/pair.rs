@@ -456,7 +456,10 @@ impl Endpoint<'_> {
             let Some(action) = &self.action else {
                 // A nominal endpoint still needs a matching main verb
                 // and an independent anchor, or a scoped occurrence.
-                let named = self.terms.contains(&observed.predicate);
+                let named = self.terms.contains(&observed.predicate)
+                    || observed.predicate == "approv"
+                        && observed.wording.contains("sign")
+                        && self.words.windows(2).any(|p| p == ["sign", "off"]);
                 let completed = observed.predicate == "finish" && observed.head.as_ref().is_some_and(|w| self.terms.contains(w));
                 let state_change = matches!(observed.predicate.as_str(), "go" | "becom" | "turn")
                     && observed.head.as_ref().is_some_and(|w| self.terms.contains(w));

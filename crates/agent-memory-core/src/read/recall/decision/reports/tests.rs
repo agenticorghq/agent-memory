@@ -112,6 +112,26 @@ fn addressed(query: &str, a: &str, b: &str) -> bool {
 }
 
 #[test]
+fn clock_reports_can_refer_to_the_location_in_the_question() {
+    let a = "The coordinator's signed log gives 15:10 as the arrival time of Lea Chen's medical team at the north gate during the May exercise.";
+    let b = "The captain's signed report gives 15:35 as the arrival time of Lea Chen's medical team there during that same May exercise.";
+    let q = "At what time did Lea Chen's medical team get back to the gate during the May exercise?";
+    assert!(addressed(q, a, b));
+    assert!(addressed(q, b, a));
+    for (from, to) in [
+        ("15:35", "15:10"),
+        ("May exercise", "June exercise"),
+        ("medical team", "rescue team"),
+        ("there", "at the south gate"),
+        ("arrival", "departure"),
+    ] {
+        assert!(!addressed(q, a, &b.replace(from, to)), "{from} -> {to}");
+    }
+    assert!(!addressed(&q.replace("gate", "deck"), a, b));
+    assert!(!addressed(&q.replace("gate", "south gate"), a, b));
+}
+
+#[test]
 fn a_conflict_must_answer_the_requested_slot_and_qualifier() {
     let first = "Jules's evening workshop had sixteen attendees. Jules's workshop budget was 200 dollars.";
     let second = "Jules's evening workshop had nine attendees. Jules's workshop budget was 200 dollars.";

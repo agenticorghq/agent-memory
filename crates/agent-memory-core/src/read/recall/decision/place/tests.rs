@@ -135,6 +135,38 @@ fn historical_claims_use_the_selected_version_and_its_own_name() {
 }
 
 #[test]
+fn a_named_field_needs_a_matching_label_and_visible_endpoint() {
+    let mut source = fact(20, "In the membership register, Delia listed Briar as her home city.");
+    source.triple = Some(RawTriple {
+        subject: "Delia".into(),
+        predicate: "LIVES_IN".into(),
+        object: "Briar".into(),
+    });
+    let choose = |q, source: &Memory| chosen(select(q, &["Delia".into()], &[source], true));
+    let q = "What is Delia's home city?";
+    assert_eq!(choose(q, &source), Some(source.rid));
+    assert_eq!(
+        choose("Can you confirm the city Delia resides in for the membership register?", &source),
+        Some(source.rid)
+    );
+    for query in [
+        "What is Cleo's home city?",
+        "What is Delia's hometown?",
+        "What is Delia's previous home city?",
+        "Can you check the city Delia lives in for the summer application?",
+        "Can you check the city Delia lives in during winter?",
+    ] {
+        assert_eq!(choose(query, &source), None);
+    }
+    source.text = "Delia lives in Briar.".into();
+    assert_eq!(choose(q, &source), None);
+    source.text = "Her home city is Hartwell. Delia now resides in Briar.".into();
+    assert_eq!(choose(q, &source), None);
+    source.text = "Her home city is listed as Hartwell.".into();
+    assert_eq!(choose(q, &source), None);
+}
+
+#[test]
 fn a_place_must_survive_competing_values_and_transitions() {
     let q = "Where does Kiran live?";
     let a = fact(1, "Kiran lives in Silton.");

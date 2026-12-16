@@ -194,7 +194,17 @@ impl Action {
         self.arguments
             .iter()
             .filter(|arg| arg.directional() && arg.head.is_some())
-            .all(|requested| observed.arguments.iter().any(|found| requested.same_direction(found)))
+            .all(|requested| {
+                observed.arguments.iter().any(|found| requested.same_direction(found))
+                    || self.predicate == "remov"
+                        && observed.predicate == "remov"
+                        && requested.relation == "off"
+                        && !observed.arguments.iter().any(|arg| arg.directional())
+                        && observed
+                            .arguments
+                            .iter()
+                            .any(|found| found.relation == "on" && requested.names_object(found.head.as_deref(), &found.terms))
+            })
     }
 
     pub(super) fn asserts_label(&self, head: &str) -> bool {

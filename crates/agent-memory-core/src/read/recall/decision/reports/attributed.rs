@@ -76,6 +76,49 @@ fn separate(a: &[FtsToken], b: &[FtsToken], options: Option<(&str, &str)>) -> bo
         .any(|(p, head, x)| b.iter().any(|(q, other, y)| p == q && head == other && x != y))
 }
 
+// A clock report can refer back to a named location with “there”.
+// Keep the full label and trailing event scope. The location must be
+// named by the question and the other source, never guessed from rank.
+fn same_place(reference: &Clause<'_>, explicit: &Clause<'_>, query: &[FtsToken], topic: &Words) -> bool {
+    let label = |c: &Clause<'_>| c.words.iter().position(|w| w == "as").map(|i| i + 1);
+    let (Some(i), Some(j)) = (label(reference), label(explicit)) else {
+        return false;
+    };
+    let (left, right) = (&reference.words[i..], &explicit.words[j..]);
+    let Some(at) = left.iter().position(|w| w == "there") else {
+        return false;
+    };
+    let (prefix, suffix) = (&left[..at], &left[at + 1..]);
+    if prefix.len() < 3 || !prefix.iter().any(|w| w == "time") || !topic.contains("time") {
+        return false;
+    }
+    let location = right.strip_prefix(prefix).and_then(|r| r.strip_suffix(suffix));
+    let Some([prep, place @ .., head]) = location else { return false };
+    if !matches!(prep.as_str(), "at" | "in" | "on")
+        || !topic.contains(head)
+        || place.len() > 4
+        || place.iter().any(|w| super::records::contextual(w))
+    {
+        return false;
+    }
+    // “To the south gate” cannot be reduced to the head noun “gate”.
+    let Some(end) = query.iter().position(|t| fts::stem(&t.text) == *head) else {
+        return false;
+    };
+    let Some(start) = query[..end]
+        .iter()
+        .rposition(|t| matches!(t.text.as_str(), "to" | "at" | "in" | "on"))
+    else {
+        return false;
+    };
+    let requested: Vec<_> = query[start + 1..end]
+        .iter()
+        .filter(|t| t.text != "the")
+        .map(|t| fts::stem(&t.text))
+        .collect();
+    place.ends_with(&requested)
+}
+
 pub(super) fn disagree(
     query: &[FtsToken],
     topic: &Words,
@@ -86,10 +129,9 @@ pub(super) fn disagree(
     let shared = aw.intersection(bw).count();
     let common = topic.iter().filter(|w| aw.contains(*w) && bw.contains(*w)).count();
     let counting = query.iter().any(|t| matches!(t.text.as_str(), "count" | "total" | "many"));
-    // Both actions have structured roles. The direct comparison has
-    // already considered them. A looser reading must not override a
-    // different actor, object, predicate or window.
-    if a.claims[0].is_some() && b.claims[0].is_some()
+    // Keep an explicit disagreement in roles or scope from being
+    // overridden by shared vocabulary in the attribution.
+    if a.claims[0].is_some() && b.claims[0].is_some() && !(same_place(a, b, query, topic) || same_place(b, a, query, topic))
         || [a, b].iter().all(|c| c.claims.iter().flatten().any(|claim| claim.has_roles()))
         || !an && !bn
         || shared < 5

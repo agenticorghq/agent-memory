@@ -401,7 +401,7 @@ fn particle(words: &[&str], i: usize, stem: &str) -> Option<usize> {
     let position = |name| tail.iter().take_while(|w| !boundary(w) || **w == name).position(|w| *w == name);
     match stem {
         "take" => position("down").or_else(|| position("off")),
-        "wrap" => (tail[first] == "up").then_some(first),
+        "put" | "wrap" => (tail[first] == "up").then_some(first),
         "close" => (tail[first] == "out").then_some(first),
         _ => None,
     }
@@ -412,6 +412,7 @@ fn predicate(stem: &str, particle: Option<usize>) -> &str {
     match (stem, particle) {
         ("take", Some(_)) => "remov",
         ("wrap" | "close", Some(_)) => "finish",
+        ("put", Some(_)) => "put_up",
         ("sign", Some(_)) => "approv",
         _ => action(stem),
     }
@@ -582,9 +583,9 @@ pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
             || completion(word) && words.get(i + 1).is_some_and(|w| w.ends_with("ing"))
             || past_form(word)
             || (known_verb(&event_term(word)) || (auxiliary || i == 0) && !super::STOP.contains(&word))
-                && words
-                    .get(i + 1)
-                    .is_some_and(|w| determiner(w) || matches!(*w, "it" | "them") || known_verb(&event_term(word)) && boundary(w));
+                && words.get(i + 1).is_some_and(|w| {
+                    determiner(w) || matches!(*w, "it" | "them") || auxiliary && known_verb(&event_term(word)) && boundary(w)
+                });
         if !attributive && verbal {
             if completion(word) || matches!(word, "finishing") {
                 if let Some(next) = words.get(i + 1).filter(|w| w.ends_with("ing")) {
