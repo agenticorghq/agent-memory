@@ -20,6 +20,16 @@ pub(super) fn order_conflict(query: &str, names: &[String], rows: &[&Memory]) ->
     order::select(query, names, rows)
 }
 
+fn independent(a: &Memory, b: &Memory) -> bool {
+    a.rid != b.rid
+        && a.text != b.text
+        && a.supersedes != Some(b.rid)
+        && b.supersedes != Some(a.rid)
+        && a.valid_to.is_none_or(|end| end > b.valid_from)
+        && b.valid_to.is_none_or(|end| end > a.valid_from)
+        && !a.source.as_ref().zip(b.source.as_ref()).is_some_and(|(a, b)| a.source == b.source)
+}
+
 pub(super) fn cardinal(word: &str) -> Option<u64> {
     const SMALL: [&str; 20] = [
         "zero",
@@ -417,6 +427,26 @@ fn choice(query: &[FtsToken]) -> Option<(String, String)> {
 pub(super) fn qualifiers(query: &str, topic: &Words) -> Words {
     let tokens = fts::unicode61(query);
     let mut anchors = topic.clone();
+    // In a bare agreement question, a count of the reports does not
+    // qualify the subject of their assertions.
+    if let Some((i, _)) = tokens
+        .iter()
+        .enumerate()
+        .find(|(_, t)| matches!(t.text.as_str(), "agree" | "disagree" | "conflict"))
+    {
+        if matches!(&tokens[..i], [aux, prefix @ .., source]
+            if matches!(aux.text.as_str(), "do" | "does" | "did")
+                && matches!(source.text.as_str(), "reports" | "accounts" | "sources" | "statements")
+                && prefix.iter().all(|t| matches!(t.text.as_str(), "the" | "these" | "those" | "both" | "two" | "2")))
+            && tokens
+                .get(i + 1)
+                .is_some_and(|t| matches!(t.text.as_str(), "on" | "about" | "over"))
+        {
+            let subject = terms(&query[tokens[i + 1].end..]);
+            anchors.retain(|w| subject.contains(w));
+            return anchors;
+        }
+    }
     if tokens.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which")) {
         if let Some(i) = tokens.iter().position(|t| matches!(t.text.as_str(), "do" | "does" | "did")) {
             if (2..=5).contains(&i) {
@@ -582,7 +612,7 @@ pub(super) fn claim_conflict<'a>(query: &str, topic: &Words, names: &[String], r
         .collect();
     for (i, (a, an, aw, assertions_a)) in facts.iter().enumerate() {
         for (b, bn, bw, assertions_b) in &facts[i + 1..] {
-            if a.rid == b.rid || a.supersedes == Some(b.rid) || b.supersedes == Some(a.rid) || aw.is_disjoint(bw) {
+            if !independent(a, b) || aw.is_disjoint(bw) {
                 continue;
             }
             let left = assertions_a.get_or_init(|| scoped_claims(a));

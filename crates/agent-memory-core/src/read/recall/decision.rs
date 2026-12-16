@@ -37,6 +37,7 @@ mod linked;
 mod message;
 mod personal;
 mod phrase;
+mod place;
 mod preference;
 mod projection;
 mod property;
@@ -418,6 +419,16 @@ pub(super) fn decide(
     if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
         *operator = Operator::Conflict;
         return Ok(choice);
+    }
+    // A named actor and the object or residence must share one assertion.
+    // Keep typed state, linked questions and disagreements ahead of this
+    // check. A current alias must never establish a historical actor.
+    if scoped && !direct.is_empty() && requested.len() <= 1 && !plan.time && !events_only {
+        let actors = if historical && !requested.is_empty() { requested } else { &names };
+        if let Some(choice) = place::select(query, actors, &eligible, historical) {
+            *operator = Operator::State;
+            return Ok(choice);
+        }
     }
     if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
         *operator = Operator::Property;

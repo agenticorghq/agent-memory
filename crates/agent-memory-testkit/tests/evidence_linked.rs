@@ -80,6 +80,70 @@ impl Fx {
 }
 
 #[test]
+fn scoped_storage_requires_a_matching_owner_item_and_deliverable_location() {
+    both(|kind| {
+        let f = fx(kind);
+        let who = &["Cleo Hale"];
+        let query = "Where does Cleo Hale keep the lens caps?";
+        f.remember("Cleo Hale keeps the spare filters in the green box.", who);
+        f.remember("Tori keeps the lens caps in the camera bag for Cleo Hale.", &["Tori", "Cleo Hale"]);
+        f.remember("Cleo Hale keeps the lens caps under the darkroom bench.", who);
+        f.settle();
+        let answer = f.recall(query, who, json!({}));
+        assert_eq!(answer["data"]["answer_status"], "answerable", "{kind:?} {answer}");
+        for field in ["memories", "text"] {
+            let delivered = answer["data"][field].to_string();
+            assert!(delivered.contains("darkroom bench"), "{kind:?} {answer}");
+            assert!(
+                !delivered.contains("green box") && !delivered.contains("camera bag"),
+                "{kind:?} {answer}"
+            );
+        }
+        let cut = f.recall(query, who, json!({"max_tokens": 2}));
+        assert_eq!(cut["data"]["answer_status"], "abstain", "{kind:?} {cut}");
+        assert!(!cut["data"].to_string().contains("darkroom bench"));
+        f.remember("Cleo Hale keeps the lens caps in the red trunk.", who);
+        f.settle();
+        let conflict = f.recall(query, who, json!({}));
+        assert_eq!(conflict["data"]["answer_status"], "abstain", "{kind:?} {conflict}");
+        assert_eq!(conflict["data"]["memories"], json!([]));
+    });
+}
+
+#[test]
+fn recipient_is_the_actor_of_the_placement_and_both_sources_are_required() {
+    both(|kind| {
+        let f = fx(kind);
+        let ask = |extra| {
+            f.recall(
+                "Who did Owen give the site maps to, and then where did they leave them?",
+                &["Owen"],
+                extra,
+            )
+        };
+        f.remember("Owen gave the site maps to June.", &["Owen", "June"]);
+        f.remember("Theo left the site maps on the porch for June.", &["Theo", "June"]);
+        f.settle();
+        let unrelated = ask(json!({}));
+        assert_eq!(unrelated["data"]["answer_status"], "abstain", "{kind:?} {unrelated}");
+        f.remember("June left the site maps in the glove box.", &["June"]);
+        f.settle();
+        let related = ask(json!({}));
+        assert_eq!(related["data"]["answer_status"], "answerable", "{kind:?} {related}");
+        for field in ["memories", "text"] {
+            let delivered = related["data"][field].to_string();
+            assert!(
+                delivered.contains("Owen gave") && delivered.contains("glove box"),
+                "{kind:?} {related}"
+            );
+            assert!(!delivered.contains("porch"));
+        }
+        let incomplete = ask(json!({"k": 1}));
+        assert_eq!(incomplete["data"]["answer_status"], "abstain", "{kind:?} {incomplete}");
+    });
+}
+
+#[test]
 fn linked_question_requires_complete_bridge_evidence() {
     both(|kind| {
         let f = fx(kind);

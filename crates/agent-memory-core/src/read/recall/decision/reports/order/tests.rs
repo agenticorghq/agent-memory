@@ -1,52 +1,5 @@
+use super::super::tests::fact;
 use super::*;
-use crate::model::{
-    enums::{Authority, Sensitivity, Stage, Status, StoredKind, Tier, Trust},
-    memory::{Appraisal, MemRid, Origin},
-};
-use crate::ports::Uuid;
-
-fn fact(rid: u64, text: &str) -> Memory {
-    Memory {
-        rid: MemRid(rid),
-        id: Uuid([0; 16]),
-        r#ref: String::new(),
-        authority: Authority::Fact,
-        stored_kind: StoredKind::World,
-        origin: Origin::Remember,
-        trust: Trust::Person,
-        status: Status::Active,
-        retired_reason: None,
-        stage: Stage::Linked,
-        tier: Tier::Hot,
-        sensitivity: Sensitivity::Normal,
-        polarity: None,
-        rule_scope: None,
-        rule_key: None,
-        text: text.into(),
-        text_hash: 0,
-        search_extra: String::new(),
-        triple: None,
-        subject_rid: None,
-        object_rid: None,
-        confidence: 1.0,
-        stack: None,
-        epoch: 0,
-        session: None,
-        trajectory: None,
-        supersedes: None,
-        valid_from: 0,
-        valid_to: None,
-        recorded_at: 1,
-        retired_at: None,
-        appraisal: Appraisal::default(),
-        tags: vec![],
-        created_by: String::new(),
-        has_detail: false,
-        stale: false,
-        row_version: 0,
-        source: None,
-    }
-}
 
 const A: &str = "The technician's log for the evening trial says the manifold rinse preceded the valve test.";
 const B: &str = "The witness's report for the evening trial says the manifold rinse followed the valve test.";

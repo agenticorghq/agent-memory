@@ -7,6 +7,12 @@ use super::{fts, query_names_subject, terms, Decision, HashSet, Kind, MemRid, Me
 use crate::read::privacy::Privacy;
 use crate::read::recall::graph::relational_mention;
 use crate::read::recall::pack::GIST_MAX;
+use crate::text::fts::FtsToken;
+
+mod handoff;
+
+#[cfg(test)]
+mod tests;
 
 struct Request<'a> {
     first: &'a str,
@@ -29,7 +35,7 @@ fn request(query: &str) -> Option<Request<'_>> {
         coordinated(query)?
     };
     let start = fts::unicode61(first);
-    let asks_identity = start.iter().any(|t| matches!(t.text.as_str(), "who" | "what" | "which"));
+    let asks_identity = start.iter().any(|t| matches!(t.text.as_str(), "who" | "whom" | "what" | "which"));
     let two_places = start.first().is_some_and(|t| t.text == "where");
     let tail = fts::unicode61(second);
     let place = tail
@@ -44,7 +50,11 @@ fn request(query: &str) -> Option<Request<'_>> {
     let object = !place && reference && tail.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which"));
     // A second clause can omit the referent in a coordinated question.
     // Require two independently anchored clauses and one bridge below.
-    let implicit = !reference && place && first.len() < query.len() && query[first.len()..].trim_start().starts_with("and ");
+    let implicit = !reference
+        && place
+        && fts::unicode61(&query[first.len()..])
+            .first()
+            .is_some_and(|t| matches!(t.text.as_str(), "and" | "then"));
     ((asks_identity || two_places) && (place || object)).then_some(Request {
         first,
         second,
@@ -56,14 +66,25 @@ fn request(query: &str) -> Option<Request<'_>> {
 }
 
 fn coordinated(query: &str) -> Option<(&str, &str)> {
-    if !query.as_bytes().windows(3).any(|p| p.eq_ignore_ascii_case(b"and")) {
+    let bytes = query.as_bytes();
+    if !bytes.windows(3).any(|part| part.eq_ignore_ascii_case(b"and")) && !bytes.windows(4).any(|part| part.eq_ignore_ascii_case(b"then")) {
         return None;
     }
     let tokens = fts::unicode61(query);
-    let link = tokens
-        .windows(2)
-        .find(|p| p[0].text == "and" && matches!(p[1].text.as_str(), "where" | "what" | "which"))?;
-    Some((&query[..link[0].start], &query[link[1].start..]))
+    for (i, t) in tokens.iter().enumerate() {
+        if !matches!(t.text.as_str(), "and" | "then") {
+            continue;
+        }
+        let next = if t.text == "and" && tokens.get(i + 1).is_some_and(|w| w.text == "then") {
+            i + 2
+        } else {
+            i + 1
+        };
+        if let Some(next) = tokens.get(next).filter(|w| matches!(w.text.as_str(), "where" | "what" | "which")) {
+            return Some((&query[..t.start], &query[next.start..]));
+        }
+    }
+    None
 }
 
 // Reuse the single-clause check after resolving the anaphor. Never add
@@ -204,7 +225,7 @@ fn anchors(query: &str, names: &[String]) -> HashSet<String> {
 
 fn assertion(text: &str) -> bool {
     let words = fts::unicode61(text);
-    !text.contains(['?', '？']) && !super::attribute::is_prospective_or_denied(&words)
+    !text.contains(['?', '？', '"', '“', '”', '‘', '«', '»', '`']) && !super::attribute::is_prospective_or_denied(&words)
 }
 
 fn names_entity(text: &str, forms: &[String]) -> bool {
@@ -345,8 +366,41 @@ impl Neighborhood {
     }
 }
 
+fn place_marker(word: &str) -> bool {
+    matches!(
+        word,
+        "in" | "on"
+            | "at"
+            | "inside"
+            | "under"
+            | "near"
+            | "behind"
+            | "beside"
+            | "above"
+            | "below"
+            | "beneath"
+            | "by"
+            | "within"
+            | "from"
+            | "outside"
+    )
+}
+
+fn place_value(tokens: &[FtsToken]) -> bool {
+    let first = tokens.iter().find(|t| !crate::model::feedback::STOP.contains(&t.text.as_str()));
+    first.is_some_and(|t| {
+        !t.text.starts_with(|c: char| c.is_ascii_digit())
+            && !matches!(
+                t.text.as_str(),
+                "noon" | "midnight" | "time" | "advance" | "progress" | "somewhere" | "morning" | "evening" | "night" | "afternoon"
+            )
+            && super::super::temporal::weekday_of(&t.text).is_none()
+            && super::super::temporal::month_of(&t.text).is_none()
+    })
+}
+
 fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bool) -> bool {
-    text.split(['.', '!', ';', '?', '？', '\n']).any(|s| {
+    text.split_inclusive(['.', '!', ';', '?', '？', '\n']).any(|s| {
         if !assertion(s) {
             return false;
         }
@@ -354,24 +408,7 @@ fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bo
         tokens.iter().enumerate().any(|(i, t)| {
             if i == 0
                 || i + 1 == tokens.len()
-                || !(destination && t.text == "to" && matches!(tokens[i + 1].text.as_str(), "the" | "a" | "an"))
-                    && !matches!(
-                        t.text.as_str(),
-                        "in" | "on"
-                            | "at"
-                            | "inside"
-                            | "under"
-                            | "near"
-                            | "behind"
-                            | "beside"
-                            | "above"
-                            | "below"
-                            | "beneath"
-                            | "by"
-                            | "within"
-                            | "from"
-                            | "outside"
-                    )
+                || !(place_marker(&t.text) || destination && t.text == "to" && matches!(tokens[i + 1].text.as_str(), "the" | "a" | "an"))
             {
                 return false;
             }
@@ -384,12 +421,7 @@ fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bo
             let Some(first) = tail.iter().find(|t| !crate::model::feedback::STOP.contains(&t.text.as_str())) else {
                 return false;
             };
-            if first.text.starts_with(|c: char| c.is_ascii_digit())
-                || matches!(
-                    first.text.as_str(),
-                    "noon" | "midnight" | "time" | "advance" | "progress" | "somewhere" | "morning" | "evening" | "night" | "afternoon"
-                )
-            {
+            if !place_value(tail) {
                 return false;
             }
             // A location can follow the object or contain it as a
@@ -414,6 +446,7 @@ pub(super) fn select(
     let graph = Neighborhood::new(rows, mentions, privacy);
     let first = anchors(q.first, names);
     let delegation = open_delegation(&q);
+    let handoff = handoff::Question::parse(q.first, names);
     let mut role = None;
     let mut authority = None;
     let mut competing = false;
@@ -429,7 +462,7 @@ pub(super) fn select(
             continue;
         }
         let bridges: Vec<_> = graph.nodes[&anchor.rid].iter().copied().filter(|id| *id != owner).collect();
-        if bridges.is_empty() || bridges.len() > 2 {
+        if bridges.is_empty() || bridges.len() > if handoff.is_some() { 8 } else { 2 } {
             continue;
         }
         ids.extend_from_slice(&bridges);
@@ -438,7 +471,7 @@ pub(super) fn select(
     if ids.is_empty() {
         return Ok(asked.then_some(Decision::Abstain));
     }
-    // At most two bridge nodes per eligible anchor, one batch read.
+    // At most eight bridge nodes per eligible anchor, one batch read.
     ids.sort_unstable();
     ids.dedup();
     let nodes: HashMap<_, Vec<_>> = txn
@@ -447,6 +480,7 @@ pub(super) fn select(
         .map(|node| (node.rid, std::iter::once(node.name).chain(node.aliases).collect()))
         .collect();
     let mut found = None;
+    let mut first_bridge = None;
     for (anchor, words, bridges) in candidates {
         for id in &bridges {
             let Some(forms) = nodes.get(id) else { continue };
@@ -461,12 +495,20 @@ pub(super) fn select(
                     .iter()
                     .skip(1)
                     .any(|t| q.second[t.start..].starts_with(char::is_uppercase));
-            if !explicit && (!(q.refers_back || implicit) || bridges.len() != 1) {
+            if !explicit && (!(q.refers_back || implicit) || handoff.is_none() && bridges.len() != 1) {
                 continue;
             }
             asked = true;
             if !names_entity(&anchor.text, forms) {
                 continue;
+            }
+            if let Some(handoff) = &handoff {
+                if !handoff.binds(&anchor.text, forms) {
+                    continue;
+                }
+                if first_bridge.replace(*id).is_some_and(|earlier| earlier != *id) {
+                    return Ok(Some(Decision::Abstain));
+                }
             }
             if delegation {
                 if bridges.len() != 1 || first.is_empty() || !first.is_subset(&words) || !assigned_role(&anchor.text, forms, &first) {
@@ -499,19 +541,24 @@ pub(super) fn select(
             {
                 continue;
             }
-            for other in graph
-                .facts(rows, *id)
-                .filter(|m| m.rid != anchor.rid && m.text_hash != anchor.text_hash)
-            {
+            for other in graph.facts(rows, *id).filter(|m| {
+                m.rid != anchor.rid
+                    && m.text_hash != anchor.text_hash
+                    && m.supersedes != Some(anchor.rid)
+                    && anchor.supersedes != Some(m.rid)
+            }) {
                 let supported = if q.object {
                     answers_object(q.second, forms, &other.text)
                 } else {
-                    located(&other.text, &keys, forms, false)
+                    handoff
+                        .as_ref()
+                        .and_then(|h| h.placement(q.second, &other.text, forms))
+                        .unwrap_or_else(|| located(&other.text, &keys, forms, false))
                 };
                 if !supported {
                     continue;
                 }
-                let pair = [anchor.rid, other.rid];
+                let pair = (*id, [anchor.rid, other.rid]);
                 if found.is_some_and(|p| p != pair) {
                     return Ok(Some(Decision::Abstain));
                 }
@@ -525,5 +572,5 @@ pub(super) fn select(
             credential: if competing { None } else { authority },
         }));
     }
-    Ok(asked.then(|| found.map_or(Decision::Abstain, Decision::Linked)))
+    Ok(asked.then(|| found.map_or(Decision::Abstain, |(_, pair)| Decision::Linked(pair))))
 }

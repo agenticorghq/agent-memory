@@ -80,15 +80,7 @@ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory]) -> Option<
     }
     for (i, (a, claim, reporter)) in witnesses.iter().enumerate() {
         for (b, other, other_reporter) in &witnesses[i + 1..] {
-            if a.rid == b.rid
-                || a.supersedes == Some(b.rid)
-                || b.supersedes == Some(a.rid)
-                || a.valid_to.is_some_and(|end| end <= b.valid_from)
-                || b.valid_to.is_some_and(|end| end <= a.valid_from)
-                || a.source.as_ref().zip(b.source.as_ref()).is_some_and(|(a, b)| a.source == b.source)
-                || !reporter.is_empty() && reporter == other_reporter
-                || !claim.opposes(other)
-            {
+            if !super::independent(a, b) || !reporter.is_empty() && reporter == other_reporter || !claim.opposes(other) {
                 continue;
             }
             // An unqualified request cannot select a disputed instance by rank.

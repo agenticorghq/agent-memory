@@ -176,6 +176,32 @@ fn nominal_value<'a>(text: &str, tokens: &'a [FtsToken], name: &[String]) -> Opt
     Some((Value::Category(value.clone()), &tokens[end..]))
 }
 
+// The measured subject can also possess a named property. Keep the
+// property label and the subject's scope on the same side of the reading.
+fn has_reading(text: &str, tokens: &[FtsToken], introduction: &[String]) -> Option<Claim> {
+    let has = tokens.iter().position(|t| matches!(t.text.as_str(), "has" | "have" | "had"))?;
+    let [article, property @ ..] = &tokens[has + 1..] else {
+        return None;
+    };
+    if !matches!(article.text.as_str(), "a" | "an" | "the") {
+        return None;
+    }
+    let reading = property.iter().position(|t| t.text == "of")?;
+    let (mut name, before) = label(text, &tokens[..has])?;
+    let value_tokens = &property[reading + 1..];
+    let (property, property_scope) = label(text, &property[..reading])?;
+    if !property_scope.is_empty() {
+        return None;
+    }
+    name.extend(property);
+    let (value, after) = nominal_value(text, value_tokens, &name)?;
+    Some(Claim {
+        slot: Slot::Nominal(name),
+        scope: scope_words(text, introduction, before, after),
+        value,
+    })
+}
+
 fn nominal(text: &str, tokens: &[FtsToken], introduction: &[String]) -> Option<Claim> {
     // Reports may put a reading before its label, e.g. "14:02 as the
     // Monday arrival time of the neighborhood shuttle".
@@ -201,8 +227,21 @@ fn nominal(text: &str, tokens: &[FtsToken], introduction: &[String]) -> Option<C
                 }
             }
         }
+        // A report may give the label first with the same explicit marker.
+        if let Some((name, before)) = label(text, &tokens[..as_pos]).filter(|(name, _)| name.len() >= 2) {
+            if let Some((value, after)) = nominal_value(text, &tokens[as_pos + 1..], &name) {
+                return Some(Claim {
+                    slot: Slot::Nominal(name),
+                    scope: scope_words(text, introduction, before, after),
+                    value,
+                });
+            }
+        }
     }
 
+    if let Some(claim) = has_reading(text, tokens, introduction) {
+        return Some(claim);
+    }
     let join = tokens.iter().enumerate().skip(1).find(|(_, t)| copula(&t.text)).or_else(|| {
         tokens
             .iter()

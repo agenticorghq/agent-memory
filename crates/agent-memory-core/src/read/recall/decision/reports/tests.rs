@@ -1,4 +1,53 @@
 use super::*;
+use crate::model::{
+    enums::{Authority, Sensitivity, Stage, Status, StoredKind, Tier, Trust},
+    memory::{Appraisal, MemRid, Origin},
+};
+use crate::ports::Uuid;
+
+pub(super) fn fact(rid: u64, text: &str) -> Memory {
+    Memory {
+        rid: MemRid(rid),
+        id: Uuid([0; 16]),
+        r#ref: String::new(),
+        authority: Authority::Fact,
+        stored_kind: StoredKind::World,
+        origin: Origin::Remember,
+        trust: Trust::Person,
+        status: Status::Active,
+        retired_reason: None,
+        stage: Stage::Linked,
+        tier: Tier::Hot,
+        sensitivity: Sensitivity::Normal,
+        polarity: None,
+        rule_scope: None,
+        rule_key: None,
+        text: text.into(),
+        text_hash: 0,
+        search_extra: String::new(),
+        triple: None,
+        subject_rid: None,
+        object_rid: None,
+        confidence: 1.0,
+        stack: None,
+        epoch: 0,
+        session: None,
+        trajectory: None,
+        supersedes: None,
+        valid_from: 0,
+        valid_to: None,
+        recorded_at: 1,
+        retired_at: None,
+        appraisal: Appraisal::default(),
+        tags: vec![],
+        created_by: String::new(),
+        has_detail: false,
+        stale: false,
+        row_version: 0,
+        source: None,
+    }
+}
+
 fn conflict(a: &str, b: &str) -> bool {
     contradictory(a, b, &terms(a), &terms(b))
 }
@@ -206,6 +255,69 @@ fn amount_first_and_subject_first_reports_keep_the_same_facet_and_currency() {
     ] {
         assert!(!addressed(query, a, &b.replace(from, to)), "{from} -> {to}");
     }
+}
+
+#[test]
+fn a_possessed_reading_can_disagree_with_an_attributed_reading_of_the_same_property() {
+    let a = "The auditor's log says the community hall had a rental fee of $125 during the winter fair.";
+    let b = "The clerk's ledger lists the community hall rental fee as $149 during the winter fair.";
+    let q = "What was the community hall rental fee during the winter fair?";
+    assert!(addressed(q, a, b));
+    assert!(addressed(q, b, a));
+    assert!(addressed(
+        "Do the two reports agree about the community hall rental fee during the winter fair?",
+        a,
+        b
+    ));
+    for (from, to) in [
+        ("$149", "$125.00"),
+        ("$149", "149 euros"),
+        ("$149", "roughly $149"),
+        ("community hall", "meeting hall"),
+        ("rental fee", "permit fee"),
+        ("during the winter fair", "after the winter fair"),
+        ("winter fair", "spring fair"),
+    ] {
+        assert!(!addressed(q, a, &b.replace(from, to)), "{from} -> {to}");
+    }
+    assert!(!addressed(&q.replace("rental fee", "permit fee"), a, b));
+    assert!(!addressed(
+        "Do the two reports agree about the community hall permit fee during the winter fair?",
+        a,
+        b
+    ));
+}
+
+#[test]
+fn a_conflict_requires_independent_records_with_overlapping_validity() {
+    use crate::model::{memory::SourceRid, source::MemSource};
+
+    let query = "What was the size of the flange opening?";
+    let mut a = fact(1, "The flange opening size was 10 millimeters.");
+    let mut b = fact(2, "The flange opening size was 12 millimeters.");
+    let inspect = |a: &Memory, b: &Memory| claim_conflict(query, &terms(query), &[], &[a, b]);
+    assert!(matches!(inspect(&a, &b), Some(Decision::Supported { memories, conflict: true, .. }) if memories == [a.rid, b.rid]));
+
+    b.supersedes = Some(a.rid);
+    assert!(inspect(&a, &b).is_none());
+    b.supersedes = None;
+    a.valid_to = Some(6);
+    b.valid_from = 6;
+    assert!(inspect(&a, &b).is_none());
+    b.valid_from = 5;
+    assert!(inspect(&a, &b).is_some());
+
+    let source = |id, anchor| MemSource {
+        source: SourceRid(id),
+        uri: String::new(),
+        anchor,
+        hash: None,
+    };
+    a.source = Some(source(8, "#inspection".into()));
+    b.source = Some(source(8, "#summary".into()));
+    assert!(inspect(&a, &b).is_none());
+    b.source = Some(source(9, "#summary".into()));
+    assert!(inspect(&a, &b).is_some());
 }
 
 #[test]

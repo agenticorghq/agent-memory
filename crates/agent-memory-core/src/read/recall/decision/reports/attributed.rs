@@ -89,7 +89,8 @@ pub(super) fn disagree(
     // Both actions have structured roles. The direct comparison has
     // already considered them. A looser reading must not override a
     // different actor, object, predicate or window.
-    if [a, b].iter().all(|c| c.claims.iter().flatten().any(|claim| claim.has_roles()))
+    if a.claims[0].is_some() && b.claims[0].is_some()
+        || [a, b].iter().all(|c| c.claims.iter().flatten().any(|claim| claim.has_roles()))
         || !an && !bn
         || shared < 5
         || 2 * shared < aw.len().min(bw.len())
