@@ -8,7 +8,7 @@
 //! - **Never evicted**: a store whose handle is held elsewhere (queued writes, a batch or a durable
 //!   commit in flight, an open read: the lanes keep their `Arc` until the batch is answered) or
 //!   whose pipeline holds leased jobs. Idle close also needs no ready jobs.
-//! - **mmap** (64 MiB) for up to 32 hot stores, set with `Store::tune`. Hysteresis: a store keeps
+//! - **mmap** (16 MiB per connection) for up to 32 hot stores, set with `Store::tune`. Hysteresis: a store keeps
 //!   mmap until another store needs the slot and it has been idle for `mmap_hold`; a fleet of more
 //!   hot stores than slots does not trade the slots on every request (each trade is a `tune`).
 //! - **The registry record is cached in the open entry** and used while no registry change has
@@ -79,7 +79,9 @@ impl ManagerConfig {
             max_open,
             free_slots: (max_open / 32).min(8),
             mmap_stores: 32,
-            mmap_bytes: 64 << 20,
+            // SQLite maps the same file separately for each connection.
+            // Keep the four default readers within 64 MiB between them.
+            mmap_bytes: 16 << 20,
             mmap_hold: Duration::from_secs(30),
             record_ttl: RECORD_TTL,
             idle_close_ms: 10 * 60 * 1000,

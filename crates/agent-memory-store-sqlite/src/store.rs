@@ -20,6 +20,7 @@ use crate::write::SqliteWriteTxn;
 use crate::{migrate, Durability, SqliteConfig};
 
 mod checkpoint;
+mod vacuum;
 
 /// SQLite reports a blocked TRUNCATE as a successful statement with a busy
 /// result row. Treat it as incomplete, especially before confirming erasure.
@@ -97,6 +98,8 @@ pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str,
     ))
     .map_err(|e| err("pragmas", e))?;
     pragmas(&c, cfg.writer_cache_kib, sync, 0)?;
+    c.execute_batch("PRAGMA main.secure_delete = ON")
+        .map_err(|e| err("secure delete", e))?;
     persist_wal(&c, cfg);
     // Storage §13: a store whose pending steps can all be served before they run opens at once on
     // its old schema; the background migrator applies them later. A new file, or a store with a
@@ -475,7 +478,7 @@ impl Store for SqliteStore {
     fn vacuum(&self) -> Result<(), StoreError> {
         let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
-        let r = c.execute_batch("VACUUM").map_err(|e| err("vacuum", e));
+        let r = self.compact(&c, "vacuum");
         self.writer.put(c);
         r
     }
@@ -485,7 +488,7 @@ impl Store for SqliteStore {
         let c = self.writer.take()?;
         crate::code_snapshot::remove_all(&c);
         let r = crate::forget::optimize_indexes(&c)
-            .and_then(|_| c.execute_batch("VACUUM").map_err(|e| err("secure cleanup", e)))
+            .and_then(|_| self.compact(&c, "secure cleanup"))
             .and_then(|_| truncate_wal(&c));
         self.writer.put(c);
         r

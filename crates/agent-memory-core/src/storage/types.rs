@@ -28,8 +28,8 @@ pub struct MigrationReport {
 /// Per-store settings the store manager changes while the store is open.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StoreTuning {
-    /// `mmap_size` for the store's connections; 0 is off (storage §7.2: 64 MiB for the 32 most
-    /// recently used stores).
+    /// `mmap_size` per connection. Zero disables mapping. See storage §7.2
+    /// for the default mapping budget and the hot-store policy.
     pub mmap_bytes: u64,
 }
 
