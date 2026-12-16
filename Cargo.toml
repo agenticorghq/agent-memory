@@ -65,7 +65,7 @@ tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy
 # rayon that candle already links.
 rayon = { version = "=1.12.0", default-features = false }
 # Budget note (M5): safe SIMD dispatch for short-query projections, embedder only.
-# Reuses the exact pulp crate and features already linked through Candle's GEMM.
+# M17 enables x86-v4 in the x86-64 embedder for runtime-dispatched AVX-512.
 pulp = { version = "=0.22.3", default-features = false }
 
 # Budget note (I2): blocking HTTPS for the extractor adapters, agent-memory-extract only (feature
