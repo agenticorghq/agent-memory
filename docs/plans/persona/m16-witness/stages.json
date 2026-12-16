@@ -1,0 +1,474 @@
+{
+  "cases": 176,
+  "calls": 124,
+  "control": {
+    "passed_with_primary": 40,
+    "complete_input": 40,
+    "complete_selection": 40,
+    "complete_delivery": 40
+  },
+  "misses": [
+    {
+      "persona": 0,
+      "check": "direct-recall",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 14,
+      "scored": 0
+    },
+    {
+      "persona": 0,
+      "check": "milestone-order",
+      "route": "Property",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 0,
+      "check": "milestone-interval",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 0,
+      "check": "milestone-yesterday",
+      "route": "Time",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 0,
+      "check": "incompatible-records",
+      "route": "Property",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        3
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 1,
+      "check": "direct-recall",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 1,
+      "check": "connected-records",
+      "route": "Linked",
+      "required": 2,
+      "eligible_positions": [
+        1,
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 1,
+      "check": "milestone-order",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 1,
+      "check": "milestone-interval",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 1,
+      "check": "milestone-yesterday",
+      "route": "Time",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "address-before-notice",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 5,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "address-before-effective",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 5,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "address-at-boundary",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 5,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "address-after-effective",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 5,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "address-present",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 14,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "direct-recall",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 14,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "connected-records",
+      "route": "Linked",
+      "required": 2,
+      "eligible_positions": [
+        1,
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "milestone-order",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "milestone-interval",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "milestone-yesterday",
+      "route": "Time",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "incompatible-records",
+      "route": "Property",
+      "required": 2,
+      "eligible_positions": [
+        3,
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 2,
+      "check": "address-knowledge-snapshot",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 3,
+      "check": "direct-recall",
+      "route": "Observation",
+      "required": 1,
+      "eligible_positions": [
+        2
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 14,
+      "scored": 0
+    },
+    {
+      "persona": 3,
+      "check": "connected-records",
+      "route": "Observation",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        3
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 14,
+      "scored": 0
+    },
+    {
+      "persona": 3,
+      "check": "milestone-order",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 3,
+      "check": "milestone-interval",
+      "route": "Time",
+      "required": 2,
+      "eligible_positions": [
+        2,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 3,
+      "check": "milestone-yesterday",
+      "route": "Time",
+      "required": 1,
+      "eligible_positions": [
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "Skipped",
+      "considered": 0,
+      "scored": 0
+    },
+    {
+      "persona": 3,
+      "check": "incompatible-records",
+      "route": "Property",
+      "required": 2,
+      "eligible_positions": [
+        3,
+        1
+      ],
+      "complete_input": true,
+      "complete_selection": false,
+      "selected_count": 0,
+      "complete_delivery": false,
+      "review": "NoWitness",
+      "considered": 0,
+      "scored": 0
+    }
+  ]
+}

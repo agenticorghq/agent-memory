@@ -39,6 +39,11 @@ same capability, leaving no room to improve it on these histories.
 | Connected records | 3 | Both the handoff and a related detail were required |
 | Conflicting records | 3 | The reader declined to answer without communicating the disagreement |
 
+The [post-run trace](m16-witness/independent.md) found the required
+records in the first three eligible positions on **all 28 misses**.
+The decision layer selected none. No missed case reached the learned
+passage score.
+
 The four histories scored 39, 39, 32 and 38 out of 44. Failures within
 a history are correlated. The 176 checks do not represent 176
 independent users. All 16 privacy and erasure checks passed, as did

@@ -1,0 +1,42 @@
+--- a/crates/agent-memory-core/src/read/recall/mod.rs
++++ b/crates/agent-memory-core/src/read/recall/mod.rs
+@@ -9,4 +9,9 @@
+ //! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
+ //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
++
++// Diagnostic export only. Synthetic serial replay after first-run scoring.
++// Collect references in memory and map them to public fixture labels, never raw text.
++pub type Stage = (Vec<String>, Vec<String>, String, String, usize, usize);
++pub static OBSERVE_STAGE: std::sync::Mutex<Option<Stage>> = std::sync::Mutex::new(None);
+
+ mod admission;
+@@ -617,5 +622,11 @@
+     tr.evidence.eligible_memories = ranked.len();
+     tr.evidence.eligible_snippets = snippets.len();
++    let incoming = ranked.iter().map(|(m, _)| m.r#ref.clone()).collect::<Vec<_>>();
+     let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
++    *OBSERVE_STAGE.lock().unwrap() = Some((
++        incoming, ranked.iter().map(|(m, _)| m.r#ref.clone()).collect(),
++        format!("{:?}", tr.evidence.operator), format!("{:?}", proof.review.result),
++        proof.review.considered, proof.review.scored,
++    ));
+     if ambiguous {
+         ranked.clear();
+--- a/crates/agent-memory-testkit/src/persona/replay.rs
++++ b/crates/agent-memory-testkit/src/persona/replay.rs
+@@ -63,4 +63,15 @@
+         run.clock.set(step.at_ms)?;
+         let result = run.step(step);
++        if step.probe && step.method == "Recall" {
++            let (incoming, selected, route, review, considered, scored) =
++                agent_memory_core::read::recall::OBSERVE_STAGE.lock().unwrap().take().unwrap_or_default();
++            let labels = |items: &[String]| items.iter().map(|id| {
++                run.bindings.from_ref.get(id).cloned().unwrap_or_default()
++            }).collect::<Vec<_>>();
++            eprintln!("stages {}", json!({
++                "checkpoint":step.id, "route":route, "review": review, "considered": considered,
++                "scored": scored, "eligible":labels(&incoming), "selected":labels(&selected)
++            }));
++        }
+         // Keep backlogs bounded for large archives, including real embedding jobs. An
+         // immediate query observes pending authored writes against a settled archive.
