@@ -18,7 +18,7 @@ use std::os::fd::AsRawFd;
 
 pub use sys::{
     effective_uid, fadvise_dontneed, fadvise_willneed, install_termination_handlers, keyring_add, keyring_read, keyring_remove,
-    malloc_trim, nofile_limits, raise_nofile_to_hard, syncfs, termination_requests,
+    malloc_trim, nofile_limits, open_anonymous_temp, raise_nofile_to_hard, syncfs, termination_requests,
 };
 
 /// The process on the other end of a Unix-domain socket.
@@ -78,6 +78,37 @@ mod tests {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let c = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
         set_tcp_keepalive(&c, 60).unwrap();
+    }
+
+    #[test]
+    fn anonymous_temp_is_private_unlinked_and_fails_closed() {
+        use std::io::{Read, Seek, SeekFrom, Write};
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+        let dir = std::env::temp_dir().join(format!("am-anon-temp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+
+        let mut f = open_anonymous_temp(&dir).unwrap();
+        let md = f.metadata().unwrap();
+        assert!(md.is_file());
+        assert_eq!(md.nlink(), 0);
+        assert_eq!(md.permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+
+        f.write_all(b"bounded-scratch-payload").unwrap();
+        f.seek(SeekFrom::Start(0)).unwrap();
+        let mut buf = Vec::new();
+        f.read_to_end(&mut buf).unwrap();
+        assert_eq!(buf, b"bounded-scratch-payload");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        drop(f);
+
+        assert!(open_anonymous_temp(&dir.join("missing")).is_err());
+        let plain = dir.join("not-a-dir");
+        std::fs::write(&plain, b"x").unwrap();
+        assert!(open_anonymous_temp(&plain).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

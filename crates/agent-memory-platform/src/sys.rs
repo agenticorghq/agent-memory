@@ -3,11 +3,12 @@
 #![allow(unsafe_code)]
 
 use std::ffi::CString;
+use std::fs::File;
 use std::io;
-use std::os::fd::{AsRawFd, RawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 fn cvt(rc: libc::c_int) -> io::Result<()> {
     if rc == -1 {
@@ -366,4 +367,87 @@ pub fn syncfs(file: &std::fs::File) -> io::Result<()> {
         let _ = file;
         Err(io::Error::from(io::ErrorKind::Unsupported))
     }
+}
+
+static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn verify_anonymous_file(file: &File) -> io::Result<()> {
+    let mut st: libc::stat = {
+        // SAFETY: `libc::stat` is a plain C struct; zero-initialization is valid before `fstat`.
+        unsafe { std::mem::zeroed() }
+    };
+    // SAFETY: `file` is an open descriptor and `st` is a valid mutable `libc::stat`.
+    cvt(unsafe { libc::fstat(file.as_raw_fd(), &mut st) })?;
+    let is_reg = (st.st_mode & libc::S_IFMT) == libc::S_IFREG;
+    let mode_ok = (st.st_mode & 0o777) == 0o600;
+    if !is_reg || st.st_nlink != 0 || !mode_ok {
+        return Err(io::Error::other("anonymous scratch verification failed"));
+    }
+    Ok(())
+}
+
+fn open_unlinked_in_dir(dir_fd: &OwnedFd) -> io::Result<File> {
+    let pid = std::process::id();
+    for _ in 0..32 {
+        let seq = SCRATCH_SEQ.fetch_add(1, Ordering::Relaxed);
+        let name = format!(".am-scratch-{pid}-{seq:x}");
+        let c_name = CString::new(name).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let flags = libc::O_CREAT | libc::O_EXCL | libc::O_RDWR | libc::O_CLOEXEC | libc::O_NOFOLLOW;
+        // SAFETY: `dir_fd` is an open directory fd and `c_name` is a NUL-terminated path component.
+        let fd = unsafe { libc::openat(dir_fd.as_raw_fd(), c_name.as_ptr(), flags, 0o600 as libc::c_uint) };
+        if fd == -1 {
+            let err = io::Error::last_os_error();
+            if err.raw_os_error() == Some(libc::EEXIST) {
+                continue;
+            }
+            return Err(err);
+        }
+        // SAFETY: `fd` was just returned as a fresh owned file descriptor by `openat`.
+        let file = unsafe { File::from_raw_fd(fd) };
+        // SAFETY: `dir_fd` is open and `c_name` is the NUL-terminated entry just created with zero bytes written.
+        let rc = unsafe { libc::unlinkat(dir_fd.as_raw_fd(), c_name.as_ptr(), 0) };
+        if rc != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        verify_anonymous_file(&file)?;
+        return Ok(file);
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "exhausted scratch names"))
+}
+
+/// Opens a private (`0600`), unlinked (`st_nlink == 0`) scratch file in `dir` before any byte is
+/// written. On Linux uses `O_TMPFILE | O_EXCL` first and falls back to `O_CREAT | O_EXCL | O_NOFOLLOW`
+/// plus mandatory `unlinkat` and `fstat` verification only when the filesystem reports `O_TMPFILE`
+/// unsupported (`EOPNOTSUPP`, `EINVAL`, `EISDIR`, `ENOSYS`). Fails closed on every other error.
+pub fn open_anonymous_temp(dir: &Path) -> io::Result<File> {
+    let c_dir = CString::new(dir.as_os_str().as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    // SAFETY: `c_dir` is a valid NUL-terminated path; `O_DIRECTORY | O_CLOEXEC` requires no mode arg.
+    let raw_dir = unsafe { libc::open(c_dir.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC) };
+    if raw_dir == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `raw_dir` is a fresh owned directory descriptor from `open`.
+    let dir_fd = unsafe { OwnedFd::from_raw_fd(raw_dir) };
+
+    #[cfg(target_os = "linux")]
+    {
+        let flags = libc::O_TMPFILE | libc::O_EXCL | libc::O_RDWR | libc::O_CLOEXEC;
+        // SAFETY: `dir_fd` is an open directory fd and `c"."` is a static NUL-terminated string.
+        let fd = unsafe { libc::openat(dir_fd.as_raw_fd(), c".".as_ptr(), flags, 0o600 as libc::c_uint) };
+        if fd >= 0 {
+            // SAFETY: `fd` is a fresh owned file descriptor returned by `openat(O_TMPFILE)`.
+            let file = unsafe { File::from_raw_fd(fd) };
+            verify_anonymous_file(&file)?;
+            return Ok(file);
+        }
+        let err = io::Error::last_os_error();
+        if !matches!(
+            err.raw_os_error(),
+            Some(libc::EOPNOTSUPP | libc::EINVAL | libc::EISDIR | libc::ENOSYS)
+        ) {
+            return Err(err);
+        }
+    }
+
+    open_unlinked_in_dir(&dir_fd)
 }

@@ -165,6 +165,9 @@ fn data_root(o: &Options) -> PathBuf {
 
 fn engine_over(o: &Options, populate: bool) -> Result<(Arc<Engine>, Arc<Counting>), String> {
     let mut cfg = SqliteConfig::new(data_root(o));
+    cfg.anon_temp = Some(agent_memory_store_sqlite::AnonTempHook(Arc::new(
+        agent_memory_platform::open_anonymous_temp,
+    )));
     if populate {
         // Population is a load, not the measurement: no fsync per batch.
         cfg.durability = agent_memory_store_sqlite::Durability::Normal;

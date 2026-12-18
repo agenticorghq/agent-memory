@@ -110,6 +110,9 @@ fn open_backend(
             cfg.prefetch = Some(agent_memory_store_sqlite::PrefetchHook(Arc::new(|p| {
                 agent_memory_platform::fadvise_willneed(p, 1 << 20)
             })));
+            cfg.anon_temp = Some(agent_memory_store_sqlite::AnonTempHook(Arc::new(
+                agent_memory_platform::open_anonymous_temp,
+            )));
             let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| format!("opening the stores: {e}"))?;
             Ok(Arc::new(backend))
         }

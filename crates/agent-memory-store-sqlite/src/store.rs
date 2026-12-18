@@ -19,6 +19,7 @@ use crate::walsync::{Design, Rounds, WalStage};
 use crate::write::SqliteWriteTxn;
 use crate::{migrate, Durability, SqliteConfig};
 
+mod anon_vfs;
 mod checkpoint;
 mod vacuum;
 
