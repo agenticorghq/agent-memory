@@ -51,7 +51,8 @@ pub(super) fn parse(query: &str, tokens: &[FtsToken], topic: &HashSet<String>) -
             if body.first().is_some_and(|t| {
                 !auxiliary(&t.text)
                     && inflected(&t.text)
-                    && !(matches!(t.text.as_str(), "offered" | "volunteered") && body.get(1).is_some_and(|n| n.text == "to"))
+                    && !(matches!(t.text.as_str(), "offered" | "volunteered" | "promised" | "agreed")
+                        && body.get(1).is_some_and(|n| n.text == "to"))
             }) =>
         {
             (Value::Person, 0, &body[..0])

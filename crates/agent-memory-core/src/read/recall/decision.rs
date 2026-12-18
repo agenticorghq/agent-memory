@@ -487,6 +487,11 @@ pub(super) fn decide(
         return Ok(review.resolve(choice, operator, proof));
     }
     if !scoped || direct.is_empty() {
+        if attested {
+            if let Some(choice) = attestation::resolve(&review, proof) {
+                return Ok(choice);
+            }
+        }
         let choice = observation(txn, query, &names, &eligible, &evidence, historical, proof)?;
         return Ok(review.resolve(choice, operator, proof));
     }

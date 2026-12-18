@@ -265,9 +265,10 @@ impl Request {
                     && self.context.iter().all(|c| {
                         cond_terms.contains(c)
                             || matches!(c.as_str(), "volunt" | "member" | "person" | "someon")
-                            || cond_raw
-                                .iter()
-                                .any(|w| w.len() >= 3 && c.len() >= 3 && super::lexicon::semantic::related(c, w))
+                            || cond_raw.iter().any(|w| {
+                                (w.len() >= 4 && c.len() >= 4 && (w.starts_with(c.as_str()) || c.starts_with(w.as_str())))
+                                    || (w.len() >= 3 && c.len() >= 3 && super::lexicon::semantic::related(c, w))
+                            })
                     }));
             if !cond_ok || fts::unicode61(condition).iter().any(|t| inverted(&t.text)) {
                 return false;

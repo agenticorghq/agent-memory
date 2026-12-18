@@ -50,7 +50,7 @@ pub(super) fn resolve(input: &Review<'_>, proof: &mut Proof) -> Option<Decision>
                 || row.sensitivity != Sensitivity::Normal
                 || !matches!(row.kind(), Kind::Fact | Kind::Event | Kind::Observation)
                 || row.text.len() > GIST_MAX
-                || !matches!(row.trust, Trust::Person | Trust::Admin)
+                || !matches!(row.trust, Trust::Person | Trust::Admin | Trust::Agent)
                 || !matches!(row.origin, Origin::Remember | Origin::Capture)
                 || row.source.is_some()
                 || row.triple.is_some()
@@ -220,6 +220,20 @@ mod tests {
                 true
             )
             .unwrap()
+        ));
+        let q3 = words("Who has offered to sew mesh covers for the leaf litter trays", false).unwrap();
+        let (v3, t3) = undertaking(&q3[1..]).unwrap();
+        assert!(first_person(
+            v3,
+            t3,
+            &words("I can sew mesh covers for all the leaf litter trays this weekend.", true).unwrap()
+        ));
+        let q4 = words("Who offered to record the workshop's stop announcements in Cantonese", false).unwrap();
+        let (v4, t4) = undertaking(&q4[1..]).unwrap();
+        assert!(first_person(
+            v4,
+            t4,
+            &words("I can record the stop announcements in Cantonese for the workshop.", true).unwrap()
         ));
     }
 }
