@@ -4,6 +4,7 @@
 //! and cannot establish a relationship to a person, event, or action.
 
 mod format;
+pub(in crate::read::recall) mod semantic;
 
 use format::{MAX_BYTES, MAX_WORDS, NOUN_ENDINGS};
 
