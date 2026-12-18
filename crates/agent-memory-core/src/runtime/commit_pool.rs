@@ -4,6 +4,7 @@
 
 use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -16,13 +17,71 @@ struct State {
     shutdown: bool,
 }
 
-#[derive(Default)]
 struct Shared {
     state: Mutex<State>,
     cv: Condvar,
+    active: AtomicUsize,
+    waiters: AtomicUsize,
+    limit_mu: Mutex<()>,
+    limit_cv: Condvar,
+    max: usize,
 }
 
-/// A pool of up to `max` commit threads.
+/// RAII permit capping concurrent durable commits (inline + pool workers) at `CommitPool::max`.
+pub struct CommitPermit<'a> {
+    shared: &'a Shared,
+}
+
+impl Drop for CommitPermit<'_> {
+    fn drop(&mut self) {
+        self.shared.release_slot();
+    }
+}
+
+impl Shared {
+    fn acquire_slot(&self) {
+        loop {
+            let cur = self.active.load(Ordering::Relaxed);
+            if cur < self.max {
+                if self
+                    .active
+                    .compare_exchange_weak(cur, cur + 1, Ordering::Acquire, Ordering::Relaxed)
+                    .is_ok()
+                {
+                    return;
+                }
+                continue;
+            }
+            let mut g = self.limit_mu.lock().unwrap_or_else(|e| e.into_inner());
+            self.waiters.fetch_add(1, Ordering::SeqCst);
+            loop {
+                let cur = self.active.load(Ordering::SeqCst);
+                if cur < self.max {
+                    if self
+                        .active
+                        .compare_exchange_weak(cur, cur + 1, Ordering::Acquire, Ordering::Relaxed)
+                        .is_ok()
+                    {
+                        self.waiters.fetch_sub(1, Ordering::Relaxed);
+                        return;
+                    }
+                    continue;
+                }
+                g = self.limit_cv.wait(g).unwrap_or_else(|e| e.into_inner());
+            }
+        }
+    }
+
+    fn release_slot(&self) {
+        self.active.fetch_sub(1, Ordering::SeqCst);
+        if self.waiters.load(Ordering::SeqCst) > 0 {
+            let _g = self.limit_mu.lock().unwrap_or_else(|e| e.into_inner());
+            self.limit_cv.notify_one();
+        }
+    }
+}
+
+/// A pool of up to `max` commit threads, plus a lock-free concurrency permit for inline commits.
 pub struct CommitPool {
     shared: Arc<Shared>,
     max: usize,
@@ -30,10 +89,26 @@ pub struct CommitPool {
 
 impl CommitPool {
     pub fn new(max: usize) -> Self {
+        let max = max.max(1);
         Self {
-            shared: Arc::new(Shared::default()),
-            max: max.max(1),
+            shared: Arc::new(Shared {
+                state: Mutex::new(State::default()),
+                cv: Condvar::new(),
+                active: AtomicUsize::new(0),
+                waiters: AtomicUsize::new(0),
+                limit_mu: Mutex::new(()),
+                limit_cv: Condvar::new(),
+                max,
+            }),
+            max,
         }
+    }
+
+    /// Acquires one concurrency slot (fast path: one lock-free CAS) so a lane runner that must
+    /// wait on its own commit anyway can execute `COMMIT` directly without a thread hop.
+    pub fn acquire_permit(&self) -> CommitPermit<'_> {
+        self.shared.acquire_slot();
+        CommitPermit { shared: &self.shared }
     }
 
     /// Threads started so far.
@@ -59,6 +134,7 @@ impl CommitPool {
             let job = st.queue.pop_back();
             drop(st);
             if let Some(j) = job {
+                let _permit = self.acquire_permit();
                 let _ = catch_unwind(AssertUnwindSafe(j));
             }
             return;
@@ -85,7 +161,9 @@ fn worker(shared: &Shared) {
         };
         match job {
             Some(j) => {
+                shared.acquire_slot();
                 let _ = catch_unwind(AssertUnwindSafe(j));
+                shared.release_slot();
             }
             None => return,
         }

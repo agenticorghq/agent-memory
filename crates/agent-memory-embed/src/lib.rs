@@ -24,10 +24,9 @@ pub mod rerank;
 pub mod stfile;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
-use candle_core::{DType, Device};
 use tokenizers::{Tokenizer, TruncationParams};
 
 pub use manifest::{Manifest, GRANITE_R2, RERANK_BEST, RERANK_FAST};
@@ -128,8 +127,8 @@ pub struct GraniteEmbedder {
     spec: EmbeddingSpaceSpec,
     model: granite::Granite,
     tokenizer: Tokenizer,
-    pad_id: u32,
     max_batch: usize,
+    query_gate: Mutex<()>,
     query_pool: rayon::ThreadPool,
     background_pool: rayon::ThreadPool,
 }
@@ -179,9 +178,12 @@ impl GraniteEmbedder {
             return Err(EmbedError("config.json disagrees with the manifest".into()));
         }
         // Tokenizer JSON decoding constructs a large temporary vocabulary.
-        // Let it drop before allocating the resident f32 projection weights.
+        // Let it drop before allocating the resident packed projection weights.
         let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
+        let query_pool = pool(cfg.query_threads, "query")?;
+        let background_pool = pool(cfg.background_threads, "bg")?;
         let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
+        // Load sequentially on the calling thread so packed weights stay on one allocator arena.
         let model = granite::Granite::load(file, &config, m.max_tokens as usize).map_err(|x| e("model", x))?;
         let weights = m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default();
         Ok(GraniteEmbedder {
@@ -197,10 +199,10 @@ impl GraniteEmbedder {
             },
             model,
             tokenizer,
-            pad_id: m.pad_id,
             max_batch: cfg.max_batch.max(1),
-            query_pool: pool(cfg.query_threads, "query")?,
-            background_pool: pool(cfg.background_threads, "bg")?,
+            query_gate: Mutex::new(()),
+            query_pool,
+            background_pool,
         })
     }
 
@@ -209,21 +211,15 @@ impl GraniteEmbedder {
         Ok(self.tokenizer.encode(text, true).map_err(|x| e("tokenize", x))?.get_ids().to_vec())
     }
 
-    /// Embeds token id sequences (one forward pass per `max_batch`), in the calling pool.
+    /// Embeds token id sequences in ragged batches of `max_batch`, in the calling pool.
     pub fn embed_ids(&self, batch: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
-        self.run_ids(batch, false)
-    }
-
-    fn run_ids(&self, batch: &[Vec<u32>], query: bool) -> Result<Vec<Vec<f32>>, EmbedError> {
+        if batch.len() == 1 {
+            return Ok(vec![self.model.embed_sequence(&batch[0]).map_err(|x| e("forward", x))?]);
+        }
         let mut out = Vec::with_capacity(batch.len());
         for chunk in batch.chunks(self.max_batch) {
-            let (ids, mask) = granite::pack(chunk, self.pad_id, &Device::Cpu).map_err(|x| e("pack", x))?;
-            let t = self.model.forward(&ids, mask.as_ref(), query).map_err(|x| e("forward", x))?;
-            out.extend(
-                t.to_dtype(DType::F32)
-                    .and_then(|t| t.to_vec2::<f32>())
-                    .map_err(|x| e("output", x))?,
-            );
+            let slices: Vec<&[u32]> = chunk.iter().map(Vec::as_slice).collect();
+            out.extend(self.model.embed_batch(&slices).map_err(|x| e("forward", x))?);
         }
         Ok(out)
     }
@@ -249,13 +245,22 @@ impl Embedder for GraniteEmbedder {
         };
         let ids = texts
             .iter()
-            .map(|t| self.token_ids(&format!("{prefix}{t}")))
+            .map(|t| {
+                if prefix.is_empty() {
+                    self.token_ids(t)
+                } else {
+                    self.token_ids(&format!("{prefix}{t}"))
+                }
+            })
             .collect::<Result<Vec<_>, _>>()?;
-        let pool = match purpose {
-            Purpose::Query => &self.query_pool,
-            Purpose::Document => &self.background_pool,
-        };
-        pool.install(|| self.run_ids(&ids, purpose == Purpose::Query && ids.len() == 1))
+        match purpose {
+            Purpose::Query => {
+                // Serialize foreground query execution so one query owns the 2-thread pool and L2 cache.
+                let _guard = self.query_gate.lock().unwrap_or_else(|e| e.into_inner());
+                self.query_pool.install(|| self.embed_ids(&ids))
+            }
+            Purpose::Document => self.background_pool.install(|| self.embed_ids(&ids)),
+        }
     }
 
     /// The first `cap` tokens of the query (recall §3.5), cut at the tokenizer: the text is those

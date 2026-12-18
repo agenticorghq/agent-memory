@@ -21,7 +21,8 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use crate::error::ApiError;
@@ -99,8 +100,9 @@ pub struct LaneStats {
 
 /// The lanes of every agent.
 pub struct Lanes {
-    lanes: Mutex<HashMap<AgentId, Arc<Lane>>>,
-    stats: Mutex<LaneStats>,
+    lanes: RwLock<HashMap<AgentId, Arc<Lane>>>,
+    batches: AtomicU64,
+    ops: AtomicU64,
     max_queue: usize,
     max_batch: usize,
     pool: Arc<CommitPool>,
@@ -117,8 +119,9 @@ enum BatchEnd {
 impl Lanes {
     pub fn new(max_queue: usize, max_batch: usize, pool: Arc<CommitPool>) -> Self {
         Self {
-            lanes: Mutex::new(HashMap::new()),
-            stats: Mutex::new(LaneStats::default()),
+            lanes: RwLock::new(HashMap::new()),
+            batches: AtomicU64::new(0),
+            ops: AtomicU64::new(0),
             max_queue,
             max_batch: max_batch.max(1),
             pool,
@@ -126,12 +129,15 @@ impl Lanes {
     }
 
     pub fn stats(&self) -> LaneStats {
-        self.stats.lock().map(|s| *s).unwrap_or_default()
+        LaneStats {
+            batches: self.batches.load(Ordering::Relaxed),
+            ops: self.ops.load(Ordering::Relaxed),
+        }
     }
 
     /// Operations waiting in the agent's lane (side effects are dropped past 1,024, ingestion §3.8).
     pub fn queued(&self, agent: &AgentId) -> usize {
-        let lane = match self.lanes.lock() {
+        let lane = match self.lanes.read() {
             Ok(l) => l.get(agent).cloned(),
             Err(_) => return 0,
         };
@@ -141,7 +147,7 @@ impl Lanes {
     /// True when the agent's lane has nothing queued and no batch running (the background
     /// migrator yields to foreground work, storage §13).
     pub fn is_idle(&self, agent: &AgentId) -> bool {
-        let lane = match self.lanes.lock() {
+        let lane = match self.lanes.read() {
             Ok(l) => l.get(agent).cloned(),
             Err(_) => return false,
         };
@@ -156,7 +162,10 @@ impl Lanes {
     }
 
     fn lane(&self, agent: &AgentId) -> Result<Arc<Lane>, ApiError> {
-        let mut lanes = self.lanes.lock().map_err(|_| ApiError::internal("lanes lock"))?;
+        if let Some(lane) = self.lanes.read().map_err(|_| ApiError::internal("lanes lock"))?.get(agent) {
+            return Ok(lane.clone());
+        }
+        let mut lanes = self.lanes.write().map_err(|_| ApiError::internal("lanes lock"))?;
         Ok(lanes.entry(agent.clone()).or_default().clone())
     }
 
@@ -272,10 +281,8 @@ impl Lanes {
             // The batch's store stays referenced until its answers are released, so the store
             // manager never evicts a store with a commit in flight (storage §7.2).
             let keep = batch.first().map(|q| q.store.clone());
-            if let Ok(mut s) = self.stats.lock() {
-                s.batches += 1;
-                s.ops += tickets.len() as u64;
-            }
+            self.batches.fetch_add(1, Ordering::Relaxed);
+            self.ops.fetch_add(tickets.len() as u64, Ordering::Relaxed);
             let foreground_waiting = || {
                 lane.state
                     .lock()
@@ -300,7 +307,8 @@ impl Lanes {
                 BatchEnd::Synced(revision, wal) => {
                     // The store's writer is free at once: its next batch commits while this one
                     // syncs. The answers leave in commit order, after the sync.
-                    let id = {
+                    let mine = tickets.contains(&ticket);
+                    let (id, inline) = {
                         let mut st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
                         let id = st.sync_next;
                         st.sync_next += 1;
@@ -311,40 +319,76 @@ impl Lanes {
                         });
                         st.queue.extend(leftover);
                         st.running = false;
+                        let inline = mine && st.queue.is_empty();
                         lane.cv.notify_all();
-                        id
+                        (id, inline)
                     };
-                    let lane2 = lane.clone();
-                    self.pool.run(Box::new(move || {
-                        let outcome = catch_unwind(AssertUnwindSafe(|| wal.stage.wait_durable(wal.seq)))
-                            .unwrap_or_else(|_| {
-                                Err(crate::storage::StoreError::new(
-                                    crate::storage::StoreErrorKind::Io,
-                                    "wal sync panicked",
-                                ))
-                            })
-                            .map(|()| revision)
-                            .map_err(ApiError::from);
-                        // The store is idle again before the answers leave: the next request sees it evictable.
+                    if inline {
+                        let outcome = {
+                            let _permit = self.pool.acquire_permit();
+                            catch_unwind(AssertUnwindSafe(|| wal.stage.wait_durable(wal.seq)))
+                                .unwrap_or_else(|_| {
+                                    Err(crate::storage::StoreError::new(
+                                        crate::storage::StoreErrorKind::Io,
+                                        "wal sync panicked",
+                                    ))
+                                })
+                                .map(|()| revision)
+                                .map_err(ApiError::from)
+                        };
                         drop(keep);
-                        finish_sync(&lane2, id, outcome);
-                    }));
+                        finish_sync(&lane, id, outcome);
+                    } else {
+                        let lane2 = lane.clone();
+                        self.pool.run(Box::new(move || {
+                            let outcome = catch_unwind(AssertUnwindSafe(|| wal.stage.wait_durable(wal.seq)))
+                                .unwrap_or_else(|_| {
+                                    Err(crate::storage::StoreError::new(
+                                        crate::storage::StoreErrorKind::Io,
+                                        "wal sync panicked",
+                                    ))
+                                })
+                                .map(|()| revision)
+                                .map_err(ApiError::from);
+                            // The store is idle again before the answers leave: the next request sees it evictable.
+                            drop(keep);
+                            finish_sync(&lane2, id, outcome);
+                        }));
+                    }
                 }
                 BatchEnd::Durable(commit) => {
-                    let lane2 = lane.clone();
-                    self.pool.run(Box::new(move || {
-                        let outcome = catch_unwind(AssertUnwindSafe(commit))
-                            .unwrap_or_else(|_| {
-                                Err(crate::storage::StoreError::new(
-                                    crate::storage::StoreErrorKind::Io,
-                                    "commit panicked",
-                                ))
-                            })
-                            .map_err(ApiError::from);
-                        // The store is idle again before the answers leave: the next request sees it evictable.
+                    // When this runner owns a ticket in the batch it must wait for `commit` anyway;
+                    // executing inline under a commit-pool permit avoids pool mutex + futex hops.
+                    if tickets.contains(&ticket) {
+                        let outcome = {
+                            let _permit = self.pool.acquire_permit();
+                            catch_unwind(AssertUnwindSafe(commit))
+                                .unwrap_or_else(|_| {
+                                    Err(crate::storage::StoreError::new(
+                                        crate::storage::StoreErrorKind::Io,
+                                        "commit panicked",
+                                    ))
+                                })
+                                .map_err(ApiError::from)
+                        };
                         drop(keep);
-                        release(&lane2, &tickets, outcome, leftover);
-                    }));
+                        release(&lane, &tickets, outcome, leftover);
+                    } else {
+                        let lane2 = lane.clone();
+                        self.pool.run(Box::new(move || {
+                            let outcome = catch_unwind(AssertUnwindSafe(commit))
+                                .unwrap_or_else(|_| {
+                                    Err(crate::storage::StoreError::new(
+                                        crate::storage::StoreErrorKind::Io,
+                                        "commit panicked",
+                                    ))
+                                })
+                                .map_err(ApiError::from);
+                            // The store is idle again before the answers leave: the next request sees it evictable.
+                            drop(keep);
+                            release(&lane2, &tickets, outcome, leftover);
+                        }));
+                    }
                 }
             }
             st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
@@ -382,11 +426,18 @@ fn release(lane: &Lane, tickets: &[u64], outcome: Result<Revision, ApiError>, le
 }
 
 /// The next batch: highest priority first, arrival order within a priority.
+/// When foreground work is waiting, keep background ops out of the foreground durable transaction
+/// so foreground acks never pay for background work or promote background writes to `FULL` sync.
 fn take_batch(queue: &mut VecDeque<Queued>, max: usize) -> Vec<Queued> {
     let mut all: Vec<Queued> = queue.drain(..).collect();
     all.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.ticket.cmp(&b.ticket)));
-    let rest = if all.len() > max { all.split_off(max) } else { Vec::new() };
-    let mut rest = rest;
+    let mut cut = all.len().min(max);
+    if all.first().is_some_and(|q| q.priority >= Priority::Foreground) {
+        if let Some(bg) = all[..cut].iter().position(|q| q.priority < Priority::Foreground) {
+            cut = bg;
+        }
+    }
+    let mut rest = if all.len() > cut { all.split_off(cut) } else { Vec::new() };
     rest.sort_by_key(|q| q.ticket);
     queue.extend(rest);
     all
@@ -407,6 +458,19 @@ fn run_batch(batch: Vec<Queued>, foreground_waiting: &dyn Fn() -> bool) -> (Batc
     let mut leftover: Vec<Queued> = Vec::new();
     let run = |leftover: &mut Vec<Queued>| -> Result<CommitStep, ApiError> {
         let mut txn = store.write(WriteOpts { background })?;
+        // Single non-sliced operation: skip SAVEPOINT sp1; a failing op rolls back via txn Drop.
+        if batch.len() == 1 && matches!(batch[0].op, Work::Once(_)) {
+            let Some(q) = batch.into_iter().next() else {
+                unreachable!();
+            };
+            if let Work::Once(op) = q.op {
+                if !op(&mut *txn) {
+                    drop(txn);
+                    return Ok(CommitStep::Committed(Revision(0)));
+                }
+            }
+            return Ok(txn.prepare_commit()?);
+        }
         let mut cut = false;
         for q in batch {
             if cut {

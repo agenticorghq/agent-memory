@@ -99,4 +99,75 @@ impl StFile {
         }
         Tensor::from_raw_buffer(&buf, *dt, &[ids.len(), shape[1]], &Device::Cpu)
     }
+
+    /// Reads a 2-D `BF16` tensor directly into `buf` as raw little-endian bytes (`2 * rows * cols`
+    /// bytes), reusing `buf`'s capacity across layers to keep load peak RSS flat.
+    /// Returns `Ok(None)` if the tensor is stored in another dtype.
+    pub fn bf16_matrix_into(&self, name: &str, buf: &mut Vec<u8>) -> Result<Option<(usize, usize)>> {
+        let (dt, shape, start) = self.entry(name)?;
+        if *dt != DType::BF16 || shape.len() != 2 {
+            return Ok(None);
+        }
+        let (rows, cols) = (shape[0], shape[1]);
+        buf.resize(rows * cols * 2, 0);
+        self.file.read_exact_at(buf, self.base + start)?;
+        Ok(Some((rows, cols)))
+    }
+
+    /// Reads a tensor and converts it to contiguous `f32` values.
+    pub fn f32_vec(&self, name: &str) -> Result<(Vec<usize>, Vec<f32>)> {
+        let (dt, shape, start) = self.entry(name)?;
+        if *dt == DType::BF16 {
+            let count: usize = shape.iter().product();
+            let mut buf = vec![0u8; count * 2];
+            self.file.read_exact_at(&mut buf, self.base + start)?;
+            let out: Vec<f32> = buf
+                .chunks_exact(2)
+                .map(|b| f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16))
+                .collect();
+            return Ok((shape.clone(), out));
+        }
+        let t = self.tensor(name)?.to_dtype(DType::F32)?;
+        let dims = t.dims().to_vec();
+        Ok((dims, t.flatten_all()?.to_vec1::<f32>()?))
+    }
+
+    /// Reads `ids` rows of a 2-D embedding table directly into `out` as `f32` without allocating a Candle `Tensor`.
+    pub fn rows_f32(&self, name: &str, ids: &[u32], raw_buf: &mut Vec<u8>, out: &mut Vec<f32>) -> Result<()> {
+        let (dt, shape, start) = self.entry(name)?;
+        if shape.len() != 2 {
+            bail!("{name} is not a matrix");
+        }
+        let cols = shape[1];
+        let row_bytes = cols * dt.size_in_bytes();
+        raw_buf.resize(ids.len() * row_bytes, 0);
+        for (i, &id) in ids.iter().enumerate() {
+            if id as usize >= shape[0] {
+                bail!("token id {id} out of range");
+            }
+            self.file.read_exact_at(
+                &mut raw_buf[i * row_bytes..(i + 1) * row_bytes],
+                self.base + start + u64::from(id) * row_bytes as u64,
+            )?;
+        }
+        out.clear();
+        out.reserve(ids.len() * cols);
+        match *dt {
+            DType::BF16 => {
+                for b in raw_buf.chunks_exact(2) {
+                    out.push(f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16));
+                }
+            }
+            DType::F32 => {
+                for b in raw_buf.chunks_exact(4) {
+                    out.push(f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+                }
+            }
+            _ => {
+                let t = Tensor::from_raw_buffer(raw_buf, *dt, &[ids.len(), cols], &Device::Cpu)?.to_dtype(DType::F32)?;
+                out.extend_from_slice(&t.flatten_all()?.to_vec1::<f32>()?);
+            }
+        }
+        Ok(())
+    }
 }

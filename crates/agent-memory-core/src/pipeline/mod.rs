@@ -133,9 +133,17 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     }
     // P2 C7a: the memories queued since the last round enter the lexical index in small batches
     // (one short lane operation each), paused or not: indexing is not a stage.
-    let (indexed, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-        Ok(txn.index_pending(LEX_BATCH)?)
-    })?;
+    // Pre-check on a reader snapshot so empty wakeups (e.g. after Capture) open zero write txns.
+    let indexed = if store.read()?.has_pending_lex()? {
+        engine
+            .lanes
+            .submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+                Ok(txn.index_pending(LEX_BATCH)?)
+            })?
+            .0
+    } else {
+        0
+    };
     if !matches!(mode, Round::Drain) && engine.pipeline.is_paused(agent) {
         return Ok(indexed);
     }
@@ -143,9 +151,16 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     // Forgetting a person runs one step per round, apart from the stages (P1b B7).
     let forgot = crate::forget_person::run_round(engine, agent)?;
     let kinds = claimable(engine);
-    let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-        Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
-    })?;
+    let leases = if store.read()?.has_claimable_jobs(&kinds, now)? {
+        engine
+            .lanes
+            .submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+                Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
+            })?
+            .0
+    } else {
+        Vec::new()
+    };
     if leases.is_empty() {
         return Ok(forgot + indexed);
     }

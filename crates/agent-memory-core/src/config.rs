@@ -54,7 +54,7 @@ impl Default for RecallConfig {
             fusion_reserve_ms: 4,
             query_embed_max_tokens: 32,
             graph_waits_for_vector: false,
-            embed_first: false,
+            embed_first: true,
             lexical_max_terms: None,
             salience_factor: true,
             rerank_top: 0,

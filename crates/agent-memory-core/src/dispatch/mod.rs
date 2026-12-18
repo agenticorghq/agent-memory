@@ -89,9 +89,12 @@ impl Ctx<'_> {
         }))
     }
 
-    /// Records the decoded input for idempotency (its canonical re-encoding is hashed).
+    /// Records the decoded input for idempotency (its canonical re-encoding is hashed only when
+    /// an idempotency key is actually present).
     pub fn set_input<M: Message>(&mut self, input: &M) {
-        self.input_hash = Some(idempotency::input_hash(self.spec.name, &input.encode_to_vec(), &self.meta));
+        if !self.meta.idempotency_key.is_empty() && !self.meta.dry_run {
+            self.input_hash = Some(idempotency::input_hash(self.spec.name, &input.encode_to_vec(), &self.meta));
+        }
     }
 }
 

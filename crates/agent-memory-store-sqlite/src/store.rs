@@ -43,13 +43,16 @@ pub const APPLICATION_ID: i64 = 0x414d_454d;
 pub struct WriterSlot {
     conn: Mutex<Option<Connection>>,
     cv: Condvar,
+    /// Last applied `PRAGMA synchronous` state (`true` = FULL, `false` = NORMAL).
+    pub(crate) sync_full: AtomicBool,
 }
 
 impl WriterSlot {
-    fn new(c: Connection) -> Self {
+    fn new(c: Connection, sync_full: bool) -> Self {
         Self {
             conn: Mutex::new(Some(c)),
             cv: Condvar::new(),
+            sync_full: AtomicBool::new(sync_full),
         }
     }
 
@@ -253,6 +256,7 @@ impl SqliteStore {
             f(version);
         }
         let (budget, on_version) = (&ctx.budget, ctx.on_version.clone());
+        let sync_full = cfg.durability == Durability::Full;
         let stage = matches!(cfg.design, Design::B(_))
             .then(|| Arc::new(WalStage::new(path.clone(), ctx.rounds.clone()).skipping(cfg.skip_wal_sync)));
         Ok(Self {
@@ -263,7 +267,7 @@ impl SqliteStore {
             path,
             readers: ReaderPool::new(budget, cfg.readers_per_store),
             cfg,
-            writer: Arc::new(WriterSlot::new(w)),
+            writer: Arc::new(WriterSlot::new(w, sync_full)),
             checkpoint_gate: Mutex::default(),
             admin: Arc::default(),
             mmap: AtomicU64::new(0),
