@@ -68,3 +68,36 @@ fn a_delegated_task_has_to_match_the_bridge_and_its_arguments() {
     );
     assert_eq!(first.placement(q.second, &location.replace("her", "his"), &bridge), Some(false));
 }
+
+#[test]
+fn coordinated_method_and_embedded_owner_focus_require_matching_bridge_and_channel() {
+    let q = request("Who handles the scoring appeals Gareth Okafor refers, and how does that person accept submissions?").unwrap();
+    assert!(q.method);
+    assert_eq!(q.second, "how does that person accept submissions?");
+    let owner = vec!["Gareth Okafor".into()];
+    let owner_tokens = std::collections::HashSet::from(["gareth".into(), "okafor".into()]);
+    let first_keys = super::anchors(q.first, &owner);
+    assert_eq!(super::focus(q.first, &first_keys, &owner_tokens), vec!["score", "appeal"]);
+    let bridge = vec!["Devon Cho".into()];
+    let second_keys = super::anchors(q.second, &bridge);
+    assert!(super::method_witness(
+        "Devon Cho accepts appeal submissions through the league portal.",
+        &second_keys,
+        &bridge
+    ));
+    assert!(!super::method_witness(
+        "Devon Cho accepts appeal submissions on Tuesday.",
+        &second_keys,
+        &bridge
+    ));
+    assert!(!super::method_witness(
+        "Maren Cole accepts appeal submissions through the league portal.",
+        &second_keys,
+        &bridge
+    ));
+    assert!(!super::method_witness(
+        "Devon Cho accepts fee complaints through the league portal.",
+        &second_keys,
+        &bridge
+    ));
+}

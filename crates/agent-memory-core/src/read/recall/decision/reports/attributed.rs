@@ -4,15 +4,35 @@
 use super::{attribution, document, fts, opposite, proposition, quantity, Clause, FtsToken, Words};
 use crate::read::recall::temporal;
 
-type Record<'a> = (&'a Clause<'a>, &'a Words, bool);
+pub(super) fn primary_claim<'a>(full: &str, clauses: &'a [Clause<'a>]) -> Option<(&'a Clause<'a>, bool)> {
+    let trimmed = full.trim().trim_end_matches(['.', '!']);
+    match clauses {
+        [x] if x.text == trimmed => Some((x, false)),
+        [x, meta]
+            if meta.tokens.len() <= 14
+                && meta.claims[0].is_none()
+                && meta.interval.is_none()
+                && meta.tokens.iter().any(|t| {
+                    matches!(
+                        t.text.as_str(),
+                        "signed" | "countersigned" | "sent" | "copied" | "forwarded" | "submitted" | "handed"
+                    )
+                }) =>
+        {
+            Some((x, true))
+        }
+        _ => None,
+    }
+}
 
-fn report(clause: &Clause<'_>, named: bool) -> bool {
+fn report(clause: &Clause<'_>, named: bool, signed_meta: bool) -> bool {
     let tokens = &clause.tokens;
     !clause.claim.is_empty()
         && (named || tokens.iter().any(|t| t.text == "same"))
-        && tokens
-            .iter()
-            .any(|t| document(&t.text) || attribution(&t.text) || matches!(t.text.as_str(), "signed" | "told" | "submitted"))
+        && (signed_meta
+            || tokens
+                .iter()
+                .any(|t| document(&t.text) || attribution(&t.text) || matches!(t.text.as_str(), "signed" | "told" | "submitted")))
         && proposition(&clause.words).is_some()
 }
 
@@ -38,11 +58,21 @@ fn context(a: &Clause<'_>, b: &Clause<'_>) -> bool {
     window(a) == window(b)
 }
 
-fn negated_action(tokens: &[FtsToken]) -> Option<String> {
-    tokens
-        .windows(2)
-        .find(|p| matches!(p[0].text.as_str(), "not" | "never"))
-        .map(|p| fts::stem(&p[1].text))
+fn negated_action(tokens: &[FtsToken], topic: &Words) -> Option<String> {
+    if let Some(p) = tokens.windows(2).find(|p| matches!(p[0].text.as_str(), "not" | "never")) {
+        return Some(fts::stem(&p[1].text));
+    }
+    for (i, t) in tokens.iter().enumerate() {
+        if matches!(t.text.as_str(), "no" | "without") {
+            let next = tokens[i + 1..]
+                .iter()
+                .find(|w| !matches!(w.text.as_str(), "a" | "an" | "the" | "any"));
+            if let Some(stem) = next.map(|w| fts::stem(&w.text)).filter(|s| topic.contains(s)) {
+                return Some(stem);
+            }
+        }
+    }
+    None
 }
 
 // Different numbered sites, date qualifiers or recipient categories
@@ -51,29 +81,51 @@ fn negated_action(tokens: &[FtsToken]) -> Option<String> {
 fn separate(a: &[FtsToken], b: &[FtsToken], options: Option<(&str, &str)>) -> bool {
     let qualifiers = |tokens: &[FtsToken]| {
         let mut keys = Vec::new();
+        if matches!(tokens.first().map(|t| t.text.as_str()), Some("the" | "a" | "an" | "that" | "this")) {
+            let mut part = tokens
+                .iter()
+                .skip_while(|t| matches!(t.text.as_str(), "a" | "an" | "the" | "that" | "this" | "same"));
+            if let (Some(x), Some(y)) = (part.next(), part.next()) {
+                if y.text.len() > 2
+                    && !document(&y.text)
+                    && !matches!(x.text.as_str(), "no" | "not" | "only" | "other" | "same")
+                    && !x.text.bytes().all(|c| c.is_ascii_digit())
+                    && super::cardinal(&x.text).is_none()
+                    && !options.is_some_and(|(l, r)| x.text == l || x.text == r)
+                {
+                    keys.push((String::from("^"), y.text.clone(), x.text.clone()));
+                }
+            }
+        }
         for (i, t) in tokens.iter().enumerate() {
             if matches!(t.text.as_str(), "for" | "at" | "on" | "in" | "during" | "from") {
                 let mut part = tokens[i + 1..]
                     .iter()
                     .skip_while(|t| matches!(t.text.as_str(), "a" | "an" | "the" | "that" | "same"));
                 if let (Some(x), Some(y)) = (part.next(), part.next()) {
-                    if y.text.len() > 2 && !options.is_some_and(|(l, r)| x.text == l || x.text == r) {
+                    if y.text.len() > 2 && !document(&y.text) && !options.is_some_and(|(l, r)| x.text == l || x.text == r) {
                         keys.push((t.text.clone(), y.text.clone(), x.text.clone()));
                     }
                 }
             }
             if i > 0 && t.text.bytes().all(|c| c.is_ascii_digit()) {
                 let word = &tokens[i - 1].text;
-                if word.len() > 2 && !matches!(word.as_str(), "was" | "were" | "had" | "exactly" | "total" | "count" | "recorded") {
+                if word.len() > 2
+                    && !document(word)
+                    && !matches!(word.as_str(), "was" | "were" | "had" | "exactly" | "total" | "count" | "recorded")
+                {
                     keys.push((String::new(), word.clone(), t.text.clone()));
                 }
             }
         }
         keys
     };
+    let same_prep = |p: &str, q: &str| p == q || matches!((p, q), ("on" | "in" | "at", "from") | ("from", "on" | "in" | "at"));
     let (a, b) = (qualifiers(a), qualifiers(b));
-    a.iter()
-        .any(|(p, head, x)| b.iter().any(|(q, other, y)| p == q && head == other && x != y))
+    a.iter().any(|(p, head, x)| {
+        b.iter()
+            .any(|(q, other, y)| same_prep(p, q) && head == other && x != y && !opposite(&fts::stem(x), &fts::stem(y)))
+    })
 }
 
 // A clock report can refer back to a named location with “there”.
@@ -119,42 +171,94 @@ fn same_place(reference: &Clause<'_>, explicit: &Clause<'_>, query: &[FtsToken],
     place.ends_with(&requested)
 }
 
+fn has_pair(tokens: &[FtsToken], modifier: &str, head: &str) -> bool {
+    tokens.windows(2).any(|w| w[0].text == modifier && w[1].text == head)
+}
+
+fn separate_frame(
+    a_frame: &[FtsToken],
+    b_frame: &[FtsToken],
+    a_all: &[FtsToken],
+    b_all: &[FtsToken],
+    options: Option<(&str, &str)>,
+) -> bool {
+    let qualifiers = |tokens: &[FtsToken]| {
+        let mut keys = Vec::new();
+        for (i, t) in tokens.iter().enumerate() {
+            if matches!(t.text.as_str(), "for" | "at" | "on" | "in" | "during" | "from") {
+                let mut part = tokens[i + 1..]
+                    .iter()
+                    .skip_while(|t| matches!(t.text.as_str(), "a" | "an" | "the" | "that" | "same"));
+                if let (Some(x), Some(y)) = (part.next(), part.next()) {
+                    if y.text.len() > 2 && !document(&y.text) && !options.is_some_and(|(l, r)| x.text == l || x.text == r) {
+                        keys.push((t.text.clone(), y.text.clone(), x.text.clone()));
+                    }
+                }
+            }
+        }
+        keys
+    };
+    let same_prep = |p: &str, q: &str| p == q || matches!((p, q), ("on" | "in" | "at", "from") | ("from", "on" | "in" | "at"));
+    let (a, b) = (qualifiers(a_frame), qualifiers(b_frame));
+    a.iter().any(|(p, head, x)| {
+        b.iter()
+            .any(|(q, other, y)| same_prep(p, q) && head == other && x != y && !has_pair(b_all, x, head) && !has_pair(a_all, y, other))
+    })
+}
+
 pub(super) fn disagree(
+    query_text: &str,
     query: &[FtsToken],
     topic: &Words,
     options: Option<(&str, &str)>,
-    (a, aw, an): Record<'_>,
-    (b, bw, bn): Record<'_>,
+    (a, aw, an, ameta): (&Clause<'_>, &Words, bool, bool),
+    (b, bw, bn, bmeta): (&Clause<'_>, &Words, bool, bool),
 ) -> bool {
     let shared = aw.intersection(bw).count();
     let common = topic.iter().filter(|w| aw.contains(*w) && bw.contains(*w)).count();
     let counting = query.iter().any(|t| matches!(t.text.as_str(), "count" | "total" | "many"));
     // Keep an explicit disagreement in roles or scope from being
     // overridden by shared vocabulary in the attribution.
-    if a.claims[0].is_some() && b.claims[0].is_some() && !(same_place(a, b, query, topic) || same_place(b, a, query, topic))
+    if a.claims[0].is_some()
+        && b.claims[0].is_some()
+        && !a.claims[0].as_ref().zip(b.claims[0].as_ref()).is_some_and(|(x, y)| x.same_value(y))
+        && !(same_place(a, b, query, topic) || same_place(b, a, query, topic))
         || [a, b].iter().all(|c| c.claims.iter().flatten().any(|claim| claim.has_roles()))
         || !an && !bn
         || shared < 5
         || 2 * shared < aw.len().min(bw.len())
         || common < 3 && !(counting && common == 2 && shared >= 8)
         || !context(a, b)
-        || !report(a, an)
-        || !report(b, bn)
+        || !report(a, an, ameta)
+        || !report(b, bn, bmeta)
     {
         return false;
     }
     let (ac, bc) = (&a.tokens[a.claim.clone()], &b.tokens[b.claim.clone()]);
-    if separate(ac, bc, options) {
+    if separate(ac, bc, options)
+        || separate_frame(
+            &a.tokens[..a.claim.start],
+            &b.tokens[..b.claim.start],
+            &a.tokens,
+            &b.tokens,
+            options,
+        )
+    {
         return false;
     }
     let (left, right) = (&a.words, &b.words);
-    let yes_no = query.first().is_some_and(|t| {
+    let is_yes_no_aux = |w: &str| {
         matches!(
-            t.text.as_str(),
-            "is" | "was" | "were" | "did" | "does" | "could" | "can" | "do" | "has" | "have"
+            w,
+            "is" | "was" | "were" | "did" | "does" | "could" | "can" | "do" | "has" | "have" | "had"
         )
-    });
-    let (na, nb) = (negated_action(ac), negated_action(bc));
+    };
+    let yes_no = query.first().is_some_and(|t| is_yes_no_aux(&t.text))
+        || query
+            .windows(2)
+            .find(|p| query_text[p[0].end..p[1].start].contains(','))
+            .is_some_and(|p| is_yes_no_aux(&p[1].text));
+    let (na, nb) = (negated_action(ac, topic), negated_action(bc, topic));
     if let Some((x, y)) = options {
         // The two alternatives must each be asserted in the same local
         // construction. A quoted or rejected alternative is insufficient.
@@ -206,9 +310,12 @@ pub(super) fn disagree(
         .iter()
         .any(|t| matches!(t.text.as_str(), "many" | "much" | "count" | "total" | "time"))
         || query.first().is_some_and(|t| t.text == "what")
-            && query.get(1).is_some_and(|t| {
+            && (query.get(1).is_some_and(|t| {
                 let w = fts::stem(&t.text);
                 aw.contains(&w) && bw.contains(&w)
-            });
+            }) || query.iter().skip(1).any(|t| {
+                let w = fts::stem(&t.text);
+                quantity::scalar_noun(&w) && aw.contains(&w) && bw.contains(&w)
+            }));
     asks_quantity && quantity::single_reading(a.text, ac, b.text, bc, topic)
 }

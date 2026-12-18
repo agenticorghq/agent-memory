@@ -95,9 +95,9 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         let heading = (main.len() == words.len())
             .then(|| occurrence::heading(text, &tokens, &words))
             .flatten()
-            .map(|(end, body)| (proof(&words[..end]), body))
-            .filter(|(date, _)| *date != DayProof::Stored);
-        let body = heading.map_or_else(|| frame.map_or(main, |i| &main[i + 1..]), |(_, i)| &main[i..]);
+            .map(|(start, end, body)| (proof(&words[start..end]), start, body))
+            .filter(|(date, _, _)| *date != DayProof::Stored);
+        let body = heading.map_or_else(|| frame.map_or(main, |i| &main[i + 1..]), |(_, _, i)| &main[i..]);
         let body = occurrence::main_assertion(text, &tokens, &words, body);
         let alternative_dates = if let Some(i) = body.iter().position(|w| *w == "or") {
             if !body[i + 1..].first().is_some_and(|w| is_calendar_start(w)) {
@@ -108,7 +108,7 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
             false
         };
         let report_frame = frame.is_some_and(|_| matches!(main.first(), Some(&("according" | "as"))));
-        let frame_date = heading.map(|(date, _)| date).unwrap_or_else(|| {
+        let frame_date = heading.map(|(date, _, _)| date).unwrap_or_else(|| {
             frame.filter(|_| !report_frame).map_or(DayProof::Stored, |i| {
                 let prefix = &main[..=i];
                 match proof(prefix) {
@@ -207,7 +207,13 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
                 },
             )
         };
-        if let Some(i) = frame {
+        if let Some((_, scope_end, _)) = heading.filter(|(_, scope_end, _)| *scope_end > 0) {
+            let scope = terms(words[..scope_end].iter().copied());
+            current.literal.extend(scope.iter().cloned());
+            for (_, local) in &mut current.actions {
+                local.extend(scope.iter().cloned());
+            }
+        } else if let Some(i) = frame {
             let scope = terms(main[..=i].iter().copied());
             current.literal.extend(scope.iter().cloned());
             current.location = roles::leading_location(&main[..=i]);
@@ -310,7 +316,7 @@ pub(super) fn action(stem: &str) -> &str {
         "assembli" | "assembl" => "assembl",
         "attach" | "fasten" => "attach",
         "detach" | "remov" => "remov",
-        "fit" | "instal" | "mount" | "hang" => "instal",
+        "fit" | "instal" | "mount" | "hang" | "lai" => "instal",
         _ => stem,
     }
 }
@@ -501,8 +507,15 @@ fn nominal(w: &str, has_occurrence_syntax: bool) -> Option<String> {
         "installation" => "instal",
         "submission" => "submit",
         "inspection" => "inspect",
+        "measurement" => "measur",
+        "approval" => "approv",
+        "acceptance" => "accept",
+        "publication" => "publish",
+        "digitization" => "digit",
+        "distribution" => "distribut",
+        "confirmation" => "confirm",
         "repair" | "dispatch" | "purchase" | "launch" => action(&stem),
-        w if w.len() > 4 && w.ends_with("ing") => action(&stem),
+        w if w.len() > 4 && w.ends_with("ing") && !roles::non_gerund_ing(w) => action(&stem),
         w if has_occurrence_syntax => return roles::deverbal_base(w),
         _ => return None,
     };
@@ -558,7 +571,10 @@ pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
     // A possessive followed by a gerund can name an activity, not an
     // actor with an unusually long name. Resolve the object separately.
     if let Some(i) = words.iter().position(|w| *w == "s") {
-        if words.len() >= i + 3 && words.last().is_some_and(|w| w.ends_with("ing")) && !words[i + 1..words.len() - 1].iter().any(boundary) {
+        if words.len() >= i + 3
+            && words.last().is_some_and(|w| w.ends_with("ing") && !roles::non_gerund_ing(w))
+            && !words[i + 1..words.len() - 1].iter().any(boundary)
+        {
             let mut action = direct_action(words, words.len() - 1);
             action.actor = actor_prefix(&words[..i]);
             let (object, head) = shared_object(&words[i + 1..words.len() - 1]);
@@ -576,16 +592,28 @@ pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
             return Some(action);
         }
         let determiner = |w| matches!(w, "a" | "an" | "the" | "its" | "s");
-        let gerund = word.ends_with("ing") && word.len() > 4;
+        let next_is_verb = words.get(i + 1).is_some_and(|w| {
+            (w.len() > 4 && w.ends_with("ing") && !roles::non_gerund_ing(w)) || past_form(w) || known_verb(&event_term(w))
+        });
+        let gerund =
+            word.ends_with("ing") && word.len() > 4 && !roles::non_gerund_ing(word) && words.get(i + 1) != Some(&"s") && !next_is_verb;
         let activity = gerund && (words.get(i + 1) == Some(&"of") || i + 1 == words.len());
         let attributive = i > 0 && determiner(words[i - 1]) && !activity;
-        let verbal = word.ends_with("ing") && word.len() > 4
+        let bare_after_actor = auxiliary
+            && i >= 1
+            && !super::STOP.contains(&word)
+            && !matches!(word, "happen" | "occur")
+            && !words[..i].iter().any(|w| boundary(w) || *w == "do" || determiner(w));
+        let verbal = gerund
             || completion(word) && words.get(i + 1).is_some_and(|w| w.ends_with("ing"))
             || past_form(word)
             || (known_verb(&event_term(word)) || (auxiliary || i == 0) && !super::STOP.contains(&word))
                 && words.get(i + 1).is_some_and(|w| {
-                    determiner(w) || matches!(*w, "it" | "them") || auxiliary && known_verb(&event_term(word)) && boundary(w)
-                });
+                    determiner(w)
+                        || matches!(*w, "it" | "them")
+                        || (bare_after_actor || auxiliary && known_verb(&event_term(word))) && boundary(w)
+                })
+            || bare_after_actor && i + 1 == words.len();
         if !attributive && verbal {
             if completion(word) || matches!(word, "finishing") {
                 if let Some(next) = words.get(i + 1).filter(|w| w.ends_with("ing")) {
@@ -614,32 +642,7 @@ pub(super) fn requested_action(words: &[&str]) -> Option<Action> {
 }
 
 fn known_verb(stem: &str) -> bool {
-    action(stem) != stem
-        || matches!(
-            stem,
-            "assembl"
-                | "build"
-                | "bui"
-                | "cut"
-                | "deliv"
-                | "finish"
-                | "inspect"
-                | "instal"
-                | "open"
-                | "paint"
-                | "remov"
-                | "reopen"
-                | "repair"
-                | "return"
-                | "send"
-                | "sign"
-                | "approv"
-                | "start"
-                | "stop"
-                | "submit"
-                | "take"
-                | "test"
-        )
+    action(stem) != stem || roles::known_verb_stem(stem)
 }
 
 fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]) -> DayProof) -> Vec<(Action, BTreeSet<String>)> {
@@ -684,7 +687,16 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
         }
         action.date = date(local);
         if action.date == DayProof::Explicit
-            && (i + 1..local.len()).any(|j| past_form(local[j]) && premise_form(local, j, Assertion::Event))
+            && (i + 1..local.len()).any(|j| {
+                past_form(local[j])
+                    && premise_form(local, j, Assertion::Event)
+                    && !(matches!(local[j], "set" | "cut" | "read" | "put")
+                        && local[i + 1..j]
+                            .iter()
+                            .rev()
+                            .take_while(|w| !boundary(w))
+                            .any(|w| matches!(*w, "a" | "an" | "the" | "this" | "that" | "its" | "his" | "her" | "their")))
+            })
         {
             // A reduced relative can carry its own date: “filed a form signed yesterday.”
             action.date = DayProof::Unverified;

@@ -21,6 +21,7 @@ pub(super) fn select<'a>(
         scope,
         actor,
         object,
+        predicate,
         shared_topic,
         endpoints: (left, right),
     }) = result
@@ -46,13 +47,19 @@ pub(super) fn select<'a>(
     );
     // In a named project frame the trailing category may describe
     // the whole job rather than either of its individual steps.
-    let frame = scope.last().filter(|w| matches!(**w, "work" | "job" | "project" | "repair"));
+    let frame = scope.last().filter(|w| {
+        matches!(
+            **w,
+            "work" | "job" | "project" | "repair" | "trial" | "test" | "run" | "session" | "effort" | "process" | "challenge" | "log"
+        )
+    });
     let projected = shared.len() >= 4 && scope.contains(&"s") && frame.is_some_and(|w| shared.remove(&event_term(w)));
     let mut left = Endpoint::new(left, windows(left));
     let mut right = Endpoint::new(right, windows(right));
     let shared_actor = terms(actor.iter().copied());
     if object.is_empty() {
         left.coordinate_subject(&right);
+        left.coordinate_modifiers(&mut right, predicate);
     }
     left.inherit_object(&right, object);
     right.inherit_object(&left, object);
@@ -189,21 +196,17 @@ impl<'q> Endpoint<'q> {
     }
 
     // In "the club opening and closing the hall", "club" is the
-    // subject of both verbs. In "the hall opening and closing" there
-    // is no trailing object and the nominal reading still applies.
+    // subject of both verbs; in "did Nadia pin and stitch the hem",
+    // "Nadia" is the subject of both bare infinitives.
     fn coordinate_subject(&mut self, next: &Self) {
-        let (Some(left), Some(right)) = (&self.action, &next.action) else {
+        let Some(right) = &next.action else {
             return;
         };
         let (Some((&first, subject)), Some(&second)) = (self.words.split_last(), next.words.first()) else {
             return;
         };
-        if !left.noun_predicate
-            || !left.actor.is_empty()
-            || left.object.is_empty()
+        if subject.is_empty()
             || subject.contains(&"s")
-            || !first.ends_with("ing")
-            || !second.ends_with("ing")
             || right.noun_predicate
             || !right.actor.is_empty()
             || right.head.is_none()
@@ -212,10 +215,125 @@ impl<'q> Endpoint<'q> {
         {
             return;
         }
-        let verb = source::direct_action(&self.words, subject.len());
-        if verb.actor == left.object && verb.same_predicate(left) && verb.elided_object {
-            self.action = Some(verb);
+        match &self.action {
+            Some(left)
+                if left.noun_predicate
+                    && left.actor.is_empty()
+                    && !left.object.is_empty()
+                    && first.ends_with("ing")
+                    && second.ends_with("ing") =>
+            {
+                let verb = source::direct_action(&self.words, subject.len());
+                if verb.actor == left.object && verb.same_predicate(left) && verb.elided_object {
+                    self.action = Some(verb);
+                }
+            }
+            None if !first.ends_with("ing") && !second.ends_with("ing") && !super::STOP.contains(&first) => {
+                let verb = source::direct_action(&self.words, subject.len());
+                if !verb.actor.is_empty() && verb.elided_object {
+                    self.action = Some(verb);
+                }
+            }
+            _ => {}
         }
+    }
+
+    // Shared-head modifier coordination: "Alice's draft and final reports" or
+    // "Alice publishing the draft and final reports" shares the head noun phrase
+    // from `right` onto `left` and any predicate/actor from `left` (or header) onto `right`.
+    fn coordinate_modifiers(&mut self, right: &mut Self, header_predicate: Option<&'q str>) {
+        if (self.action.is_none() && header_predicate.is_none())
+            || right.action.is_some()
+            || right.words.len() < 2
+            || right.words.contains(&"s")
+        {
+            return;
+        }
+        let det = |w: &str| matches!(w, "a" | "an" | "the" | "s" | "his" | "her" | "their" | "its");
+        let prep = |w: &str| matches!(w, "of" | "for" | "on" | "in" | "at" | "to" | "from" | "with" | "by");
+        if det(right.words[0]) || prep(right.words[0]) || prep(right.words[1]) {
+            return;
+        }
+        let Some(pos) = self.words.iter().rposition(|w| det(w)) else {
+            return;
+        };
+        if pos + 2 != self.words.len() {
+            return;
+        }
+        let left_mod = self.words[pos + 1];
+        if left_mod == right.words[0] || super::STOP.contains(&left_mod) || prep(left_mod) {
+            return;
+        }
+        let shared_tail = &right.words[1..];
+        let mut left_words = self.words.clone();
+        left_words.extend_from_slice(shared_tail);
+        self.terms.extend(terms(shared_tail.iter().copied()));
+        if self.action.is_some() {
+            let left_action = source::requested_action(&left_words);
+            if let Some(la) = left_action {
+                let (obj, head) = source::shared_object(&right.words);
+                let mut ra = source::Action {
+                    predicate: la.predicate.clone(),
+                    wording: la.wording.clone(),
+                    actor: la.actor.clone(),
+                    object: obj,
+                    head,
+                    elided_object: false,
+                    date: DayProof::Stored,
+                    arguments: roles::obliques(&right.words),
+                    noun_predicate: false,
+                    ordinal: roles::ordinal(&right.words),
+                };
+                ra.wording.extend(la.wording.iter().cloned());
+                right.terms.extend(la.actor.iter().cloned());
+                self.words = left_words;
+                self.action = Some(la);
+                right.action = Some(ra);
+            }
+            return;
+        }
+        let Some(pred_word) = header_predicate else {
+            return;
+        };
+        let pred_stem = event_term(pred_word);
+        let pred = source::action(&pred_stem).to_owned();
+        let owner = self
+            .words
+            .iter()
+            .position(|w| *w == "s")
+            .map(|i| terms(self.words[..i].iter().copied()))
+            .unwrap_or_default();
+        let (l_obj, l_head) = source::shared_object(&left_words[pos + 1..]);
+        let (r_obj, r_head) = source::shared_object(&right.words);
+        let mut wording = BTreeSet::new();
+        wording.insert(pred_stem);
+        wording.insert(pred.clone());
+        self.words = left_words;
+        self.action = Some(source::Action {
+            predicate: pred.clone(),
+            wording: wording.clone(),
+            actor: owner.clone(),
+            object: l_obj,
+            head: l_head,
+            elided_object: false,
+            date: DayProof::Stored,
+            arguments: roles::obliques(&self.words),
+            noun_predicate: false,
+            ordinal: roles::ordinal(&self.words),
+        });
+        right.terms.extend(owner.iter().cloned());
+        right.action = Some(source::Action {
+            predicate: pred,
+            wording,
+            actor: owner,
+            object: r_obj,
+            head: r_head,
+            elided_object: false,
+            date: DayProof::Stored,
+            arguments: roles::obliques(&right.words),
+            noun_predicate: false,
+            ordinal: roles::ordinal(&right.words),
+        });
     }
 
     fn inherit_object(&mut self, other: &Self, shared_object: &[&str]) {
@@ -276,9 +394,10 @@ impl<'q> Endpoint<'q> {
             return;
         };
         if action.actor.is_empty()
-            && subject
+            && (subject
                 .first()
                 .is_some_and(|w| matches!(*w, "he" | "she" | "they" | "it") || action.wording.contains(&event_term(w)))
+                || action.noun_predicate && !self.words.contains(&"s") && !self.words.contains(&"its") && other.words.contains(&"s"))
         {
             if let Some(other) = &other.action {
                 action.actor.extend(other.actor.iter().cloned());

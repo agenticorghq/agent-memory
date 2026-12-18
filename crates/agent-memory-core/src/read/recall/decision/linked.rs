@@ -20,6 +20,7 @@ struct Request<'a> {
     refers_back: bool,
     two_places: bool,
     object: bool,
+    method: bool,
     implicit: bool,
 }
 
@@ -44,10 +45,17 @@ fn request(query: &str) -> Option<Request<'_>> {
     let reference = tail.iter().any(|t| {
         matches!(
             t.text.as_str(),
-            "that" | "this" | "their" | "his" | "her" | "its" | "he" | "she" | "they" | "them" | "it"
+            "that" | "this" | "their" | "his" | "her" | "its" | "he" | "she" | "they" | "them" | "it" | "one"
         )
     });
     let object = !place && reference && tail.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which"));
+    let method = !place
+        && !object
+        && reference
+        && tail.first().is_some_and(|t| t.text == "how")
+        && !tail
+            .get(1)
+            .is_some_and(|t| matches!(t.text.as_str(), "many" | "much" | "long" | "old" | "often" | "far"));
     // A second clause can omit the referent in a coordinated question.
     // Require two independently anchored clauses and one bridge below.
     let implicit = !reference
@@ -55,12 +63,13 @@ fn request(query: &str) -> Option<Request<'_>> {
         && fts::unicode61(&query[first.len()..])
             .first()
             .is_some_and(|t| matches!(t.text.as_str(), "and" | "then"));
-    ((asks_identity || two_places) && (place || object)).then_some(Request {
+    ((asks_identity || two_places) && (place || object || method)).then_some(Request {
         first,
         second,
         refers_back: reference,
         two_places,
         object,
+        method,
         implicit,
     })
 }
@@ -80,7 +89,10 @@ fn coordinated(query: &str) -> Option<(&str, &str)> {
         } else {
             i + 1
         };
-        if let Some(next) = tokens.get(next).filter(|w| matches!(w.text.as_str(), "where" | "what" | "which")) {
+        if let Some(next) = tokens
+            .get(next)
+            .filter(|w| matches!(w.text.as_str(), "where" | "what" | "which" | "how"))
+        {
             return Some((&query[..t.start], &query[next.start..]));
         }
     }
@@ -206,6 +218,7 @@ fn anchors(query: &str, names: &[String]) -> HashSet<String> {
         "who",
         "location",
         "find",
+        "look",
         "keep",
         "need",
         "person",
@@ -280,9 +293,37 @@ fn fills_role(text: &str, forms: &[String], role: &str, first: &HashSet<String>)
     })
 }
 
+fn anchor_has(set: &HashSet<String>, w: &str) -> bool {
+    set.contains(w)
+        || w.len() >= 4 && set.contains(&format!("re{w}"))
+        || w.strip_prefix("re").is_some_and(|base| base.len() >= 4 && set.contains(base))
+}
+
+fn focus_direct_object(query: &str, keys: &HashSet<String>) -> Vec<String> {
+    let tokens = fts::unicode61(query);
+    let Some(prep) = tokens.iter().position(|t| matches!(t.text.as_str(), "for" | "from")) else {
+        return Vec::new();
+    };
+    let Some(verb) = tokens[..prep].iter().position(|t| {
+        matches!(
+            t.text.as_str(),
+            "taking" | "handling" | "collecting" | "gathering" | "covering" | "reviewing" | "approving" | "receiving" | "accepting"
+        )
+    }) else {
+        return Vec::new();
+    };
+    tokens[verb + 1..prep]
+        .iter()
+        .filter(|t| !matches!(t.text.as_str(), "a" | "an" | "the"))
+        .map(|w| fts::stem(&w.text))
+        .filter(|w| keys.contains(w))
+        .collect()
+}
+
 // For "its spare keys" require "keys". Matching the modifier alone
 // would let an unrelated spare object supply the requested location.
-fn focus(query: &str, keys: &HashSet<String>) -> Vec<String> {
+// Stop before any embedded owner name ("the appeals Gareth Okafor refers").
+fn focus(query: &str, keys: &HashSet<String>, owner_tokens: &HashSet<String>) -> Vec<String> {
     let tokens = fts::unicode61(query);
     let Some(start) = tokens
         .iter()
@@ -293,10 +334,11 @@ fn focus(query: &str, keys: &HashSet<String>) -> Vec<String> {
     tokens[start + 1..]
         .iter()
         .take_while(|t| {
-            !matches!(
-                t.text.as_str(),
-                "for" | "of" | "in" | "at" | "on" | "as" | "with" | "to" | "from" | "are" | "is" | "which" | "that" | "who"
-            )
+            !owner_tokens.contains(&t.text)
+                && !matches!(
+                    t.text.as_str(),
+                    "for" | "of" | "in" | "at" | "on" | "as" | "with" | "to" | "from" | "are" | "is" | "which" | "that" | "who"
+                )
         })
         .filter(|t| !matches!(t.text.as_str(), "kept" | "stored" | "located" | "found" | "held"))
         .map(|w| fts::stem(&w.text))
@@ -304,14 +346,27 @@ fn focus(query: &str, keys: &HashSet<String>) -> Vec<String> {
         .collect()
 }
 
-fn target(q: &Request<'_>, forms: &[String], first: &HashSet<String>, anchor: &HashSet<String>) -> HashSet<String> {
+fn target(q: &Request<'_>, owner_names: &[String], forms: &[String], first: &HashSet<String>, anchor: &HashSet<String>) -> HashSet<String> {
+    let owner_tokens: HashSet<String> = owner_names
+        .iter()
+        .flat_map(|n| fts::unicode61(n).into_iter().map(|t| t.text))
+        .collect();
     let mut keys = anchors(q.second, forms);
     // Resolve the requested noun before subtracting shared background
     // words. A repeated object may be the only link to its location.
-    let mut object = focus(q.second, &keys);
-    if object.is_empty() && fts::unicode61(q.second).iter().any(|w| matches!(w.text.as_str(), "them" | "it")) {
-        object = focus(q.first, first);
-        if object.is_empty() || object.iter().any(|w| !anchor.contains(w)) {
+    let mut object = focus(q.second, &keys, &owner_tokens);
+    if object.is_empty()
+        && fts::unicode61(q.second)
+            .iter()
+            .any(|w| matches!(w.text.as_str(), "them" | "it" | "one"))
+    {
+        let direct = focus_direct_object(q.first, first);
+        object = if !direct.is_empty() && direct.iter().all(|w| anchor_has(anchor, w)) {
+            direct
+        } else {
+            focus(q.first, first, &owner_tokens)
+        };
+        if object.is_empty() || object.iter().any(|w| !anchor_has(anchor, w)) {
             return HashSet::new();
         }
     }
@@ -320,12 +375,12 @@ fn target(q: &Request<'_>, forms: &[String], first: &HashSet<String>, anchor: &H
         // evidence about this object.
         let mut required: HashSet<_> = object
             .into_iter()
-            .filter(|w| anchor.contains(&head) && anchor.contains(w))
+            .filter(|w| anchor_has(anchor, &head) && anchor_has(anchor, w))
             .collect();
         required.insert(head);
         return required;
     }
-    keys.retain(|w| !anchor.contains(w));
+    keys.retain(|w| !anchor_has(anchor, w));
     keys
 }
 
@@ -399,6 +454,30 @@ fn place_value(tokens: &[FtsToken]) -> bool {
     })
 }
 
+fn method_witness(text: &str, keys: &HashSet<String>, forms: &[String]) -> bool {
+    text.split_inclusive(['.', '!', ';', '?', '？', '\n']).any(|s| {
+        if !assertion(s) {
+            return false;
+        }
+        let tokens = fts::unicode61(s);
+        tokens.iter().enumerate().any(|(i, t)| {
+            if i == 0 || i + 1 == tokens.len() || !matches!(t.text.as_str(), "through" | "via" | "using" | "by" | "on") {
+                return false;
+            }
+            if !names_entity(&s[..t.start], forms) {
+                return false;
+            }
+            let tail = &tokens[i + 1..];
+            if !place_value(tail) {
+                return false;
+            }
+            let before = terms(&s[..t.start]);
+            let method = terms(&s[t.end..]);
+            !method.is_subset(keys) && keys.iter().all(|k| anchor_has(&before, k))
+        })
+    })
+}
+
 fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bool) -> bool {
     text.split_inclusive(['.', '!', ';', '?', '？', '\n']).any(|s| {
         if !assertion(s) {
@@ -426,9 +505,11 @@ fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bo
             }
             // A location can follow the object or contain it as a
             // qualified place name. An unqualified repeat adds no fact.
+            let before = terms(&s[..t.start]);
             let place = terms(&s[t.end..]);
             !place.is_subset(keys)
-                && (keys.is_subset(&terms(&s[..t.start])) || (keys.is_subset(&place) && s[first.start..].starts_with(char::is_uppercase)))
+                && (keys.iter().all(|k| anchor_has(&before, k))
+                    || (keys.iter().all(|k| anchor_has(&place, k)) && s[first.start..].starts_with(char::is_uppercase)))
         })
     })
 }
@@ -533,7 +614,7 @@ pub(super) fn select(
                 }
                 object.clone()
             } else {
-                target(&q, forms, &first, &words)
+                target(&q, names, forms, &first, &words)
             };
             if keys.is_empty()
                 || implicit && repeated.is_none() && keys.len() < 2
@@ -549,6 +630,8 @@ pub(super) fn select(
             }) {
                 let supported = if q.object {
                     answers_object(q.second, forms, &other.text)
+                } else if q.method {
+                    method_witness(&other.text, &keys, forms)
                 } else {
                     handoff
                         .as_ref()

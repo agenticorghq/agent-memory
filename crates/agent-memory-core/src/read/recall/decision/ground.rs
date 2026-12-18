@@ -226,39 +226,11 @@ fn value(phrase: &[Word]) -> bool {
 }
 
 fn past(w: &Word) -> bool {
-    w.raw.ends_with("ed") || irregular(&w.raw).is_some() || matches!(w.raw.as_str(), "read" | "put" | "cut" | "set" | "hit")
-}
-
-fn irregular(word: &str) -> Option<&'static str> {
-    Some(match word {
-        "went" | "gone" => "go",
-        "made" => "make",
-        "wrote" | "written" => "write",
-        "took" | "taken" => "take",
-        "got" | "gotten" => "get",
-        "bought" => "buy",
-        "sold" => "sell",
-        "brought" => "bring",
-        "gave" | "given" => "give",
-        "ran" => "run",
-        "sent" => "send",
-        "held" => "hold",
-        "kept" => "keep",
-        "met" => "meet",
-        "found" => "find",
-        "saw" | "seen" => "see",
-        "said" => "say",
-        "left" => "leav",
-        "lost" => "lose",
-        "won" => "win",
-        "stood" => "stand",
-        "sat" => "sit",
-        _ => return None,
-    })
+    w.raw.ends_with("ed") || context::irregular(&w.raw).is_some() || matches!(w.raw.as_str(), "read" | "put" | "cut" | "set" | "hit")
 }
 
 fn predicate(w: &Word) -> &str {
-    irregular(&w.raw).unwrap_or(match w.raw.as_str() {
+    context::irregular(&w.raw).unwrap_or(match w.raw.as_str() {
         "goes" => "go",
         "buy" | "buys" => "buy",
         "say" | "says" => "say",
@@ -386,13 +358,26 @@ impl<'a> Proof<'a> {
         let (slot, auxiliary) = match first {
             "who" => (Slot::Actor, words.iter().position(helper)),
             "what" | "which" => {
-                let aux = words
-                    .iter()
-                    .position(helper)
-                    .or_else(|| (words.get(1)?.raw == "s" && (query.starts_with("what'") || query.starts_with("what’"))).then_some(1));
+                let aux = words.iter().position(helper).or_else(|| {
+                    (words.get(1)?.raw == "s"
+                        && query
+                            .get(..5)
+                            .is_some_and(|p| p.eq_ignore_ascii_case("what'") || p.eq_ignore_ascii_case("what’")))
+                    .then_some(1)
+                });
                 (Slot::Object, aux)
             }
-            "where" => (Slot::Place, words.iter().position(helper)),
+            "where" => {
+                let aux = if words.get(1).is_some_and(|w| w.raw == "s")
+                    && (query.len() >= 6 && query.as_bytes()[..6].eq_ignore_ascii_case(b"where'")
+                        || query.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("where")) && query[5..].starts_with('’'))
+                {
+                    Some(1)
+                } else {
+                    words.iter().position(helper)
+                };
+                (Slot::Place, aux)
+            }
             "why" => (Slot::Reason, words.iter().position(helper)),
             "how" => (Slot::Method, words.iter().position(helper)),
             "when" => (Slot::Time, words.iter().position(helper)),
@@ -429,6 +414,7 @@ impl<'a> Proof<'a> {
             None => return None,
         };
         if !matches!(question, Question::Label)
+            && !context::has_temporal_subordinate(&words)
             && words
                 .iter()
                 .enumerate()
@@ -476,6 +462,9 @@ impl<'a> Proof<'a> {
             }
             if context::placement(&self.words, &observed, &self.names) {
                 return true;
+            }
+            if context::has_temporal_subordinate(&self.words) {
+                return false;
             }
             if observed
                 .iter()

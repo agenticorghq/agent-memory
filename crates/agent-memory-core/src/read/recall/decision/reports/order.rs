@@ -137,7 +137,7 @@ fn report(text: &str, names: &[Vec<String>]) -> Option<(Order, Vec<String>)> {
     let mut claims = clauses(text).filter_map(|clause| {
         let tokens = fts::unicode61(clause);
         let (prefix, rest) = frame_prefix(clause, &tokens);
-        let (claim, introduction) = assertion(clause, rest);
+        let (claim, introduction) = assertion(clause, rest, prefix.iter().any(|t| super::document(&t.text)));
         let (frame, statement) = frame_prefix(clause, claim);
         let words = words(statement);
         let (left, right, forward, strict) = direction(clause, statement, &words)?;

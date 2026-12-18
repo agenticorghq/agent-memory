@@ -2,6 +2,63 @@
 
 use super::{cardinal, fts, normalized, FtsToken, Words};
 
+pub(super) fn attribution(word: &str) -> bool {
+    matches!(
+        word,
+        "said"
+            | "says"
+            | "say"
+            | "saying"
+            | "stated"
+            | "states"
+            | "stating"
+            | "recorded"
+            | "records"
+            | "reported"
+            | "reports"
+            | "listed"
+            | "lists"
+            | "indicated"
+            | "indicates"
+            | "shows"
+            | "showed"
+            | "confirms"
+            | "confirmed"
+            | "confirming"
+            | "gives"
+            | "gave"
+            | "credits"
+            | "credited"
+    )
+}
+
+pub(super) fn document(word: &str) -> bool {
+    matches!(
+        word,
+        "report"
+            | "receipt"
+            | "invoice"
+            | "tally"
+            | "count"
+            | "manifest"
+            | "sheet"
+            | "note"
+            | "card"
+            | "log"
+            | "record"
+            | "statement"
+            | "transcript"
+            | "register"
+            | "ledger"
+            | "memo"
+            | "minutes"
+            | "checklist"
+            | "form"
+            | "slip"
+            | "account"
+    )
+}
+
 pub(super) fn opposite(a: &str, b: &str) -> bool {
     let lexical = [
         ("open", "close"),
@@ -12,6 +69,22 @@ pub(super) fn opposite(a: &str, b: &str) -> bool {
         ("allow", "forbid"),
         ("pass", "fail"),
         ("present", "absent"),
+        ("present", "miss"),
+        ("instal", "absent"),
+        ("instal", "miss"),
+        ("fit", "absent"),
+        ("fit", "miss"),
+        ("intact", "snap"),
+        ("intact", "broken"),
+        ("intact", "torn"),
+        ("intact", "damag"),
+        ("intact", "split"),
+        ("intact", "crack"),
+        ("lock", "open"),
+        ("lock", "unlock"),
+        ("return", "outstand"),
+        ("visibl", "invisibl"),
+        ("includ", "omit"),
         ("oper", "inop"),
         ("function", "nonfunct"),
         ("enabl", "disabl"),

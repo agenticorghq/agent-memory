@@ -107,8 +107,11 @@ fn addressed(query: &str, a: &str, b: &str) -> bool {
     let (a_claims, b_claims) = (assertions(a), assertions(b));
     compare_assertions(&a_claims, &b_claims, options, count.as_deref(), true, |heads, left, right| {
         addresses_question(&query_tokens, &required, left, right, heads, options)
-    }) || matches!((a_claims.as_slice(), b_claims.as_slice()), ([x], [y])
-        if attributed::disagree(&query_tokens, &terms(query), options, (x, &terms(a), true), (y, &terms(b), true)))
+    }) || matches!(
+        (attributed::primary_claim(a, &a_claims), attributed::primary_claim(b, &b_claims)),
+        (Some((x, am)), Some((y, bm)))
+            if attributed::disagree(query, &query_tokens, &terms(query), options, (x, &terms(a), true, am), (y, &terms(b), true, bm))
+    )
 }
 
 #[test]
@@ -534,4 +537,49 @@ fn categorical_rivals_require_distinct_known_values_for_the_same_facet() {
     ] {
         assert!(!addressed(q, a, &b.replace(from, to)), "{from} -> {to}");
     }
+}
+
+#[test]
+fn scalar_score_readings_and_comma_fronted_yes_no_disagreements() {
+    let a = "The signed result card for Gareth Okafor's first Friday exhibition game on Moon Freight records a final score of 421,000.";
+    let b = "The independently signed referee sheet for Gareth Okafor's same first Friday exhibition game on Moon Freight records his final score as 412,000.";
+    let q = "What was Gareth Okafor's final score in his first Friday exhibition game on Moon Freight?";
+    assert!(addressed(q, a, b));
+    assert!(!addressed(q, a, &b.replace("412,000", "421,000")));
+    assert!(!addressed(q, a, &b.replace("first", "second")));
+    assert!(!addressed(q, a, &b.replace("Moon Freight", "Star Freight")));
+
+    let sa = "On the signed closeout form for Silas Benning's lobby door replacement, the contractor recorded the old brass push plate as installed on the new door at final inspection.";
+    let sb = "The independently signed checklist from the same final inspection of Silas Benning's lobby door replacement states that the old brass push plate was absent from the new door.";
+    let sq =
+        "At the final inspection for Silas Benning's lobby door replacement, had the old brass push plate been fitted to the new door?";
+    assert!(addressed(sq, sa, sb));
+    assert!(!addressed(sq, sa, &sb.replace("was absent from", "was installed on")));
+    assert!(!addressed(sq, sa, &sb.replace("new door", "side door")));
+    assert!(!addressed(sq, sa, &sb.replace("states that", "might state that")));
+
+    // 2-sentence signed reports, topic-bound "no"/"without" denials, and frame vs claim scoping
+    let la = "Launch marshal Pete Rowan told Nessa Wardle that the east pontoon gate was locked at 07:30 during the club time trial. Rowan signed the marshal sheet.";
+    let lb = "Mo Patel, the other launch marshal, signed a note for Nessa Wardle saying the east pontoon gate was unlocked at 07:30 during the same club time trial.";
+    let lq = "Was the east pontoon gate locked at 07:30 during the club time trial Nessa Wardle asked the marshals about?";
+    assert!(addressed(lq, la, lb));
+    assert!(!addressed(lq, la, &lb.replace("unlocked", "locked")));
+    assert!(!addressed(lq, la, &lb.replace("east pontoon", "west pontoon")));
+
+    let va = "The caption operator's signed report for Oren Sutter's Glasshouse dress rehearsal says the captions stayed visible throughout the second act.";
+    let vb = "The access coordinator's signed observer report for the same Glasshouse dress rehearsal says no captions were visible at any time during the second act.";
+    let vq = "Were captions visible to the audience during the second act of Oren Sutter's Glasshouse dress rehearsal?";
+    assert!(addressed(vq, va, vb));
+    assert!(!addressed(
+        vq,
+        va,
+        &vb.replace("no captions were visible", "captions stayed visible")
+    ));
+
+    // Shared modifier in attribution vs claim must not falsely separate a conflict
+    let ka = "The conservator's signed unloading sheet for Ines Varela's kiln lot P6 records eight broken units as the total for the whole lot on arrival.";
+    let kb = "The carrier's signed unloading sheet for the same kiln lot P6 records two broken units as the total for the whole lot on arrival at Ines Varela's site.";
+    let kq = "How many pieces in Ines Varela's kiln lot P6 were broken when it arrived?";
+    assert!(addressed(kq, ka, kb));
+    assert!(!addressed(kq, ka, &kb.replace("two", "eight")));
 }

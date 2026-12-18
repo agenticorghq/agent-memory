@@ -210,12 +210,18 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                             matches!(
                                 w.as_str(),
                                 "finish"
+                                    | "complet"
                                     | "open"
                                     | "reopen"
                                     | "launch"
-                                    | "deliver"
+                                    | "deliv"
                                     | "return"
-                                    | "install"
+                                    | "instal"
+                                    | "assembl"
+                                    | "build"
+                                    | "built"
+                                    | "fit"
+                                    | "mount"
                                     | "restor"
                                     | "approv"
                                     | "submit"
@@ -223,6 +229,19 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                                     | "award"
                                     | "sign"
                                     | "ship"
+                                    | "seal"
+                                    | "pack"
+                                    | "post"
+                                    | "publish"
+                                    | "releas"
+                                    | "clear"
+                                    | "certifi"
+                                    | "stitch"
+                                    | "repair"
+                                    | "mend"
+                                    | "paint"
+                                    | "calibr"
+                                    | "test"
                             )
                         }))
             })
@@ -326,24 +345,34 @@ fn event_term(w: &str) -> String {
         "delivery" | "delivering" => "deliver",
         "drew" | "drawn" => "draw",
         "dried" | "drying" => "dry",
+        "drove" | "driven" => "drive",
+        "dug" => "dig",
         "flew" | "flown" => "fly",
         "found" => "find",
         "gave" | "given" => "give",
         "held" => "hold",
+        "kept" => "keep",
+        "laid" | "laying" => "lay",
         "left" => "leave",
+        "lent" => "lend",
+        "lit" => "light",
         "made" => "make",
         "met" => "meet",
         "offline" => "shutdown",
         "paid" => "pay",
+        "publication" => "publish",
         "ran" | "running" => "run",
         "release" | "releasing" | "released" | "returned" | "returning" => "return",
         "saw" | "seen" => "see",
         "sent" => "send",
         "sold" => "sell",
+        "spent" => "spend",
         "spoke" | "spoken" => "speak",
+        "swept" => "sweep",
         "taken" | "took" => "take",
         "told" => "tell",
         "went" | "gone" | "going" => "go",
+        "wove" | "woven" => "weave",
         "wrote" | "written" => "write",
         _ => w,
     })

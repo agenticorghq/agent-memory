@@ -23,19 +23,32 @@ pub(super) fn date_frame(words: &[&str]) -> bool {
 }
 
 /// A date heading or an inverted date clause can introduce a complete
-/// assertion: “2024-06-08 — ...” or “2024-06-08 was the day ...”.
-pub(super) fn heading(text: &str, tokens: &[FtsToken], words: &[&str]) -> Option<(usize, usize)> {
-    let boundary = (1..words.len()).find_map(|i| {
+/// assertion: “2024-06-08 — ...”, “Closing note, May 14, 2024: ...”, or “2024-06-08 was the day ...”.
+/// Returns `(date_start, date_end, body_start)` where `words[..date_start]` is optional heading scope.
+pub(super) fn heading(text: &str, tokens: &[FtsToken], words: &[&str]) -> Option<(usize, usize, usize)> {
+    let (end, body, colon) = (1..words.len()).find_map(|i| {
         let gap = &text[tokens[i - 1].end..tokens[i].start];
-        if gap.contains(['—', '–']) || gap.contains(':') && gap.ends_with(char::is_whitespace) {
-            Some((i, i))
+        if gap.contains(['—', '–']) {
+            Some((i, i, false))
+        } else if gap.contains(':') && gap.ends_with(char::is_whitespace) {
+            Some((i, i, true))
         } else if matches!(&words[i..], ["was" | "is", "the", "day", _, ..]) {
-            Some((i, i + 3 + usize::from(words[i + 3] == "that")))
+            Some((i, i + 3 + usize::from(words[i + 3] == "that"), false))
         } else {
             None
         }
     })?;
-    (boundary.1 < words.len() && date_frame(&words[..boundary.0])).then_some(boundary)
+    if body >= words.len() {
+        return None;
+    }
+    if date_frame(&words[..end]) {
+        return Some((0, end, body));
+    }
+    if colon {
+        let split = (1..end).find(|&j| text[tokens[j - 1].end..tokens[j].start].contains(',') && date_frame(&words[j..end]))?;
+        return Some((split, end, body));
+    }
+    None
 }
 
 pub(super) fn indirect(words: &[&str]) -> bool {
@@ -181,6 +194,15 @@ pub(super) fn past_form(word: &str) -> bool {
                 | "gave"
                 | "sold"
                 | "paid"
+                | "laid"
+                | "drove"
+                | "kept"
+                | "lent"
+                | "spent"
+                | "swept"
+                | "dug"
+                | "lit"
+                | "wove"
                 | "ran"
                 | "wrote"
                 | "saw"

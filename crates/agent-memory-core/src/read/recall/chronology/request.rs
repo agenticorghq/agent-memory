@@ -10,6 +10,7 @@ pub(super) struct Pair<'a, 'q> {
     pub scope: &'a [&'q str],
     pub actor: &'a [&'q str],
     pub object: &'a [&'q str],
+    pub predicate: Option<&'q str>,
     pub shared_topic: bool,
     pub endpoints: Endpoints<'a, 'q>,
 }
@@ -38,6 +39,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                         scope: &words[..i],
                         actor,
                         object: &[],
+                        predicate: None,
                         shared_topic: false,
                         endpoints,
                     }));
@@ -48,6 +50,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                     scope: &words[..i],
                     actor: &[],
                     object: &[],
+                    predicate: None,
                     shared_topic: false,
                     endpoints,
                 }));
@@ -72,6 +75,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                     scope: start.map_or(&[][..], |index| &endpoints[index..]),
                     actor: &[],
                     object: &[],
+                    predicate: None,
                     shared_topic: false,
                     endpoints: endpoints_pair,
                 }));
@@ -83,6 +87,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                     scope: &[],
                     actor: &[],
                     object: &[],
+                    predicate: None,
                     shared_topic: false,
                     endpoints: (first, second),
                 }));
@@ -93,19 +98,39 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                 scope,
                 actor,
                 object,
+                predicate: None,
                 shared_topic: false,
                 endpoints,
             }));
         }
     }
-    if let Some(start) = order_noun_prefix(words) {
-        return Some(split_conjoined(&words[start..]).map(|(left, right)| {
-            let right_start = words.len() - right.len();
-            let (right, scope, actor) = shared_context(query, &tokens[right_start..], right);
+    if matches!(words, ["how", "should" | "must" | "can", ..]) {
+        if let Some(end) = words.windows(2).position(|w| w == ["be", "ordered"]).filter(|&i| i > 3) {
+            let scope = words[end + 2..]
+                .first()
+                .is_some_and(|w| matches!(*w, "in" | "for" | "on" | "at" | "during"))
+                .then_some(&words[end + 2..])
+                .unwrap_or(&[]);
+            return Some(split_conjoined(&words[2..end]).map(|endpoints| Pair {
+                scope,
+                actor: &[],
+                object: &[],
+                predicate: None,
+                shared_topic: false,
+                endpoints,
+            }));
+        }
+    }
+    if let Some((start, predicate)) = order_noun_prefix(words) {
+        let tail = words[start..].strip_suffix(&["in", "order"]).unwrap_or(&words[start..]);
+        return Some(split_conjoined(tail).map(|(left, right)| {
+            let right_start = words.len() - right.len() - usize::from(tail.len() != words.len() - start) * 2;
+            let (right, scope, actor) = shared_context(query, &tokens[right_start..right_start + right.len()], right);
             Pair {
                 scope,
                 actor,
                 object: &[],
+                predicate,
                 shared_topic: !scope.is_empty(),
                 endpoints: (left, right),
             }
@@ -116,16 +141,29 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
             scope: &[],
             actor: &[],
             object: &[],
+            predicate: None,
             shared_topic: false,
             endpoints,
         })
     })
 }
 
-fn order_noun_prefix(words: &[&str]) -> Option<usize> {
+fn order_noun_prefix<'q>(words: &[&'q str]) -> Option<(usize, Option<&'q str>)> {
     match words {
-        ["what", "is" | "was", "the", "order" | "sequence", "of" | "between", ..] => Some(5),
-        ["in", "what", "order", "were" | "did", ..] => Some(4),
+        ["what", "is" | "was", "the", "order" | "sequence", "of" | "between", ..] => Some((5, None)),
+        ["what", "is" | "was", "the", modifier, "order" | "sequence", "of" | "between", ..] => {
+            let pred = (!matches!(
+                *modifier,
+                "chronological" | "date" | "time" | "exact" | "correct" | "right" | "actual"
+            ))
+            .then_some(*modifier);
+            Some((6, pred))
+        }
+        ["in", "what", "order", "were" | "did", ..] => Some((4, None)),
+        ["in", "what", "order", "should" | "can" | "could" | "do" | "would", "i" | "we", "log" | "record" | "list" | "put" | "place" | "enter" | "order", ..] => {
+            Some((6, None))
+        }
+        ["what", "were" | "are", "the", "two", "dates", "for", ..] if words.ends_with(&["in", "order"]) => Some((6, None)),
         _ => None,
     }
 }
@@ -321,7 +359,12 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
         ["give" | "show" | "list", "the", "order", "of", rest @ ..] | ["sequence", rest @ ..] => Some(rest),
         ["can" | "could" | "would", "you", "give" | "show" | "list", "the", "order", "of", rest @ ..] => Some(rest),
         _ => None,
-    };
+    }
+    .map(|rest| {
+        rest.strip_suffix(&["for", "me"])
+            .or_else(|| rest.strip_suffix(&["please"]))
+            .unwrap_or(rest)
+    });
     if let Some(endpoints) = explicit_order {
         return split_conjoined(endpoints).map(Some);
     }
@@ -339,7 +382,11 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
                     .windows(3)
                     .position(|w| matches!(w, ["in", "chronological" | "date" | "time", "order"]))
             })
-            .or_else(|| words.windows(2).position(|w| matches!(w, ["by", "date" | "time"])));
+            .or_else(|| {
+                words
+                    .windows(2)
+                    .position(|w| matches!(w, ["in", "order"] | ["by", "date" | "time"]))
+            });
         if let Some(end) = end.filter(|end| *end > start) {
             return Some(split_conjoined(&words[start..end]));
         }

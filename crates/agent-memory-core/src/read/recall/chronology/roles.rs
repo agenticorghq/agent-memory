@@ -140,6 +140,65 @@ pub(super) fn deverbal_base(word: &str) -> Option<String> {
         .then(|| event_term(word))
 }
 
+pub(super) fn non_gerund_ing(w: &str) -> bool {
+    matches!(
+        w,
+        "spring"
+            | "morning"
+            | "evening"
+            | "ceiling"
+            | "building"
+            | "string"
+            | "thing"
+            | "nothing"
+            | "something"
+            | "everything"
+            | "anything"
+            | "during"
+            | "bring"
+            | "swing"
+            | "sterling"
+            | "pudding"
+            | "shilling"
+            | "herring"
+            | "sibling"
+            | "wedding"
+            | "meeting"
+            | "briefing"
+            | "hearing"
+    )
+}
+
+pub(super) fn known_verb_stem(stem: &str) -> bool {
+    matches!(
+        stem,
+        "assembl"
+            | "build"
+            | "bui"
+            | "cut"
+            | "deliv"
+            | "finish"
+            | "inspect"
+            | "instal"
+            | "measur"
+            | "open"
+            | "paint"
+            | "publish"
+            | "remov"
+            | "reopen"
+            | "repair"
+            | "return"
+            | "send"
+            | "sign"
+            | "approv"
+            | "start"
+            | "stop"
+            | "submit"
+            | "take"
+            | "test"
+    )
+}
+
 pub(super) fn possessive(w: &str) -> bool {
     matches!(w, "my" | "your" | "his" | "her" | "its" | "our" | "their")
 }
@@ -178,6 +237,11 @@ impl Action {
 
     pub(super) fn same_predicate(&self, observed: &Self) -> bool {
         self.predicate == observed.predicate
+            || self.predicate == "decid"
+                && matches!(
+                    observed.predicate.as_str(),
+                    "approv" | "reject" | "choos" | "select" | "pick" | "accept" | "declin"
+                )
             || self.noun_predicate
                 && self
                     .predicate

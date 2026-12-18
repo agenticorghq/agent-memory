@@ -34,7 +34,10 @@ impl<'a> Plan<'a> {
         for token in &tokens {
             let word = token.text.as_str();
             wh |= matches!(word, "who" | "what" | "which" | "where" | "when" | "how" | "whose" | "why" | "whom");
-            comparison |= matches!(word, "between" | "interval" | "elapsed" | "chronological" | "earlier" | "later");
+            comparison |= matches!(
+                word,
+                "between" | "interval" | "elapsed" | "chronological" | "earlier" | "later" | "sequence"
+            );
             time |= matches!(
                 word,
                 "days" | "order" | "first" | "yesterday" | "today" | "tomorrow" | "when" | "date"
@@ -81,7 +84,19 @@ impl<'a> Plan<'a> {
             && !tokens
                 .iter()
                 .any(|t| matches!(t.text.as_str(), "prefer" | "like" | "feel" | "usually" | "normally" | "always"));
-        let intent = if question && comparison {
+        let order_cmd = matches!(
+            initial,
+            "put" | "place" | "order" | "arrange" | "sort" | "sequence" | "list" | "show" | "give"
+        ) && (comparison
+            || tokens.windows(2).any(|w| w[0].text == "in" && w[1].text == "order")
+            || tokens
+                .windows(3)
+                .any(|w| w[0].text == "in" && matches!(w[1].text.as_str(), "chronological" | "date" | "time") && w[2].text == "order")
+            || tokens
+                .windows(2)
+                .any(|w| w[0].text == "by" && matches!(w[1].text.as_str(), "date" | "time"))
+            || tokens.windows(2).any(|w| w[0].text == "order" && w[1].text == "of"));
+        let intent = if (question && comparison) || order_cmd {
             Intent::Comparison
         } else if procedural && !time {
             Intent::Browse
@@ -95,7 +110,7 @@ impl<'a> Plan<'a> {
         Self {
             query,
             intent,
-            time: time || comparison,
+            time: time || comparison || order_cmd,
         }
     }
 

@@ -31,7 +31,14 @@ pub(super) struct Claim {
 
 impl Claim {
     pub(super) fn has_roles(&self) -> bool {
-        !matches!(self.slot, Slot::Nominal(_))
+        matches!(
+            &self.slot,
+            Slot::Action { actor, .. } | Slot::ActionCount { actor, .. } if !actor.is_empty()
+        )
+    }
+
+    pub(super) fn same_value(&self, other: &Self) -> bool {
+        matches!((&self.value, &other.value), (Value::Amount(x), Value::Amount(y)) if x.unit == y.unit && !x.differs(y))
     }
 
     pub(super) fn disagreement(&self, other: &Self) -> Option<Words> {

@@ -340,3 +340,84 @@ fn fronted_context_keeps_the_requested_time_and_location_bound() {
     assert!(!matches(venue, "For the spring conference, Hana rented Bay House for the room."));
     assert!(!matches(venue, "For the autumn conference, Hana rented a projector for the room."));
 }
+
+#[test]
+fn container_nouns_intransitive_storage_and_temporal_subordinates_keep_object_and_scope() {
+    let owner = vec!["Maren Cole".into()];
+    let p_container = Proof::parse("Where does someone get replacement receipt paper for Maren Cole's counter?", &owner).unwrap();
+    assert!(p_container.supports(
+        "The roll of spare receipt paper for Maren Cole's counter lives in the supply drawer behind the register.",
+        None,
+        None
+    ));
+    for wrong in [
+        "The roll of spare printer ink for Maren Cole's counter lives in the supply drawer behind the register.",
+        "The roll of spare receipt paper for Devon Cho's counter lives in the supply drawer behind the register.",
+        "The roll of spare receipt paper for Maren Cole's counter lives on Tuesday.",
+    ] {
+        assert!(!p_container.supports(wrong, None, None), "{wrong}");
+    }
+
+    let p_sub = Proof::parse("Where does Maren Cole put wet umbrellas once a storm passes?", &owner).unwrap();
+    assert!(p_sub.supports(
+        "After a storm passes, Maren Cole hangs wet umbrellas in the tiled drying alcove.",
+        None,
+        None
+    ));
+    for wrong in [
+        "After a storm passes, Maren Cole hangs dry coats in the tiled drying alcove.",
+        "After a storm passes, Devon Cho hangs wet umbrellas in the tiled drying alcove.",
+        "Before a storm passes, Maren Cole hangs wet umbrellas on Tuesday.",
+    ] {
+        assert!(!p_sub.supports(wrong, None, None), "{wrong}");
+    }
+
+    // Noun homonyms of storage verbs ("set"), copular "Where's ...", and "go at the end of ..."
+    let p_set = Proof::parse(
+        "I need more characters for the price board. Where does Maren Cole leave the backup set?",
+        &owner,
+    )
+    .unwrap();
+    assert!(p_set.supports(
+        "Maren Cole keeps the spare set of price board letters in the blue envelope beneath the scale.",
+        None,
+        None
+    ));
+    assert!(!p_set.supports(
+        "Maren Cole keeps the spare box of receipts in the blue envelope beneath the scale.",
+        None,
+        None
+    ));
+
+    let p_wheres = Proof::parse(
+        "Where's the backup roll of address labels when Maren Cole is out delivering?",
+        &owner,
+    )
+    .unwrap();
+    assert!(p_wheres.supports(
+        "The roll of spare address labels stays in the grey flap pocket of Maren Cole's vest during her round.",
+        None,
+        None
+    ));
+    assert!(!p_wheres.supports(
+        "The roll of spare tape stays in the grey flap pocket of Maren Cole's vest during her round.",
+        None,
+        None
+    ));
+
+    let p_go = Proof::parse(
+        "Where do the cleaned scoring tools go at the end of Maren Cole's morning bake?",
+        &owner,
+    )
+    .unwrap();
+    assert!(p_go.supports(
+        "After scoring the morning loaves, Maren Cole hangs the cleaned scoring tools on the two-prong rack next to the peels.",
+        None,
+        None
+    ));
+    assert!(!p_go.supports(
+        "After scoring the morning loaves, Maren Cole hangs the wooden spoons on the two-prong rack next to the peels.",
+        None,
+        None
+    ));
+}

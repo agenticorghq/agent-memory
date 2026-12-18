@@ -4,6 +4,34 @@
 
 use super::{article, content, helper, links, negative, place, same_name, Word};
 
+pub(super) fn irregular(word: &str) -> Option<&'static str> {
+    Some(match word {
+        "went" | "gone" => "go",
+        "made" => "make",
+        "wrote" | "written" => "write",
+        "took" | "taken" => "take",
+        "got" | "gotten" => "get",
+        "bought" => "buy",
+        "sold" => "sell",
+        "brought" => "bring",
+        "gave" | "given" => "give",
+        "ran" => "run",
+        "sent" => "send",
+        "held" => "hold",
+        "kept" => "keep",
+        "met" => "meet",
+        "found" => "find",
+        "saw" | "seen" => "see",
+        "said" => "say",
+        "left" => "leav",
+        "lost" => "lose",
+        "won" => "win",
+        "stood" => "stand",
+        "sat" => "sit",
+        _ => return None,
+    })
+}
+
 fn mentions(words: &[Word], name: &[Word]) -> bool {
     !name.is_empty() && words.windows(name.len()).any(|w| same_name(name, w))
 }
@@ -83,7 +111,58 @@ fn location_verb(w: &Word) -> bool {
             | "clip"
             | "stack"
             | "tuck"
+            | "set"
     ) || matches!(w.raw.as_str(), "kept" | "left" | "held" | "hung" | "stood" | "slid")
+}
+
+fn intransitive_storage_verb(w: &Word) -> bool {
+    matches!(w.stem.as_str(), "live" | "stay" | "sit" | "rest" | "hang")
+        || matches!(w.raw.as_str(), "lives" | "stays" | "sits" | "rests" | "hangs" | "go" | "goes")
+}
+
+fn container_classifier(w: &Word) -> bool {
+    matches!(
+        w.stem.as_str(),
+        "roll"
+            | "pack"
+            | "packet"
+            | "set"
+            | "pair"
+            | "box"
+            | "bag"
+            | "stack"
+            | "pile"
+            | "bundl"
+            | "batch"
+            | "spool"
+            | "coil"
+            | "sheet"
+            | "jar"
+            | "tin"
+            | "tray"
+            | "bottl"
+            | "suppli"
+            | "carton"
+            | "case"
+    )
+}
+
+pub(super) fn has_temporal_subordinate(words: &[Word]) -> bool {
+    if !words.first().is_some_and(|w| w.raw == "where") {
+        return false;
+    }
+    let Some(sub) = words
+        .iter()
+        .position(|w| matches!(w.raw.as_str(), "once" | "after" | "when" | "before"))
+        .filter(|&i| i > 2)
+    else {
+        return false;
+    };
+    !words.iter().any(|w| super::conditional(w) || negative(w))
+        && !words[..sub].iter().any(super::conjunction)
+        && !words[sub + 1..]
+            .iter()
+            .any(|w| matches!(w.raw.as_str(), "who" | "what" | "where" | "which" | "how" | "why"))
 }
 
 fn pickup(words: &[Word]) -> bool {
@@ -92,7 +171,7 @@ fn pickup(words: &[Word]) -> bool {
 
 fn object_term(word: &Word) -> &str {
     match word.raw.as_str() {
-        "extra" | "spare" | "backup" | "reserve" => "spare",
+        "extra" | "spare" | "backup" | "reserve" | "replacement" => "spare",
         _ => &word.stem,
     }
 }
@@ -109,84 +188,162 @@ fn direction(w: &Word) -> bool {
 /// verb and keep material modifiers of simple objects mandatory.
 pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> bool {
     let collect = pickup(query);
-    let goes = query.last().is_some_and(|w| matches!(w.raw.as_str(), "go" | "goes"));
+    let goes = query.iter().any(|w| matches!(w.raw.as_str(), "go" | "goes"));
+    let copular_where = query.get(1).is_some_and(|w| matches!(w.raw.as_str(), "is" | "are" | "s"));
     if !query.first().is_some_and(|w| w.raw == "where")
         || names.is_empty()
         || !collect
             && !goes
+            && !copular_where
             && !query
                 .iter()
-                .any(|w| location_verb(w) || matches!(w.raw.as_str(), "find" | "look" | "locate" | "collect" | "grab"))
+                .any(|w| location_verb(w) || matches!(w.raw.as_str(), "find" | "look" | "locate" | "collect" | "grab" | "get"))
         || words.iter().any(|w| negative(w) || super::modal(w) || super::conditional(w))
     {
         return false;
     }
-    let Some(verb) = words.iter().position(location_verb) else {
+    let extracted = if let Some(verb) = words.iter().position(location_verb) {
+        names
+            .iter()
+            .find(|name| {
+                !name.is_empty() && name.len() <= verb && same_name(name, &words[verb - name.len()..verb]) && mentions(query, name)
+            })
+            .and_then(|name| {
+                let tail = &words[verb + 1..];
+                let dest = tail
+                    .iter()
+                    .position(|w| direction(w) || w.raw == "from" && matches!(words[verb].stem.as_str(), "hang" | "hung"))?;
+                let (object, location) = tail.split_at(dest);
+                Some((name, object, &location[1..]))
+            })
+    } else {
+        None
+    }
+    .or_else(|| {
+        // Intransitive storage ("The roll of spare labels stays in the pocket of X's vest").
+        let verb = words.iter().position(intransitive_storage_verb)?;
+        if verb == 0 {
+            return None;
+        }
+        let name = names
+            .iter()
+            .find(|name| !name.is_empty() && mentions(words, name) && mentions(query, name))?;
+        let (object, tail) = words.split_at(verb);
+        let after = &tail[1..];
+        let dest = after.first().filter(|w| direction(w))?;
+        let _ = dest;
+        Some((name, object, &after[1..]))
+    });
+    let Some((name, object, location)) = extracted else {
         return false;
     };
-    let Some(name) = names
-        .iter()
-        .find(|name| !name.is_empty() && name.len() <= verb && same_name(name, &words[verb - name.len()..verb]) && mentions(query, name))
-    else {
-        return false;
-    };
-    let tail = &words[verb + 1..];
-    let Some(dest) = tail
-        .iter()
-        .position(|w| direction(w) || w.raw == "from" && matches!(words[verb].stem.as_str(), "hang" | "hung"))
-    else {
-        return false;
-    };
-    let (object, location) = tail.split_at(dest);
-    if object.is_empty() || !place(&location[1..]) || object.iter().any(|w| super::conjunction(w)) {
+    if object.is_empty() || !place(location) || object.iter().any(|w| super::conjunction(w)) {
         return false;
     }
-    let required = |w: &&Word| {
+    let required = |i: usize, w: &Word| {
+        let partitive_one = w.raw == "one" && query.get(i + 1).is_some_and(|n| n.raw == "of");
+        // Keep a noun homonym of a storage verb ("the backup set", "the case file")
+        // when it sits inside a determiner-headed noun phrase.
+        let in_np = (0..i).rev().find_map(|j| {
+            if article(&query[j]) {
+                Some(true)
+            } else if matches!(query[j].raw.as_str(), "that" | "which" | "who" | "to") || name.last().is_some_and(|n| n.raw == query[j].raw)
+            {
+                Some(false)
+            } else {
+                None
+            }
+        }) == Some(true);
         topical(w)
+            && !partitive_one
             && !name.iter().any(|n| n.raw == w.raw)
-            && !location_verb(w)
+            && (!location_verb(w) || in_np)
             && !(collect && matches!(w.raw.as_str(), "pick" | "up"))
             && !(goes && matches!(w.raw.as_str(), "go" | "goes"))
-            && !matches!(w.raw.as_str(), "find" | "look" | "locate" | "grab" | "collect" | "away")
+            && !matches!(
+                w.raw.as_str(),
+                "find" | "look" | "locate" | "grab" | "collect" | "get" | "away" | "someone" | "anyone" | "people"
+            )
     };
-    let keys: Vec<_> = query.iter().filter(required).collect();
+    let keys: Vec<_> = query.iter().enumerate().filter(|(i, w)| required(*i, w)).map(|(_, w)| w).collect();
     // Keep an adjunct describing a purpose separate from the object.
     // "A tray for invoices" does not name a storage location for invoices.
+    // Skip a container/quantity classifier before "of" ("the roll of spare hooks" -> "hooks")
+    // while still allowing queries that name the container itself ("the extra box").
     let head = object
         .iter()
         .position(|w| matches!(w.raw.as_str(), "for" | "of"))
         .unwrap_or(object.len());
-    let Some(last) = object[..head].last() else {
+    let Some(primary_head) = object[..head].last() else {
         return false;
     };
+    let content_head = (head < object.len() && object[head].raw == "of" && container_classifier(primary_head))
+        .then(|| {
+            let rest = &object[head + 1..];
+            let end = rest
+                .iter()
+                .position(|w| matches!(w.raw.as_str(), "for" | "of"))
+                .unwrap_or(rest.len());
+            rest[..end].last()
+        })
+        .flatten();
+    let is_head = |w: &Word| w.stem == primary_head.stem || content_head.is_some_and(|h| w.stem == h.stem);
     let matches = |key: &&Word| object.iter().any(|w| object_term(w) == object_term(key));
-    if keys.is_empty() || !keys.iter().any(|w| w.stem == last.stem) {
+    if keys.is_empty() || !keys.iter().any(|w| is_head(w)) {
         return false;
     }
     if keys.iter().all(matches) {
         return true;
     }
-    // A purpose or owner-relative clause may describe the same item
-    // without appearing in the placement predicate's direct object.
+    // A purpose, temporal subordinate, or owner-relative clause may describe
+    // the same item without appearing in the placement predicate's direct object.
     let bound = query.windows(name.len()).position(|q| same_name(q, name)).unwrap_or_default();
     let purpose = query
         .iter()
         .enumerate()
         .find(|(i, w)| w.raw == "for" && query.get(i.saturating_sub(1)).is_some_and(|a| a.raw != "look"))
         .map(|(i, _)| i);
+    let subordinate = query
+        .iter()
+        .position(|w| matches!(w.raw.as_str(), "once" | "after" | "when" | "before"))
+        .filter(|&i| i > 2)
+        .or_else(|| {
+            query
+                .windows(4)
+                .position(|w| w[0].raw == "at" && w[1].raw == "the" && matches!(w[2].raw.as_str(), "end" | "close") && w[3].raw == "of")
+                .filter(|&i| i > 2)
+        });
     // A following possessor introduces the object, whereas a relative
-    // clause after the object introduces a description of its use.
-    let relative =
-        (bound > 2 && query[..bound].iter().any(article) && query.get(bound + name.len()).is_none_or(|w| w.raw != "s")).then_some(bound);
-    let end = purpose.into_iter().chain(relative).min();
+    // clause or trailing prepositional owner scope after the object describes its context.
+    let relative = (bound > 2 && query[..bound].iter().any(article)).then_some(()).and_then(|()| {
+        if query.get(bound + name.len()).is_none_or(|w| w.raw != "s") {
+            Some(bound)
+        } else if matches!(query[bound - 1].raw.as_str(), "in" | "at" | "on" | "during" | "from") {
+            Some(bound - 1)
+        } else {
+            None
+        }
+    });
+    let end = purpose.into_iter().chain(relative).chain(subordinate).min();
     let Some(end) = end else { return false };
-    let direct: Vec<_> = query[..end].iter().filter(required).collect();
-    if direct.is_empty() || !direct.last().is_some_and(|key| key.stem == last.stem) || !direct.iter().all(matches) {
+    let direct: Vec<_> = query[..end]
+        .iter()
+        .enumerate()
+        .filter(|(i, w)| required(*i, w))
+        .map(|(_, w)| w)
+        .collect();
+    if direct.is_empty() || !direct.last().is_some_and(|key| is_head(key)) || !direct.iter().all(matches) {
         return false;
     }
     // For an otherwise bare object qualified by purpose, require an
     // additional descriptive word attached to the same placement.
-    direct.len() > 1 || purpose != Some(end) || query[end + 1..].iter().filter(required).any(|key| matches(&key))
+    direct.len() > 1
+        || purpose != Some(end)
+        || query[end + 1..]
+            .iter()
+            .enumerate()
+            .filter(|(i, w)| required(end + 1 + i, w))
+            .any(|(_, key)| matches(&key))
 }
 
 // A leading sentence may name the contents of a container in the

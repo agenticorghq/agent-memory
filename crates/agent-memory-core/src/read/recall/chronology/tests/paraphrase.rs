@@ -257,3 +257,130 @@ fn an_explicitly_occurring_nominal_subject_can_prove_a_verbal_request() {
         assert_eq!(select(query, now, &[&sensor, &other]), Some(Selection::Unsupported), "{text}");
     }
 }
+
+#[test]
+fn coordinated_modifiers_and_irregular_install_verbs_resolve_pairs_and_day_lookups() {
+    let d1 = day(2024, 5, 5);
+    let d2 = day(2024, 5, 10);
+    let now = d2 + DAY;
+    let draft = event(
+        501,
+        d1,
+        "On May 5, 2024, Gareth Okafor published a draft machine lineup for the spring doubles tournament.",
+    );
+    let final_ev = event(
+        502,
+        d2,
+        "Gareth Okafor confirmed and published the final machine lineup for the spring doubles tournament on May 10, 2024.",
+    );
+    let wrong_season = event(
+        505,
+        d2,
+        "Gareth Okafor published the final machine lineup for the autumn doubles tournament on May 10, 2024.",
+    );
+    let planned_final = event(
+        506,
+        d2,
+        "Gareth Okafor planned to publish the final machine lineup for the spring doubles tournament on May 10, 2024.",
+    );
+    let order_q = "What was the publication order of Gareth Okafor's draft and final spring doubles machine lineups?";
+    let interval_q = "How many days separated Gareth Okafor publishing the draft and final spring doubles machine lineups?";
+    let day_q = "What did Gareth Okafor publish yesterday for the spring doubles tournament?";
+    assert_eq!(
+        select(order_q, now, &[&final_ev, &draft]),
+        Some(Selection::Observations([draft.rid, final_ev.rid]))
+    );
+    assert_eq!(
+        select(interval_q, now, &[&final_ev, &draft]),
+        Some(Selection::Observations([draft.rid, final_ev.rid]))
+    );
+    assert_eq!(
+        select(day_q, now, &[&final_ev, &draft]),
+        Some(Selection::Events(vec![final_ev.rid]))
+    );
+    for bad in [&wrong_season, &planned_final] {
+        assert_eq!(select(order_q, now, &[bad, &draft]), Some(Selection::Unsupported));
+        assert_eq!(select(interval_q, now, &[bad, &draft]), Some(Selection::Unsupported));
+    }
+    assert_eq!(select(day_q, now, &[&draft]), Some(Selection::Unsupported));
+
+    let measured = event(
+        503,
+        d1,
+        "On May 5, 2024, Silas Benning measured the west lobby doorway for a new entrance mat.",
+    );
+    let laid = event(
+        504,
+        d2,
+        "Silas Benning laid the new entrance mat at the west lobby doorway on May 10, 2024.",
+    );
+    let other_actor = event(
+        507,
+        d2,
+        "Maren Cole laid the new entrance mat at the west lobby doorway on May 10, 2024.",
+    );
+    let other_door = event(
+        508,
+        d2,
+        "Silas Benning laid the new entrance mat at the east lobby doorway on May 10, 2024.",
+    );
+    let s_order = "Put Silas Benning's west lobby doorway measurement and entrance mat installation in date order.";
+    let s_interval = "How many days passed between Silas Benning measuring the west lobby doorway and laying the new entrance mat?";
+    let s_day = "What did Silas Benning install at the west lobby doorway yesterday?";
+    assert_eq!(
+        select(s_order, now, &[&laid, &measured]),
+        Some(Selection::Pair([measured.rid, laid.rid]))
+    );
+    assert_eq!(
+        select(s_interval, now, &[&laid, &measured]),
+        Some(Selection::Pair([measured.rid, laid.rid]))
+    );
+    assert_eq!(select(s_day, now, &[&laid, &measured]), Some(Selection::Events(vec![laid.rid])));
+    assert_eq!(select(s_order, now, &[&other_actor, &measured]), Some(Selection::Unsupported));
+    assert_eq!(select(s_interval, now, &[&other_actor, &measured]), Some(Selection::Unsupported));
+    assert_eq!(select(s_day, now, &[&other_door, &measured]), Some(Selection::Unsupported));
+    assert_eq!(select(s_day, now, &[&other_actor, &measured]), Some(Selection::Unsupported));
+
+    // Colon headings with leading scope ("Closing note for X, May 14, 2024:") & milestone verbs
+    let h1 = event(
+        511,
+        d1,
+        "May 5, 2024 — Romy Calder recorded the guide narration for the Canal Houses screening.",
+    );
+    let h2 = event(
+        512,
+        d2,
+        "Closing note for Canal Houses, May 10, 2024: Romy Calder listened through the audio description with the film and approved the final mix.",
+    );
+    let h_wrong_date = event(
+        513,
+        d2,
+        "Closing note for Canal Houses, around May 10, 2024: Romy Calder approved the final mix.",
+    );
+    assert_eq!(
+        select(
+            "For Canal Houses, which came first for Romy Calder, recording the guide narration or approving the final mix?",
+            now,
+            &[&h2, &h1]
+        ),
+        Some(Selection::Pair([h1.rid, h2.rid]))
+    );
+    assert_eq!(
+        select("What did Romy Calder sign off on for Canal Houses yesterday?", now, &[&h2, &h1]),
+        Some(Selection::Events(vec![h2.rid]))
+    );
+    assert_eq!(
+        select(
+            "What did Romy Calder sign off on for Canal Houses yesterday?",
+            now,
+            &[&h_wrong_date, &h1]
+        ),
+        Some(Selection::Unsupported)
+    );
+
+    let m_asm = event(514, d2, "Tomas Varela assembled the frame for the lighthouse set on May 10, 2024.");
+    assert_eq!(
+        select("What did Tomas Varela complete yesterday on the lighthouse set?", now, &[&m_asm]),
+        Some(Selection::Events(vec![m_asm.rid]))
+    );
+}

@@ -90,60 +90,9 @@ fn quoted(text: &str) -> bool {
             .any(|(i, c)| c == '\'' && !text[..i].ends_with(char::is_alphanumeric) && text[i + 1..].starts_with(char::is_alphanumeric))
 }
 
-fn attribution(word: &str) -> bool {
-    matches!(
-        word,
-        "said"
-            | "says"
-            | "say"
-            | "stated"
-            | "states"
-            | "stating"
-            | "recorded"
-            | "records"
-            | "reported"
-            | "reports"
-            | "listed"
-            | "lists"
-            | "indicated"
-            | "indicates"
-            | "shows"
-            | "showed"
-            | "confirms"
-            | "confirmed"
-            | "confirming"
-            | "gives"
-            | "gave"
-            | "credits"
-            | "credited"
-    )
-}
+use alternatives::{attribution, document};
 
-fn document(word: &str) -> bool {
-    matches!(
-        word,
-        "report"
-            | "receipt"
-            | "invoice"
-            | "tally"
-            | "count"
-            | "manifest"
-            | "sheet"
-            | "note"
-            | "card"
-            | "log"
-            | "record"
-            | "statement"
-            | "transcript"
-            | "register"
-            | "ledger"
-            | "memo"
-            | "minutes"
-            | "checklist"
-    )
-}
-
-fn assertion<'a>(text: &str, tokens: &'a [FtsToken]) -> (&'a [FtsToken], &'a [FtsToken]) {
+fn assertion<'a>(text: &str, tokens: &'a [FtsToken], prefix_has_doc: bool) -> (&'a [FtsToken], &'a [FtsToken]) {
     if matches!(tokens, [according, to, ..] if according.text == "according" && to.text == "to") {
         if let Some(i) = tokens.windows(2).position(|p| text[p[0].end..p[1].start].contains(',')) {
             let frame = (2..=i)
@@ -155,7 +104,12 @@ fn assertion<'a>(text: &str, tokens: &'a [FtsToken]) -> (&'a [FtsToken], &'a [Ft
     let mut document_position = None;
     for (i, t) in tokens.iter().enumerate() {
         let next = tokens.get(i + 1);
-        if i > 0 && attribution(&t.text) && (document_position.is_some() || next.is_some_and(|t| t.text == "that")) {
+        if i > 0 && matches!(t.text.as_str(), "told" | "informed" | "notified") {
+            if let Some(rel) = tokens[i + 1..].iter().take(4).position(|w| w.text == "that") {
+                return (&tokens[i + 2 + rel..], &tokens[..0]);
+            }
+        }
+        if i > 0 && attribution(&t.text) && (document_position.is_some() || prefix_has_doc || next.is_some_and(|t| t.text == "that")) {
             if tokens[..i].iter().any(|t| {
                 matches!(
                     t.text.as_str(),
@@ -339,7 +293,7 @@ fn assertions(text: &str) -> Vec<Clause<'_>> {
         .map(|text| {
             let tokens = fts::unicode61(text);
             let (prefix, rest) = leading_scope(text, &tokens);
-            let (claim, introduction) = assertion(text, rest);
+            let (claim, introduction) = assertion(text, rest, prefix.iter().any(|t| document(&t.text)));
             let (claim_prefix, claim) = leading_scope(text, claim);
             let start = tokens.len() - claim.len();
             let claim = without_summary(claim);
@@ -470,29 +424,30 @@ pub(super) fn qualifiers(query: &str, topic: &Words) -> Words {
     anchors
 }
 
+fn generic_action(w: &str) -> bool {
+    matches!(
+        w,
+        "put"
+            | "use"
+            | "set"
+            | "give"
+            | "show"
+            | "finish"
+            | "place"
+            | "start"
+            | "specifi"
+            | "record"
+            | "reserv"
+            | "book"
+            | "befor"
+            | "after"
+    )
+}
+
 // Distinguishing a season, a named product variant or a destination
 // matters more than which reporting verb a particular source uses.
 pub(super) fn same_qualifiers(topic: &Words, a: &Words, b: &Words) -> bool {
-    topic.iter().all(|w| {
-        a.contains(w) == b.contains(w)
-            || matches!(
-                w.as_str(),
-                "put"
-                    | "use"
-                    | "set"
-                    | "give"
-                    | "show"
-                    | "finish"
-                    | "place"
-                    | "start"
-                    | "specifi"
-                    | "record"
-                    | "reserv"
-                    | "book"
-                    | "befor"
-                    | "after"
-            )
-    })
+    topic.iter().all(|w| a.contains(w) == b.contains(w) || generic_action(w))
 }
 
 fn possessive(text: &str, tokens: &[FtsToken]) -> bool {
@@ -634,11 +589,12 @@ pub(super) fn claim_conflict<'a>(query: &str, topic: &Words, names: &[String], r
             // single-claim sources. Never splice unrelated clauses.
             if aligned
                 || !names.is_empty()
-                    && matches!((left.as_slice(), right.as_slice()), ([x], [y])
-                if !(x.interval.is_some() && y.interval.is_some())
-                    && x.text == a.text.trim().trim_end_matches(['.', '!'])
-                    && y.text == b.text.trim().trim_end_matches(['.', '!'])
-                    && attributed::disagree(&query_tokens, topic, options, (x, aw, *an), (y, bw, *bn)))
+                    && matches!(
+                        (attributed::primary_claim(&a.text, left), attributed::primary_claim(&b.text, right)),
+                        (Some((x, am)), Some((y, bm)))
+                            if !(x.interval.is_some() && y.interval.is_some())
+                                && attributed::disagree(query, &query_tokens, topic, options, (x, aw, *an, am), (y, bw, *bn, bm))
+                    )
             {
                 return Some(Decision::Supported {
                     memories: vec![a.rid, b.rid],
@@ -744,6 +700,8 @@ pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &
     {
         return None;
     }
+    let core: Words = qualifiers.iter().filter(|w| !generic_action(w)).cloned().collect();
+    let basis = if core.len() >= 2 { &core } else { topic };
     let choice = matches!(wh, "what" | "which").then(|| selection(&tokens, names, true)).flatten();
     let mut rows: Vec<_> = [first, second]
         .into_iter()
@@ -759,18 +717,19 @@ pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &
                 words.insert(verb.clone());
             }
             let aligned = topic.intersection(&words).count();
-            (aligned > 0).then_some((m.rid, words, aligned))
+            let core_aligned = basis.intersection(&words).count();
+            (aligned > 0).then_some((m.rid, words, aligned, core_aligned))
         })
         .collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.2));
-    let [(rid, a, n), (other, b, m), ..] = rows.as_slice() else {
+    let [(rid, a, _, cn), (other, b, m, cm), ..] = rows.as_slice() else {
         return None;
     };
-    if *m < 2 || n - m > 1 || rows.get(2).is_some_and(|r| r.2 >= *m) || a.is_subset(b) || b.is_subset(a) {
+    if *m < 2 || *cm < 2 || cn.abs_diff(*cm) > 1 || rows.get(2).is_some_and(|r| r.2 >= *m) || a.is_subset(b) || b.is_subset(a) {
         return None;
     }
-    let shared = topic.iter().filter(|x| a.contains(*x) && b.contains(*x)).count();
-    if shared < 2 || shared + 1 < *n {
+    let shared = basis.iter().filter(|x| a.contains(*x) && b.contains(*x)).count();
+    if shared < 2 || shared + 1 < (*cn).max(*cm) {
         return None;
     }
     if !same_qualifiers(qualifiers, a, b) {
@@ -779,7 +738,7 @@ pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &
     if !matches!(wh, "what" | "which" | "when" | "where") || shared < 2 {
         return None;
     }
-    if shared * 2 < topic.len() || a.difference(b).count() < 2 || b.difference(a).count() < 2 {
+    if shared * 2 < basis.len() || a.difference(b).count() < 2 || b.difference(a).count() < 2 {
         return None;
     }
     Some(Decision::Alternatives([*rid, *other]))

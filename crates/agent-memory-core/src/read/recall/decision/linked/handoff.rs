@@ -177,7 +177,8 @@ impl Question {
             let Some((predicate, tail)) = tokens[len..].split_first() else {
                 return false;
             };
-            if action(&predicate.text) != action(&verb.text) {
+            let storage_verb = |w: &str| matches!(action(w).as_str(), "keep" | "store" | "leav" | "put" | "place" | "stash");
+            if action(&predicate.text) != action(&verb.text) && !(storage_verb(&predicate.text) && storage_verb(&verb.text)) {
                 return false;
             }
             let Some(i) = tail

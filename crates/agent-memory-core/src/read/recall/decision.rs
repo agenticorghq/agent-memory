@@ -416,7 +416,15 @@ pub(super) fn decide(
             vec![],
         ));
     }
-    if let Some(choice) = reports::claim_conflict(query, &topic, &names, &eligible) {
+    let report_names = if !historical && !scoped && !named.is_empty() {
+        txn.nodes(named)?
+            .into_iter()
+            .flat_map(|node| std::iter::once(node.name).chain(node.aliases))
+            .collect()
+    } else {
+        names.clone()
+    };
+    if let Some(choice) = reports::claim_conflict(query, &topic, &report_names, &eligible) {
         *operator = Operator::Conflict;
         return Ok(choice);
     }

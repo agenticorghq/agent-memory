@@ -2,6 +2,33 @@
 
 use super::{cardinal, document, fts, normalized, proposition, FtsToken, Words};
 
+pub(super) fn scalar_noun(stem: &str) -> bool {
+    matches!(
+        stem,
+        "score"
+            | "rate"
+            | "total"
+            | "read"
+            | "count"
+            | "talli"
+            | "balanc"
+            | "price"
+            | "fee"
+            | "cost"
+            | "grade"
+            | "rank"
+            | "index"
+            | "figur"
+            | "number"
+            | "valu"
+            | "amount"
+            | "weight"
+            | "length"
+            | "height"
+            | "distanc"
+    )
+}
+
 fn measured_unit(unit: &str) -> Option<(&'static str, u128)> {
     // Integer scales permit exact comparison of finite decimals.
     Some(match unit {
@@ -191,10 +218,24 @@ pub(super) fn quantity(text: &str, tokens: &[FtsToken], i: usize) -> Option<Quan
             (measure.to_owned(), scale)
         }
         (None, None) => {
-            if unit.is_empty() && previous.is_none_or(|w| !matches!(w, "is" | "was" | "are" | "were" | "exactly")) {
-                return None;
+            if unit.is_empty() {
+                if previous.is_some_and(|w| matches!(w, "of" | "as" | "is" | "was" | "are" | "were" | "at")) {
+                    let label = i.checked_sub(2).map(|j| fts::stem(&tokens[j].text)).filter(|w| scalar_noun(w));
+                    if let Some(label) = label {
+                        (label, 1)
+                    } else if previous.is_some_and(|w| matches!(w, "is" | "was" | "are" | "were" | "exactly")) {
+                        (unit, 1)
+                    } else {
+                        return None;
+                    }
+                } else if previous == Some("exactly") {
+                    (unit, 1)
+                } else {
+                    return None;
+                }
+            } else {
+                (unit, 1)
             }
-            (unit, 1)
         }
     };
     Some(Quantity {
