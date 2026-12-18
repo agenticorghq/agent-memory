@@ -1,0 +1,720 @@
+{
+  "schema": "m18-scoreboard-v1",
+  "candidate": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+  "baseline": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+  "baseline_runtime_equivalent": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+  "decision": "hold_release",
+  "decision_summary": "Track 1 (100k vector archive peak 297.5 MiB vs 736.9 MiB, <=512 MiB) and Track 2 (Recall p99 -61.5%/-44.8%, 0/3600 late vectors, Capture p99 11.13/10.45 ms <15 ms, 100-agent +21.3% overlayfs / 10,574 acks/s tmpfs) delivered major verified improvements; Track 3 gained +31/0 across 48 disclosed histories (176/176 on disclosed M17) but scored 157/176 (+1 vs M17 156/176, 0/44 unsupported) on the four sealed M18 independent histories, missing the >=173/176 release gate.",
+  "host_disclosure": {
+    "linux_container": "Linux 6.18.58 aarch64 GNU/Linux (Docker on Apple M2, 2 vCPUs, 8 GiB RAM, virtual overlayfs disk; rustc 1.100.1)",
+    "macos_host": "macOS ARM64 Apple M2 (8 cores, 24 GiB RAM)",
+    "hardware_differences_vs_m17_reference": "Linux measurements ran on 2-vCPU ARM64 container without AVX-512 and on virtual overlayfs (bare fdatasync p50 0.28-0.54 ms) rather than bare-metal x86-64 AVX-512 NVMe. All M17 vs M18 comparisons are strictly paired on the same container and fixture."
+  },
+  "quality_file": "m18-quality.json",
+  "quality_sha256": "749f0b89af50b06f3a80cac51eef112f2c082e944948ebb1c962b21c16153a0c",
+  "disclosed": {
+    "groups": 12,
+    "histories": 48,
+    "m17_passed": [
+      1954,
+      2112
+    ],
+    "m18_passed": [
+      1985,
+      2112
+    ],
+    "m17_supported_recall": [
+      731,
+      864
+    ],
+    "m18_supported_recall": [
+      754,
+      864
+    ],
+    "m17_negative_returns": [
+      0,
+      528
+    ],
+    "m18_negative_returns": [
+      0,
+      528
+    ],
+    "gains": 31,
+    "losses": 0
+  },
+  "independent": {
+    "groups": 1,
+    "histories": 4,
+    "m17_passed": [
+      156,
+      176
+    ],
+    "m18_passed": [
+      157,
+      176
+    ],
+    "m17_supported_recall": [
+      57,
+      72
+    ],
+    "m18_supported_recall": [
+      58,
+      72
+    ],
+    "m17_negative_returns": [
+      0,
+      44
+    ],
+    "m18_negative_returns": [
+      0,
+      44
+    ],
+    "m18_abstention_precision": 0.6984126984126984,
+    "m18_mean_recall_tokens": 93.50806451612904,
+    "target_passed": 173
+  },
+  "fixed_arrivals": {
+    "m17_short": {
+      "schedule": "short",
+      "query_sha256": "97590471dc9c36931165f0625362a77c9325200064c293544c4ba57e98e539c7",
+      "daemon_sha256": "25c19f0ecb46e9c2ed47be4da6cb757acb3a7c3bf78d9984db0504ea0cfb142e",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        372636,
+        350508,
+        357004
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 52,
+        "unavailable": 0,
+        "p50_ms": 38.588545999999724,
+        "p95_ms": 82.81447600000291,
+        "p99_ms": 106.78218200001766
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.738638000015726,
+        "p95_ms": 8.348764000004394,
+        "p99_ms": 11.062474999995686
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 5.116926000027888,
+        "p95_ms": 10.457140000028176,
+        "p99_ms": 21.557507000000697
+      }
+    },
+    "m18_short": {
+      "schedule": "short",
+      "query_sha256": "97590471dc9c36931165f0625362a77c9325200064c293544c4ba57e98e539c7",
+      "daemon_sha256": "7ba2a6954e020129616d65446c2221098fa2cf260be4216f3b5129ba44ce309c",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        331400,
+        332016,
+        331428
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 27.492433000020355,
+        "p95_ms": 35.76784800003452,
+        "p99_ms": 41.05956000000788
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.5895580000158134,
+        "p95_ms": 5.658850000003213,
+        "p99_ms": 6.888596999999663
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 4.92621700000484,
+        "p95_ms": 7.354006000014124,
+        "p99_ms": 11.129053999994198
+      }
+    },
+    "m17_long": {
+      "schedule": "long",
+      "query_sha256": "d8e35694d09ca8daee1e75c69dc7e9a696d8e57438fd2a8dffbf7d1d9decfcdf",
+      "daemon_sha256": "25c19f0ecb46e9c2ed47be4da6cb757acb3a7c3bf78d9984db0504ea0cfb142e",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        367920,
+        364700,
+        370264
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 122,
+        "unavailable": 0,
+        "p50_ms": 48.89951400002701,
+        "p95_ms": 90.65589000005048,
+        "p99_ms": 106.98621900002081
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 4.1590480000195384,
+        "p95_ms": 8.449170000005779,
+        "p99_ms": 13.505084000030365
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 5.95684400002483,
+        "p95_ms": 13.35889199998519,
+        "p99_ms": 17.331765999983872
+      }
+    },
+    "m18_long": {
+      "schedule": "long",
+      "query_sha256": "d8e35694d09ca8daee1e75c69dc7e9a696d8e57438fd2a8dffbf7d1d9decfcdf",
+      "daemon_sha256": "7ba2a6954e020129616d65446c2221098fa2cf260be4216f3b5129ba44ce309c",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        331980,
+        341972,
+        334700
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 34.09930700001951,
+        "p95_ms": 45.44333700005154,
+        "p99_ms": 59.098083000037605
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.626759000042057,
+        "p95_ms": 5.93450000002349,
+        "p99_ms": 8.46404700007497
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 4.89488200003052,
+        "p95_ms": 7.768336000026466,
+        "p99_ms": 10.446672000057333
+      }
+    }
+  },
+  "archives_linux": [
+    {
+      "build": "m18",
+      "vectors": "off",
+      "size": 1000,
+      "exit": 0,
+      "elapsed_s": 3.44,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 32284,
+      "report_peak_mib": 31.5,
+      "sampled_vmhwm_kib": 32348,
+      "sampled_vmhwm_mib": 31.6,
+      "sampled_rssanon_kib": 15616,
+      "sampled_rssanon_mib": 15.2,
+      "recall_p50_ms": 2.08,
+      "recall_p95_ms": 21.36,
+      "recall_p99_ms": 21.72,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m17",
+      "vectors": "off",
+      "size": 1000,
+      "exit": 0,
+      "elapsed_s": 3.33,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 32044,
+      "report_peak_mib": 31.3,
+      "sampled_vmhwm_kib": 32044,
+      "sampled_vmhwm_mib": 31.3,
+      "sampled_rssanon_kib": 14236,
+      "sampled_rssanon_mib": 13.9,
+      "recall_p50_ms": 1.84,
+      "recall_p95_ms": 23.19,
+      "recall_p99_ms": 28.88,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m18",
+      "vectors": "off",
+      "size": 10000,
+      "exit": 0,
+      "elapsed_s": 53.42,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 61876,
+      "report_peak_mib": 60.4,
+      "sampled_vmhwm_kib": 61876,
+      "sampled_vmhwm_mib": 60.4,
+      "sampled_rssanon_kib": 30200,
+      "sampled_rssanon_mib": 29.5,
+      "recall_p50_ms": 1.44,
+      "recall_p95_ms": 28.48,
+      "recall_p99_ms": 40.9,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m17",
+      "vectors": "off",
+      "size": 10000,
+      "exit": 0,
+      "elapsed_s": 50.98,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 62776,
+      "report_peak_mib": 61.3,
+      "sampled_vmhwm_kib": 62776,
+      "sampled_vmhwm_mib": 61.3,
+      "sampled_rssanon_kib": 41796,
+      "sampled_rssanon_mib": 40.8,
+      "recall_p50_ms": 1.6,
+      "recall_p95_ms": 21.44,
+      "recall_p99_ms": 51.95,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m18",
+      "vectors": "off",
+      "size": 100000,
+      "exit": 0,
+      "elapsed_s": 1462.5,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 181228,
+      "report_peak_mib": 177.0,
+      "sampled_vmhwm_kib": 181392,
+      "sampled_vmhwm_mib": 177.1,
+      "sampled_rssanon_kib": 147768,
+      "sampled_rssanon_mib": 144.3,
+      "recall_p50_ms": 1.81,
+      "recall_p95_ms": 17.81,
+      "recall_p99_ms": 47.68,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m17",
+      "vectors": "off",
+      "size": 100000,
+      "exit": 0,
+      "elapsed_s": 1470.41,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 354440,
+      "report_peak_mib": 346.1,
+      "sampled_vmhwm_kib": 354748,
+      "sampled_vmhwm_mib": 346.4,
+      "sampled_rssanon_kib": 340920,
+      "sampled_rssanon_mib": 332.9,
+      "recall_p50_ms": 2.66,
+      "recall_p95_ms": 21.52,
+      "recall_p99_ms": 49.48,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m18",
+      "vectors": "on",
+      "size": 1000,
+      "exit": 0,
+      "elapsed_s": 34.87,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 294384,
+      "report_peak_mib": 287.5,
+      "sampled_vmhwm_kib": 294384,
+      "sampled_vmhwm_mib": 287.5,
+      "sampled_rssanon_kib": 239336,
+      "sampled_rssanon_mib": 233.7,
+      "recall_p50_ms": 8.5,
+      "recall_p95_ms": 21.34,
+      "recall_p99_ms": 24.35,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m17",
+      "vectors": "on",
+      "size": 1000,
+      "exit": 0,
+      "elapsed_s": 31.23,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 293596,
+      "report_peak_mib": 286.7,
+      "sampled_vmhwm_kib": 293596,
+      "sampled_vmhwm_mib": 286.7,
+      "sampled_rssanon_kib": 256992,
+      "sampled_rssanon_mib": 251.0,
+      "recall_p50_ms": 20.74,
+      "recall_p95_ms": 30.0,
+      "recall_p99_ms": 32.9,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m18",
+      "vectors": "on",
+      "size": 10000,
+      "exit": 0,
+      "elapsed_s": 282.65,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 294200,
+      "report_peak_mib": 287.3,
+      "sampled_vmhwm_kib": 294200,
+      "sampled_vmhwm_mib": 287.3,
+      "sampled_rssanon_kib": 247312,
+      "sampled_rssanon_mib": 241.5,
+      "recall_p50_ms": 12.27,
+      "recall_p95_ms": 22.62,
+      "recall_p99_ms": 47.45,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m17",
+      "vectors": "on",
+      "size": 10000,
+      "exit": 0,
+      "elapsed_s": 241.3,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 301972,
+      "report_peak_mib": 294.9,
+      "sampled_vmhwm_kib": 301972,
+      "sampled_vmhwm_mib": 294.9,
+      "sampled_rssanon_kib": 275352,
+      "sampled_rssanon_mib": 268.9,
+      "recall_p50_ms": 18.14,
+      "recall_p95_ms": 29.74,
+      "recall_p99_ms": 39.78,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m18",
+      "vectors": "on",
+      "size": 100000,
+      "exit": 0,
+      "elapsed_s": 2403.8,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 304632,
+      "report_peak_mib": 297.5,
+      "sampled_vmhwm_kib": 304632,
+      "sampled_vmhwm_mib": 297.5,
+      "sampled_rssanon_kib": 276536,
+      "sampled_rssanon_mib": 270.1,
+      "recall_p50_ms": 15.33,
+      "recall_p95_ms": 40.26,
+      "recall_p99_ms": 45.62,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m17",
+      "vectors": "on",
+      "size": 100000,
+      "exit": 0,
+      "elapsed_s": 2412.82,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 754604,
+      "report_peak_mib": 736.9,
+      "sampled_vmhwm_kib": 754840,
+      "sampled_vmhwm_mib": 737.1,
+      "sampled_rssanon_kib": 737244,
+      "sampled_rssanon_mib": 720.0,
+      "recall_p50_ms": 22.91,
+      "recall_p95_ms": 53.59,
+      "recall_p99_ms": 68.0,
+      "residual_tmp_files": []
+    }
+  ],
+  "capacity_linux_pool64_10s": {
+    "overlayfs": {
+      "m17_1agent_a_acks_s": 5053,
+      "m18_1agent_a_acks_s": 5141,
+      "m17_1agent_b_acks_s": 4675,
+      "m18_1agent_b_acks_s": 4728,
+      "m17_100agent_a_acks_s": 4175,
+      "m17_100agent_a_p99_ms": 74.5,
+      "m18_100agent_a_acks_s": 5065,
+      "m18_100agent_a_p99_ms": 49.76,
+      "m17_100agent_b_acks_s": 4139,
+      "m17_100agent_b_p99_ms": 68.56,
+      "m18_100agent_b_acks_s": 4951,
+      "m18_100agent_b_p99_ms": 51.32
+    },
+    "dev_shm_cpu_ceiling": {
+      "m17_1agent_a_acks_s": 10000,
+      "m18_1agent_a_acks_s": 9997,
+      "m17_100agent_a_acks_s": 7241,
+      "m17_100agent_a_p50_ms": 8.14,
+      "m18_100agent_a_acks_s": 10574,
+      "m18_100agent_a_p50_ms": 0.16,
+      "m17_100agent_b_acks_s": 7895,
+      "m17_100agent_b_p50_ms": 6.58,
+      "m18_100agent_b_acks_s": 10376,
+      "m18_100agent_b_p50_ms": 0.17
+    },
+    "overlayfs_5s_pool_sweep_100agent": {
+      "4": {
+        "m17_a": 3073,
+        "m18_a": 3236,
+        "m17_b": 3993,
+        "m18_b": 4304
+      },
+      "16": {
+        "m17_a": 3923,
+        "m18_a": 4769,
+        "m17_b": 4179,
+        "m18_b": 4859
+      },
+      "32": {
+        "m17_a": 4229,
+        "m18_a": 4655,
+        "m17_b": 4173,
+        "m18_b": 5203
+      },
+      "64": {
+        "m17_a": 4266,
+        "m18_a": 4971,
+        "m17_b": 3414,
+        "m18_b": 5250
+      }
+    }
+  },
+  "cli_linux": {
+    "stripped_bytes": 1446720,
+    "sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+    "exec_floor_ms": [
+      0.39,
+      0.99
+    ],
+    "unix_socket_ms": [
+      0.56,
+      1.57
+    ],
+    "loopback_tls_ms": [
+      0.85,
+      1.99
+    ],
+    "peak_rss_kib": 2464
+  },
+  "engine_by_query_length_ms": {
+    "<=8": {
+      "cold": [
+        13.7,
+        19.4,
+        25.8
+      ],
+      "warm": [
+        3.8,
+        7.2,
+        9.5
+      ],
+      "late": 0
+    },
+    "16": {
+      "cold": [
+        19.0,
+        26.6,
+        35.8
+      ],
+      "warm": [
+        4.0,
+        7.1,
+        10.7
+      ],
+      "late": 0
+    },
+    "32": {
+      "cold": [
+        28.8,
+        36.8,
+        41.4
+      ],
+      "warm": [
+        5.2,
+        7.4,
+        9.5
+      ],
+      "late": 0
+    },
+    "64": {
+      "cold": [
+        30.3,
+        38.6,
+        48.2
+      ],
+      "warm": [
+        5.1,
+        9.5,
+        11.9
+      ],
+      "late": 0
+    },
+    "128": {
+      "cold": [
+        31.3,
+        40.7,
+        48.1
+      ],
+      "warm": [
+        5.9,
+        9.5,
+        11.2
+      ],
+      "late": 0
+    },
+    "512": {
+      "cold": [
+        31.0,
+        40.5,
+        48.8
+      ],
+      "warm": [
+        8.1,
+        12.5,
+        15.8
+      ],
+      "late": 0
+    }
+  },
+  "verifier_cost_sqlite_us": {
+    "direct": [
+      21,
+      27,
+      55
+    ],
+    "nominal": [
+      26,
+      42,
+      85
+    ],
+    "missing": [
+      20,
+      24,
+      40
+    ],
+    "pair": [
+      24,
+      70,
+      99
+    ]
+  },
+  "rerank_20_pairs_ms": 334.0,
+  "lexical_10k_ms": {
+    "m17": {
+      "frequent_p95": 8.63,
+      "mixed_p95": 0.59,
+      "rare_p95": 0.67
+    },
+    "m18": {
+      "frequent_p95": 9.0,
+      "mixed_p95": 0.62,
+      "rare_p95": 0.64
+    }
+  },
+  "workspace_linux": {
+    "passed": 1186,
+    "failed": 0,
+    "ignored": 6,
+    "ignored_separately_passed": 6,
+    "persona_pair_tests": 2,
+    "codegen_check": "pass",
+    "crash_loop_50": {
+      "cycles": 50,
+      "agents": 9,
+      "acknowledged": 116607,
+      "presence_checks": 194003,
+      "lost": 0,
+      "duplicated": 0
+    }
+  },
+  "traces": {
+    "ext-lexical-S10": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": false
+    },
+    "ext-memory-S10": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-sqlite-S10": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-sqlite-S11": {
+      "passed": 122,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-sqlite-S7": {
+      "passed": 82,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "std-memory": {
+      "passed": 7238,
+      "failed": 0,
+      "skipped": 61,
+      "vectors": true
+    },
+    "std-sqlite-server": {
+      "passed": 7238,
+      "failed": 0,
+      "skipped": 61,
+      "vectors": true
+    },
+    "std-sqlite": {
+      "passed": 7238,
+      "failed": 0,
+      "skipped": 61,
+      "vectors": true
+    }
+  },
+  "open_checks": [
+    "blocklevel fault injection (dmsetup and /dev/loop-control unavailable in container)",
+    "network namespace isolation (unshare -n unavailable in container)",
+    "LazyFS physical power-loss check (unmounted in container)",
+    "CORPORA_DIR s3-real (BEIR NQ / codes) and 10k corpus scale benchmark (external corpus not present on host)",
+    "LME_DATA LongMemEval-S retrieval sample and EXTRACT_CACHE replay (external datasets not present on host)",
+    "bare-metal x86-64 AVX-512 + dedicated NVMe re-measurement of 100-agent durable capacity and short/long Recall medians"
+  ]
+}

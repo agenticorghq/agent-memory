@@ -3,7 +3,22 @@
 [Start here](../../../START_HERE.md) to resume work. This index preserves
 the design decisions, results and verification procedures for each milestone.
 
-**Hold release.** The [M17 assessment](m17-results.md) covers the
+**Hold release.** The [M18 assessment](m18-results.md) covers the
+[architecture](m18-architecture.md) and [implementation plan](m18-plan.md).
+[Anonymous unlinked SQLite scratch](m18-memory.md) cut 100k vector
+archive peak RSS from `736.9` to `297.5 MiB` (`≤ 512 MiB`).
+[Scheduled traffic](m18-service.md) eliminated all `174` late vectors
+(`0/3,600`), lowered Recall p99 to `41.06 / 59.10 ms` (`< 75 ms`),
+lowered Capture p99 to `11.13 / 10.45 ms` (`< 15 ms`), and raised
+100-agent capacity to `5,065 acks/s` on overlayfs (`10,574 acks/s` on
+`/dev/shm`). [Recall verification](m18-quality.md) gained `+31` passes
+(`0` losses) across 48 disclosed histories (`176/176` on disclosed M17),
+but scored `157/176` (`+1` vs M17 `156/176`, `0/44` unsupported) on the
+four sealed M18 independent histories, missing the `≥ 173/176` gate. See
+the [paired quality data](m18-quality.json), [scale runs](m18-scale.md),
+[verification](m18-verification.md), and [scoreboard](m18-scoreboard.json).
+
+The [M17 assessment](m17-results.md) covers the
 [architecture](m17-architecture.md) and [implementation plan](m17-plan.md).
 [Evidence selection](m17-quality.md) gained 15 passes on 44 known
 histories. M16 and M17 each passed 158/176 on the four independent
