@@ -225,60 +225,7 @@ fn future_and_passive(query: &[Word], observed: &[Word]) -> bool {
     false
 }
 
-/// 3. Offer / volunteer attribution ("Who [has] offered to <V> <Obj>?"):
-///    matches both `<Person> offered/volunteered to <V> <Obj>` and first-person
-///    authored snippet `"I can [take ... and] <V> <Obj>"`.
-fn offer_or_volunteer(query: &[Word], observed: &[Word], author: Option<&[Word]>) -> bool {
-    if has_neg_or_cond(observed) {
-        return false;
-    }
-    let rest = match query {
-        [who, offered, to, rest @ ..]
-            if who.raw == "who" && matches!(offered.raw.as_str(), "offered" | "volunteered") && to.raw == "to" =>
-        {
-            rest
-        }
-        [who, has, offered, to, rest @ ..]
-            if who.raw == "who"
-                && matches!(has.raw.as_str(), "has" | "had")
-                && matches!(offered.raw.as_str(), "offered" | "volunteered")
-                && to.raw == "to" =>
-        {
-            rest
-        }
-        _ => return false,
-    };
-    let Some((q_verb, q_tail)) = rest.split_first() else {
-        return false;
-    };
-    let q_keys: Vec<&Word> = q_tail.iter().filter(|w| content(w) && !article(w) && !links(w)).collect();
-    if q_keys.is_empty() {
-        return false;
-    }
-    let matches_infinitive = |slice: &[Word]| {
-        slice.iter().any(|w| word_related(q_verb, w))
-            && q_keys.iter().all(|qk| slice.iter().any(|ow| word_related(qk, ow)))
-            && !q_keys.iter().any(|qk| {
-                slice
-                    .iter()
-                    .any(|ow| !word_related(qk, ow) && lex::siblings_conflict(&qk.raw, &ow.raw))
-            })
-    };
-    // First-person authored offer: "I can [take ... and] <V> <Obj>"
-    if author.is_some() && observed.len() >= 3 && observed[0].raw == "i" && matches!(observed[1].raw.as_str(), "can" | "will" | "ll") {
-        return matches_infinitive(&observed[2..]);
-    }
-    // Third-person fact: "<Name> offered/volunteered to <V> <Obj>"
-    if let Some(pos) = observed
-        .windows(2)
-        .position(|w| matches!(w[0].raw.as_str(), "offered" | "volunteered" | "agreed") && w[1].raw == "to")
-    {
-        return pos >= 1 && value(&observed[..pos]) && !observed.iter().any(modal) && matches_infinitive(&observed[pos + 2..]);
-    }
-    false
-}
-
-/// 4. Normative imperatives ("What should volunteers wear to X?" ↔ "Wear long sleeves to X",
+/// 3. Normative imperatives ("What should volunteers wear to X?" ↔ "Wear long sleeves to X",
 ///    "Which bus stop is closest to X?" ↔ "Get off at Juniper Way for X") and
 ///    reported tool/lookup values ("What fleet number does the vehicle directory give for X?" ↔
 ///    "The vehicle directory lists fleet number 732 for X",
@@ -505,7 +452,7 @@ pub(in crate::read::recall::decision) fn reported_status(query: &str, text: &str
 }
 
 /// Entry point called from `ground::Proof::supports` after exact structural checks.
-pub(super) fn supports(query: &[Word], sentence: &str, observed: &[Word], author: Option<&[Word]>, names: &[Vec<Word>]) -> bool {
+pub(super) fn supports(query: &[Word], sentence: &str, observed: &[Word], _author: Option<&[Word]>, names: &[Vec<Word>]) -> bool {
     if observed.iter().any(conjunction) && !observed.first().is_some_and(|w| w.raw == "i") {
         // Still allow "Before X, Y" or "I can take X and translate Y"
         if !sentence.contains(',') {
@@ -514,7 +461,6 @@ pub(super) fn supports(query: &[Word], sentence: &str, observed: &[Word], author
     }
     routine_subordinate(query, sentence, names)
         || future_and_passive(query, observed)
-        || offer_or_volunteer(query, observed, author)
         || imperative_and_tool_report(query, observed)
         || cleft_storage(query, observed, names)
 }

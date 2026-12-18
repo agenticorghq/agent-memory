@@ -417,14 +417,15 @@ pub(super) fn decide(
     }
     if !typed_preference || !preference::application(query) {
         if let Some(choice) = preference::select(query, &names, &eligible) {
-            let fallback_typed = typed_preference
-                && matches!(choice, Decision::Abstain)
-                && !fts::unicode61(query).iter().any(|t| {
-                    matches!(
-                        t.text.as_str(),
-                        "unless" | "except" | "not" | "never" | "without" | "previously" | "formerly"
-                    )
-                });
+            let qtoks = fts::unicode61(query);
+            let framed_pref = qtoks.iter().enumerate().any(|(i, t)| match t.text.as_str() {
+                "unless" | "except" | "not" | "never" | "without" | "previously" | "formerly" | "after" | "since" | "while" | "during"
+                | "if" => true,
+                "when" => i > 0,
+                "before" => !qtoks.get(i + 1).is_some_and(|n| n.text.ends_with("ing")),
+                _ => false,
+            });
+            let fallback_typed = typed_preference && matches!(choice, Decision::Abstain) && !framed_pref;
             if !fallback_typed {
                 *operator = Operator::Preference;
                 return Ok(review.resolve(choice, operator, proof));

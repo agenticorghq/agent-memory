@@ -16,7 +16,7 @@ pub(super) fn resolve(input: &Review<'_>, proof: &mut Proof) -> Option<Decision>
     if !requested(input.query) || input.mentions.is_empty() {
         return None;
     }
-    let query = words(input.query.trim_end_matches(['?', '？']))?;
+    let query = words(input.query.trim_end_matches(['?', '？']), false)?;
     let (verb, task) = undertaking(&query[1..])?;
     if task.len() < 3 {
         return None;
@@ -35,13 +35,13 @@ pub(super) fn resolve(input: &Review<'_>, proof: &mut Proof) -> Option<Decision>
         {
             continue;
         }
-        let Some(speech) = words(&s.text) else {
+        let Some(speech) = words(&s.text, true) else {
             continue;
         };
         if !first_person(verb, task, &speech) {
             continue;
         }
-        let Some(name) = words(name) else {
+        let Some(name) = words(name, false) else {
             continue;
         };
         for &row in input.rows {
@@ -58,7 +58,7 @@ pub(super) fn resolve(input: &Review<'_>, proof: &mut Proof) -> Option<Decision>
             {
                 continue;
             }
-            let Some(claim) = words(&row.text) else {
+            let Some(claim) = words(&row.text, false) else {
                 continue;
             };
             let Some((actual, payload)) = claim.strip_prefix(name.as_slice()).and_then(undertaking) else {
@@ -87,7 +87,7 @@ pub(super) fn resolve(input: &Review<'_>, proof: &mut Proof) -> Option<Decision>
     Some(Decision::Corroborated(row.rid, index))
 }
 
-fn words(text: &str) -> Option<Vec<String>> {
+fn words(text: &str, allow_and: bool) -> Option<Vec<String>> {
     let text = text.trim().trim_end_matches(['.', '!']);
     if text.is_empty() || text.contains(['?', '？', '!', '.', '…', '"', '“', '”', ':', ';', ',']) {
         return None;
@@ -111,9 +111,8 @@ fn words(text: &str) -> Option<Vec<String>> {
                     | "perhaps"
                     | "or"
                     | "but"
-                    | "and"
                     | "without"
-            )
+            ) || (!allow_and && w == "and")
         })
     {
         return None;
@@ -154,12 +153,41 @@ fn first_person(verb: &str, task: &[String], speech: &[String]) -> bool {
     if verb != "offer" || !matches!(modal.as_str(), "can" | "will" | "ll") {
         return false;
     }
-    rest.starts_with(task)
+    if rest.starts_with(task)
         && (rest.len() == task.len()
             || matches!(
                 rest.get(task.len()).map(String::as_str),
-                Some("for" | "on" | "at" | "during" | "this")
+                Some("for" | "on" | "at" | "during" | "this" | "next")
             ))
+    {
+        return true;
+    }
+    if task.len() < 4 || !rest.contains(&task[0]) {
+        return false;
+    }
+    let func = |w: &str| matches!(w, "a" | "an" | "the" | "s" | "of" | "for" | "in" | "on" | "to" | "as" | "into");
+    let task_content: Vec<&str> = task.iter().map(String::as_str).filter(|w| !func(w)).collect();
+    if task_content.len() < 3 || !task_content.iter().all(|w| rest.iter().any(|r| r == w)) {
+        return false;
+    }
+    // Check that every extra word before a trailing time/purpose adjunct is a benign quantifier,
+    // pronoun, or light coordinating verb ("take ... and ... them"), never a different head noun.
+    let mut seen_all_at = 0usize;
+    for w in &task_content {
+        if let Some(pos) = rest.iter().position(|r| r == w) {
+            seen_all_at = seen_all_at.max(pos + 1);
+        }
+    }
+    let tail_ok = seen_all_at == rest.len()
+        || matches!(
+            rest.get(seen_all_at).map(String::as_str),
+            Some("for" | "on" | "at" | "during" | "this" | "next")
+        );
+    let prefix_ok = rest[..seen_all_at].iter().all(|w| {
+        let s = w.as_str();
+        func(s) || task_content.contains(&s) || matches!(s, "all" | "every" | "empty" | "spare" | "extra" | "take" | "and" | "them" | "it")
+    });
+    tail_ok && prefix_ok
 }
 
 #[cfg(test)]
@@ -167,12 +195,31 @@ mod tests {
     use super::*;
     #[test]
     fn offering_and_completing_are_distinct() {
-        let q = words("Who offered to proofread the draft").unwrap();
+        let q = words("Who offered to proofread the draft", false).unwrap();
         let (verb, task) = undertaking(&q[1..]).unwrap();
-        assert!(first_person(verb, task, &words("I can proofread the draft on Saturday.").unwrap()));
-        assert!(!first_person(verb, task, &words("I can proofread the draft proposal.").unwrap()));
-        assert!(!first_person(verb, task, &words("He can proofread the draft.").unwrap()));
-        assert!(words("I can proofread the draft if needed.").is_none());
-        assert!(undertaking(&words("finished proofreading the draft").unwrap()).is_none());
+        assert!(first_person(
+            verb,
+            task,
+            &words("I can proofread the draft on Saturday.", true).unwrap()
+        ));
+        assert!(!first_person(
+            verb,
+            task,
+            &words("I can proofread the draft proposal.", true).unwrap()
+        ));
+        assert!(!first_person(verb, task, &words("He can proofread the draft.", true).unwrap()));
+        assert!(words("I can proofread the draft if needed.", true).is_none());
+        assert!(undertaking(&words("finished proofreading the draft", false).unwrap()).is_none());
+        let q2 = words("Who offered to translate the radio transcripts into Spanish", false).unwrap();
+        let (v2, t2) = undertaking(&q2[1..]).unwrap();
+        assert!(first_person(
+            v2,
+            t2,
+            &words(
+                "I can take the radio transcripts and translate them into Spanish for the community broadcast.",
+                true
+            )
+            .unwrap()
+        ));
     }
 }
