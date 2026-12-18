@@ -69,12 +69,16 @@ fn pref_expr(tokens: &[fts::FtsToken]) -> Option<usize> {
     if let Some(i) = tokens.iter().position(|t| pref(&t.text)) {
         return Some(i);
     }
-    if let Some(i) = tokens.windows(2).position(|w| w[0].text == "would" && w[1].text == "rather") {
+    if let Some(i) = tokens.windows(2).position(|w| {
+        (w[0].text == "would" && w[1].text == "rather") || (matches!(w[0].text.as_str(), "asks" | "ask" | "asked") && w[1].text == "for")
+    }) {
         return Some(i);
     }
     tokens.iter().position(|t| {
-        matches!(t.text.as_str(), "likes" | "like" | "wants" | "want" | "insists" | "favors" | "favours")
-            || super::lexicon::semantic::is_preference_verb(&t.text)
+        matches!(
+            t.text.as_str(),
+            "likes" | "like" | "wants" | "want" | "insists" | "favors" | "favours"
+        ) || super::lexicon::semantic::is_preference_verb(&t.text)
     })
 }
 
@@ -292,10 +296,13 @@ impl Request {
             main
         };
         let words = fts::unicode61(part);
-        let Some(predicate) = words
-            .iter()
-            .position(|t| pref(&t.text) || matches!(t.text.as_str(), "switched" | "changed" | "rather" | "likes" | "like" | "wants" | "want"))
-        else {
+        let Some(predicate) = words.iter().position(|t| {
+            pref(&t.text)
+                || matches!(
+                    t.text.as_str(),
+                    "switched" | "changed" | "rather" | "likes" | "like" | "wants" | "want" | "asks" | "ask" | "asked"
+                )
+        }) else {
             return false;
         };
         // A speaker's old preference is no proof of whose choice comes
@@ -318,13 +325,14 @@ impl Request {
                 && !self.focus.is_empty()
                 && self.focus.iter().all(|f| {
                     part_terms.contains(f)
-                        || matches!(f.as_str(), "wai" | "notifi" | "tool" | "drink")
+                        || matches!(
+                            f.as_str(),
+                            "wai" | "notifi" | "tool" | "drink" | "channel" | "medium" | "method" | "format" | "need" | "want"
+                        )
                         || part_raw.iter().any(|w| {
                             w.len() >= 3
                                 && f.len() >= 3
-                                && (w.starts_with(f.as_str())
-                                    || f.starts_with(w.as_str())
-                                    || super::lexicon::semantic::related(f, w))
+                                && (w.starts_with(f.as_str()) || f.starts_with(w.as_str()) || super::lexicon::semantic::related(f, w))
                         })
                 }));
         let would_rather = words.windows(2).any(|w| w[0].text == "would" && w[1].text == "rather");

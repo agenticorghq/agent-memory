@@ -56,7 +56,8 @@ pub fn vocabulary() -> Vec<String> {
         }
     }
     if set.is_empty() {
-        const FALLBACK: &str = "access account action active address agent alarm anchor archive array audit backup badge balance bench binder \
+        const FALLBACK: &str =
+            "access account action active address agent alarm anchor archive array audit backup badge balance bench binder \
             board bottle branch bridge brief cabinet cable cache calendar canal card cargo case catalog center channel check \
             circuit claim class clerk clinic clock close club code coil collar column common compass concert conduit confirm \
             console contact copy corner counter court cover crate crew cross cupboard current curve custom cycle daily data \

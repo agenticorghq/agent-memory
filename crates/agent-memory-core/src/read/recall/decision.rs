@@ -262,6 +262,28 @@ pub(super) fn decide(
     }
     if temporal && (top_event || events_only || plan.time) {
         if let Some(selection) = chronology::select_with(query, clock, &eligible, aligner) {
+            if matches!(selection, chronology::Selection::Unsupported)
+                && !events_only
+                && !top_event
+                && eligible.iter().any(|m| m.kind() == Kind::Fact)
+            {
+                let mut fact_topic = terms(query);
+                let mut fact_names: Vec<String> = requested.to_vec();
+                if !historical && !named.is_empty() {
+                    for node in txn.nodes(named)? {
+                        for n in std::iter::once(&node.name).chain(node.aliases.iter()) {
+                            fact_names.push(n.clone());
+                            for s in fts::terms(n) {
+                                fact_topic.remove(&s);
+                            }
+                        }
+                    }
+                }
+                if let Some(choice) = reports::claim_conflict(query, &fact_topic, &fact_names, &eligible) {
+                    *operator = Operator::Conflict;
+                    return Ok(choice);
+                }
+            }
             *operator = Operator::Time;
             return Ok(match selection {
                 chronology::Selection::Retrieve if scoped => Decision::selected(eligible.iter().map(|m| m.rid).collect(), vec![]),
@@ -397,9 +419,12 @@ pub(super) fn decide(
         if let Some(choice) = preference::select(query, &names, &eligible) {
             let fallback_typed = typed_preference
                 && matches!(choice, Decision::Abstain)
-                && !fts::unicode61(query)
-                    .iter()
-                    .any(|t| matches!(t.text.as_str(), "unless" | "except" | "not" | "never" | "without" | "previously" | "formerly"));
+                && !fts::unicode61(query).iter().any(|t| {
+                    matches!(
+                        t.text.as_str(),
+                        "unless" | "except" | "not" | "never" | "without" | "previously" | "formerly"
+                    )
+                });
             if !fallback_typed {
                 *operator = Operator::Preference;
                 return Ok(review.resolve(choice, operator, proof));
@@ -456,7 +481,7 @@ pub(super) fn decide(
             return Ok(choice);
         }
     }
-    if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof)? {
+    if let Some(choice) = property::select(txn, query, &topic, &names, &eligible, &evidence, historical, proof, aligner)? {
         *operator = Operator::Property;
         return Ok(review.resolve(choice, operator, proof));
     }
@@ -470,7 +495,7 @@ pub(super) fn decide(
     // Competing reports on a topic are not evidence for every property
     // of that topic. Recognized slots compare only their own observations.
     let qualifiers = reports::qualifiers(query, &topic);
-    if let Some(choice) = reports::competing(query, &topic, &qualifiers, &names, &eligible) {
+    if let Some(choice) = reports::competing(query, &topic, &qualifiers, &names, &eligible, aligner) {
         *operator = Operator::Conflict;
         return Ok(choice);
     }

@@ -82,3 +82,17 @@ fn superseded_same_or_hidden_witnesses_cannot_complete_the_pair() {
     b.text.push_str(&" ".repeat(GIST_MAX));
     assert!(select(Q, &[], &[&a, &b]).is_none());
 }
+
+#[test]
+fn indefinite_subject_and_same_session_frame_conflict() {
+    let q = "Had Malik Dufresne read out the revised parking proposal when voting began at the Linden Court session?";
+    let a = "In the signed Linden Court session minutes, Malik Dufresne read out the revised parking proposal before anyone voted on it.";
+    let b = "In a separately signed account of the same Linden Court session, the observer says voting closed before Malik Dufresne read out the revised parking proposal.";
+    let names = vec!["Malik Dufresne".to_string()];
+    assert!(matches!(
+        select(q, &names, &[&fact(1, a), &fact(2, b)]),
+        Some(Decision::Supported { conflict: true, .. })
+    ));
+    // Negative: different session frame cannot conflict.
+    assert!(select(q, &names, &[&fact(1, a), &fact(2, &b.replace("Linden Court", "Cedar Court"))]).is_none());
+}

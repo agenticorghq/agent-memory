@@ -63,13 +63,16 @@ fn supports(text: &str, name: &[String], topic: &HashSet<String>) -> bool {
     // A fronted explanation can precede the request. Bind the actual
     // experiencer immediately before the predicate in the last clause.
     let clause = text.rsplit(',').next().unwrap_or_default();
-    let words = fts::unicode61(clause);
-    let mut words = words.iter().map(|t| t.text.as_str());
-    if !words.by_ref().take(name.len()).eq(name.iter().map(String::as_str)) {
+    let tokens = fts::unicode61(clause);
+    let mut slice: Vec<&str> = tokens.iter().map(|t| t.text.as_str()).collect();
+    if slice.first().is_some_and(|w| matches!(*w, "so" | "and" | "but")) {
+        slice.remove(0);
+    }
+    if slice.len() < name.len() || !slice[..name.len()].iter().copied().eq(name.iter().map(String::as_str)) {
         return false;
     }
-    let words: Vec<_> = words.collect();
-    let words = words.strip_prefix(&["now"]).unwrap_or(&words);
+    let words = &slice[name.len()..];
+    let words = words.strip_prefix(&["now"]).unwrap_or(words);
     let rest = match words {
         ["prefer" | "prefers" | "requests" | "wants", rest @ ..] | ["asks", "for", rest @ ..] => rest,
         _ => return false,
@@ -95,6 +98,11 @@ mod tests {
         assert!(supports("Lee Yu prefers a phone call when arranging a visit.", &name, &keys));
         assert!(supports(
             "Plans changed, Lee Yu now asks for visits to be arranged by email.",
+            &name,
+            &keys
+        ));
+        assert!(supports(
+            "Calls interrupted the clinic's drop-in hours, so Lee Yu now asks for visits to be arranged by text message.",
             &name,
             &keys
         ));

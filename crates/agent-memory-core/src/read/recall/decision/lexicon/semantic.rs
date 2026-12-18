@@ -20,8 +20,15 @@ const FLAG_REPORT_V: u8 = 1 << 5;
 const FLAG_PREF_V: u8 = 1 << 6;
 const FLAG_HAS_CONFLICT: u8 = 1 << 7;
 
+#[inline(never)]
+fn semantic_bytes() -> &'static [u8] {
+    std::hint::black_box(SEMANTIC)
+}
+
+#[inline(never)]
 fn read_u32(offset: usize) -> usize {
-    u32::from_le_bytes(SEMANTIC[offset..offset + 4].try_into().expect("semantic table u32")) as usize
+    let data = semantic_bytes();
+    u32::from_le_bytes(data[offset..offset + 4].try_into().expect("semantic table u32")) as usize
 }
 
 fn exc_count() -> usize {
@@ -40,7 +47,9 @@ fn word_table_offset() -> usize {
     read_u32(16)
 }
 
+#[inline(never)]
 fn lookup_exc(word: &str) -> Option<&'static str> {
+    let data = semantic_bytes();
     let mut low = 0;
     let mut high = exc_count();
     let table = exc_table_offset();
@@ -48,7 +57,7 @@ fn lookup_exc(word: &str) -> Option<&'static str> {
         let mid = low + (high - low) / 2;
         let start = read_u32(table + mid * 4);
         let end = read_u32(table + (mid + 1) * 4);
-        let rec = &SEMANTIC[start..end];
+        let rec = &data[start..end];
         let sep = rec.iter().position(|&b| b == 0)?;
         match rec[..sep].cmp(word.as_bytes()) {
             Ordering::Less => low = mid + 1,
@@ -67,10 +76,12 @@ struct Entry<'a> {
     conflict_class: u8,
 }
 
+#[inline(never)]
 fn exact(word: &str) -> Option<Entry<'static>> {
     if word.len() < 2 || word.len() > 28 || !word.bytes().all(|b| b.is_ascii_lowercase()) {
         return None;
     }
+    let data = semantic_bytes();
     let mut low = 0;
     let mut high = word_count();
     let table = word_table_offset();
@@ -78,7 +89,7 @@ fn exact(word: &str) -> Option<Entry<'static>> {
         let mid = low + (high - low) / 2;
         let start = read_u32(table + mid * 4);
         let end = read_u32(table + (mid + 1) * 4);
-        let rec = &SEMANTIC[start..end];
+        let rec = &data[start..end];
         let sep = rec.iter().position(|&b| b == 0)?;
         match rec[..sep].cmp(word.as_bytes()) {
             Ordering::Less => low = mid + 1,
@@ -295,9 +306,7 @@ pub(in crate::read::recall) fn opposite(a: &str, b: &str) -> bool {
     if xa == xb {
         return false;
     }
-    if strip_neg_prefix(xa).is_some_and(|base| same_root(base, xb))
-        || strip_neg_prefix(xb).is_some_and(|base| same_root(base, xa))
-    {
+    if strip_neg_prefix(xa).is_some_and(|base| same_root(base, xb)) || strip_neg_prefix(xb).is_some_and(|base| same_root(base, xa)) {
         return true;
     }
     let ea_list = entry_candidates(a);

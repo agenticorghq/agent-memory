@@ -40,6 +40,10 @@ impl<'a> Observation<'a> {
                 && head == "capac"
                 && descriptors.is_empty()
                 && matches!(term.as_str(), "hold" | "seat" | "accommod");
+            let listed_volume = q.value == Value::Amount
+                && head == "volum"
+                && descriptors.is_empty()
+                && matches!(term.as_str(), "list" | "rat" | "measur" | "show" | "specifi");
             // An agent noun can express both the action and its role.
             // Remove only the descriptor that is part of this noun.
             let derived = q.agentive
@@ -52,7 +56,7 @@ impl<'a> Observation<'a> {
                             .or_else(|| raw.strip_suffix("or"))
                             .is_some_and(|root| fts::stem(root) == *stem)
                 });
-            if term != head && !equivalent_unit && !price_of_purchase && !capacity && !equivalent_decision && !derived {
+            if term != head && !equivalent_unit && !price_of_purchase && !capacity && !listed_volume && !equivalent_decision && !derived {
                 continue;
             }
             let descriptors = &descriptors[..descriptors.len() - usize::from(derived)];
@@ -80,6 +84,8 @@ impl<'a> Observation<'a> {
                     self.action(i, &clause, q)
                 } else if capacity {
                     self.capacity(i, &clause, q)
+                } else if listed_volume {
+                    (i + 1..clause.end).any(|j| self.quantity(j, clause.end, VOLUME_UNITS) && self.affirmative(i..j))
                 } else {
                     self.facet_bearer(i, &clause, q) && self.value(i, &clause, q)
                 }

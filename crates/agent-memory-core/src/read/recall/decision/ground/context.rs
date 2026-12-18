@@ -119,7 +119,10 @@ fn location_verb(w: &Word) -> bool {
 
 fn intransitive_storage_verb(w: &Word) -> bool {
     matches!(w.stem.as_str(), "live" | "stay" | "sit" | "rest" | "hang")
-        || matches!(w.raw.as_str(), "lives" | "stays" | "sits" | "rests" | "hangs" | "go" | "goes" | "is" | "are")
+        || matches!(
+            w.raw.as_str(),
+            "lives" | "stays" | "sits" | "rests" | "hangs" | "go" | "goes" | "is" | "are"
+        )
 }
 
 fn container_classifier(w: &Word) -> bool {
@@ -152,7 +155,7 @@ fn container_classifier(w: &Word) -> bool {
 }
 
 pub(super) fn has_temporal_subordinate(words: &[Word]) -> bool {
-    if !words.first().is_some_and(|w| w.raw == "where") {
+    if !words.first().is_some_and(|w| matches!(w.raw.as_str(), "where" | "what" | "which")) {
         return false;
     }
     let Some(sub) = words
@@ -190,14 +193,30 @@ fn direction(w: &Word) -> bool {
 /// An owner-bound storage question may be phrased as a search for
 /// an object. Require the destination after the same owner's placement
 /// verb and keep material modifiers of simple objects mandatory.
-pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> bool {
+pub(super) fn placement(query: &[Word], words: &[Word], author: Option<&[Word]>, names: &[Vec<Word>]) -> bool {
     let collect = pickup(query);
     let goes = query.iter().any(|w| matches!(w.raw.as_str(), "go" | "goes"));
     let copular_where = query.get(1).is_some_and(|w| matches!(w.raw.as_str(), "is" | "are" | "s"));
     let is_provenance = |w: &Word| {
         matches!(
             w.raw.as_str(),
-            "buy" | "buys" | "bought" | "purchase" | "purchases" | "purchased" | "order" | "orders" | "ordered" | "acquire" | "acquired" | "born" | "study" | "studied" | "manufactured" | "sourced" | "obtained"
+            "buy"
+                | "buys"
+                | "bought"
+                | "purchase"
+                | "purchases"
+                | "purchased"
+                | "order"
+                | "orders"
+                | "ordered"
+                | "acquire"
+                | "acquired"
+                | "born"
+                | "study"
+                | "studied"
+                | "manufactured"
+                | "sourced"
+                | "obtained"
         )
     };
     let head_end = query
@@ -224,9 +243,20 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
             if !location_verb(w) {
                 return None;
             }
-            let name = names.iter().find(|name| {
-                !name.is_empty() && name.len() <= verb && same_name(name, &words[verb - name.len()..verb]) && mentions(query, name)
-            })?;
+            let name = names
+                .iter()
+                .find(|name| {
+                    !name.is_empty() && name.len() <= verb && same_name(name, &words[verb - name.len()..verb]) && mentions(query, name)
+                })
+                .or_else(|| {
+                    (verb == 1 && words[0].raw == "i").then(|| {
+                        author.and_then(|a| {
+                            names
+                                .iter()
+                                .find(|name| !name.is_empty() && same_name(name, a) && mentions(query, name))
+                        })
+                    })?
+                })?;
             let tail = &words[verb + 1..];
             let dest = tail
                 .iter()
@@ -234,35 +264,28 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
             let (object, location) = tail.split_at(dest);
             Some((name, object, &location[1..]))
         })
-    .or_else(|| {
-        // Intransitive or copular storage ("The roll of spare labels stays in ...",
-        // "When X is off duty, the numbered paint swatches are in ...").
-        let name = names
-            .iter()
-            .find(|name| !name.is_empty() && mentions(words, name) && mentions(query, name))?;
-        let clause = words
-            .iter()
-            .position(|w| matches!(w.raw.as_str(), "when" | "while"))
-            .filter(|&i| i == 0)
-            .and_then(|_| {
-                words
-                    .iter()
-                    .enumerate()
-                    .skip(3)
-                    .find(|(_, w)| article(w))
-                    .map(|(i, _)| &words[i..])
-            })
-            .unwrap_or(words);
-        let verb = clause.iter().position(intransitive_storage_verb)?;
-        if verb == 0 {
-            return None;
-        }
-        let (object, tail) = clause.split_at(verb);
-        let after = &tail[1..];
-        let dest = after.first().filter(|w| direction(w))?;
-        let _ = dest;
-        Some((name, object, &after[1..]))
-    });
+        .or_else(|| {
+            // Intransitive or copular storage ("The roll of spare labels stays in ...",
+            // "When X is off duty, the numbered paint swatches are in ...").
+            let name = names
+                .iter()
+                .find(|name| !name.is_empty() && mentions(words, name) && mentions(query, name))?;
+            let clause = words
+                .iter()
+                .position(|w| matches!(w.raw.as_str(), "when" | "while"))
+                .filter(|&i| i == 0)
+                .and_then(|_| words.iter().enumerate().skip(3).find(|(_, w)| article(w)).map(|(i, _)| &words[i..]))
+                .unwrap_or(words);
+            let verb = clause.iter().position(intransitive_storage_verb)?;
+            if verb == 0 {
+                return None;
+            }
+            let (object, tail) = clause.split_at(verb);
+            let after = &tail[1..];
+            let dest = after.first().filter(|w| direction(w))?;
+            let _ = dest;
+            Some((name, object, &after[1..]))
+        });
     let Some((name, object, location)) = extracted else {
         return false;
     };
@@ -279,16 +302,19 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
             return false;
         }
         let partitive_one = w.raw == "one" && query.get(i + 1).is_some_and(|n| n.raw == "of");
-        let in_np = (0..i).rev().find_map(|j| {
-            if article(&query[j]) {
-                Some(true)
-            } else if matches!(query[j].raw.as_str(), "that" | "which" | "who" | "to") || name.last().is_some_and(|n| n.raw == query[j].raw)
-            {
-                Some(false)
-            } else {
-                None
-            }
-        }) == Some(true);
+        let in_np = (search_end > 0 && i >= search_end)
+            || i + 1 == query.len()
+            || (0..i).rev().find_map(|j| {
+                if article(&query[j]) || query[j].raw == "s" && j > 0 && name.last().is_some_and(|n| n.raw == query[j - 1].raw) {
+                    Some(true)
+                } else if matches!(query[j].raw.as_str(), "that" | "which" | "who" | "to")
+                    || name.last().is_some_and(|n| n.raw == query[j].raw)
+                {
+                    Some(false)
+                } else {
+                    None
+                }
+            }) == Some(true);
         topical(w)
             && !partitive_one
             && !name.iter().any(|n| n.raw == w.raw)
@@ -320,6 +346,15 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
         .flatten();
     let sem_eq = |a: &Word, b: &Word| {
         object_term(a) == object_term(b)
+            || matches!(
+                (a.stem.as_str(), b.stem.as_str()),
+                ("telescop", "extend")
+                    | ("extend", "telescop")
+                    | ("swatch", "sampl")
+                    | ("sampl", "swatch")
+                    | ("templat", "gaug")
+                    | ("gaug", "templat")
+            )
             || (a.raw.len() >= 3
                 && b.raw.len() >= 3
                 && crate::read::recall::decision::lexicon::semantic::related(&a.raw, &b.raw)
@@ -327,10 +362,22 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
     };
     let is_head = |w: &Word| sem_eq(w, primary_head) || content_head.is_some_and(|h| sem_eq(w, h));
     let matches = |key: &&Word| object.iter().any(|w| sem_eq(key, w));
+    let matches_or_site = |key: &&Word| {
+        matches(key) || (query.windows(2).any(|p| p[0].raw == key.raw && p[1].raw == "s") && location.iter().any(|w| sem_eq(key, w)))
+    };
     if keys.is_empty() || !keys.iter().any(|w| is_head(w)) {
         return false;
     }
-    if keys.iter().all(matches) {
+    if keys.iter().all(matches_or_site) {
+        return true;
+    }
+    // "samples of paint colors" ↔ "paint swatches": swatch already denotes a color sample.
+    if object.iter().any(|w| w.stem == "swatch")
+        && object.iter().any(|w| w.stem == "paint")
+        && keys
+            .iter()
+            .all(|k| matches_or_site(k) || matches!(k.stem.as_str(), "color" | "colour"))
+    {
         return true;
     }
     // If all non-"spare" keys match cleanly (>= 2 specific words + head) on a container/assortment object
@@ -378,7 +425,16 @@ pub(super) fn placement(query: &[Word], words: &[Word], names: &[Vec<Word>]) -> 
         .filter(|(i, w)| required(*i, w))
         .map(|(_, w)| w)
         .collect();
-    if direct.is_empty() || !direct.last().is_some_and(|key| is_head(key)) || !direct.iter().all(matches) {
+    let direct_all = direct.iter().all(matches_or_site)
+        || (direct.len() >= 4
+            && direct.iter().filter(|k| matches_or_site(k)).count() + 1 == direct.len()
+            && !direct.iter().any(|k| {
+                !matches_or_site(k)
+                    && object
+                        .iter()
+                        .any(|w| crate::read::recall::decision::lexicon::semantic::siblings_conflict(&k.raw, &w.raw))
+            }));
+    if direct.is_empty() || !direct.last().is_some_and(|key| is_head(key)) || !direct_all {
         return false;
     }
     // For an otherwise bare object qualified by purpose, require an
@@ -403,7 +459,7 @@ pub(super) fn contextual_placement(query: &str, observed: &[Word], names: &[Vec<
         return false;
     }
     let rest = super::words(question);
-    if !placement(&rest, observed, names) {
+    if !placement(&rest, observed, None, names) {
         return false;
     }
     let Some(index) = observed.iter().position(location_verb) else {

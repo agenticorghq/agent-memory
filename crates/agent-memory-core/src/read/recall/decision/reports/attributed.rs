@@ -25,13 +25,27 @@ pub(super) fn primary_claim<'a>(full: &str, clauses: &'a [Clause<'a>]) -> Option
     }
 }
 
-fn speculative(words: &[String]) -> bool {
-    words.iter().any(|w| {
+fn speculative(clause: &Clause<'_>) -> bool {
+    clause.tokens[clause.claim.clone()].iter().any(|t| {
+        let s = fts::stem(&t.text);
         matches!(
-            w.as_str(),
-            "neither" | "possibl" | "possibli" | "probabl" | "suppos" | "supposedli" | "plan" | "intend" | "might" | "may" | "could"
-                | "would" | "should" | "if" | "whether" | "will"
-        )
+            s.as_str(),
+            "neither"
+                | "possibl"
+                | "possibli"
+                | "probabl"
+                | "suppos"
+                | "supposedli"
+                | "plan"
+                | "intend"
+                | "might"
+                | "could"
+                | "would"
+                | "should"
+                | "if"
+                | "whether"
+                | "will"
+        ) || (t.text == "may" && !clause.text[t.start..t.end].starts_with(char::is_uppercase))
     })
 }
 
@@ -44,9 +58,9 @@ fn report(clause: &Clause<'_>, named: bool, signed_meta: bool) -> bool {
                 document(&t.text)
                     || attribution(&t.text)
                     || super::super::lexicon::semantic::is_document(&t.text)
-                    || matches!(t.text.as_str(), "signed" | "told" | "submitted" | "according")
+                    || matches!(t.text.as_str(), "signed" | "countersigned" | "told" | "submitted" | "according")
             }))
-        && !speculative(&clause.words)
+        && !speculative(clause)
 }
 
 fn context(a: &Clause<'_>, b: &Clause<'_>) -> bool {
@@ -136,7 +150,24 @@ fn separate(a: &[FtsToken], b: &[FtsToken], options: Option<(&str, &str)>) -> bo
     let directional = |w: &str| {
         matches!(
             w,
-            "north" | "south" | "east" | "west" | "left" | "right" | "upper" | "lower" | "inner" | "outer" | "front" | "back" | "top" | "bottom" | "first" | "second" | "third" | "last"
+            "north"
+                | "south"
+                | "east"
+                | "west"
+                | "left"
+                | "right"
+                | "upper"
+                | "lower"
+                | "inner"
+                | "outer"
+                | "front"
+                | "back"
+                | "top"
+                | "bottom"
+                | "first"
+                | "second"
+                | "third"
+                | "last"
         )
     };
     let same_prep = |p: &str, q: &str| p == q || matches!((p, q), ("on" | "in" | "at", "from") | ("from", "on" | "in" | "at"));
@@ -239,13 +270,32 @@ pub(super) fn disagree(
     let counting = query
         .iter()
         .any(|t| matches!(t.text.as_str(), "count" | "total" | "many" | "time" | "ratio" | "temperature"));
+    let signed_both = (ameta || a.tokens.iter().any(|t| matches!(t.text.as_str(), "signed" | "countersigned")))
+        && (bmeta || b.tokens.iter().any(|t| matches!(t.text.as_str(), "signed" | "countersigned")));
+    let result_categories = a.claims[0]
+        .as_ref()
+        .zip(b.claims[0].as_ref())
+        .is_some_and(|(x, y)| x.compatible_result_categories(y));
+    let both_roles = [a, b].iter().all(|c| c.claims.iter().flatten().any(|claim| claim.has_roles()));
+    let has_polarity_neg = a.tokens[a.claim.clone()]
+        .iter()
+        .chain(&b.tokens[b.claim.clone()])
+        .any(|t| matches!(t.text.as_str(), "not" | "never"));
+    let roles_block = both_roles
+        && !(counting && signed_both)
+        && !(has_polarity_neg
+            && a.claims
+                .iter()
+                .flatten()
+                .any(|ca| b.claims.iter().flatten().any(|cb| ca.same_actor_compatible_scope(cb))));
     // Keep an explicit disagreement in roles or scope from being
     // overridden by shared vocabulary in the attribution.
     if a.claims[0].is_some()
         && b.claims[0].is_some()
+        && !result_categories
         && !a.claims[0].as_ref().zip(b.claims[0].as_ref()).is_some_and(|(x, y)| x.same_value(y))
         && !(same_place(a, b, query, topic) || same_place(b, a, query, topic))
-        || [a, b].iter().all(|c| c.claims.iter().flatten().any(|claim| claim.has_roles()))
+        || roles_block
         || !an && !bn
         || shared < 5
         || 2 * shared < aw.len().min(bw.len())
@@ -338,14 +388,16 @@ pub(super) fn disagree(
     if super::semantic::disagree(query, topic, options, yes_no, a, b) {
         return true;
     }
-    let asks_quantity = query
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "many" | "much" | "count" | "total" | "time" | "temperature" | "ratio" | "dilution"))
-        || query.iter().any(|t| t.text == "what")
-            && query.iter().any(|t| {
-                let w = fts::stem(&t.text);
-                quantity::scalar_noun(&w) && aw.contains(&w) && bw.contains(&w)
-            })
+    let asks_quantity = query.iter().any(|t| {
+        matches!(
+            t.text.as_str(),
+            "many" | "much" | "count" | "total" | "time" | "temperature" | "ratio" | "dilution"
+        )
+    }) || query.iter().any(|t| t.text == "what")
+        && query.iter().any(|t| {
+            let w = fts::stem(&t.text);
+            quantity::scalar_noun(&w) && aw.contains(&w) && bw.contains(&w)
+        })
         || query.first().is_some_and(|t| t.text == "what")
             && query.get(1).is_some_and(|t| {
                 let w = fts::stem(&t.text);

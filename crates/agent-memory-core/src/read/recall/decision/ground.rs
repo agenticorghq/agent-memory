@@ -9,7 +9,7 @@ use crate::text::fts;
 mod context;
 mod episode;
 mod passage;
-mod semantic;
+pub(super) mod semantic;
 pub(super) use passage::beyond_prefix;
 
 const MAX_QUERY_BYTES: usize = 384;
@@ -415,6 +415,19 @@ impl<'a> Proof<'a> {
                 auxiliary: None,
                 class_end: 0,
             },
+            None if slot == Slot::Object
+                && words[0].raw == "which"
+                && words
+                    .get(2)
+                    .is_some_and(|w| matches!(w.raw.as_str(), "holds" | "has" | "contains" | "stores" | "keeps")) =>
+            {
+                Question::Verb {
+                    slot,
+                    start: 2,
+                    auxiliary: None,
+                    class_end: 2,
+                }
+            }
             None if slot == Slot::YesNo => Question::Label,
             None => return None,
         };
@@ -445,7 +458,18 @@ impl<'a> Proof<'a> {
         if text.len() > GIST_MAX {
             return false;
         }
-        let author = author.filter(|name| name.len() <= MAX_QUERY_BYTES).map(words);
+        let author = author.filter(|name| name.len() <= MAX_QUERY_BYTES).map(words).or_else(|| {
+            // Trailing signed note attribution ("... Note from Nessa Wardle to the morning crew.")
+            let all = words(text);
+            all.windows(2).find_map(|w| {
+                matches!((w[0].raw.as_str(), w[1].raw.as_str()), ("note", "from")).then(|| {
+                    self.names
+                        .iter()
+                        .find(|name| !name.is_empty() && all.windows(name.len()).any(|p| same_name(name, p)))
+                        .cloned()
+                })?
+            })
+        });
         sentences(text).any(|(sentence, end)| {
             let observed = words(sentence);
             if observed.len() > MAX_TOKENS || matches!(end, Some('?' | '？')) {
@@ -465,13 +489,13 @@ impl<'a> Proof<'a> {
             if episode::supports(&self.words, &observed) {
                 return true;
             }
-            if context::placement(&self.words, &observed, &self.names) {
+            if context::placement(&self.words, &observed, author.as_deref(), &self.names) {
                 return true;
             }
             if semantic::supports(&self.words, sentence, &observed, author.as_deref(), &self.names) {
                 return true;
             }
-            if context::has_temporal_subordinate(&self.words) {
+            if context::has_temporal_subordinate(&self.words) && self.words.first().is_some_and(|w| w.raw == "where") {
                 return false;
             }
             if observed
@@ -697,28 +721,7 @@ impl<'a> Proof<'a> {
     }
 }
 
-fn nominal_action<'a>(verb: &Word, light: &Word, rest: &'a [Word]) -> Option<&'a [Word]> {
-    if !matches!(
-        predicate(light),
-        "give" | "make" | "perform" | "complet" | "conduct" | "provid" | "do" | "carry"
-    ) {
-        return None;
-    }
-    let rest = if rest.first().is_some_and(article) { &rest[1..] } else { rest };
-    let [noun, link, tail @ ..] = rest else {
-        return None;
-    };
-    // A plausible nominalization preserves the action root. Semantic
-    // alignment cannot supply an actor, object, modifier, or answer value.
-    let prefix = verb.raw.bytes().zip(noun.raw.bytes()).take_while(|(a, b)| a == b).count();
-    (prefix >= 4
-        && prefix * 3 >= verb.raw.len() * 2
-        && matches!(link.raw.as_str(), "of" | "for" | "to")
-        && ["tion", "ment", "ance", "ence", "ure", "al", "ly", "ing"]
-            .iter()
-            .any(|suffix| noun.raw.ends_with(suffix)))
-    .then_some(tail)
-}
+use semantic::{label, nominal_action, sentences, spans};
 
 fn answer(slot: Slot, required: &Arguments<'_>, class: &[Word], observed: &[Word], front: &[Word], passive: bool) -> bool {
     let tail = Arguments::parse(observed);
@@ -745,39 +748,6 @@ fn answer(slot: Slot, required: &Arguments<'_>, class: &[Word], observed: &[Word
         Slot::Actor | Slot::YesNo => true,
         Slot::Place | Slot::Reason | Slot::Method | Slot::Time => tail.fills(slot, required) || front.fills(slot, required),
     }
-}
-
-fn label(query: &[Word], observed: &[Word]) -> bool {
-    let anchors: Vec<_> = query.iter().filter(|w| !article(w)).collect();
-    if !anchors.iter().any(|w| content(w)) {
-        return false;
-    }
-    let visible: Vec<_> = observed.iter().filter(|w| !article(w)).collect();
-    visible
-        .windows(anchors.len())
-        .any(|window| window.iter().zip(&anchors).all(|(a, b)| a.stem == b.stem))
-}
-
-fn sentences(text: &str) -> impl Iterator<Item = (&str, Option<char>)> {
-    spans(text).map(move |(start, end, mark)| (&text[start..end], mark))
-}
-
-fn spans(text: &str) -> impl Iterator<Item = (usize, usize, Option<char>)> + '_ {
-    let mut start = 0;
-    let mut skip_next = text.starts_with("...");
-    let mut chars = text.char_indices().filter(move |&(i, c)| sentence_mark(text, i, c));
-    std::iter::from_fn(move || {
-        for (i, c) in chars.by_ref() {
-            let from = start;
-            start = i + c.len_utf8();
-            if !std::mem::take(&mut skip_next) {
-                return Some((from, i, Some(c)));
-            }
-        }
-        let from = start;
-        start = text.len();
-        (!skip_next && from < text.len() && !text[from..].ends_with("...")).then_some((from, text.len(), None))
-    })
 }
 
 #[cfg(test)]

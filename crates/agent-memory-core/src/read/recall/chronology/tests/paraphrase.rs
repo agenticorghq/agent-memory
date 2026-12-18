@@ -384,3 +384,182 @@ fn coordinated_modifiers_and_irregular_install_verbs_resolve_pairs_and_day_looku
         Some(Selection::Events(vec![m_asm.rid]))
     );
 }
+
+#[test]
+fn m19_paraphrased_and_coordinated_chronology_with_negatives() {
+    let now = day(2024, 5, 11);
+    let d1 = day(2024, 5, 5);
+    let d2 = day(2024, 5, 10);
+
+    // Coordinated VPs & pronoun "it" propagation across clause 1 -> clause 2.
+    let fan1 = event(
+        601,
+        d1,
+        "Raúl Mendoza disassembled the vintage brass desk fan and stripped its frayed cord on May 5, 2024.",
+    );
+    let fan2 = event(
+        602,
+        d2,
+        "On May 10, 2024, Raúl Mendoza rewired the vintage brass desk fan and cleared it on the ground-continuity tester.",
+    );
+    let fan_other_actor = event(
+        603,
+        d2,
+        "On May 10, 2024, Diego Silva rewired the vintage brass desk fan and cleared it on the ground-continuity tester.",
+    );
+    assert_eq!(
+        select(
+            "Did Raúl Mendoza rewire and clear the vintage brass desk fan before or after stripping its frayed cord?",
+            now,
+            &[&fan2, &fan1]
+        ),
+        Some(Selection::Observations([fan1.rid, fan2.rid]))
+    );
+    assert_eq!(
+        select(
+            "How many days passed between Raúl Mendoza stripping the vintage brass desk fan's frayed cord and clearing it on the ground-continuity tester?",
+            now,
+            &[&fan2, &fan1]
+        ),
+        Some(Selection::Observations([fan1.rid, fan2.rid]))
+    );
+    assert_eq!(
+        select(
+            "Did Raúl Mendoza rewire and clear the vintage brass desk fan before or after stripping its frayed cord?",
+            now,
+            &[&fan_other_actor, &fan1]
+        ),
+        Some(Selection::Unsupported)
+    );
+
+    // Intransitive motion with handler ("went out with <Person>").
+    let route1 = event(
+        611,
+        d1,
+        "Ari Mendel drove the new Briar Close delivery loop with an empty van to check the route on May 5, 2024.",
+    );
+    let route2 = event(
+        612,
+        d2,
+        "The first grocery delivery on the new Briar Close loop went out with Ari Mendel on May 10, 2024.",
+    );
+    let route_second = event(
+        613,
+        d2,
+        "The second grocery delivery on the new Briar Close loop went out with Ari Mendel on May 10, 2024.",
+    );
+    assert_eq!(
+        select(
+            "Sequence the first Briar Close grocery delivery and Ari Mendel's empty-van run for me.",
+            now,
+            &[&route2, &route1]
+        ),
+        Some(Selection::Observations([route1.rid, route2.rid]))
+    );
+    assert_eq!(
+        select(
+            "What first did Ari Mendel handle on the Briar Close loop yesterday?",
+            now,
+            &[&route2, &route1]
+        ),
+        Some(Selection::Events(vec![route2.rid]))
+    );
+    assert_eq!(
+        select(
+            "How many days were there between Ari Mendel's empty-van run and the first Briar Close delivery?",
+            now,
+            &[&route_second, &route1]
+        ),
+        Some(Selection::Unsupported)
+    );
+
+    // Partitive object ("the last of the ..."), oblique prepositions ("along", "since"),
+    // and inverted passive yes/no order ("Was the new seat fitted already when ...").
+    let seat1 = event(
+        621,
+        d1,
+        "On May 5, 2024, Nessa Wardle fitted the new seat to the single scull called Little Tern.",
+    );
+    let seat2 = event(
+        622,
+        d2,
+        "Little Tern went back on the water on May 10, 2024. Nessa Wardle finished the first test row since the seat refit.",
+    );
+    assert_eq!(
+        select(
+            "Was the new seat fitted already when Nessa Wardle made the Little Tern test row?",
+            now,
+            &[&seat2, &seat1]
+        ),
+        Some(Selection::Observations([seat1.rid, seat2.rid]))
+    );
+
+    let tp1 = event(
+        631,
+        d1,
+        "On May 5, 2024, Henrik Sjöberg calibrated all six electronic touchpads along the north bulkhead.",
+    );
+    let tp2 = event(
+        632,
+        d2,
+        "Henrik Sjöberg signed the meet-readiness certificate for the north bulkhead touchpads on May 10, 2024.",
+    );
+    let tp_south = event(
+        633,
+        d1,
+        "On May 5, 2024, Henrik Sjöberg calibrated all six electronic touchpads along the south bulkhead.",
+    );
+    assert_eq!(
+        select(
+            "How many days separated Henrik Sjöberg's calibration of the north bulkhead touchpads and his signing of the meet-readiness certificate?",
+            now,
+            &[&tp2, &tp1]
+        ),
+        Some(Selection::Observations([tp1.rid, tp2.rid]))
+    );
+    assert_eq!(
+        select(
+            "How many days separated Henrik Sjöberg's calibration of the north bulkhead touchpads and his signing of the meet-readiness certificate?",
+            now,
+            &[&tp2, &tp_south]
+        ),
+        Some(Selection::Unsupported)
+    );
+
+    // Regression checks: Nadia Penrose (m17 p=2), Oren Sutter (m14 p=1), Bittern Marsh (evidence_matrix).
+    let np1 = event(
+        641,
+        d1,
+        "On May 5, 2024, Nadia Penrose pinned the new hem on the mayor's coat during the first fitting.",
+    );
+    let np2 = event(
+        642,
+        d2,
+        "Nadia Penrose finished stitching the new hem on the mayor's coat on May 10, 2024.",
+    );
+    let npq = "How many days elapsed between Nadia Penrose pinning the mayor's coat hem and finishing the stitching?";
+    assert!(matches!(
+        select(npq, now, &[&np2, &np1]),
+        Some(Selection::Pair([a, b]) | Selection::Observations([a, b])) if a == np1.rid && b == np2.rid
+    ));
+    let os1 = event(
+        643,
+        d1,
+        "Oren Sutter ran the first full caption preview for Thread Count on May 5, 2024.",
+    );
+    let os2 = event(
+        644,
+        d2,
+        "On May 10, 2024, Oren Sutter signed the final acceptance form for the Thread Count captions.",
+    );
+    assert!(matches!(
+        select("How many days were there between Oren Sutter's first full caption preview for Thread Count and his final acceptance signature?", now, &[&os2, &os1]),
+        Some(Selection::Pair([a, b]) | Selection::Observations([a, b])) if a == os1.rid && b == os2.rid
+    ));
+    let bm1 = event(645, d1, "Bittern Marsh completed its culvert inspection on May 5, 2024.");
+    let bm2 = event(646, d2, "Bittern Marsh completed its reed planting on May 10, 2024.");
+    assert!(matches!(
+        select("What was the span in calendar days from Bittern Marsh's culvert inspection to its reed planting?", now, &[&bm2, &bm1]),
+        Some(Selection::Pair([a, b]) | Selection::Observations([a, b])) if a == bm1.rid && b == bm2.rid
+    ));
+}

@@ -34,9 +34,7 @@ fn word_matches_set(raw: &str, stem: &str, text_raw: &[String], text_stems: &Has
 
 fn has_conflict(q_raw: &[String], text_raw: &[String]) -> bool {
     q_raw.iter().any(|q| {
-        q.len() >= 3
-            && !text_raw.iter().any(|e| e == q || lex::related(q, e))
-            && text_raw.iter().any(|e| lex::siblings_conflict(q, e))
+        q.len() >= 3 && !text_raw.iter().any(|e| e == q || lex::related(q, e)) && text_raw.iter().any(|e| lex::siblings_conflict(q, e))
     })
 }
 
@@ -50,26 +48,52 @@ fn anchor_assertion(text: &str, future_query: bool) -> bool {
         return false;
     }
     let words = fts::unicode61(text);
-    !words
+    !words.iter().any(|t| {
+        matches!(
+            t.text.as_str(),
+            "not" | "never" | "no" | "cannot" | "without" | "neither" | "might" | "maybe" | "if" | "unless"
+        )
+    }) && words
         .iter()
-        .any(|t| matches!(t.text.as_str(), "not" | "never" | "no" | "cannot" | "without" | "neither" | "might" | "maybe" | "if" | "unless"))
-        && words.iter().any(|t| matches!(t.text.as_str(), "plans" | "plan" | "will" | "intends" | "scheduled"))
+        .any(|t| matches!(t.text.as_str(), "plans" | "plan" | "will" | "intends" | "scheduled"))
 }
 
 fn has_phone_or_code(text: &str) -> bool {
     text.as_bytes().iter().filter(|b| b.is_ascii_digit()).count() >= 4
 }
 
-fn answers_second_leg(query: &str, q_tokens: &[fts::FtsToken], m0_stems: &HashSet<String>, m1: &str, bridge_forms: &[String], owner_names: &[String]) -> bool {
+fn answers_second_leg(
+    query: &str,
+    q_tokens: &[fts::FtsToken],
+    m0_stems: &HashSet<String>,
+    m1: &str,
+    bridge_forms: &[String],
+    owner_names: &[String],
+) -> bool {
     if !assertion(m1) || !names_entity(m1, bridge_forms) {
         return false;
     }
     let first = q_tokens.first().map(|t| t.text.as_str()).unwrap_or("");
     let asks_place = first == "where"
         || (matches!(first, "which" | "what")
-            && q_tokens
-                .get(1)
-                .is_some_and(|t| matches!(t.text.as_str(), "entrance" | "shop" | "store" | "room" | "hall" | "place" | "building" | "shelf" | "drawer" | "cabinet" | "location" | "site" | "table")));
+            && q_tokens.get(1).is_some_and(|t| {
+                matches!(
+                    t.text.as_str(),
+                    "entrance"
+                        | "shop"
+                        | "store"
+                        | "room"
+                        | "hall"
+                        | "place"
+                        | "building"
+                        | "shelf"
+                        | "drawer"
+                        | "cabinet"
+                        | "location"
+                        | "site"
+                        | "table"
+                )
+            }));
     let asks_number = q_tokens
         .iter()
         .any(|t| matches!(t.text.as_str(), "number" | "phone" | "mobile" | "contact" | "code"));
@@ -82,16 +106,40 @@ fn answers_second_leg(query: &str, q_tokens: &[fts::FtsToken], m0_stems: &HashSe
     let bridge_stems: HashSet<String> = bridge_forms.iter().flat_map(|f| fts::terms(f)).collect();
 
     // Non-M0 query terms (words in the outer question slot not already absorbed by M0,
-    // excluding generic bridge/role nouns like "person", "captain", "charge", "put", "assigned").
+    // excluding generic bridge/role nouns and queried place-class heads like "shop"/"entrance").
+    let place_head = (asks_place && matches!(first, "which" | "what"))
+        .then(|| q_tokens.get(1).map(|t| t.text.as_str()))
+        .flatten();
     let outer_raw: Vec<String> = q_tokens
         .iter()
         .filter(|t| {
             let s = fts::stem(&t.text);
             q_keys.contains(&s)
                 && !m0_stems.contains(&s)
+                && place_head != Some(t.text.as_str())
                 && !matches!(
                     t.text.as_str(),
-                    "person" | "charge" | "assigned" | "nominated" | "put" | "set" | "aside" | "booked" | "reserved" | "pick" | "up" | "temporary" | "will" | "should" | "can" | "use" | "drop" | "off" | "meals" | "order" | "store"
+                    "person"
+                        | "charge"
+                        | "assigned"
+                        | "nominated"
+                        | "put"
+                        | "set"
+                        | "aside"
+                        | "booked"
+                        | "reserved"
+                        | "pick"
+                        | "up"
+                        | "temporary"
+                        | "will"
+                        | "should"
+                        | "can"
+                        | "use"
+                        | "drop"
+                        | "off"
+                        | "meals"
+                        | "order"
+                        | "store"
                 )
         })
         .map(|t| t.text.clone())
@@ -107,12 +155,9 @@ fn answers_second_leg(query: &str, q_tokens: &[fts::FtsToken], m0_stems: &HashSe
     if asks_place {
         let has_loc = m1.split_inclusive(['.', '!', ';', '\n']).any(|s| {
             let ts = fts::unicode61(s);
-            ts.iter().enumerate().any(|(i, t)| {
-                i > 0
-                    && i + 1 < ts.len()
-                    && (place_marker(&t.text) || t.text == "from")
-                    && place_value(&ts[i + 1..])
-            })
+            ts.iter()
+                .enumerate()
+                .any(|(i, t)| i > 0 && i + 1 < ts.len() && (place_marker(&t.text) || t.text == "from") && place_value(&ts[i + 1..]))
         });
         if !has_loc {
             return false;
@@ -126,11 +171,13 @@ fn answers_second_leg(query: &str, q_tokens: &[fts::FtsToken], m0_stems: &HashSe
             .filter(|w| word_matches_set(w, &fts::stem(w), &m1_raw, &m1_stems))
             .count();
         let bridge_is_located_object = bridge_stems.iter().any(|bs| q_keys.contains(bs) || m0_stems.contains(bs))
-            && m1_tokens
-                .iter()
-                .any(|t| matches!(t.text.as_str(), "is" | "are" | "kept" | "stored" | "located" | "sits" | "stands" | "stores" | "keeps" | "orders" | "use" | "told"));
-        return (!outer_raw.is_empty() && outer_matched * 2 >= outer_raw.len())
-            || (outer_raw.is_empty() && bridge_is_located_object);
+            && m1_tokens.iter().any(|t| {
+                matches!(
+                    t.text.as_str(),
+                    "is" | "are" | "kept" | "stored" | "located" | "sits" | "stands" | "stores" | "keeps" | "orders" | "use" | "told"
+                )
+            });
+        return (!outer_raw.is_empty() && outer_matched * 2 >= outer_raw.len()) || (outer_raw.is_empty() && bridge_is_located_object);
     }
 
     // "What does the kit Anika Desai reserved for the floodplain visit use to keep sample bottles in place?"
@@ -156,22 +203,29 @@ fn has_bridge_cue(query: &str, tokens: &[fts::FtsToken], owner_names: &[String])
     if !matches!(first, "where" | "which" | "what") {
         return false;
     }
-    if tokens.iter().any(|t| matches!(t.text.as_str(), "not" | "never" | "without" | "neither" | "if" | "unless")) {
+    if tokens
+        .iter()
+        .any(|t| matches!(t.text.as_str(), "not" | "never" | "without" | "neither" | "if" | "unless"))
+    {
         return false;
     }
     // Cue 1: explicit delegated-person / relative-role construction
     if tokens.windows(2).any(|w| {
         matches!(
             (w[0].text.as_str(), w[1].text.as_str()),
-            ("the", "person" | "captain" | "lead" | "coordinator" | "analyst" | "volunteer" | "crew")
-                | ("put", "in")
+            (
+                "the",
+                "person" | "captain" | "lead" | "coordinator" | "analyst" | "volunteer" | "crew"
+            ) | ("put", "in")
                 | ("in", "charge")
                 | ("set", "aside")
         )
-    }) || tokens
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "assigned" | "nominated" | "reserved" | "booked" | "delegated" | "picked"))
-    {
+    }) || tokens.iter().any(|t| {
+        matches!(
+            t.text.as_str(),
+            "assigned" | "nominated" | "reserved" | "booked" | "delegated" | "picked"
+        )
+    }) {
         return true;
     }
     // Cue 2: future-tense "Where will <owner> <V> <Obj>?" (where M0 names the planned table/station/venue)

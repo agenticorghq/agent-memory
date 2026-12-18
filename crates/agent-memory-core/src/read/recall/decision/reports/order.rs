@@ -316,7 +316,23 @@ fn question(text: &str, names: &[Vec<String>]) -> Option<Order> {
 fn pair(text: &str, left: &[FtsToken], right: &[FtsToken], frames: [&[FtsToken]; 3], names: &[Vec<String>]) -> Option<Order> {
     // A temporal adjunct can travel with the report or at the end of its
     // assertion. Keep other prepositions on each operation as arguments.
-    let cut = right.iter().position(|t| t.text == "during").unwrap_or(right.len());
+    let cut = right
+        .iter()
+        .position(|t| t.text == "during")
+        .or_else(|| {
+            right.iter().enumerate().find_map(|(i, t)| {
+                (t.text == "at"
+                    && i > 0
+                    && right[i + 1..].iter().any(|w| {
+                        matches!(
+                            w.text.as_str(),
+                            "session" | "meeting" | "hearing" | "briefing" | "review" | "clinic" | "trial" | "run" | "event"
+                        )
+                    }))
+                .then_some(i)
+            })
+        })
+        .unwrap_or(right.len());
     let (right, suffix) = right.split_at(cut);
     let (mut first, first_elided) = endpoint(text, left, names)?;
     let (mut second, second_elided) = endpoint(text, right, names)?;
@@ -326,7 +342,33 @@ fn pair(text: &str, left: &[FtsToken], right: &[FtsToken], frames: [&[FtsToken];
     if second_elided && !first.operation.possessive {
         second.operation.actor.clone_from(&first.operation.actor);
     }
-    let frame = frames.into_iter().chain([suffix]).flat_map(|part| normalized(text, part)).collect();
+    let frame_noise = |w: &str| {
+        matches!(
+            w,
+            "in" | "at"
+                | "on"
+                | "dure"
+                | "for"
+                | "of"
+                | "same"
+                | "sign"
+                | "separ"
+                | "independ"
+                | "report"
+                | "account"
+                | "minut"
+                | "record"
+                | "log"
+                | "sheet"
+                | "note"
+        )
+    };
+    let frame: Vec<String> = frames
+        .into_iter()
+        .chain([suffix])
+        .flat_map(|part| normalized(text, part))
+        .filter(|w| !frame_noise(w))
+        .collect();
     (first.operation != second.operation).then_some(Order {
         first,
         second,
@@ -346,7 +388,7 @@ fn auxiliary(word: &str) -> bool {
 fn phase(word: &str) -> Option<Phase> {
     match word {
         "began" | "begin" | "begun" | "starts" | "start" | "started" | "commenced" => Some(Phase::Start),
-        "completed" | "complete" | "finished" | "finish" | "ended" | "end" => Some(Phase::End),
+        "completed" | "complete" | "finished" | "finish" | "ended" | "end" | "closed" | "close" => Some(Phase::End),
         _ => None,
     }
 }
@@ -359,7 +401,7 @@ fn past(word: &str) -> bool {
     word.ends_with("ed")
         || matches!(
             word,
-            "began" | "begun" | "came" | "took" | "had" | "was" | "were" | "did" | "done" | "ran" | "sent" | "went"
+            "began" | "begun" | "came" | "took" | "had" | "was" | "were" | "did" | "done" | "ran" | "sent" | "went" | "read"
         )
 }
 
@@ -431,7 +473,21 @@ fn endpoint(text: &str, mut tokens: &[FtsToken], names: &[Vec<String>]) -> Optio
     } else {
         (operation, None)
     };
-    let elided = actor.is_empty() && phase.is_none() && operation.first().is_some_and(|t| finite(&t.text) || t.text.ends_with("ing"));
+    // Strip indefinite subject ("anyone voted on it" -> "vote") and trailing anaphoric "on it".
+    let (operation, had_indefinite) = match operation {
+        [indef, rest @ ..] if matches!(indef.text.as_str(), "anyone" | "someone" | "everybody" | "everyone") && !rest.is_empty() => {
+            (rest, true)
+        }
+        _ => (operation, false),
+    };
+    let operation = match operation {
+        [rest @ .., on, it] if on.text == "on" && matches!(it.text.as_str(), "it" | "them") && !rest.is_empty() => rest,
+        _ => operation,
+    };
+    let elided = !had_indefinite
+        && actor.is_empty()
+        && phase.is_none()
+        && operation.first().is_some_and(|t| finite(&t.text) || t.text.ends_with("ing"));
     let words = operation
         .iter()
         .filter(|t| !matches!(t.text.as_str(), "the" | "a" | "an" | "already") && !auxiliary(&t.text))

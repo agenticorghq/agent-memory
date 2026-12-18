@@ -554,11 +554,10 @@ fn parse_question(query: &str, topic: &HashSet<String>) -> Option<Question> {
                     // A small class of verbal properties can supply their own
                     // requested slot. An arbitrary action question stays on the
                     // ordinary path because its object type is unknown here.
-                    let relation = tail.iter().position(|t| {
-                        matches!(
-                            normalize(&t.text, fts::stem(&t.text)).as_str(),
-                            "pay" | "price" | "charge" | "quote" | "author"
-                        )
+                    let relation = tail.iter().enumerate().position(|(i, t)| {
+                        let norm = normalize(&t.text, fts::stem(&t.text));
+                        matches!(norm.as_str(), "pay" | "price" | "charge" | "quote")
+                            || norm == "author" && !tail.get(i + 1).is_some_and(|n| n.text == "down")
                     })?;
                     let relation_word = normalize(&tail[relation].text, fts::stem(&tail[relation].text));
                     if relation_word != "author" {
@@ -704,7 +703,7 @@ fn finish(mut property: Vec<String>, mut scope: Vec<String>, mut value: Value, e
             Some("duration" | "warranti") => Value::Duration,
             Some("length" | "width" | "height" | "depth") => Value::Distance,
             Some("weight") => Value::Mass,
-            Some("capac") => Value::Amount,
+            Some("capac" | "volum") => Value::Amount,
             Some("temperatur") => Value::Temperature,
             Some("voltag") => Value::Voltage,
             Some("frequenc") => Value::Frequency,
@@ -763,6 +762,12 @@ fn approximate(word: &str) -> bool {
 impl Question {
     pub(super) fn is_open(&self) -> bool {
         self.value == Value::Open
+    }
+    pub(super) fn is_passive_completion(&self) -> bool {
+        self.value == Value::Completion && self.passive
+    }
+    pub(super) fn is_status_lookup(&self) -> bool {
+        self.value == Value::Open && self.property.as_slice() == ["statu"]
     }
 }
 

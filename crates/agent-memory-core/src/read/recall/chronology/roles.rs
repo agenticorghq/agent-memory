@@ -17,16 +17,16 @@ pub(super) struct Action {
 }
 
 pub(super) struct Argument {
-    relation: String,
+    pub relation: String,
     pub terms: BTreeSet<String>,
-    head: Option<String>,
+    pub head: Option<String>,
 }
 
 pub(super) fn obliques(words: &[&str]) -> Vec<Argument> {
     let relation = |w: &str| {
         matches!(
             w,
-            "at" | "by" | "for" | "from" | "in" | "into" | "of" | "off" | "on" | "onto" | "to" | "with"
+            "along" | "at" | "by" | "for" | "from" | "in" | "into" | "of" | "off" | "on" | "onto" | "to" | "with"
         )
     };
     words
@@ -72,7 +72,10 @@ impl Argument {
     }
 
     pub(super) fn context(&self) -> bool {
-        matches!(self.relation.as_str(), "at" | "for" | "in" | "of" | "on" | "onto" | "to" | "with")
+        matches!(
+            self.relation.as_str(),
+            "along" | "at" | "for" | "in" | "of" | "on" | "onto" | "to" | "with"
+        )
     }
 
     pub(super) fn target(&self) -> bool {
@@ -119,7 +122,21 @@ impl Argument {
             && container.is_some_and(|c| {
                 matches!(
                     c,
-                    "roll" | "batch" | "set" | "pair" | "box" | "pack" | "bag" | "jar" | "tin" | "lot" | "sampl" | "collect" | "seri" | "piec" | "run"
+                    "roll"
+                        | "batch"
+                        | "set"
+                        | "pair"
+                        | "box"
+                        | "pack"
+                        | "bag"
+                        | "jar"
+                        | "tin"
+                        | "lot"
+                        | "sampl"
+                        | "collect"
+                        | "seri"
+                        | "piec"
+                        | "run"
                 ) || crate::read::recall::decision::lexicon::semantic::is_container_noun(c)
             })
             && self.names_object(head, anchors)
@@ -255,7 +272,8 @@ impl Action {
 
     pub(super) fn same_predicate(&self, observed: &Self) -> bool {
         self.predicate == observed.predicate
-            || (!self.raw_predicate.is_empty()
+            || (!(self.object.is_empty() && self.head.is_none())
+                && !self.raw_predicate.is_empty()
                 && !observed.raw_predicate.is_empty()
                 && crate::read::recall::decision::lexicon::semantic::related(&self.raw_predicate, &observed.raw_predicate))
             || self.predicate == "decid"

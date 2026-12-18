@@ -583,3 +583,131 @@ fn scalar_score_readings_and_comma_fronted_yes_no_disagreements() {
     assert!(addressed(kq, ka, kb));
     assert!(!addressed(kq, ka, &kb.replace("two", "eight")));
 }
+
+#[test]
+fn m19_disclosed_report_conflicts_and_negatives() {
+    let mut failed = Vec::new();
+    let mut check = |label: &str, name: &str, q: &str, a: &str, b: &str, want: bool| {
+        let rows = [fact(1, a), fact(2, b)];
+        let refs = [&rows[0], &rows[1]];
+        let got = claim_conflict(q, &terms(q), &[name.to_owned()], &refs).is_some();
+        if got != want {
+            eprintln!("FAIL {label}: got={got} want={want}");
+            let ca = assertions(a);
+            let cb = assertions(b);
+            eprintln!(
+                "  a_clauses={} b_clauses={} a_claim0={} a_claim1={} b_claim0={} b_claim1={}",
+                ca.len(),
+                cb.len(),
+                ca.first().is_some_and(|c| c.claims[0].is_some()),
+                ca.first().is_some_and(|c| c.claims[1].is_some()),
+                cb.first().is_some_and(|c| c.claims[0].is_some()),
+                cb.first().is_some_and(|c| c.claims[1].is_some()),
+            );
+            if let (Some(x), Some(y)) = (ca.first(), cb.first()) {
+                eprintln!("  a_words={:?} b_words={:?}", x.words, y.words);
+            }
+            failed.push(label.to_owned());
+        } else {
+            eprintln!("PASS {label}");
+        }
+    };
+    // Negative regression guard: audit p=2 no-answer-0 MUST NOT conflict on unrelated property
+    check(
+        "audit-no-answer-0",
+        "Asha Merrick",
+        "At what speed did the original Bell Street wax cylinder turn when Asha Merrick played it?",
+        "The signed custody receipt says Asha Merrick returned the Bell Street wax cylinder to its donor after the June listening session.",
+        "The auditor's signed custody report for the same June listening session says Asha Merrick kept the Bell Street wax cylinder in the archive and did not return it to its donor.",
+        false,
+    );
+    check(
+        "m89-p2",
+        "Rania Khoury",
+        "Was the scheduled station identification audible to listeners at the top of the hour on Rania Khoury's first Lantern Hour broadcast?",
+        "The signed control-room log for Rania Khoury's first Lantern Hour broadcast says the audience heard the scheduled station identification at the top of the hour.",
+        "An independently signed off-air monitor report for that same first Lantern Hour broadcast says the scheduled top-of-the-hour station identification never went out.",
+        true,
+    );
+    check(
+        "m12-p3",
+        "Milan Radović",
+        "Did Milan Radović draw with Daria Nemet on Saturday or did Nemet win?",
+        "The arbiter's signed score sheet lists the final result of Milan Radović's Saturday game against Daria Nemet as a draw.",
+        "The tournament director's signed round report lists the final result of that same Saturday game between Milan Radović and Daria Nemet as a win for Nemet.",
+        true,
+    );
+    check(
+        "m13-p1",
+        "Mina Rahmani",
+        "What was the result of Mina Rahmani's round-three game against Ari Mendoza at the Pine Valley Open?",
+        "The chief arbiter's sheet gives Mina Rahmani a win in her round-three game against Ari Mendoza at the Pine Valley Open.",
+        "The round-three score slip from the same Pine Valley Open records a draw in Mina Rahmani's game against Ari Mendoza.",
+        true,
+    );
+    check(
+        "m13-p2",
+        "Farah Bains",
+        "Did Farah Bains hand the supper to the resident in apartment 8 on the Birch Avenue trial run?",
+        "The Birch Avenue run sheet says Farah Bains handed the supper for apartment 8 directly to the resident during the evening trial run.",
+        "The ride-along volunteer says nobody answered at apartment 8 on Birch Avenue during the evening trial run and Farah Bains brought that supper back to the kitchen.",
+        true,
+    );
+    check(
+        "m14-p2",
+        "Runa Ellingsen",
+        "Did Runa Ellingsen play an extra end in the quarterfinal?",
+        "The head official's signed account of Runa Ellingsen's quarterfinal records that the teams played an extra end.",
+        "The scorers' signed account of that same quarterfinal records that Runa Ellingsen's match ended in regulation, without an extra end.",
+        true,
+    );
+    check(
+        "m14-p3",
+        "Mara Saldívar",
+        "Which oven was used for Mara Saldívar's order of sesame rolls for the Brisas lunch?",
+        "The oven operator's signed batch sheet says Mara Saldívar's order of sesame rolls for the Brisas lunch was baked entirely in oven two.",
+        "The floor supervisor's signed batch report says the same order of sesame rolls for the Brisas lunch was baked entirely in oven three, with no trays in oven two.",
+        true,
+    );
+    check(
+        "m15-p0",
+        "Anika Desai",
+        "Did Anika Desai cross the footbridge to reach the marsh plot in Tuesday morning's survey round?",
+        "The field assistant logged that Anika Desai reached the marsh plot by crossing the footbridge in Tuesday morning's survey round.",
+        "The observer logged that Anika Desai did not cross the footbridge in Tuesday morning's survey round and reached the marsh plot by the service road.",
+        true,
+    );
+    check(
+        "m15-p3",
+        "Benji Calder",
+        "Did a shelf bracket snap when Benji Calder unloaded the bowls on Sunday?",
+        "The class instructor's incident note says a shelf bracket snapped during Benji Calder's bowl unloading on Sunday.",
+        "The technician on duty logged that all shelf brackets stayed intact during Benji Calder's bowl unloading on Sunday.",
+        true,
+    );
+    check(
+        "m16-p2",
+        "Romy Calder",
+        "What was the occupied-seat count at the Orchard Steps preview right after doors closed, according to the reports Romy Calder received?",
+        "Projectionist Kit Bell's signed count for the Orchard Steps preview, taken immediately after the doors shut, is 26 occupied seats. Kit sent the figure to Romy Calder.",
+        "House manager Ivy Moss sent Romy Calder a signed count of 31 occupied seats for that same Orchard Steps preview, also taken immediately after the doors shut.",
+        true,
+    );
+    check(
+        "m16-p3",
+        "Milan Sayers",
+        "How many models were in the H7 tote at the Friday clinic handover Milan Sayers is reconciling?",
+        "Jules Pike recorded one model in the sealed H7 tote on the signed handover sheet Milan Sayers received for the Friday clinic pickup.",
+        "The Friday clinic pickup receipt countersigned by Ada Webb says the same H7 tote contained three models at that handover. Webb copied Milan Sayers on the receipt.",
+        true,
+    );
+    check(
+        "m18-p1",
+        "Raúl Mendoza",
+        "Was the red pop-up toaster working or still broken when it left Raúl Mendoza's May parish session?",
+        "The signed intake docket from Raúl Mendoza's May parish session lists the red pop-up toaster as repaired and returned in working order.",
+        "The independently signed checkout tally from Raúl Mendoza's same May parish session lists the red pop-up toaster as unrepairable and returned broken.",
+        true,
+    );
+    assert!(failed.is_empty(), "failed cases: {failed:?}");
+}

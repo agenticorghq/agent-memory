@@ -37,6 +37,55 @@ impl Claim {
         )
     }
 
+    pub(super) fn same_actor_compatible_scope(&self, other: &Self) -> bool {
+        fn action_actor(s: &Slot) -> Option<&[String]> {
+            match s {
+                Slot::Action { actor, .. } if !actor.is_empty() => Some(actor),
+                _ => None,
+            }
+        }
+        let same_actor = action_actor(&self.slot).zip(action_actor(&other.slot)).is_some_and(|(a, b)| a == b);
+        if !same_actor {
+            return false;
+        }
+        self.scope == other.scope
+            || self
+                .scope
+                .strip_prefix(other.scope.as_slice())
+                .is_some_and(|t| t.first().is_some_and(|w| w == "and"))
+            || other
+                .scope
+                .strip_prefix(self.scope.as_slice())
+                .is_some_and(|t| t.first().is_some_and(|w| w == "and"))
+    }
+
+    pub(super) fn compatible_result_categories(&self, other: &Self) -> bool {
+        let (Slot::Nominal(a), Slot::Nominal(b)) = (&self.slot, &other.slot) else {
+            return false;
+        };
+        if a.last().map(String::as_str) != Some("result")
+            || b.last().map(String::as_str) != Some("result")
+            || !matches!((&self.value, &other.value), (Value::Category(_), Value::Category(_)))
+        {
+            return false;
+        }
+        // Reject differing qualifiers right before the event noun (e.g. "doubles match" vs "singles match").
+        fn mod_before<'a>(xs: &'a [String], noun: &str) -> Option<&'a str> {
+            xs.iter()
+                .position(|w| w == noun)
+                .and_then(|i| i.checked_sub(1))
+                .map(|i| xs[i].as_str())
+        }
+        for noun in ["match", "game", "heat", "round", "bout", "race", "set"] {
+            if let (Some(ma), Some(mb)) = (mod_before(a, noun), mod_before(b, noun)) {
+                if ma != mb {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     pub(super) fn same_value(&self, other: &Self) -> bool {
         matches!((&self.value, &other.value), (Value::Amount(x), Value::Amount(y)) if x.unit == y.unit && !x.differs(y))
     }

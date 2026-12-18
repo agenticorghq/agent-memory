@@ -45,6 +45,19 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                     }));
                 }
             }
+            if let Some(j) = (i + 1..words.len()).find(|&j| gap(j).contains([':', ','])) {
+                if let Some((sub_scope, sub_actor, sub_obj)) = comparison_frame(query, &tokens[i..j], &words[i..j]) {
+                    let combined_scope = if sub_scope.is_empty() { &words[..i] } else { sub_scope };
+                    return Some(split_conjoined(&words[j..]).map(|endpoints| Pair {
+                        scope: combined_scope,
+                        actor: sub_actor,
+                        object: sub_obj,
+                        predicate: None,
+                        shared_topic: false,
+                        endpoints,
+                    }));
+                }
+            }
             if let Some(endpoints) = pair_request(&words[i..]) {
                 return Some(endpoints.map(|endpoints| Pair {
                     scope: &words[..i],
@@ -139,21 +152,20 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
     contextual_pair(query, tokens, words).or_else(|| pair_request(words)).map(|pair| {
         pair.map(|(left, right)| {
             // Trailing possessive scope on an order command ("Give the order of A and B for X's Y"):
-            let (right, scope) = if !left.contains(&"s")
-                && matches!(words.first(), Some(&("give" | "show" | "list" | "sequence" | "put" | "place")))
-            {
-                if let Some(pos) = right.iter().position(|w| *w == "for") {
-                    if pos >= 2 && right[pos + 1..].contains(&"s") {
-                        (&right[..pos], &right[pos..])
+            let (right, scope) =
+                if !left.contains(&"s") && matches!(words.first(), Some(&("give" | "show" | "list" | "sequence" | "put" | "place"))) {
+                    if let Some(pos) = right.iter().position(|w| *w == "for") {
+                        if pos >= 2 && right[pos + 1..].contains(&"s") {
+                            (&right[..pos], &right[pos..])
+                        } else {
+                            (right, &[][..])
+                        }
                     } else {
                         (right, &[][..])
                     }
                 } else {
                     (right, &[][..])
-                }
-            } else {
-                (right, &[][..])
-            };
+                };
             Pair {
                 scope,
                 actor: &[],
@@ -362,11 +374,12 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
                 )
             });
     let in_order = words.starts_with(&["in", "what", "order"]) || words.starts_with(&["what", "order"]);
-    let counted_time = (words.starts_with(&["how", "many"]) || words.starts_with(&["number", "of"]))
-        && words
-            .iter()
-            .take(5)
-            .any(|&w| matches!(w, "days" | "hours" | "minutes" | "seconds" | "weeks" | "months" | "years"));
+    let counted_time =
+        (words.starts_with(&["how", "many"]) || words.starts_with(&["for", "how", "many"]) || words.starts_with(&["number", "of"]))
+            && words
+                .iter()
+                .take(6)
+                .any(|&w| matches!(w, "days" | "hours" | "minutes" | "seconds" | "weeks" | "months" | "years"));
     let temporal_gap = (has("gap") || has("span")) && (has("time") || has("days") || has("calendar"));
     let interval = temporal_gap
         || words
@@ -383,7 +396,7 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
     if let Some(after) = words.strip_prefix(&["was"]).or_else(|| words.strip_prefix(&["were"])) {
         if let Some(i) = after.windows(2).position(|w| w == ["already", "when"]) {
             if i >= 2 && after.len() > i + 3 {
-                return Some(Some((&after[..i], &after[i + 2..])));
+                return Some(Some((&words[..i + 1], &after[i + 2..])));
             }
         }
     }
@@ -442,7 +455,7 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
     if interval {
         let separator = at("separated").or_else(|| at("separating"));
         let pair = if let Some(i) = between {
-            split(i + 1, &["and", "to"])
+            split(i + 1, &["and"]).or_else(|| split(i + 1, &["to"]))
         } else if let Some(i) = separator.filter(|i| from.is_none_or(|f| *i < f)) {
             split(i + 1, &["and", "from"])
         } else if let Some(i) = from {
@@ -461,7 +474,12 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
             {
                 Some((&right[..j], &right[j..]))
             } else {
-                Some((&words[..i], right))
+                let left = match &words[..i] {
+                    ["for", "how", "many", "days", "was" | "were" | "did", rest @ ..]
+                    | ["how", "many", "days", "was" | "were" | "did", rest @ ..] => rest,
+                    other => other,
+                };
+                Some((left, right))
             }
         } else if has("apart") {
             split(0, &["and", "or"])

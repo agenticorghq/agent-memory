@@ -7,6 +7,7 @@ mod align;
 mod occurrence;
 mod pair;
 mod request;
+mod requested;
 mod roles;
 mod source;
 
@@ -55,7 +56,11 @@ pub(super) fn select_with(
     if is_planning(words) {
         return None;
     }
-    let events_vec: Vec<&Memory> = rows.iter().copied().filter(move |m| m.kind() == Kind::Event && m.valid_from <= now).collect();
+    let events_vec: Vec<&Memory> = rows
+        .iter()
+        .copied()
+        .filter(move |m| m.kind() == Kind::Event && m.valid_from <= now)
+        .collect();
     let events = || events_vec.iter().copied();
     let tokens = &tokens[tokens.len() - words.len()..];
     if let Some(pair) = pair::select(query, tokens, words, now, events(), aligner) {
@@ -110,8 +115,10 @@ pub(super) fn select_with(
             .is_some_and(|end| i < end && matches!(w, "activity" | "event" | "milestone" | "work" | "change" | "part" | "step" | "task"));
         let generic_change = question_noun.is_some_and(|end| i > end && w == "make" && subject[..end].contains(&"change"));
         let occurrence = milestone && matches!(w, "finish" | "complete" | "accomplish" | "reach");
-        let wrapper =
-            focused && matches!(w, "dated" | "held" | "only" | "entry" | "record") || completed.is_some_and(|j| i == j || i == j + 1);
+        let wrapper = focused && matches!(w, "dated" | "held" | "only" | "entry" | "record")
+            || completed.is_some_and(|j| i == j || i == j + 1)
+            || question_noun.is_some_and(|end| i > end && w == "handle")
+            || matches!(w, "regarding" | "off" | "up");
         (!calendar_word(subject, i) && !generic_category && !generic_change && !occurrence && !wrapper).then_some(w)
     }));
     if focused && topic.is_empty() {
@@ -129,7 +136,7 @@ pub(super) fn select_with(
     };
     let action = if focused && words.first() == Some(&"did") && !names_occurrence {
         action(subject)
-    } else if !milestone && completed.is_none() && words.starts_with(&["what", "did"]) {
+    } else if !milestone && completed.is_none() && words.starts_with(&["what", "did"]) && !words.contains(&"do") {
         // The unknown can be the patient of a named action. Preserve the
         // actor when the query says “What did Kim sign off on yesterday?”
         action(&words[1..]).filter(|action| !action.actor.is_empty())
@@ -140,21 +147,46 @@ pub(super) fn select_with(
         let rest = &subject[start + 1..];
         let end = completed.map(|i| i - start - 1).or_else(|| {
             rest.iter()
-                .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make" | "reach"))
-        })?;
-        Some(terms(
-            rest[..end]
-                .iter()
-                .copied()
-                .enumerate()
-                .filter_map(|(i, w)| (!calendar_word(rest, i)).then_some(w)),
-        ))
+                .position(|w| matches!(*w, "do" | "complete" | "finish" | "accomplish" | "make" | "reach" | "handle"))
+        });
+        if let Some(end) = end {
+            return Some(terms(
+                rest[..end]
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .filter_map(|(i, w)| (!calendar_word(rest, i)).then_some(w)),
+            ));
+        }
+        // Embedded indirect question: "what <Actor> did to/with <Obj> yesterday?"
+        if start > 1 && subject[0] == "what" && subject[start] == "did" {
+            let embedded = terms(
+                subject[1..start]
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .filter_map(|(i, w)| (!calendar_word(&subject[1..start], i)).then_some(w)),
+            );
+            if !embedded.is_empty() {
+                return Some(embedded);
+            }
+        }
+        None
     });
     let target = question_noun.and_then(|i| {
         let rest = &subject[i + 1..];
         let i = rest.windows(2).position(|w| matches!(w, ["do", "to" | "with"]))?;
         let with = rest[i + 1] == "with";
         let rest = &rest[i + 2..];
+        // "do to protect his raspberries" / "do to wrap up X" is an infinitive purpose clause,
+        // NOT "do to <object>". Require a determiner or proper noun after "do to".
+        if !with
+            && !rest
+                .first()
+                .is_some_and(|w| matches!(*w, "the" | "a" | "an" | "his" | "her" | "their" | "its" | "this" | "that"))
+        {
+            return None;
+        }
         let target: Vec<_> = rest
             .iter()
             .enumerate()
@@ -166,7 +198,18 @@ pub(super) fn select_with(
     });
     let matches_action = |observed: &source::Action, local: &BTreeSet<String>| {
         action.as_ref().is_some_and(|action| {
-            action.matches(observed) && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
+            let approval_doc = observed.object.iter().any(|w| {
+                matches!(
+                    w.as_str(),
+                    "certif" | "approv" | "accept" | "releas" | "permit" | "readi" | "clearance"
+                )
+            });
+            let pred_ok = action.matches(observed)
+                || (action.actor == observed.actor
+                    && ((action.wording.contains("sign") && observed.predicate == "sign" && approval_doc)
+                        || (subject.windows(2).any(|w| w == ["put", "up"])
+                            && matches!(observed.predicate.as_str(), "post" | "hang" | "mount" | "instal"))));
+            pred_ok && topic.iter().all(|term| local.contains(term) || action.wording.contains(term))
         })
     };
     let mut denials = BTreeSet::new();
@@ -205,7 +248,14 @@ pub(super) fn select_with(
                                                 && &action.actor == actor
                                                 && topic.is_subset(local)
                                                 && target.as_ref().is_none_or(|((anchors, head), with)| {
+                                                    let companion_subject = *with
+                                                        && m.text.contains(". ")
+                                                        && m.text.split_once(". ").is_some_and(|(s0, _)| {
+                                                            let s0_terms = terms(fts::unicode61(s0).iter().map(|t| t.text.as_str()));
+                                                            anchors.is_subset(&s0_terms)
+                                                        });
                                                     (head == &action.head && anchors.is_subset(&action.object))
+                                                        || companion_subject
                                                         || action.arguments.iter().any(|arg| {
                                                             (arg.target()
                                                                 || *with && arg.instrument()
@@ -243,6 +293,9 @@ pub(super) fn select_with(
 }
 
 fn is_planning(words: &[&str]) -> bool {
+    if words.starts_with(&["in", "what", "order"]) {
+        return false;
+    }
     matches!(words.first(), Some(&("remind" | "schedule" | "plan")))
         || words.windows(2).any(|w| {
             matches!(

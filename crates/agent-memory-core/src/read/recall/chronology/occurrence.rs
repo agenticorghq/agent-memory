@@ -28,8 +28,10 @@ pub(super) fn denied(words: &[&str]) -> bool {
 pub(super) fn assertion(words: &[&str]) -> Option<Assertion> {
     if words.is_empty()
         || words.iter().enumerate().any(|(i, w)| {
-            matches!(*w, "planned" | "postponed" | "cancelled" | "canceled" | "scheduled" | "rescheduled")
-                && !(i > 0 && matches!(words[i - 1], "as" | "a" | "an" | "the") && past_occurrence(&words[..i]))
+            matches!(
+                *w,
+                "planned" | "proposed" | "postponed" | "cancelled" | "canceled" | "scheduled" | "rescheduled"
+            ) && !(i > 0 && matches!(words[i - 1], "as" | "a" | "an" | "the") && past_occurrence(&words[..i]))
         })
         || words.windows(2).any(|w| {
             matches!(
@@ -50,7 +52,7 @@ pub(super) fn assertion(words: &[&str]) -> Option<Assertion> {
                         | "attempted",
                     "to"
                 ] | [
-                    "discussed" | "discussing" | "considered" | "considering" | "proposed" | "proposing" | "suggested",
+                    "discussed" | "discussing" | "considered" | "considering" | "proposing" | "suggested",
                     _
                 ] | ["would" | "could" | "might" | "should" | "maybe" | "perhaps" | "apparently", _]
                     | ["may", "have" | "be" | "not"]

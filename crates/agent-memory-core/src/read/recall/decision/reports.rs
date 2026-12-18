@@ -114,8 +114,8 @@ fn assertion<'a>(text: &str, tokens: &'a [FtsToken], prefix_has_doc: bool) -> (&
             if tokens[..i].iter().any(|t| {
                 matches!(
                     t.text.as_str(),
-                    "not" | "never" | "no" | "without" | "might" | "could" | "if" | "whether" | "may" | "will" | "would" | "didn" | "wasn"
-                )
+                    "not" | "never" | "no" | "without" | "might" | "could" | "if" | "whether" | "will" | "would" | "didn" | "wasn"
+                ) || (t.text == "may" && !text[t.start..t.end].starts_with(char::is_uppercase))
             }) {
                 return (&tokens[..0], &tokens[..0]);
             }
@@ -385,94 +385,8 @@ fn choice(query: &[FtsToken]) -> Option<(String, String)> {
     (left != right).then_some((left, right))
 }
 
-/// Separate the interrogative head and source attribution from the
-/// qualifiers. Keep modifiers ("standard", "winter", ...) binding.
-pub(super) fn qualifiers(query: &str, topic: &Words) -> Words {
-    let tokens = fts::unicode61(query);
-    let mut anchors = topic.clone();
-    // In a bare agreement question, a count of the reports does not
-    // qualify the subject of their assertions.
-    if let Some((i, _)) = tokens
-        .iter()
-        .enumerate()
-        .find(|(_, t)| matches!(t.text.as_str(), "agree" | "disagree" | "conflict"))
-    {
-        if matches!(&tokens[..i], [aux, prefix @ .., source]
-            if matches!(aux.text.as_str(), "do" | "does" | "did")
-                && matches!(source.text.as_str(), "reports" | "accounts" | "sources" | "statements")
-                && prefix.iter().all(|t| matches!(t.text.as_str(), "the" | "these" | "those" | "both" | "two" | "2")))
-            && tokens
-                .get(i + 1)
-                .is_some_and(|t| matches!(t.text.as_str(), "on" | "about" | "over"))
-        {
-            let subject = terms(&query[tokens[i + 1].end..]);
-            anchors.retain(|w| subject.contains(w));
-            return anchors;
-        }
-    }
-    if tokens.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which")) {
-        if let Some(i) = tokens.iter().position(|t| matches!(t.text.as_str(), "do" | "does" | "did")) {
-            if (2..=5).contains(&i) {
-                anchors.remove(&fts::stem(&tokens[i - 1].text));
-            }
-        }
-    }
-    // Strip discourse planning filler ("on the day we're planning for") and verb particles
-    // ("put down", "set out") so they do not hide two genuinely competing alternatives.
-    for w in tokens.windows(2) {
-        if matches!(w[0].text.as_str(), "put" | "set" | "write" | "lay") && matches!(w[1].text.as_str(), "down" | "out" | "up") {
-            anchors.remove(&fts::stem(&w[1].text));
-        }
-    }
-    if tokens.windows(3).any(|w| w[0].text == "we" && w[1].text == "re" && w[2].text == "planning") {
-        for word in ["we", "re", "plan", "day"] {
-            anchors.remove(word);
-        }
-    }
-    if tokens
-        .iter()
-        .any(|t| matches!(t.text.as_str(), "agree" | "disagree" | "conflict" | "contradict"))
-    {
-        for (i, t) in tokens.iter().enumerate() {
-            if matches!(t.text.as_str(), "reports" | "accounts" | "sources" | "statements") {
-                anchors.remove(&fts::stem(&t.text));
-                if i > 0 && tokens[i - 1].text.ends_with("ing") {
-                    anchors.remove(&fts::stem(&tokens[i - 1].text));
-                }
-            }
-        }
-    }
-    anchors
-}
-
-fn generic_action(w: &str) -> bool {
-    matches!(
-        w,
-        "put"
-            | "use"
-            | "set"
-            | "give"
-            | "show"
-            | "finish"
-            | "place"
-            | "start"
-            | "specifi"
-            | "record"
-            | "reserv"
-            | "book"
-            | "befor"
-            | "after"
-            | "down"
-            | "out"
-            | "stock"
-    )
-}
-
-// Distinguishing a season, a named product variant or a destination
-// matters more than which reporting verb a particular source uses.
-pub(super) fn same_qualifiers(topic: &Words, a: &Words, b: &Words) -> bool {
-    topic.iter().all(|w| a.contains(w) == b.contains(w) || generic_action(w))
-}
+use semantic::generic_action;
+pub(super) use semantic::{qualifiers, same_qualifiers};
 
 fn possessive(text: &str, tokens: &[FtsToken]) -> bool {
     tokens.windows(2).any(|p| {
@@ -486,14 +400,43 @@ fn starts_with_name(tokens: &[FtsToken], name: &[String]) -> bool {
 
 // An explicit actor can also be the author of a report about somebody
 // else. Compare only the attributed clause and keep active/passive roles.
-fn binds_actor(tokens: &[FtsToken], names: &[Vec<String>]) -> bool {
-    names.iter().any(|name| {
+fn binds_actor(clause: &Clause<'_>, names: &[Vec<String>]) -> bool {
+    let tokens = &clause.tokens[clause.claim.clone()];
+    let direct = names.iter().any(|name| {
         starts_with_name(tokens, name)
             || tokens
                 .iter()
                 .enumerate()
                 .any(|(i, t)| t.text == "by" && starts_with_name(&tokens[i + 1..], name))
-    })
+    });
+    if direct {
+        return true;
+    }
+    // When a third-party reporter/document introduces the assertion (e.g. "The arbiter's
+    // signed score sheet lists the final result of X's game...", "The volunteer says
+    // nobody answered ... and X brought..."), accept X inside the claim or `of X's ...`
+    // scope so long as X is not the report's own author prefix.
+    let prefix = &clause.tokens[..clause.claim.start];
+    let author_is_name = names.iter().any(|name| starts_with_name(prefix, name));
+    if author_is_name {
+        return false;
+    }
+    let in_claim = names.iter().any(|name| {
+        tokens.windows(name.len()).enumerate().any(|(i, w)| {
+            starts_with_name(w, name)
+                && (i == 0
+                    || matches!(
+                        tokens[i - 1].text.as_str(),
+                        "and" | "of" | "for" | "between" | "that" | "says" | "said" | "logged"
+                    ))
+        })
+    });
+    let in_of_scope = names.iter().any(|name| {
+        prefix
+            .windows(name.len() + 1)
+            .any(|w| w[0].text == "of" && starts_with_name(&w[1..], name))
+    });
+    in_claim || in_of_scope
 }
 
 /// A report about another owner's object is not proof just because
@@ -561,7 +504,7 @@ pub(super) fn claim_conflict<'a>(query: &str, topic: &Words, names: &[String], r
     let scoped_claims = |m: &'a Memory| {
         let mut clauses = assertions(&m.text);
         if asks_actor {
-            clauses.retain(|c| binds_actor(&c.tokens[c.claim.clone()], &names));
+            clauses.retain(|c| binds_actor(c, &names));
         }
         clauses
     };
@@ -710,7 +653,14 @@ fn selection(tokens: &[FtsToken], names: &[String], question: bool) -> Option<St
 
 /// Compare direct facts on one proposition. Exclude typed state and
 /// multi-part requests. Specific property questions have a separate guard.
-pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &[String], rows: &[&Memory]) -> Option<Decision> {
+pub(super) fn competing(
+    query: &str,
+    topic: &Words,
+    qualifiers: &Words,
+    names: &[String],
+    rows: &[&Memory],
+    aligner: &super::semantic::SpanAligner<'_>,
+) -> Option<Decision> {
     let mut facts = rows.iter().filter(|m| m.kind() == Kind::Fact && m.triple.is_none());
     let first = facts.next()?;
     let second = facts.next()?;
@@ -727,10 +677,10 @@ pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &
     let core: Words = qualifiers.iter().filter(|w| !generic_action(w)).cloned().collect();
     let basis = if core.len() >= 2 { &core } else { topic };
     let choice = matches!(wh, "what" | "which").then(|| selection(&tokens, names, true)).flatten();
-    let mut rows: Vec<_> = [first, second]
-        .into_iter()
-        .chain(facts)
-        .filter_map(|m| {
+    let fact_list: Vec<&Memory> = [first, second].into_iter().chain(facts).copied().collect();
+    let mut rows: Vec<_> = fact_list
+        .iter()
+        .filter_map(|&m| {
             let mut words = terms(&m.text);
             if let Some(verb) = &choice {
                 let tokens = fts::unicode61(&m.text);
@@ -742,30 +692,32 @@ pub(super) fn competing(query: &str, topic: &Words, qualifiers: &Words, names: &
             }
             let aligned = topic.intersection(&words).count();
             let core_aligned = basis.intersection(&words).count();
-            (aligned > 0).then_some((m.rid, words, aligned, core_aligned))
+            (aligned > 0).then_some((m, words, aligned, core_aligned))
         })
         .collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.2));
-    let [(rid, a, _, cn), (other, b, m, cm), ..] = rows.as_slice() else {
-        return None;
-    };
-    if *m < 2 || *cm < 2 || cn.abs_diff(*cm) > 1 || rows.get(2).is_some_and(|r| r.2 >= *m) || a.is_subset(b) || b.is_subset(a) {
-        return None;
+    if let [(m1, a, _, cn), (m2, b, m, cm), ..] = rows.as_slice() {
+        let shared = basis.iter().filter(|x| a.contains(*x) && b.contains(*x)).count();
+        let exact_ok = *m >= 2
+            && *cm >= 2
+            && cn.abs_diff(*cm) <= 1
+            && !rows.get(2).is_some_and(|r| r.2 >= *m)
+            && !a.is_subset(b)
+            && !b.is_subset(a)
+            && shared >= 2
+            && shared + 1 >= (*cn).max(*cm)
+            && same_qualifiers(qualifiers, a, b)
+            && matches!(wh, "what" | "which" | "when" | "where");
+        if exact_ok {
+            let da = a.difference(b).count();
+            let db = b.difference(a).count();
+            if shared * 2 >= basis.len() && da > 0 && db > 0 && (da >= 2 || db >= 2) && da + db >= 4 {
+                return Some(Decision::Alternatives([m1.rid, m2.rid]));
+            }
+        }
     }
-    let shared = basis.iter().filter(|x| a.contains(*x) && b.contains(*x)).count();
-    if shared < 2 || shared + 1 < (*cn).max(*cm) {
-        return None;
-    }
-    if !same_qualifiers(qualifiers, a, b) {
-        return None;
-    }
-    if !matches!(wh, "what" | "which" | "when" | "where") || shared < 2 {
-        return None;
-    }
-    if shared * 2 < basis.len() || a.difference(b).count() < 2 || b.difference(a).count() < 2 {
-        return None;
-    }
-    Some(Decision::Alternatives([*rid, *other]))
+    let fact_words: Vec<(&Memory, Words)> = rows.into_iter().map(|(m, w, _, _)| (m, w)).collect();
+    semantic::competing_context_pair(wh, basis, names, &fact_words, aligner).map(Decision::Alternatives)
 }
 
 #[cfg(test)]

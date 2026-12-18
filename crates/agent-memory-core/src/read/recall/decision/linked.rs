@@ -65,7 +65,7 @@ fn request(query: &str) -> Option<Request<'_>> {
     // A second clause can omit the referent in a coordinated question.
     // Require two independently anchored clauses and one bridge below.
     let implicit = !reference
-        && place
+        && (place || object)
         && fts::unicode61(&query[first.len()..])
             .first()
             .is_some_and(|t| matches!(t.text.as_str(), "and" | "then"));
@@ -278,8 +278,24 @@ fn anchors(query: &str, names: &[String]) -> HashSet<String> {
 }
 
 fn assertion(text: &str) -> bool {
+    if text.contains(['?', '？', '"', '“', '”', '‘', '«', '»', '`']) {
+        return false;
+    }
     let words = fts::unicode61(text);
-    !text.contains(['?', '？', '"', '“', '”', '‘', '«', '»', '`']) && !super::attribute::is_prospective_or_denied(&words)
+    if !super::attribute::is_prospective_or_denied(&words) {
+        return true;
+    }
+    // A completed past-tense delegation ("X handed over Y to Z, who will take it through approval")
+    // may have a future-tense non-restrictive relative clause after ", who will".
+    if let Some((main, rel)) = text.split_once(", who ") {
+        let main_words = fts::unicode61(main);
+        let rel_words = fts::unicode61(rel);
+        let rel_denied = rel_words
+            .iter()
+            .any(|t| matches!(t.text.as_str(), "not" | "never" | "no" | "without" | "neither" | "cannot"));
+        return !main_words.is_empty() && !rel_denied && !super::attribute::is_prospective_or_denied(&main_words);
+    }
+    false
 }
 
 fn names_entity(text: &str, forms: &[String]) -> bool {
@@ -369,25 +385,65 @@ fn focus_direct_object(query: &str, keys: &HashSet<String>) -> Vec<String> {
 // Stop before any embedded owner name ("the appeals Gareth Okafor refers").
 fn focus(query: &str, keys: &HashSet<String>, owner_tokens: &HashSet<String>) -> Vec<String> {
     let tokens = fts::unicode61(query);
-    let Some(start) = tokens
+    // Drop trailing relative clauses ("for readers who miss the van") so their embedded
+    // nouns do not shadow the direct object of the question ("requested items").
+    let rel_cut = tokens
+        .iter()
+        .enumerate()
+        .skip(2)
+        .find(|(_, t)| matches!(t.text.as_str(), "who" | "whom"))
+        .map(|(i, _)| {
+            if i >= 2 && matches!(tokens[i - 2].text.as_str(), "for" | "of" | "to" | "by") {
+                i - 2
+            } else {
+                i
+            }
+        })
+        .unwrap_or(tokens.len());
+    let tokens = &tokens[..rel_cut];
+    let extract_after = |start: usize| -> Vec<String> {
+        tokens[start..]
+            .iter()
+            .take_while(|t| {
+                !owner_tokens.contains(&t.text)
+                    && !matches!(
+                        t.text.as_str(),
+                        "for" | "of" | "in" | "at" | "on" | "as" | "with" | "to" | "from" | "are" | "is" | "which" | "that" | "who"
+                    )
+            })
+            .filter(|t| !matches!(t.text.as_str(), "kept" | "stored" | "located" | "found" | "held"))
+            .map(|w| fts::stem(&w.text))
+            .filter(|w| keys.contains(w))
+            .collect()
+    };
+    if let Some(start) = tokens
         .iter()
         .rposition(|t| matches!(t.text.as_str(), "its" | "his" | "her" | "their" | "s" | "the"))
-    else {
-        return Vec::new();
-    };
-    tokens[start + 1..]
-        .iter()
-        .take_while(|t| {
-            !owner_tokens.contains(&t.text)
-                && !matches!(
-                    t.text.as_str(),
-                    "for" | "of" | "in" | "at" | "on" | "as" | "with" | "to" | "from" | "are" | "is" | "which" | "that" | "who"
-                )
-        })
-        .filter(|t| !matches!(t.text.as_str(), "kept" | "stored" | "located" | "found" | "held"))
-        .map(|w| fts::stem(&w.text))
-        .filter(|w| keys.contains(w))
-        .collect()
+    {
+        let mut obj = extract_after(start + 1);
+        // "that person's list of approved swaps" -> prefer the content NP after "of" over bare "list".
+        if obj.len() == 1
+            && matches!(obj[0].as_str(), "list" | "set" | "copi" | "box" | "folder" | "binder")
+            && tokens.get(start + 2).is_some_and(|t| t.text == "of")
+        {
+            let content = extract_after(start + 3);
+            if !content.is_empty() {
+                obj = content;
+            }
+        }
+        if !obj.is_empty() {
+            return obj;
+        }
+    }
+    if let Some(v) = tokens.iter().position(|t| {
+        matches!(
+            t.text.as_str(),
+            "leave" | "leaves" | "keep" | "keeps" | "store" | "stores" | "put" | "puts" | "hold" | "holds"
+        )
+    }) {
+        return extract_after(v + 1);
+    }
+    Vec::new()
 }
 
 fn target(q: &Request<'_>, owner_names: &[String], forms: &[String], first: &HashSet<String>, anchor: &HashSet<String>) -> HashSet<String> {
@@ -523,7 +579,12 @@ fn method_witness(text: &str, keys: &HashSet<String>, forms: &[String]) -> bool 
 }
 
 fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bool) -> bool {
-    text.split_inclusive(['.', '!', ';', '?', '？', '\n']).any(|s| {
+    let sents: Vec<&str> = text
+        .split_inclusive(['.', '!', ';', '?', '？', '\n'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let single = sents.iter().any(|&s| {
         if !assertion(s) {
             return false;
         }
@@ -555,7 +616,32 @@ fn located(text: &str, keys: &HashSet<String>, forms: &[String], destination: bo
                 && (keys.iter().all(|k| anchor_has(&before, k))
                     || (keys.iter().all(|k| anchor_has(&place, k)) && s[first.start..].starts_with(char::is_uppercase)))
         })
-    })
+    });
+    if single {
+        return true;
+    }
+    // Two-sentence continuation for the same named entity ("X brings his own measurement sheets...
+    // A blank set lives in the zip pocket of his broom bag."): require entity in sentence 1,
+    // location + at least one key in sentence 2, and all keys covered across s0 + s1_before.
+    if sents.len() == 2 && assertion(sents[0]) && assertion(sents[1]) && names_entity(sents[0], forms) {
+        let s0_terms = terms(sents[0]);
+        let s1 = sents[1];
+        let tokens = fts::unicode61(s1);
+        return tokens.iter().enumerate().any(|(i, t)| {
+            if i == 0 || i + 1 == tokens.len() || !place_marker(&t.text) {
+                return false;
+            }
+            let tail = &tokens[i + 1..];
+            if !place_value(tail) {
+                return false;
+            }
+            let s1_before = terms(&s1[..t.start]);
+            let place = terms(&s1[t.end..]);
+            let combined: HashSet<String> = s0_terms.union(&s1_before).cloned().collect();
+            !place.is_subset(keys) && keys.iter().any(|k| anchor_has(&s1_before, k)) && keys.iter().all(|k| anchor_has(&combined, k))
+        });
+    }
+    false
 }
 
 pub(super) fn select(
@@ -663,7 +749,7 @@ pub(super) fn select(
                 target(&q, names, forms, &first, &words)
             };
             if keys.is_empty()
-                || implicit && repeated.is_none() && keys.len() < 2
+                || implicit && repeated.is_none() && !q.object && keys.len() < 2
                 || q.two_places && !located(&anchor.text, &keys, forms, true)
             {
                 continue;

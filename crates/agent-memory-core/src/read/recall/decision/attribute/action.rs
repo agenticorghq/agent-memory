@@ -47,8 +47,43 @@ pub(super) fn parse(query: &str, tokens: &[FtsToken], topic: &HashSet<String>) -
                 .unwrap_or(subject.len());
             (Value::Calendar, relation, &subject[..end])
         }
-        "who" if body.first().is_some_and(|t| !auxiliary(&t.text) && inflected(&t.text)) => (Value::Person, 0, &body[..0]),
-        "which" if body.len() > 2 && !auxiliary(&body[1].text) && active(&body[1].text) => (Value::Person, 1, &body[..0]),
+        "who"
+            if body.first().is_some_and(|t| {
+                !auxiliary(&t.text)
+                    && inflected(&t.text)
+                    && !(matches!(t.text.as_str(), "offered" | "volunteered") && body.get(1).is_some_and(|n| n.text == "to"))
+            }) =>
+        {
+            (Value::Person, 0, &body[..0])
+        }
+        "which"
+            if body.len() > 2
+                && !auxiliary(&body[1].text)
+                && active(&body[1].text)
+                && !super::super::lexicon::semantic::is_container_noun(&body[0].text)
+                && !matches!(
+                    body[0].text.as_str(),
+                    "shelf"
+                        | "drawer"
+                        | "cabinet"
+                        | "rack"
+                        | "room"
+                        | "hall"
+                        | "desk"
+                        | "table"
+                        | "bench"
+                        | "hook"
+                        | "peg"
+                        | "bin"
+                        | "box"
+                        | "tin"
+                        | "tray"
+                        | "pocket"
+                        | "stand"
+                ) =>
+        {
+            (Value::Person, 1, &body[..0])
+        }
         "has" | "have" | "had" => {
             // In a perfect question, the participle is after the subject.
             // In the passive the auxiliary marks it explicitly.

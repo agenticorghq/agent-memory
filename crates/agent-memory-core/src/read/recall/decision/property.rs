@@ -69,6 +69,7 @@ pub(super) fn select(
     snippets: &[(usize, &Snippet)],
     historical: bool,
     proof: &mut Proof,
+    aligner: &super::semantic::SpanAligner<'_>,
 ) -> Result<Option<Decision>, StoreError> {
     let Some(question) = attribute::parse(query, topic) else {
         return Ok(None);
@@ -146,10 +147,47 @@ pub(super) fn select(
         }
     }
     let mut decision = Decision::selected(ids, selected);
+    if matches!(decision, Decision::Abstain) && question.is_passive_completion() {
+        let matched: Vec<_> = rows
+            .iter()
+            .filter(|m| super::ground::semantic::logged_state(query, &m.text))
+            .map(|m| m.rid)
+            .collect();
+        let snips: Vec<_> = snippets
+            .iter()
+            .filter(|(_, s)| super::ground::semantic::logged_state(query, &s.text))
+            .map(|(i, _)| *i)
+            .collect();
+        if !matched.is_empty() || !snips.is_empty() {
+            return Ok(Some(Decision::selected(matched, snips)));
+        }
+    }
+    if matches!(decision, Decision::Abstain) && question.is_status_lookup() {
+        let matched: Vec<_> = rows
+            .iter()
+            .filter(|m| super::ground::semantic::reported_status(query, &m.text))
+            .map(|m| m.rid)
+            .collect();
+        let snips: Vec<_> = snippets
+            .iter()
+            .filter(|(_, s)| super::ground::semantic::reported_status(query, &s.text))
+            .map(|(i, _)| *i)
+            .collect();
+        if !matched.is_empty() || !snips.is_empty() {
+            return Ok(Some(Decision::selected(matched, snips)));
+        }
+    }
     if matches!(decision, Decision::Abstain) && question.is_open() {
-        let qualifiers = super::reports::qualifiers(query, topic);
-        if let Some(alt) = super::reports::competing(query, topic, &qualifiers, names, rows) {
-            return Ok(Some(alt));
+        let qtoks = crate::text::fts::unicode61(query);
+        let copular_what = matches!(qtoks.first().map(|t| t.text.as_str()), Some("what" | "which"))
+            && qtoks
+                .get(1)
+                .is_some_and(|t| matches!(t.text.as_str(), "is" | "was" | "are" | "were"));
+        if !copular_what {
+            let qualifiers = super::reports::qualifiers(query, topic);
+            if let Some(alt) = super::reports::competing(query, topic, &qualifiers, names, rows, aligner) {
+                return Ok(Some(alt));
+            }
         }
     }
     if let Decision::Supported { conflict, .. } = &mut decision {
