@@ -395,8 +395,15 @@ pub(super) fn decide(
     }
     if !typed_preference || !preference::application(query) {
         if let Some(choice) = preference::select(query, &names, &eligible) {
-            *operator = Operator::Preference;
-            return Ok(review.resolve(choice, operator, proof));
+            let fallback_typed = typed_preference
+                && matches!(choice, Decision::Abstain)
+                && !fts::unicode61(query)
+                    .iter()
+                    .any(|t| matches!(t.text.as_str(), "unless" | "except" | "not" | "never" | "without" | "previously" | "formerly"));
+            if !fallback_typed {
+                *operator = Operator::Preference;
+                return Ok(review.resolve(choice, operator, proof));
+            }
         }
     }
     // Both witnesses must already be eligible. A linked question may
@@ -409,11 +416,20 @@ pub(super) fn decide(
     }
     if typed_preference {
         *operator = Operator::Preference;
+        let scored: Vec<_> = eligible
+            .iter()
+            .filter_map(|m| {
+                let m_terms = terms(&m.text);
+                let hits = m_terms.intersection(&topic).count();
+                (hits > 0).then_some((m.rid, hits))
+            })
+            .collect();
+        let best = scored.iter().map(|&(_, h)| h).max().unwrap_or(0);
         return Ok(Decision::selected(
-            eligible
-                .iter()
-                .filter(|m| !terms(&m.text).is_disjoint(&topic))
-                .map(|m| m.rid)
+            scored
+                .into_iter()
+                .filter(|&(_, h)| best > 0 && (h == best || (best >= 3 && h + 1 >= best)))
+                .map(|(rid, _)| rid)
                 .collect(),
             vec![],
         ));

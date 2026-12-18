@@ -253,7 +253,7 @@ pub(super) fn features(query: &str, observation: &str) -> Option<Features> {
     inputs[INVERTED] = i8::from(inverted);
     inputs[REBOUND] = i8::from(rebound);
     inputs[NEGATED] = i8::from(negated(query) != negated(evidence));
-    inputs[TENTATIVE] = i8::from(tentative(evidence));
+    inputs[TENTATIVE] = i8::from(!tentative(query) && tentative(evidence));
     Some(inputs)
 }
 

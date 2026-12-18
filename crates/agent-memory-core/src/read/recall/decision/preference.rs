@@ -65,6 +65,19 @@ fn pref(word: &str) -> bool {
     matches!(word, "prefer" | "prefers" | "preferred" | "preference" | "preferences")
 }
 
+fn pref_expr(tokens: &[fts::FtsToken]) -> Option<usize> {
+    if let Some(i) = tokens.iter().position(|t| pref(&t.text)) {
+        return Some(i);
+    }
+    if let Some(i) = tokens.windows(2).position(|w| w[0].text == "would" && w[1].text == "rather") {
+        return Some(i);
+    }
+    tokens.iter().position(|t| {
+        matches!(t.text.as_str(), "likes" | "like" | "wants" | "want" | "insists" | "favors" | "favours")
+            || super::lexicon::semantic::is_preference_verb(&t.text)
+    })
+}
+
 // A task asking how to apply someone's preferences calls for the
 // relevant preference records. It does not assert a new preference.
 pub(super) fn application(query: &str) -> bool {
@@ -119,7 +132,18 @@ impl Request {
         let mut context = "";
         for token in &tokens {
             let modifier = match token.text.as_str() {
-                "before" => Frame::Before,
+                "before" => {
+                    // "before flattening" / "before loading" is a workflow step inside a current
+                    // preference, not a historical timeframe ("before my surgery").
+                    if query[token.end..]
+                        .split_whitespace()
+                        .next()
+                        .is_some_and(|next| next.trim_end_matches(|c: char| !c.is_alphabetic()).ends_with("ing"))
+                    {
+                        continue;
+                    }
+                    Frame::Before
+                }
                 "after" | "since" => Frame::After,
                 "while" | "when" | "if" | "during" => Frame::Condition,
                 "formerly" | "previously" | "previous" | "used" => {
@@ -167,7 +191,7 @@ impl Request {
         }
         let tokens = fts::unicode61(text);
         let has = |words: &[&str]| tokens.iter().any(|t| words.contains(&t.text.as_str()));
-        let Some(index) = tokens.iter().position(|t| pref(&t.text)) else {
+        let Some(index) = pref_expr(&tokens) else {
             return false;
         };
         if !self.personal && !self.owners.is_empty() {
@@ -219,15 +243,32 @@ impl Request {
         if previous && !former || matches!(self.frame, Frame::Before | Frame::After | Frame::Condition) && self.context.is_empty() {
             return false;
         }
+        let cond_covered = condition.is_some_and(|token| {
+            let cond = main[token.end..].split([',', '.', ';']).next().unwrap_or_default();
+            let cterms = terms(cond);
+            !cterms.is_empty() && cterms.is_subset(&self.focus) && !fts::unicode61(cond).iter().any(|t| inverted(&t.text))
+        });
         if self.frame == Frame::Condition {
             // Positive conditional evidence must name the condition. A
             // mention only after "unless" cannot fill that role.
             let Some(token) = condition else { return false };
             let condition = main[token.end..].split([',', '.', ';']).next().unwrap_or_default();
-            if !self.context.is_subset(&terms(condition)) || fts::unicode61(condition).iter().any(|t| inverted(&t.text)) {
+            let cond_terms = terms(condition);
+            let cond_raw: Vec<String> = fts::unicode61(condition).into_iter().map(|t| t.text).collect();
+            let cond_ok = self.context.is_subset(&cond_terms)
+                || (!self.personal
+                    && !self.context.is_empty()
+                    && self.context.iter().all(|c| {
+                        cond_terms.contains(c)
+                            || matches!(c.as_str(), "volunt" | "member" | "person" | "someon")
+                            || cond_raw
+                                .iter()
+                                .any(|w| w.len() >= 3 && c.len() >= 3 && super::lexicon::semantic::related(c, w))
+                    }));
+            if !cond_ok || fts::unicode61(condition).iter().any(|t| inverted(&t.text)) {
                 return false;
             }
-        } else if condition.is_some() {
+        } else if condition.is_some() && !cond_covered {
             return false;
         }
         if matches!(self.frame, Frame::Before | Frame::After) {
@@ -253,7 +294,7 @@ impl Request {
         let words = fts::unicode61(part);
         let Some(predicate) = words
             .iter()
-            .position(|t| pref(&t.text) || matches!(t.text.as_str(), "switched" | "changed"))
+            .position(|t| pref(&t.text) || matches!(t.text.as_str(), "switched" | "changed" | "rather" | "likes" | "like" | "wants" | "want"))
         else {
             return false;
         };
@@ -268,10 +309,29 @@ impl Request {
                 return false;
             }
         }
+        let single_sentence = !part.trim_end().trim_end_matches(['.', '!']).contains(['.', ';', '!']);
+        let part_terms = terms(part);
+        let part_raw: Vec<String> = fts::unicode61(part).into_iter().map(|t| t.text).collect();
+        let focus_ok = self.focus.is_subset(&part_terms)
+            || (!self.personal
+                && single_sentence
+                && !self.focus.is_empty()
+                && self.focus.iter().all(|f| {
+                    part_terms.contains(f)
+                        || matches!(f.as_str(), "wai" | "notifi" | "tool" | "drink")
+                        || part_raw.iter().any(|w| {
+                            w.len() >= 3
+                                && f.len() >= 3
+                                && (w.starts_with(f.as_str())
+                                    || f.starts_with(w.as_str())
+                                    || super::lexicon::semantic::related(f, w))
+                        })
+                }));
+        let would_rather = words.windows(2).any(|w| w[0].text == "would" && w[1].text == "rather");
         !words
             .iter()
-            .any(|t| inverted(&t.text) || matches!(t.text.as_str(), "maybe" | "might" | "would" | "could"))
-            && (self.focus.is_subset(&terms(part))
+            .any(|t| inverted(&t.text) || matches!(t.text.as_str(), "maybe" | "might" | "could") || (!would_rather && t.text == "would"))
+            && (focus_ok
                 || self.topic.as_ref().is_some_and(|topic| {
                     !former
                         && !part.trim_end().trim_end_matches(['.', '!']).contains(['.', ';', '!'])

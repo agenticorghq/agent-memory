@@ -55,6 +55,82 @@ pub fn vocabulary() -> Vec<String> {
             }
         }
     }
+    if set.is_empty() {
+        const FALLBACK: &str = "access account action active address agent alarm anchor archive array audit backup badge balance bench binder \
+            board bottle branch bridge brief cabinet cable cache calendar canal card cargo case catalog center channel check \
+            circuit claim class clerk clinic clock close club code coil collar column common compass concert conduit confirm \
+            console contact copy corner counter court cover crate crew cross cupboard current curve custom cycle daily data \
+            date deck delay delivery demo depot desk detail device dial diary digest direct dispatch dock docket draft drain \
+            drawer drill drive drop drum dry duty edge edit engine entry envelope epoch equip error event exact exchange exit \
+            export fabric facade factor failure fair fan farm fast field figure file filter final find finish fire firm first \
+            fix flag flash flat fleet floor flour flow focus folder form frame fresh front fuel full fuse gallery game garage \
+            garden gate gauge gear general glass glaze global grade grain grant graph gravel green grid ground group guard \
+            guide guild hall hammer hand handle harbor hatch head health heat hedge height helm helper hinge history hold \
+            hollow home hook horn host hour house hover hub hull human humid image impact index indoor inform intake intact \
+            intent item jacket jar jetty join joint journal judge jug jump keep key kiln kitchen kit label labor ladder lake \
+            lamp lane lantern latch launch laundry lawn layer lead leaf league leak leather ledge ledger left lens letter \
+            level lever library license lid lift light lime limit line linen link list load lobby local lock lodge log long \
+            loop loose lot loud lounge lower luggage lumber lunch machine magnet mail main major maker manual map marble \
+            march margin mark market marsh mask mass master mat match material matrix matter meal measure medal media medical \
+            medium meet member memo memory mend menu mesh message metal meter method metric middle mile milk mill mind mine \
+            minor minute mirror mix mobile mode model modern module monitor month mortar motor mount move mural music nail \
+            name narrow nation native nature naval near neat neck needle net network neutral next night node noise nominal \
+            noon normal north note notice novel nozzle number oak oar object observe ocean offer office oil old olive open \
+            opera operate optic option orange orchard order organ orient origin other outer outlet oven over owner pack \
+            packet pad paddle page paint pair palace pale panel pantry paper parcel park part party pass patch path patrol \
+            pattern pause pave pay peak pear pedal peg pen pencil pending people pepper percent perform permit person phase \
+            phone photo piano pick piece pier pile pillar pilot pin pine pipe pitch pivot place plain plan plane plant plate \
+            plaza plinth plot plug plum plumb pocket pod point pole policy polish pond pontoon pool porch port portal post \
+            pot pouch pound pour powder power practice prairie press price primary print prior prism privacy private prize \
+            probe problem process produce profile program project prompt proof proper protect protest prove provide proxy \
+            public publish pull pulley pump punch pupil pure purple purpose push put puzzle quarry quarter quartz quay queen \
+            query queue quick quiet quilt quota quote rack radar radio radius rail rain raise rake ramp ranch range rank \
+            rapid rate ratio raw reach react read ready real rear reason recall receipt receive recent recipe record recover \
+            red reduce reed reel refer refine reflect refresh refuge refund region register regular relay release relief \
+            reload remain remark remedy remind remote remove render renew rent repair repeat replace reply report rescue \
+            research reserve reset reside resign resist resolve resort resource respect respond rest restore result resume \
+            retail retain retire return reveal review revise revive reward ribbon rice rich ridge rifle right rigid rim ring \
+            rinse riot ripe rise risk river road roast robe robot rock rod role roll roof room root rope rose rotor rough \
+            round route routine row royal rubber rudder rug ruin rule run runway rural rust sack sacred saddle safe safety \
+            sail saint salad salary sale salon salt salvage same sample sand sandal sash satin sauce sauna save saw scale \
+            scan scar scarf scene scent schedule scheme school science scissor scoop scope score scout scrap screen screw \
+            script scroll scrub sea seal seam search season seat second secret section sector secure seed seek segment select \
+            self sell send senior sense sensor sentence separate series serious serve server service session set settle \
+            seven several severe sew shade shadow shaft shake shallow shame shape share sharp shed sheep sheer sheet shelf \
+            shell shelter shield shift shine ship shirt shock shoe shoot shop shore short shot shoulder shovel show shower \
+            shred shrink shrub shut shutter shuttle shy sibling side siege sieve sift sigh sight sign signal silent silk \
+            sill silver similar simple single sink siren sister sit site situate six size skate sketch ski skill skim skin \
+            skip skirt skull sky slab slack slate sled sleep sleeve slice slide slight slim sling slip slit slope slot slow \
+            small smart smash smell smile smith smoke smooth snack snap snare snatch snow soak soap soar social socket soda \
+            sofa soft soil solar solder sole solid solo solve some son song soon soothe sore sort soul sound soup sour source \
+            south space spade span spare spark sparse speak spear special species specific speck speed spell spend sphere \
+            spice spider spike spill spin spine spiral spire spirit splash split spoil spoke sponge sponsor spool spoon sport \
+            spot spout spray spread spring sprint sprout spruce spur spy squad square squash squat squeeze squid stable stack \
+            stadium staff stage stain stair stake stale stalk stall stamp stand standard staple star starch stare stark start \
+            state static station statue status stay steady steak steal steam steel steep steer stem step stereo stern stew \
+            stick stiff still silt sting stink stir stitch stock stone stool stoop stop storage store storm story stout stove \
+            straight strain strand strange strap straw stray streak stream street strength stress stretch strict stride \
+            strike string strip stripe strive stroke stroll strong structure struggle strum strut stub stucco stuck stud \
+            student studio study stuff stumble stump stun stunt style subject submit subtle subtract suburb subway succeed \
+            such sudden suffer sugar suggest suit suite sulfur sum summary summer summit sun super supply support suppose \
+            sure surf surface surge surplus surprise survey survive suspect suspend sustain swab swallow swamp swan swap \
+            swarm sway swear sweat sweep sweet swell swift swim swing switch swivel sword symbol symptom sync syrup system \
+            table tablet tackle tag tail tailor take tale talent talk tall tame tan tank tap tape target tariff task taste \
+            taxi tea teach team tear tease tech tell temper temple tenant tend tender tennis tent term terminal terrace \
+            terrain test text texture thank thaw theater theme theory therapy thermal thick thief thin thing think third \
+            thirst thorn thorough those though thought thread threat three thresh threshold thrift thrill thrive throat \
+            throne throng through throw thrust thumb thump thunder ticket tide tidy tie tier tiger tight tile till tilt \
+            timber time tin tint tiny tip tire tissue title toast today toe together token toll tomato tomb tomorrow ton tone \
+            tongs tongue tonight tool tooth top topic torch tornado torrent torso total touch tough tour tow toward towel \
+            tower town toy trace track tract trade tradition traffic trail train trait tram tramp trance transit translate \
+            trap trash travel tray tread treasure treat treaty tree trek tremor trench trend trial tribe trick trim trio \
+            trip triple triumph trolley troop trophy trot trouble trough troupe trouser trout trowel truck true trump trunk \
+            trust truth try tub tube tuck tuft tug tulip tumble tuna tune tunnel turban turbine turf turn turret turtle \
+            tutor tweed tweet twelve twenty twice twig twilight twin twine twirl twist two type typical";
+        for w in FALLBACK.split_whitespace() {
+            set.insert(w.to_owned());
+        }
+    }
     set.into_iter().collect()
 }
 

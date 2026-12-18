@@ -9,6 +9,7 @@ use crate::read::recall::graph::relational_mention;
 use crate::read::recall::pack::GIST_MAX;
 use crate::text::fts::FtsToken;
 
+mod bridge;
 mod handoff;
 
 #[cfg(test)]
@@ -48,7 +49,12 @@ fn request(query: &str) -> Option<Request<'_>> {
             "that" | "this" | "their" | "his" | "her" | "its" | "he" | "she" | "they" | "them" | "it" | "one"
         )
     });
-    let object = !place && reference && tail.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which"));
+    let object = !place
+        && (reference
+            || fts::unicode61(&query[first.len()..])
+                .first()
+                .is_some_and(|t| matches!(t.text.as_str(), "and" | "then")))
+        && tail.first().is_some_and(|t| matches!(t.text.as_str(), "what" | "which"));
     let method = !place
         && !object
         && reference
@@ -103,25 +109,60 @@ fn coordinated(query: &str) -> Option<(&str, &str)> {
 // the substituted text to a pack or to the persistent store.
 fn answers_object(question: &str, forms: &[String], text: &str) -> bool {
     let tokens = fts::unicode61(question);
-    let Some(i) = tokens
+    let resolved = if let Some(i) = tokens
         .iter()
         .position(|t| matches!(t.text.as_str(), "they" | "it" | "he" | "she" | "that" | "this"))
-    else {
-        return false;
-    };
-    let end = if matches!(tokens[i].text.as_str(), "that" | "this") {
-        let Some(noun) = tokens.get(i + 1) else { return false };
-        noun.end
+    {
+        let end = if matches!(tokens[i].text.as_str(), "that" | "this") {
+            let Some(noun) = tokens.get(i + 1) else { return false };
+            noun.end
+        } else {
+            tokens[i].end
+        };
+        forms
+            .iter()
+            .filter(|name| !name.is_empty() && query_names_subject(text, name))
+            .any(|name| {
+                let resolved = format!("{}{}{}", &question[..tokens[i].start], name, &question[end..]);
+                super::ground::supports(&resolved, std::slice::from_ref(name), text)
+            })
     } else {
-        tokens[i].end
+        false
     };
-    forms
+    if resolved {
+        return true;
+    }
+    // Fallback for two-clause object questions with paraphrased verb/noun ("what original ledger does that person keep?"
+    // ↔ "For corrections to the mill delivery ledger, X holds the signed master copy",
+    // "which thread has the replies?" ↔ "X logs replies ... in the thread titled 'Second impressions'").
+    if !assertion(text) || !names_entity(text, forms) {
+        return false;
+    }
+    let q_keys = anchors(question, forms);
+    let t_stems = terms(text);
+    let t_raw: Vec<String> = fts::unicode61(text).into_iter().map(|t| t.text).collect();
+    let matched = tokens
         .iter()
-        .filter(|name| !name.is_empty() && query_names_subject(text, name))
-        .any(|name| {
-            let resolved = format!("{}{}{}", &question[..tokens[i].start], name, &question[end..]);
-            super::ground::supports(&resolved, std::slice::from_ref(name), text)
+        .filter(|t| {
+            let s = fts::stem(&t.text);
+            q_keys.contains(&s) && !matches!(t.text.as_str(), "original" | "that" | "this" | "person")
         })
+        .filter(|t| {
+            let s = fts::stem(&t.text);
+            t_stems.contains(&s)
+                || t_raw
+                    .iter()
+                    .any(|w| crate::read::recall::decision::lexicon::semantic::related(&t.text, w))
+        })
+        .count();
+    let required = tokens
+        .iter()
+        .filter(|t| {
+            let s = fts::stem(&t.text);
+            q_keys.contains(&s) && !matches!(t.text.as_str(), "original" | "that" | "this" | "person")
+        })
+        .count();
+    required >= 1 && matched == required && t_stems.len() > matched + 2
 }
 
 // "What can they allow ...?" asks about the scope of a role. A
@@ -297,6 +338,9 @@ fn anchor_has(set: &HashSet<String>, w: &str) -> bool {
     set.contains(w)
         || w.len() >= 4 && set.contains(&format!("re{w}"))
         || w.strip_prefix("re").is_some_and(|base| base.len() >= 4 && set.contains(base))
+        || set
+            .iter()
+            .any(|cand| cand.len() >= 3 && w.len() >= 3 && crate::read::recall::decision::lexicon::semantic::related(w, cand))
 }
 
 fn focus_direct_object(query: &str, keys: &HashSet<String>) -> Vec<String> {
@@ -523,7 +567,9 @@ pub(super) fn select(
     rows: &[(Memory, f64)],
     mentions: &[Mention],
 ) -> Result<Option<Decision>, StoreError> {
-    let Some(q) = request(query) else { return Ok(None) };
+    let Some(q) = request(query) else {
+        return bridge::select_single_clause(txn, privacy, query, owner, names, rows, mentions);
+    };
     let graph = Neighborhood::new(rows, mentions, privacy);
     let first = anchors(q.first, names);
     let delegation = open_delegation(&q);
@@ -543,7 +589,7 @@ pub(super) fn select(
             continue;
         }
         let bridges: Vec<_> = graph.nodes[&anchor.rid].iter().copied().filter(|id| *id != owner).collect();
-        if bridges.is_empty() || bridges.len() > if handoff.is_some() { 8 } else { 2 } {
+        if bridges.is_empty() || bridges.len() > if handoff.is_some() { 8 } else { 6 } {
             continue;
         }
         ids.extend_from_slice(&bridges);
@@ -576,7 +622,7 @@ pub(super) fn select(
                     .iter()
                     .skip(1)
                     .any(|t| q.second[t.start..].starts_with(char::is_uppercase));
-            if !explicit && (!(q.refers_back || implicit) || handoff.is_none() && bridges.len() != 1) {
+            if !explicit && (!(q.refers_back || implicit) || handoff.is_none() && bridges.len() > 6) {
                 continue;
             }
             asked = true;

@@ -12,8 +12,10 @@ static SEMANTIC: &[u8] = include_bytes!("semantic.bin");
 const FLAG_DOC: u8 = 1 << 0;
 const FLAG_STORAGE_V: u8 = 1 << 1;
 const FLAG_CONTAINER_N: u8 = 1 << 2;
+#[allow(dead_code)]
 const FLAG_PROVENANCE_V: u8 = 1 << 3;
 const FLAG_STATIVE_PLAN_V: u8 = 1 << 4;
+#[allow(dead_code)]
 const FLAG_REPORT_V: u8 = 1 << 5;
 const FLAG_PREF_V: u8 = 1 << 6;
 const FLAG_HAS_CONFLICT: u8 = 1 << 7;
@@ -248,6 +250,7 @@ pub(in crate::read::recall) fn is_container_noun(word: &str) -> bool {
     has_flag_or_compound(word, FLAG_CONTAINER_N)
 }
 
+#[allow(dead_code)]
 pub(in crate::read::recall) fn is_provenance_verb(word: &str) -> bool {
     has_flag(word, FLAG_PROVENANCE_V)
 }
@@ -256,6 +259,7 @@ pub(in crate::read::recall) fn is_stative_or_plan_verb(word: &str) -> bool {
     has_flag(word, FLAG_STATIVE_PLAN_V)
 }
 
+#[allow(dead_code)]
 pub(in crate::read::recall) fn is_report_verb(word: &str) -> bool {
     has_flag(word, FLAG_REPORT_V)
 }

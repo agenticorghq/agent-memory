@@ -114,7 +114,22 @@ fn home_field(words: &[Word<'_>]) -> bool {
 fn storage(word: &Word<'_>) -> bool {
     matches!(
         word.lower.as_str(),
-        "keep" | "keeps" | "kept" | "keeping" | "store" | "stores" | "stored" | "storing" | "stash" | "stashes" | "stashed" | "stashing"
+        "keep"
+            | "keeps"
+            | "kept"
+            | "keeping"
+            | "store"
+            | "stores"
+            | "stored"
+            | "storing"
+            | "stash"
+            | "stashes"
+            | "stashed"
+            | "stashing"
+            | "stow"
+            | "stows"
+            | "stowed"
+            | "stowing"
     )
 }
 
@@ -311,7 +326,20 @@ impl<'a> Request<'a> {
                 _ => None,
             });
         let (owner, words) = ownership.unwrap_or((!required, words));
-        owner && noun_phrase(words).is_some_and(|object| equal(object, item))
+        fn norm_spare(w: &str) -> &str {
+            match w {
+                "extra" | "spare" | "backup" | "reserve" | "replacement" => "spare",
+                other => other,
+            }
+        }
+        let spare_eq = |a: &Word<'_>, b: &Word<'_>| norm_spare(&a.lower) == norm_spare(&b.lower) && a.possessive == b.possessive;
+        owner
+            && noun_phrase(words).is_some_and(|object| {
+                equal(object, item)
+                    || object.len() == item.len()
+                        && object.last().zip(item.last()).is_some_and(|(a, b)| a.lower == b.lower)
+                        && object.iter().zip(item).all(|(a, b)| spare_eq(a, b))
+            })
     }
 
     fn statement(&self, words: &[Word<'_>], uncertain: bool) -> Option<Statement> {
@@ -442,7 +470,7 @@ impl<'a> Request<'a> {
             }
             if !matches!(
                 rest[verb].lower.as_str(),
-                "keep" | "keeps" | "store" | "stores" | "stash" | "stashes"
+                "keep" | "keeps" | "store" | "stores" | "stash" | "stashes" | "stow" | "stows"
             ) {
                 return Some(Statement::Related);
             }
@@ -690,7 +718,7 @@ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory], historical
     }
     match answer {
         Some((rid, date, _, _)) if transition.is_none_or(|moved| moved < date) => Some(Decision::selected(vec![rid], vec![])),
-        _ if bound || transition.is_some() => Some(Decision::Abstain),
+        _ if transition.is_some() || bound && matches!(request.relation, Relation::Residence { .. }) => Some(Decision::Abstain),
         _ => None,
     }
 }

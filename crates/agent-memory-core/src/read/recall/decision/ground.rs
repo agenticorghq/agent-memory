@@ -9,6 +9,7 @@ use crate::text::fts;
 mod context;
 mod episode;
 mod passage;
+mod semantic;
 pub(super) use passage::beyond_prefix;
 
 const MAX_QUERY_BYTES: usize = 384;
@@ -298,6 +299,10 @@ impl<'a> Arguments<'a> {
                             | "between"
                             | "underneath"
                     ) && place(phrase)
+                        || link.raw == "by"
+                            && phrase.first().is_some_and(article)
+                            && !phrase.get(1).is_some_and(|w| w.raw.ends_with("ing"))
+                            && place(phrase)
                 }
                 Slot::Reason => link.raw == "because",
                 Slot::Method => {
@@ -461,6 +466,9 @@ impl<'a> Proof<'a> {
                 return true;
             }
             if context::placement(&self.words, &observed, &self.names) {
+                return true;
+            }
+            if semantic::supports(&self.words, sentence, &observed, author.as_deref(), &self.names) {
                 return true;
             }
             if context::has_temporal_subordinate(&self.words) {
