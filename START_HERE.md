@@ -1,10 +1,11 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
-Working branch [`codex/persona-memory-m1-m2`](https://github.com/agenticorghq/agent-memory/tree/codex/persona-memory-m1-m2)
+Resume from [`main`](https://github.com/agenticorghq/agent-memory/tree/main).
+[PR #31](https://github.com/agenticorghq/agent-memory/pull/31) contains
+the M1–M17 work and its history.
 
-**M17 is complete. Release is on hold.** The next engineering task
-is to write and review the [proposed M18 architecture and implementation
-plan](#proposed-m18-work). M18 implementation has not started.
+**M17 is complete. Release is on hold.** [M18](#proposed-m18-work)
+is a proposal. Work is paused here until the user asks to start it.
 
 The M17 measurements used runtime commit `a490083`. Commit `6dd12c5`
 published the [release assessment](docs/plans/persona/m17-results.md)
@@ -13,7 +14,9 @@ revisions contain the same runtime and benchmark sources.
 
 ## Resume a session
 
-1. From the repository root, check where you are and what has changed.
+1. On a new machine, clone `https://github.com/agenticorghq/agent-memory.git`
+   and open `agent-memory/START_HERE.md` on `main`. In an existing
+   checkout, check where you are and what has changed.
    Preserve existing work. If the branch or runtime has moved, inspect
    the newer commits before using the numbers below.
 
