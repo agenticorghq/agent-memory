@@ -4,6 +4,7 @@ use super::{calendar_word, event_term, occurrence::DayProof, terms, BTreeSet};
 
 pub(super) struct Action {
     pub predicate: String,
+    pub raw_predicate: String,
     pub wording: BTreeSet<String>,
     pub actor: BTreeSet<String>,
     pub object: BTreeSet<String>,
@@ -113,6 +114,17 @@ impl Argument {
         head.is_some() && self.head.as_deref() == head && anchors.is_subset(&self.terms)
     }
 
+    pub(super) fn of_content(&self, container: Option<&str>, head: Option<&str>, anchors: &BTreeSet<String>) -> bool {
+        self.relation == "of"
+            && container.is_some_and(|c| {
+                matches!(
+                    c,
+                    "roll" | "batch" | "set" | "pair" | "box" | "pack" | "bag" | "jar" | "tin" | "lot" | "sampl" | "collect" | "seri" | "piec" | "run"
+                ) || crate::read::recall::decision::lexicon::semantic::is_container_noun(c)
+            })
+            && self.names_object(head, anchors)
+    }
+
     pub(super) fn alternative_object(&self, verb: &str) -> bool {
         // Some verbs can take the surface or container as their direct
         // object ("scraped the bowl" / "scraped residue off the bowl").
@@ -134,9 +146,9 @@ pub(super) fn deverbal_base(word: &str) -> Option<String> {
     if let Some(base) = word.strip_suffix("ification").filter(|base| base.len() >= 3) {
         return Some(event_term(&format!("{base}ify")));
     }
-    ["ation", "ition", "tion", "ment", "ance", "ence", "al"]
+    ["ation", "ition", "ssion", "sion", "tion", "ment", "ance", "ence", "al"]
         .iter()
-        .any(|suffix| word.strip_suffix(suffix).is_some_and(|base| base.len() >= 5))
+        .any(|suffix| word.strip_suffix(suffix).is_some_and(|base| base.len() >= 4))
         .then(|| event_term(word))
 }
 
@@ -232,11 +244,20 @@ impl Action {
         {
             return true;
         }
-        self.object.is_subset(&observed.object) && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head))
+        (self.object.is_subset(&observed.object) && self.head.as_ref().is_none_or(|head| observed.head.as_ref() == Some(head)))
+            || (!self.object.is_empty()
+                && self.head.is_some()
+                && observed
+                    .arguments
+                    .iter()
+                    .any(|arg| arg.of_content(observed.head.as_deref(), self.head.as_deref(), &self.object)))
     }
 
     pub(super) fn same_predicate(&self, observed: &Self) -> bool {
         self.predicate == observed.predicate
+            || (!self.raw_predicate.is_empty()
+                && !observed.raw_predicate.is_empty()
+                && crate::read::recall::decision::lexicon::semantic::related(&self.raw_predicate, &observed.raw_predicate))
             || self.predicate == "decid"
                 && matches!(
                     observed.predicate.as_str(),

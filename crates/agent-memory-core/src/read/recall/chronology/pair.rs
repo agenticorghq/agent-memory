@@ -15,6 +15,7 @@ pub(super) fn select<'a>(
     words: &[&str],
     now: i64,
     events: impl Iterator<Item = &'a Memory>,
+    aligner: &crate::read::recall::decision::semantic::SpanAligner<'_>,
 ) -> Option<Selection> {
     let result = request::parse(query, tokens, words)?;
     let Some(request::Pair {
@@ -61,8 +62,8 @@ pub(super) fn select<'a>(
         left.coordinate_subject(&right);
         left.coordinate_modifiers(&mut right, predicate);
     }
-    left.inherit_object(&right, object);
-    right.inherit_object(&left, object);
+    left.inherit_object(&right, object, scope);
+    right.inherit_object(&left, object, scope);
     left.inherit_actor(&right, &shared_actor);
     right.inherit_actor(&left, &shared_actor);
     left.inherit_possessor(&right);
@@ -92,7 +93,8 @@ pub(super) fn select<'a>(
     // “In” can introduce a named job instead of a physical location.
     // Its owner and topic still have to appear in both observations.
     let location = (!bounded && !projected).then(|| roles::leading_location(scope)).flatten();
-    for event in events.filter(|event| contains(&shared_windows, event.valid_from)) {
+    let events_vec: Vec<&'a Memory> = events.collect();
+    for &event in events_vec.iter().filter(|event| contains(&shared_windows, event.valid_from)) {
         for mut clause in source_clauses(event) {
             if !shared.is_subset(&clause.literal) {
                 continue;
@@ -130,6 +132,7 @@ pub(super) fn select<'a>(
             right_matches.add(event, &right, &clause, &shared, bounded, shared_topic);
         }
     }
+    let _ = aligner;
     let (Some((a, first)), Some((b, second))) = (left_matches.unique(), right_matches.unique()) else {
         return Some(Selection::Unsupported);
     };
@@ -169,6 +172,7 @@ struct Endpoint<'q> {
 
 impl<'q> Endpoint<'q> {
     fn new(words: &[&'q str], windows: Windows) -> Self {
+        let words = words.strip_prefix(&["the", "day"]).unwrap_or(words);
         let notes = words.windows(3).position(|w| matches!(w, ["in", "my" | "our" | "the", "notes"]));
         let words: Vec<_> = words
             .iter()
@@ -274,6 +278,7 @@ impl<'q> Endpoint<'q> {
                 let (obj, head) = source::shared_object(&right.words);
                 let mut ra = source::Action {
                     predicate: la.predicate.clone(),
+                    raw_predicate: la.raw_predicate.clone(),
                     wording: la.wording.clone(),
                     actor: la.actor.clone(),
                     object: obj,
@@ -311,6 +316,7 @@ impl<'q> Endpoint<'q> {
         self.words = left_words;
         self.action = Some(source::Action {
             predicate: pred.clone(),
+            raw_predicate: pred_word.to_owned(),
             wording: wording.clone(),
             actor: owner.clone(),
             object: l_obj,
@@ -324,6 +330,7 @@ impl<'q> Endpoint<'q> {
         right.terms.extend(owner.iter().cloned());
         right.action = Some(source::Action {
             predicate: pred,
+            raw_predicate: pred_word.to_owned(),
             wording,
             actor: owner,
             object: r_obj,
@@ -336,7 +343,7 @@ impl<'q> Endpoint<'q> {
         });
     }
 
-    fn inherit_object(&mut self, other: &Self, shared_object: &[&str]) {
+    fn inherit_object(&mut self, other: &Self, shared_object: &[&str], scope: &[&str]) {
         let Some(action) = &mut self.action else {
             return;
         };
@@ -361,13 +368,16 @@ impl<'q> Endpoint<'q> {
             }
         } else if elided {
             let (object, head) = if shared_object.is_empty() {
-                // A compound activity can name a material without naming
-                // the object of the next activity (“wood carving and sealing”).
                 if other.possessive_activity() && self.words.len() == 1 {
                     return;
                 }
-                let Some(other) = other_action else { return };
-                (other.object.clone(), other.head.clone())
+                if let Some(other_act) = other_action {
+                    (other_act.object.clone(), other_act.head.clone())
+                } else if !scope.is_empty() && self.words.iter().any(|w| matches!(*w, "it" | "them")) {
+                    source::shared_object(scope)
+                } else {
+                    return;
+                }
             } else {
                 source::shared_object(shared_object)
             };
@@ -409,6 +419,7 @@ impl<'q> Endpoint<'q> {
 
     fn inherit_possessor(&mut self, other: &Self) {
         if !self.words.contains(&"its")
+            || self.words.windows(2).any(|p| p == ["its", "replacement"])
             || !self
                 .action
                 .as_ref()
@@ -419,6 +430,12 @@ impl<'q> Endpoint<'q> {
         let mut contexts = other.arguments.iter().filter(|arg| arg.context());
         if let Some(argument) = contexts.next().filter(|_| contexts.next().is_none()) {
             self.possessor.clone_from(&argument.terms);
+        } else if let Some(other_action) = other
+            .action
+            .as_ref()
+            .filter(|a| !a.object.is_empty() && a.head != self.action.as_ref().and_then(|s| s.head.clone()))
+        {
+            self.possessor.clone_from(&other_action.object);
         }
     }
 
@@ -576,6 +593,11 @@ impl Endpoint<'_> {
                 // A nominal endpoint still needs a matching main verb
                 // and an independent anchor, or a scoped occurrence.
                 let named = self.terms.contains(&observed.predicate)
+                    || (!observed.raw_predicate.is_empty()
+                        && self.words.iter().any(|w| {
+                            !super::STOP.contains(w)
+                                && crate::read::recall::decision::lexicon::semantic::related(w, &observed.raw_predicate)
+                        }))
                     || observed.predicate == "approv"
                         && observed.wording.contains("sign")
                         && self.words.windows(2).any(|p| p == ["sign", "off"]);

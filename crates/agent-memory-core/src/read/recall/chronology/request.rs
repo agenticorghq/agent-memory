@@ -93,7 +93,7 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
                 }));
             }
         }
-        if let Some((scope, actor, object)) = comparison_frame(frame) {
+        if let Some((scope, actor, object)) = comparison_frame(query, tokens, frame) {
             return Some(split_conjoined(endpoints).map(|endpoints| Pair {
                 scope,
                 actor,
@@ -137,13 +137,31 @@ pub(super) fn parse<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q st
         }));
     }
     contextual_pair(query, tokens, words).or_else(|| pair_request(words)).map(|pair| {
-        pair.map(|endpoints| Pair {
-            scope: &[],
-            actor: &[],
-            object: &[],
-            predicate: None,
-            shared_topic: false,
-            endpoints,
+        pair.map(|(left, right)| {
+            // Trailing possessive scope on an order command ("Give the order of A and B for X's Y"):
+            let (right, scope) = if !left.contains(&"s")
+                && matches!(words.first(), Some(&("give" | "show" | "list" | "sequence" | "put" | "place")))
+            {
+                if let Some(pos) = right.iter().position(|w| *w == "for") {
+                    if pos >= 2 && right[pos + 1..].contains(&"s") {
+                        (&right[..pos], &right[pos..])
+                    } else {
+                        (right, &[][..])
+                    }
+                } else {
+                    (right, &[][..])
+                }
+            } else {
+                (right, &[][..])
+            };
+            Pair {
+                scope,
+                actor: &[],
+                object: &[],
+                predicate: None,
+                shared_topic: false,
+                endpoints: (left, right),
+            }
         })
     })
 }
@@ -164,6 +182,7 @@ fn order_noun_prefix<'q>(words: &[&'q str]) -> Option<(usize, Option<&'q str>)> 
             Some((6, None))
         }
         ["what", "were" | "are", "the", "two", "dates", "for", ..] if words.ends_with(&["in", "order"]) => Some((6, None)),
+        ["what", "dates", "did", ..] => Some((3, None)),
         _ => None,
     }
 }
@@ -204,9 +223,23 @@ fn shared_context<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]
 
 type Frame<'a, 'q> = (&'a [&'q str], &'a [&'q str], &'a [&'q str]);
 
-fn comparison_frame<'a, 'q>(words: &'a [&'q str]) -> Option<Frame<'a, 'q>> {
+fn comparison_frame<'a, 'q>(query: &str, tokens: &[FtsToken], words: &'a [&'q str]) -> Option<Frame<'a, 'q>> {
     match words {
-        ["what" | "which", "came" | "happened" | "occurred" | "was", "first" | "earlier" | "later", scope @ ..] => Some((scope, &[], &[])),
+        ["what" | "which", "came" | "happened" | "occurred" | "was", "first" | "earlier" | "later", scope @ ..] => {
+            if let Some(rest) = scope.strip_prefix(&["for"]) {
+                if let Some(split) = rest.iter().position(|w| matches!(*w, "on" | "in" | "at" | "during")) {
+                    let base = words.len() - rest.len();
+                    if split > 0
+                        && tokens[base..base + split]
+                            .iter()
+                            .all(|t| query[t.start..t.end].starts_with(char::is_uppercase))
+                    {
+                        return Some((&rest[split..], &rest[..split], &[]));
+                    }
+                }
+            }
+            Some((scope, &[], &[]))
+        }
         ["what" | "which", "did", rest @ ..] => {
             let i = rest.windows(2).position(|w| w == ["do", "first"])?;
             let scope = &rest[i + 2..];
@@ -347,6 +380,13 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
         let cut = words[start..].iter().position(|w| separators.contains(w))? + start;
         Some((&words[start..cut], &words[cut + 1..]))
     };
+    if let Some(after) = words.strip_prefix(&["was"]).or_else(|| words.strip_prefix(&["were"])) {
+        if let Some(i) = after.windows(2).position(|w| w == ["already", "when"]) {
+            if i >= 2 && after.len() > i + 3 {
+                return Some(Some((&after[..i], &after[i + 2..])));
+            }
+        }
+    }
     if let Some(after) = words.strip_prefix(&["by", "the", "time"]) {
         if let Some(i) = after.iter().position(|w| *w == "had") {
             let earlier = &after[i + 1..];
@@ -366,7 +406,15 @@ fn pair_request<'a, 'q>(words: &'a [&'q str]) -> Option<Option<Endpoints<'a, 'q>
             .unwrap_or(rest)
     });
     if let Some(endpoints) = explicit_order {
-        return split_conjoined(endpoints).map(Some);
+        if let Some((left, right)) = split_conjoined(endpoints) {
+            return Some(Some((left, right)));
+        }
+    }
+    if matches!(words, ["which", "date", "was", ..]) {
+        if let Some((left, right)) = split_conjoined(&words[3..]) {
+            let right = right.strip_prefix(&["which", "was"]).unwrap_or(right);
+            return Some(Some((left, right)));
+        }
     }
     let order_command = match words {
         ["put" | "place" | "order" | "arrange" | "sort" | "list" | "show", ..] => Some(1),

@@ -101,6 +101,7 @@ pub(super) fn decide(
     vectors: &[(MemRid, f64)],
     lex: &lexical::LexResult,
     link_scope: Option<&crate::read::privacy::Privacy>,
+    aligner: &semantic::SpanAligner<'_>,
 ) -> Result<Decision, StoreError> {
     let query = plan.query;
     if ambiguous {
@@ -260,7 +261,7 @@ pub(super) fn decide(
         }
     }
     if temporal && (top_event || events_only || plan.time) {
-        if let Some(selection) = chronology::select(query, clock, &eligible) {
+        if let Some(selection) = chronology::select_with(query, clock, &eligible, aligner) {
             *operator = Operator::Time;
             return Ok(match selection {
                 chronology::Selection::Retrieve if scoped => Decision::selected(eligible.iter().map(|m| m.rid).collect(), vec![]),

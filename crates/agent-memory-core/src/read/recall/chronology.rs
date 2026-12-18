@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+mod align;
 mod occurrence;
 mod pair;
 mod request;
@@ -37,16 +38,27 @@ pub(super) fn elapsed_days(a: i64, b: i64) -> u64 {
     a.div_euclid(DAY).abs_diff(b.div_euclid(DAY))
 }
 
+#[cfg(test)]
 pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selection> {
+    select_with(query, now, rows, &super::decision::semantic::SpanAligner::disabled())
+}
+
+pub(super) fn select_with(
+    query: &str,
+    now: i64,
+    rows: &[&Memory],
+    aligner: &super::decision::semantic::SpanAligner<'_>,
+) -> Option<Selection> {
     let tokens = fts::unicode61(query);
     let words: Vec<_> = tokens.iter().map(|t| t.text.as_str()).collect();
     let words = words.strip_prefix(&["please"]).unwrap_or(&words);
     if is_planning(words) {
         return None;
     }
-    let events = || rows.iter().copied().filter(move |m| m.kind() == Kind::Event && m.valid_from <= now);
+    let events_vec: Vec<&Memory> = rows.iter().copied().filter(move |m| m.kind() == Kind::Event && m.valid_from <= now).collect();
+    let events = || events_vec.iter().copied();
     let tokens = &tokens[tokens.len() - words.len()..];
-    if let Some(pair) = pair::select(query, tokens, words, now, events()) {
+    if let Some(pair) = pair::select(query, tokens, words, now, events(), aligner) {
         return Some(pair);
     }
     // When the date is the unknown, a mention of a month can qualify
@@ -68,6 +80,11 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
             ["how", "many", unit, "was" | "were" | "is" | "are" | "has" | "have" | "had"] if temporal::unit_of(unit).is_some()
         )
     });
+    if state_duration {
+        if let Some(ids) = align::state_duration_pair(words, &events_vec) {
+            return Some(Selection::Observations(ids));
+        }
+    }
     let aggregate = !state_duration && words.windows(2).any(|p| p == ["how", "many"])
         || words
             .iter()
@@ -170,7 +187,7 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                         .any(|(action, _)| action.date != occurrence::DayProof::Unverified)
                     && action.as_ref().map_or_else(
                         || {
-                            topic.is_subset(&clause.literal)
+                            let literal_ok = topic.is_subset(&clause.literal)
                                 && (!names_occurrence
                                     // A passive completion can be rewritten as a
                                     // verb in the action index. Keep the original
@@ -197,7 +214,12 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                                                         })
                                                 })
                                         })
-                                })
+                                });
+                            literal_ok
+                                || !focused
+                                    && !names_occurrence
+                                    && target.is_none()
+                                    && align::window_topic_matches(subject, &topic, actor.as_ref(), clause, m, &events_vec, aligner)
                         },
                         |_| {
                             clause.actions.iter().any(|(observed, local)| {
@@ -205,45 +227,7 @@ pub(super) fn select(query: &str, now: i64, rows: &[&Memory]) -> Option<Selectio
                             })
                         },
                     )
-                    && (!milestone
-                        || clause.literal.iter().any(|w| {
-                            matches!(
-                                w.as_str(),
-                                "finish"
-                                    | "complet"
-                                    | "open"
-                                    | "reopen"
-                                    | "launch"
-                                    | "deliv"
-                                    | "return"
-                                    | "instal"
-                                    | "assembl"
-                                    | "build"
-                                    | "built"
-                                    | "fit"
-                                    | "mount"
-                                    | "restor"
-                                    | "approv"
-                                    | "submit"
-                                    | "accept"
-                                    | "award"
-                                    | "sign"
-                                    | "ship"
-                                    | "seal"
-                                    | "pack"
-                                    | "post"
-                                    | "publish"
-                                    | "releas"
-                                    | "clear"
-                                    | "certifi"
-                                    | "stitch"
-                                    | "repair"
-                                    | "mend"
-                                    | "paint"
-                                    | "calibr"
-                                    | "test"
-                            )
-                        }))
+                    && (!milestone || align::is_completed_event(clause, &m.text))
             })
         })
         .collect();
@@ -271,6 +255,11 @@ fn is_planning(words: &[&str]) -> bool {
 fn window_request<'a, 'q>(words: &'a [&'q str]) -> Option<(&'a [&'q str], bool)> {
     // A fronted date is still read by date_windows. The following clause
     // determines whether this is a lookup and what evidence it needs.
+    let words = match words {
+        ["do", "you", "remember" | "know" | "recall", rest @ ..] => rest,
+        ["can" | "could", "you", "tell", "me", rest @ ..] => rest,
+        _ => words,
+    };
     let fronted = matches!(
         words,
         [
@@ -351,6 +340,7 @@ fn event_term(w: &str) -> String {
         "found" => "find",
         "gave" | "given" => "give",
         "held" => "hold",
+        "hung" => "hang",
         "kept" => "keep",
         "laid" | "laying" => "lay",
         "left" => "leave",

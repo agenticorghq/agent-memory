@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
-const SEMANTIC: &[u8] = include_bytes!("semantic.bin");
+static SEMANTIC: &[u8] = include_bytes!("semantic.bin");
 
 const FLAG_DOC: u8 = 1 << 0;
 const FLAG_STORAGE_V: u8 = 1 << 1;

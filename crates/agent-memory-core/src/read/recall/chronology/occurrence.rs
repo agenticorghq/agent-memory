@@ -3,6 +3,82 @@
 use super::{calendar_word, dates, elapsed_days, relative_day, temporal, FtsToken, Memory, NumericDateOrder, DAY};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Assertion {
+    Event,
+    Reference,
+    Denial,
+}
+
+pub(super) fn denied(words: &[&str]) -> bool {
+    words.iter().enumerate().any(|(i, &w)| match w {
+        "no" | "not" if words.get(i + 2) == Some(&"than") => !matches!(words[i + 1], "later" | "earlier" | "more" | "less" | "fewer"),
+        "no" | "not" | "never" | "neither" | "without" | "cannot" => true,
+        _ => false,
+    }) || words.windows(2).any(|w| {
+        matches!(
+            w,
+            [
+                "didn" | "wasn" | "weren" | "won" | "hadn" | "hasn" | "haven" | "couldn" | "wouldn" | "can",
+                "t"
+            ] | ["failed" | "refused" | "declined", "to"]
+        )
+    })
+}
+
+pub(super) fn assertion(words: &[&str]) -> Option<Assertion> {
+    if words.is_empty()
+        || words.iter().enumerate().any(|(i, w)| {
+            matches!(*w, "planned" | "postponed" | "cancelled" | "canceled" | "scheduled" | "rescheduled")
+                && !(i > 0 && matches!(words[i - 1], "as" | "a" | "an" | "the") && past_occurrence(&words[..i]))
+        })
+        || words.windows(2).any(|w| {
+            matches!(
+                w,
+                [
+                    "plan"
+                        | "plans"
+                        | "intend"
+                        | "intends"
+                        | "intended"
+                        | "expected"
+                        | "wanted"
+                        | "hoped"
+                        | "going"
+                        | "needs"
+                        | "trying"
+                        | "tried"
+                        | "attempted",
+                    "to"
+                ] | [
+                    "discussed" | "discussing" | "considered" | "considering" | "proposed" | "proposing" | "suggested",
+                    _
+                ] | ["would" | "could" | "might" | "should" | "maybe" | "perhaps" | "apparently", _]
+                    | ["may", "have" | "be" | "not"]
+            )
+        })
+        || words.iter().skip(1).any(|w| *w == "will")
+        || words.iter().any(|w| matches!(*w, "if" | "whether" | "tomorrow"))
+    {
+        return None;
+    }
+    Some(if denied(words) { Assertion::Denial } else { Assertion::Event })
+}
+
+pub(super) fn affirmed_reference(words: &[&str]) -> bool {
+    assertion(words) == Some(Assertion::Event) && (words.first().is_some_and(|w| w.ends_with("ing")) || past_occurrence(words))
+}
+
+pub(super) fn past_occurrence(words: &[&str]) -> bool {
+    (1..words.len()).any(|i| {
+        past_form(words[i])
+            && !matches!(
+                words[..i].iter().rev().find(|w| !w.ends_with("ly")),
+                Some(&("a" | "an" | "the" | "this" | "that" | "their" | "his" | "her" | "my" | "our" | "your"))
+            )
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DayProof {
     /// Simple assertions may use the event row's effective time.
     Stored,
@@ -13,13 +89,15 @@ pub(super) enum DayProof {
 }
 
 pub(super) fn date_frame(words: &[&str]) -> bool {
-    words.iter().enumerate().all(|(i, w)| {
-        calendar_word(words, i)
-            || matches!(
-                *w,
-                "on" | "at" | "in" | "during" | "the" | "of" | "last" | "this" | "ago" | "before"
-            )
-    })
+    let words = words.strip_prefix(&["as", "of"]).unwrap_or(words);
+    !words.is_empty()
+        && words.iter().enumerate().all(|(i, w)| {
+            calendar_word(words, i)
+                || matches!(
+                    *w,
+                    "on" | "at" | "in" | "during" | "the" | "of" | "last" | "this" | "ago" | "before"
+                )
+        })
 }
 
 /// A date heading or an inverted date clause can introduce a complete
@@ -176,47 +254,115 @@ fn date_cue(text: &str, tokens: &[FtsToken], i: usize) -> Option<usize> {
     None
 }
 pub(super) fn past_form(word: &str) -> bool {
-    word.len() > 3 && word.ends_with("ed")
-        || matches!(
-            word,
-            "sent"
-                | "held"
-                | "made"
-                | "took"
-                | "went"
-                | "built"
-                | "bought"
-                | "began"
-                | "found"
-                | "flew"
-                | "left"
-                | "brought"
-                | "gave"
-                | "sold"
-                | "paid"
-                | "laid"
-                | "drove"
-                | "kept"
-                | "lent"
-                | "spent"
-                | "swept"
-                | "dug"
-                | "lit"
-                | "wove"
-                | "ran"
-                | "wrote"
-                | "saw"
-                | "spoke"
-                | "met"
-                | "cut"
-                | "set"
-                | "put"
-                | "hung"
-                | "drew"
-                | "read"
-                | "did"
-                | "had"
-                | "got"
-                | "told"
-        )
+    if word.len() > 3 && word.ends_with("ed") {
+        return true;
+    }
+    if matches!(
+        word,
+        "sent"
+            | "held"
+            | "made"
+            | "took"
+            | "went"
+            | "built"
+            | "bought"
+            | "began"
+            | "found"
+            | "flew"
+            | "left"
+            | "brought"
+            | "gave"
+            | "sold"
+            | "paid"
+            | "laid"
+            | "drove"
+            | "kept"
+            | "lent"
+            | "spent"
+            | "swept"
+            | "dug"
+            | "lit"
+            | "wove"
+            | "ran"
+            | "wrote"
+            | "saw"
+            | "spoke"
+            | "met"
+            | "cut"
+            | "set"
+            | "put"
+            | "hung"
+            | "drew"
+            | "read"
+            | "did"
+            | "had"
+            | "got"
+            | "told"
+            | "slid"
+            | "spun"
+            | "struck"
+            | "stuck"
+            | "strung"
+            | "swung"
+            | "wrung"
+            | "bound"
+            | "wound"
+            | "ground"
+            | "blew"
+            | "grew"
+            | "threw"
+            | "knew"
+            | "fell"
+            | "chose"
+            | "broke"
+            | "froze"
+            | "stole"
+            | "wore"
+            | "tore"
+            | "bore"
+            | "shook"
+            | "stood"
+            | "sat"
+            | "shot"
+            | "shut"
+            | "split"
+            | "spread"
+            | "cast"
+            | "hit"
+            | "hurt"
+            | "let"
+            | "quit"
+            | "fed"
+            | "led"
+            | "fled"
+            | "sped"
+            | "bred"
+            | "felt"
+            | "dealt"
+            | "meant"
+            | "knelt"
+            | "slept"
+            | "crept"
+            | "wept"
+            | "bent"
+            | "burned"
+            | "burnt"
+            | "caught"
+            | "taught"
+            | "fought"
+            | "sought"
+            | "thought"
+            | "heard"
+            | "won"
+            | "sank"
+            | "sang"
+            | "rang"
+            | "drank"
+            | "swam"
+            | "sprang"
+            | "shrank"
+    ) {
+        return true;
+    }
+    false
 }

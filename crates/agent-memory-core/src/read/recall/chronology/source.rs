@@ -2,28 +2,10 @@
 
 use super::{
     calendar_word, event_term, fts, is_calendar_start,
-    occurrence::{self, past_form, DayProof},
+    occurrence::{self, affirmed_reference, assertion, past_form, past_occurrence, DayProof},
     roles::{self, Argument},
     temporal, terms, BTreeSet, Memory,
 };
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Assertion {
-    Event,
-    Reference,
-    Denial,
-}
-
-pub(super) struct Clause {
-    pub literal: BTreeSet<String>,
-    pub actions: Vec<(Action, BTreeSet<String>)>,
-    pub assertion: Assertion,
-    pub date: DayProof,
-    pub location: Option<Argument>,
-    /// Ordered subject of an explicit passive completion. A gerund
-    /// inside this phrase can name the activity, not another actor.
-    pub completed: Vec<String>,
-}
 
 pub(super) use roles::Action;
 
@@ -52,22 +34,23 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
             let gap = &text[w[0].end..w[1].start];
             (gap.contains(',') || gap.ends_with(char::is_whitespace) && gap.contains(':')) && temporal::year_number(&w[1].text).is_none()
         });
-        let (main, prior) = if matches!(
+        let (main, prior, when_dated) = if matches!(
             words.first(),
             Some(&("after" | "before" | "when" | "once" | "because" | "although"))
         ) {
             let Some(i) = comma else {
                 continue;
             };
-            (&words[i + 1..], (words[0] == "after").then_some(&words[1..i + 1]))
+            (&words[i + 1..], (words[0] == "after").then_some(&words[1..i + 1]), None)
         } else {
             let boundary = words.windows(2).enumerate().skip(2).find(|(_, pair)| {
                 matches!(pair[0], "after" | "before" | "when" | "once" | "because" | "although") && !is_calendar_start(pair[1])
             });
             match boundary {
-                Some((i, ["after", _])) => (&words[..i], Some(&words[i + 1..])),
-                Some((i, _)) => (&words[..i], None),
-                None => (&words[..], None),
+                Some((i, ["after", _])) => (&words[..i], Some(&words[i + 1..]), None),
+                Some((i, ["when", _])) => (&words[..i], None, Some(&words[i + 1..])),
+                Some((i, _)) => (&words[..i], None, None),
+                None => (&words[..], None, None),
             }
         };
         let Some(main_assertion) = assertion(main) else {
@@ -107,7 +90,8 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
         } else {
             false
         };
-        let report_frame = frame.is_some_and(|_| matches!(main.first(), Some(&("according" | "as"))));
+        let as_of_frame = frame.is_some_and(|i| main.starts_with(&["as", "of"]) && occurrence::date_frame(&main[..=i]));
+        let report_frame = frame.is_some_and(|_| !as_of_frame && matches!(main.first(), Some(&("according" | "as"))));
         let frame_date = heading.map(|(date, _, _)| date).unwrap_or_else(|| {
             frame.filter(|_| !report_frame).map_or(DayProof::Stored, |i| {
                 let prefix = &main[..=i];
@@ -117,23 +101,39 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
                 }
             })
         });
-        let detached_date =
-            sentences.len() > 1 || (body.len() != words.len() || occurrence::indirect(body)) && proof(&words) != DayProof::Stored;
-        let coordinated_date = body.iter().any(|w| matches!(*w, "and" | "but" | "while" | "then")) && proof(body) != DayProof::Stored;
-        // An exact date heading can scope simple coordinated assertions.
-        // A separate local date or a sequential contrast breaks the scope.
-        let coordinated_heading = heading.is_some()
-            && proof(body) == DayProof::Stored
+        let local_body_proof = proof(body);
+        let detached_date = (body.len() != words.len() || occurrence::indirect(body)) && proof(&words) != DayProof::Stored
+            || sentences.len() > 1 && local_body_proof == DayProof::Stored && frame_date == DayProof::Stored;
+        // A shared-subject coordinated VP or gerund ("X rewired A and cleared B on {date}",
+        // "X finished spinning and bottling A on {date}") shares its single explicit date when
+        // there is no temporal/contrast shift and no new subject after "and".
+        let shared_vp_coord = !body.iter().any(|w| matches!(*w, "but" | "while" | "then" | "later" | "subsequently" | "earlier"))
+            && body.iter().enumerate().all(|(idx, &w)| {
+                w != "and"
+                    || body.get(idx + 1).is_some_and(|next| {
+                        past_form(next) || next.ends_with("ing") || matches!(*next, "had" | "has" | "was" | "were" | "re")
+                    })
+            });
+        let coordinated_date = body.iter().any(|w| matches!(*w, "and" | "but" | "while" | "then"))
+            && local_body_proof != DayProof::Stored
+            && !(local_body_proof == DayProof::Explicit && shared_vp_coord);
+        // An exact date heading or explicit date frame ("On {date}, ..." / "As of {date}, ...")
+        // scopes simple coordinated VPs when there is no local date shift or sequential contrast.
+        let coordinated_frame = (heading.is_some() || frame_date == DayProof::Explicit)
+            && local_body_proof == DayProof::Stored
             && !occurrence::indirect(body)
-            && !body.iter().any(|w| matches!(*w, "but" | "then" | "later" | "subsequently"));
+            && shared_vp_coord;
         let date = |local: &[&str]| {
             if alternative_dates {
                 return DayProof::Unverified;
             }
             let local_date = proof(local);
             match (local_date, frame_date) {
-                (DayProof::Stored, DayProof::Explicit) if local.as_ptr() == body.as_ptr() || coordinated_heading => DayProof::Explicit,
+                (DayProof::Stored, DayProof::Explicit) if local.as_ptr() == body.as_ptr() || coordinated_frame => DayProof::Explicit,
                 (DayProof::Explicit, DayProof::Unverified) => DayProof::Unverified,
+                (DayProof::Stored, DayProof::Stored) if local_body_proof == DayProof::Explicit && shared_vp_coord && !detached_date => {
+                    DayProof::Explicit
+                }
                 (DayProof::Stored, _) if detached_date || coordinated_date || frame_date != DayProof::Stored => DayProof::Unverified,
                 _ => local_date,
             }
@@ -236,75 +236,34 @@ pub(super) fn source_clauses(event: &Memory) -> Vec<Clause> {
             }
             clauses.push(reference);
         }
+        if let Some(when_part) = when_dated {
+            if assertion(when_part) == Some(Assertion::Event) && proof(when_part) == DayProof::Explicit {
+                let mut wc = source_clause(when_part, Assertion::Event, &|_| DayProof::Explicit);
+                wc.literal.extend(terms(main.iter().copied()));
+                for (_, local) in &mut wc.actions {
+                    local.extend(terms(main.iter().copied()));
+                }
+                clauses.push(wc);
+            }
+        }
         clauses.push(current);
     }
+    super::align::inherit_companion_date(event, &sentences, &mut clauses);
     clauses
 }
 
-pub(super) fn denied(words: &[&str]) -> bool {
-    words.iter().enumerate().any(|(i, &w)| match w {
-        "no" | "not" if words.get(i + 2) == Some(&"than") => !matches!(words[i + 1], "later" | "earlier" | "more" | "less" | "fewer"),
-        "no" | "not" | "never" | "neither" | "without" | "cannot" => true,
-        _ => false,
-    }) || words.windows(2).any(|w| {
-        matches!(
-            w,
-            [
-                "didn" | "wasn" | "weren" | "won" | "hadn" | "hasn" | "haven" | "couldn" | "wouldn" | "can",
-                "t"
-            ] | ["failed" | "refused" | "declined", "to"]
-        )
-    })
+pub(super) struct Clause {
+    pub literal: BTreeSet<String>,
+    pub actions: Vec<(Action, BTreeSet<String>)>,
+    pub assertion: Assertion,
+    pub date: DayProof,
+    pub location: Option<Argument>,
+    /// Ordered subject of an explicit passive completion. A gerund
+    /// inside this phrase can name the activity, not another actor.
+    pub completed: Vec<String>,
 }
 
-fn assertion(words: &[&str]) -> Option<Assertion> {
-    if words.is_empty()
-        || words.iter().enumerate().any(|(i, w)| {
-            matches!(*w, "planned" | "postponed" | "cancelled" | "canceled" | "scheduled" | "rescheduled")
-                && !(i > 0 && matches!(words[i - 1], "as" | "a" | "an" | "the") && past_occurrence(&words[..i]))
-        })
-        || words.windows(2).any(|w| {
-            matches!(
-                w,
-                [
-                    "plan"
-                        | "plans"
-                        | "intend"
-                        | "intends"
-                        | "intended"
-                        | "expected"
-                        | "wanted"
-                        | "hoped"
-                        | "going"
-                        | "needs"
-                        | "trying"
-                        | "tried"
-                        | "attempted",
-                    "to"
-                ] | [
-                    "discussed" | "discussing" | "considered" | "considering" | "proposed" | "proposing" | "suggested",
-                    _
-                ] | ["would" | "could" | "might" | "should" | "maybe" | "perhaps" | "apparently", _]
-                    | ["may", "have" | "be" | "not"]
-            )
-        })
-        || words.iter().skip(1).any(|w| *w == "will")
-        || words.iter().any(|w| matches!(*w, "if" | "whether" | "tomorrow"))
-    {
-        return None;
-    }
-    Some(if denied(words) { Assertion::Denial } else { Assertion::Event })
-}
-
-fn affirmed_reference(words: &[&str]) -> bool {
-    assertion(words) == Some(Assertion::Event) && (words.first().is_some_and(|w| w.ends_with("ing")) || past_occurrence(words))
-}
-
-fn past_occurrence(words: &[&str]) -> bool {
-    // A participle inside a noun phrase ("file the signed form") does
-    // not establish that the main action, or its prerequisite, occurred.
-    (1..words.len()).any(|i| past_form(words[i]) && premise_form(words, i, Assertion::Event))
-}
+pub(super) use occurrence::{denied, Assertion};
 
 /// Equivalent event predicates. The source date is checked separately.
 pub(super) fn action(stem: &str) -> &str {
@@ -484,8 +443,15 @@ pub(super) fn direct_action(words: &[&str], i: usize) -> Action {
         };
         (actor_prefix(&words[..i]), object)
     };
+    let pred = if through { "finish" } else { predicate(&stem, particle) };
+    let raw_predicate = if through || particle.is_some() {
+        String::new()
+    } else {
+        words[i].to_owned()
+    };
     Action {
-        predicate: if through { "finish" } else { predicate(&stem, particle) }.into(),
+        predicate: pred.into(),
+        raw_predicate,
         wording: terms(std::iter::once(words[i]).chain(particle.map(|p| words[p]))),
         actor,
         object: action_terms(object),
@@ -542,6 +508,7 @@ fn nominal_action(words: &[&str], i: usize, completion: Option<usize>) -> Option
     };
     Some(Action {
         predicate,
+        raw_predicate: words[i].to_owned(),
         wording: terms(std::iter::once(words[i])),
         actor,
         object: action_terms(object),
@@ -648,7 +615,8 @@ fn known_verb(stem: &str) -> bool {
 fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]) -> DayProof) -> Vec<(Action, BTreeSet<String>)> {
     let mut actions = Vec::new();
     let mut actor = BTreeSet::new();
-    for local in words.split(|w| matches!(*w, "and" | "or" | "but" | "while" | "then")) {
+    let parts: Vec<&[&str]> = words.split(|w| matches!(*w, "and" | "or" | "but" | "while" | "then")).collect();
+    for (p_idx, &local) in parts.iter().enumerate() {
         let main = local.iter().enumerate().find(|&(i, &w)| {
             !matches!(w, "did" | "had" | "been")
                 && !(i == 0 && matches!(w, "cut" | "read" | "set" | "put"))
@@ -657,11 +625,28 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
         });
         let Some((i, &word)) = main else { continue };
         let mut action = direct_action(local, i);
+        let mut extra_action: Option<(Action, BTreeSet<String>)> = None;
         if completion(word) {
             if local.get(i + 1).is_some_and(|w| w.len() > 4 && w.ends_with("ing")) {
                 action = direct_action(local, i + 1);
                 action.actor = actor_prefix(&local[..i]);
                 action.wording.insert(event_term(word));
+                // Coordinated gerund complement: "finished spinning and bottling the harvest on {date}"
+                if let Some(next_part) = parts.get(p_idx + 1).filter(|p| p.first().is_some_and(|w| w.len() > 4 && w.ends_with("ing"))) {
+                    let mut second = direct_action(next_part, 0);
+                    second.actor = action.actor.clone();
+                    second.wording.insert(event_term(word));
+                    second.date = date(next_part);
+                    if action.object.is_empty() && !second.object.is_empty() {
+                        action.object = second.object.clone();
+                        action.head = second.head.clone();
+                        action.elided_object = false;
+                    }
+                    let mut second_lit = terms(next_part.iter().copied());
+                    second_lit.extend(second.actor.iter().cloned());
+                    second_lit.insert(event_term(word));
+                    extra_action = Some((second, second_lit));
+                }
             } else if let Some(inner) = local
                 .iter()
                 .enumerate()
@@ -702,6 +687,9 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
             action.date = DayProof::Unverified;
         }
         let mut literal = terms(local.iter().copied());
+        if let Some((_, ref extra_lit)) = extra_action {
+            literal.extend(extra_lit.iter().cloned());
+        }
         literal.extend(action.actor.iter().cloned());
         if action.predicate == "got" && literal.contains("back") {
             literal.insert("return".into());
@@ -715,6 +703,7 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
             actions.push((
                 Action {
                     predicate: action.predicate.clone(),
+                    raw_predicate: action.raw_predicate.clone(),
                     wording: action.wording.clone(),
                     actor: action_terms(opening),
                     object: action.actor.clone(),
@@ -729,6 +718,25 @@ fn observed_actions(words: &[&str], assertion: Assertion, date: &impl Fn(&[&str]
             ));
         }
         actions.push((action, literal));
+        if let Some(extra) = extra_action {
+            actions.push(extra);
+        }
+    }
+    // Shared-object propagation for coordinated VPs ("counted and scanned the collection ..."):
+    for idx in 0..actions.len().saturating_sub(1) {
+        if actions[idx].0.elided_object
+            && actions[idx].0.object.is_empty()
+            && !actions[idx + 1].0.object.is_empty()
+            && actions[idx].0.actor == actions[idx + 1].0.actor
+        {
+            let obj = actions[idx + 1].0.object.clone();
+            let hd = actions[idx + 1].0.head.clone();
+            let args_terms = actions[idx + 1].1.clone();
+            actions[idx].0.object = obj;
+            actions[idx].0.head = hd;
+            actions[idx].0.elided_object = false;
+            actions[idx].1.extend(args_terms);
+        }
     }
     actions
 }

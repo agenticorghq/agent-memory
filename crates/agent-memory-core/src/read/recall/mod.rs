@@ -591,24 +591,15 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ranked.clear();
     }
     let mut proof = decision::Proof::default();
+    let aligner = if gens.vector && !vector_as_of {
+        decision::semantic::SpanAligner::new(ctx.engine.embedder.as_deref(), Some(hard.unwrap_or(cutoff)))
+    } else {
+        decision::semantic::SpanAligner::disabled()
+    };
+    let link_scope = (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref());
     let choice = decision::decide(
-        txn,
-        plan,
-        &mut tr.evidence.operator,
-        named,
-        &input.about,
-        ambiguous,
-        historical,
-        t,
-        &kinds,
-        k as usize,
-        &mut proof,
-        &ranked,
-        &snippets,
-        &speakers,
-        &v_hits,
-        &lex,
-        (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
+        txn, plan, &mut tr.evidence.operator, named, &input.about, ambiguous, historical, t, &kinds, k as usize, &mut proof, &ranked,
+        &snippets, &speakers, &v_hits, &lex, link_scope, &aligner,
     )?;
     proof.annotate(&mut notes);
     let choice = decision::episode_context(choice, &query, &input.about, &snippets);
