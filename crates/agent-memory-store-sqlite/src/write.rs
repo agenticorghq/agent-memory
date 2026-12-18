@@ -20,6 +20,7 @@ pub struct SqliteWriteTxn {
     pub(crate) slot: Arc<WriterSlot>,
     pub(crate) background: bool,
     next_sp: u64,
+    pub(crate) knowledge_clock: bool,
     /// Design B: a foreground batch commits `NORMAL` here and the stage syncs the WAL.
     pub(crate) stage: Option<Arc<WalStage>>,
     /// The pipeline backlog counter's change, applied when the commit succeeds.
@@ -35,18 +36,37 @@ impl SqliteWriteTxn {
         full: bool,
         stage: Option<Arc<WalStage>>,
         pending: Pending,
+        schema_version: u32,
     ) -> Result<Self, StoreError> {
-        let sync = if full && !background { "FULL" } else { "NORMAL" };
-        let r = conn.execute_batch(&format!("PRAGMA synchronous = {sync}; BEGIN IMMEDIATE"));
+        // SQLite applies synchronous at prepare time. Prepare it afresh before each BEGIN.
+        let sync = if full && !background {
+            "PRAGMA synchronous = FULL"
+        } else {
+            "PRAGMA synchronous = NORMAL"
+        };
+        let r = conn
+            .execute_batch(sync)
+            .and_then(|_| conn.prepare_cached("BEGIN IMMEDIATE")?.execute([]));
         if let Err(e) = r {
             slot.put(conn);
             return Err(err("begin", e));
         }
+        let version = match crate::migrate::user_version(&conn) {
+            Ok(version) if version <= schema_version => version,
+            result => {
+                let _ = conn.execute_batch("ROLLBACK");
+                slot.put(conn);
+                return Err(result
+                    .err()
+                    .unwrap_or_else(|| StoreError::new(StoreErrorKind::VersionUnsupported, "the store schema is newer than this writer")));
+            }
+        };
         Ok(Self {
             conn: Some(conn),
             slot,
             background,
             next_sp: 0,
+            knowledge_clock: version >= crate::history::SCHEMA_VERSION,
             stage,
             tally: Tally::new(pending),
         })
@@ -75,9 +95,12 @@ impl WriteTxn for SqliteWriteTxn {
     fn savepoint(&mut self) -> Result<Savepoint, StoreError> {
         self.next_sp += 1;
         let n = self.next_sp;
-        self.c()
-            .execute_batch(&format!("SAVEPOINT sp{n}"))
-            .map_err(|e| err("savepoint", e))?;
+        // A single dispatched write opens two savepoints: one in the lane and one in dispatch.
+        match n {
+            1 => self.exec("savepoint", "SAVEPOINT sp1", []).map(|_| ()),
+            2 => self.exec("savepoint", "SAVEPOINT sp2", []).map(|_| ()),
+            _ => self.c().execute_batch(&format!("SAVEPOINT sp{n}")).map_err(|e| err("savepoint", e)),
+        }?;
         self.tally.savepoint(n);
         Ok(Savepoint(n))
     }
@@ -279,6 +302,13 @@ impl WriteTxn for SqliteWriteTxn {
             n += 1;
         }
         Ok(n)
+    }
+
+    fn invalidate_assertion_history(&mut self, rids: &[MemRid]) -> Result<(), StoreError> {
+        for rid in rids {
+            crate::history::invalidate_memory(self.c(), rid.0 as i64)?;
+        }
+        Ok(())
     }
 
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError> {
@@ -569,49 +599,11 @@ impl WriteTxn for SqliteWriteTxn {
     }
 
     fn append_ops(&mut self, e: &OpsEntry) -> Result<Revision, StoreError> {
-        let idem = match (&e.idempotency_key, &e.input_hash, &e.response) {
-            (Some(k), Some(h), Some(r)) => Some((k.clone(), h.clone(), r.clone())),
-            _ => None,
-        };
-        let seq: i64 = self
-            .c()
-            .prepare_cached(
-                "INSERT INTO ops_log(at, op, caller, session_id, affected, idempotency_key, input_hash, result, response)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq",
-            )
-            .and_then(|mut st| {
-                st.query_row(
-                    params![
-                        e.at,
-                        e.op,
-                        e.caller,
-                        e.session,
-                        json::array(&e.affected),
-                        idem.as_ref().map(|i| i.0.clone()),
-                        idem.as_ref().map(|i| i.1.clone()),
-                        e.result,
-                        idem.as_ref().map(|i| i.2.clone())
-                    ],
-                    |r| r.get(0),
-                )
-            })
-            .map_err(|e| err("append_ops", e))?;
-        Ok(Revision(seq as u64))
+        crate::ops::append(self.c(), e)
     }
 
-    fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
-        let rev = self.reads().revision()?;
-        let Some(c) = self.conn.take() else {
-            return Err(rows::integrity("transaction"));
-        };
-        let r = c.execute_batch("COMMIT").map_err(|e| err("commit", e));
-        if r.is_err() {
-            let _ = c.execute_batch("ROLLBACK");
-        } else {
-            self.tally.apply();
-        }
-        self.slot.put(c);
-        r.map(|_| rev)
+    fn commit(self: Box<Self>) -> Result<Revision, StoreError> {
+        self.commit_now()
     }
 
     fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
@@ -691,8 +683,16 @@ impl WriteTxn for SqliteWriteTxn {
         crate::notes::put_watchpoint(self.c(), w)
     }
 
+    fn update_watch_schedule(&mut self, w: WatchRid, schedule: &WatchSchedule) -> Result<(), StoreError> {
+        crate::notes::update_watch_schedule(self.c(), w, schedule)
+    }
+
     fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
         crate::notes::finish_watchpoint(self.c(), w, now)
+    }
+
+    fn delete_watchpoint(&mut self, w: WatchRid, t: &Tombstone) -> Result<bool, StoreError> {
+        crate::notes::delete_watchpoint(self.c(), w, t)
     }
 
     fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
@@ -713,6 +713,9 @@ impl WriteTxn for SqliteWriteTxn {
 
     fn purge_all_content(&mut self, now: Millis, reason: &str) -> Result<u64, StoreError> {
         self.tally.purge(self.conn.as_ref().expect("open"))?;
+        if self.knowledge_clock {
+            crate::history::purge(self.c())?;
+        }
         crate::maintain::purge_all_content(self.c(), now, reason)
     }
 

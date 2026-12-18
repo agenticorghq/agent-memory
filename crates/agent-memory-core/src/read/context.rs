@@ -11,6 +11,7 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::RuleScope;
 use crate::read::entities::{resolve, Resolved};
+use crate::read::privacy::Privacy;
 use crate::read::recall::pack;
 use crate::read::reminders;
 use crate::read::walk::{self, Delivery};
@@ -43,11 +44,31 @@ pub fn etag(pinned: &str) -> String {
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: ContextInput = decode_input(input)?;
+    if input.brief.unwrap_or(false) {
+        return super::brief::handle(ctx, &input);
+    }
+    if input.max_tokens.is_some() || input.task.is_some() || input.bound_user.is_some() {
+        return Err(ApiError::invalid(
+            "brief",
+            "set brief to true when using bound_user, task or max_tokens",
+        ));
+    }
+    for _ in 0..2 {
+        if let Some(output) = read(ctx, &input)? {
+            return Ok(output);
+        }
+    }
+    Err(ApiError::busy_because("the store privacy state changed; retry", 100))
+}
+
+fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
     let store = ctx.store()?.clone();
-    let txn = store.read()?;
-    let txn = txn.as_ref();
+    let read = store.read()?;
+    let txn = read.as_ref();
+    let privacy = Privacy::load(txn)?;
     // The active always-rules, by key or ref (recall §9); proposed suggestions go to deltas (P2).
-    let mut always: Vec<Delivery> = walk::rules_at(txn, ctx.now)?
+    let rules = privacy.filter_rules(txn, walk::rules_at(txn, ctx.now)?)?;
+    let mut always: Vec<Delivery> = rules
         .into_iter()
         .filter(|r| r.rule.rule_scope == Some(RuleScope::Always) && r.rule.status == crate::model::enums::Status::Active)
         .map(|rule| Delivery {
@@ -65,7 +86,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         text.rule(pack::delivered_line(d));
     }
     // SELF: the self-model, after the rules (rules outrank identity), inside the fence (recall §9).
-    let model = crate::identity::self_model::build(txn, ctx.now)?;
+    let model = crate::identity::self_model::build_scoped(txn, ctx.now, &privacy)?;
     for l in &model.lines {
         text.line("SELF", l.clone());
     }
@@ -74,7 +95,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // changes the etag.
     if input.include_notes.unwrap_or(true) {
         for n in txn.notes(NoteScope::Agent, SessionRid(0))? {
-            if !n.committed.is_empty() {
+            if !n.committed.is_empty() && !privacy.hides_text(&n.section) && !privacy.hides_text(&n.committed) {
                 text.line("NOTES", format!("{}: {}", for_render(&n.section), for_render(&n.committed)));
             }
         }
@@ -82,16 +103,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let pinned = text.render();
     let tag = etag(&pinned);
     let unchanged = input.if_etag.as_deref() == Some(tag.as_str());
-    let agent = ctx.agent()?.clone();
-    // SPEC: a call without `meta.session` has no session for "a session's first call"; E1b keys it
-    // by the credential.
-    let session = ctx.session_id().unwrap_or_else(|| ctx.caller.credential.clone());
-    let first = ctx
-        .engine
-        .context_sessions
-        .lock()
-        .map(|mut s| s.insert((agent, session)))
-        .unwrap_or(false);
     // Deltas: this session's staged note text, outside the pinned text and the etag.
     let sess_id = ctx.session_id().unwrap_or_else(|| format!("cred:{}", ctx.caller.credential));
     let mut staged = String::new();
@@ -99,6 +110,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         for sc in [NoteScope::Agent, NoteScope::Session] {
             for n in txn.notes(sc, sr)? {
                 if let Some(t) = &n.staged {
+                    if privacy.hides_text(&n.section) || privacy.hides_text(t) {
+                        continue;
+                    }
                     staged.push_str(&format!(
                         "{} {} (staged): {}\n",
                         if sc == NoteScope::Agent { "agent" } else { "session" },
@@ -119,7 +133,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             Resolved::NotFound => {}
         }
     }
-    let reminder_lines = reminders::lines(txn, &entities, &touched.files, &touched.tools)?;
+    let reminder_lines = reminders::scoped_lines(txn, &entities, &touched.files, &touched.tools, &privacy)?;
     let reminder_text = (!reminder_lines.is_empty()).then(|| {
         let mut t = Text::new();
         for l in &reminder_lines {
@@ -127,9 +141,24 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         t.render()
     });
+    let thread = thread_line(ctx, txn)?.filter(|line| !privacy.hides_text(line));
+    drop(read);
+    let Some(revision) = privacy.validated_revision(store.as_ref())? else {
+        return Ok(None);
+    };
+    let agent = ctx.agent()?.clone();
+    // SPEC: a call without `meta.session` has no session for "a session's first call"; E1b keys it
+    // by the credential.
+    let session = ctx.session_id().unwrap_or_else(|| ctx.caller.credential.clone());
+    let first = ctx
+        .engine
+        .context_sessions
+        .lock()
+        .map(|mut s| s.insert((agent, session)))
+        .unwrap_or(false);
     let primer = (first || input.include_primer == Some(true)).then(|| PRIMER.to_string());
-    let thread = thread_line(ctx, txn)?;
     let out = ContextOutput {
+        brief: None,
         pinned: Some(PinnedBlock {
             etag: tag,
             unchanged,
@@ -146,6 +175,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         thread: thread.clone(),
     };
     let mut o = Output::new(&out);
+    o.revision = Some(revision);
     if walk::contradiction(&always) {
         o.warnings.push("rule_contradiction".to_string());
     }
@@ -160,13 +190,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     rendered.push_str(&staged);
     rendered.push_str(reminder_text.as_deref().unwrap_or(""));
     o.text = Some(rendered);
-    Ok(o)
+    Ok(Some(o))
 }
 
 /// T1: where this session is, when it is not the agent's main conversation: a thread, a fork, a
 /// sub-agent or a task. Outside the pinned text and its etag, so every session keeps the same
 /// pinned prefix. The session's stored fields, else the request's.
-fn thread_line(ctx: &Ctx, txn: &dyn crate::storage::ReadTxn) -> Result<Option<String>, ApiError> {
+pub(super) fn thread_line(ctx: &Ctx, txn: &dyn crate::storage::ReadTxn) -> Result<Option<String>, ApiError> {
     use crate::model::thread::{SessionKind, ThreadMeta};
     let Some(meta) = ctx.meta.session.as_ref().filter(|s| !s.id.is_empty()) else {
         return Ok(None);

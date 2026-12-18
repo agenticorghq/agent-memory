@@ -378,12 +378,20 @@ fn watchpoints_fire_in_context_recall_and_about_and_done_ends_them() {
         "WatchDone",
         WatchDoneInput {
             r#ref: on_tool.r#ref.clone(),
+            ..Default::default()
         },
     ));
     assert!(d.watchpoint.unwrap().done_at.is_some());
     let l: WatchListOutput = data(&f.call("s1", "WatchList", WatchListInput::default()));
     assert_eq!(l.watchpoints.len(), 2);
-    let l: WatchListOutput = data(&f.call("s1", "WatchList", WatchListInput { include_done: true }));
+    let l: WatchListOutput = data(&f.call(
+        "s1",
+        "WatchList",
+        WatchListInput {
+            include_done: true,
+            ..Default::default()
+        },
+    ));
     assert_eq!(l.watchpoints.len(), 3);
     let (ctx, _) = f.context(
         "s1",
@@ -399,7 +407,8 @@ fn watchpoints_fire_in_context_recall_and_about_and_done_ends_them() {
             "s1",
             "WatchDone",
             WatchDoneInput {
-                r#ref: "w-0000000000".into()
+                r#ref: "w-0000000000".into(),
+                ..Default::default()
             }
         )
         .code,

@@ -17,19 +17,17 @@ use serde_json::{json, Value};
 const T0: i64 = 1_772_355_600_000;
 
 struct Fx {
+    clock: Arc<VirtualClock>,
     engine: Arc<Engine>,
     _dir: Option<agent_memory_testkit::backends::TempDir>,
 }
 
 fn fx(kind: BackendKind) -> Fx {
     let inst = kind.make().unwrap();
-    let engine = Engine::open(
-        EngineConfig::default(),
-        inst.backend,
-        Arc::new(VirtualClock::new(T0)),
-        Arc::new(SeqIds::new(5)),
-    );
+    let clock = Arc::new(VirtualClock::new(T0));
+    let engine = Engine::open(EngineConfig::default(), inst.backend, clock.clone(), Arc::new(SeqIds::new(5)));
     let f = Fx {
+        clock,
         engine: Arc::new(engine),
         _dir: inst.dir,
     };
@@ -127,6 +125,8 @@ fn an_authored_message_creates_the_person_and_gets_the_boost() {
                 .map(|e| e["seq"].as_u64().unwrap())
                 .collect()
         };
+        assert!(order(None).is_empty(), "{kind:?}: no evidence before the episode");
+        f.clock.advance(3_600_000).unwrap();
         assert_eq!(order(None), vec![0, 1], "{kind:?}: unseeded");
         let seeded = f.hook("Recall", json!({"query": "canary gate deploy", "about": ["github:anaruiz"]}));
         let ev = seeded["data"]["evidence"].as_array().unwrap();

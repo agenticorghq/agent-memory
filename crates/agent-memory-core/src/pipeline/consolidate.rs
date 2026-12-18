@@ -19,10 +19,13 @@ pub fn init_activation(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Resul
     }
     let mut act = Activation::default();
     act.record(m.recorded_at, Use::Creation);
-    let pinned = txn.pinned(&[m.rid], now)?.contains(&m.rid);
-    decay::settle(txn, m, act, pinned, now)?;
+    let protection = decay::protections(txn, std::slice::from_ref(m), now)?
+        .get(&m.rid)
+        .copied()
+        .unwrap_or_default();
+    decay::settle(txn, m, act, protection != decay::Protection::None, now)?;
     if m.has_detail {
-        let at = decay::archive_after_ms(m.appraisal.salience).map(|d| m.recorded_at + d);
+        let at = decay::archive_check_at(m, protection, now);
         txn.set_archive(m.rid, at, false)?;
     }
     Ok(true)

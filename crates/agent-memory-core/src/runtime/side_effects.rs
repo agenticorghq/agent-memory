@@ -86,6 +86,14 @@ impl SideEffects {
         self.buf.lock().map(|b| b.keys().cloned().collect()).unwrap_or_default()
     }
 
+    /// Clears work belonging to a handle being removed or replaced.
+    pub(crate) fn discard(&self, agent: &AgentId) {
+        self.take(agent);
+        if let Ok(mut dropped) = self.dropped_by.lock() {
+            dropped.remove(agent);
+        }
+    }
+
     fn take(&self, agent: &AgentId) -> Vec<Effect> {
         self.buf.lock().ok().and_then(|mut b| b.remove(agent)).unwrap_or_default()
     }

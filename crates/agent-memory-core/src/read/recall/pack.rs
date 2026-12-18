@@ -1,5 +1,5 @@
 //! Packing and rendering of `recall` (recall §10, interfaces §9): RULES outside the fence, never
-//! dropped; inside the fence CONFLICTS (never dropped), then the memories in descending final score
+//! dropped; inside the fence CONFLICTS (never dropped), then memories in retrieval or event comparison order
 //! up to `k`, packed greedily within `max_tokens`, whole lines only, grouped for display (FACTS,
 //! EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED), and a last `NOT IN MEMORY` line.
 //! The typed result is exactly this selection, whatever `render` is.

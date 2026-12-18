@@ -100,10 +100,12 @@ fn fx() -> Fx {
         built: Built {
             input: Value::Null,
             entities: vec![("n1".into(), "n-0000000001".into())],
+            entity_keys: vec![],
             current: vec![("c1".into(), MemRid(1)), ("c2".into(), MemRid(2)), ("c3".into(), MemRid(3))],
             episode: EpisodeRid(1),
             messages: 3,
             occurred_at: T0,
+            source_digest: None,
         },
         current: [
             m(1, Trust::Agent, Authority::Fact),
@@ -416,4 +418,39 @@ fn v12_synonyms_of_registered_predicates_are_read_as_them() {
     .unwrap();
     let preds: Vec<&str> = v.memories.iter().filter_map(|m| m.triple.as_ref()).map(|t| t.1.as_str()).collect();
     assert_eq!(preds, ["LIVES_IN", "LIVED_IN", "LIVES_IN"]);
+}
+
+#[test]
+fn claimed_source_supports_dates_and_refuses_unsupported_dates_or_citations() {
+    let mut f = fx();
+    f.built.source_digest = Some("claim".into());
+    f.messages[0].text = "I completed the migration yesterday.".into();
+    f.messages[1].text = "I tested the alerts two weeks ago.".into();
+    f.messages[1].injected = true;
+    let event = |text, evidence: u64, valid_from| {
+        memory(json!({
+            "kind": "event", "text": text, "evidence": [evidence], "valid_from": valid_from,
+        }))
+    };
+    let v = run(
+        &f,
+        &payload(
+            vec![
+                event("The user completed the migration yesterday.", 0, "2024-01-01T00:00:00Z"),
+                event("The user completed the migration on 2025-01-02.", 0, "2025-01-02T00:00:00Z"),
+                event(
+                    "The user completed the migration yesterday.",
+                    4_294_967_296u64,
+                    "2024-01-01T00:00:00Z",
+                ),
+                event("The user tested the alerts two weeks ago.", 1, "2024-01-01T00:00:00Z"),
+            ],
+            vec![],
+        ),
+    )
+    .unwrap();
+    let [accepted] = v.memories.as_slice() else { panic!("{v:?}") };
+    assert_eq!(accepted.valid_from, (T0.div_euclid(86_400_000) - 1) * 86_400_000);
+    assert_eq!(accepted.supporting_spans[0].text, f.messages[0].text);
+    assert_eq!(v.rejected.len(), 3);
 }

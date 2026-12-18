@@ -6,6 +6,8 @@
 //! forgotten memories). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
 //! to a document, within the writer's trust; the source row stays.
 
+use std::collections::HashSet;
+
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
 use prost::Message;
 
@@ -13,11 +15,12 @@ use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{check_len, decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::{RetiredReason, Status, Trust};
-use crate::model::query::{MemoryFilter, TimeSel};
+use crate::model::forget::{next_privacy_epoch, PRIVACY_EPOCH_KEY};
+use crate::model::query::{MemoryFilter, MemoryQuery, TimeSel};
 use crate::read::entities::{ambiguous, resolve as resolve_entity, Resolved};
 use crate::runtime::lanes::Priority;
 use crate::sanitize::for_render;
-use crate::storage::{MemoryChange, MentionOrder, NewEvent, Tombstone, WriteTxn};
+use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tombstone, WriteTxn};
 
 use super::intake::resolve;
 
@@ -30,6 +33,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     check_len("reason", &input.reason, 0, 200)?;
     let (trust, now, purge, reason) = (ctx.grant.trust, ctx.now, input.purge, input.reason.clone());
     let all_content = matches!(input.target, Some(Target::AgentWide(true)));
+    let dry_run = ctx.meta.dry_run;
     let mut subject: Option<String> = None;
     let mut source: Option<String> = None;
     let refs = match input.target {
@@ -65,24 +69,29 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     };
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
-        let (out, affected) = match (refs, &subject, &source) {
-            (Some(refs), _, _) => forget_refs(txn, &refs, trust, purge, &reason, now)?,
-            (None, Some(name), _) => forget_subject(txn, name, trust, purge, &reason, now)?,
-            (None, None, Some(s)) => forget_source(txn, s, trust, purge, &reason, now)?,
-            (None, None, None) => purge_all(txn, &reason, now)?,
+        let (out, affected) = if all_content {
+            purge_all(txn, &reason, now, dry_run)?
+        } else {
+            let memories = match (refs, subject, source) {
+                (Some(refs), _, _) => resolve_refs(txn, &refs, trust)?,
+                (None, Some(name), _) => resolve_subject(txn, &name, trust, now)?,
+                (None, None, Some(name)) => resolve_source(txn, &name, trust, now)?,
+                (None, None, None) => return Err(ApiError::internal("forget is missing a target")),
+            };
+            apply_memories(txn, &memories, purge, &reason, now)?
         };
         Ok(Done {
             data: out.encode_to_vec(),
             affected,
         })
     })?;
-    if all_content {
-        // The resident vector index and the query-vector cache still hold the purged rows.
-        if let Ok(agent) = ctx.agent().cloned() {
-            ctx.engine.codes.forget(&agent);
-            if let Ok(mut c) = ctx.engine.query_vectors.lock() {
-                c.forget(&agent);
-            }
+    if !dry_run {
+        let agent = ctx.agent()?;
+        ctx.engine.brief_cache.forget(agent);
+        // A replay can acknowledge the commit before the original handler reaches this point.
+        ctx.engine.forget_query_vectors(agent);
+        if all_content {
+            ctx.engine.codes.forget(agent);
         }
     }
     let mut out = applied.output(revision);
@@ -91,16 +100,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     Ok(out)
 }
 
-fn forget_refs(
-    txn: &mut dyn WriteTxn,
-    refs: &[String],
-    trust: Trust,
-    purge: bool,
-    reason: &str,
-    now: i64,
-) -> Result<(ForgetOutput, Vec<String>), ApiError> {
-    let mut out = ForgetOutput::default();
-    let mut affected = Vec::new();
+fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<Memory>, ApiError> {
+    let mut selected = Vec::new();
+    let mut seen = HashSet::new();
     for (i, r) in refs.iter().enumerate() {
         let field = format!("refs.refs[{i}]");
         let m = resolve(txn, r, &field)?;
@@ -112,7 +114,38 @@ fn forget_refs(
             };
             return Err(ApiError::forbidden(what).field(field));
         }
-        act(txn, &m, purge, reason, now, &mut out, &mut affected)?;
+        if seen.contains(&m.rid) {
+            continue;
+        }
+        for fragment in super::interval::fragments(txn, &m)? {
+            if !trust.may_supersede(fragment.trust) {
+                return Err(ApiError::forbidden("a writer cannot forget a fragment of higher trust").field(field));
+            }
+            if seen.insert(fragment.rid) {
+                selected.push(fragment);
+            }
+        }
+        seen.insert(m.rid);
+        selected.push(m);
+    }
+    Ok(selected)
+}
+
+fn apply_memories(
+    txn: &mut dyn WriteTxn,
+    memories: &[Memory],
+    purge: bool,
+    reason: &str,
+    now: i64,
+) -> Result<(ForgetOutput, Vec<String>), ApiError> {
+    let mut out = ForgetOutput::default();
+    let mut affected = Vec::with_capacity(memories.len());
+    if !memories.is_empty() {
+        let epoch = next_privacy_epoch(txn)?;
+        for memory in memories {
+            act(txn, memory, purge, reason, now, &mut out, &mut affected)?;
+        }
+        txn.set_meta_value(PRIVACY_EPOCH_KEY, &epoch.to_string())?;
     }
     Ok((out, affected))
 }
@@ -120,7 +153,7 @@ fn forget_refs(
 /// Retracts (or purges) one memory the caller may touch, with its event.
 fn act(
     txn: &mut dyn WriteTxn,
-    m: &crate::storage::Memory,
+    m: &Memory,
     purge: bool,
     reason: &str,
     now: i64,
@@ -129,6 +162,9 @@ fn act(
 ) -> Result<(), ApiError> {
     let subject = format!("m:{}", m.id.hyphenated());
     affected.push(m.id.hyphenated());
+    if !purge {
+        txn.invalidate_assertion_history(&[m.rid])?;
+    }
     if purge {
         out.purged += txn.delete_memories(
             &[m.rid],
@@ -169,17 +205,10 @@ fn act(
 }
 
 /// Every memory whose subject is the entity: retracted or purged, within the writer's trust.
-fn forget_subject(
-    txn: &mut dyn WriteTxn,
-    name: &str,
-    trust: Trust,
-    purge: bool,
-    reason: &str,
-    now: i64,
-) -> Result<(ForgetOutput, Vec<String>), ApiError> {
-    let node = match resolve_entity(&*txn, name)? {
+fn resolve_subject(txn: &dyn ReadTxn, name: &str, trust: Trust, now: i64) -> Result<Vec<Memory>, ApiError> {
+    let node = match resolve_entity(txn, name)? {
         Resolved::One(n, _) => *n,
-        Resolved::Ambiguous(ns) => return Err(ambiguous(&*txn, name, &ns, "subject", now)?),
+        Resolved::Ambiguous(ns) => return Err(ambiguous(txn, name, &ns, "subject", now)?),
         Resolved::NotFound => {
             return Err(ApiError::not_found(format!("no entity \"{}\" in this memory", for_render(name))).field("subject"))
         }
@@ -193,27 +222,16 @@ fn forget_subject(
         .collect();
     rids.sort();
     rids.dedup();
-    let mut out = ForgetOutput::default();
-    let mut affected = Vec::new();
-    for m in txn.memories(&rids)? {
-        if m.subject_rid != Some(node.rid) || !trust.may_supersede(m.trust) {
-            continue;
-        }
-        act(txn, &m, purge, reason, now, &mut out, &mut affected)?;
-    }
-    Ok((out, affected))
+    Ok(txn
+        .memories(&rids)?
+        .into_iter()
+        .filter(|m| m.subject_rid == Some(node.rid) && trust.may_supersede(m.trust))
+        .collect())
 }
 
 /// Every memory anchored to the source: retracted or purged, within the writer's trust.
-fn forget_source(
-    txn: &mut dyn WriteTxn,
-    name: &str,
-    trust: Trust,
-    purge: bool,
-    reason: &str,
-    now: i64,
-) -> Result<(ForgetOutput, Vec<String>), ApiError> {
-    let src = crate::write::sources::resolve(&*txn, name, "source")?;
+fn resolve_source(txn: &dyn ReadTxn, name: &str, trust: Trust, now: i64) -> Result<Vec<Memory>, ApiError> {
+    let src = crate::write::sources::resolve(txn, name, "source")?;
     let page = txn.mentions_of(src.node, MentionOrder::Recent, &any_status(now), u32::MAX)?;
     let mut rids: Vec<_> = page
         .items
@@ -223,15 +241,11 @@ fn forget_source(
         .collect();
     rids.sort();
     rids.dedup();
-    let mut out = ForgetOutput::default();
-    let mut affected = Vec::new();
-    for m in txn.memories(&rids)? {
-        if m.source.as_ref().map(|s| s.source) != Some(src.rid) || !trust.may_supersede(m.trust) {
-            continue;
-        }
-        act(txn, &m, purge, reason, now, &mut out, &mut affected)?;
-    }
-    Ok((out, affected))
+    Ok(txn
+        .memories(&rids)?
+        .into_iter()
+        .filter(|m| m.source.as_ref().map(|s| s.source) == Some(src.rid) && trust.may_supersede(m.trust))
+        .collect())
 }
 
 /// Every status, at any time: what `forget` by subject or source reaches.
@@ -251,8 +265,22 @@ fn any_status(now: i64) -> MemoryFilter {
     filter
 }
 
-fn purge_all(txn: &mut dyn WriteTxn, reason: &str, now: i64) -> Result<(ForgetOutput, Vec<String>), ApiError> {
+fn purge_all(txn: &mut dyn WriteTxn, reason: &str, now: i64, dry_run: bool) -> Result<(ForgetOutput, Vec<String>), ApiError> {
+    let epoch = next_privacy_epoch(txn)?;
+    if dry_run {
+        let mut query = MemoryQuery::new(any_status(now));
+        query.limit = 0;
+        let purged = txn.query(&query)?.total as u32;
+        return Ok((
+            ForgetOutput {
+                purged,
+                ..Default::default()
+            },
+            vec![],
+        ));
+    }
     let purged = txn.purge_all_content(now, reason)?;
+    txn.set_meta_value(PRIVACY_EPOCH_KEY, &epoch.to_string())?;
     txn.append_events(&[NewEvent {
         at: now,
         kind: EventKind::Forgotten as i32,

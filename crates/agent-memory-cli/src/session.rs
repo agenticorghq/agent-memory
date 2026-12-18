@@ -172,27 +172,15 @@ fn resolve_failure(e: ResolveError, g: &Globals) -> Failure {
 /// Session for an agent verb: the agent (or the host's token) and its credential.
 pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
     let over = server_override(env, g);
+    let configured_id = g
+        .server_id
+        .as_deref()
+        .or_else(|| env.var("AGENT_MEMORY_SERVER_ID"))
+        .filter(|id| !id.trim().is_empty());
     if let Some(token) = host_token(env)? {
         // A host token wins (access §4): it is bound to one agent, which names itself.
-        let (urls, pins, id) = match over {
-            Some((url, pins, id)) => (vec![url], pins, id),
-            None => match identity::resolve(env, None) {
-                Ok(Resolved { identity: Some(i), .. }) => (
-                    i.urls.clone(),
-                    i.pins.iter().filter_map(|p| parse_pin(p)).collect(),
-                    i.server_id.clone(),
-                ),
-                _ => (vec!["unix:default".into()], vec![], String::new()),
-            },
-        };
-        let targets = urls
-            .iter()
-            .map(|u| target_of(env, u, &pins).map_err(|e| Failure::new("invalid_input", e, "check AGENT_MEMORY_SERVER")))
-            .collect::<Result<Vec<_>, _>>()?;
-        // An explicit choice naming another agent than the token's is refused here, before any
-        // call; the token's own agent is what AGENT_MEMORY_AGENT carries when a host sets it.
-        let own = env.var("AGENT_MEMORY_AGENT").map(str::to_string);
-        if let (Some(flag), Some(own)) = (g.agent.as_deref(), own.as_deref()) {
+        let own = env.var("AGENT_MEMORY_AGENT");
+        if let (Some(flag), Some(own)) = (g.agent.as_deref(), own) {
             if flag != own {
                 return Err(Failure::new(
                     "forbidden",
@@ -201,10 +189,26 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
                 ));
             }
         }
+        let identity = identity::resolve(env, g.agent.as_deref()).ok().and_then(|r| r.identity);
+        let id = agent_server_id(configured_id, identity.as_ref())?;
+        let (urls, pins) = match (over, identity) {
+            (Some((url, pins, _)), _) => (vec![url], pins),
+            (None, Some(i)) => (i.urls, i.pins.iter().filter_map(|p| parse_pin(p)).collect()),
+            (None, None) => (vec!["unix:default".into()], vec![]),
+        };
+        let targets = urls
+            .iter()
+            .map(|u| target_of(env, u, &pins).map_err(|e| Failure::new("invalid_input", e, "check AGENT_MEMORY_SERVER")))
+            .collect::<Result<Vec<_>, _>>()?;
         return Ok(Session {
-            // Empty means the token's own agent; an explicit flag is sent as given, and the
-            // server answers `not_found` for any agent but the token's.
-            agent_id: g.agent.clone().unwrap_or_default(),
+            // A host can give the token's agent ID explicitly. With no ID, the server resolves it
+            // from the token. An environment value that is a handle retains that behavior.
+            agent_id: g
+                .agent
+                .as_deref()
+                .or_else(|| own.filter(|a| a.starts_with("agt_") && identity::safe_id(a)))
+                .unwrap_or_default()
+                .to_string(),
             resolved: None,
             server_id: id,
             targets,
@@ -212,22 +216,17 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
         });
     }
     let resolved = identity::resolve(env, g.agent.as_deref()).map_err(|e| resolve_failure(e, g))?;
-    let (server_id, targets) = match (&resolved.identity, over) {
-        (_, Some((url, pins, id))) => {
-            let server_id = if id.is_empty() {
-                resolved.identity.as_ref().map(|i| i.server_id.clone()).unwrap_or_default()
-            } else {
-                id
-            };
-            (
-                server_id,
-                vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?],
-            )
+    let mut server_id = agent_server_id(configured_id, resolved.identity.as_ref())?;
+    let targets = match (&resolved.identity, over) {
+        (_, Some((url, pins, _))) => {
+            vec![target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server"))?]
         }
-        (Some(i), None) => (i.server_id.clone(), targets_of_identity(env, i)?),
+        (Some(i), None) => targets_of_identity(env, i)?,
         (None, None) => {
-            let sid = keys::server_of_agent(env, &resolved.agent_id).unwrap_or_default();
-            (sid, vec![Target::Unix(env.default_socket.clone())])
+            if server_id.is_empty() {
+                server_id = keys::server_of_agent(env, &resolved.agent_id).unwrap_or_default();
+            }
+            vec![Target::Unix(env.default_socket.clone())]
         }
     };
     let device = keys::load_device(env, &server_id, &resolved.agent_id).map_err(|e| {
@@ -255,6 +254,20 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
             key: device.key,
         },
     })
+}
+
+fn agent_server_id(configured: Option<&str>, identity: Option<&Identity>) -> Result<String, Failure> {
+    let saved = identity.map(|i| i.server_id.as_str()).filter(|id| !id.is_empty());
+    if let (Some(configured), Some(saved)) = (configured, saved) {
+        if configured != saved {
+            return Err(Failure::new(
+                "wrong_server",
+                "the configured server ID conflicts with the agent identity file",
+                "select the server ID from the agent identity file, or use that server's own agent identity",
+            ));
+        }
+    }
+    Ok(configured.or(saved).unwrap_or_default().to_string())
 }
 
 /// Session for an admin operation: the admin key of this machine. The agent (for store-scoped

@@ -101,7 +101,7 @@ pub fn tier_due(c: &Connection, now: Millis, limit: u32) -> Result<Vec<MemRid>, 
 }
 
 /// Rules, current time-bounded memories, memories of an active or probation core memory, and
-/// memories that mention an entity under an open watchpoint (model §6.2).
+/// memories that mention an entity under an open touch watchpoint (model §6.2).
 pub fn pinned(c: &Connection, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid>, StoreError> {
     let mut out = Vec::new();
     for chunk in rids.chunks(500) {
@@ -111,7 +111,8 @@ pub fn pinned(c: &Connection, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid
                OR (m.valid_to IS NOT NULL AND m.valid_to > ?)
                OR EXISTS (SELECT 1 FROM core_memories k WHERE k.memory_rid = m.rid AND k.status IN (1,2))
                OR EXISTS (SELECT 1 FROM mentions x JOIN watchpoints w ON w.on_entity_rid = x.node_rid
-                          WHERE x.memory_rid = m.rid AND w.done_at IS NULL)) ORDER BY m.rid",
+                          WHERE x.memory_rid = m.rid AND w.done_at IS NULL
+                            AND NOT EXISTS (SELECT 1 FROM watch_schedules s WHERE s.watch_rid = w.rid))) ORDER BY m.rid",
             marks(chunk.len())
         );
         let mut args: Vec<Value> = chunk.iter().map(|r| Value::Integer(r.0 as i64)).collect();

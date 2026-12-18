@@ -8,7 +8,7 @@ use agent_memory_core::storage::*;
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection};
 
-use crate::read::{filter_sql, Reads};
+use crate::read::Reads;
 use crate::rows::err;
 
 /// The nodes a name key names: by name or alias, followed to the surviving node of a merge, with
@@ -17,6 +17,40 @@ const NODE_KEY: &str = "(WITH k(c) AS (SELECT rid FROM nodes WHERE name_key = ? 
      UNION SELECT merged_into FROM nodes WHERE name_key = ? AND merged_into IS NOT NULL
      UNION SELECT COALESCE(n.merged_into, n.rid) FROM node_aliases a JOIN nodes n ON n.rid = a.node_rid WHERE a.alias_key = ?)
    SELECT c FROM k UNION SELECT rid FROM nodes WHERE merged_into IN (SELECT c FROM k))";
+
+/// The SQL of the filter every method applies (storage §5 rule 2), for the alias `m`: the status
+/// set as literals (rule 7), validity, trust and personal rows; and its parameters.
+pub(crate) fn filter_sql(f: &MemoryFilter, sql: &mut String, args: &mut Vec<Value>) {
+    let statuses: Vec<String> = f.statuses.iter().map(|s| s.as_int().to_string()).collect();
+    let own = f.own_trajectory.clone();
+    match (statuses.is_empty(), own) {
+        (false, Some(t)) => {
+            sql.push_str(&format!(
+                " AND (m.status IN ({}) OR (m.status = 1 AND m.trajectory_id = ?))",
+                statuses.join(",")
+            ));
+            args.push(Value::Text(t));
+        }
+        (false, None) => sql.push_str(&format!(" AND m.status IN ({})", statuses.join(","))),
+        (true, Some(t)) => {
+            sql.push_str(" AND m.status = 1 AND m.trajectory_id = ?");
+            args.push(Value::Text(t));
+        }
+        (true, None) => sql.push_str(" AND 0"),
+    }
+    if let TimeSel::Current(t) | TimeSel::AsOf(t) = f.at {
+        sql.push_str(" AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)");
+        args.push(Value::Integer(t));
+        args.push(Value::Integer(t));
+    }
+    if let Some(t) = f.min_trust {
+        sql.push_str(" AND m.trust <= ?");
+        args.push(Value::Integer(t.as_int()));
+    }
+    if !f.include_personal {
+        sql.push_str(" AND m.sensitivity = 0");
+    }
+}
 
 fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
     let mut sql = String::from("1");

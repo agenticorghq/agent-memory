@@ -1,5 +1,9 @@
 # agent-memory specifications
 
+Start with the [CLI and Rust quickstart](persona-quickstart.md) for a runnable
+two-turn integration. The [persona milestones](plans/persona/README.md) track
+quality, latency and reliability checks.
+
 agent-memory is long-term memory for AI agents: each named agent has its own memory, shared by all
 of its instances and sub-agents; agents save and retrieve memories consciously, the host captures
 what happens around them, and a background pipeline consolidates, appraises, links and slowly turns
@@ -23,6 +27,7 @@ Status: design, revised on 2026-12-08; **the build has started** in the eval-fir
 | [Recall](agent-memory-recall.md) | Entity resolution, recall pipeline and ranking, worked example, `about` an entity, `relations`, conflict check, rule and identity delivery, rendering, utility, epochs, structured queries |
 | [Ingestion](agent-memory-ingestion.md) | Live write path (ack, stages, timings, back-pressure, failures, idempotency), capture, job queue, stage processors, extraction, reflection, document projections, validator, entity resolution, maintenance and sleep cycles, forgetting a person (pseudonymisation) |
 | [Evaluation](agent-memory-evaluation.md) | Gate policy, harness, metrics, suites S1-S11 with subsets by phase, performance and fleet benchmarks, external datasets and the first LongMemEval-S retrieval baseline. The P1a traces themselves are in [`crates/agent-memory-testkit/fixtures/`](../crates/agent-memory-testkit/fixtures/README.md) |
+| [Stateful persona memory](plans/persona/README.md) | M1–M7 design, test results, deployment limits, rollback plans and the [independent evaluation](plans/persona/m7-audit-results.md) |
 | [Implementation plan](agent-memory-implementation-plan.md) | Crate and module layout, ports, engineering rules, spikes, phases in eval-first order E0, E1, E2, then P0, P1a, P1b, P2, P3a, P3b, P4 (MVP = E0 + E1 + E2 + P0 + P1a + P1b), Agentic Org increment, risks |
 | [P1b plan](plans/p1b.md) | Phase P1b (features complete, round 21; B9's runs in flight) in ten work packages (B8, the Secret Service keystore, withdrawn in round 18): appraisal, decay and tiers, capture and harness hooks, rules by key and entity links, identity admin, forgetting a person, the fleet bench, recalibration, episodes in recall; three parallel tracks, about 30.5 builder-days; owner decisions D6 and D8 (D7 resolved) |
 | [P1a plan](plans/p1a.md) | Phase P1a (done; closed out in round 20) in thirteen work packages (A7, the polkit check, withdrawn and A14 added in round 18): credentials, admin keys and the audit in the registry, the background runtime, the fleet store manager, durable-commit design B, model download, enrollment with the owner-key self-approval and `login`, host tokens, notes and watchpoints, `maintain`, the admin management API, deadline-driven recall, the exit with the sandbox latency bench (A1a-9); three parallel tracks, about 36 builder-days; owner decisions D1-D4 (D5 resolved) |

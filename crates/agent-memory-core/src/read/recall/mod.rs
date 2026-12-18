@@ -1,6 +1,6 @@
 //! `recall` (interfaces §8.2, recall §3): relevant memories for a question or a task step.
 //!
-//! Seeds: explicit (`about`, 1.0), spotted in the query (0.7, split when ambiguous) and touched
+//! Seeds: explicit (`about`, 1.0), spotted in the query (0.7) and touched
 //! (`touched.entities`, 0.5). Rules: those whose target or `applies_to` is one of these seeds, or
 //! whose target the conflict walk from them reaches (never from weak or vector-seeded entities,
 //! AM-ADR-56), with the walk's conflicts. Generators: lexical L (frequent-term shape, storage
@@ -9,21 +9,26 @@
 //! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
+mod admission;
+mod chronology;
 pub mod dates;
+mod decision;
 pub mod episodes;
 pub mod focus;
 pub mod graph;
+mod history;
 pub mod pack;
 pub mod rank;
 pub mod rated;
 pub mod rerank;
+mod seeds;
 pub mod sources;
 pub mod temporal;
 pub mod trace;
 pub mod tuning;
+mod vector;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_memory_proto::time::timestamp_ms;
@@ -31,16 +36,15 @@ use agent_memory_proto::v1::{RecallInput, RecallOutput};
 
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
-use crate::model::enums::{Kind, Polarity, Trust};
+use crate::model::enums::{Kind, RuleScope, Status, Trust};
 use crate::model::memory_to_wire;
-use crate::ports::{EmbedError, EmbedderState, Purpose};
-use crate::read::entities::{resolve, spot, Resolved};
 use crate::read::lexical;
 use crate::read::walk::{self, Key};
-use crate::runtime::codes::VectorQuery;
-use crate::runtime::query_pool::QueryHandle;
 use crate::storage::*;
+use admission::{check_deadline, Admission};
 use graph::Seed;
+use seeds::SeedSet;
+use vector::{begin_vector, embedded, vector_search, Embedded};
 
 /// Candidates per generator (recall §3.1).
 pub const GENERATOR_SIZE: usize = 50;
@@ -82,230 +86,14 @@ impl Generators {
     }
 }
 
-/// A seed node with its weight and whether it may deliver rules (explicit, spotted, touched).
-struct SeedSet {
-    seeds: Vec<(Node, f64)>,
-}
-
-impl SeedSet {
-    fn add(&mut self, n: Node, w: f64) {
-        match self.seeds.iter_mut().find(|(x, _)| x.rid == n.rid) {
-            Some(s) => s.1 = s.1.max(w),
-            None => self.seeds.push((n, w)),
-        }
-    }
-}
-
-fn resolve_all(txn: &dyn ReadTxn, names: &[String], weight: f64, set: &mut SeedSet) -> Result<(), StoreError> {
-    for name in names {
-        match resolve(txn, name)? {
-            Resolved::One(n, _) => set.add(*n, weight),
-            Resolved::Ambiguous(ns) => {
-                let w = weight / ns.len() as f64;
-                for n in ns {
-                    set.add(n, w);
-                }
-            }
-            Resolved::NotFound => {}
-        }
-    }
-    Ok(())
-}
-
-/// The vector branch of one recall (recall §3.5): the query embedding in flight on the query
-/// pool, or why there is none. The embedding is never cancelled: a late one finishes and fills
-/// the per-store cache for the next identical query.
-struct VectorBranch {
-    handle: Option<Arc<QueryHandle>>,
-    space: String,
-    /// The embedding job's own clock (instrumentation).
-    timing: Option<Arc<trace::EmbedTiming>>,
-    cut_us: u64,
-}
-
-impl VectorBranch {
-    fn off() -> Self {
-        Self {
-            handle: None,
-            space: String::new(),
-            timing: None,
-            cut_us: 0,
-        }
-    }
-
-    fn active(&self) -> bool {
-        self.handle.is_some()
-    }
-}
-
-/// What waiting for the embedding gave.
-enum Embedded {
-    Ready(Vec<f32>),
-    /// The embedder failed (or the job was dropped): the vector branch is unavailable.
-    Failed,
-    /// Not done by the time asked.
-    NotYet,
-}
-
-/// Starts the vector branch: a cache hit is ready at once; otherwise the embedding of the query's
-/// first `query_embed_max_tokens` tokens is queued on the query pool.
-fn start_vector(ctx: &Ctx, query: &str, degraded: &mut Vec<String>) -> Result<VectorBranch, ApiError> {
-    let Some(e) = ctx.engine.embedder.as_ref() else {
-        degraded.push("vector_unavailable".into());
-        return Ok(VectorBranch::off());
-    };
-    match e.state() {
-        EmbedderState::Ready => {}
-        EmbedderState::Loading => {
-            degraded.push("vector_loading".into());
-            return Ok(VectorBranch::off());
-        }
-        EmbedderState::Downloading { .. } => {
-            degraded.push("vector_downloading".into());
-            return Ok(VectorBranch::off());
-        }
-        _ => {
-            degraded.push("vector_unavailable".into());
-            return Ok(VectorBranch::off());
-        }
-    }
-    let agent = ctx.agent()?.clone();
-    let space = e.space().space_name();
-    let cut_started = Instant::now();
-    let cut = e.query_cut(query, ctx.engine.recall_config().query_embed_max_tokens);
-    let cut_us = trace::us(cut_started.elapsed());
-    let key = format!("{space}\u{0}{}", cut.key);
-    let cached = ctx.engine.query_vectors.lock().ok().and_then(|mut c| c.get(&agent, &key));
-    if let Some(v) = cached {
-        return Ok(VectorBranch {
-            handle: Some(QueryHandle::ready(v)),
-            space,
-            timing: None,
-            cut_us,
-        });
-    }
-    let (e, cache) = (e.clone(), ctx.engine.query_vectors.clone());
-    let timing = trace::EmbedTiming::new();
-    let job_timing = timing.clone();
-    let handle = ctx.engine.query_pool.submit(move || {
-        if let Ok(mut b) = job_timing.begun.lock() {
-            *b = Some(Instant::now());
-        }
-        let _end = EndOnDrop(job_timing);
-        let mut vs = e.embed(Purpose::Query, &[cut.text.as_str()])?;
-        let v = vs.pop().ok_or_else(|| EmbedError("the embedder returned no vector".into()))?;
-        if let Ok(mut c) = cache.lock() {
-            // At most 1,000 query vectors per store, the least recently used leaving first.
-            c.insert(&agent, key, v.clone());
-        }
-        Ok(v)
-    });
-    Ok(VectorBranch {
-        handle: Some(handle),
-        space,
-        timing: Some(timing),
-        cut_us,
-    })
-}
-
-/// Stamps the end of the embedding job whichever way it leaves.
-struct EndOnDrop(Arc<trace::EmbedTiming>);
-
-impl Drop for EndOnDrop {
-    fn drop(&mut self) {
-        if let Ok(mut e) = self.0.ended.lock() {
-            *e = Some(Instant::now());
-        }
-    }
-}
-
-/// Starts the vector branch for this call, or records why there is none.
-fn begin_vector(ctx: &Ctx, wanted: bool, as_of: bool, query: &str, degraded: &mut Vec<String>) -> Result<VectorBranch, ApiError> {
-    if wanted && !query.trim().is_empty() {
-        if as_of {
-            degraded.push("vector_as_of".to_string());
-        } else {
-            return start_vector(ctx, query, degraded);
-        }
-    }
-    Ok(VectorBranch::off())
-}
-
-/// Waits for the embedding until `until` (`now` polls).
-fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
-    let Some(h) = &b.handle else { return Embedded::Failed };
-    match h.wait_until(until) {
-        Some(Ok(v)) => Embedded::Ready(v),
-        Some(Err(_)) => Embedded::Failed,
-        None => Embedded::NotYet,
-    }
-}
-
-/// A vector hit: the memory and its cosine.
-type VectorHit = (MemRid, f64);
-
-/// The vector generator over the query vector: up to `sizes.1` memory rids by exact cosine, from
-/// the code candidates of a `sizes.0`-deep search (the generator size; round 47).
-fn vector_search(
-    ctx: &Ctx,
-    txn: &dyn ReadTxn,
-    f: &MemoryFilter,
-    space: &str,
-    v: &[f32],
-    deep: bool,
-    sizes: (usize, usize),
-) -> Result<Result<Vec<VectorHit>, &'static str>, ApiError> {
-    let agent = ctx.agent()?.clone();
-    let q = VectorQuery {
-        space,
-        vector: v,
-        k: sizes.1,
-        filter: f,
-        deep,
-        // A deeper list (round 47) reads no more code candidates than the generator size does.
-        max_candidates: sizes.0.saturating_mul(crate::runtime::codes::CODE_CANDIDATES),
-    };
-    Ok(match ctx.engine.codes.search_keys(&agent, txn, &q)? {
-        Some(hits) => Ok(hits.into_iter().map(|h| (h.0, f64::from(h.1))).collect()),
-        None => Err("vector_unavailable"),
-    })
-}
-
-/// `deadline_exceeded` when an explicit `deadline_ms` has passed.
-fn check_deadline(hard: Option<Instant>) -> Result<(), ApiError> {
-    if hard.is_some_and(|h| Instant::now() > h) {
-        return Err(ApiError::new(
-            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
-            "the lexical or graph generator was not done by the call's deadline",
-        ));
-    }
-    Ok(())
-}
-
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
-    let input: RecallInput = decode_input(input)?;
+    handle_attempt(ctx, input, true, None)
+}
+
+fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: Option<Duration>) -> Result<Output, ApiError> {
+    let input: RecallInput = decode_input(input_bytes)?;
     let query = input.query.clone().unwrap_or_default();
-    if query.len() > MAX_QUERY {
-        return Err(ApiError::invalid("query", "query is at most 2,000 bytes"));
-    }
-    if query.trim().is_empty() && input.about.is_empty() {
-        return Err(ApiError::invalid("query", "recall needs a query or about"));
-    }
-    if input.about.len() > MAX_ABOUT {
-        return Err(ApiError::invalid("about", "about holds at most 32 entities"));
-    }
-    let max_tokens = input.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
-    if max_tokens == 0 || max_tokens > MAX_MAX_TOKENS {
-        return Err(ApiError::invalid("max_tokens", "max_tokens is 1 to 32,000"));
-    }
-    let k = input.k.unwrap_or(DEFAULT_K);
-    if k == 0 || k > MAX_K {
-        return Err(ApiError::invalid("k", "k is 1 to 200"));
-    }
-    let mut kinds = Vec::new();
-    for (i, w) in input.kinds.iter().enumerate() {
-        kinds.push(Kind::from_wire(*w).ok_or_else(|| ApiError::invalid(format!("kinds[{i}]"), "unknown kind"))?);
-    }
+    let (max_tokens, k, kinds) = admission::validate(&input, &query)?;
     let inc = input.include.unwrap_or_default();
     let (inc_conflicts, inc_untrusted, inc_memories) = (
         inc.conflicts.unwrap_or(true),
@@ -324,87 +112,125 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
-    let txn = store.read()?;
-    let txn = txn.as_ref();
+    let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
+    let can_prepare = gens.vector && !vector_as_of && !query.trim().is_empty() && ctx.engine.embedder.is_some();
     let rc = ctx.engine.recall_config();
-    let tracing = ctx.engine.recall_trace_on();
-    let mut tr = trace::RecallTrace::default();
-    let mut degraded: Vec<String> = Vec::new();
+    // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
+    // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
+    let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
+    let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
+    let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
+    let Admission {
+        snapshot,
+        acquired,
+        admitted_epoch,
+        split_budget,
+        mut vb,
+        mut vb_started,
+        prepared,
+        mut degraded,
+        mut tr,
+    } = admission::acquire(ctx, store.as_ref(), &query, can_prepare, split_budget, cutoff, hard)?;
+    let tracing = acquired.is_some();
+    let txn = snapshot.as_ref();
+    let latest = txn.knowledge_revision()?;
+    let knowledge = input.known_at_revision.map(Revision).unwrap_or(latest);
+    if knowledge > latest || (knowledge != latest && knowledge < txn.knowledge_cutover()?) {
+        return Err(ApiError::invalid(
+            "known_at_revision",
+            "knowledge revision is unavailable for this store",
+        ));
+    }
+    // Pin the generator set as well as the data. A later unrelated commit
+    // must not change an explicit revision query from hybrid to lexical.
+    let historical = input.known_at_revision.is_some();
+    let privacy = crate::read::privacy::Privacy::load(txn)?;
+    if admitted_epoch.is_some_and(|epoch| privacy.epoch() != epoch) {
+        drop(snapshot);
+        vb.abandon();
+        drop(prepared);
+        if retry {
+            return handle_attempt(ctx, input_bytes, false, split_budget);
+        }
+        return Err(ApiError::busy_because("privacy state changed during recall", 100));
+    }
+    let scope = EpisodeEvidenceScope {
+        effective_at: t,
+        knowledge_revision: knowledge,
+        include_untrusted: inc.untrusted == Some(true),
+    };
+    if historical {
+        degraded.push("historical_assertions".into());
+    }
     // Experiment (`recall.embed_first`): the embedding is queued before spotting and the rules.
-    let mut vb = VectorBranch::off();
-    let mut vb_started = false;
-    if rc.embed_first {
-        vb = begin_vector(ctx, gens.vector, as_of.is_some(), &query, &mut degraded)?;
+    if rc.embed_first && !vb_started {
+        vb = begin_vector(
+            ctx,
+            gens.vector,
+            vector_as_of,
+            &query,
+            privacy.epoch(),
+            ctx.query_cache_ticket.as_ref(),
+            &mut degraded,
+        )?;
         vb_started = true;
         tr.pre_embed_us = trace::us(ctx.started.elapsed());
     }
 
-    // Seeds: explicit, spotted, touched (the only ones that deliver rules).
-    // An explicit name that resolves to nothing seeds nothing (it is not reported); an ambiguous one
-    // seeds every match with its weight split, as spotting does. The weak seeds (the session's
-    // workspace repository, session focus) are added below.
-    let mut set = SeedSet { seeds: vec![] };
-    // `.` is the session's workspace repository (recall §2.2); without a workspace it seeds nothing.
-    let about_names: Vec<String> = input.about.iter().filter(|n| n.as_str() != ".").cloned().collect();
-    if about_names.len() != input.about.len() {
-        if let Some(n) = ctx
-            .meta
-            .workspace
-            .as_deref()
-            .map(|w| focus::workspace_node(txn, w))
-            .transpose()?
-            .flatten()
-        {
-            set.add(n, 1.0);
-        }
-    }
     let spot_started = Instant::now();
-    resolve_all(txn, &about_names, 1.0, &mut set)?;
-    for s in spot(txn, &query)? {
-        set.add(s.node, s.weight);
-    }
-    let touched: Vec<String> = input.touched.as_ref().map(|t| t.entities.clone()).unwrap_or_default();
-    resolve_all(txn, &touched, 0.5, &mut set)?;
-    let rule_seeds: Vec<NodeRid> = set.seeds.iter().map(|(n, _)| n.rid).collect();
-    // Weak seeds (recall §2.3): the workspace repository at 0.2 and the session's focus, up to 0.3.
-    // They rank through the graph generator and never deliver rules.
-    let mut weak: Vec<(NodeRid, f64)> = Vec::new();
-    if let Some(n) = ctx
+    // `.` is the session's workspace repository (recall §2.2); without a workspace it seeds nothing.
+    let workspace = ctx
         .meta
         .workspace
         .as_deref()
         .map(|w| focus::workspace_node(txn, w))
         .transpose()?
-        .flatten()
-    {
+        .flatten();
+    let explicit_workspace = workspace.as_ref().filter(|_| input.about.iter().any(|name| name == ".")).cloned();
+    let touched = input.touched.as_ref().map_or(&[][..], |t| t.entities.as_slice());
+    let set = SeedSet::resolve(txn, &query, &input.about, touched, explicit_workspace, &privacy)?;
+    let scoped_privacy = privacy.with_hidden_nodes(&set.excluded);
+    let rule_seeds: Vec<NodeRid> = set.seeds.iter().map(|(n, _)| n.rid).collect();
+    // Weak seeds (recall §2.3): the workspace repository at 0.2 and the session's focus, up to 0.3.
+    // They rank through the graph generator and never deliver rules.
+    let mut weak: Vec<(NodeRid, f64)> = Vec::new();
+    if let Some(n) = workspace {
         weak.push((n.rid, focus::WORKSPACE_WEIGHT));
     }
     if let Some(sid) = ctx.session_id() {
         weak.extend(ctx.engine.focus.seeds(ctx.agent()?, &sid));
     }
-    weak.retain(|w| !rule_seeds.contains(&w.0));
+    weak.retain(|w| !rule_seeds.contains(&w.0) && !scoped_privacy.hides_node(w.0));
 
     tr.spot_us = trace::us(spot_started.elapsed());
     // Rules and conflicts by the walk from the seeds.
     let walk_started = Instant::now();
-    let rules = walk::rules_at(txn, t)?;
+    // Current policy survives a historical fact query. Unversioned graph paths cannot
+    // authorize historical evidence. Direct and mandatory policy remain available.
+    let mut rules = privacy.filter_rules(txn, walk::rules_at(txn, ctx.now)?)?;
+    set.retain_rules(txn, &mut rules, &scoped_privacy)?;
     let starts: Vec<(Key, String)> = set.seeds.iter().map(|(n, _)| (Key::Node(n.rid), n.name.clone())).collect();
     let mut walk_filter = MemoryFilter::current(ctx.now);
     walk_filter.at = filter.at;
-    let w = walk::walk(txn, &walk_filter, &starts, &[], 3)?;
-    let delivered = walk::deliver(&rules, &rule_seeds, &w);
+    walk_filter.min_trust = filter.min_trust;
+    let w = walk::walk_scoped(txn, &walk_filter, &starts, &[], if historical { 0 } else { 3 }, &scoped_privacy)?;
+    let mut delivered = walk::deliver(&rules, &rule_seeds, &w);
+    for rule in &rules {
+        if rule.rule.rule_scope == Some(RuleScope::Always)
+            && rule.rule.status == Status::Active
+            && !delivered.iter().any(|d| d.rule.rule.rid == rule.rule.rid)
+        {
+            delivered.push(walk::Delivery {
+                rule: rule.clone(),
+                via: agent_memory_proto::v1::RuleVia::Always,
+                path: vec![],
+            });
+        }
+    }
     tr.walk_us = trace::us(walk_started.elapsed());
     let conflicts = if inc_conflicts { walk::conflicts(&rules, &w) } else { vec![] };
     let mut warnings = Vec::new();
-    let contradiction = delivered.iter().any(|a| {
-        delivered.iter().any(|b| {
-            a.rule.target.is_some()
-                && a.rule.target == b.rule.target
-                && a.rule.rule.polarity == Some(Polarity::Forbid)
-                && b.rule.rule.polarity == Some(Polarity::Require)
-        })
-    });
-    if contradiction {
+    if walk::contradiction(&delivered) {
         warnings.push("rule_contradiction".to_string());
     }
 
@@ -418,19 +244,26 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     };
     // A call that asks for more memories than 50 gets as many from the vector generator (round 47).
     let vsize = tuning.vector_size(gsize, k as usize);
-    // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
-    // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
-    let d_ms = ctx.meta.deadline_ms.map(u64::from).unwrap_or(rc.deadline_ms).max(1);
-    let cutoff = ctx.started + Duration::from_millis(d_ms.saturating_sub(rc.fusion_reserve_ms));
-    let hard = ctx.meta.deadline_ms.map(|d| ctx.started + Duration::from_millis(u64::from(d)));
     // Everything starts at once: the query embedding is queued before L runs.
     if !vb_started {
-        vb = begin_vector(ctx, gens.vector, as_of.is_some(), &query, &mut degraded)?;
+        vb = begin_vector(
+            ctx,
+            gens.vector,
+            vector_as_of,
+            &query,
+            privacy.epoch(),
+            ctx.query_cache_ticket.as_ref(),
+            &mut degraded,
+        )?;
         tr.pre_embed_us = trace::us(ctx.started.elapsed());
     }
     tr.cut_us = vb.cut_us;
     let lex_started = Instant::now();
-    let lex = if gens.lexical && !query.trim().is_empty() {
+    let mut past = history::Subjects::default();
+    let mut lex = if historical {
+        past = history::Subjects::from_request(txn, &input.about, &privacy)?;
+        history::search(txn, &filter, scope, &query, &mut past, &kinds, gsize)?
+    } else if gens.lexical && !query.trim().is_empty() {
         let mut lc = ctx.engine.lexical_config();
         if let Some(n) = rc.lexical_max_terms {
             lc.max_terms = n.clamp(1, lexical::MAX_TERMS);
@@ -439,9 +272,25 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     } else {
         lexical::LexResult::default()
     };
+    let (named, ambiguous, scoped_privacy) = if historical {
+        (&past.named, past.ambiguous, std::borrow::Cow::Borrowed(&privacy))
+    } else {
+        (&set.named, set.ambiguous, scoped_privacy)
+    };
+    // Never let an inaccessible lexical head become a graph seed.
+    if !scoped_privacy.is_empty() {
+        let rids: Vec<_> = lex.hits.iter().map(|(m, _)| m.rid).collect();
+        let hidden = scoped_privacy.hidden_memories(txn, &rids)?;
+        let before = lex.hits.len();
+        lex.hits
+            .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
+        if before > 0 && lex.hits.is_empty() {
+            lex.unmatched = lexical::query_terms(&query).into_iter().map(|t| t.written).collect();
+        }
+    }
     tr.lexical_us = trace::us(lex_started.elapsed());
     if lex.windowed {
-        warnings.push("lexical_window".to_string());
+        warnings.push(if historical { "knowledge_window" } else { "lexical_window" }.to_string());
     }
     let mut rows: HashMap<MemRid, Memory> = HashMap::new();
     let l_list: Vec<MemRid> = lex.hits.iter().map(|(m, _)| m.rid).collect();
@@ -459,7 +308,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut v_hits: Vec<(MemRid, f64)> = vec![];
     if vb.active() {
         let until = if rc.graph_waits_for_vector { cutoff } else { Instant::now() };
-        match embedded(&vb, until) {
+        match prepared.unwrap_or_else(|| embedded(&vb, until)) {
             Embedded::Ready(v) => {
                 tr.embed_ready_after_l = true;
                 let t = Instant::now();
@@ -482,7 +331,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let mut g_list = Vec::new();
     let graph_started = Instant::now();
-    if gens.graph {
+    let mut support = graph::Support::default();
+    if gens.graph && !historical && !ambiguous {
         let mut seeds: Vec<Seed> = set.seeds.iter().map(|(n, w)| Seed { node: n.rid, weight: *w }).collect();
         for (node, w) in &weak {
             match seeds.iter_mut().find(|s| s.node == *node) {
@@ -495,7 +345,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let fused = rank::rrf(&[(&l_list, 1.0), (head, 1.0)], &ctx.engine.fusion_config());
         let mut top: Vec<(MemRid, f64)> = fused.into_iter().collect();
         top.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        let top: Vec<MemRid> = top.into_iter().take(5).map(|x| x.0).collect();
+        let mut top: Vec<MemRid> = top.into_iter().take(5).map(|x| x.0).collect();
+        let hidden = scoped_privacy.hidden_memories(txn, &top)?;
+        top.retain(|rid| !hidden.contains(rid));
         let mut extra: Vec<NodeRid> = txn.mentions_in(&top)?.into_iter().map(|m| m.node).collect();
         extra.sort();
         extra.dedup();
@@ -504,12 +356,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 seeds.push(Seed { node: n, weight: 0.3 });
             }
         }
-        g_list = graph::spread(txn, &filter, &seeds, gsize)?.into_iter().map(|x| x.0).collect();
+        seeds.retain(|s| !scoped_privacy.hides_node(s.node));
+        support = graph::support(txn, &filter, &rule_seeds, &query, &lex.hits, &kinds, &scoped_privacy, scope)?;
+        g_list = graph::spread_scoped(txn, &filter, &seeds, gsize, &scoped_privacy)?
+            .into_iter()
+            .map(|x| x.0)
+            .collect();
     }
     tr.graph_us = trace::us(graph_started.elapsed());
     check_deadline(hard)?;
     // The vector branch still running: wait for it until the cut-off, then leave it out. The
-    // embedding itself goes on and fills the cache.
+    // embedding itself goes on and can fill the cache while its generation is current.
     let wait_started = Instant::now();
     let v_before_wait = tr.v_search_us;
     if vb.active() {
@@ -527,15 +384,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
             Embedded::Failed => degraded.push("vector_unavailable".to_string()),
             Embedded::NotYet => {
-                if let Some(h) = &vb.handle {
-                    h.abandon();
-                }
+                vb.abandon();
                 degraded.push("vector_late".to_string());
                 tr.late = true;
             }
         }
     }
-    tr.wait_us = trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us - v_before_wait);
+    tr.wait_us += trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us - v_before_wait);
     let fuse_started = Instant::now();
     let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
     for m in txn.memories(&missing)? {
@@ -554,9 +409,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // A deep call (round 47): the vector hits past the generators' size join as a tail, and the whole
     // list is fused again at `vector_extra` of its weight. A call of 50 or fewer fuses as before.
     let extra = if vsize > gsize { tuning.vector_extra } else { 0.0 };
-    let fused = rank::rrf_deep(&l_list, &v_list, &g_list, gsize, extra, &cfg);
+    let mut fused = rank::rrf_deep(&l_list, &v_list, &g_list, gsize, extra, &cfg);
+    support.add_candidates(&mut rows, &mut fused, g_list.len(), &cfg);
     // `R` reads the activation columns of the candidates only (one query).
-    let mut acts: HashMap<MemRid, crate::model::activation::Activation> = {
+    let mut acts: HashMap<MemRid, crate::model::activation::Activation> = if historical {
+        HashMap::new()
+    } else {
         let rids: Vec<MemRid> = fused.keys().copied().collect();
         txn.activations(&rids)?.into_iter().collect()
     };
@@ -579,7 +437,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let gate = rank::importance_gate(closeness.get(&rid).copied().unwrap_or(0.0));
         scored.push((m.clone(), r * rank::factors_gated(m, t, acts.get(&rid), &factor_switches, gate)));
     }
-    if tuning.neighbours.top > 0 {
+    if !historical && tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
         order.sort_by(|&a, &b| scored[b].1.total_cmp(&scored[a].1).then(scored[a].0.rid.cmp(&scored[b].0.rid)));
         let mut want: HashMap<MemRid, (Option<String>, f64)> = HashMap::new();
@@ -609,6 +467,21 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
         }
     }
+    let extracted: Vec<_> = scored
+        .iter()
+        .filter(|(m, _)| matches!(m.origin, Origin::Extracted | Origin::Capture | Origin::Reflection))
+        .map(|(m, _)| m.clone())
+        .collect();
+    if !extracted.is_empty() {
+        let unsupported = crate::read::trace::unsupported_memories(txn, &extracted, scope, &privacy)?;
+        scored.retain(|(m, _)| !unsupported.contains(&m.rid));
+    }
+    if !scoped_privacy.is_empty() {
+        let rids: Vec<_> = scored.iter().map(|(m, _)| m.rid).collect();
+        let hidden = scoped_privacy.hidden_memories(txn, &rids)?;
+        scored
+            .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
+    }
     if tuning.temporal_active() && !cues.is_empty() {
         let (lo, hi) = scored
             .iter()
@@ -625,11 +498,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     // The factors the cross-encoder must not undo (recall §3.7): `U` (C2), the feedback demotion
     // (F1) and `S` (a suspect lesson, C3), kept by memory and applied again to the reordered scores.
     let mut rescaled: HashMap<MemRid, f64> = HashMap::new();
-    rated::utility(txn, &mut scored, &mut rescaled)?;
+    if !historical {
+        rated::utility(txn, &mut scored, &mut rescaled)?;
+    }
     rated::status(&scored, &mut rescaled);
-    let marked = rated::feedback(txn, &mut scored, &query, t, &mut rescaled)?;
+    let marked = if historical {
+        HashMap::new()
+    } else {
+        rated::feedback(txn, &mut scored, &query, t, &mut rescaled)?
+    };
     let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
-    let mut ranked = tuning::diversify(rank::collapse(scored), &tuning.diversity);
+    let mut ranked = tuning::diversify(rank::collapse_with_support(scored, &support), &tuning.diversity);
     // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
     // budget fits before the call's deadline (without one, the server's deadline but at least the
     // 99 ms end-to-end target), else by the fast one.
@@ -661,7 +540,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     }
     // T1-A6: a memory learned in another thread names it (after the cross-encoder, so the top `k` is final).
-    if rc.source_tag {
+    support.prioritize(&mut ranked, k as usize, &marked);
+    if rc.source_tag && !historical {
         sources::tag(txn, &ranked, k as usize, ctx.session_id().as_deref(), &mut notes)?;
     }
     // REMINDERS: watchpoints on the seeds (explicit, spotted, touched) and the touched files and
@@ -671,26 +551,101 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .as_ref()
         .map(|t| (t.files.clone(), t.tools.clone()))
         .unwrap_or_default();
-    let reminders = crate::read::reminders::lines(txn, &rule_seeds, &files, &tools)?;
+    let reminders = if historical {
+        Vec::new()
+    } else {
+        crate::read::reminders::scoped_lines(txn, &rule_seeds, &files, &tools, &scoped_privacy)?
+    };
     // The episode generator E is kept apart from the fusion (recall §3.1): its snippets get their
     // own share of the budget in the packer.
-    let snippets = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() {
-        episodes::generate(txn, &query, &rule_seeds)?
+    let (mut snippets, speakers) = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
+        let (snippets, exhausted, users) = episodes::with_speakers(
+            txn,
+            &query,
+            if historical { &past.named } else { &rule_seeds },
+            scope,
+            &scoped_privacy,
+        )?;
+        if exhausted {
+            degraded.push("episode_candidates_exhausted".into());
+        }
+        (snippets, users)
     } else {
-        vec![]
+        (vec![], episodes::Speakers::default())
     };
+    let verifying = tracing.then(Instant::now);
+    let plan = decision::Plan::compile(&query);
+    // A sole spotted identity can bind a question. Never use session
+    // focus, touched resources or a current alias to bind a past snapshot.
+    let named = if named.is_empty()
+        && input.about.is_empty()
+        && !historical
+        && (plan.question() || ranked.iter().take(24).any(|(m, _)| m.kind() == Kind::Event))
+    {
+        set.mentioned.as_slice()
+    } else {
+        named.as_slice()
+    };
+    // A suppressed output cannot constitute evidence or a visible exposure.
+    if !inc_memories && !ctx.render_text() {
+        ranked.clear();
+    }
+    let mut proof = decision::Proof::default();
+    let choice = decision::decide(
+        txn,
+        plan,
+        &mut tr.evidence.operator,
+        named,
+        &input.about,
+        ambiguous,
+        historical,
+        t,
+        &kinds,
+        k as usize,
+        &mut proof,
+        &ranked,
+        &snippets,
+        &speakers,
+        &v_hits,
+        &lex,
+        (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
+    )?;
+    proof.annotate(&mut notes);
+    let choice = decision::episode_context(choice, &query, &input.about, &snippets);
+    tr.evidence.question = plan.question();
+    tr.evidence.review = proof.review;
+    tr.evidence.eligible_memories = ranked.len();
+    tr.evidence.eligible_snippets = snippets.len();
+    let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
+    if ambiguous {
+        ranked.clear();
+        snippets.clear();
+    }
+    if let Some(started) = verifying {
+        tr.evidence.selected = ranked.len() + snippets.len();
+        tr.evidence.verification_us = trace::us(started.elapsed());
+    }
     // RELATIONSHIP lines (recall §10 step 3): the relationship core memory of each spotted person or
     // agent, at most 2; they appear only in the text.
     let mut relationship: Vec<String> = Vec::new();
     for (n, _) in &set.seeds {
-        if relationship.len() < 2 && matches!(n.kind.as_str(), "person" | "agent") {
+        if !historical
+            && as_of.is_none()
+            && !ambiguous
+            && decision != "abstain"
+            && relationship.len() < 2
+            && matches!(n.kind.as_str(), "person" | "agent")
+        {
             if let Some(c) = txn.relationship(n.rid)? {
                 let w = crate::identity::wire::core_to_wire(txn, &c)?;
+                if privacy.hides_text(&w.text) {
+                    continue;
+                }
                 relationship.push(format!("- {} {}", c.r#ref, crate::sanitize::for_render(&w.text)));
             }
         }
     }
-    let packed = pack::pack(
+    let mut packed = pack::pack(
         &delivered,
         &conflicts,
         &reminders,
@@ -703,48 +658,60 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         as_of.unwrap_or(t),
         &notes,
     );
+    let mut withheld_reports = false;
+    if let Some(required) = comparison
+        .as_ref()
+        .map(|c| c.required())
+        .filter(|&n| n != packed.memories.len() + packed.evidence.len())
+    {
+        // Never show only one side of a comparison or selected disagreement.
+        // Repack before recording exposure and keep mandatory content.
+        withheld_reports = matches!(decision, "conflict" | "ambiguous");
+        comparison = None;
+        packed = pack::pack(
+            &delivered,
+            &conflicts,
+            &reminders,
+            vec![],
+            &lex.unmatched,
+            k as usize,
+            max_tokens,
+            &[],
+            &[],
+            t,
+            &notes,
+        );
+        packed.truncated = true;
+        packed.dropped = u32::try_from(required).unwrap_or(u32::MAX);
+    }
     if packed.rules_over_budget {
         warnings.push("rules_over_budget".to_string());
     }
-    if let Some(sid) = ctx.session_id() {
-        ctx.engine.focus.touch(ctx.agent()?, &sid, &rule_seeds);
+    let status = if packed.memories.is_empty() && packed.evidence.is_empty() && !ambiguous && !withheld_reports {
+        "abstain"
+    } else {
+        decision
+    };
+    if matches!(tr.evidence.operator, trace::Operator::Context) && !packed.memories.is_empty() {
+        warnings.push("conversation_context_only".into());
     }
     let mut out = RecallOutput {
+        knowledge_revision: Some(knowledge.0),
+        answer_status: Some(status.into()),
+        event_span: comparison.and_then(|pair| pair.deliver(&mut warnings)).filter(|_| inc_memories),
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
         conflicts,
         unmatched_terms: lex.unmatched.clone(),
         evidence: packed.evidence.iter().map(episodes::Snippet::to_wire).collect(),
         ..Default::default()
     };
-    // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the
-    // lane, at the lowest priority. The answer never waits for them.
-    {
-        let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
-            (Some(t), _) => Some(format!("t:{t}")),
-            (None, Some(s)) => Some(format!("s:{s}")),
-            (None, None) => None,
-        };
-        let mut effects: Vec<crate::runtime::side_effects::Effect> = Vec::new();
-        if let Some(scope) = scope {
-            for (i, (m, _)) in packed.memories.iter().enumerate() {
-                effects.push(crate::runtime::side_effects::Effect::Exposure {
-                    scope: scope.clone(),
-                    rid: m.rid,
-                    rank: i as u32 + 1,
-                });
-            }
-        }
-        effects.push(crate::runtime::side_effects::Effect::Recalled {
-            refs: packed.memories.iter().take(20).map(|(m, _)| m.r#ref.clone()).collect(),
-            query_hash: blake3::hash(query.as_bytes()).to_hex()[..16].to_string(),
-            session: ctx.session_id(),
-            at: ctx.now,
-        });
-        ctx.engine.side_effects.push(ctx.agent()?, effects);
-    }
     if inc_memories {
         for (m, score) in &packed.memories {
-            let mut wm = memory_to_wire(m, txn, None)?;
+            let mut wm = memory_to_wire(m, txn, proof.details.remove(&m.rid))?;
+            if historical {
+                // Node names and alias bindings are current projections.
+                wm.mentions.clear();
+            }
             wm.score = Some(*score as f32);
             wm.feedback = marked.get(&m.rid).map(|f| agent_memory_proto::v1::FeedbackMark {
                 verdict: match f.verdict {
@@ -761,10 +728,60 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             out.memories.push(wm);
         }
     }
+    drop(snapshot);
+    let released = tracing.then(Instant::now);
+    let revision = privacy.validated_revision(store.as_ref());
+    if split_budget.is_some() && hard.is_some_and(|h| Instant::now() > h) {
+        return Err(ApiError::new(
+            agent_memory_proto::v1::ErrorCode::DeadlineExceeded,
+            "recall could not validate its evidence by the call's deadline",
+        ));
+    }
+    let Some(revision) = revision? else {
+        vb.abandon();
+        if retry {
+            return handle_attempt(ctx, input_bytes, false, split_budget);
+        }
+        return Err(ApiError::busy_because("privacy state changed during recall", 100));
+    };
+    if let (Some(acquired), Some(released)) = (acquired, released) {
+        tr.reader_hold_us += trace::us(released.duration_since(acquired));
+        tr.validation_us = trace::us(released.elapsed());
+    }
+    if let Some(sid) = ctx.session_id().filter(|_| !historical) {
+        ctx.engine.focus.touch(ctx.agent()?, &sid, &rule_seeds);
+    }
+    // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the
+    // lane, at the lowest priority. The answer never waits for them.
+    {
+        let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
+            (Some(t), _) => Some(format!("t:{t}")),
+            (None, Some(s)) => Some(format!("s:{s}")),
+            (None, None) => None,
+        };
+        let mut effects: Vec<crate::runtime::side_effects::Effect> = Vec::new();
+        if let Some(scope) = scope.filter(|_| !historical) {
+            for (i, (m, _)) in packed.memories.iter().enumerate() {
+                effects.push(crate::runtime::side_effects::Effect::Exposure {
+                    scope: scope.clone(),
+                    rid: m.rid,
+                    rank: i as u32 + 1,
+                });
+            }
+        }
+        effects.push(crate::runtime::side_effects::Effect::Recalled {
+            refs: packed.memories.iter().take(20).map(|(m, _)| m.r#ref.clone()).collect(),
+            query_hash: blake3::hash(query.as_bytes()).to_hex()[..16].to_string(),
+            session: ctx.session_id(),
+            at: ctx.now,
+        });
+        ctx.engine.side_effects.push(ctx.agent()?, effects);
+    }
     if ctx.render_text() {
         out.text = packed.text.clone();
     }
     let mut o = Output::new(&out);
+    o.revision = Some(revision);
     o.text = Some(packed.text);
     o.tokens = Some(packed.tokens);
     o.truncated = packed.truncated;
@@ -772,22 +789,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     o.degraded = degraded;
     o.warnings = warnings;
     if tracing {
+        tr.evidence.packed = packed.memories.len() + packed.evidence.len();
         tr.fuse_pack_us = trace::us(fuse_started.elapsed());
         tr.total_us = trace::us(ctx.started.elapsed());
-        tr.embed_timing = vb.timing.clone();
-        tr.received = Some(ctx.started);
-        if let Some(t) = &vb.timing {
-            let at = |x: Instant| trace::us(x.saturating_duration_since(ctx.started));
-            let begun = t.begun.lock().ok().and_then(|b| *b);
-            let ended = t.ended.lock().ok().and_then(|e| *e);
-            if let Some(b) = begun {
-                tr.embed_queue_us = trace::us(b.saturating_duration_since(t.submitted));
-                if let Some(e) = ended {
-                    tr.embed_run_us = trace::us(e.saturating_duration_since(b));
-                    tr.embed_done_at_us = Some(at(e));
-                }
-            }
-        }
+        tr.record_job(ctx.started, vb.timing.clone());
         ctx.engine.put_recall_trace(tr);
     }
     Ok(o)

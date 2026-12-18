@@ -240,7 +240,7 @@ fn recall_branch_timing() {
         );
         println!("\n=== {label} tokens ({words} words), {n} memories, {calls} cold calls per variant; cells are p50/p95 ms");
         println!(
-            "{:<20} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>7}",
+            "{:<20} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>7} {:>13} {:>13} {:>13}",
             "variant",
             "total",
             "pre_embed",
@@ -252,7 +252,10 @@ fn recall_branch_timing() {
             "graph",
             "v_search",
             "fuse+pack",
-            "late%"
+            "late%",
+            "reader_wait",
+            "reader_hold",
+            "validation"
         );
         // Round-robin over the variants call by call, on fresh queries each, so load drifts hit all.
         let queries: Vec<Vec<String>> = (0..variants.len())
@@ -280,7 +283,7 @@ fn recall_branch_timing() {
             let r = &rows[vi];
             let late = r.iter().filter(|t| t.late).count() as f64 * 100.0 / r.len() as f64;
             println!(
-                "{name:<20} {} {} {} {} {} {} {} {} {} {} {late:>6.1}",
+                "{name:<20} {} {} {} {} {} {} {} {} {} {} {late:>6.1} {} {} {}",
                 col(r, |t| t.total_us),
                 col(r, |t| t.pre_embed_us),
                 col(r, |t| t.cut_us),
@@ -291,6 +294,9 @@ fn recall_branch_timing() {
                 col(r, |t| t.graph_us),
                 col(r, |t| t.v_search_us),
                 col(r, |t| t.fuse_pack_us),
+                col(r, |t| t.reader_wait_us),
+                col(r, |t| t.reader_hold_us),
+                col(r, |t| t.validation_us),
             );
         }
         s.engine.set_recall_config(None);

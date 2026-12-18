@@ -1,0 +1,194 @@
+--- a/crates/agent-memory-core/src/lib.rs
++++ b/crates/agent-memory-core/src/lib.rs
+@@ -41 +41,3 @@
+ pub use error::ApiError;
++
++pub mod observed;
+--- /dev/null
++++ b/crates/agent-memory-core/src/observed.rs
+@@ -0,0 +1,45 @@
++//! One synchronous Recall per thread in a disposable LongMemEval build only.
++use std::{cell::RefCell, collections::HashSet};
++
++#[derive(Default)]
++struct Trial {
++    stages: [HashSet<blake3::Hash>; 4],
++    visits: [usize; 4],
++}
++
++thread_local! {
++    static TRIAL: RefCell<Option<Trial>> = const { RefCell::new(None) };
++}
++
++pub fn begin() {
++    assert!(TRIAL.replace(Some(Trial::default())).is_none());
++}
++
++pub fn active() -> bool {
++    TRIAL.with(|r| r.borrow().is_some())
++}
++
++pub(crate) fn stage<'a>(i: usize, rows: impl Iterator<Item = &'a crate::model::memory::Memory>) {
++    TRIAL.with(|r| {
++        if let Some(t) = r.borrow_mut().as_mut() {
++            for row in rows {
++                t.stages[i].extend(row.tags.iter().map(|tag| blake3::hash(tag.as_bytes())));
++            }
++        }
++    });
++}
++
++pub(crate) fn visit(i: usize) {
++    TRIAL.with(|r| {
++        if let Some(t) = r.borrow_mut().as_mut() {
++            t.visits[i] += 1;
++        }
++    });
++}
++
++/// Compare only after the response. No query, label or identifier enters the ranking path.
++pub fn finish<'a>(expected: impl Iterator<Item = &'a str>) -> ([usize; 4], [usize; 4]) {
++    let trial = TRIAL.take().unwrap();
++    let gold: HashSet<_> = expected.map(|tag| blake3::hash(tag.as_bytes())).collect();
++    (trial.stages.map(|stage| stage.intersection(&gold).count()), trial.visits)
++}
+--- a/crates/agent-memory-core/src/read/recall/decision.rs
++++ b/crates/agent-memory-core/src/read/recall/decision.rs
+@@ -93,3 +93,6 @@
+     }
++    crate::observed::visit(0);
++    crate::observed::stage(0, rows.iter().map(|(m, _)| m));
+     let head = &rows[..rows.len().min(24)];
++    crate::observed::stage(1, head.iter().map(|(m, _)| m));
+     let ids: Vec<_> = head.iter().map(|(m, _)| m.rid).collect();
+@@ -211,2 +214,3 @@
+     let eligible: Vec<&Memory> = head.iter().map(|(m, _)| m).filter(|m| !scoped || direct.contains(&m.rid)).collect();
++    crate::observed::stage(2, eligible.iter().copied());
+
+--- a/crates/agent-memory-core/src/read/recall/decision/ground.rs
++++ b/crates/agent-memory-core/src/read/recall/decision/ground.rs
+@@ -16,2 +16,4 @@
+ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory], snippets: &[(usize, &Snippet)]) -> Decision {
++    crate::observed::visit(1);
++    crate::observed::stage(3, rows.iter().take(24).copied());
+     let Some(proof) = Proof::parse(query, names) else {
+@@ -19,2 +21,3 @@
+     };
++    crate::observed::visit(2);
+     let memories = rows
+@@ -42,3 +45,7 @@
+         .collect();
+-    Decision::selected(memories, selected)
++    let decision = Decision::selected(memories, selected);
++    if matches!(decision, Decision::Abstain) {
++        crate::observed::visit(3);
++    }
++    decision
+ }
+--- a/crates/agent-memory-testkit/src/longmemeval/agent.rs
++++ b/crates/agent-memory-testkit/src/longmemeval/agent.rs
+@@ -540,2 +540,5 @@
+             let t = Instant::now();
++            if agent_memory_core::observed::active() {
++                engine.set_recall_trace(true);
++            }
+             let reply = engine.handle(&user, "Recall", &bytes);
+@@ -658,2 +661,13 @@
+     });
++    if agent_memory_core::observed::active() {
++        let expected = by_tag.iter().filter(|(_, idx)| ids[**idx].contains("answer")).map(|(tag, _)| tag.as_str());
++        let ([ranked, head, scoped, inspected], [decisions, checked, parsed, rejected]) = agent_memory_core::observed::finish(expected);
++        let trace = engine.take_recall_trace().unwrap().evidence;
++        out.record["coverage"] = json!({
++            "ranked_hits": ranked, "head_hits": head, "scoped_hits": scoped, "inspected_hits": inspected,
++            "decisions": decisions, "checked": checked, "parsed": parsed, "parsed_rejected": rejected,
++            "operator": format!("{:?}", trace.operator), "ranked": trace.eligible_memories,
++            "selected": trace.selected, "packed": trace.packed,
++        });
++    }
+     Ok(out)
+--- /dev/null
++++ b/crates/agent-memory-testkit/examples/coverage.rs
+@@ -0,0 +1,82 @@
++//! Run against a private copy of the 35 settled hybrid stores from the M14 transfer check.
++use agent_memory_testkit::{
++    longmemeval::{agent, data},
++    BackendKind,
++};
++use serde_json::{json, Value};
++use std::{collections::BTreeMap, path::Path, sync::Arc};
++
++fn rankings(path: &Path) -> BTreeMap<String, Value> {
++    let text = std::fs::read_to_string(path.join("rankings_hybrid_turn.jsonl")).unwrap();
++    let mut out = BTreeMap::new();
++    for line in text.lines() {
++        let v: Value = serde_json::from_str(line).unwrap();
++        assert!(out
++            .insert(v["question_id"].as_str().unwrap().to_string(), v["ranked"].clone())
++            .is_none());
++    }
++    out
++}
++
++fn main() -> Result<(), String> {
++    let args: Vec<_> = std::env::args_os().skip(1).map(std::path::PathBuf::from).collect();
++    assert_eq!(args.len(), 5, "DATA MODEL M13_REPORT M14_REPORT COPIED_STORES");
++    let base = rankings(&args[2]);
++    let expected = rankings(&args[3]);
++    assert!(base.keys().eq(expected.keys()));
++    assert_eq!(expected.len(), 35);
++    let cfg = agent_memory_embed::EmbedConfig {
++        model_dir: Some(args[1].clone()),
++        background_threads: 2,
++        ..Default::default()
++    };
++    let embedder = Arc::new(agent_memory_embed::GraniteEmbedder::load(&cfg).map_err(|e| e.to_string())?);
++    let (mut questions, _) = data::load(&args[0])?;
++    questions.retain(|q| expected.contains_key(&q.id));
++    assert_eq!(questions.len(), expected.len());
++    let modes = agent::conditions();
++    let settings = agent::Settings {
++        backend: BackendKind::Sqlite,
++        stores: &args[4],
++        reuse: true,
++        embedder,
++        conditions: &modes[..1],
++        grid: &[],
++        tags: true,
++        episodes: false,
++        extract_cache: None,
++        profile: agent_memory_extract::prompt::Profile::Agent,
++        date_events: false,
++        supersede_extracted: false,
++        k: 20,
++        max_tokens: 1000,
++        reranker: None,
++        reranker_best: None,
++        aside_keys: false,
++    };
++    let mut results = Vec::new();
++    for q in &questions {
++        assert!(settings.stores.join(&q.id).join(".ingested").is_file());
++        agent_memory_core::observed::begin();
++        let r = agent::run(q, &settings)?;
++        assert_eq!(r.record["conditions"][0]["condition"], "hybrid");
++        assert_eq!(json!(r.rankings[0]), expected[&q.id]);
++        let required = r.record["evidence_turns"].as_u64().unwrap() as usize;
++        let prior = base[&q.id]
++            .as_array()
++            .unwrap()
++            .iter()
++            .take(10)
++            .filter(|id| id.as_str().unwrap().contains("answer"))
++            .count();
++        let mut row = r.record["coverage"].clone();
++        assert_eq!(row["decisions"], 1);
++        row["scored"] = json!(q.scored());
++        row["required"] = json!(required);
++        row["previously_complete"] = json!(q.scored() && required == prior);
++        row["empty"] = json!(r.rankings[0].is_empty());
++        results.push(row);
++    }
++    println!("{}", serde_json::to_string_pretty(&results).unwrap());
++    Ok(())
++}

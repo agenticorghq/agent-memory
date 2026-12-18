@@ -1,0 +1,98 @@
+{
+  "cases": 176,
+  "completed": [
+    176,
+    176
+  ],
+  "engine_git_sha": [
+    "c6ff401272cee7dda695c795e3a3776beef4be876f76f2d655f42bcee853fe38",
+    "88bab2b6a0a4ce1219f5654a67688b81625d2004005d81a1299abf15687e87f6"
+  ],
+  "exposed_negative_recall": [
+    5,
+    0
+  ],
+  "gains": [
+    [
+      0,
+      0,
+      "no-answer-0"
+    ],
+    [
+      0,
+      0,
+      "no-answer-2"
+    ],
+    [
+      0,
+      2,
+      "no-answer-0"
+    ],
+    [
+      0,
+      2,
+      "no-answer-2"
+    ],
+    [
+      0,
+      3,
+      "no-answer-1"
+    ]
+  ],
+  "losses": [
+    [
+      0,
+      0,
+      "choice-in-trial"
+    ],
+    [
+      0,
+      0,
+      "choice-present"
+    ],
+    [
+      0,
+      0,
+      "direct-recall"
+    ],
+    [
+      0,
+      0,
+      "milestone-order"
+    ],
+    [
+      0,
+      1,
+      "direct-recall"
+    ],
+    [
+      0,
+      2,
+      "connected-records"
+    ],
+    [
+      0,
+      2,
+      "milestone-order"
+    ],
+    [
+      0,
+      3,
+      "connected-records"
+    ],
+    [
+      0,
+      3,
+      "direct-recall"
+    ]
+  ],
+  "passed": [
+    157,
+    153
+  ],
+  "shared_positive_recall": 54,
+  "shared_positive_tokens": [
+    11875,
+    5525
+  ]
+}

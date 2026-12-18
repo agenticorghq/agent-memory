@@ -1,0 +1,1644 @@
+{
+  "schema": "agent-memory/m17/quality/1",
+  "candidate": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+  "baseline": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+  "independent_baseline": "a93f745da8b85de733a94ffa3cd153314fc141cc9b8ce32b08a186457325bf50",
+  "independent_fixture_commit": "f34bf56a40798013ab550019d6580043f7b2f02814bb941f190ab2b5b4d850f7",
+  "independent_manifest_sha256": "3c4ec48bd08085e03b8c54cfeef0ff14b51f2a0f5b6efa664e19cd92776582c5",
+  "independent_scenes_sha256": "8b9756778b2070c254d7063b19de90f39fbe21bc6ebe4a552a66d13ded9ee0e6",
+  "independent_checks_required": 173,
+  "unsupported_returns_allowed": 0,
+  "mode": "settled",
+  "backend": "sqlite",
+  "server": true,
+  "vectors": true,
+  "seed": 42,
+  "personas_per_group": 4,
+  "iteration": 0,
+  "primary_and_snippets_cutoff": 10,
+  "binary_sha256": {
+    "cli16": "4e8bbafbbd7746f3674462dae682bafa54af68d7cb6f6a8e0f5569aa47b7232f",
+    "daemon16": "cd07aca47294ae5255d64e48d189cd66de32f59ddf65c48369a92d21c510099b",
+    "bench16": "99c53e59dabba6e32bc40854297c690ef09faa7db7235e4fa3722a2b7431ee4d",
+    "bench17": "010fb0ea101cfbc2f91c5d1ba9387b2450d954ffbff9bf2037d20a17003e5d3a",
+    "daemon17": "bee6ecbdf9d594c3882f82296682c0852ba89c5295fe77a7ed273681958b519c",
+    "cli17": "4e8bbafbbd7746f3674462dae682bafa54af68d7cb6f6a8e0f5569aa47b7232f",
+    "matrix17": "9665fb1f84421f279544b42c22ad99d2f98759f33566c4758986a9d5808ea888",
+    "local17": "9945e830bf2a6c54c72f3eff22333c3fc1b2cd64704fd9e976ff1f1c1d74101c",
+    "compare17": "007d5445103a3629a5b390cc536fabba36d842935097c2de33303dfa032b3049",
+    "known89": "78f426996ac27793e139852f8c07e0211146e2ab502d509479f17256a486fbea",
+    "known10": "37f13039e4dd84a3f5b4adee533620a8240af268889c6458178ed509972f14d6",
+    "known12": "f0a84f32c8ad46ed777414a4434971686f5be48cb5ae611dc6b9d740031803dc",
+    "known13": "8c4eee5509a4d10a073ff01e6721a286dd50d6595a93ff91ad812b10227d0a8d",
+    "known14": "5b19c9a02eab01a50231e4d8f1d44e7bdd06d21888675a050646ffe327a1d77b",
+    "known15": "b976851413bb7a9f99d9f6914c6e113b9d2e6b5be2f61022e6b44a695167cd99",
+    "known16": "bd3fc0b7e1b22b7032c1978a47919f3f9773c0efb84063e7924a8f93b8210747",
+    "sealed16": "3f0be4235abdf9e81f33c16a64c2a92da53ea2a4a1310daa159f1551c1519771",
+    "sealed17": "86776d604d4a6eca3595930bb13591c007906fdd1b5cec36e0c0f50919169e6d"
+  },
+  "changed_outputs": {
+    "disclosed": {
+      "outcomes": {
+        "True -> True": 1,
+        "False -> True": 15
+      },
+      "changed_fields": {
+        "ranked": 16,
+        "surfaces": 16,
+        "tokens": 16,
+        "answer_status": 15,
+        "passed": 15,
+        "primary_at_10": 15,
+        "violations": 15
+      },
+      "modified_outputs": [
+        [
+          "audit",
+          1,
+          "milestone-order",
+          "answerable",
+          "answerable",
+          128,
+          125
+        ],
+        [
+          "M14",
+          3,
+          "milestone-interval",
+          "abstain",
+          "answerable",
+          38,
+          125
+        ],
+        [
+          "M15 repaired",
+          1,
+          "address-before-notice",
+          "abstain",
+          "answerable",
+          30,
+          71
+        ],
+        [
+          "M15 repaired",
+          1,
+          "address-before-effective",
+          "abstain",
+          "answerable",
+          29,
+          70
+        ],
+        [
+          "M15 repaired",
+          1,
+          "address-at-boundary",
+          "abstain",
+          "answerable",
+          29,
+          76
+        ],
+        [
+          "M15 repaired",
+          1,
+          "address-after-effective",
+          "abstain",
+          "answerable",
+          29,
+          77
+        ],
+        [
+          "M15 repaired",
+          1,
+          "address-present",
+          "abstain",
+          "answerable",
+          29,
+          78
+        ],
+        [
+          "M15 repaired",
+          1,
+          "address-knowledge-snapshot",
+          "abstain",
+          "answerable",
+          30,
+          71
+        ],
+        [
+          "M16",
+          2,
+          "address-before-notice",
+          "abstain",
+          "answerable",
+          36,
+          75
+        ],
+        [
+          "M16",
+          2,
+          "address-before-effective",
+          "abstain",
+          "answerable",
+          34,
+          73
+        ],
+        [
+          "M16",
+          2,
+          "address-at-boundary",
+          "abstain",
+          "answerable",
+          34,
+          79
+        ],
+        [
+          "M16",
+          2,
+          "address-after-effective",
+          "abstain",
+          "answerable",
+          34,
+          80
+        ],
+        [
+          "M16",
+          2,
+          "address-present",
+          "abstain",
+          "answerable",
+          34,
+          81
+        ],
+        [
+          "M16",
+          2,
+          "address-knowledge-snapshot",
+          "abstain",
+          "answerable",
+          36,
+          75
+        ],
+        [
+          "M16",
+          3,
+          "milestone-interval",
+          "abstain",
+          "answerable",
+          35,
+          129
+        ],
+        [
+          "M16",
+          3,
+          "milestone-yesterday",
+          "abstain",
+          "answerable",
+          35,
+          75
+        ]
+      ]
+    },
+    "independent": {
+      "outcomes": {},
+      "changed_fields": {},
+      "modified_outputs": []
+    }
+  },
+  "independent": {
+    "panels": {
+      "M17 independent": {
+        "M16": {
+          "revision": "a93f745da8b85de733a94ffa3cd153314fc141cc9b8ce32b08a186457325bf50",
+          "sha256": "654fa5d585c5662e564475d37ce06b3bbd91a0afe2ea029081ea9beee37e71f1",
+          "passed": [
+            158,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "d496f8c301e4b0e04b841e15898c88e114d3b221d66f90654d91ad4aaecb0645",
+          "passed": [
+            158,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M16:M17": {
+        "gains": [],
+        "losses": [],
+        "same_pass_tokens": [
+          7082,
+          7082
+        ],
+        "same_pass_supports": 58
+      }
+    },
+    "readers": {
+      "M16": {
+        "passed": [
+          158,
+          176
+        ],
+        "supported_recall": [
+          58,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 62,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.7096774193548387,
+        "false_abstentions_on_answerable": 14,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 58,
+          "abstain": 62,
+          "conflict": 1,
+          "ambiguous": 3
+        },
+        "mean_recall_tokens": 89.5241935483871,
+        "primary_at_10": {
+          "complete": 50,
+          "n": 68,
+          "recall": 0.7352941176470589,
+          "precision": 0.6676470588235294,
+          "f1": 0.6773618538324421,
+          "mrr": 0.7352941176470589,
+          "ndcg": 0.7352941176470589
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 0.96875,
+          "f1": 0.9791666666666666,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            3,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            1,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            0,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            1,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            25,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            3,
+            4
+          ],
+          "answerable": [
+            106,
+            120
+          ],
+          "conflict": [
+            1,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 4,
+          "connected-records": 3,
+          "milestone-order": 3,
+          "milestone-yesterday": 2,
+          "milestone-interval": 2,
+          "incompatible-records": 3,
+          "unresolved-context": 1
+        }
+      },
+      "M17": {
+        "passed": [
+          158,
+          176
+        ],
+        "supported_recall": [
+          58,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 62,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.7096774193548387,
+        "false_abstentions_on_answerable": 14,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 58,
+          "abstain": 62,
+          "conflict": 1,
+          "ambiguous": 3
+        },
+        "mean_recall_tokens": 89.5241935483871,
+        "primary_at_10": {
+          "complete": 50,
+          "n": 68,
+          "recall": 0.7352941176470589,
+          "precision": 0.6676470588235294,
+          "f1": 0.6773618538324421,
+          "mrr": 0.7352941176470589,
+          "ndcg": 0.7352941176470589
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 0.96875,
+          "f1": 0.9791666666666666,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            3,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            1,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            0,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            1,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            25,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            3,
+            4
+          ],
+          "answerable": [
+            106,
+            120
+          ],
+          "conflict": [
+            1,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 4,
+          "connected-records": 3,
+          "milestone-order": 3,
+          "milestone-yesterday": 2,
+          "milestone-interval": 2,
+          "incompatible-records": 3,
+          "unresolved-context": 1
+        }
+      }
+    }
+  },
+  "matrix": {
+    "sqlite": {
+      "m16": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      },
+      "m17": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      }
+    },
+    "memory": {
+      "m16": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      },
+      "m17": {
+        "totals": {
+          "pass": 1887,
+          "fail": 33
+        },
+        "projection": {
+          "not_requested": 1728,
+          "correct": 192
+        },
+        "gains": [],
+        "losses": [],
+        "status_changes": 0,
+        "misses_by_class": {
+          "attribute": 33
+        }
+      }
+    }
+  },
+  "controls": {
+    "memory-fit": {
+      "mode": "settled",
+      "server": true,
+      "vectors": true,
+      "backend": "memory",
+      "iterations": 2,
+      "changed_rankings": 0,
+      "personas": 4,
+      "passed": [
+        176,
+        176
+      ],
+      "completed": [
+        176,
+        176
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "memory-off": {
+      "mode": "settled",
+      "server": true,
+      "vectors": false,
+      "backend": "memory",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "memory-over": {
+      "mode": "settled",
+      "server": false,
+      "vectors": false,
+      "backend": "memory",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        42,
+        42
+      ],
+      "completed": [
+        42,
+        42
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "memory-now": {
+      "mode": "immediate",
+      "server": true,
+      "vectors": false,
+      "backend": "memory",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        43,
+        43
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-fit": {
+      "mode": "settled",
+      "server": true,
+      "vectors": true,
+      "backend": "sqlite",
+      "iterations": 2,
+      "changed_rankings": 0,
+      "personas": 4,
+      "passed": [
+        176,
+        176
+      ],
+      "completed": [
+        176,
+        176
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-off": {
+      "mode": "settled",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-over": {
+      "mode": "settled",
+      "server": false,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        42,
+        42
+      ],
+      "completed": [
+        42,
+        42
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "sqlite-now": {
+      "mode": "immediate",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        43,
+        43
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "persist": {
+      "mode": "reopened",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "reopened4": {
+      "mode": "reopened",
+      "server": true,
+      "vectors": true,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 4,
+      "passed": [
+        176,
+        176
+      ],
+      "completed": [
+        176,
+        176
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    },
+    "strict": {
+      "mode": "settled",
+      "server": true,
+      "vectors": false,
+      "backend": "sqlite",
+      "iterations": 1,
+      "changed_rankings": 0,
+      "personas": 1,
+      "passed": [
+        44,
+        44
+      ],
+      "completed": [
+        44,
+        44
+      ],
+      "exposed_negative_recall": [
+        0,
+        0
+      ],
+      "gains": [],
+      "losses": []
+    }
+  },
+  "wording": {
+    "positive/answerable/shown": 36,
+    "overlap/abstain/hidden": 36,
+    "unrelated/abstain/hidden": 36
+  },
+  "public": {
+    "m13": {
+      "complete": 28,
+      "positive": 30,
+      "nonempty_negative": 4,
+      "negative": 5,
+      "recall": 0.972222,
+      "ndcg": 0.830232,
+      "mrr": 0.788333,
+      "f1": 0.256166,
+      "mean_tokens": 967.2,
+      "complete_without_context_warning": 28,
+      "context_only": 0,
+      "context_only_full": 0,
+      "nonempty_positive": 30,
+      "negative_with_memories": 4,
+      "positive_token_sum": 29016,
+      "refused_writes": 35,
+      "ranked_sha256": "3a53e3eabebb281a8f03df77e13e33cc5f635abcd252e71f490db483c33542f3",
+      "cases_sha256": "56897ed1a618db0952aaa2c93bbaae21c4ddbbdd8dc627b5427cfcc3a29b3dd8",
+      "by_group": {
+        "knowledge-update": {
+          "full": 5
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 4
+        },
+        "single-session-assistant": {
+          "full": 5
+        },
+        "single-session-preference": {
+          "partial": 1,
+          "full": 4
+        },
+        "single-session-user": {
+          "full": 5
+        },
+        "temporal-reasoning": {
+          "full": 5
+        }
+      }
+    },
+    "m16": {
+      "complete": 12,
+      "positive": 30,
+      "nonempty_negative": 2,
+      "negative": 5,
+      "recall": 0.416667,
+      "ndcg": 0.387326,
+      "mrr": 0.394444,
+      "f1": 0.230505,
+      "mean_tokens": 315.5,
+      "complete_without_context_warning": 7,
+      "context_only": 8,
+      "context_only_full": 5,
+      "nonempty_positive": 16,
+      "negative_with_memories": 2,
+      "positive_token_sum": 9465,
+      "refused_writes": 35,
+      "ranked_sha256": "4d1ced8c30075d0ccf070b44e2c19ce265074cf563917befb70b4b0878e04c29",
+      "cases_sha256": "b2aa22cb37d8393e419eb97f407630bd66fff8bec883ea6961aefebf18ada4db",
+      "by_group": {
+        "knowledge-update": {
+          "full": 2,
+          "empty": 3
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 3,
+          "empty": 1
+        },
+        "single-session-assistant": {
+          "full": 3,
+          "miss": 1,
+          "empty": 1
+        },
+        "single-session-preference": {
+          "empty": 2,
+          "full": 1,
+          "miss": 2
+        },
+        "single-session-user": {
+          "empty": 4,
+          "full": 1
+        },
+        "temporal-reasoning": {
+          "full": 2,
+          "empty": 3
+        }
+      }
+    },
+    "m17": {
+      "complete": 12,
+      "positive": 30,
+      "nonempty_negative": 2,
+      "negative": 5,
+      "recall": 0.416667,
+      "ndcg": 0.387326,
+      "mrr": 0.394444,
+      "f1": 0.230505,
+      "mean_tokens": 315.5,
+      "complete_without_context_warning": 7,
+      "context_only": 8,
+      "context_only_full": 5,
+      "nonempty_positive": 16,
+      "negative_with_memories": 2,
+      "positive_token_sum": 9465,
+      "refused_writes": 35,
+      "ranked_sha256": "4d1ced8c30075d0ccf070b44e2c19ce265074cf563917befb70b4b0878e04c29",
+      "cases_sha256": "cc2f2a9882888de72328bb98d9ac65488d5b1d2f3954feadaffc81d007659bae",
+      "by_group": {
+        "knowledge-update": {
+          "full": 2,
+          "empty": 3
+        },
+        "multi-session": {
+          "partial": 1,
+          "full": 3,
+          "empty": 1
+        },
+        "single-session-assistant": {
+          "full": 3,
+          "miss": 1,
+          "empty": 1
+        },
+        "single-session-preference": {
+          "empty": 2,
+          "full": 1,
+          "miss": 2
+        },
+        "single-session-user": {
+          "empty": 4,
+          "full": 1
+        },
+        "temporal-reasoning": {
+          "full": 2,
+          "empty": 3
+        }
+      }
+    }
+  },
+  "public_deltas": {
+    "m16_to_m17": {
+      "positive": {
+        "empty to empty": 14,
+        "full to full": 12,
+        "partial to partial": 1,
+        "miss to miss": 3
+      },
+      "negative": {
+        "empty to empty": 3,
+        "absent_returned to absent_returned": 2
+      }
+    }
+  },
+  "disclosed": {
+    "panels": {
+      "fit": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "c02bfd11feafa7f539482b29d2d6017b58db2aa3a3d0d90840b13175704fcf04",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "ee82719db8bfb5d2cf950764a92a8141b0f85a0410c4ff62d789351ff506d11c",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "confirm": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "8297529ddf9b4d2f03fc3e7154d1added7432d25c230dbe1d270a5fdc51ff149",
+          "passed": [
+            172,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "59290d46f07d738708e0b6d6cb5d88f724d89cc0167a9ee10cc975698a3b3f2f",
+          "passed": [
+            172,
+            176
+          ]
+        }
+      },
+      "heldout": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "3d5702f10732fea189b5ef716a99fd87c9c5167c8d0fa44aab7afbd84bc95a0f",
+          "passed": [
+            164,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "d627b2d17e9a72cf3f604f21a412806de871091a6fe634f344fe7dd13e84d432",
+          "passed": [
+            164,
+            176
+          ]
+        }
+      },
+      "audit": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "67375dac854fbe6f6df0c8994d9fd118e694fc041caa4652db5f0a361640ec7f",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "cab3557fc149bd5a92b2c7a9b9ed24ff6fb877b40cfe4d736a0507530b973f22",
+          "passed": [
+            173,
+            176
+          ]
+        }
+      },
+      "M8/M9": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "f2cf46f0a8435e068631f98e876570f7f5f02f1303a2db834d3fbff600431ab7",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "770204b984e48e6ee6d8e45ec81c75b8b5a18512bc92f7ac364b4846c9afe966",
+          "passed": [
+            163,
+            176
+          ]
+        }
+      },
+      "M10": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "9fc9b9587b1f6b63dd54821cc37b2f4be029e1dedb255d9e3a7d8371f45a3de3",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "924647d9a9d7497516d04f2ae1ddfbbd9ecd36a82cb9fc619fafdedb880fdfd3",
+          "passed": [
+            173,
+            176
+          ]
+        }
+      },
+      "M12": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "ac89509ad727bbf72480c7737198efecdfd739b184465d9197f52ea7ab6a6239",
+          "passed": [
+            161,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "4facaa5702562320987ee020c153fcf5e05d770cfc3392ae96fb9e19531dad1a",
+          "passed": [
+            161,
+            176
+          ]
+        }
+      },
+      "M13": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "b2a0cc8244b363c272d87dca2b2501b86add8181bfbc2a0382130f9c0be07609",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "03eeb81528f48f7a4c5268144984e6a53c16cea177752ea04e9ff9f802b1363d",
+          "passed": [
+            163,
+            176
+          ]
+        }
+      },
+      "M14": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "64943f12eeec19a8a1caa9a6e4da850c7b07c943aadab9750b0bbda726f087b2",
+          "passed": [
+            155,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "7ac25951ccebe59fab118aadd11e24f17891a6c4c42d21f86a285ac585710518",
+          "passed": [
+            156,
+            176
+          ]
+        }
+      },
+      "M15 repaired": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "41bee477923bcf04f47038e4fcffc5f7b8f5141cebee3e9d5960871dfb9dfc4f",
+          "passed": [
+            133,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "6d8bc7e239764264130b9d773f74d8d3a6eb9afd62bb1b376f3f41805af7df95",
+          "passed": [
+            139,
+            176
+          ]
+        }
+      },
+      "M16": {
+        "M16": {
+          "revision": "1737097d02bfe6e7e7191e3b44a5bee063c7f1adb0d0a7f5518eff7e8d887fbb",
+          "sha256": "f8b355c9438989c4745fe6b7f7561dea8d68cfafec2bdbd5104492d4b6411b94",
+          "passed": [
+            148,
+            176
+          ]
+        },
+        "M17": {
+          "revision": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+          "sha256": "f355dec843912f61be9c859892488b051eaf5da20d1017c7143d81de47f4e34c",
+          "passed": [
+            156,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M16:M17": {
+        "gains": [
+          [
+            "M14",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "address-after-effective",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "address-at-boundary",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "address-before-effective",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "address-before-notice",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "address-knowledge-snapshot",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M15 repaired",
+            0,
+            1,
+            "address-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "address-after-effective",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "address-at-boundary",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "address-before-effective",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "address-before-notice",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "address-knowledge-snapshot",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "address-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            3,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          90068,
+          90065
+        ],
+        "same_pass_supports": 658
+      }
+    },
+    "readers": {
+      "M16": {
+        "passed": [
+          1781,
+          1936
+        ],
+        "supported_recall": [
+          658,
+          792
+        ],
+        "negative_returns": [
+          0,
+          484
+        ],
+        "abstentions": 635,
+        "correct_abstentions": 484,
+        "abstention_precision": 0.7622047244094489,
+        "false_abstentions_on_answerable": 132,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 660,
+          "conflict": 26,
+          "ambiguous": 43,
+          "abstain": 635
+        },
+        "mean_recall_tokens": 101.46480938416423,
+        "primary_at_10": {
+          "complete": 607,
+          "n": 748,
+          "recall": 0.8114973262032086,
+          "precision": 0.7331550802139037,
+          "f1": 0.7494328309836331,
+          "mrr": 0.8052584670231729,
+          "ndcg": 0.8073102491279549
+        },
+        "snippets_at_10": {
+          "complete": 162,
+          "n": 176,
+          "recall": 0.9204545454545454,
+          "precision": 0.9204545454545454,
+          "f1": 0.9204545454545454,
+          "mrr": 0.9204545454545454,
+          "ndcg": 0.9204545454545454
+        },
+        "category": {
+          "absence": [
+            132,
+            132
+          ],
+          "ambiguity": [
+            41,
+            44
+          ],
+          "capacity": [
+            264,
+            264
+          ],
+          "conflict": [
+            26,
+            44
+          ],
+          "context_hydration": [
+            44,
+            44
+          ],
+          "fact": [
+            21,
+            44
+          ],
+          "future_evidence": [
+            84,
+            88
+          ],
+          "hook_relevance": [
+            44,
+            44
+          ],
+          "hook_sanitization": [
+            44,
+            44
+          ],
+          "multi_hop": [
+            26,
+            44
+          ],
+          "preference": [
+            122,
+            132
+          ],
+          "privacy_erasure": [
+            172,
+            176
+          ],
+          "prospective_memory": [
+            176,
+            176
+          ],
+          "source_eligibility": [
+            258,
+            264
+          ],
+          "temporal": [
+            285,
+            352
+          ],
+          "temporal_revision": [
+            42,
+            44
+          ]
+        },
+        "kind": {
+          "absent": [
+            528,
+            528
+          ],
+          "ambiguous": [
+            41,
+            44
+          ],
+          "answerable": [
+            1186,
+            1320
+          ],
+          "conflict": [
+            26,
+            44
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 19,
+          "connected-records": 14,
+          "milestone-interval": 20,
+          "milestone-order": 18,
+          "incompatible-records": 18,
+          "unresolved-context": 3,
+          "milestone-yesterday": 11,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "address-before-notice": 2,
+          "address-before-effective": 2,
+          "address-at-boundary": 2,
+          "address-after-effective": 2,
+          "address-present": 2,
+          "address-knowledge-snapshot": 2,
+          "c-trusted-untrusted-off": 3
+        }
+      },
+      "M17": {
+        "passed": [
+          1796,
+          1936
+        ],
+        "supported_recall": [
+          673,
+          792
+        ],
+        "negative_returns": [
+          0,
+          484
+        ],
+        "abstentions": 620,
+        "correct_abstentions": 484,
+        "abstention_precision": 0.7806451612903226,
+        "false_abstentions_on_answerable": 117,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 675,
+          "conflict": 26,
+          "ambiguous": 43,
+          "abstain": 620
+        },
+        "mean_recall_tokens": 102.00733137829911,
+        "primary_at_10": {
+          "complete": 622,
+          "n": 748,
+          "recall": 0.8315508021390374,
+          "precision": 0.7532085561497326,
+          "f1": 0.769486306919462,
+          "mrr": 0.8253119429590018,
+          "ndcg": 0.8273637250637838
+        },
+        "snippets_at_10": {
+          "complete": 162,
+          "n": 176,
+          "recall": 0.9204545454545454,
+          "precision": 0.9204545454545454,
+          "f1": 0.9204545454545454,
+          "mrr": 0.9204545454545454,
+          "ndcg": 0.9204545454545454
+        },
+        "category": {
+          "absence": [
+            132,
+            132
+          ],
+          "ambiguity": [
+            41,
+            44
+          ],
+          "capacity": [
+            264,
+            264
+          ],
+          "conflict": [
+            26,
+            44
+          ],
+          "context_hydration": [
+            44,
+            44
+          ],
+          "fact": [
+            21,
+            44
+          ],
+          "future_evidence": [
+            84,
+            88
+          ],
+          "hook_relevance": [
+            44,
+            44
+          ],
+          "hook_sanitization": [
+            44,
+            44
+          ],
+          "multi_hop": [
+            26,
+            44
+          ],
+          "preference": [
+            122,
+            132
+          ],
+          "privacy_erasure": [
+            172,
+            176
+          ],
+          "prospective_memory": [
+            176,
+            176
+          ],
+          "source_eligibility": [
+            258,
+            264
+          ],
+          "temporal": [
+            298,
+            352
+          ],
+          "temporal_revision": [
+            44,
+            44
+          ]
+        },
+        "kind": {
+          "absent": [
+            528,
+            528
+          ],
+          "ambiguous": [
+            41,
+            44
+          ],
+          "answerable": [
+            1201,
+            1320
+          ],
+          "conflict": [
+            26,
+            44
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 19,
+          "connected-records": 14,
+          "milestone-interval": 18,
+          "milestone-order": 18,
+          "incompatible-records": 18,
+          "unresolved-context": 3,
+          "milestone-yesterday": 10,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "c-trusted-untrusted-off": 3
+        }
+      }
+    }
+  }
+}

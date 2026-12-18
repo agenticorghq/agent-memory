@@ -1,7 +1,7 @@
 //! Stage link (ingestion §6, §11): resolves the memory's entities (the `about` names and kind
 //! hints of `memory_link_hints`, and the triple's ends) exactly or by identity, creating nodes with
 //! the hinted or predicate-implied kind; writes the claim edge, mention edges and mention spans;
-//! merges a content duplicate (§3.7); applies cardinality-one supersession at the new
+//! reconciles duplicates and support (§3.7); applies cardinality-one supersession at the new
 //! `valid_from` (storage §3.3, AM-ADR-57) or links `CONTRADICTS` when trust forbids it; clears the
 //! link hints, all in the applying transaction.
 //!
@@ -15,13 +15,18 @@ use std::collections::HashMap;
 use agent_memory_proto::v1::{EventKind, MentionRole};
 
 use crate::error::ApiError;
-use crate::model::enums::{RetiredReason, Stage, Status, StoredKind};
+use crate::model::enums::{Stage, Status, StoredKind};
 use crate::model::predicates;
 use crate::model::{parse_ref, short_ref, RefInput, RefKind};
 use crate::storage::*;
-use crate::text::{find_spans, is_identity, name_key, node_similarity, normalize_gist, FUZZY_MIN, FUZZY_MIN_CHARS};
+use crate::text::{find_spans, is_identity, name_key, node_similarity, FUZZY_MIN, FUZZY_MIN_CHARS};
 
 use super::{jobs, StageCtx};
+
+mod dedupe;
+pub(super) mod reconcile;
+
+pub(crate) use reconcile::independent_support;
 
 /// A live status: what supersession, dedupe and the edge indexes consider.
 fn live(s: Status) -> bool {
@@ -218,12 +223,13 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
             data: vec![("predicate".into(), c.predicate.clone()), ("ref".into(), m.r#ref.clone())],
         }])?;
     }
-    let merged = live(m.status) && dedupe(txn, &m, claim.as_ref(), now)?;
+    txn.put_mentions(&mentions)?;
+    // Keep mention edges, spans and citations under the original reference even if it is merged.
+    let all = txn.mentions_in(&[m.rid])?;
+    spans(txn, &m, &all)?;
+    let m = txn.memories(&[m.rid])?.into_iter().next().unwrap_or(m);
+    let merged = live(m.status) && dedupe::run(txn, &m, now)?;
     if !merged {
-        txn.put_mentions(&mentions)?;
-        // Every mention edge of the memory: the spotted ones encode wrote, and these.
-        let all = txn.mentions_in(&[m.rid])?;
-        spans(txn, &m, &all)?;
         social(txn, &m, &all, now)?;
         crate::identity::stats::on_linked(txn, &m)?;
         if let Some(c) = &claim {
@@ -234,7 +240,14 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
     }
     txn.clear_link_hints(&[m.rid])?;
     let m = txn.memories(&[m.rid])?.into_iter().next().unwrap_or(m);
-    jobs::advance(txn, &m, Stage::Linked, now)
+    jobs::advance(txn, &m, Stage::Linked, now)?;
+    if !merged && m.subject_rid.is_some() {
+        // Match against the intervals committed by supersession, in this job's savepoint.
+        let mut linked = m;
+        linked.stage = Stage::Linked;
+        reconcile::late_support(txn, &linked, now)?;
+    }
+    Ok(())
 }
 
 /// The `social` channel (model §4.2): a person is involved. The signal takes the memory's trust and
@@ -286,93 +299,8 @@ fn spans(txn: &mut dyn WriteTxn, m: &Memory, mentions: &[Mention]) -> Result<(),
     Ok(())
 }
 
-/// Content duplicates (ingestion §3.7): equal normalized gists, the same kind, trust and claim
-/// (or neither has one), and no detail or the same detail. The newer memory is retired as
-/// `merged` with a `SAME_EVENT` link to the existing one, which gets a repetition signal.
-fn dedupe(txn: &mut dyn WriteTxn, m: &Memory, claim: Option<&Claim>, now: Millis) -> Result<bool, ApiError> {
-    let rids: Vec<MemRid> = txn.by_text_hash(m.text_hash)?.into_iter().filter(|r| *r < m.rid).collect();
-    if rids.is_empty() {
-        return Ok(false);
-    }
-    let gist = normalize_gist(&m.text);
-    let detail = txn.details(&[m.rid])?.into_iter().next().map(|(_, d)| d);
-    let mut candidates = txn.memories(&rids)?;
-    candidates.sort_by_key(|c| c.rid);
-    for c in candidates {
-        // SPEC: ingestion §3.7 compares content, not validity; E1a merges only into a memory that
-        // is linked, live, valid now and bounded like the new one, so a restated value never
-        // disappears into a superseded or expired twin.
-        let same_claim = match (claim, c.subject_rid, c.object_rid, &c.triple) {
-            (None, None, None, None) => true,
-            (Some(k), Some(s), Some(o), Some(t)) => k.subject == s && k.object == o && k.predicate == t.predicate,
-            _ => false,
-        };
-        if !(live(c.status)
-            && c.stage >= Stage::Linked
-            && c.kind() == m.kind()
-            && c.trust == m.trust
-            && c.valid_at(now)
-            && c.valid_to == m.valid_to
-            && same_claim
-            && normalize_gist(&c.text) == gist)
-        {
-            continue;
-        }
-        let other = txn.details(&[c.rid])?.into_iter().next().map(|(_, d)| d);
-        if other.as_deref().map(normalize_gist) != detail.as_deref().map(normalize_gist) {
-            continue;
-        }
-        txn.update_memories(&[MemoryChange {
-            rid: m.rid,
-            status: Some((Status::Retired, Some(RetiredReason::Merged), Some(now))),
-            ..Default::default()
-        }])?;
-        txn.put_links(&[Link {
-            from: m.rid,
-            kind: LinkType::SameEvent,
-            to: c.rid,
-            weight: 1.0,
-            created_at: now,
-        }])?;
-        txn.put_signals(&[SignalWrite {
-            memory: c.rid,
-            channel: "repetition".into(),
-            value: 1.0,
-            valence: None,
-            tags: vec![],
-            source_kind: "engine".into(),
-            source_trust: m.trust,
-            at: now,
-        }])?;
-        // The survivor gains support, a re-encounter use event and a re-appraisal (ingestion §3.7).
-        txn.update_memories(&[MemoryChange {
-            rid: c.rid,
-            support_add: Some(1),
-            ..Default::default()
-        }])?;
-        super::decay::use_memory(txn, &c, crate::model::activation::Use::Reencounter, now, now)?;
-        super::appraise::request(txn, &[c.rid], now)?;
-        txn.append_events(&[NewEvent {
-            at: now,
-            kind: EventKind::StatusChanged as i32,
-            subject: format!("m:{}", m.id.hyphenated()),
-            session: m.session.clone(),
-            data: vec![
-                ("to".into(), "retired".into()),
-                ("reason".into(), "merged".into()),
-                ("into".into(), c.r#ref.clone()),
-            ],
-        }])?;
-        return Ok(true);
-    }
-    Ok(false)
-}
-
-/// Cardinality-one supersession at the new `valid_from` (storage §3.3, ingestion §14): of two
-/// current values of the subject's predicate, the later `valid_from` wins (then the later
-/// `recorded_at`), and the other ends at the winner's `valid_from`, never later than a `valid_to`
-/// it has; when the winner's trust may not supersede the other's, both stay current with a
-/// `CONTRADICTS` link and a surprise signal.
+/// A later assertion wins the overlap, subject to trust. A continuation inherits the
+/// assertion's precedence and only competes over the part of its interval it covers.
 fn supersede(txn: &mut dyn WriteTxn, m: &Memory, c: &Claim, now: Millis) -> Result<(), ApiError> {
     let mut f = MemoryFilter::current(now);
     f.at = TimeSel::Any;
@@ -384,67 +312,102 @@ fn supersede(txn: &mut dyn WriteTxn, m: &Memory, c: &Claim, now: Millis) -> Resu
         .filter(|e| e.memory != m.rid && e.object != c.object)
         .map(|e| e.memory)
         .collect();
-    let mut me = m.clone();
-    for other in txn.memories(&others)? {
-        let key = |x: &Memory| (x.valid_from, x.recorded_at, x.rid);
-        let (winner, loser) = if key(&me) > key(&other) { (&me, &other) } else { (&other, &me) };
-        let cut = winner.valid_from;
-        if loser.valid_to.is_some_and(|t| t <= cut) {
-            continue;
-        }
-        if winner.trust.may_supersede(loser.trust) {
-            let (w, l) = (winner.rid, loser.rid);
-            let mut changes = vec![MemoryChange {
-                rid: l,
-                valid_to: Some(Some(cut)),
-                ..Default::default()
-            }];
-            if w == me.rid && me.supersedes.is_none() {
-                changes.push(MemoryChange {
-                    rid: w,
-                    supersedes: Some(Some(l)),
-                    ..Default::default()
-                });
+    let me = txn.memories(&[m.rid])?.pop().unwrap_or_else(|| m.clone());
+    let mut existing = Vec::new();
+    for row in txn.memories(&others)?.into_iter().filter(|row| overlaps(&me, row)) {
+        existing.push((crate::write::interval::precedence(txn, &row)?, row));
+    }
+    // Clip the incoming assertion against higher-precedence segments first. Its surviving
+    // segments then mask lower-precedence assertions only where they actually overlap.
+    existing.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
+    let priority = crate::write::interval::precedence(txn, &me)?;
+    let mut incoming = vec![me];
+    for (key, mut other) in existing {
+        let wins = priority > key;
+        let (winner_trust, loser_trust) = if wins { (m.trust, other.trust) } else { (other.trust, m.trust) };
+        if !winner_trust.may_supersede(loser_trust) {
+            if !incoming.iter().any(|piece| overlaps(piece, &other)) {
+                continue;
             }
-            let loser_id = loser.id.hyphenated();
-            let winner_ref = winner.r#ref.clone();
-            txn.update_memories(&changes)?;
             txn.put_links(&[Link {
-                from: w,
-                kind: LinkType::Supersedes,
-                to: l,
-                weight: 1.0,
-                created_at: now,
-            }])?;
-            txn.append_events(&[NewEvent {
-                at: now,
-                kind: EventKind::Superseded as i32,
-                subject: format!("m:{loser_id}"),
-                session: None,
-                data: vec![("by".into(), winner_ref)],
-            }])?;
-            if let Some(fresh) = txn.memories(&[me.rid])?.into_iter().next() {
-                me = fresh;
-            }
-        } else {
-            txn.put_links(&[Link {
-                from: me.rid,
+                from: m.rid,
                 kind: LinkType::Contradicts,
                 to: other.rid,
                 weight: 1.0,
                 created_at: now,
             }])?;
             txn.put_signals(&[SignalWrite {
-                memory: me.rid,
+                memory: m.rid,
                 channel: "surprise".into(),
                 value: 1.0,
                 valence: None,
                 tags: vec![],
                 source_kind: "engine".into(),
-                source_trust: me.trust,
+                source_trust: m.trust,
                 at: now,
             }])?;
+            continue;
         }
+        // Right-to-left subtraction retains the original ref on the left interval. Any
+        // right fragment of an existing assertion cannot overlap an earlier incoming piece.
+        incoming.sort_by_key(|piece| std::cmp::Reverse(piece.valid_from));
+        let mut tails = Vec::new();
+        for piece in &mut incoming {
+            if !overlaps(piece, &other) {
+                continue;
+            }
+            if wins {
+                trim_overlap(txn, piece, &mut other, true, now)?;
+            } else {
+                tails.extend(trim_overlap(txn, &mut other, piece, false, now)?);
+            }
+        }
+        incoming.extend(tails);
     }
     Ok(())
+}
+
+fn overlaps(a: &Memory, b: &Memory) -> bool {
+    let start = a.valid_from.max(b.valid_from);
+    a.valid_at(start) && b.valid_at(start)
+}
+
+fn trim_overlap(
+    txn: &mut dyn WriteTxn,
+    winner: &mut Memory,
+    loser: &mut Memory,
+    record_winner: bool,
+    now: Millis,
+) -> Result<Option<Memory>, ApiError> {
+    let tail = crate::write::interval::preserve_tail(txn, loser, winner.valid_to, now)?;
+    loser.valid_to = Some(winner.valid_from.max(loser.valid_from));
+    let mut changes = vec![MemoryChange {
+        rid: loser.rid,
+        valid_to: Some(loser.valid_to),
+        ..Default::default()
+    }];
+    if record_winner && winner.supersedes.is_none() {
+        winner.supersedes = Some(loser.rid);
+        changes.push(MemoryChange {
+            rid: winner.rid,
+            supersedes: Some(winner.supersedes),
+            ..Default::default()
+        });
+    }
+    txn.update_memories(&changes)?;
+    txn.put_links(&[Link {
+        from: winner.rid,
+        kind: LinkType::Supersedes,
+        to: loser.rid,
+        weight: 1.0,
+        created_at: now,
+    }])?;
+    txn.append_events(&[NewEvent {
+        at: now,
+        kind: EventKind::Superseded as i32,
+        subject: format!("m:{}", loser.id.hyphenated()),
+        session: None,
+        data: vec![("by".into(), winner.r#ref.clone())],
+    }])?;
+    Ok(tail)
 }

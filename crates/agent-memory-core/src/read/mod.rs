@@ -4,12 +4,15 @@
 pub mod about;
 pub mod about_sections;
 pub mod about_sources;
+pub(crate) mod brief;
 pub mod check;
 pub mod context;
 pub mod entities;
 pub mod get;
+pub(crate) mod insight;
 pub mod lexical;
 pub mod list;
+pub mod privacy;
 pub mod recall;
 pub mod relations;
 pub mod reminders;

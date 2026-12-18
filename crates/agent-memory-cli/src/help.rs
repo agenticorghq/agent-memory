@@ -20,7 +20,7 @@ Memory is yours: save what matters, look things up before you act.
   context               rules, who you are, notes (normally given at session start)
 More: relations note watch get list status whoami init login primer schema
 Output: text by default; --format json for {ok,data,meta,error}. Exit 0 ok, 1 refused, 2 usage.
-Help: agent-memory help <verb>
+Help: agent-memory help <verb> or agent-memory help quickstart
 ";
 
 /// `agent-memory agent move --help`: the one admin command that is the client's own (access §7).
@@ -254,6 +254,7 @@ pub fn command_page(word: &str) -> Option<&'static str> {
         "whoami" => "agent-memory whoami [--agent <handle>] [--format json]\n  Which agent you are, how that was decided, and whether the server accepts your credential.\n",
         "spool" => "agent-memory spool list | flush\n  Writes made while the server was down wait in the spool; list shows them, flush replays them now.\n",
         "primer" => "agent-memory primer\n  Prints how your memory works (under 1 KiB).\n",
+        "quickstart" => "Agent turns\n  agent-memory context --brief --max-tokens 512 --format json\n  agent-memory recall <query> --format json\n  agent-memory capture --idempotency-key <key> --input-json @turn.json\n  See docs/persona-quickstart.md for the runnable CLI and Rust examples.\n",
         "help" => "agent-memory help [<verb>]\n",
         _ => return None,
     })

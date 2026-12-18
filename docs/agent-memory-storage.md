@@ -717,14 +717,23 @@ The store manager (in `agent-memory-core::runtime`) keeps an LRU of open agent s
 | Global readers | `max_open / 2` connections (128 by default) | Kept with the most recently used stores and LRU-evicted, so most reads of an open store find a reader (with 64 readers for 256 stores, 22-57 % of S-7's hits had to open one). The per-store cap does not change the formula: the process still holds at most `max_open / 2` readers whatever the cap, so `5 × max_open + 2 × (max_open / 2)` stands (a store can hold up to 4 of the pool, taking idle ones from the least recently used other stores). A request waits ≤ 100 ms for a reader, then answers `busy` with its own message, "no read connection free within 100 ms; retry" (not the writer lane's "full") |
 | Page cache | 256 MiB global: readers 1.5 MiB each (192 MiB at 128), writers 256 KiB each (64 MiB at 256) | A fixed split, not "divided across open connections": 2 MiB for each of 256 writers and 64 readers would need 640 MiB |
 | Parsed schema | About 0.5 MiB per connection (schema v1: 33 tables, 91 indexes, 4 FTS5 tables) | In the RSS budget: about 190 MiB for 256 writers and 128 readers, on top of the page cache; `malloc_trim` after evictions, because freed heap is otherwise kept (S-7: 559 MiB after closing 256 stores) |
-| mmap | 64 MiB for the 32 most recently used stores, off for the rest | Granted on a store's **second** use, so a flood of single-use opens never takes mmap from the hot stores (round 19) |
+| mmap | 16 MiB per connection for the 32 most recently used stores, off for the rest | Granted on a store's **second** use. Each SQLite connection maps the file independently. Four readers and a writer can map up to 80 MiB per hot store. Explicit tuning still sets the size per connection. |
 | Idle close | 10 minutes without requests and no pending jobs | `wal_checkpoint(TRUNCATE)`, close, release `store.lock`, on the closer thread. The server's housekeeping thread checks every 30 s (and runs the background migrator one step at a time, §13); an open handle never touched since it opened gets its idle clock from the first sweep that sees it |
 | Eviction | LRU when `max_open` is reached; a store with queued writes, a commit in flight, unsynced batches or leased jobs is never evicted | **Off the request path**: a closer thread checkpoints and closes (0.8 ms p50 but up to 16 ms p95, S-7); the store manager keeps a few slots free so an open never waits for a close |
 | Open cost (open, pragmas, schema check) | Warm (file in the OS page cache): 1.3 / 1.7 ms p50 / p95; **cold: 7.6 / 20.6 ms** (S-7, 10k memories, a virtual disk) | The entity dictionary loads lazily (§11). The first request to a closed store measured +3.2 / 4.2 ms warm and **+21 / 76 ms cold**; the cold case is the normal one for a fleet larger than RAM, and its budget is stated separately ([architecture §8](agent-memory-architecture.md#8-performance-budgets)). On open the manager prefetches the schema and FTS structure pages (`posix_fadvise(WILLNEED)`, through a hook the server passes in from `agent-memory-platform`, since `store-sqlite` has no `unsafe`), to be measured on the reference runner |
 
-Checkpointing per file: automatic at 1,000 WAL pages; a passive checkpoint at the end of each
-sleep-cycle slice; `TRUNCATE` on idle close and on graceful shutdown. A WAL larger than
-`journal_size_limit` after a checkpoint is truncated.
+SQLite retains its automatic checkpoint at 1,000 WAL pages. With the default FULL
+writer, a background pipeline worker can start a passive checkpoint earlier. At most
+once a second per store it probes an idle writer for the number of uncheckpointed
+frames. At 512 frames it releases the writer and tries to borrow a spare connection
+from the process budget, leaving at least one free slot. A busy store, a directory
+move or a full pool skips the attempt. The temporary handle checks the store ID.
+No worker waits for readers to release a snapshot. Inline calls, explicit drains
+and the separate WAL sync stage bypass this optimization.
+
+Idle close and graceful shutdown request a truncating checkpoint. A blocked
+truncation returns a busy error, including during physical erasure and detach.
+SQLite applies its WAL size limit when it resets a log.
 
 ### 7.3 Writer lanes, batching and group commit
 
@@ -1291,6 +1300,8 @@ CREATE TABLE pipeline_jobs (
 ) STRICT;
 CREATE INDEX jobs_ready ON pipeline_jobs(state, priority DESC, next_attempt_at) WHERE state IN (0,1);
 CREATE UNIQUE INDEX jobs_once ON pipeline_jobs(kind, target) WHERE state = 0;
+-- Schema version 12 (migration 0012_jobs_ready_by_kind).
+CREATE INDEX jobs_ready_by_kind ON pipeline_jobs(kind, state, next_attempt_at) WHERE state IN (0,1);
 -- Coalescing only merges into a *ready* job. When a job for the same target is leased, a new ready
 -- job is enqueued behind it, so updates that arrive during processing are never lost.
 
@@ -1825,7 +1836,7 @@ admin only) with no latency budget.
 | H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
 | H20 | Memories from a source (or one chunk) | `mem_source (source_rid, source_anchor)` partial | btree partial | page |
 | H21 | Source by URI or entity | `sources` unique `uri`, `sources_node` | btree | 1 |
-| H22 | Pending pipeline work (inbox) | `jobs_ready (state, priority DESC, next_attempt_at)`; `mem_pending (stage)` | btree partial | `max` |
+| H22 | Pending pipeline work (inbox) | `jobs_ready_by_kind (kind, state, next_attempt_at)` seeks eligible kinds and due times; claims then filter active leases and order by `priority DESC, rid ASC`. `mem_pending (stage)` counts unindexed memories | btree partial | `max` |
 | H23 | Dedupe on link | `mem_dedupe (text_hash)` partial; triple dedupe via H5 | btree partial | 1-3 |
 | H24 | Ref lookup | `mem_ref`, `nodes_ref`, `sources.ref` | btree | 1 |
 | H25 | Staged items of a trajectory | `mem_staged (trajectory_id)` partial | btree partial | page |
@@ -2237,6 +2248,19 @@ is ever written into another agent's store. Fan-out happens only for the admin:
   yielding to foreground work), so thousands of agents do not delay start-up. In Postgres an
   `ADD COLUMN` without a default is metadata-only (S-PG: 2.8-4.8 ms per schema, 23 s for 5,000), but
   the same style applies, so both backends share their migrations' shape.
+- **Knowledge history (SQLite migration 0010)** — the additive schema creates a per-store knowledge
+  clock plus sparse `memory_knowledge`, `episode_knowledge`, `episode_message_knowledge` and
+  `evidence_knowledge` tables. It does not rewrite existing memory rows. A deterministic per-store
+  cutover revision represents the state already present when the migration runs. Old rows without
+  extension rows are interpreted at that cutover. Subsequent memory assertions keep closed versions
+  in `assertion_versions`, while the live row holds the open version. Text replacement, source
+  deletion and node deletion remove affected historical content so revision history does not retain
+  identifying material. History queries are supported only from cutover through the current
+  revision. The memory backend implements the same assertion reads with transaction undo.
+  This change supplies no migration for populated Postgres stores.
+- **Scheduled watchpoints (SQLite migration 0011)** use a sparse `watch_schedules` table keyed by
+  watchpoint row ID. A partial index covers pending deadlines. Deleting the watchpoint removes
+  its schedule. The migration runs on first open and preserves existing touch watchpoints.
 - Forward-only; derived indexes (FTS, `memory_codes`, trigram, `entity_stats`) are rebuilt by
   `maintain reindex`. Splitting the codes out of `memory_vectors` (round 11) is the pattern for such
   changes after release: a new table, filled by a background step from the existing rows, with the
@@ -2283,7 +2307,7 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   spans, detail, link hints, written triple and claim nodes inline), `supersede` (a memory's
   `supersedes` pointer), `link` (the memory link type in `link`, so `type` stays the record type),
   `signal`, `episode` (with its messages and their authors), `evidence` (after its episode), `note`
-  (committed text), `watchpoint`, `space` and `vector` (only with `vectors`), `tombstone`, `footer`
+  (committed text), `watchpoint`, `scheduled_watchpoint`, `space` and `vector` (only with `vectors`), `tombstone`, `footer`
   (counts by record type and the blake3 of every byte before it). **Round 22 adds** the records of
   what P1b writes: `activation` (a memory's use events, folded count, `decay` and `tier_check_at`;
   none for a memory no use reached), `note_delta` (staged, uncommitted note text, named by the
@@ -2294,6 +2318,10 @@ offered, and `model install --from` likewise reads a directory or an uncompresse
   never an erased name), `meta` (the `store_meta` keys `forgotten_seq` and `privacy_epoch`) and
   `event` (the outbox, only with `events`; `seq` kept). A record that names a node or memory names
   it by id and is remapped on import like the others.
+- A `scheduled_watchpoint` carries a required `schedule` with UTC `due_at`, positive `revision`,
+  optional `acknowledged_at` and `cancelled`. Ordinary `watchpoint` records retain their original
+  shape. A reader unaware of the new record type rejects it instead of restoring the commitment
+  as a touch trigger. Credential bindings are local to the destination and are excluded from export.
 - **Order**: header, sessions, nodes, memories, then a links section (each memory's `supersede` and
   `link` records: after every memory, so every target exists when it is imported), signals,
   activations, episodes with their evidence (only with `episodes`), notes, note deltas,

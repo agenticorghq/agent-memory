@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use agent_memory_core::model::predicates::BUILTIN;
 use agent_memory_core::storage::*;
@@ -12,11 +13,26 @@ use rusqlite::{params, Connection, OpenFlags};
 
 use crate::pending::Pending;
 use crate::read::{read_impl, Reads};
-use crate::readers::{ReaderBudget, ReaderPool};
+use crate::readers::{ReaderBudget, ReaderKind, ReaderLease, ReaderPool};
 use crate::rows::err;
 use crate::walsync::{Design, Rounds, WalStage};
 use crate::write::SqliteWriteTxn;
 use crate::{migrate, Durability, SqliteConfig};
+
+mod checkpoint;
+mod vacuum;
+
+/// SQLite reports a blocked TRUNCATE as a successful statement with a busy
+/// result row. Treat it as incomplete, especially before confirming erasure.
+pub(crate) fn truncate_wal(c: &Connection) -> Result<(), StoreError> {
+    let busy: i64 = c
+        .query_row("PRAGMA main.wal_checkpoint(TRUNCATE)", [], |r| r.get(0))
+        .map_err(|e| err("checkpoint", e))?;
+    if busy != 0 {
+        return Err(StoreError::new(StoreErrorKind::Busy, "WAL checkpoint blocked"));
+    }
+    Ok(())
+}
 
 /// `application_id` of agent stores ("AMEM").
 pub const APPLICATION_ID: i64 = 0x414d_454d;
@@ -66,7 +82,12 @@ fn pragmas(c: &Connection, cache_kib: i64, sync: &str, mmap: u64) -> Result<(), 
 
 /// Opens (creating if needed) the writer connection and brings the schema to the latest version.
 pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str, now: i64) -> Result<Connection, StoreError> {
+    if path.exists() {
+        let reader = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| err("open", e))?;
+        migrate::compatible_version(&reader, cfg.steps)?;
+    }
     let c = Connection::open(path).map_err(|e| err("open", e))?;
+    let version = migrate::compatible_version(&c, cfg.steps)?;
     let sync = match cfg.durability {
         Durability::Full => "FULL",
         Durability::Normal => "NORMAL",
@@ -77,12 +98,14 @@ pub fn open_writer(path: &Path, cfg: &SqliteConfig, agent: &str, store_id: &str,
     ))
     .map_err(|e| err("pragmas", e))?;
     pragmas(&c, cfg.writer_cache_kib, sync, 0)?;
+    c.execute_batch("PRAGMA main.secure_delete = ON")
+        .map_err(|e| err("secure delete", e))?;
     persist_wal(&c, cfg);
     // Storage §13: a store whose pending steps can all be served before they run opens at once on
     // its old schema; the background migrator applies them later. A new file, or a store with a
     // step that cannot be served before, migrates here.
     let pending = migrate::pending(&c, cfg.steps)?;
-    let serve_old = migrate::user_version(&c)? >= 1 && !pending.is_empty() && pending.iter().all(|s| s.servable_before);
+    let serve_old = version >= 1 && !pending.is_empty() && pending.iter().all(|s| s.servable_before);
     if !serve_old {
         migrate::run(&c, cfg.steps, |c, step| {
             if step.version == 1 {
@@ -185,6 +208,10 @@ pub struct SqliteStore {
     stage: Option<Arc<WalStage>>,
     /// Memories still in the pipeline, as a counter (ingestion §3.5).
     pending: Pending,
+    /// Serializes passive work with explicit checkpoints and physical removal.
+    checkpoint_gate: Mutex<checkpoint::State>,
+    /// Directory moves and detach exclude auxiliary opens across all store handles.
+    pub(crate) admin: Arc<std::sync::RwLock<()>>,
 }
 
 /// What a store shares with the rest of the process.
@@ -236,6 +263,8 @@ impl SqliteStore {
             readers: ReaderPool::new(budget, cfg.readers_per_store),
             cfg,
             writer: Arc::new(WriterSlot::new(w)),
+            checkpoint_gate: Mutex::default(),
+            admin: Arc::default(),
             mmap: AtomicU64::new(0),
             mmap_dirty: AtomicBool::new(false),
             on_version,
@@ -254,19 +283,24 @@ impl SqliteStore {
 
     /// A reader connection: a pooled one, a new one below the store's and the process' limits, or
     /// one freed within 100 ms (storage §7.2), else `Busy`.
-    fn reader(&self) -> Result<Connection, StoreError> {
-        self.readers.take(|| self.open_reader())
+    fn reader(&self) -> Result<ReaderLease<'_>, StoreError> {
+        self.readers.take(ReaderKind::Ordinary, || self.open_reader())
     }
 
-    fn give_back(&self, c: Connection) {
-        self.readers.give_back(c);
+    fn snapshot(&self, kind: ReaderKind, wait: Duration) -> Result<SqliteReadTxn<'_>, StoreError> {
+        let c = self.readers.take_with_wait(kind, wait, || self.open_reader())?;
+        // The snapshot starts with the transaction's first read: take it now.
+        c.execute_batch("BEGIN")
+            .and_then(|_| c.query_row("SELECT count(*) FROM store_meta", [], |r| r.get::<_, i64>(0)))
+            .map_err(|e| err("read", e))?;
+        Ok(SqliteReadTxn { conn: c })
     }
 
     /// `PRAGMA integrity_check` and `foreign_key_check` of the whole store: the problems found,
     /// empty when the store is sound (the power-loss verifier; `maintain check` is A10's).
     pub fn integrity(&self) -> Result<Vec<String>, StoreError> {
         let c = self.reader()?;
-        let r = (|| -> rusqlite::Result<Vec<String>> {
+        (|| -> rusqlite::Result<Vec<String>> {
             let mut out = Vec::new();
             let mut st = c.prepare("PRAGMA integrity_check")?;
             for row in st.query_map([], |r| r.get::<_, String>(0))? {
@@ -282,19 +316,14 @@ impl SqliteStore {
             }
             Ok(out)
         })()
-        .map_err(|e| err("integrity", e));
-        self.give_back(c);
-        r
+        .map_err(|e| err("integrity", e))
     }
 
     /// The `mmap_size` a reader connection of this store runs with (tests, status).
     pub fn reader_mmap_size(&self) -> Result<i64, StoreError> {
         let c = self.reader()?;
-        let v = c
-            .query_row("PRAGMA mmap_size", [], |r| r.get::<_, i64>(0))
-            .map_err(|e| err("mmap_size", e));
-        self.give_back(c);
-        v
+        c.query_row("PRAGMA mmap_size", [], |r| r.get::<_, i64>(0))
+            .map_err(|e| err("mmap_size", e))
     }
 
     /// Design B's WAL-sync stage, when this store runs it.
@@ -314,28 +343,12 @@ impl SqliteStore {
 
 /// A read snapshot on a pooled reader.
 pub struct SqliteReadTxn<'s> {
-    conn: Option<Connection>,
-    store: &'s SqliteStore,
+    conn: ReaderLease<'s>,
 }
 
 impl SqliteReadTxn<'_> {
     fn reads(&self) -> Reads<'_> {
-        match &self.conn {
-            Some(c) => Reads(c),
-            None => unreachable!("a read transaction holds its connection until dropped"),
-        }
-    }
-}
-
-impl Drop for SqliteReadTxn<'_> {
-    fn drop(&mut self) {
-        if let Some(c) = self.conn.take() {
-            if c.execute_batch("ROLLBACK").is_ok() {
-                self.store.give_back(c);
-            } else {
-                self.store.readers.discard(c);
-            }
-        }
+        Reads(&self.conn)
     }
 }
 
@@ -352,26 +365,25 @@ impl Store for SqliteStore {
 
     fn schema_version(&self) -> Result<SchemaVersion, StoreError> {
         let c = self.reader()?;
-        let v = migrate::user_version(&c);
-        self.give_back(c);
-        v
+        migrate::user_version(&c)
     }
 
     fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
-        let c = self.reader()?;
-        // The snapshot starts with the transaction's first read: take it now.
-        let begun = c
-            .execute_batch("BEGIN")
-            .and_then(|_| c.query_row("SELECT count(*) FROM store_meta", [], |r| r.get::<_, i64>(0)));
-        if let Err(e) = begun {
-            let _ = c.execute_batch("ROLLBACK");
-            self.give_back(c);
-            return Err(err("read", e));
-        }
-        Ok(Box::new(SqliteReadTxn {
-            conn: Some(c),
-            store: self,
-        }))
+        Ok(Box::new(self.snapshot(ReaderKind::Ordinary, READER_WAIT)?))
+    }
+
+    fn read_recall(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
+        Ok(Box::new(self.snapshot(ReaderKind::Recall, READER_WAIT)?))
+    }
+
+    fn read_recall_with_wait(&self, wait: Duration) -> Result<(Box<dyn ReadTxn + '_>, bool), StoreError> {
+        let snapshot = self.snapshot(ReaderKind::Recall, wait)?;
+        let pressured = snapshot.conn.pressured;
+        Ok((Box::new(snapshot), pressured))
+    }
+
+    fn prefers_split_recall(&self) -> bool {
+        self.readers.prefers_split_recall()
     }
 
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {
@@ -387,6 +399,7 @@ impl Store for SqliteStore {
             full,
             self.stage.clone(),
             self.pending.clone(),
+            migrate::latest(self.cfg.steps),
         )?))
     }
 
@@ -438,20 +451,20 @@ impl Store for SqliteStore {
     }
 
     fn close(&self) -> Result<(), StoreError> {
+        let mut guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
+        guard.closed = true;
         // Connections close when the last handle drops; checkpoint the WAL now (idle close). The
         // code snapshots are written first (best effort: without one the next open reads the table).
         let c = self.writer.take()?;
         let _ = crate::code_snapshot::write_all(&c);
-        let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
+        let r = truncate_wal(&c);
         self.writer.put(c);
         r
     }
 
     fn check(&self) -> Result<CheckReport, StoreError> {
         let c = self.reader()?;
-        let r = crate::maintain::check(&c);
-        self.give_back(c);
-        r
+        crate::maintain::check(&c)
     }
 
     fn backup_into(&self, dest: &std::path::Path) -> Result<(), StoreError> {
@@ -463,29 +476,35 @@ impl Store for SqliteStore {
     }
 
     fn vacuum(&self) -> Result<(), StoreError> {
+        let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
-        let r = c.execute_batch("VACUUM").map_err(|e| err("vacuum", e));
+        let r = self.compact(&c, "vacuum");
         self.writer.put(c);
         r
     }
 
     fn secure_cleanup(&self) -> Result<(), StoreError> {
+        let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
         crate::code_snapshot::remove_all(&c);
         let r = crate::forget::optimize_indexes(&c)
-            .and_then(|_| c.execute_batch("VACUUM").map_err(|e| err("secure cleanup", e)))
-            .and_then(|_| {
-                c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
-                    .map_err(|e| err("secure cleanup", e))
-            });
+            .and_then(|_| self.compact(&c, "secure cleanup"))
+            .and_then(|_| truncate_wal(&c));
         self.writer.put(c);
         r
     }
 
+    fn background_checkpoint(&self) {
+        // An unavailable or busy worker connection just leaves this to SQLite's normal
+        // autocheckpoint. A failed opportunistic checkpoint must not fail the job queue.
+        let _ = self.passive_checkpoint();
+    }
+
     fn checkpoint(&self) -> Result<(), StoreError> {
+        let _guard = self.checkpoint_gate.lock().unwrap_or_else(|e| e.into_inner());
         let c = self.writer.take()?;
         let _ = crate::code_snapshot::write_all(&c);
-        let r = c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").map_err(|e| err("checkpoint", e));
+        let r = truncate_wal(&c);
         self.writer.put(c);
         r
     }

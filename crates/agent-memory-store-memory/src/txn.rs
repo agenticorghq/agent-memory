@@ -128,7 +128,7 @@ impl WriteTxn for Txn<'_> {
             let mut row = mem.clone();
             row.rid = rid;
             row.row_version = 1;
-            self.log(|st| st.set_mem(rid, Some(row)));
+            self.add_assertion(row);
             if !link_hints.is_empty() {
                 let h = link_hints.clone();
                 self.log(|st| st.set_hints(rid, Some(h)));
@@ -205,17 +205,24 @@ impl WriteTxn for Txn<'_> {
                 m.epoch = e;
             }
             m.row_version += 1;
-            let rid = ch.rid;
-            self.log(|st| st.set_mem(rid, Some(m)));
+            self.update_assertion(m);
             n += 1;
         }
         Ok(n)
+    }
+
+    fn invalidate_assertion_history(&mut self, rids: &[MemRid]) -> Result<(), StoreError> {
+        for &rid in rids {
+            self.invalidate_assertion(rid);
+        }
+        Ok(())
     }
 
     fn delete_memories(&mut self, rids: &[MemRid], t: &Tombstone) -> Result<u64, StoreError> {
         let mut n = 0;
         for &rid in rids {
             let Some(m) = self.st().memories.get(&rid).cloned() else { continue };
+            self.forget_assertion_versions(rid);
             self.log(|st| st.set_mem(rid, None));
             self.log(|st| st.set_detail(rid, None));
             self.log(|st| st.set_mentions(rid, None));
@@ -491,7 +498,7 @@ impl WriteTxn for Txn<'_> {
         let Some(mut j) = self.st().jobs.get(&job).cloned() else {
             return Ok(None);
         };
-        if j.state != JobState::Leased || j.lease_token.as_deref() != Some(token.as_str()) {
+        if !self.lease_active(job, token, now)? {
             return Ok(None);
         }
         j.lease_expires_at = Some(now + lease);
@@ -509,7 +516,7 @@ impl WriteTxn for Txn<'_> {
         let mut ep = e.episode.clone();
         ep.rid = rid;
         let value = (ep, e.messages.clone());
-        self.log(|st| st.set_episode(rid, Some(value)));
+        self.add_episode(rid, value);
         Ok(rid)
     }
 
@@ -533,6 +540,7 @@ impl WriteTxn for Txn<'_> {
             let e = Evidence { memory, episode, seq };
             if !st.evidence.contains(&e) {
                 st.evidence.push(e);
+                st.evidence_revisions.insert(e, st.pending_revision());
             }
         }
         Ok(())
@@ -626,28 +634,7 @@ impl WriteTxn for Txn<'_> {
     }
     // P1b-B7 end
 
-    fn put_note_delta(&mut self, d: &NoteDelta) -> Result<(), StoreError> {
-        self.put_note_delta_impl(d)
-    }
-
-    fn commit_notes(
-        &mut self,
-        scope: NoteScope,
-        session: SessionRid,
-        now: Millis,
-        by: &str,
-        max_tokens: u32,
-    ) -> Result<NoteCommitReport, StoreError> {
-        self.commit_notes_impl(scope, session, now, by, max_tokens)
-    }
-
-    fn put_watchpoint(&mut self, w: &NewWatchpoint) -> Result<WatchRid, StoreError> {
-        self.put_watchpoint_impl(w)
-    }
-
-    fn finish_watchpoint(&mut self, w: WatchRid, now: Millis) -> Result<bool, StoreError> {
-        self.finish_watchpoint_impl(w, now)
-    }
+    crate::notes::write_notes!();
 
     fn rebuild_derived(&mut self) -> Result<RebuildReport, StoreError> {
         self.rebuild_derived_impl()
@@ -777,6 +764,7 @@ impl WriteTxn for Txn<'_> {
     }
 
     fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
+        self.advance_knowledge()?;
         self.committed = true;
         Ok(Revision(self.st().counters.revision))
     }

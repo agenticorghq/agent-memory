@@ -322,8 +322,10 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
     `EXPORTER-agent-memory-auth`, 32 bytes). The client signs the proof's canonical bytes (below)
     with the device key and sends the proof as `Hello.auth.key` (a `KeyProof`).
     The server checks the device, the signature, the time (±120 s) and its own exporter value, and
-    returns a token in `HelloOk.grant` while the pipelined call runs: no extra round trip, and a
-    captured proof is useless on any other connection. **An admin key's proof is never answered with
+    returns a token in `HelloOk.grant`. Legacy reads can travel with Hello. Calls requiring
+    identity or capability checks wait for the final authenticated HelloOk
+    ([protocol §7](agent-memory-protocol.md#choosing-when-to-send-the-first-call)).
+    The proof is valid only on that connection. **An admin key's proof is never answered with
     a grant**: the admin token stays with the connection that proved the key (§6.5).
   - On the Unix socket the server answers `HelloOk.challenge` (32 random bytes) and the client signs
     it in an `Auth` frame: one extra round trip, needed only when a token is renewed.
@@ -357,11 +359,13 @@ Device-code login, adapted from the OAuth 2.0 device authorization grant (RFC 86
   default seccomp profile returns `EPERM`; other sandboxes may too) or the quota is exhausted
   (`EDQUOT`: 200 keys and 20,000 bytes per user, shared with other applications), the cache is a
   `0600` file under `$XDG_RUNTIME_DIR/agent-memory/tokens/` (a tmpfs); without `XDG_RUNTIME_DIR`, there is
-  no cache and the CLI renews per call. As built (P1a A6, round 19): a keyring entry is named
-  `agent-memory:token:<hash>` (the first 12 bytes of SHA-256 of the server id and the credential, in
-  hex; the fallback file is named by the same hash), any refusal of the keyring falls back to the file,
-  `AGENT_MEMORY_KEYRING=off` skips the keyring (a sandbox known to refuse it, and the fallback's
-  tests), and a cached token is used only while it has more than 5 s left. A user namespace (bubblewrap, rootless containers) has its
+  no cache and the CLI renews per call. A device token uses the keyring entry
+  `agent-memory:token:<hash>`. The suffix and fallback filename are the first 12 bytes
+  of SHA-256 of `server_id/agent_id`, in hex. Each payload also records the issuing
+  device ID. The client renews on a device mismatch, an old unbound cache entry or
+  five seconds or less of remaining token lifetime. A keyring refusal falls back to
+  the private runtime file. `AGENT_MEMORY_KEYRING=off` exercises that fallback.
+  A user namespace (bubblewrap, rootless containers) has its
   own `@u`, so a sandboxed agent never shares the host's cache.
   There is no TLS session resumption: every connection does a full TLS 1.3 handshake (spike S-1).
 - An expired or revoked token answers `unauthenticated`; the CLI renews once with the device key and

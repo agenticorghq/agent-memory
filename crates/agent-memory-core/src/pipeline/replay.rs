@@ -7,9 +7,8 @@
 //!   what happened; no signal is added, so how much it mattered stays the agent's call. An outcome
 //!   that arrives after its memories were replayed is linked to them by a later cycle (store meta
 //!   `replay_outcomes`, the last outcome rid looked at);
-//! - **claims**: a later memory (not a reflection, not an outcome event) with the same claim from
-//!   another session `SUPPORTS` it (and the
-//!   memory gains support); a later current value of the same single-valued predicate with
+//! - **claims**: a compatible later assertion with independent evidence `SUPPORTS` it (and the
+//!   memory gains support), following the same checks as at Link; a later current value of the same single-valued predicate with
 //!   another object that did not supersede it (trust forbade it, or extracted claims do not
 //!   supersede) `CONTRADICTS` it, with a surprise signal on the later memory and its re-appraisal;
 //! - **related**: later memories whose vector is within cosine 0.85 of its own (at most 8) are
@@ -30,6 +29,8 @@ use crate::model::memory::Origin;
 use crate::model::predicates;
 use crate::model::query::MemoryFilter;
 use crate::storage::*;
+
+use super::link::reconcile;
 
 /// Memories replayed per sleep cycle (model §10: the top 20).
 pub const BATCH: usize = 20;
@@ -66,7 +67,7 @@ fn live(s: Status) -> bool {
     matches!(s, Status::Active | Status::Probation | Status::Suspect)
 }
 
-fn replayed(txn: &dyn ReadTxn) -> Result<HashSet<MemRid>, StoreError> {
+pub(super) fn replayed(txn: &dyn ReadTxn) -> Result<HashSet<MemRid>, StoreError> {
     Ok(txn
         .meta_value(REPLAYED_KEY)?
         .unwrap_or_default()
@@ -83,7 +84,7 @@ pub fn score(m: &Memory, now: Millis) -> f32 {
 
 /// Whether `m` may be replayed: consolidated, salient, at most 30 days old, not a rule, not the
 /// agent's own reflection, not an outcome event itself.
-fn replayable(m: &Memory, now: Millis) -> bool {
+pub(super) fn replayable(m: &Memory, now: Millis) -> bool {
     m.stage == Stage::Consolidated
         && m.kind() != Kind::Rule
         && m.origin != Origin::Reflection
@@ -92,11 +93,11 @@ fn replayable(m: &Memory, now: Millis) -> bool {
         && !is_outcome(m)
 }
 
-fn is_outcome(m: &Memory) -> bool {
+pub(super) fn is_outcome(m: &Memory) -> bool {
     m.tags.iter().any(|t| t.starts_with("outcome:"))
 }
 
-fn later(a: &Memory, b: &Memory) -> bool {
+pub(super) fn later(a: &Memory, b: &Memory) -> bool {
     (b.recorded_at, b.rid) > (a.recorded_at, a.rid)
 }
 
@@ -160,7 +161,6 @@ pub fn step(txn: &mut dyn WriteTxn, space: Option<&str>, batch: usize, now: Mill
     let pair = |a: MemRid, b: MemRid| (a.min(b), a.max(b));
     let mut links = Vec::new();
     let mut signals = Vec::new();
-    let mut support = Vec::new();
     let mut reappraise = Vec::new();
     for m in &picked {
         let newer: Vec<&Memory> = window.iter().filter(|n| later(m, n)).collect();
@@ -173,19 +173,17 @@ pub fn step(txn: &mut dyn WriteTxn, space: Option<&str>, batch: usize, now: Mill
         }
         // Claims about the same subject.
         if let (Some(t), Some(s), Some(o)) = (&m.triple, m.subject_rid, m.object_rid) {
+            let support_neighbors: HashSet<_> = reconcile::neighbors(txn, m, now)?.into_iter().collect();
             for n in newer.iter().filter(|n| n.subject_rid == Some(s) && witness(n)) {
                 let Some(nt) = &n.triple else { continue };
                 if nt.predicate != t.predicate || linked.contains(&pair(m.rid, n.rid)) {
                     continue;
                 }
                 if n.object_rid == Some(o) {
-                    if m.session.is_some() && m.session == n.session {
-                        continue;
+                    if support_neighbors.contains(&n.rid) && reconcile::add_support(txn, m, n, now)? {
+                        linked.insert(pair(m.rid, n.rid));
+                        out.supports += 1;
                     }
-                    linked.insert(pair(m.rid, n.rid));
-                    links.push(link(n.rid, LinkType::Supports, m.rid, 1.0, now));
-                    support.push(m.rid);
-                    out.supports += 1;
                 } else if predicates::is_single(&t.predicate) && m.valid_at(now) && n.valid_at(now) {
                     linked.insert(pair(m.rid, n.rid));
                     links.push(link(n.rid, LinkType::Contradicts, m.rid, 1.0, now));
@@ -226,17 +224,6 @@ pub fn step(txn: &mut dyn WriteTxn, space: Option<&str>, batch: usize, now: Mill
     txn.put_links(&links)?;
     if !signals.is_empty() {
         txn.put_signals(&signals)?;
-    }
-    if !support.is_empty() {
-        let changes: Vec<MemoryChange> = support
-            .iter()
-            .map(|rid| MemoryChange {
-                rid: *rid,
-                support_add: Some(1),
-                ..Default::default()
-            })
-            .collect();
-        txn.update_memories(&changes)?;
     }
     if !reappraise.is_empty() {
         reappraise.sort();

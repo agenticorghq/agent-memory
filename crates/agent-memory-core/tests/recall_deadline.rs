@@ -333,3 +333,56 @@ fn a_repeated_query_hits_the_cache_in_every_length_class() {
         "queries 300..400 are still cached (the last 1,000 are kept): the cache did not drop everything"
     );
 }
+
+#[test]
+fn replay_fences_query_jobs_without_repeating_the_purge() {
+    let f = fx(0);
+    vector_only(&f);
+    let admin = Caller::admin("adm");
+    let input = ForgetInput {
+        target: Some(forget_input::Target::AgentWide(true)),
+        ..Default::default()
+    };
+    let forget = |dry_run| {
+        let meta = RequestMeta {
+            agent: A.into(),
+            idempotency_key: "forget".into(),
+            dry_run,
+            ..Default::default()
+        };
+        let r = f.engine.handle(&admin, "Forget", &request(meta, input.clone()));
+        assert!(r.ok(), "{:?}", r.raw().error);
+    };
+    let recall = |expect_embedded| {
+        let (r, _) = f.recall(DOC, Some(2_000));
+        assert!(r.ok(), "{:?}", r.raw().error);
+        assert_eq!(f.fake.queries.lock().unwrap().len(), expect_embedded);
+    };
+
+    forget(false);
+    recall(1);
+    forget(true);
+    recall(1);
+    forget(false);
+    recall(2);
+    let store = f.engine.store(A).unwrap().unwrap();
+    assert_eq!(store.read().unwrap().meta_value("privacy_epoch").unwrap().as_deref(), Some("1"));
+}
+
+#[test]
+fn invalidating_a_store_handle_discards_its_cached_queries() {
+    let f = fx(0);
+    f.remember(DOC);
+    f.settle();
+    vector_only(&f);
+    let recall = |expect_embedded| {
+        let (r, _) = f.recall(DOC, Some(2_000));
+        assert_eq!(texts(&r), vec![DOC.to_string()]);
+        assert_eq!(f.fake.queries.lock().unwrap().len(), expect_embedded);
+    };
+
+    recall(1);
+    recall(1);
+    f.engine.invalidate_store(&A.to_string());
+    recall(2);
+}

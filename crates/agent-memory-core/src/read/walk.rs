@@ -18,6 +18,7 @@ use agent_memory_proto::v1::{self as wire, MentionRole, RuleVia, Severity};
 
 use crate::model::enums::{Polarity, Status, Trust};
 use crate::model::predicates::BUILTIN;
+use crate::read::privacy::Privacy;
 use crate::storage::*;
 
 // SPEC: "5,000 nodes are visited" is read as distinct nodes reached (starts included), not
@@ -143,11 +144,26 @@ pub fn walk(
     proposed: &[Proposed],
     max_depth: u32,
 ) -> Result<Walk, StoreError> {
+    walk_scoped(txn, f, starts, proposed, max_depth, &Privacy::default())
+}
+
+/// Excludes references to forgotten people and their private evidence before traversing a hop.
+pub fn walk_scoped(
+    txn: &dyn ReadTxn,
+    f: &MemoryFilter,
+    starts: &[(Key, String)],
+    proposed: &[Proposed],
+    max_depth: u32,
+    privacy: &Privacy,
+) -> Result<Walk, StoreError> {
     let mut w = Walk::default();
     let preds = structural();
     let renamed = vec!["RENAMED_TO".to_string()];
     let mut frontier = Vec::new();
     for (k, name) in starts {
+        if matches!(k, Key::Node(node) if privacy.hides_node(*node)) || privacy.hides_text(name) {
+            continue;
+        }
         w.names.entry(k.clone()).or_insert_with(|| name.clone());
         if let Some(i) = w.add(State {
             key: k.clone(),
@@ -168,7 +184,7 @@ pub fn walk(
             }
         }
     }
-    let mut visited: HashSet<Key> = starts.iter().map(|s| s.0.clone()).collect();
+    let mut visited: HashSet<Key> = w.states.iter().map(|s| s.key.clone()).collect();
     let mut edges_read = 0usize;
     'depth: for depth in 1..=max_depth {
         let mut nodes: Vec<NodeRid> = frontier
@@ -186,7 +202,14 @@ pub fn walk(
             let fwd = txn.edges(f, chunk, Some(&preds), Direction::Out, None)?;
             let back = txn.edges(f, chunk, Some(&renamed), Direction::In, None)?;
             edges_read += fwd.len() + back.len();
-            for e in fwd {
+            let hidden = if privacy.is_empty() {
+                HashSet::new()
+            } else {
+                let rids: Vec<MemRid> = fwd.iter().chain(&back).map(|e| e.memory).collect();
+                privacy.hidden_memories(txn, &rids)?
+            };
+            let visible = |e: &Edge| !privacy.hides_node(e.subject) && !privacy.hides_node(e.object) && !hidden.contains(&e.memory);
+            for e in fwd.into_iter().filter(visible) {
                 out.entry(e.subject).or_default().push((
                     Key::Node(e.object),
                     e.predicate.clone(),
@@ -194,7 +217,7 @@ pub fn walk(
                     e.trust == Trust::External,
                 ));
             }
-            for e in back {
+            for e in back.into_iter().filter(visible) {
                 out.entry(e.object).or_default().push((
                     Key::Node(e.subject),
                     "RENAMED_FROM".into(),
@@ -219,6 +242,11 @@ pub fn walk(
                 }
             }
             for (k, pred, edge_clean, ext, prop) in steps {
+                if matches!(&k, Key::Node(node) if privacy.hides_node(*node))
+                    || matches!(&k, Key::Virtual(name) if privacy.hides_text(name))
+                {
+                    continue;
+                }
                 let added = w.add(State {
                     key: k.clone(),
                     clean: s.clean && edge_clean,
@@ -256,7 +284,9 @@ pub fn walk(
         .into_iter()
         .collect();
     for n in txn.nodes(&rids)? {
-        w.names.insert(Key::Node(n.rid), n.name);
+        if !privacy.hides_text(&n.name) {
+            w.names.insert(Key::Node(n.rid), n.name);
+        }
     }
     Ok(w)
 }

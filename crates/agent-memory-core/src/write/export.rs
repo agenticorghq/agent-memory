@@ -551,6 +551,7 @@ fn watchpoints(txn: &dyn ReadTxn, out: &mut Out) -> R<()> {
             created_at: w.created_at,
             created_by: w.created_by,
             done_at: w.done_at,
+            schedule: w.schedule,
         }))?;
     }
     Ok(())

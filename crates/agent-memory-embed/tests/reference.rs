@@ -155,3 +155,26 @@ fn the_centre_balances_the_codes_of_real_vectors() {
         assert_eq!(c, vec![VecRid(i as u64 + 1)], "input {i}");
     }
 }
+
+/// Check singleton projections on both sides of the short-query tile boundaries. The
+/// document path uses the original implementation with these same model inputs.
+#[test]
+fn single_query_and_reference_agree_across_projection_boundaries() {
+    let Some(e) = embedder() else { return };
+    let texts = [
+        "Bento",
+        "Which station should we meet at tomorrow?",
+        "What was the date Ana preferred for meeting her new project manager?",
+        "¿A quién debía llamar después de volver a la oficina la próxima semana?",
+        "Where did we last see Maya, 李 and Zoë? Was it before the holiday or after we drove to the coast?",
+    ];
+    for text in texts {
+        let query = e.embed(Purpose::Query, &[text]).unwrap();
+        let base = e
+            .embed_ids(&[e.token_ids(&format!("{}{text}", e.space().query_prefix)).unwrap()])
+            .unwrap();
+        let max_diff = query[0].iter().zip(&base[0]).map(|(x, y)| (x - y).abs()).fold(0.0_f32, f32::max);
+        let cos: f32 = query[0].iter().zip(&base[0]).map(|(x, y)| x * y).sum();
+        assert!(cos > 0.99999 && max_diff < 1e-4, "cosine {cos}, max {max_diff}");
+    }
+}

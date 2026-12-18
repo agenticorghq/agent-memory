@@ -101,11 +101,14 @@ pub fn rewrite_texts(c: &Connection, t: &[TextRewrite]) -> Result<u64, StoreErro
                     .map_err(|e| err("rewrite_texts", e))?;
                 c.execute("UPDATE memories SET row_version = row_version + 1 WHERE rid = ?", [rid])
                     .map_err(|e| err("rewrite_texts", e))?;
+                crate::history::invalidate_memory(c, rid)?;
                 k
             }
-            TextKind::Message => c
-                .execute("UPDATE episode_messages SET text = ? WHERE rid = ?", params![w.text, rid])
-                .map_err(|e| err("rewrite_texts", e))?,
+            TextKind::Message => {
+                crate::history::invalidate_message(c, rid)?;
+                c.execute("UPDATE episode_messages SET text = ? WHERE rid = ?", params![w.text, rid])
+                    .map_err(|e| err("rewrite_texts", e))?
+            }
             TextKind::Note => c
                 .execute(
                     "UPDATE notes SET committed = ?1, committed_tokens = ?2, etag = ?3 WHERE session_rid = ?4 AND section = ?5",
@@ -168,6 +171,7 @@ pub fn repoint_node(c: &Connection, from: NodeRid, into: NodeRid, limit: u32) ->
         v
     };
     for (m, role) in &pairs {
+        crate::history::invalidate_memory(c, *m)?;
         ex(
             "UPDATE mentions SET node_rid = ?1 WHERE node_rid = ?2 AND memory_rid = ?3 AND role = ?4",
             &[&i, &f, m, role],
@@ -181,6 +185,7 @@ pub fn repoint_node(c: &Connection, from: NodeRid, into: NodeRid, limit: u32) ->
         }
         let rids = ints(c, &format!("SELECT rid FROM memories WHERE {col} = ?1"), [f], budget)?;
         for r in &rids {
+            crate::history::invalidate_memory(c, *r)?;
             ex(&format!("UPDATE memories SET {col} = ?1 WHERE rid = ?2"), &[&i, r])?;
         }
         rows += rids.len() as u32;
@@ -189,6 +194,7 @@ pub fn repoint_node(c: &Connection, from: NodeRid, into: NodeRid, limit: u32) ->
     if budget > 0 {
         let rids = ints(c, "SELECT rid FROM episode_messages WHERE author_rid = ?1", [f], budget)?;
         for r in &rids {
+            crate::history::invalidate_message(c, *r)?;
             ex("UPDATE episode_messages SET author_rid = ?1 WHERE rid = ?2", &[&i, r])?;
         }
         rows += rids.len() as u32;

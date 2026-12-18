@@ -116,6 +116,9 @@ pub fn run(mut it: std::slice::Iter<'_, String>) {
     if let Some(e) = run.reports.iter().find_map(|r| r.error.as_ref()) {
         eprintln!("extract-sessions: first failure: {e}");
     }
+    if run.stats.failed > 0 {
+        std::process::exit(1);
+    }
 }
 
 /// The full extraction: unique sessions in chunks, each retried while jobs fail (cache hits are
@@ -157,7 +160,9 @@ fn full(
                 episodes::extract_sessions(part, extractor.clone(), threads, profile, date_events).unwrap_or_else(|e| fail(&e, 1));
             let failed = run.stats.failed;
             last = Some(run);
-            if failed == 0 {
+            // A read-only replay cannot populate missing recordings.
+            // Never sleep after the last live attempt either.
+            if failed == 0 || recorder.is_none() || attempt == 3 {
                 break;
             }
             eprintln!(
@@ -207,12 +212,18 @@ fn full(
             "memories_dated_other_day_pct": if mems > 0 { (mems_day as f64 / mems as f64 * 1000.0).round() / 10.0 } else { 0.0 },
         });
         if let Some(p) = &report {
-            let _ = episodes::write_json(p, &summary);
+            episodes::write_json(p, &summary).unwrap_or_else(|e| fail(&e, 1));
         }
         if projected > budget || cost > budget {
             eprintln!("extract-sessions: STOP, the projection ${projected:.2} exceeds the budget ${budget:.2}");
             std::process::exit(3);
         }
+    }
+    if failed_sessions > 0 {
+        fail(
+            &format!("extract-sessions: {failed_sessions} jobs failed across {done} sessions"),
+            1,
+        );
     }
     println!("extract-sessions: complete, {done} sessions, ${:.3} spent", spend(&recorder).1);
 }

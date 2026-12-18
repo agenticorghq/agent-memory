@@ -64,7 +64,7 @@ pub const SHOW_BELOW: f64 = 0.95;
 pub const MAX_QUERY_BYTES: usize = 1_000;
 
 /// Words that carry no topic in a question: left out of a mark's terms (stemmed forms included).
-const STOP: &[&str] = &[
+pub(crate) const STOP: &[&str] = &[
     "a",
     "an",
     "the",

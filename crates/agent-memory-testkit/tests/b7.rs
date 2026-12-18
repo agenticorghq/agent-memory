@@ -14,6 +14,9 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
 
+#[path = "b7/automatic.rs"]
+mod automatic;
+
 const A: &str = "agt_f";
 const T0: i64 = 1_772_355_600_000;
 const NAMES: [&str; 3] = ["ana ruiz", "anaruiz", "ana r"];
@@ -330,6 +333,8 @@ fn a_person_is_pseudonymised_and_everything_learned_stays() {
             dry_run: true,
             ..Default::default()
         };
+        let revision = || f.engine.store(A).unwrap().unwrap().read().unwrap().knowledge_revision().unwrap();
+        let initial_revision = revision();
         let dry = f.call(
             &Caller::admin("adm"),
             "Forget",
@@ -342,6 +347,7 @@ fn a_person_is_pseudonymised_and_everything_learned_stays() {
                 ..Default::default()
             },
         );
+        assert_eq!(revision(), initial_revision, "preview must not advance the knowledge clock");
         let p = &people(&dry)[0];
         assert!(
             p.memories >= 3 && p.details >= 1 && p.spans >= 3 && p.identities == 1 && p.aliases == 1,
@@ -648,5 +654,105 @@ fn a_job_resumed_after_any_step_ends_as_an_uninterrupted_one() {
         for n in 0..14 {
             assert_eq!(end_state(Some(n)), want, "stopped after {n} steps");
         }
+    });
+}
+
+#[test]
+fn forgetting_the_survivor_erases_every_merged_identity_without_reviving_watches() {
+    both(|kind| {
+        let f = fx(kind, &[A]);
+        let old = "addressbook:athena";
+        let result = f.admin(
+            "EntityLink",
+            A,
+            EntityLinkInput {
+                identity: Some(old.into()),
+                name: Some("Vera Oak".into()),
+                kind: Some("person".into()),
+                aliases: vec!["VeronicaA".into()],
+                ..Default::default()
+            },
+        );
+        let old_ref = data::<EntityLinkOutput>(&result).node.unwrap().r#ref;
+        f.remember(A, "VeronicaA requested a violet bookmark.", MemoryKind::Fact, &[old], None, None);
+        f.remember(
+            A,
+            "Another version belongs to Coordinator_Two.",
+            MemoryKind::Fact,
+            &[],
+            None,
+            Some(("Coordinator_Two", "OWNS", "Volunteer_List")),
+        );
+        f.remember(A, "The project has a blue ledger.", MemoryKind::Fact, &[], None, None);
+        f.settle(A);
+        let canonical = data::<EntityLinkOutput>(&f.admin(
+            "EntityLink",
+            A,
+            EntityLinkInput {
+                entity: Some("Coordinator_Two".into()),
+                kind: Some("person".into()),
+                ..Default::default()
+            },
+        ))
+        .node
+        .unwrap();
+        let watch = f.agent(
+            A,
+            "WatchAdd",
+            WatchAddInput {
+                text: "Review handoff for Vera Oak".into(),
+                on_entity: Some(old.into()),
+                due_at: Some(agent_memory_core::proto::time::ms_timestamp(T0)),
+                ..Default::default()
+            },
+        );
+        assert!(watch.ok(), "{:?}", watch.raw().error);
+        let merged = f.admin(
+            "EntityMerge",
+            A,
+            EntityMergeInput {
+                from: old.into(),
+                into: canonical.r#ref.clone(),
+                reason: "confirmed duplicate".into(),
+            },
+        );
+        assert!(merged.ok(), "{:?}", merged.raw().error);
+        let forgotten = f.forget(A, &canonical.r#ref);
+        assert!(forgotten.ok(), "{:?}", forgotten.raw().error);
+        assert_eq!(people(&forgotten)[0].identities, 1);
+        for settled in [false, true] {
+            if settled {
+                f.settle(A);
+            }
+            let undo = f.admin(
+                "EntityUnmerge",
+                A,
+                EntityUnmergeInput {
+                    entity: old_ref.clone(),
+                    reason: "attempt to detach".into(),
+                },
+            );
+            assert!(!undo.ok(), "unmerge must not detach a protected person");
+            let list = data::<WatchListOutput>(&f.agent(A, "WatchList", WatchListInput::default()));
+            assert!(list.watchpoints.is_empty());
+            let got = data::<RecallOutput>(&f.agent(
+                A,
+                "Recall",
+                RecallInput {
+                    query: Some("violet bookmark".into()),
+                    ..Default::default()
+                },
+            ));
+            assert!(got.memories.iter().all(|m| !m.text.contains("bookmark")));
+        }
+        let store = f.engine.store(A).unwrap().unwrap();
+        let txn = store.read().unwrap();
+        assert!(txn.node_by_identity(old).unwrap().is_none());
+        let forms = ["Vera Oak", "VeronicaA", old, "Coordinator_Two"].map(fold);
+        for kind in TextKind::ALL {
+            assert!(txn.texts_containing(&forms, kind, 0, 10).unwrap().is_empty(), "{kind:?}");
+        }
+        let rows = data::<ListOutput>(&f.agent(A, "List", ListInput::default()));
+        assert!(rows.memories.iter().any(|m| m.text.contains("blue ledger")));
     });
 }

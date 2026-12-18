@@ -410,6 +410,16 @@ pub struct Watchpoint {
     pub one_shot: bool,
     #[prost(message, optional, tag = "8")]
     pub done_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag = "9")]
+    pub due_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag = "10")]
+    pub state: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(uint64, optional, tag = "11")]
+    pub revision: ::core::option::Option<u64>,
+    #[prost(string, optional, tag = "12")]
+    pub delivery_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "13")]
+    pub acknowledged_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 impl ::prost::Name for Watchpoint {
     const NAME: &'static str = "Watchpoint";
@@ -598,6 +608,8 @@ pub struct RecallInput {
     pub include: ::core::option::Option<RecallInclude>,
     #[prost(message, repeated, tag = "10")]
     pub anchors: ::prost::alloc::vec::Vec<FileAnchor>,
+    #[prost(uint64, optional, tag = "11")]
+    pub known_at_revision: ::core::option::Option<u64>,
 }
 impl ::prost::Name for RecallInput {
     const NAME: &'static str = "RecallInput";
@@ -648,6 +660,12 @@ pub struct RecallOutput {
     pub evidence: ::prost::alloc::vec::Vec<EvidenceSnippet>,
     #[prost(string, repeated, tag = "6")]
     pub unmatched_terms: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(uint64, optional, tag = "7")]
+    pub knowledge_revision: ::core::option::Option<u64>,
+    #[prost(string, optional, tag = "8")]
+    pub answer_status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "9")]
+    pub event_span: ::core::option::Option<RecallEventSpan>,
 }
 impl ::prost::Name for RecallOutput {
     const NAME: &'static str = "RecallOutput";
@@ -657,6 +675,25 @@ impl ::prost::Name for RecallOutput {
     }
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.RecallOutput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RecallEventSpan {
+    #[prost(string, tag = "1")]
+    pub first_ref: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub last_ref: ::prost::alloc::string::String,
+    #[prost(uint32, optional, tag = "3")]
+    pub calendar_days: ::core::option::Option<u32>,
+}
+impl ::prost::Name for RecallEventSpan {
+    const NAME: &'static str = "RecallEventSpan";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.RecallEventSpan".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.RecallEventSpan".into()
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -854,47 +891,4 @@ pub struct AboutSources {
     pub total: u32,
     #[prost(string, optional, tag = "3")]
     pub next_cursor: ::core::option::Option<::prost::alloc::string::String>,
-}
-impl ::prost::Name for AboutSources {
-    const NAME: &'static str = "AboutSources";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.AboutSources".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.AboutSources".into()
-    }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct MonthValence {
-    #[prost(string, tag = "1")]
-    pub month: ::prost::alloc::string::String,
-    #[prost(float, tag = "2")]
-    pub valence_mean: f32,
-    #[prost(uint32, tag = "3")]
-    pub count: u32,
-}
-impl ::prost::Name for MonthValence {
-    const NAME: &'static str = "MonthValence";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.MonthValence".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.MonthValence".into()
-    }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct AboutAppraisal {
-    #[prost(btree_map = "string, uint32", tag = "1")]
-    pub emotions: ::prost::alloc::collections::BTreeMap<
-        ::prost::alloc::string::String,
-        u32,
-    >,
-    #[prost(float, tag = "2")]
-    pub valence_mean: f32,
-    #[prost(message, repeated, tag = "3")]
-    pub trend: ::prost::alloc::vec::Vec<MonthValence>,
-    #[prost(message, repeated, tag = "4")]
-    pub most_salient: ::prost::alloc::vec::Vec<AboutItem>,
 }

@@ -9,9 +9,10 @@ use agent_memory_proto::v1::{
     ExtractSubmitOutput, Job, Rejection,
 };
 
-use super::{apply, input, projection, schema, validate};
+use super::{apply, input, lease_guard, projection, reflection, schema, validate};
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
+use crate::model::forget::privacy_epoch;
 use crate::pipeline::jobs;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
@@ -47,6 +48,11 @@ fn store_of(ctx: &Ctx, agent: &AgentId) -> Result<std::sync::Arc<dyn Store>, Api
         .1)
 }
 
+struct Claimed {
+    lease: Lease,
+    input_json: String,
+}
+
 pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let inp: ExtractClaimInput = decode_input(raw)?;
     if inp.worker.trim().is_empty() || inp.worker.len() > 128 {
@@ -69,116 +75,110 @@ pub fn claim(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     } else {
         inp.agents.clone()
     };
-    let (now, mut out) = (ctx.now, Vec::new());
-    let cfg = ctx.engine.cfg.clone();
+    let mut remaining = max as usize;
+    let mut batches = Vec::new();
+    let kinds: Vec<JobKind> = [
+        (want_episode, JobKind::Extract),
+        (want_projection, JobKind::Project),
+        (want_workspace, JobKind::ProjectWorkspace),
+        (want_reflect, JobKind::Reflect),
+    ]
+    .into_iter()
+    .filter_map(|(wanted, kind)| wanted.then_some(kind))
+    .collect();
     for agent in agents {
-        let left = max as usize - out.len();
-        if left == 0 {
+        if remaining == 0 {
             break;
         }
         let Some((_, store)) = ctx.engine.stores.active(&agent)? else {
             continue;
         };
-        let (worker, cfg) = (inp.worker.clone(), cfg.clone());
-        let (claimed, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
+        let (worker, cfg, kinds) = (inp.worker.clone(), ctx.engine.cfg.clone(), kinds.clone());
+        let clock = ctx.engine.clock().clone();
+        let ((epoch, until, claimed), _) = ctx.engine.lanes.submit(&agent, store.clone(), Priority::Pipeline, move |txn| {
+            let now = clock.now_ms();
+            let epoch = privacy_epoch(&*txn)?;
             let mut claimed = Vec::new();
-            let mut projected = Vec::new();
-            let mut reflections = Vec::new();
-            let kinds: Vec<JobKind> = [
-                (want_episode, JobKind::Extract),
-                (want_projection, JobKind::Project),
-                (want_workspace, JobKind::ProjectWorkspace),
-                (want_reflect, JobKind::Reflect),
-            ]
-            .into_iter()
-            .filter_map(|(w, k)| w.then_some(k))
-            .collect();
-            for l in txn.claim(&worker, &kinds, now, i64::from(lease_ms), left as u32)? {
-                if l.kind == JobKind::Reflect {
-                    match super::reflection::input(txn, &l.token, now)? {
-                        Some((input, refs)) => {
-                            if !txn.set_job_payload(l.job, &l.token, &refs)? {
-                                return Err(ApiError::internal("a claimed job lost its lease"));
-                            }
-                            reflections.push((l, input));
-                        }
-                        // Reflected meanwhile: nothing left to reflect on.
-                        None => {
-                            txn.finish(l.job, &l.token, &JobOutcome::Done)?;
+            for lease in txn.claim(&worker, &kinds, now, i64::from(lease_ms), remaining as u32)? {
+                let prompt = match lease.kind {
+                    JobKind::Reflect => reflection::input(txn, &lease.token, now)?,
+                    JobKind::Project | JobKind::ProjectWorkspace => projection::job(&*txn, &lease.target, now)?
+                        .map(|j| (projection::input(&j), projection::encode_refs(&j, &lease.token))),
+                    JobKind::Extract => {
+                        let built = episode_of(&lease.target)
+                            .map(|ep| input::build(txn, ep, &cfg, now))
+                            .transpose()?
+                            .flatten();
+                        if let Some(built) = built {
+                            let refs = input::encode_refs(txn, &built, &lease.token)?;
+                            Some((built.input, refs))
+                        } else {
+                            None
                         }
                     }
-                    continue;
-                }
-                if matches!(l.kind, JobKind::Project | JobKind::ProjectWorkspace) {
-                    match projection::job(&*txn, &l.target, now)? {
-                        Some(j) => {
-                            if !txn.set_job_payload(l.job, &l.token, &projection::encode_refs(&j, &l.token))? {
-                                return Err(ApiError::internal("a claimed job lost its lease"));
-                            }
-                            projected.push((l, projection::input(&j)));
-                        }
-                        // The source or the chunk went away meanwhile: nothing to project.
-                        None => {
-                            txn.finish(l.job, &l.token, &JobOutcome::Done)?;
-                        }
-                    }
-                    continue;
-                }
-                let built = episode_of(&l.target)
-                    .map(|e| input::build(txn, e, &cfg, now))
-                    .transpose()?
-                    .flatten();
-                match built {
-                    Some(b) => {
-                        // The local ids are stored with the lease, in this transaction: they are
-                        // what a submit resolves, after a restart or a retry too.
-                        let refs = input::encode_refs(txn, &b, &l.token)?;
-                        if !txn.set_job_payload(l.job, &l.token, &refs)? {
-                            return Err(ApiError::internal("a claimed job lost its lease"));
-                        }
-                        claimed.push((l, b));
-                    }
-                    // The episode was purged meanwhile: nothing to extract.
-                    None => {
-                        txn.finish(l.job, &l.token, &JobOutcome::Done)?;
-                    }
+                    _ => return Err(ApiError::internal("an unexpected worker job was claimed")),
+                };
+                if let Some((input, refs)) = prompt {
+                    lease_guard::record(txn, &lease, &refs, epoch)?;
+                    claimed.push(Claimed {
+                        lease,
+                        input_json: input.to_string(),
+                    });
+                } else {
+                    // The source is no longer available or eligible.
+                    txn.finish(lease.job, &lease.token, &JobOutcome::Done)?;
                 }
             }
-            Ok((claimed, projected, reflections))
+            Ok((epoch, now + i64::from(lease_ms), claimed))
         })?;
-        let (claimed, projected, reflections) = claimed;
-        for (l, input) in reflections {
-            out.push(Job {
-                job: job_id(&agent, l.job),
-                agent_id: agent.clone(),
-                kind: "reflect".into(),
-                lease: l.token.clone(),
-                lease_expires_at: Some(ms_timestamp(now + i64::from(lease_ms))),
-                schema: super::reflection::REFLECTION_1.into(),
-                input_json: input.to_string(),
-            });
+        if !claimed.is_empty() {
+            remaining -= claimed.len();
+            batches.push((agent, store, epoch, until, claimed));
         }
-        for (l, input) in projected {
-            out.push(Job {
-                job: job_id(&agent, l.job),
-                agent_id: agent.clone(),
-                kind: "projection".into(),
-                lease: l.token.clone(),
-                lease_expires_at: Some(ms_timestamp(now + i64::from(lease_ms))),
-                schema: projection::PROJECTION_1.into(),
-                input_json: input.to_string(),
-            });
+    }
+    let mut out = Vec::new();
+    for (agent, store, epoch, until, mut claimed) in batches {
+        let snapshot = store.read()?;
+        if privacy_epoch(snapshot.as_ref())? != epoch {
+            // Forget may share the same commit batch or complete before a claim is published.
+            // Release leases still belonging to this claim and withhold the old prompt inputs.
+            drop(snapshot);
+            let clock = ctx.engine.clock().clone();
+            ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
+                let now = clock.now_ms();
+                for Claimed { lease, .. } in claimed {
+                    if txn.lease_active(lease.job, &lease.token, now)? {
+                        lease_guard::retry(txn, &lease, now, lease_guard::FORGOTTEN)?;
+                    }
+                }
+                Ok(())
+            })?;
+            continue;
         }
-        for (l, built) in claimed {
-            out.push(Job {
-                job: job_id(&agent, l.job),
-                agent_id: agent.clone(),
-                kind: "episode".into(),
-                lease: l.token.clone(),
-                lease_expires_at: Some(ms_timestamp(now + i64::from(lease_ms))),
-                schema: schema::EPISODE_EXTRACTION_1.into(),
-                input_json: built.input.to_string(),
-            });
+        // Preserve the protocol's reflect, projection, episode order for a mixed claim.
+        claimed.sort_by_key(|claim| match claim.lease.kind {
+            JobKind::Reflect => 0,
+            JobKind::Project | JobKind::ProjectWorkspace => 1,
+            _ => 2,
+        });
+        for Claimed { lease, input_json } in claimed {
+            if snapshot.lease_active(lease.job, &lease.token, ctx.engine.now())? {
+                let (kind, schema) = match lease.kind {
+                    JobKind::Reflect => ("reflect", reflection::REFLECTION_1),
+                    JobKind::Project | JobKind::ProjectWorkspace => ("projection", projection::PROJECTION_1),
+                    JobKind::Extract => ("episode", schema::EPISODE_EXTRACTION_1),
+                    _ => return Err(ApiError::internal("an unexpected worker job was claimed")),
+                };
+                out.push(Job {
+                    job: job_id(&agent, lease.job),
+                    agent_id: agent.clone(),
+                    kind: kind.into(),
+                    lease: lease.token,
+                    lease_expires_at: Some(ms_timestamp(until)),
+                    schema: schema.into(),
+                    input_json,
+                });
+            }
         }
     }
     Ok(Output::new(&ExtractClaimOutput { jobs: out }))
@@ -188,11 +188,15 @@ pub fn renew(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let inp: ExtractRenewInput = decode_input(raw)?;
     let (agent, job) = parse_job(&inp.job)?;
     let store = store_of(ctx, &agent)?;
-    let (now, token) = (ctx.now, inp.lease);
+    let (clock, token) = (ctx.engine.clock().clone(), inp.lease);
     let lease_ms = inp.lease_ms.unwrap_or(LEASE_MS).clamp(LEASE_MIN, LEASE_MAX);
     let (until, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
+        let now = clock.now_ms();
+        if !txn.lease_active(job, &token, now)? {
+            return Err(lease_guard::lost());
+        }
         txn.renew_lease(job, &token, now, i64::from(lease_ms))?
-            .ok_or_else(|| ApiError::conflict("the lease was lost").field("lease"))
+            .ok_or_else(lease_guard::lost)
     })?;
     Ok(Output::new(&ExtractRenewOutput {
         lease_expires_at: Some(ms_timestamp(until)),
@@ -209,6 +213,16 @@ struct Submitted {
     stale: Option<String>,
 }
 
+fn stale_submit(txn: &mut dyn WriteTxn, lease: &Lease, now: Millis, why: impl Into<String>) -> Result<Submitted, ApiError> {
+    let why = why.into();
+    lease_guard::retry(txn, lease, now, &why)?;
+    Ok(Submitted {
+        out: ExtractSubmitOutput::default(),
+        stale: Some(why),
+        keys: vec![],
+    })
+}
+
 pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let inp: ExtractSubmitInput = decode_input(raw)?;
     let (agent, job) = parse_job(&inp.job)?;
@@ -220,39 +234,51 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         ));
     }
     let store = store_of(ctx, &agent)?;
-    let (now, ids, cfg) = (ctx.now, ctx.engine.ids.clone(), ctx.engine.cfg.clone());
+    let (clock, ids, cfg) = (ctx.engine.clock().clone(), ctx.engine.ids.clone(), ctx.engine.cfg.clone());
     let (token, payload, chunks) = (inp.lease, inp.payload_json, inp.chunks);
-    // C4b: index the rule keys a projection may add before the write (the index may
-    // over-approximate, never miss); the keys it did not add are dropped again after.
-    let candidates = projection_keys(&*store, job, &payload);
-    for k in &candidates {
-        rule_index(ctx, &agent, k, true);
-    }
+    let backend = ctx.engine.stores.backend().clone();
+    let index_agent = agent.clone();
     let (done, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
+        let now = clock.now_ms();
+        if !txn.lease_active(job, &token, now)? {
+            return Err(lease_guard::lost());
+        }
         let lease = txn
             .leased_job(job)?
             .filter(|l| {
-                l.token == token
-                    && matches!(
-                        l.kind,
-                        JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect
-                    )
+                matches!(
+                    l.kind,
+                    JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect
+                )
             })
-            .ok_or_else(|| ApiError::conflict("the lease was lost").field("lease"))?;
+            .ok_or_else(lease_guard::lost)?;
+        let stored = txn.job_payload(job)?;
+        let stored = stored.as_deref();
+        if let Some(why) = lease_guard::stale_reason(&*txn, &lease, stored)? {
+            return stale_submit(txn, &lease, now, why);
+        }
         if lease.kind == JobKind::Reflect {
-            return reflect_submit(txn, &lease, &payload, &extractor.model, &ids, now);
+            return reflect_submit(txn, &lease, stored, &payload, &extractor.model, &ids, now);
         }
         if matches!(lease.kind, JobKind::Project | JobKind::ProjectWorkspace) {
-            return project_submit(
+            let result = project_submit(
                 txn,
                 &lease,
+                stored,
                 &payload,
                 &chunks,
                 &extractor.model,
                 &ids,
                 cfg.rules_always_max_tokens,
                 now,
-            );
+            )?;
+            // Publish the exact rule keys after validating the result, before the store commits.
+            for (key, held) in &result.keys {
+                if *held {
+                    rule_index(backend.registry(), &index_agent, key, true);
+                }
+            }
+            return Ok(result);
         }
         let ep_rid = episode_of(&lease.target).ok_or_else(|| ApiError::internal("an extraction job without an episode"))?;
         let Some((ep, messages)) = txn.episode(ep_rid)? else {
@@ -269,37 +295,23 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 keys: vec![],
             });
         };
-        // T1: host-injected text (carry-over, summaries) is never evidence.
-        let messages: Vec<_> = messages.into_iter().filter(|m| !m.injected).collect();
+        let privacy = crate::read::privacy::Privacy::load(txn)?;
+        let messages = input::eligible_messages(txn, ep_rid, messages, &privacy)?;
         // The local ids resolve through the mapping stored at the claim, by stable ids (never by
         // position or rid). When it cannot be trusted, nothing is applied and the job is released
         // to be claimed again with a fresh mapping.
-        let stored = txn.job_payload(job)?;
-        let built = match input::resolve_refs(txn, stored.as_deref(), &token, ep_rid, now)? {
-            Ok(b) => b,
-            Err(stale) => {
-                let why = stale.why();
-                let outcome = JobOutcome::Failed {
-                    error: format!("stale_refs: {why}"),
-                    retry_at: Some(now),
-                };
-                if !txn.finish(job, &token, &outcome)? {
-                    return Err(ApiError::conflict("the lease was lost").field("lease"));
-                }
-                return Ok(Submitted {
-                    out: ExtractSubmitOutput::default(),
-                    stale: Some(why),
-                    keys: vec![],
-                });
-            }
+        let built = match input::resolve_refs(txn, stored, &token, &ep, &messages, now)? {
+            Ok(built) => built,
+            Err(stale) => return stale_submit(txn, &lease, now, stale.why()),
         };
         let current: std::collections::HashMap<MemRid, Memory> = txn
             .memories(&built.current.iter().map(|c| c.1).collect::<Vec<_>>())?
             .into_iter()
             .map(|m| (m.rid, m))
             .collect();
+        let offered = input::source_messages(&messages);
         let vctx = validate::Ctx {
-            messages: &messages,
+            messages: &offered,
             built: &built,
             current: &current,
             occurred_at: ep.occurred_at,
@@ -314,7 +326,7 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     retry_at: retry,
                 };
                 if !txn.finish(job, &token, &outcome)? {
-                    return Err(ApiError::conflict("the lease was lost").field("lease"));
+                    return Err(lease_guard::lost());
                 }
                 if retry.is_none() {
                     txn.set_episode_state(ep_rid, EpisodeState::Dead, None)?;
@@ -331,11 +343,28 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                     keys: vec![],
                 })
             }
-            Ok(v) => {
+            Ok(mut v) => {
+                let hidden = |text: &String| privacy.hides_text(text);
+                v.entities.retain(|(name, _)| !hidden(name));
+                v.memories.retain(|m| {
+                    let private = hidden(&m.text)
+                        || m.about.iter().any(hidden)
+                        || m.triple
+                            .as_ref()
+                            .is_some_and(|(subject, _, object)| hidden(subject) || hidden(object))
+                        || m.stack.as_ref().is_some_and(hidden);
+                    if private {
+                        v.rejected.push((
+                            format!("memories[{}]", m.index),
+                            "V19: content is excluded by current privacy rules".into(),
+                        ));
+                    }
+                    !private
+                });
                 let a = apply::apply(txn, &ep, &messages, &v, (&extractor.model, &extractor.version), &ids, now)?;
                 txn.set_episode_state(ep_rid, EpisodeState::Done, Some(now))?;
                 if !txn.finish(job, &token, &JobOutcome::Done)? {
-                    return Err(ApiError::conflict("the lease was lost").field("lease"));
+                    return Err(lease_guard::lost());
                 }
                 Ok(Submitted {
                     out: ExtractSubmitOutput {
@@ -354,11 +383,8 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     })?;
     for (k, held) in &done.keys {
         if !held {
-            rule_index(ctx, &agent, k, false);
+            crate::write::rule_keys::unindex_if_gone(ctx, &agent, k);
         }
-    }
-    for k in candidates.iter().filter(|k| !done.keys.iter().any(|(d, _)| d == *k)) {
-        crate::write::rule_keys::unindex_if_gone(ctx, &agent, k);
     }
     if let Some(why) = done.stale {
         return Err(ApiError::conflict(format!("stale_refs: {why}"))
@@ -368,68 +394,42 @@ pub fn submit(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     Ok(Output::new(&done.out))
 }
 
-fn rule_index(ctx: &Ctx, agent: &AgentId, key: &str, held: bool) {
+fn rule_index(registry: &dyn Registry, agent: &AgentId, key: &str, held: bool) {
     // The index is rebuildable: a failed update only costs a later wasted lookup or a miss that
     // `rule retract --agents` still reaches.
-    let _ = ctx.engine.stores.backend().registry().apply(RegistryChange::RuleKey {
+    let _ = registry.apply(RegistryChange::RuleKey {
         agent: agent.clone(),
         key: key.to_string(),
         held,
     });
 }
 
-/// The keys of the rules a projection payload quotes, for a leased `project` job.
-fn projection_keys(store: &dyn Store, job: JobRid, payload: &str) -> Vec<String> {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) else {
-        return vec![];
-    };
-    let Some(rules) = v.get("rules").and_then(serde_json::Value::as_array) else {
-        return vec![];
-    };
-    let Ok(txn) = store.read() else { return vec![] };
-    let Some(lease) = txn
-        .leased_job(job)
-        .ok()
-        .flatten()
-        .filter(|l| matches!(l.kind, JobKind::Project | JobKind::ProjectWorkspace))
-    else {
-        return vec![];
-    };
-    let Some((rid, anchor)) = crate::write::source_read::parse_target(&lease.target) else {
-        return vec![];
-    };
-    let Some(src) = txn.sources(&[rid]).ok().and_then(|mut v| v.pop()) else {
-        return vec![];
-    };
-    let mut out: Vec<String> = rules
-        .iter()
-        .filter_map(|r| r.get("quote").and_then(serde_json::Value::as_str))
-        .map(|q| super::projection_rules::key(&src.uri, &anchor, q.trim()))
-        .collect();
-    out.sort();
-    out.dedup();
-    out
-}
-
 /// C5: a `reflection/1` submit (V18), in the lane, guarded by the lease.
 fn reflect_submit(
     txn: &mut dyn WriteTxn,
     lease: &Lease,
+    stored: Option<&str>,
     payload: &str,
     model: &str,
     ids: &std::sync::Arc<dyn crate::ports::IdSource>,
     now: Millis,
 ) -> Result<Submitted, ApiError> {
-    let stored = txn.job_payload(lease.job)?;
-    match super::reflection::validate(&*txn, payload, stored.as_deref(), &lease.token, now) {
+    let sources = match reflection::resolve_sources(txn, stored, &lease.token, now)? {
+        Ok(sources) => sources,
+        Err(why) => return stale_submit(txn, lease, now, why),
+    };
+    match reflection::validate(payload, &sources) {
         Err(why) => {
             let retry = (lease.attempts < INVALID_RETRIES).then_some(now + jobs::BACKOFF_MS[0]);
+            if retry.is_none() {
+                reflection::mark_considered(txn, &sources)?;
+            }
             let outcome = JobOutcome::Failed {
                 error: format!("invalid_payload: {why}"),
                 retry_at: retry,
             };
             if !txn.finish(lease.job, &lease.token, &outcome)? {
-                return Err(ApiError::conflict("the lease was lost").field("lease"));
+                return Err(lease_guard::lost());
             }
             Ok(Submitted {
                 out: ExtractSubmitOutput {
@@ -444,9 +444,10 @@ fn reflect_submit(
             })
         }
         Ok((insights, rejected)) => {
-            let memories = super::reflection::apply(txn, &insights, model, ids, now)?;
+            let memories = reflection::apply(txn, &insights, model, ids, now)?;
+            reflection::mark_considered(txn, &sources)?;
             if !txn.finish(lease.job, &lease.token, &JobOutcome::Done)? {
-                return Err(ApiError::conflict("the lease was lost").field("lease"));
+                return Err(lease_guard::lost());
             }
             Ok(Submitted {
                 out: ExtractSubmitOutput {
@@ -466,6 +467,7 @@ fn reflect_submit(
 fn project_submit(
     txn: &mut dyn WriteTxn,
     lease: &Lease,
+    stored: Option<&str>,
     payload: &str,
     chunks: &[agent_memory_proto::v1::ChunkText],
     model: &str,
@@ -481,19 +483,16 @@ fn project_submit(
         ..Default::default()
     };
     let Some(j) = projection::job(&*txn, &lease.target, now)? else {
-        txn.finish(lease.job, &lease.token, &JobOutcome::Done)?;
-        return Ok(Submitted {
-            out: reject("the source or its chunk no longer exists".into()),
-            stale: None,
-            keys: vec![],
-        });
+        return stale_submit(txn, lease, now, "the source or its chunk is no longer eligible");
     };
+    if !projection::snapshot_matches(&j, stored, &lease.token) {
+        return stale_submit(txn, lease, now, "the projection sources changed since the claim");
+    }
     let text = chunks
         .iter()
         .find(|c| crate::write::sources::normalize_anchor(Some(&c.anchor)) == j.anchor)
         .map(|c| c.text.as_str());
-    let stored = txn.job_payload(lease.job)?;
-    match projection::validate(&*txn, &j, payload, text, stored.as_deref(), &lease.token) {
+    match projection::validate(&*txn, &j, payload, text, stored, &lease.token) {
         Err(why) => {
             let retry = (lease.attempts < INVALID_RETRIES).then_some(now + jobs::BACKOFF_MS[0]);
             let outcome = JobOutcome::Failed {
@@ -501,7 +500,7 @@ fn project_submit(
                 retry_at: retry,
             };
             if !txn.finish(lease.job, &lease.token, &outcome)? {
-                return Err(ApiError::conflict("the lease was lost").field("lease"));
+                return Err(lease_guard::lost());
             }
             Ok(Submitted {
                 out: reject(format!("invalid_payload: {why}")),
@@ -519,7 +518,7 @@ fn project_submit(
                 .chain(fx.retracted.iter().map(|k| (k.clone(), false)))
                 .collect();
             if !txn.finish(lease.job, &lease.token, &JobOutcome::Done)? {
-                return Err(ApiError::conflict("the lease was lost").field("lease"));
+                return Err(lease_guard::lost());
             }
             Ok(Submitted {
                 out: ExtractSubmitOutput {
@@ -540,14 +539,15 @@ pub fn fail(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     let inp: ExtractFailInput = decode_input(raw)?;
     let (agent, job) = parse_job(&inp.job)?;
     let store = store_of(ctx, &agent)?;
-    let (now, token) = (ctx.now, inp.lease);
+    let (clock, token) = (ctx.engine.clock().clone(), inp.lease);
     let error: String = inp.error.chars().take(1024).collect();
     let retryable = inp.retryable;
     let (res, _) = ctx.engine.lanes.submit(&agent, store, Priority::Pipeline, move |txn| {
-        let lease = txn
-            .leased_job(job)?
-            .filter(|l| l.token == token)
-            .ok_or_else(|| ApiError::conflict("the lease was lost").field("lease"))?;
+        let now = clock.now_ms();
+        if !txn.lease_active(job, &token, now)? {
+            return Err(lease_guard::lost());
+        }
+        let lease = txn.leased_job(job)?.filter(|l| l.token == token).ok_or_else(lease_guard::lost)?;
         let outcome = match jobs::failure(&lease, now, &error) {
             JobOutcome::Failed { error, retry_at } => JobOutcome::Failed {
                 error,
@@ -560,7 +560,7 @@ pub fn fail(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
             JobOutcome::Done => None,
         };
         if !txn.finish(job, &token, &outcome)? {
-            return Err(ApiError::conflict("the lease was lost").field("lease"));
+            return Err(lease_guard::lost());
         }
         if next.is_none() {
             if let Some(e) = episode_of(&lease.target) {

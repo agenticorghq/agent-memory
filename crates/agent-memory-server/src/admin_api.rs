@@ -44,7 +44,7 @@ pub fn agent_delete(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Re
     gw.engine.store_manager().forget(&inp.agent_id);
     let mode = if inp.purge { ArchiveMode::Purge } else { ArchiveMode::Archive };
     backend.archive(&rec.id, mode).map_err(|e| ApiError::internal(e.message))?;
-    gw.engine.store_manager().forget(&inp.agent_id);
+    gw.engine.invalidate_store(&inp.agent_id);
     let mut agent = shown.unwrap_or(AgentInfo {
         agent_id: rec.agent.clone(),
         display_name: rec.display_name.clone(),
@@ -114,7 +114,7 @@ pub fn agent_detach(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Re
     let backend = gw.engine.store_manager().backend().clone();
     // The registry flips first (no new handle is handed out), then the open one is closed.
     let path = backend.detach(&rec.id).map_err(|e| ApiError::from(e).field("agent_id"))?;
-    gw.engine.store_manager().forget(&rec.agent);
+    gw.engine.invalidate_store(&rec.agent);
     gw.auth.audit("agent_detached", &who.caller.credential, &rec.agent);
     let path = path.to_string_lossy().into_owned();
     done(
@@ -144,7 +144,7 @@ pub fn agent_attach(gw: &crate::gateway::Gateway, who: &Who, input: &[u8]) -> Re
             e.field("path")
         }
     })?;
-    gw.engine.store_manager().forget(&rec.agent);
+    gw.engine.invalidate_store(&rec.agent);
     gw.auth.audit("agent_attached", &who.caller.credential, &rec.agent);
     let agent = shown(gw, &rec.agent).or(Some(AgentInfo {
         agent_id: rec.agent.clone(),

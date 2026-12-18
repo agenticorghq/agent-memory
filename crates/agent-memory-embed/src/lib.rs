@@ -178,9 +178,11 @@ impl GraniteEmbedder {
         if config.hidden_size != m.dims as usize || config.pad_token_id != m.pad_id {
             return Err(EmbedError("config.json disagrees with the manifest".into()));
         }
+        // Tokenizer JSON decoding constructs a large temporary vocabulary.
+        // Let it drop before allocating the resident f32 projection weights.
+        let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
         let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
         let model = granite::Granite::load(file, &config, m.max_tokens as usize).map_err(|x| e("model", x))?;
-        let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
         let weights = m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default();
         Ok(GraniteEmbedder {
             spec: EmbeddingSpaceSpec {
@@ -209,10 +211,14 @@ impl GraniteEmbedder {
 
     /// Embeds token id sequences (one forward pass per `max_batch`), in the calling pool.
     pub fn embed_ids(&self, batch: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        self.run_ids(batch, false)
+    }
+
+    fn run_ids(&self, batch: &[Vec<u32>], query: bool) -> Result<Vec<Vec<f32>>, EmbedError> {
         let mut out = Vec::with_capacity(batch.len());
         for chunk in batch.chunks(self.max_batch) {
             let (ids, mask) = granite::pack(chunk, self.pad_id, &Device::Cpu).map_err(|x| e("pack", x))?;
-            let t = self.model.embed(&ids, mask.as_ref()).map_err(|x| e("forward", x))?;
+            let t = self.model.forward(&ids, mask.as_ref(), query).map_err(|x| e("forward", x))?;
             out.extend(
                 t.to_dtype(DType::F32)
                     .and_then(|t| t.to_vec2::<f32>())
@@ -249,7 +255,7 @@ impl Embedder for GraniteEmbedder {
             Purpose::Query => &self.query_pool,
             Purpose::Document => &self.background_pool,
         };
-        pool.install(|| self.embed_ids(&ids))
+        pool.install(|| self.run_ids(&ids, purpose == Purpose::Query && ids.len() == 1))
     }
 
     /// The first `cap` tokens of the query (recall §3.5), cut at the tokenizer: the text is those

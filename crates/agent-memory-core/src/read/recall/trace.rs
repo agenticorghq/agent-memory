@@ -23,16 +23,76 @@ impl EmbedTiming {
     }
 }
 
+/// What the selected operator required. This contains no user data, scores or source IDs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Operator {
+    #[default]
+    Browse,
+    Identity,
+    State,
+    Time,
+    Linked,
+    Conflict,
+    Property,
+    Preference,
+    Observation,
+    Personal,
+    Context,
+}
+
+/// Reason for the result of the bounded second look, before packing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReviewResult {
+    #[default]
+    Skipped,
+    NoWitness,
+    Weak,
+    Competing,
+    Message,
+    Assertion,
+    Corroborated,
+    Context,
+}
+
+/// Counts only. Keep even a rejected candidate's identity and score private.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReviewTrace {
+    pub result: ReviewResult,
+    pub considered: usize,
+    pub scored: usize,
+    pub above_floor: usize,
+}
+
+/// Subtractive stages of a single call, available only to the local tracing harness.
+/// A nonempty shortlist doesn't tell us whether the *right* evidence was retrieved.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EvidenceTrace {
+    pub review: ReviewTrace,
+    pub operator: Operator,
+    pub question: bool,
+    pub eligible_memories: usize,
+    pub eligible_snippets: usize,
+    pub selected: usize,
+    pub packed: usize,
+    pub verification_us: u64,
+}
+
 /// Microseconds per branch of one call; `*_at_us` are counted from the call's receipt.
 #[derive(Debug, Default, Clone)]
 pub struct RecallTrace {
-    /// Receipt to the embedding being queued: spotting, rules and the walk run first, unless
-    /// `recall.embed_first`.
+    pub evidence: EvidenceTrace,
+    /// Time to acquire the evidence snapshot, plus admission checkout if split.
+    pub reader_wait_us: u64,
+    /// Time holding either snapshot, including release and any vector wait while held.
+    pub reader_hold_us: u64,
+    /// Fresh snapshot, privacy validation and response revision.
+    pub validation_us: u64,
+    /// Receipt to the embedding being queued. Early admission or `recall.embed_first`
+    /// queues it before spotting, rules and the walk.
     pub pre_embed_us: u64,
-    /// Resolving `about` and spotting names in the query (inside `pre_embed_us` unless
-    /// `recall.embed_first`).
+    /// Resolving `about` and spotting names in the query.
     pub spot_us: u64,
-    /// The rules and the walk from the seeds (inside `pre_embed_us` unless `recall.embed_first`).
+    /// The rules and the walk from the seeds.
     pub walk_us: u64,
     /// Cutting the query to its first tokens (tokenizer), on the handler thread.
     pub cut_us: u64,
@@ -48,7 +108,8 @@ pub struct RecallTrace {
     pub v_search_us: u64,
     /// The graph's spreading activation.
     pub graph_us: u64,
-    /// Waiting for the embedding after the graph, until the cut-off.
+    /// Waiting for the embedding before a split evidence snapshot or after the graph,
+    /// until the original cut-off.
     pub wait_us: u64,
     /// The cross-encoder step (recall §3.7), inside `fuse_pack_us`.
     pub rerank_us: u64,
@@ -65,6 +126,22 @@ pub struct RecallTrace {
 }
 
 impl RecallTrace {
+    pub(super) fn record_job(&mut self, received: Instant, timing: Option<Arc<EmbedTiming>>) {
+        self.received = Some(received);
+        self.embed_timing = timing;
+        if let Some(t) = &self.embed_timing {
+            let begun = t.begun.lock().ok().and_then(|b| *b);
+            let ended = t.ended.lock().ok().and_then(|e| *e);
+            if let Some(b) = begun {
+                self.embed_queue_us = us(b.saturating_duration_since(t.submitted));
+                if let Some(e) = ended {
+                    self.embed_run_us = us(e.saturating_duration_since(b));
+                    self.embed_done_at_us = Some(us(e.saturating_duration_since(received)));
+                }
+            }
+        }
+    }
+
     /// Fills the embedding's numbers from its clock, waiting up to `wait` for a late one to end.
     pub fn finish_embedding(&mut self, wait: std::time::Duration) {
         let (Some(t), Some(rx)) = (self.embed_timing.clone(), self.received) else {

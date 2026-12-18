@@ -145,6 +145,8 @@ version and is documented here first):
 | `vector_unavailable` | No vector capability: a build without it, a failed model, a model that is missing with `download = "manual"`, or no active embedding space |
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
 | `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
+| `historical_assertions` | Historical Recall reads assertion versions and direct claim endpoints. Current graph expansion, feedback and relationship projections are disabled |
+| `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `rerank_late`, `rerank_unavailable` | The cross-encoder did not run: too little time was left before the call's deadline, or no model is loaded; the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28), round 28) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
@@ -155,6 +157,8 @@ version and is documented here first):
 | `rules_over_budget` | Delivered rules exceed `max_tokens`; they are all delivered |
 | `rule_contradiction` | Two delivered rules contradict each other |
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
+| `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
+| `event_span_unverified` | Since protocol 1.3, Recall packed two relevant observations but cannot verify the requested comparison. Do not infer the order or duration from these timestamps. |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
 | `status_unavailable` | A write committed, but the read after it for `pending` and `revision` failed (`busy`): the write is answered ok with this warning, never as an error (round 19, audit finding 12) |
@@ -278,6 +282,26 @@ metadata field starts with `meta.` (`meta.act_as`).
 | Export format | `agent-memory-export/<n>` | Import reads every earlier version |
 | Worker schemas | `episode-extraction/<n>`, `projection/<n>`, `reflection/<n>` | Negotiated at claim; the validator accepts the current and previous version |
 | Engine | semver | A protocol major change implies an engine major change |
+
+### Persona capabilities in protocol 1.2
+
+An AMP client checks the authenticated `HelloOk.output.capabilities` on the same connection
+before sending a typed request that requires one of the fields below. A missing flag is false.
+Use the capability itself for negotiation. A version number alone cannot establish support.
+
+| Flag | Requests that require the flag |
+|---|---|
+| `knowledge_revision` | Recall with `known_at_revision`. The legacy `history` flag is independent. |
+| `context_brief` | Context with `brief`, `bound_user`, `task` or `max_tokens`. |
+| `scheduled_watches` | WatchAdd with `due_at`, WatchList with `due_only`, `after_ref` or `limit`, or WatchDone with `action`, `defer_until` or `delivery_key`. |
+| `credential_binding` | EntityLink with `bind_credential`. Credentials still require the appropriate authorization. |
+
+Treat an unsupported capability as a refusal. Retrying without the field can turn an
+acknowledgment into completion or return current evidence for a historical question.
+Older protobuf readers can silently discard unknown field numbers. AMP-JSON input goes
+through the server's strict descriptor decoder, which rejects unknown input names before
+dispatch. A daemon with an older minor version may already understand some JSON fields.
+Use the typed API when an explicit preflight is required.
 
 ## 7. Operation catalogue
 
@@ -420,9 +444,10 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `max_tokens?` | int, default 1,000, max 32,000 (round 46; was 8,000) | Rules and conflicts are never dropped |
 | `k?` | int, default 20, max 200 (round 46; was 100) | |
 | `kinds?` | [`MemoryKind`] | Filter |
-| `as_of?` | time | History mode (valid time); vector generator off |
+| `as_of?` | time | Effective time of the assertions. Historical queries disable vectors. |
+| `known_at_revision?` | uint64 | Knowledge snapshot returned by an earlier Recall on this agent. Defaults to the latest. An unavailable revision is an error. |
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
-| `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | Each flag absent: `true` (round 7; `memories` was `false`). The light CLI's text-only answers omit the typed response anyway |
+| `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
 
 ```json
@@ -438,12 +463,52 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 
 **Typed results** (they carry what `data.text` renders, so a host using `render: none` loses nothing):
 
+- `knowledge_revision` identifies the assertion snapshot used for this response. Reuse it with `as_of` to distinguish what was known at the time from later corrections. Historical search uses stored assertions, without unversioned ranking signals, relationship summaries or vector expansion. Erasure and active always-rules apply at read time.
+  Historical selectors match stable node references or endpoint names on
+  eligible assertion versions. A later alias is insufficient evidence of
+  historical identity. Use a node reference for disambiguation.
+- `event_span` is present for a supported two-event comparison when both
+  chronological endpoints fit and structured memories are enabled. Its
+  `first_ref` and `last_ref` identify two distinct returned events.
+  `calendar_days` counts UTC date boundaries between their effective
+  timestamps. Zero means the same UTC day. This read-time calculation
+  leaves the stored records unchanged. Older servers may omit it.
+  An unsatisfied comparison returns no span. An explicit `as_of` anchors
+  relative dates. Otherwise the request clock is the anchor.
+  Protocol 1.3 adds a response-only warning, `meta.warnings` containing
+  `event_span_unverified`. In this case `answerable` applies to the two
+  related observations. Neither a computed interval nor a verified order
+  is available. The rendered evidence marks the limitation as well.
+  If either observation fails to fit, Recall returns neither and omits the
+  warning. A missing span alone never establishes that either event was absent.
+- `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
+  An explicit request for advice, a previous discussion or the
+  attributes of a favorite item may produce
+  `ambiguous` with the warning `conversation_context_only`. In this case
+  the memories supply related passages. For example, a preferred
+  brand for a product cannot establish which product the speaker
+  currently owns. Ask for clarification before
+  relying on them as a factual answer or an enduring user preference.
+  Each delivered line carries the qualification. The warning is absent
+  when no such passage fits. A quotation beyond the usual 400-byte
+  preview consumes the same token budget as its source and is dropped
+  with that source.
+  When Recall selects specific competing reports for a property or an
+  unresolved choice, the evidence must fit together. A partial selection
+  is withheld before rendering or recording exposure. The `conflict` or
+  `ambiguous` status survives truncation. Mandatory rules still apply.
 - `rules`: every delivered rule ([recall §8](agent-memory-recall.md#8-rules-delivery)), in delivery
   order, with `via` (`always`, `target`, `applies_to`, `path`) and the walk path; never dropped.
 - `memories` (with `include.memories`): the memories packed within `k` and `max_tokens`, in
-  descending final score, with `score` set; never rules; external-trust memories only with
+  descending final score (chronological for an event pair), with `score` set,
+  excluding rules. Include external-trust memories only with
   `include.untrusted`. Recall@K and NDCG@K are computed on this list. Relationship core memories and
-  reminders appear only in the text.
+  reminders appear only in the text. When the evidence for a property is
+  in a short current detail, Recall can include that complete `detail`
+  (up to 400 bytes) and charge the quote against the same text budget.
+  A quote or an event comparison is dropped with its source. With
+  structured memories disabled and no text rendering, hidden memories
+  cannot establish an answer or count as shown to the agent.
 - `conflicts`: as in `check`.
 - `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
   message `seq`, author ref, time, score and the snippet (≤ 300 bytes).
@@ -698,6 +763,39 @@ write copies its parent's committed session notes, which it owns from then on.
                           "reminders": null, "primer": null } }
 ```
 
+#### Compact brief
+
+Set `brief` to true for a budgeted turn-start read. The default `max_tokens` is 512, with an
+accepted range of 1 through 32,000. The request can carry an optional `task` hint of up to
+2,000 UTF-8 bytes and a `bound_user` ref, UUID or external identity. A display name does not bind
+a user. The admin can select a person directly. Agent callers need the admin to associate the
+authenticated credential ID with that person using `entity link` and `bind_credential`. A later
+binding for the same credential replaces the previous one. Raw credentials must never be supplied.
+User status is `unbound`, `unavailable` or `bound`. An unverified binding yields no personal rows.
+This scoping controls automatic hydration. It does not partition an agent store into separate
+tenants. Use separate agents for mutually untrusted principals. The profile uses up to 64 recent mentions
+and, on overflow, 32 salient ones. A `profile_window` warning means this bound was reached.
+The omission count covers eligible rows examined, including rows beyond the six profile and six
+task entries allowed in the brief.
+
+1. Reuse an ETag only with the exact pinned bytes returned to that host for that agent and scope.
+   A matching tag omits pinned text and typed pinned entries. Without that copy, omit `if_etag`.
+2. Construct the memory block from pinned text followed by `brief.dynamic_text`. Replace the
+   dynamic block on every turn, even when it is empty. Do not append the same reminders and
+   staged notes from the compatibility fields again. The primer and thread header are separate.
+   An explicit `include_primer` overrides first-session behavior in brief mode.
+3. `brief.full_tokens` counts both blocks, even when the pinned bytes are cached.
+   `brief.sent_tokens` counts the returned blocks. `meta.tokens` includes the primer and thread
+   when sent. All three are estimates of rendered text. The budget excludes the primer and thread.
+4. `brief.entries` describes selected rows with section, ref, version, sources, support status,
+   estimated line tokens and safe display text. Mandatory policy is outside the data fence.
+   `over_budget` means the policy itself exceeds the requested budget. If the host cannot fit it,
+   stop the turn. Never silently remove mandatory policy. `omitted` counts skipped candidates.
+5. The stable projection contains active, approved self entries and optionally committed agent
+   notes. Relationship entries require a verified counterpart. Touched entities and the bound
+   user can add applicable rules. A task hint can find evidence but cannot establish authority.
+   The engine rechecks the read generation and privacy state before returning the result.
+
 ### 8.9 Rules
 
 Every rule lives in an agent's store and comes from the admin: only admin connections write rules
@@ -734,6 +832,26 @@ URI never overflows the key ([ingestion §9.4](agent-memory-ingestion.md#94-trus
 - `watch add {text, on_entity? | on_file_glob? | on_tool?, one_shot?}`; `watch list`; `watch done
   {ref}`. A watchpoint fires when `context`, `recall` or `about` is given a matching `touched` value
   or spots the entity; firing does not complete it.
+
+**Time-triggered commitments.** `watch add` with `due_at` confirms a single occurrence.
+Supply an instant with a known UTC offset at millisecond precision. Resolve local-time ambiguity
+before submission. Use `on_entity` for a person owner, otherwise the agent owns it. A time trigger
+cannot be combined with a tool or file trigger. Reading the brief never advances its state.
+
+- Scheduled items become due at the instant, including when a host reconnects after it. The
+  brief checks deadlines on every turn and exposes the next future instant in `next_due`.
+  Five reminder lines fit at most, with due items ordered by deadline and ref before touches.
+  Remaining counts include reminders skipped by the token budget. Person-owned deadlines require
+  that user binding. A host can page `watch list` using `due_only`, `limit` and `after_ref` set
+  to the preceding page's `next_ref`. Treat a due cursor as opaque and reuse it only in the same
+  store. It keeps its original position if the previous occurrence is deferred or removed.
+- Treat `delivery_key` as the idempotency key for this occurrence. The engine is pull-based.
+  It never sends a message. Revalidate the pending key before authorized delivery and deduplicate
+  at the recipient. Acknowledge a due item with `watch done`, `action` set to `acknowledge`,
+  the ref and key. Acknowledgment hides the reminder and leaves the commitment open.
+- `defer` with the current key and future `defer_until` replaces the occurrence, advances its
+  revision and clears the acknowledgment. `cancel` or `complete` is terminal. Omitting `action`
+  keeps the original completion behavior. Recurring civil-time schedules require host logic.
 
 ### 8.11 `get` and `list`
 
@@ -775,7 +893,7 @@ the agent's store; objective events also become appraisal signals.
 
 | Event | Fields | Becomes |
 | --- | --- | --- |
-| `episode` | `messages` [{`role`, `source?`, `author?` {identity?, name, kind}, `name?`, `text`, `injected?`}] 1-200, ≤ 256 KiB | An episode (searchable at once; extraction queued from P2). **T1 (round 27)**: `injected` marks text the host put into the conversation (a carry-over document, a compaction summary): stored and searchable, never extracted and never evidence; an episode of only injected text queues no extraction. In a forked session (one with `fork_of`, or forked from one), the leading messages that the session's fork lineage already holds (same role and text) are left out and counted in `accepted[].inherited`: a fork's copied context, or a transcript sent again from its start, is not captured twice. Only a prefix is left out, and a session that is not a fork is unchanged; an episode left empty is not stored (`episode` absent) |
+| `episode` | `messages` [{`role`, `source?`, `author?` {identity?, name, kind}, `name?`, `text`, `injected?`}] 1-200, ≤ 256 KiB before and after redaction | The limit applies to the sum of message text bytes in UTF-8. Oversize rejects the entire request without truncation. An episode (searchable at once; extraction queued from P2). **T1 (round 27)**: `injected` marks text the host put into the conversation (a carry-over document, a compaction summary): stored and searchable, never extracted and never evidence; an episode of only injected text queues no extraction. In a forked session (one with `fork_of`, or forked from one), the leading messages that the session's fork lineage already holds (same role and text) are left out and counted in `accepted[].inherited`: a fork's copied context, or a transcript sent again from its start, is not captured twice. Only a prefix is left out, and a session that is not a fork is unchanged; an episode left empty is not stored (`episode` absent) |
 | `outcome` | `source_kind` (`ci`, `test`, `review`, `merge`, `revert`, `incident`, `cost`, `task`), `outcome` (`Outcome`), `summary`, `detail?`, `about?`, `intensity?`, `stakes?`, `evidence?`, `refs?` | An `event` memory with an `outcome` signal; re-appraisal of `refs` and of the trajectory's memories |
 | `feedback` | `author` (a person), `polarity` (`praise`, `correction`, `rebuke`), `strength?`, `text`, `refs?` | An `event` memory authored by the person with a `feedback` signal (`person` trust when an admin client verified the author) |
 | `observation` | `text`, `about?`, `detail?` | An `event` memory (kind observation) |
@@ -950,7 +1068,7 @@ agent-memory has one management API for any host and knows nothing about any par
 | `admin key add\|list\|revoke` | `kind`, `name`, `public_key`, `fido2_credential?` | Admin credentials: the owner's keys and service keys for hosts ([access §6.5](agent-memory-access.md#65-admin-credentials)); `fido2_credential` is kept for FIDO2 keys, a later option |
 | `tls rotate` | | Promotes the next TLS key; returns the pins for identity files |
 | `ui login` | | Mints a one-time login code (single use, 60 s) and returns the UI's URL carrying it in the fragment; the browser exchanges it for a cookie session ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)). The light CLI opens the URL in the default browser, or prints it |
-| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?` | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
+| `entity link` | `entity` or `identity`, `name?`, `kind?`, `aliases?`, `bind_credential?` (§8.8) | Creates or updates a person or agent node with an external identity in one agent's store, so captured authors resolve. As built (P1b B5): the registry's `identity_index` is written first; a new node is `entity_created` (`via: entity_link`), a change to an existing node is `entity_updated` (round 23) |
 | `entity merge` | `from`, `into`, `reason` | P2. The only way two person or agent entities without a shared identity are merged. Built in C6b (round 41): both resolve (name, alias, identity or `n-` ref) to distinct unmerged nodes, neither the agent itself; kinds agree (or one is `concept`); nodes holding different identities and sharing none are refused (`conflict`). `from` gets `merged_into`; nothing is rewritten, and reads follow the merge. Answers the surviving node |
 | `entity unmerge` | `entity`, `reason` | P2 (C6b, round 41). Undoes the latest merge of `entity` (a merged node, by `n-` ref): it stands alone again with the nodes that were merged into it |
 | `epoch bump` | `label`, `stack?` | Quarantines older lessons ([recall §12](agent-memory-recall.md#12-epochs-and-quarantine)) |
@@ -1430,9 +1548,11 @@ message ResponseMeta {
   repeated string degraded = 9;         // closed list (§3.2): vector_downloading | vector_loading | vector_unavailable |
                                         //   vector_index_loading | vector_as_of | vector_late | stemming | fuzzy
                                         //   | rerank_late | rerank_unavailable (round 28)
+                                        //   | historical_assertions | episode_candidates_exhausted | about_candidates_exhausted
                                         //   (vector_late added in round 18: recall's deadline)
   repeated string warnings = 10;        // closed list (§3.2): check_truncated | rules_over_budget | rule_contradiction |
-                                        //   fuzzy_match | lexical_window | pipeline_backlog | status_unavailable | dead_jobs
+                                        //   fuzzy_match | lexical_window | knowledge_window | event_span_unverified |
+                                        //   pipeline_backlog | status_unavailable | dead_jobs
                                         //   (round 18: the four admin_* presence warnings removed); core_suppressed (P1b B6: a core
                                         //   memory left out of the self-model because its claim conflicts with an active rule)
   repeated string deprecations = 11;
@@ -1509,7 +1629,9 @@ message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional goo
                       optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
                       map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }
 message Watchpoint { string id = 1; string ref = 2; string text = 3; optional string on_entity = 4; optional string on_file_glob = 5;
-                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8; }
+                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8;
+                     optional google.protobuf.Timestamp due_at = 9; optional string state = 10; optional uint64 revision = 11;
+                     optional string delivery_key = 12; optional google.protobuf.Timestamp acknowledged_at = 13; }
 message Note { NoteScope scope = 1; string section = 2; string committed = 3; optional string staged = 4; string etag = 5; }
 message Conflict { string rule = 1; Severity severity = 2; string rule_text = 3; repeated string path = 4;
                    bool via_untrusted = 5; bool via_proposed = 6; reserved 7; }
@@ -1552,14 +1674,17 @@ message RememberOutput { repeated Written written = 1; repeated string supersede
 message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
-                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11; }
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
 message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
                           string text = 6; }
-// memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
+// memories: packed within k and max_tokens, descending score except chronological event pairs, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
-                       repeated string unmatched_terms = 6; }   // query terms no memory contains (storage §10.3); round 11
+                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8;
+                       RecallEventSpan event_span = 9; }
+// Elapsed UTC calendar days between two packed events, in chronological order.
+message RecallEventSpan { string first_ref = 1; string last_ref = 2; optional uint32 calendar_days = 3; }
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }
@@ -1627,13 +1752,20 @@ message CheckInput { repeated string entities = 1; repeated Triple proposed = 2;
 message CheckOutput { Verdict verdict = 1; repeated Conflict conflicts = 2; repeated string unresolved = 3; bool truncated = 4; string text = 5; }
 
 // context
-message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4; }
+message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4;
+                       optional bool brief = 5; optional string bound_user = 6; optional string task = 7; optional uint32 max_tokens = 8; }
+message BriefEntry { string section = 1; string ref = 2; string text = 3; string version = 4; repeated string sources = 5;
+                     string support = 6; uint32 tokens = 7; bool pinned = 8; optional string delivery_key = 9;
+                     optional google.protobuf.Timestamp due_at = 10; }
+message MemoryBrief { repeated BriefEntry entries = 1; uint32 omitted = 2; bool over_budget = 3; string user_status = 4;
+                      optional google.protobuf.Timestamp next_due = 5; uint32 remaining_due = 6; uint32 remaining_touched = 7;
+                      uint32 full_tokens = 8; uint32 sent_tokens = 9; string dynamic_text = 10; }
 // rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
 message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
 // primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
 // thread: where this session is (a thread, a fork, a sub-agent), outside the pinned text and its etag (T1)
 message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4;
-                        optional string thread = 5; }
+                        optional string thread = 5; optional MemoryBrief brief = 6; }
 
 // notes
 message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
@@ -1648,11 +1780,13 @@ message NoteCommitInput { optional NoteScope scope = 1; }
 message NoteCommitOutput { uint32 sections = 1; repeated string conflicts = 2; }
 
 // watchpoints
-message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5; }
+message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5;
+                        optional google.protobuf.Timestamp due_at = 6; }
 message WatchAddOutput { Watchpoint watchpoint = 1; }
-message WatchListInput { bool include_done = 1; }
-message WatchListOutput { repeated Watchpoint watchpoints = 1; }
-message WatchDoneInput { string ref = 1; }
+message WatchListInput { bool include_done = 1; optional bool due_only = 2; optional string after_ref = 3; optional uint32 limit = 4; }
+message WatchListOutput { repeated Watchpoint watchpoints = 1; optional string next_ref = 2; }
+message WatchDoneInput { string ref = 1; optional string action = 2; optional google.protobuf.Timestamp defer_until = 3;
+                         optional string delivery_key = 4; }
 message WatchDoneOutput { Watchpoint watchpoint = 1; }
 
 // get, list, status
@@ -1693,7 +1827,8 @@ import "agentmemory/v1/memory.proto";
 message HelloInput { string client = 1; repeated uint32 protocol = 2; }
 // vector: "ready" | "downloading 84/220 MB" | "verifying" | "loading" | "failed: <reason>"
 // http: the HTTP/JSON API is enabled on the TLS port (round 6: field 5 was grpc, renamed before v1 ships)
-message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5; }
+message Capabilities { string lexical = 1; string vector = 2; string extraction = 3; bool history = 4; bool http = 5;
+                       bool knowledge_revision = 6; bool context_brief = 7; bool scheduled_watches = 8; bool credential_binding = 9; }
 message HelloOutput { string server = 1; uint32 protocol_major = 2; uint32 protocol_minor = 3; Role role = 4; Capabilities capabilities = 5;
                       string server_id = 6; optional string agent_id = 7;
                       reserved 8; }                       // was single_user (round 18: the peer uid approves nothing)
@@ -1734,7 +1869,7 @@ message TrajectoryResolveOutput { uint32 activated = 1; uint32 aborted = 2; }
 message FeedbackInput { repeated string refs = 1; UseVerdict verdict = 2; optional float weight = 3;
                         optional string query = 4; FeedbackScope scope = 5; }   // F1: query and scope mark harmful and irrelevant verdicts
 message FeedbackOutput { uint32 applied = 1; }
-message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; }
+message EntityLinkInput { optional string entity = 1; optional string identity = 2; optional string name = 3; optional string kind = 4; repeated string aliases = 5; optional string bind_credential = 6; }
 message EntityLinkOutput { Node node = 1; }
 ```
 
@@ -2049,7 +2184,8 @@ message Frame {
 // The light CLI's offline spool record (server and CLI §7); replayed by the client with its own credential.
 message SpooledCall { uint32 version = 1; google.protobuf.Timestamp created_at = 2; string client = 3; string agent = 4;
                       optional Session session = 5; optional string workspace = 6; string method = 7; bytes request = 8;
-                      string idempotency_key = 9; string server_id = 10; }
+                      string idempotency_key = 9; string server_id = 10;
+                      bytes credential_digest = 11; } // v2, local replay binding only, never a bearer credential
 ```
 
 ### 14.10 access.proto

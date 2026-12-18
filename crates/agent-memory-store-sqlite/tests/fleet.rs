@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use agent_memory_core::model::enums::Trust;
+use agent_memory_core::ports::Uuid;
 use agent_memory_core::runtime::commit_pool::CommitPool;
 use agent_memory_core::runtime::lanes::{Lanes, Priority};
 use agent_memory_core::runtime::store_manager::StoreManager;
@@ -219,9 +221,166 @@ fn migrate_on_a_current_store_applies_nothing() {
     let id = new_store(b.as_ref(), 0);
     let s = b.open(&id).unwrap();
     let rep = s.migrate(&MigrationPlan { max_steps: 0 }).unwrap();
-    assert_eq!((rep.from, rep.to, rep.remaining), (9, 9, 0));
+    let version = STORE_STEPS.last().unwrap().version;
+    assert_eq!((rep.from, rep.to, rep.remaining), (version, version, 0));
     assert!(rep.applied.is_empty());
     let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn scheduled_watches_survive_restart_and_legacy_watches_survive_migration() {
+    let r = root("watch-schedules");
+    let touch = NewWatchpoint {
+        id: Uuid([1; 16]),
+        r#ref: "w-touch".to_string(),
+        on_entity: None,
+        on_file_glob: None,
+        on_tool: Some("sync".to_string()),
+        text: "Review the sync report".to_string(),
+        one_shot: true,
+        trust: Trust::Admin,
+        created_at: 4,
+        created_by: "admin".to_string(),
+        schedule: None,
+    };
+    let id = {
+        let b = backend(&r, &STORE_STEPS[..10]);
+        let id = new_store(b.as_ref(), 0);
+        let s = b.open(&id).unwrap();
+        assert_eq!(s.schema_version().unwrap(), 10);
+        let mut w = s.write(WriteOpts::default()).unwrap();
+        w.put_watchpoint(&touch).unwrap();
+        w.commit().unwrap();
+        id
+    };
+    let earlier = WatchSchedule {
+        due_at: 19,
+        revision: 1,
+        acknowledged_at: None,
+        cancelled: false,
+    };
+    let later = WatchSchedule {
+        due_at: 20,
+        revision: u64::MAX,
+        ..earlier
+    };
+    {
+        let b = backend(&r, STORE_STEPS);
+        let s = b.open(&id).unwrap();
+        assert_eq!(s.schema_version().unwrap(), STORE_STEPS.last().unwrap().version);
+        assert!(b.pending_migrations(None, 1).unwrap().is_empty());
+        let mut w = s.write(WriteOpts::default()).unwrap();
+        // Store creation alone does not run AgentCreate's identity setup.
+        let owner = w
+            .put_nodes(&[Node {
+                rid: NodeRid(0),
+                id: Uuid([42; 16]),
+                r#ref: "n-2a2a2a2a2a".into(),
+                name: "Observer".into(),
+                name_key: agent_memory_core::text::name_key("Observer"),
+                disambig: String::new(),
+                kind: "person".into(),
+                is_self: false,
+                aliases: vec![],
+                identities: vec![],
+                summary: None,
+                trust: Trust::Admin,
+                created_at: 0,
+                updated_at: 0,
+            }])
+            .unwrap()[0];
+        let mut schedule = |n, reference: &str, schedule| {
+            w.put_watchpoint(&NewWatchpoint {
+                id: Uuid([n; 16]),
+                r#ref: reference.to_string(),
+                on_entity: Some(owner),
+                on_tool: None,
+                schedule: Some(schedule),
+                ..touch.clone()
+            })
+            .unwrap()
+        };
+        let later_rid = schedule(2, "w-z", later);
+        let same_deadline = schedule(3, "w-a", later);
+        let acknowledged = schedule(4, "w-delivered", earlier);
+        let cancelled = schedule(5, "w-cancelled", earlier);
+        let completed = schedule(6, "w-done", earlier);
+        w.update_watch_schedule(
+            acknowledged,
+            &WatchSchedule {
+                acknowledged_at: Some(19),
+                ..earlier
+            },
+        )
+        .unwrap();
+        w.update_watch_schedule(
+            cancelled,
+            &WatchSchedule {
+                cancelled: true,
+                ..earlier
+            },
+        )
+        .unwrap();
+        w.finish_watchpoint(completed, 19).unwrap();
+
+        let sp = w.savepoint().unwrap();
+        w.finish_watchpoint(same_deadline, 19).unwrap();
+        let pending = w.pending_watches_window(Some(19), Some(20), 0, 1).unwrap();
+        assert_eq!(pending[0].rid, later_rid);
+        w.rollback_to(sp).unwrap();
+        let pending = w.pending_watches_window(Some(19), Some(20), 0, 1).unwrap();
+        assert_eq!(pending[0].rid, same_deadline);
+        w.commit().unwrap();
+    }
+    let b = backend(&r, STORE_STEPS);
+    let s = b.open(&id).unwrap();
+    let read = s.read().unwrap();
+    let watches = read.watchpoints(true).unwrap();
+    assert_eq!(watches.len(), 4);
+    let touched = read.touch_watchpoints(true).unwrap();
+    assert_eq!(touched.len(), 1);
+    assert_eq!((touched[0].id, touched[0].schedule), (touch.id, None));
+    let pending = read.pending_watches(20).unwrap();
+    assert_eq!(pending.iter().map(|w| w.r#ref.as_str()).collect::<Vec<_>>(), ["w-a", "w-z"]);
+    assert!(pending.iter().all(|w| w.schedule == Some(later)));
+    drop(read);
+
+    let mut w = s.write(WriteOpts::default()).unwrap();
+    let t = Tombstone {
+        kind: "watchpoint",
+        deleted_at: 30,
+        reason: "restored deletion".to_string(),
+    };
+    assert!(w.delete_watchpoint(pending[0].rid, &t).unwrap());
+    assert!(w.tombstone(&pending[0].id.hyphenated()).unwrap().is_some());
+    assert_eq!(w.pending_watches(20).unwrap().len(), 1);
+    w.purge_all_content(31, "purge").unwrap();
+    assert!(w.pending_watches(20).unwrap().is_empty());
+    w.commit().unwrap();
+    assert!(s.read().unwrap().watchpoints(false).unwrap().is_empty());
+    assert!(s.check().unwrap().ok);
+    let _ = std::fs::remove_dir_all(r);
+}
+
+#[test]
+fn newer_schema_refusal_leaves_store_bytes_unchanged() {
+    let root = root("future");
+    let id = {
+        let b = backend(&root, STORE_STEPS);
+        new_store(b.as_ref(), 0)
+    };
+    let dir = std::fs::read_dir(root.join("agents")).unwrap().next().unwrap().unwrap().path();
+    let db = dir.join("memory.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch("PRAGMA journal_mode = DELETE;").unwrap();
+    }
+    let before = std::fs::read(&db).unwrap();
+    let old = backend(&root, &STORE_STEPS[..STORE_STEPS.len() - 1]);
+    let err = old.open(&id).err().expect("older build must refuse the store");
+    assert_eq!(err.kind, StoreErrorKind::VersionUnsupported);
+    assert_eq!(std::fs::read(&db).unwrap(), before);
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]

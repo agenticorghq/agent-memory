@@ -1,7 +1,29 @@
-//! The records of forgetting a person (P1b B7; ingestion §14.1, storage §5): the texts the
-//! residual pass scans and rewrites, the re-pointing report, and the `forget_log` row.
+//! The privacy epoch and records of forgetting a person (P1b B7; ingestion §14.1, storage §5).
 
 use crate::model::memory::Millis;
+use crate::storage::{ReadTxn, StoreError, StoreErrorKind};
+
+pub(crate) const PRIVACY_EPOCH_KEY: &str = "privacy_epoch";
+
+/// Missing metadata is the original store generation. Malformed metadata cannot be reset safely.
+pub(crate) fn privacy_epoch(txn: &dyn ReadTxn) -> Result<Option<u64>, StoreError> {
+    txn.meta_value(PRIVACY_EPOCH_KEY)?
+        .map(|value| {
+            value
+                .parse()
+                .ok()
+                .filter(|_| value.bytes().all(|b| b.is_ascii_digit()))
+                .ok_or_else(|| StoreError::new(StoreErrorKind::Integrity, "invalid privacy epoch"))
+        })
+        .transpose()
+}
+
+pub(crate) fn next_privacy_epoch(txn: &dyn ReadTxn) -> Result<u64, StoreError> {
+    privacy_epoch(txn)?
+        .unwrap_or_default()
+        .checked_add(1)
+        .ok_or_else(|| StoreError::new(StoreErrorKind::Integrity, "privacy epoch exhausted"))
+}
 
 /// The kinds of stored text a person's name can be in (the residual pass's scan order).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

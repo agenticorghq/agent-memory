@@ -33,16 +33,27 @@ pub fn message_authors(st: &State, episode: EpisodeRid) -> Vec<(u32, NodeRid)> {
     out
 }
 
-pub fn lexical_episodes(st: &State, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Vec<EpisodeHit> {
+pub fn lexical_episodes(st: &State, q: &LexQuery, authors: &[NodeRid], limit: u32, scope: Option<EpisodeEvidenceScope>) -> Vec<EpisodeHit> {
     if q.terms.is_empty() || limit == 0 {
         return vec![];
     }
     let terms: Vec<String> = q.terms.iter().map(|t| fts::stem(t)).collect();
-    // One document per message of an episode that was not purged.
+    // One document per eligible message.
     type Doc<'a> = (EpisodeRid, &'a Episode, u32, &'a str, HashMap<String, f64>, f64);
     let mut docs: Vec<Doc> = Vec::new();
     for (rid, (e, msgs)) in &st.episodes {
-        for m in msgs {
+        if scope.is_some_and(|s| !st.episode_revisions.get(rid).is_some_and(|&k| s.admits_episode(e, k))) {
+            continue;
+        }
+        for m in msgs.iter().filter(|m| {
+            scope.is_none_or(|s| {
+                s.admits_message(m)
+                    && st
+                        .episode_message_revisions
+                        .get(&(*rid, m.seq))
+                        .is_none_or(|k| *k <= s.knowledge_revision)
+            })
+        }) {
             let mut freq: HashMap<String, f64> = HashMap::new();
             let mut len = 0.0;
             for t in fts::tokenize(&m.text) {

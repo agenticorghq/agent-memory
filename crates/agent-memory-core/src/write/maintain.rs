@@ -8,13 +8,16 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
+use std::time::Instant;
 
 use agent_memory_proto::v1::{MaintainInput, MaintainOutput};
 
 use crate::dispatch::{decode_input, Ctx, Output};
-use crate::engine::Engine;
+use crate::engine::{Engine, QueryVectors};
 use crate::error::ApiError;
 use crate::runtime::lanes::Priority;
+use crate::runtime::query_pool::SWEEP_INTERVAL;
+use crate::runtime::scheduler::Scheduler;
 use crate::storage::*;
 
 const HOUR_MS: i64 = 3_600_000;
@@ -189,6 +192,7 @@ pub fn start_maintenance(engine: &Arc<Engine>) {
             Ok(())
         }),
     );
+    start_query_cache_maintenance(engine.scheduler(), &engine.query_vectors);
     // The side effects of reads are written about once a second, below everything else.
     let w2 = weak.clone();
     engine.scheduler().every(
@@ -234,6 +238,24 @@ pub fn start_maintenance(engine: &Arc<Engine>) {
         Box::new(move |_| {
             if let Some(e) = weak.upgrade() {
                 purge_all(&e, None);
+            }
+            Ok(())
+        }),
+    );
+}
+
+pub(crate) fn start_query_cache_maintenance(scheduler: &Scheduler, cache: &QueryVectors) {
+    let cache = Arc::downgrade(cache);
+    let sweep_ms = SWEEP_INTERVAL.as_millis() as i64;
+    scheduler.every(
+        "query-cache-expiry",
+        sweep_ms,
+        sweep_ms,
+        Box::new(move |_| {
+            if let Some(cache) = cache.upgrade() {
+                if let Ok(mut cache) = cache.lock() {
+                    cache.sweep(Instant::now());
+                }
             }
             Ok(())
         }),

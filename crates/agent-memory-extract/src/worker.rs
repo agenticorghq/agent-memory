@@ -186,10 +186,11 @@ impl<'a> Worker<'a> {
         renew(())?;
         let t = Instant::now();
         let resp = self.extractor.extract(&req)?;
+        // The call used tokens even when the lease expires before any assertion can be accepted.
+        r.usage = resp.usage;
         if t.elapsed() > Duration::from_millis(u64::from(self.lease_ms) / 3) {
             renew(())?;
         }
-        r.usage = resp.usage;
         r.proposed = serde_json::from_str::<serde_json::Value>(&resp.payload)
             .ok()
             .and_then(|v| {

@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use agent_memory_proto::v1::EventKind;
 
-use super::{forget_job, forms_of, redact_forms, scan_forms, Checkpoint, Counts, Step, BATCH};
+use super::{forget_job, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, PersonGroup, Step, BATCH};
 use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::pipeline::{jobs, LEASE_MS, WORKER};
@@ -94,9 +94,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
                 if s.rewrote {
                     // No vector of an old text survives, in the resident index or the query cache.
                     engine.codes.forget(agent);
-                    if let Ok(mut c) = engine.query_vectors.lock() {
-                        c.forget(agent);
-                    }
+                    engine.forget_query_vectors(agent);
                 }
             }
             Err(e) => fail(engine, agent, &store, &lease, seq, now, &e.message)?,
@@ -154,9 +152,7 @@ fn physical(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>, now: Milli
     }
     engine.stores.backend().registry().apply(RegistryChange::Compact)?;
     engine.codes.forget(agent);
-    if let Ok(mut c) = engine.query_vectors.lock() {
-        c.forget(agent);
-    }
+    engine.forget_query_vectors(agent);
     Ok(deleted)
 }
 
@@ -230,6 +226,10 @@ fn residual_page(
         }
     }
     if !rewrites.is_empty() {
+        if kind == TextKind::Message {
+            let rows: Vec<u64> = rewrites.iter().map(|r| r.rid).collect();
+            mark_message_memories(txn, ph, &[], &rows, now)?;
+        }
         txn.rewrite_texts(&rewrites)?;
         counts.residual += rewrites.len() as u32;
         if matches!(kind, TextKind::Gist | TextKind::Detail) {
@@ -271,7 +271,23 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
     let mut more = true;
     match cp.step {
         Step::Repoint => {
-            if txn.repoint_node(node_rid, ph, BATCH)?.done {
+            let mut owners = txn.merged_members(node_rid)?;
+            owners.push(node_rid);
+            let mut left = BATCH;
+            let mut done = true;
+            for owner in owners {
+                if left == 0 {
+                    done = false;
+                    break;
+                }
+                let moved = txn.repoint_node(owner, ph, left)?;
+                left = left.saturating_sub(moved.rows);
+                if !moved.done {
+                    done = false;
+                    break;
+                }
+            }
+            if done {
                 cp.step = Step::Spans;
             }
         }
@@ -343,8 +359,8 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             }
         }
         Step::Residual => {
-            let node = person(txn, node_rid)?;
-            let forms = forms_of(&node);
+            let group = PersonGroup::load(txn, node_rid)?;
+            let forms = group.forms;
             let kind = TextKind::from_int(cp.kind).unwrap_or(TextKind::Gist);
             let (last, exhausted, did) = residual_page(txn, &forms, &label, node_rid, ph, kind, cp.cursor, sc.now, &mut counts)?;
             rewrote = did;
@@ -361,10 +377,15 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             }
         }
         Step::Erase => {
-            let node = person(txn, node_rid)?;
-            let forms = forms_of(&node);
+            let group = PersonGroup::load(txn, node_rid)?;
+            let forms = group.forms;
             // The late-writes pass: what refers to the node once more, then every text once more.
-            txn.repoint_node(node_rid, ph, u32::MAX)?;
+            let mut authors = group.rids.clone();
+            authors.push(ph);
+            mark_message_memories(txn, ph, &authors, &[], sc.now)?;
+            for &owner in &group.rids {
+                txn.repoint_node(owner, ph, u32::MAX)?;
+            }
             for kind in TextKind::ALL {
                 let mut after = 0;
                 loop {
@@ -379,21 +400,26 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             // F1: a feedback mark keeps a question's term hashes; every mark that holds one of the
             // person's names or aliases goes (the hash of a name is a name).
             txn.drop_feedback_terms(&crate::model::feedback::name_terms(&forms))?;
-            if !node.identities.is_empty() {
+            if !group.identities.is_empty() {
                 sc.backend.registry().apply(RegistryChange::Identities {
                     agent: sc.agent.clone(),
-                    identities: node.identities.clone(),
+                    identities: group.identities,
                     known: false,
                 })?;
             }
-            txn.erase_node(
-                node_rid,
-                &Tombstone {
-                    kind: "node",
-                    deleted_at: sc.now,
-                    reason: "forgotten".into(),
-                },
-            )?;
+            // Erase duplicates first. Removing the survivor alone would make
+            // merged names, identities and watches reachable again on SQLite.
+            let tombstone = Tombstone {
+                kind: "node",
+                deleted_at: sc.now,
+                reason: "forgotten".into(),
+            };
+            for owner in group.rids {
+                if owner != node_rid {
+                    txn.unmerge_node(owner, &[], sc.now)?;
+                }
+                txn.erase_node(owner, &tombstone)?;
+            }
             cp.step = Step::Cleanup;
         }
         Step::Cleanup => {
@@ -430,11 +456,4 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
         txn.log_forget(&log)?;
     }
     Ok(Stepped { more, rewrote })
-}
-
-fn person(txn: &dyn ReadTxn, rid: NodeRid) -> Result<Node, ApiError> {
-    txn.nodes(&[rid])?
-        .into_iter()
-        .next()
-        .ok_or_else(|| ApiError::internal("the person's node is gone before the erasing step"))
 }

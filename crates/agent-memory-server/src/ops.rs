@@ -132,7 +132,7 @@ pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput 
     HelloOutput {
         server: gw.info.name.clone(),
         protocol_major: 1,
-        protocol_minor: 0,
+        protocol_minor: 3,
         role: principal.map_or(Role::None, |p| p.role) as i32,
         capabilities: Some(Capabilities {
             lexical: "ready".into(),
@@ -140,6 +140,10 @@ pub fn hello_output(gw: &Gateway, principal: Option<&Principal>) -> HelloOutput 
             extraction: "none".into(),
             history: false,
             http: false,
+            knowledge_revision: true,
+            context_brief: true,
+            scheduled_watches: true,
+            credential_binding: true,
         }),
         server_id: gw.info.server_id.clone(),
         agent_id: principal.and_then(|p| p.agent.clone()),

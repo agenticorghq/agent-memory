@@ -288,7 +288,16 @@ or episodes in the agent's store at intake:
   command (never the tool's output), from a built-in list of patterns (no configuration key), with
   the exit status of `PostToolUse` or `PostToolUseFailure`; a hook capture goes through the server
   layer, which keeps the engine's response metadata (`pending`, `revision`, `status`, warnings; round 23).
-- Limits: 1-200 messages; 256 KiB after redaction; longer messages cut at a character boundary.
+- Limits: 1-200 messages per episode. The sum of UTF-8 bytes in the decoded message texts must
+  be at most 262144 bytes before redaction; the sum after complete redaction and sanitization must
+  also be at most 262144 bytes. Metadata and wire framing are excluded. Both limits are checked
+  with checked addition, and an oversized episode is rejected as a whole with `invalid_input`;
+  messages are never cut or silently truncated. This intentionally rejects raw input over the
+  limit even when redaction would make it smaller, and rejects an in-limit input if transformation
+  expands it over the stored-text limit. A `capture` call validates all events before writing any
+  of them, so a size or validation error in any event leaves no event, episode, extraction job or
+  success receipt from that call. Clients that previously relied on long-message truncation must
+  split content across separate capture calls/episodes themselves; the engine does not split turns.
 - Retention: episodes are kept until forgotten (owner decision). Only if the admin sets
   `episode_retention_days` (default 0: off) is message text purged that long after the episode is
   `done` or `dead`; memories then keep their link and, when salient, an evidence excerpt (≤ 4 KiB)
@@ -364,6 +373,17 @@ extract crate behind its `http` feature, for the bench).
 
 The worker runs the job with the **agent's** context (its self-model purpose, goals, known entities),
 so an extraction is that agent's reading of the episode.
+
+**M2 source boundary** — the claim input excludes host-injected messages and messages hidden by the
+current person-forget privacy fence. Prompt text is redacted, sanitized and bounded before it is
+shown to the worker. The claim records a digest of the episode, offered messages and authors; submit
+rebuilds that same source view and refuses stale output if the source changed. Evidence sequence
+numbers must identify offered messages. For factual claims, the validator also checks that the
+claim and its entity names have supporting spans in cited messages. Unsupported candidates are
+rejected. Confidence below 0.5 causes a per-item rejection at `.confidence` in the receipt.
+The remaining supported items can still apply. The engine retains the source episode for review.
+Automatic recall excludes a captured memory whose evidence is later hidden.
+Current privacy policy applies even to historical recall.
 
 ### 7.2 Prompt input (`episode-extraction/1`)
 

@@ -33,15 +33,8 @@ pub const MAX_EVENTS: usize = 50;
 pub const MAX_MESSAGES: usize = 200;
 pub const MAX_BYTES: usize = 256 * 1024;
 
-fn cut(s: &str, max: usize) -> &str {
-    if s.len() <= max {
-        return s;
-    }
-    let mut end = max;
-    while !s.is_char_boundary(end) {
-        end -= 1;
-    }
-    &s[..end]
+fn episode_size_error(event: usize) -> ApiError {
+    ApiError::invalid(format!("events[{event}].messages"), "episode exceeds the 262144-byte limit")
 }
 
 /// The trust of a message: by role, lowered to what the connection may assert.
@@ -124,17 +117,29 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         if e.messages.is_empty() || e.messages.len() > MAX_MESSAGES {
             return Err(ApiError::invalid(format!("events[{i}].messages"), "1 to 200 messages"));
         }
-        let mut budget = MAX_BYTES;
+        // The size contract is over complete decoded message text, before metadata/framing.
+        // Check before redaction so a secret-heavy input cannot evade the request ceiling.
+        let mut raw_bytes = 0usize;
+        for m in &e.messages {
+            raw_bytes = raw_bytes.checked_add(m.text.len()).ok_or_else(|| episode_size_error(i))?;
+            if raw_bytes > MAX_BYTES {
+                return Err(episode_size_error(i));
+            }
+        }
         let mut messages = Vec::with_capacity(e.messages.len());
         let mut message_authors = Vec::new();
+        let mut stored_bytes = 0usize;
         for (j, m) in e.messages.iter().enumerate() {
             let field = format!("events[{i}].messages[{j}]");
             if let Some(a) = &m.author {
                 message_authors.push((j as u32, AuthorRef::new(ctx, a, &format!("{field}.author"))?));
             }
             let source = message_trust(&m.role, m.source, connection).map_err(|x| x.field(format!("{field}.role")))?;
-            let text = sanitize(&redact(cut(&m.text, budget)).text);
-            budget = budget.saturating_sub(text.len());
+            let text = sanitize(&redact(&m.text).text);
+            stored_bytes = stored_bytes.checked_add(text.len()).ok_or_else(|| episode_size_error(i))?;
+            if stored_bytes > MAX_BYTES {
+                return Err(episode_size_error(i));
+            }
             messages.push(EpisodeMessage {
                 seq: j as u32,
                 role: m.role.clone(),

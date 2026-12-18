@@ -8,11 +8,48 @@
 mod job;
 mod request;
 
+use std::collections::BTreeSet;
+
 pub use job::run_round;
 pub use request::request;
 
 use crate::storage::*;
 use crate::text::{find_spans, fold};
+
+/// Merges retain the original identifiers on source rows. Follow the entire group
+/// while the request is live. Merge and unmerge reject fenced members until erasure.
+struct PersonGroup {
+    rids: Vec<NodeRid>,
+    forms: Vec<String>,
+    identities: Vec<String>,
+    aliases: u32,
+}
+
+impl PersonGroup {
+    fn load(txn: &dyn ReadTxn, root: NodeRid) -> Result<Self, crate::error::ApiError> {
+        let mut rids = txn.merged_members(root)?;
+        rids.push(root);
+        let nodes = txn.nodes(&rids)?;
+        if nodes.len() != rids.len() || nodes.iter().any(|n| n.is_self) {
+            return Err(crate::error::ApiError::conflict("the person group changed before erasure"));
+        }
+        let mut forms = BTreeSet::new();
+        let mut identities = BTreeSet::new();
+        let mut aliases = 0u32;
+        for node in nodes {
+            forms.extend(forms_of(&node));
+            forms.insert(node.id.hyphenated());
+            identities.extend(node.identities);
+            aliases = aliases.saturating_add(node.aliases.len() as u32);
+        }
+        Ok(Self {
+            rids,
+            forms: forms.into_iter().collect(),
+            identities: identities.into_iter().collect(),
+            aliases,
+        })
+    }
+}
 
 /// Rows per step.
 pub const BATCH: u32 = 500;
@@ -143,11 +180,13 @@ impl Counts {
 }
 
 /// The surface forms of a person, in memory only: the name, every alias, the handle part of each
-/// identity (`github:alice` gives `alice`), de-duplicated by their folded form.
+/// identity (`github:alice` gives `alice`), and the ref used for direct attribution.
 pub fn forms_of(n: &Node) -> Vec<String> {
     let mut all: Vec<String> = vec![n.name.clone()];
+    all.push(n.r#ref.clone());
     all.extend(n.aliases.iter().cloned());
     for i in &n.identities {
+        all.push(i.clone());
         if let Some((_, id)) = i.split_once(':') {
             all.push(id.to_string());
             if let Some((_, tail)) = id.rsplit_once('/') {
@@ -167,6 +206,38 @@ pub fn forms_of(n: &Node) -> Vec<String> {
         }
     }
     out
+}
+
+/// Keep the source association after episode retention removes the message and its citation.
+fn mark_message_memories(
+    txn: &mut dyn WriteTxn,
+    placeholder: NodeRid,
+    authors: &[NodeRid],
+    message_rows: &[u64],
+    at: Millis,
+) -> Result<(), StoreError> {
+    let mut pending = txn.memories_from_messages(authors, message_rows)?;
+    let mut lineage: BTreeSet<MemRid> = pending.iter().copied().collect();
+    while !pending.is_empty() {
+        pending = txn
+            .links(&pending, Direction::In, Some(&[LinkType::DerivedFrom]), u32::MAX)?
+            .into_iter()
+            .map(|l| l.from)
+            .filter(|r| lineage.insert(*r))
+            .collect();
+    }
+    let memories: Vec<MemRid> = lineage.into_iter().collect();
+    let mentions: Vec<Mention> = memories
+        .iter()
+        .map(|&memory| Mention {
+            node: placeholder,
+            memory,
+            role: agent_memory_proto::v1::MentionRole::Source as i32,
+            at,
+        })
+        .collect();
+    txn.put_mentions(&mentions)?;
+    txn.invalidate_assertion_history(&memories)
 }
 
 /// The folded forms the stores scan with.

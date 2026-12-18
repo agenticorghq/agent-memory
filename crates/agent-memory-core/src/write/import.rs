@@ -116,6 +116,9 @@ fn mem_rid(txn: &dyn ReadTxn, id: &Uuid) -> R<Option<MemRid>> {
 
 fn node(txn: &mut dyn WriteTxn, n: &NodeRec, policy: ConflictPolicy) -> R<ImportEffect> {
     let id = n.id.hyphenated();
+    if txn.tombstone(&id)?.is_some() {
+        return Err(err(StoreErrorKind::Conflict, "a deleted node cannot be restored by import"));
+    }
     if let Some(rid) = txn.node_by_id(&n.id)? {
         let e = existing(policy, "node", &id)?;
         if e == ImportEffect::Overwritten {
@@ -453,14 +456,16 @@ fn note(txn: &mut dyn WriteTxn, n: &NoteRec, policy: ConflictPolicy) -> R<Import
 }
 
 fn watchpoint(txn: &mut dyn WriteTxn, w: &WatchRec, policy: ConflictPolicy) -> R<ImportEffect> {
+    w.validate_schedule().map_err(|msg| err(StoreErrorKind::Integrity, msg))?;
+    let id = w.id.hyphenated();
+    if txn.tombstone(&id)?.is_some() {
+        return Ok(ImportEffect::Skipped);
+    }
     if let Some(have) = txn.watchpoints(false)?.into_iter().find(|x| x.id == w.id) {
-        let e = existing(policy, "watchpoint", &w.id.hyphenated())?;
-        if e == ImportEffect::Overwritten && have.done_at.is_none() {
-            if let Some(at) = w.done_at {
-                txn.finish_watchpoint(have.rid, at)?;
-            }
+        if existing(policy, "watchpoint", &id)? == ImportEffect::Skipped {
+            return Ok(ImportEffect::Skipped);
         }
-        return Ok(e);
+        return overwrite_watchpoint(txn, &have, w);
     }
     let on_entity = match &w.on_entity {
         Some(n) => Some(node_rid(txn, n, "a watchpoint")?),
@@ -477,11 +482,54 @@ fn watchpoint(txn: &mut dyn WriteTxn, w: &WatchRec, policy: ConflictPolicy) -> R
         trust: w.trust,
         created_at: w.created_at,
         created_by: w.created_by.clone(),
+        schedule: w.schedule,
     })?;
     if let Some(at) = w.done_at {
         txn.finish_watchpoint(rid, at)?;
     }
     Ok(ImportEffect::Applied)
+}
+
+fn overwrite_watchpoint(txn: &mut dyn WriteTxn, have: &Watchpoint, w: &WatchRec) -> R<ImportEffect> {
+    match (&have.schedule, &w.schedule) {
+        (Some(current), Some(incoming)) => {
+            let owner = w
+                .on_entity
+                .as_ref()
+                .map(|id| node_rid(txn, id, "a scheduled watchpoint"))
+                .transpose()?;
+            if have.on_entity != owner {
+                return Err(err(StoreErrorKind::Conflict, "the scheduled watchpoint has a different owner"));
+            }
+            if have.done_at.is_some() || incoming.revision < current.revision {
+                return Ok(ImportEffect::Skipped);
+            }
+            let mut merged = *incoming;
+            if incoming.revision == current.revision {
+                if incoming.due_at != current.due_at {
+                    return Err(err(
+                        StoreErrorKind::Conflict,
+                        "the same watchpoint revision has a different due time",
+                    ));
+                }
+                merged.acknowledged_at = current.acknowledged_at.or(incoming.acknowledged_at);
+            }
+            if &merged != current {
+                txn.update_watch_schedule(have.rid, &merged)?;
+            }
+        }
+        (None, None) => {}
+        _ => {
+            return Err(err(
+                StoreErrorKind::Conflict,
+                "a scheduled watchpoint and a touch watchpoint share an id",
+            ))
+        }
+    }
+    if let Some(at) = w.done_at.filter(|_| have.done_at.is_none()) {
+        txn.finish_watchpoint(have.rid, at)?;
+    }
+    Ok(ImportEffect::Overwritten)
 }
 
 fn vector(txn: &mut dyn WriteTxn, v: &VectorRec) -> R<ImportEffect> {
@@ -512,20 +560,26 @@ fn vector(txn: &mut dyn WriteTxn, v: &VectorRec) -> R<ImportEffect> {
 fn tombstone(txn: &mut dyn WriteTxn, t: &TombstoneRec) -> R<ImportEffect> {
     let kind = TombstoneRec::static_kind(&t.kind)
         .ok_or_else(|| err(StoreErrorKind::Integrity, format!("an unknown tombstone kind {:?}", t.kind)))?;
-    if kind == "memory" {
-        if let Some(id) = Uuid::parse(&t.id) {
-            if let Some(rid) = mem_rid(txn, &id)? {
-                // Tombstones win: the memory the stream says was deleted goes.
-                txn.delete_memories(
-                    &[rid],
-                    &Tombstone {
-                        kind,
-                        deleted_at: t.deleted_at,
-                        reason: t.reason.clone(),
-                    },
-                )?;
-                return Ok(ImportEffect::Overwritten);
+    if let Some(id) = Uuid::parse(&t.id) {
+        let deletion = || Tombstone {
+            kind,
+            deleted_at: t.deleted_at,
+            reason: t.reason.clone(),
+        };
+        match kind {
+            "memory" => {
+                if let Some(rid) = mem_rid(txn, &id)? {
+                    txn.delete_memories(&[rid], &deletion())?;
+                    return Ok(ImportEffect::Overwritten);
+                }
             }
+            "watchpoint" => {
+                if let Some(watch) = txn.watchpoints(false)?.into_iter().find(|w| w.id == id) {
+                    txn.delete_watchpoint(watch.rid, &deletion())?;
+                    return Ok(ImportEffect::Overwritten);
+                }
+            }
+            _ => {}
         }
     }
     if txn.tombstone(&t.id)?.is_some() {

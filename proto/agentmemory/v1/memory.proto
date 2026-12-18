@@ -52,7 +52,9 @@ message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional goo
                       optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
                       map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }
 message Watchpoint { string id = 1; string ref = 2; string text = 3; optional string on_entity = 4; optional string on_file_glob = 5;
-                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8; }
+                     optional string on_tool = 6; bool one_shot = 7; optional google.protobuf.Timestamp done_at = 8;
+                     optional google.protobuf.Timestamp due_at = 9; optional string state = 10; optional uint64 revision = 11;
+                     optional string delivery_key = 12; optional google.protobuf.Timestamp acknowledged_at = 13; }
 message Note { NoteScope scope = 1; string section = 2; string committed = 3; optional string staged = 4; string etag = 5; }
 message Conflict { string rule = 1; Severity severity = 2; string rule_text = 3; repeated string path = 4;
                    bool via_untrusted = 5; bool via_proposed = 6; reserved 7; }

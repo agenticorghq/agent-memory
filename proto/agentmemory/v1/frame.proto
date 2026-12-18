@@ -53,4 +53,5 @@ message Frame {
 // The light CLI's offline spool record (server and CLI §7); replayed by the client with its own credential.
 message SpooledCall { uint32 version = 1; google.protobuf.Timestamp created_at = 2; string client = 3; string agent = 4;
                       optional Session session = 5; optional string workspace = 6; string method = 7; bytes request = 8;
-                      string idempotency_key = 9; string server_id = 10; }
+                      string idempotency_key = 9; string server_id = 10;
+                      bytes credential_digest = 11; } // v2, local replay binding only, never a bearer credential

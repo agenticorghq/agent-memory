@@ -413,6 +413,19 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
             );
         }
     }
+    // A name shared by two known people must not quietly inherit the oldest
+    // identity. Ask for the existing node ref before committing the write.
+    if p.memory.memory.origin == Origin::Remember {
+        let mut names: Vec<_> = p.memory.link_hints.about.iter().map(|s| s.as_str()).collect();
+        if let Some(t) = &p.memory.memory.triple {
+            names.extend([t.subject.as_str(), t.object.as_str()]);
+        }
+        for name in names {
+            if let crate::read::entities::Resolved::Ambiguous(nodes) = crate::read::entities::resolve(txn, name)? {
+                return Err(crate::read::entities::ambiguous(txn, name, &nodes, "about", now)?);
+            }
+        }
+    }
     let NewMemory { mut memory, link_hints } = p.memory;
     let trust = memory.trust;
     let mut superseded = Vec::new();
@@ -420,6 +433,7 @@ pub fn apply(txn: &mut dyn WriteTxn, p: Prepared, now: Millis) -> Result<(Writte
     if let Some((r, field)) = &p.replaces {
         let old = resolve(txn, r, field)?;
         change = Some(supersede_change(&old, memory.trust, memory.valid_from, field)?);
+        super::interval::preserve_tail(txn, &old, memory.valid_to, now)?;
         memory.supersedes = Some(old.rid);
         superseded.push(old.r#ref.clone());
     }

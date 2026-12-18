@@ -4,6 +4,7 @@
 //! written here and read back is the same records.
 
 mod threads;
+mod watches;
 
 use std::collections::BTreeMap;
 
@@ -298,18 +299,7 @@ pub fn encode(r: &ExportRecord) -> String {
             put(&mut o, "updated_at", t(n.updated_at));
             put(&mut o, "updated_by", n.updated_by.as_str());
         }
-        ExportRecord::Watchpoint(w) => {
-            put(&mut o, "id", id(&w.id));
-            put(&mut o, "on_entity", w.on_entity.as_ref().map_or(Value::Null, id));
-            put(&mut o, "on_file_glob", os(&w.on_file_glob));
-            put(&mut o, "on_tool", os(&w.on_tool));
-            put(&mut o, "text", w.text.as_str());
-            put(&mut o, "one_shot", w.one_shot);
-            put(&mut o, "trust", w.trust.word());
-            put(&mut o, "created_at", t(w.created_at));
-            put(&mut o, "created_by", w.created_by.as_str());
-            put(&mut o, "done_at", ot(w.done_at));
-        }
+        ExportRecord::Watchpoint(w) => watches::encode(&mut o, w),
         ExportRecord::Space(s) => {
             put(&mut o, "name", s.name.as_str());
             put(&mut o, "model", s.model.as_str());
@@ -741,18 +731,7 @@ pub fn decode(line: &str) -> R<ExportRecord> {
             updated_at: o.opt_time("updated_at")?.unwrap_or(0),
             updated_by: o.opt_str("updated_by")?.unwrap_or_else(|| "import".into()),
         }),
-        "watchpoint" => ExportRecord::Watchpoint(WatchRec {
-            id: o.uuid("id")?,
-            on_entity: o.opt_uuid("on_entity")?,
-            on_file_glob: o.opt_str("on_file_glob")?,
-            on_tool: o.opt_str("on_tool")?,
-            text: o.str("text")?,
-            one_shot: o.bool("one_shot")?,
-            trust: trust(&o, "trust")?,
-            created_at: o.time("created_at")?,
-            created_by: o.str("created_by")?,
-            done_at: o.opt_time("done_at")?,
-        }),
+        "watchpoint" | "scheduled_watchpoint" => ExportRecord::Watchpoint(watches::decode(&o, ty == "scheduled_watchpoint")?),
         "space" => ExportRecord::Space(SpaceRec {
             name: o.str("name")?,
             model: o.str("model")?,

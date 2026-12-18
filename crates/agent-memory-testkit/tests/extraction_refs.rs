@@ -306,6 +306,33 @@ fn is_stale(r: &agent_memory_core::Reply) -> bool {
     r.code == Some(agent_memory_core::proto::v1::ErrorCode::Conflict) && format!("{:?}", r.raw().error).contains("stale_refs")
 }
 
+#[test]
+fn forgetting_unrelated_content_invalidates_an_existing_extraction_claim() {
+    on_both(|kind| {
+        let f = fx(kind);
+        let fixture = fixture();
+        let episode = &fixture["episodes"][1];
+        ingest(&f, episode).unwrap();
+        let job = claim_one(&f);
+        let input: Value = serde_json::from_str(&job.input_json).unwrap();
+        assert_eq!(input["current_memories"].as_array().unwrap().len(), 0);
+
+        remember(&f, "The office printer is on the second floor.");
+        let unrelated = live(&all_memories(&f), "office printer");
+        forget(&f, vec![unrelated.r#ref], true);
+
+        let payload = episode["output"].to_string();
+        let stale = submit(&f, &job.job, &job.lease, &payload);
+        assert!(is_stale(&stale), "{:?}", stale.raw().error);
+        assert!(format!("{:?}", stale.raw().error).contains("privacy epoch changed"));
+        assert!(extracted(&f).is_empty());
+        let fresh = claim_one(&f);
+        assert_ne!(fresh.lease, job.lease);
+        assert!(submit(&f, &fresh.job, &fresh.lease, &payload).ok());
+        assert!(!extracted(&f).is_empty());
+    });
+}
+
 /// Claims episode 2 (the move to Lisbon, whose output supersedes `c1`, the Porto fact), then
 /// removes the Porto fact and every memory above it (so SQLite hands its rid to the next write),
 /// writes an unrelated memory, and restarts the server before the submit.
@@ -518,5 +545,137 @@ fn a_dead_job_is_requeued_and_then_applies() {
         let good = fixture()["episodes"][0]["output"].to_string();
         assert!(submit(&f, &job.job, &job.lease, &good).ok(), "{kind:?}");
         assert!(!extracted(&f).is_empty(), "{kind:?}");
+    });
+}
+
+#[test]
+fn bounded_extraction_replaces_only_the_overlapping_interval_and_preserves_evidence() {
+    on_both(|kind| {
+        let f = fx(kind);
+        run_episode(&f, 1);
+        let fixture = fixture();
+        let episode = &fixture["episodes"][2];
+        ingest(&f, episode).unwrap();
+        let job = claim_one(&f);
+        let mut output = episode["output"].clone();
+        output["memories"][1]["time_bounded"] = true.into();
+        output["memories"][1]["valid_to"] = "2026-10-01T00:00:00Z".into();
+        let reply = submit(&f, &job.job, &job.lease, &output.to_string());
+        assert!(reply.ok(), "{:?}", reply.raw().error);
+        let applied = agent_memory_core::proto::v1::ExtractSubmitResponse::decode(reply.response.as_slice())
+            .unwrap()
+            .data
+            .unwrap();
+        assert_eq!(applied.superseded, 1);
+        settle(&f);
+
+        let parse = |at| agent_memory_core::proto::time::parse_ms(at).unwrap();
+        let start = parse("2026-08-01T00:00:00Z");
+        let end = parse("2026-10-01T00:00:00Z");
+        let rows = extracted(&f);
+        let original = rows
+            .iter()
+            .find(|row| row.text.contains("lives in Porto") && row.valid_to == Some(start))
+            .unwrap();
+        let temporary = live(&rows, "lives in Lisbon");
+        let restored = rows
+            .iter()
+            .find(|row| row.text.contains("lives in Porto") && row.valid_from == end)
+            .unwrap();
+        assert_eq!((temporary.valid_from, temporary.valid_to), (start, Some(end)));
+        assert_eq!(restored.valid_to, None);
+        assert_ne!(original.rid, restored.rid);
+
+        let store = store(&f);
+        let snapshot = store.read().unwrap();
+        let evidence = |rid| {
+            snapshot
+                .evidence_of(&[rid])
+                .unwrap()
+                .into_iter()
+                .map(|citation| (citation.episode, citation.seq))
+                .collect::<Vec<_>>()
+        };
+        let original_evidence = evidence(original.rid);
+        assert_eq!(original_evidence, vec![(EpisodeRid(1), 0)]);
+        assert_eq!(evidence(restored.rid), original_evidence);
+        assert_eq!(evidence(temporary.rid), vec![(EpisodeRid(2), 0)]);
+
+        for (at, expected) in [
+            (start - 1, original.rid),
+            (start, temporary.rid),
+            (end - 1, temporary.rid),
+            (end, restored.rid),
+        ] {
+            let mut query = MemoryQuery::new(MemoryFilter::current(at));
+            query.filter.at = TimeSel::AsOf(at);
+            let visible: Vec<_> = snapshot
+                .query(&query)
+                .unwrap()
+                .items
+                .into_iter()
+                .filter(|row| row.text.contains("lives in Porto") || row.text.contains("lives in Lisbon"))
+                .map(|row| row.rid)
+                .collect();
+            assert_eq!(visible, vec![expected], "{kind:?} at {at}");
+        }
+    });
+}
+
+#[test]
+fn low_confidence_candidate_is_reported_without_replacing_current_fact() {
+    on_both(|kind| {
+        let f = fx(kind);
+        run_episode(&f, 1);
+        let fixture = fixture();
+        let episode = &fixture["episodes"][2];
+        ingest(&f, episode).unwrap();
+        let job = claim_one(&f);
+        let mut output = episode["output"].clone();
+        output["memories"][1]["confidence"] = serde_json::json!(0.2);
+        let reply = submit(&f, &job.job, &job.lease, &output.to_string());
+        assert!(reply.ok(), "{:?}", reply.raw().error);
+        let applied = agent_memory_core::proto::v1::ExtractSubmitResponse::decode(reply.response.as_slice())
+            .unwrap()
+            .data
+            .unwrap();
+        assert_eq!(applied.memories, 1, "the separately supported move event was accepted");
+        assert_eq!(applied.superseded, 0);
+        assert!(applied
+            .rejected
+            .iter()
+            .any(|element| { element.path == "memories[1].confidence" && element.reason.contains("assertion withheld") }));
+        settle(&f);
+        let rows = extracted(&f);
+        assert_eq!(live(&rows, "lives in Porto").valid_to, None);
+        assert!(rows.iter().all(|row| !row.text.contains("lives in Lisbon")));
+    });
+}
+
+#[test]
+fn source_author_drift_refuses_submit_and_the_next_claim_names_the_author() {
+    on_both(|kind| {
+        let f = fx(kind);
+        run_episode(&f, 1);
+        let fixture = fixture();
+        let episode = &fixture["episodes"][2];
+        ingest(&f, episode).unwrap();
+        let job = claim_one(&f);
+        {
+            let store = store(&f);
+            let mut write = store.write(WriteOpts::default()).unwrap();
+            let [user]: [Node; 1] = write.nodes_by_key(&["user".into()]).unwrap().try_into().unwrap();
+            write.set_message_authors(EpisodeRid(2), &[(0, user.rid)]).unwrap();
+            write.commit().unwrap();
+        }
+        let payload = episode["output"].to_string();
+        let result = submit(&f, &job.job, &job.lease, &payload);
+        assert!(is_stale(&result), "{:?}", result.raw().error);
+        let fresh = claim_one(&f);
+        let input: Value = serde_json::from_str(&fresh.input_json).unwrap();
+        let author = input["messages"][0]["author"].as_str().unwrap();
+        let known = input["known_entities"].as_array().unwrap();
+        assert!(known.iter().any(|entity| entity["id"] == author && entity["name"] == "User"));
+        assert!(submit(&f, &fresh.job, &fresh.lease, &payload).ok());
     });
 }

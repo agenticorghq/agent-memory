@@ -8,6 +8,7 @@ use crate::model::enums::*;
 use crate::model::episode::EpisodeState;
 use crate::model::graph::{LinkType, SpanTarget};
 use crate::model::memory::{Appraisal, LinkHints, Millis, RawTriple};
+use crate::model::notes::WatchSchedule;
 use crate::model::vectors::SpaceState;
 use crate::ports::Uuid;
 
@@ -254,6 +255,33 @@ pub struct WatchRec {
     pub created_at: Millis,
     pub created_by: String,
     pub done_at: Option<Millis>,
+    pub schedule: Option<WatchSchedule>,
+}
+
+impl WatchRec {
+    /// Validates portable schedule data before it can become a persisted occurrence.
+    pub fn validate_schedule(&self) -> Result<(), &'static str> {
+        let Some(schedule) = &self.schedule else { return Ok(()) };
+        if self.on_entity.is_none() || self.on_file_glob.is_some() || self.on_tool.is_some() || !self.one_shot {
+            return Err("a scheduled watchpoint must be one-shot, with an owner and no touch trigger");
+        }
+        if schedule.revision == 0 {
+            return Err("a scheduled watchpoint must have a positive revision");
+        }
+        // Protobuf Timestamp and the portable JSON codec use years 0001 through 9999.
+        let range = -62_135_596_800_000..=253_402_300_799_999;
+        if !range.contains(&schedule.due_at)
+            || schedule
+                .acknowledged_at
+                .is_some_and(|at| !range.contains(&at) || at < schedule.due_at)
+        {
+            return Err("a watchpoint schedule has an invalid due or acknowledgment time");
+        }
+        if schedule.cancelled && self.done_at.is_none() {
+            return Err("a cancelled watchpoint must have a completion timestamp");
+        }
+        Ok(())
+    }
 }
 
 /// An embedding space of the stream; its vectors follow, named by `name`.
@@ -354,6 +382,7 @@ impl ExportRecord {
             ExportRecord::Evidence(_) => "evidence",
             ExportRecord::Note(_) => "note",
             ExportRecord::NoteDelta(_) => "note_delta",
+            ExportRecord::Watchpoint(w) if w.schedule.is_some() => "scheduled_watchpoint",
             ExportRecord::Watchpoint(_) => "watchpoint",
             ExportRecord::Core(_) => "core",
             ExportRecord::IdentityLog(_) => "identity_log",

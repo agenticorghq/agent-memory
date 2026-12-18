@@ -14,6 +14,42 @@ macro_rules! read_impl {
             fn revision(&self) -> Result<Revision, StoreError> {
                 Ok(Revision(self.st().counters.revision))
             }
+            fn knowledge_revision(&self) -> Result<Revision, StoreError> {
+                Ok(self.st().knowledge_latest)
+            }
+            fn knowledge_cutover(&self) -> Result<Revision, StoreError> {
+                Ok(self.st().knowledge_cutover)
+            }
+            fn episode_knowledge_revision(&self, episode: EpisodeRid) -> Result<Option<Revision>, StoreError> {
+                Ok(self.st().episode_revisions.get(&episode).copied())
+            }
+            fn historical_episode(
+                &self,
+                episode: EpisodeRid,
+                revision: Revision,
+            ) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
+                Ok(self.st().episode_at(episode, revision))
+            }
+            fn historical_memories(
+                &self,
+                revision: Revision,
+                filter: &MemoryFilter,
+                after: MemRid,
+                limit: u32,
+            ) -> Result<Vec<Memory>, StoreError> {
+                self.st().historical_memories(revision, filter, after, limit)
+            }
+            fn historical_evidence(&self, memories: &[MemRid], revision: Revision) -> Result<Vec<Evidence>, StoreError> {
+                let mut out: Vec<_> = self
+                    .st()
+                    .evidence
+                    .iter()
+                    .copied()
+                    .filter(|e| memories.contains(&e.memory) && self.st().evidence_revisions.get(e).is_some_and(|k| *k <= revision))
+                    .collect();
+                out.sort();
+                Ok(out)
+            }
             fn memories(&self, rids: &[MemRid]) -> Result<Vec<Memory>, StoreError> {
                 Ok(rids.iter().filter_map(|r| self.st().memories.get(r).cloned()).collect())
             }
@@ -27,7 +63,25 @@ macro_rules! read_impl {
                 Ok(crate::notes::deltas(self.st(), scope, session))
             }
             fn watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
-                Ok(crate::notes::watchpoints(self.st(), active_only))
+                Ok(crate::notes::watchpoints(self.st(), active_only, false))
+            }
+            fn touch_watchpoints(&self, active_only: bool) -> Result<Vec<Watchpoint>, StoreError> {
+                Ok(crate::notes::watchpoints(self.st(), active_only, true))
+            }
+            fn pending_watches_window(
+                &self,
+                after_due: Option<Millis>,
+                through_due: Option<Millis>,
+                offset: u32,
+                limit: u32,
+            ) -> Result<Vec<Watchpoint>, StoreError> {
+                Ok(crate::notes::pending_watches_window(
+                    self.st(),
+                    after_due,
+                    through_due,
+                    offset,
+                    limit,
+                ))
             }
             fn events_since(&self, seq: EventSeq, limit: u32) -> Result<Vec<(EventSeq, NewEvent)>, StoreError> {
                 Ok(self
@@ -247,6 +301,13 @@ macro_rules! read_impl {
                         })
                     }))
             }
+            fn lease_active(&self, job: JobRid, token: &str, now: Millis) -> Result<bool, StoreError> {
+                Ok(self.st().jobs.get(&job).is_some_and(|j| {
+                    j.state == crate::state::JobState::Leased
+                        && j.lease_token.as_deref() == Some(token)
+                        && j.lease_expires_at.is_some_and(|deadline| deadline > now)
+                }))
+            }
             fn job_payload(&self, job: JobRid) -> Result<Option<String>, StoreError> {
                 Ok(self.st().jobs.get(&job).and_then(|j| j.payload.clone()))
             }
@@ -266,6 +327,12 @@ macro_rules! read_impl {
                     .collect();
                 out.sort();
                 Ok(out)
+            }
+            fn linked_messages_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError> {
+                Ok(crate::forget::linked_messages_of(self.st(), memories))
+            }
+            fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::forget::memories_from_messages(self.st(), authors, message_rows))
             }
             fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
                 Ok(crate::episode_search::message_authors(self.st(), episode))
@@ -383,7 +450,19 @@ macro_rules! read_impl {
             // P1b-B3 end
             // P1b-B11
             fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError> {
-                Ok(crate::episode_search::lexical_episodes(self.st(), q, authors, limit))
+                Ok(crate::episode_search::lexical_episodes(self.st(), q, authors, limit, None))
+            }
+            fn lexical_episode_evidence(
+                &self,
+                q: &LexQuery,
+                authors: &[NodeRid],
+                limit: u32,
+                scope: EpisodeEvidenceScope,
+            ) -> Result<(Vec<EpisodeHit>, bool), StoreError> {
+                Ok((
+                    crate::episode_search::lexical_episodes(self.st(), q, authors, limit, Some(scope)),
+                    false,
+                ))
             }
             // P1b-B11 end
             // P1b-gaps

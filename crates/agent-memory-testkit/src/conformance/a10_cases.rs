@@ -175,6 +175,7 @@ pub(super) fn purge_all_content_leaves_the_store_empty(kind: BackendKind) -> Res
         trust: agent_memory_core::model::enums::Trust::Agent,
         created_at: 3,
         created_by: "d".into(),
+        schedule: None,
     }))?;
     s(w.append_events(&[event(1, "m:1")]))?;
     ensure!(s(w.purge_all_content(50, "wipe"))? == 2, "two memories purged");

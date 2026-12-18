@@ -10,7 +10,7 @@ use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
 use crate::runtime::store_manager::StoreManager;
-use crate::storage::{Backend, Millis};
+use crate::storage::{AgentId, Backend, Millis};
 
 /// Engine settings (architecture §12 defaults).
 #[derive(Debug, Clone)]
@@ -153,6 +153,8 @@ pub struct Engine {
     pub(crate) codes: Codes,
     /// Query embeddings per store (storage §11): `(agent, space and blake3 of the text)`.
     pub(crate) query_vectors: QueryVectors,
+    /// Only stable agent-wide candidates. Never retain a profile, task or delivered brief.
+    pub(crate) brief_cache: crate::read::brief::Cache,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
     /// Weak seeds: the entities each session's recent calls touched (recall §2.3).
@@ -202,6 +204,7 @@ impl Engine {
             workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
+            brief_cache: Default::default(),
             context_sessions: Mutex::new(Default::default()),
             focus: Default::default(),
             side_effects: Default::default(),
@@ -464,6 +467,25 @@ impl Engine {
     /// counts. P1a-A3.
     pub fn store_manager(&self) -> &StoreManager {
         &self.stores
+    }
+
+    /// Closes the previous handle and releases its resident state after a store lifecycle change.
+    pub fn invalidate_store(&self, agent: &AgentId) {
+        self.stores.forget(agent);
+        self.forget_query_vectors(agent);
+        self.codes.forget(agent);
+        self.brief_cache.forget(agent);
+        self.focus.forget(agent);
+        self.side_effects.discard(agent);
+        if let Ok(mut sessions) = self.context_sessions.lock() {
+            sessions.retain(|(owner, _)| owner != agent);
+        }
+    }
+
+    pub(crate) fn forget_query_vectors(&self, agent: &str) {
+        if let Ok(mut cache) = self.query_vectors.lock() {
+            cache.forget(agent);
+        }
     }
 
     /// Closes the stores idle for 10 minutes (called by the scheduler's idle-close slot).

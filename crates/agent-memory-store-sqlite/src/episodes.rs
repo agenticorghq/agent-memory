@@ -120,6 +120,47 @@ pub fn evidence_of(c: &Connection, memories: &[MemRid]) -> Result<Vec<Evidence>,
     Ok(out)
 }
 
+pub fn linked_messages_of(c: &Connection, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError> {
+    let mut out = Vec::new();
+    for m in memories {
+        out.extend(evidence_rows(
+            c,
+            "linked_messages_of",
+            "SELECT memory_rid, episode_rid, seq FROM episode_message_memories WHERE memory_rid = ? ORDER BY episode_rid, seq",
+            [m.0 as i64],
+        )?);
+    }
+    Ok(out)
+}
+
+pub fn memories_from_messages(c: &Connection, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+    let mut memories = std::collections::BTreeSet::new();
+    for (column, ids) in [
+        ("author_rid", authors.iter().map(|r| r.0).collect::<Vec<_>>()),
+        ("rid", message_rows.to_vec()),
+    ] {
+        if ids.is_empty() {
+            continue;
+        }
+        let sql = format!(
+            "WITH messages AS (SELECT episode_rid, seq FROM episode_messages WHERE {column} = ?)
+             SELECT memory_rid FROM memory_evidence JOIN messages USING (episode_rid, seq)
+             UNION
+             SELECT memory_rid FROM episode_message_memories JOIN messages USING (episode_rid, seq)"
+        );
+        let mut st = c.prepare_cached(&sql).map_err(|e| err("memories_from_messages", e))?;
+        for id in ids {
+            let rows = st
+                .query_map([id as i64], |r| r.get::<_, i64>(0).map(|id| MemRid(id as u64)))
+                .map_err(|e| err("memories_from_messages", e))?;
+            for row in rows {
+                memories.insert(row.map_err(|e| err("memories_from_messages", e))?);
+            }
+        }
+    }
+    Ok(memories.into_iter().collect())
+}
+
 pub fn evidence_in(c: &Connection, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
     evidence_rows(
         c,
@@ -198,10 +239,18 @@ pub fn put_evidence(c: &Connection, memory: MemRid, episode: EpisodeRid, seqs: &
     Ok(())
 }
 
+pub fn lease_active(c: &Connection, job: JobRid, token: &str, now: Millis) -> Result<bool, StoreError> {
+    c.prepare_cached("SELECT EXISTS(SELECT 1 FROM pipeline_jobs WHERE rid = ? AND state = 1 AND lease_token = ? AND lease_expires_at > ?)")
+        .and_then(|mut st| st.query_row(params![job.0 as i64, token, now], |r| r.get(0)))
+        .map_err(|e| err("lease_active", e))
+}
+
 pub fn renew_lease(c: &Connection, job: JobRid, token: &str, now: Millis, lease: Millis) -> Result<Option<Millis>, StoreError> {
     let n = c
-        .prepare_cached("UPDATE pipeline_jobs SET lease_expires_at = ? WHERE rid = ? AND state = 1 AND lease_token = ?")
-        .and_then(|mut st| st.execute(params![now + lease, job.0 as i64, token]))
+        .prepare_cached(
+            "UPDATE pipeline_jobs SET lease_expires_at = ? WHERE rid = ? AND state = 1 AND lease_token = ? AND lease_expires_at > ?",
+        )
+        .and_then(|mut st| st.execute(params![now + lease, job.0 as i64, token, now]))
         .map_err(|e| err("renew_lease", e))?;
     Ok((n > 0).then_some(now + lease))
 }

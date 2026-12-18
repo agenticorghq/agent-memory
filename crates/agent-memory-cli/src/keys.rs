@@ -247,12 +247,19 @@ fn keyring_desc(server_id: &str, who: &str) -> String {
     format!("agent-memory:token:{name}")
 }
 
-fn parse_cached(env: &Env, bytes: &[u8]) -> Option<Cached> {
+fn parse_cached(env: &Env, bytes: &[u8], device_id: Option<&str>) -> Option<Cached> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let (exp, token) = text.split_once('\n')?;
-    let expires_at_ms: i64 = exp.parse().ok()?;
-    let token = token.trim().to_string();
-    (expires_at_ms - 5_000 > env.now_ms() && token.starts_with("amt_")).then_some(Cached { token, expires_at_ms })
+    let mut lines = text.lines();
+    let expires_at_ms = lines.next()?.parse::<i64>().ok()?;
+    let token = lines.next()?.trim();
+    let cached_device = lines.next();
+    if device_id.is_some() && device_id != cached_device {
+        return None;
+    }
+    (expires_at_ms.saturating_sub(5_000) > env.now_ms() && token.starts_with("amt_")).then(|| Cached {
+        token: token.to_string(),
+        expires_at_ms,
+    })
 }
 
 /// The cached token for (server, agent or credential), when it is still valid for at least five
@@ -260,16 +267,25 @@ fn parse_cached(env: &Env, bytes: &[u8]) -> Option<Cached> {
 /// from the `0600` file under the runtime directory. A missing, unreadable, too-open or expired
 /// entry is no token.
 pub fn cache_get(env: &Env, server_id: &str, who: &str) -> Option<Cached> {
+    cache_get_for(env, server_id, who, None)
+}
+
+/// Reuse tokens only for the device that proved its key when the token was issued.
+pub(crate) fn cache_get_device(env: &Env, server_id: &str, agent_id: &str, device_id: &str) -> Option<Cached> {
+    cache_get_for(env, server_id, agent_id, Some(device_id))
+}
+
+fn cache_get_for(env: &Env, server_id: &str, who: &str, device_id: Option<&str>) -> Option<Cached> {
     if keyring_wanted(env) {
         if let Ok(Some(bytes)) = agent_memory_platform::keyring_read(&keyring_desc(server_id, who)) {
-            if let Some(c) = parse_cached(env, &bytes) {
+            if let Some(c) = parse_cached(env, &bytes, device_id) {
                 return Some(c);
             }
         }
     }
     let path = cache_file(env, server_id, who)?;
     let bytes = pfs::read_private(&path, 512).ok()?;
-    parse_cached(env, &bytes)
+    parse_cached(env, &bytes, device_id)
 }
 
 /// Caches a token: in the `@u` keyring with a timeout equal to its remaining lifetime; where the
@@ -277,8 +293,19 @@ pub fn cache_get(env: &Env, server_id: &str, who: &str) -> Option<Cached> {
 /// `0600` file under the runtime directory; without one, nowhere (the CLI renews per call).
 pub fn cache_put(env: &Env, server_id: &str, who: &str, token: &str, expires_at_ms: i64) {
     let payload = format!("{expires_at_ms}\n{token}\n");
+    cache_write(env, server_id, who, expires_at_ms, &payload);
+}
+
+pub(crate) fn cache_put_device(env: &Env, server_id: &str, agent_id: &str, device_id: &str, token: &str, expires_at_ms: i64) {
+    if crate::identity::safe_id(device_id) && token.starts_with("amt_") && !token.contains(['\n', '\r']) {
+        let payload = format!("{expires_at_ms}\n{token}\n{device_id}\n");
+        cache_write(env, server_id, agent_id, expires_at_ms, &payload);
+    }
+}
+
+fn cache_write(env: &Env, server_id: &str, who: &str, expires_at_ms: i64, payload: &str) {
     if keyring_wanted(env) {
-        let left_s = ((expires_at_ms - env.now_ms()).max(0) as u64)
+        let left_s = (expires_at_ms.saturating_sub(env.now_ms()).max(0) as u64)
             .div_ceil(1000)
             .clamp(1, u64::from(u32::MAX)) as u32;
         if agent_memory_platform::keyring_add(&keyring_desc(server_id, who), payload.as_bytes(), left_s).is_ok() {
@@ -314,6 +341,18 @@ pub fn cache_remove(env: &Env, server_id: &str, who: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_token_cache_requires_the_issuing_device() {
+        let mut env = Env::isolated(Path::new("/unused"), PathBuf::new());
+        env.clock = Some(std::sync::Arc::new(|| 0));
+        let legacy = b"10000\namt_legacy\n";
+        assert!(parse_cached(&env, legacy, None).is_some());
+        assert!(parse_cached(&env, legacy, Some("dev_current")).is_none());
+        let issued = b"10000\namt_current\ndev_current\n";
+        assert!(parse_cached(&env, issued, Some("dev_previous")).is_none());
+        assert_eq!(parse_cached(&env, issued, Some("dev_current")).unwrap().token, "amt_current");
+    }
 
     #[test]
     fn the_keystore_choice() {

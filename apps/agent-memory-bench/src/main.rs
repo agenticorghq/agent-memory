@@ -34,12 +34,14 @@ mod e2e;
 mod extract;
 mod fleet;
 mod lexical;
+mod persona;
 mod powerloss;
 mod scale;
 
 const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--all] [--budget-usd <x>] [--chunk <n>]
        agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--server] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
+       agent-memory-bench persona --out <report.json> [--backend sqlite|memory] [--split fit|confirm|heldout] [--seed <n>] [--sizes <n,n,...>] [--personas <n>] [--iterations <n>] [--mode settled|immediate|reopened] [--vectors auto|on|off] [--server] [--strict]
        agent-memory-bench corpus-embed --model <dir> --in <jsonl> --out <f32> [--field text] [--title-field title] [--query] [--threads <n>]
        agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--limit <n>] [--out <report.md>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
@@ -151,6 +153,13 @@ fn main() {
     let mut it = args.iter();
     match it.next().map(String::as_str) {
         Some("run") => {}
+        Some("persona") => {
+            let code = persona::run(it.map(String::as_str)).unwrap_or_else(|e| fail(&e, 2));
+            if code != 0 {
+                std::process::exit(code);
+            }
+            return;
+        }
         Some("longmemeval") => return longmemeval(it),
         Some("extract-sessions") => return extract::run(it),
         Some("event-dates") => return dates::run(it),

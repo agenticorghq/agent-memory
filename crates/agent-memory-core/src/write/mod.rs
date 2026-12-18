@@ -14,6 +14,7 @@ pub mod forget;
 pub mod import;
 pub(crate) mod import_p1b;
 pub mod intake;
+pub(crate) mod interval;
 pub mod maintain;
 pub mod merges;
 pub mod notes;

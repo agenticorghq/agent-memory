@@ -32,14 +32,17 @@ message RememberOutput { repeated Written written = 1; repeated string supersede
 message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
-                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; }
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11; }
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
 message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
                           string text = 6; }
-// memories: packed within k and max_tokens, descending final score, score set, never rules; rules: in delivery order
+// memories: packed within k and max_tokens, descending score except chronological event pairs, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
-                       repeated string unmatched_terms = 6; }   // query terms no memory contains (storage §10.3); round 11
+                       repeated string unmatched_terms = 6; optional uint64 knowledge_revision = 7; optional string answer_status = 8;
+                       RecallEventSpan event_span = 9; }
+// Elapsed UTC calendar days between two packed events, in chronological order.
+message RecallEventSpan { string first_ref = 1; string last_ref = 2; optional uint32 calendar_days = 3; }
 
 // rules as delivered by recall, about and context (recall §8): typed, in delivery order, never dropped
 enum RuleVia { RULE_VIA_UNSPECIFIED = 0; RULE_VIA_ALWAYS = 1; RULE_VIA_TARGET = 2; RULE_VIA_APPLIES_TO = 3; RULE_VIA_PATH = 4; }
@@ -107,13 +110,20 @@ message CheckInput { repeated string entities = 1; repeated Triple proposed = 2;
 message CheckOutput { Verdict verdict = 1; repeated Conflict conflicts = 2; repeated string unresolved = 3; bool truncated = 4; string text = 5; }
 
 // context
-message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4; }
+message ContextInput { optional Touched touched = 1; optional bool include_notes = 2; optional bool include_primer = 3; optional string if_etag = 4;
+                       optional bool brief = 5; optional string bound_user = 6; optional string task = 7; optional uint32 max_tokens = 8; }
+message BriefEntry { string section = 1; string ref = 2; string text = 3; string version = 4; repeated string sources = 5;
+                     string support = 6; uint32 tokens = 7; bool pinned = 8; optional string delivery_key = 9;
+                     optional google.protobuf.Timestamp due_at = 10; }
+message MemoryBrief { repeated BriefEntry entries = 1; uint32 omitted = 2; bool over_budget = 3; string user_status = 4;
+                      optional google.protobuf.Timestamp next_due = 5; uint32 remaining_due = 6; uint32 remaining_touched = 7;
+                      uint32 full_tokens = 8; uint32 sent_tokens = 9; string dynamic_text = 10; }
 // rules: the always-rules of the pinned text, typed, in pinned order (empty when unchanged)
 message PinnedBlock { string etag = 1; bool unchanged = 2; optional string text = 3; repeated DeliveredRule rules = 4; }
 // primer: outside the pinned text and its etag (round 7); on a session's first call or with include_primer
 // thread: where this session is (a thread, a fork, a sub-agent), outside the pinned text and its etag (T1)
 message ContextOutput { PinnedBlock pinned = 1; optional string deltas = 2; optional string reminders = 3; optional string primer = 4;
-                        optional string thread = 5; }
+                        optional string thread = 5; optional MemoryBrief brief = 6; }
 
 // notes
 message NoteGetInput { optional NoteScope scope = 1; optional string section = 2; }
@@ -128,11 +138,13 @@ message NoteCommitInput { optional NoteScope scope = 1; }
 message NoteCommitOutput { uint32 sections = 1; repeated string conflicts = 2; }
 
 // watchpoints
-message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5; }
+message WatchAddInput { string text = 1; optional string on_entity = 2; optional string on_file_glob = 3; optional string on_tool = 4; optional bool one_shot = 5;
+                        optional google.protobuf.Timestamp due_at = 6; }
 message WatchAddOutput { Watchpoint watchpoint = 1; }
-message WatchListInput { bool include_done = 1; }
-message WatchListOutput { repeated Watchpoint watchpoints = 1; }
-message WatchDoneInput { string ref = 1; }
+message WatchListInput { bool include_done = 1; optional bool due_only = 2; optional string after_ref = 3; optional uint32 limit = 4; }
+message WatchListOutput { repeated Watchpoint watchpoints = 1; optional string next_ref = 2; }
+message WatchDoneInput { string ref = 1; optional string action = 2; optional google.protobuf.Timestamp defer_until = 3;
+                         optional string delivery_key = 4; }
 message WatchDoneOutput { Watchpoint watchpoint = 1; }
 
 // get, list, status

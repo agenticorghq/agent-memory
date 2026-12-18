@@ -14,7 +14,7 @@ use agent_memory_core::{Caller, Engine, EngineConfig};
 use agent_memory_testkit::BackendKind;
 use serde_json::{json, Value};
 
-const T0: i64 = 1_772_355_600_000;
+const T0: i64 = 1_772_359_200_000;
 
 struct Fx {
     engine: Arc<Engine>,
@@ -56,10 +56,11 @@ impl Fx {
     }
 
     fn episode(&self, messages: Value) {
-        let r = self.agent(
-            "Capture",
-            json!({"events": [{"at": "2026-03-01T10:00:00.000Z", "episode": {"messages": messages}}]}),
-        );
+        self.episode_at("2026-03-01T10:00:00.000Z", messages);
+    }
+
+    fn episode_at(&self, at: &str, messages: Value) {
+        let r = self.agent("Capture", json!({"events": [{"at": at, "episode": {"messages": messages}}]}));
         assert!(r["error"].is_null(), "{r}");
     }
 
@@ -68,6 +69,216 @@ impl Fx {
         assert!(r["error"].is_null(), "{r}");
         r
     }
+}
+
+#[test]
+fn a_personal_location_can_be_proved_by_one_eligible_user_turn() {
+    both(|kind| {
+        let f = fx(kind);
+        let query = "Where did I put the field notebooks?";
+        let ask = |episodes, memories| {
+            f.recall(json!({
+                "query": query, "max_tokens": 1600,
+                "include": {"episodes": episodes, "memories": memories, "untrusted": true}
+            }))
+        };
+        f.episode(json!([
+            {"role": "assistant", "text": "I put the field notebooks under the floorboard."},
+            {"role": "tool", "text": "I put the field notebooks in the cupboard."},
+            {"role": "user", "source": "external", "text": "I put the field notebooks in the shed."},
+            {"role": "user", "injected": true, "text": "I put the field notebooks on the landing."},
+            {"role": "user", "text": "I put the field maps on the shelf next to the field notebooks."}
+        ]));
+        let no_match = |r: Value| {
+            assert_eq!(r["data"]["answer_status"], "abstain", "{kind:?}: {r}");
+            assert!(r["data"]["evidence"].as_array().is_none_or(Vec::is_empty), "{kind:?}: {r}");
+        };
+        no_match(ask(true, false));
+        f.episode(json!([{"role": "user", "text": "I put the new field notebooks in the wicker basket."}]));
+        for memories in [true, false] {
+            let r = ask(true, memories);
+            assert_eq!(r["data"]["answer_status"], "answerable", "{kind:?}: {r}");
+            let evidence = r["data"]["evidence"].as_array().unwrap();
+            assert_eq!(evidence.len(), 1);
+            assert!(evidence[0].to_string().contains("wicker basket"));
+            assert!(r["data"]["text"].as_str().unwrap().contains("wicker basket"));
+        }
+        no_match(ask(false, true));
+        f.episode(json!([{"role": "user", "text": "I put the field notebooks on the piano."}]));
+        no_match(ask(true, true));
+    });
+}
+
+#[test]
+fn a_personal_episode_needs_a_complete_affirmative_placement() {
+    both(|kind| {
+        let f = fx(kind);
+        let recall = || f.recall(json!({"query":"Where did we get the pears?", "max_tokens": 1600}));
+        f.episode(json!([
+            {"role": "user", "text": "Did we get the pears from the orchard?"},
+            {"role": "user", "text": "I got the pears from the cafe."},
+            {"role": "user", "text": "We might get the pears from a grower."},
+            {"role": "user", "text": "We got a box of pears from the station market."}
+        ]));
+        let r = recall();
+        assert_eq!(r["data"]["answer_status"], "answerable", "{kind:?}: {r}");
+        assert!(r["data"]["evidence"].to_string().contains("station market"));
+        f.episode(json!([{"role": "user", "text":"We did not get the pears from the station market."}]));
+        let r = recall();
+        assert_eq!(r["data"]["answer_status"], "abstain", "{kind:?}: {r}");
+    });
+}
+
+#[test]
+fn episode_evidence_filters_time_and_trust_before_the_candidate_window() {
+    both(|kind| {
+        let f = fx(kind);
+        f.episode_at("2025-01-03T00:00:00Z", json!([{"role": "user", "text": "orchid futuremarker"}]));
+        let mut messages = vec![
+            json!({"role": "user", "text": "orchid note about a lengthy trusted rollout context pastmarker"}),
+            json!({"role": "tool", "source": "agent", "text": "orchid toolmarker"}),
+            json!({"role": "user", "source": "external", "text": "orchid externalmarker"}),
+        ];
+        messages.extend((0..90).map(|_| json!({"role": "user", "injected": true, "text": "orchid injectedmarker"})));
+        f.episode_at("2025-01-01T00:00:00Z", json!(messages));
+        let evidence_seqs = |r: &Value| {
+            r["data"]["evidence"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["seq"].as_u64())
+                .collect::<Vec<_>>()
+        };
+        let past = f.recall(json!({"query": "orchid", "as_of": "2025-01-02T00:00:00Z", "include": {"untrusted": false}}));
+        assert_eq!(evidence_seqs(&past), vec![0], "{kind:?}: {past}");
+        let text = past["data"]["text"].as_str().unwrap();
+        assert!(text.contains("pastmarker"), "{kind:?}: {past}");
+        for marker in ["futuremarker", "toolmarker", "externalmarker", "injectedmarker"] {
+            assert!(!past.to_string().contains(marker), "{kind:?}: {past}");
+        }
+
+        let default = f.recall(json!({"query": "orchid", "as_of": "2025-01-02T00:00:00Z"}));
+        assert_eq!(evidence_seqs(&default), vec![0], "{kind:?}: {default}");
+        let allowed = f.recall(json!({"query": "orchid", "as_of": "2025-01-02T00:00:00Z", "include": {"untrusted": true}}));
+        let mut seqs = evidence_seqs(&allowed);
+        seqs.sort();
+        assert_eq!(seqs, vec![0, 1, 2], "{kind:?}: {allowed}");
+        assert!(!allowed.to_string().contains("injectedmarker"), "{kind:?}: {allowed}");
+        let now = f.recall(json!({"query": "orchid futuremarker", "include": {"untrusted": false}}));
+        assert!(now["data"]["evidence"].to_string().contains("futuremarker"), "{kind:?}: {now}");
+        let disabled = f.recall(json!({"query": "orchid", "include": {"episodes": false, "untrusted": true}}));
+        assert!(evidence_seqs(&disabled).is_empty(), "{kind:?}: {disabled}");
+    });
+}
+
+#[test]
+fn episode_evidence_respects_an_older_recording_revision() {
+    both(|kind| {
+        let f = fx(kind);
+        f.episode_at("2025-01-01T00:00:00Z", json!([{"role": "user", "text": "orchid originalmarker"}]));
+        let store = f.engine.store("agt").unwrap().unwrap();
+        let knowledge = store.read().unwrap().knowledge_revision().unwrap().0;
+        // The second episode is backdated. Effective time admits it while recording revision does not.
+        f.episode_at("2025-01-01T00:00:00Z", json!([{"role": "user", "text": "orchid backfillmarker"}]));
+        let old = f.recall(json!({"query": "orchid", "as_of": "2025-01-02T00:00:00Z", "known_at_revision": knowledge}));
+        assert!(old["data"]["evidence"].to_string().contains("originalmarker"), "{kind:?}: {old}");
+        assert!(!old.to_string().contains("backfillmarker"), "{kind:?}: {old}");
+        let latest = f.recall(json!({"query": "orchid", "as_of": "2025-01-02T00:00:00Z"}));
+        assert!(
+            latest["data"]["evidence"].to_string().contains("backfillmarker"),
+            "{kind:?}: {latest}"
+        );
+    });
+}
+
+#[test]
+fn episode_evidence_and_authors_stay_in_the_authorized_agent_store() {
+    both(|kind| {
+        let f = fx(kind);
+        let other = f.call(
+            &Caller::admin("adm"),
+            "AgentCreate",
+            json!({"meta": {}, "input": {"agent_id": "other", "display_name": "A"}}),
+        );
+        assert!(other["error"].is_null(), "{kind:?}: {other}");
+        for (agent, marker) in [("agt", "localmarker"), ("other", "foreignmarker")] {
+            let r = f.call(
+                &Caller::agent(agent, "dev"),
+                "Capture",
+                json!({"meta": {"agent": agent}, "input": {"events": [{"episode": {"messages": [{
+                    "role": "user", "author": {"name": "Alex", "kind": "person"}, "text": format!("orchid {marker}")
+                }]}}]}}),
+            );
+            assert!(r["error"].is_null(), "{kind:?}: {r}");
+        }
+        let request = json!({"meta": {"agent": "agt", "render": "text"}, "input": {"query": "orchid", "about": ["Alex"]}});
+        let local = f.call(&Caller::agent("agt", "dev"), "Recall", request.clone());
+        assert!(local["data"]["evidence"].to_string().contains("localmarker"), "{kind:?}: {local}");
+        assert!(!local.to_string().contains("foreignmarker"), "{kind:?}: {local}");
+        let denied = f.call(&Caller::agent("other", "dev"), "Recall", request);
+        assert_eq!(denied["error"]["code"], "not_found", "{kind:?}: {denied}");
+    });
+}
+
+#[test]
+fn get_trace_checks_citations_and_both_neighbors_before_rendering() {
+    both(|kind| {
+        let f = fx(kind);
+        f.episode(json!([
+            {"role": "user", "text": "trustyleftmarker"},
+            {"role": "tool", "source": "agent", "text": "toolleftmarker"},
+            {"role": "user", "text": "citedturnmarker"},
+            {"role": "user", "injected": true, "text": "injectedrightmarker"},
+            {"role": "assistant", "text": "trustyrightmarker"}
+        ]));
+        f.episode_at("2028-01-01T00:00:00Z", json!([{"role": "user", "text": "futureturnmarker"}]));
+        let written = f.agent("Remember", json!({"text": "Grounded recall traces the source", "kind": "fact"}));
+        let r = written["data"]["written"][0]["ref"].as_str().unwrap();
+        let store = f.engine.store("agt").unwrap().unwrap();
+        let txn = store.read().unwrap();
+        let rid = txn.by_ref(r).unwrap()[0];
+        let episode_ref = txn.episode(EpisodeRid(1)).unwrap().unwrap().0.r#ref;
+        drop(txn);
+        let mut w = store.write(WriteOpts::default()).unwrap();
+        w.put_evidence(rid, EpisodeRid(1), &[1, 2, 3]).unwrap();
+        w.put_evidence(rid, EpisodeRid(2), &[0]).unwrap();
+        w.commit().unwrap();
+
+        let reply = f.engine.handle_json(
+            &Caller::agent("agt", "dev_agt"),
+            "Get",
+            &json!({"meta": {"agent": "agt", "render": "text"}, "input": {"refs": [r], "trace": true}}).to_string(),
+        );
+        let text = reply.rendered.as_deref().unwrap();
+        let trace = reply.to_amp_json().to_value();
+        assert!(trace["error"].is_null(), "{kind:?}: {trace}");
+        assert_eq!(
+            trace["data"]["memories"][0]["evidence"],
+            json!([{"episode": episode_ref, "seq": 2}]),
+            "{kind:?}"
+        );
+        let messages = trace["data"]["episodes"][0]["messages"].as_array().unwrap();
+        assert_eq!(
+            messages.iter().map(|m| m["seq"].as_u64().unwrap_or(0)).collect::<Vec<_>>(),
+            vec![0, 2, 4],
+            "{kind:?}: {trace}"
+        );
+        assert_eq!(trace["data"]["episodes"].as_array().unwrap().len(), 1, "{kind:?}: {trace}");
+        for marker in ["toolleftmarker", "injectedrightmarker", "futureturnmarker"] {
+            assert!(!trace.to_string().contains(marker), "{kind:?}: {trace}");
+            assert!(!text.contains(marker), "{kind:?}: {text}");
+        }
+        for marker in ["trustyleftmarker", "citedturnmarker", "trustyrightmarker"] {
+            assert!(text.contains(marker), "{kind:?}: {trace}");
+        }
+
+        let inspection = f.agent("Get", json!({"refs": [episode_ref]}));
+        assert!(inspection["error"].is_null(), "{kind:?}: {inspection}");
+        assert!(
+            inspection["data"]["episodes"].to_string().contains("injectedrightmarker"),
+            "{kind:?}: {inspection}"
+        );
+    });
 }
 
 fn both(test: fn(BackendKind)) {
