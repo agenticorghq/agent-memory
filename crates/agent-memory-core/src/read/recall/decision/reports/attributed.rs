@@ -1,7 +1,7 @@
 //! An event can be named in the attribution of one report and the
 //! assertion of another. Only compare single-claim sources on an
 //! already resolved subject. Preserve the actual witnesses.
-use super::{attribution, document, fts, opposite, proposition, quantity, Clause, FtsToken, Words};
+use super::{attribution, document, fts, opposite, quantity, Clause, FtsToken, Words};
 use crate::read::recall::temporal;
 
 pub(super) fn primary_claim<'a>(full: &str, clauses: &'a [Clause<'a>]) -> Option<(&'a Clause<'a>, bool)> {
@@ -25,15 +25,28 @@ pub(super) fn primary_claim<'a>(full: &str, clauses: &'a [Clause<'a>]) -> Option
     }
 }
 
+fn speculative(words: &[String]) -> bool {
+    words.iter().any(|w| {
+        matches!(
+            w.as_str(),
+            "neither" | "possibl" | "possibli" | "probabl" | "suppos" | "supposedli" | "plan" | "intend" | "might" | "may" | "could"
+                | "would" | "should" | "if" | "whether" | "will"
+        )
+    })
+}
+
 fn report(clause: &Clause<'_>, named: bool, signed_meta: bool) -> bool {
     let tokens = &clause.tokens;
     !clause.claim.is_empty()
         && (named || tokens.iter().any(|t| t.text == "same"))
         && (signed_meta
-            || tokens
-                .iter()
-                .any(|t| document(&t.text) || attribution(&t.text) || matches!(t.text.as_str(), "signed" | "told" | "submitted")))
-        && proposition(&clause.words).is_some()
+            || tokens.iter().any(|t| {
+                document(&t.text)
+                    || attribution(&t.text)
+                    || super::super::lexicon::semantic::is_document(&t.text)
+                    || matches!(t.text.as_str(), "signed" | "told" | "submitted" | "according")
+            }))
+        && !speculative(&clause.words)
 }
 
 fn context(a: &Clause<'_>, b: &Clause<'_>) -> bool {
@@ -120,11 +133,18 @@ fn separate(a: &[FtsToken], b: &[FtsToken], options: Option<(&str, &str)>) -> bo
         }
         keys
     };
+    let directional = |w: &str| {
+        matches!(
+            w,
+            "north" | "south" | "east" | "west" | "left" | "right" | "upper" | "lower" | "inner" | "outer" | "front" | "back" | "top" | "bottom" | "first" | "second" | "third" | "last"
+        )
+    };
     let same_prep = |p: &str, q: &str| p == q || matches!((p, q), ("on" | "in" | "at", "from") | ("from", "on" | "in" | "at"));
     let (a, b) = (qualifiers(a), qualifiers(b));
     a.iter().any(|(p, head, x)| {
-        b.iter()
-            .any(|(q, other, y)| same_prep(p, q) && head == other && x != y && !opposite(&fts::stem(x), &fts::stem(y)))
+        b.iter().any(|(q, other, y)| {
+            same_prep(p, q) && head == other && x != y && (directional(x) || directional(y) || !opposite(&fts::stem(x), &fts::stem(y)))
+        })
     })
 }
 
@@ -216,7 +236,9 @@ pub(super) fn disagree(
 ) -> bool {
     let shared = aw.intersection(bw).count();
     let common = topic.iter().filter(|w| aw.contains(*w) && bw.contains(*w)).count();
-    let counting = query.iter().any(|t| matches!(t.text.as_str(), "count" | "total" | "many"));
+    let counting = query
+        .iter()
+        .any(|t| matches!(t.text.as_str(), "count" | "total" | "many" | "time" | "ratio" | "temperature"));
     // Keep an explicit disagreement in roles or scope from being
     // overridden by shared vocabulary in the attribution.
     if a.claims[0].is_some()
@@ -227,7 +249,7 @@ pub(super) fn disagree(
         || !an && !bn
         || shared < 5
         || 2 * shared < aw.len().min(bw.len())
-        || common < 3 && !(counting && common == 2 && shared >= 8)
+        || common < 3 && !(counting && common == 2 && shared >= 6)
         || !context(a, b)
         || !report(a, an, ameta)
         || !report(b, bn, bmeta)
@@ -270,7 +292,10 @@ pub(super) fn disagree(
                 .map(|i| words[i - 1].clone())
         };
         let matches = |x, y| local(left, x).zip(local(right, y)).is_some_and(|(l, r)| l == r) && !aw.contains(y) && !bw.contains(x);
-        return na.is_none() && nb.is_none() && (matches(x, y) || matches(y, x));
+        if na.is_none() && nb.is_none() && (matches(x, y) || matches(y, x)) {
+            return true;
+        }
+        return super::semantic::disagree(query, topic, options, yes_no, a, b);
     }
     if na.is_some() || nb.is_some() {
         let agreement = query.iter().any(|t| matches!(t.text.as_str(), "agree" | "disagree" | "contradict"));
@@ -287,12 +312,16 @@ pub(super) fn disagree(
             }
             false
         };
-        return yes_no
+        if yes_no
             && match (na, nb) {
                 (Some(p), None) => right.contains(&p) || denial(left, right),
                 (None, Some(p)) => left.contains(&p) || denial(right, left),
                 _ => false,
-            };
+            }
+        {
+            return true;
+        }
+        return super::semantic::disagree(query, topic, options, yes_no, a, b);
     }
     if yes_no
         && left.iter().any(|x| {
@@ -306,16 +335,21 @@ pub(super) fn disagree(
     {
         return true;
     }
+    if super::semantic::disagree(query, topic, options, yes_no, a, b) {
+        return true;
+    }
     let asks_quantity = query
         .iter()
-        .any(|t| matches!(t.text.as_str(), "many" | "much" | "count" | "total" | "time"))
-        || query.first().is_some_and(|t| t.text == "what")
-            && (query.get(1).is_some_and(|t| {
-                let w = fts::stem(&t.text);
-                aw.contains(&w) && bw.contains(&w)
-            }) || query.iter().skip(1).any(|t| {
+        .any(|t| matches!(t.text.as_str(), "many" | "much" | "count" | "total" | "time" | "temperature" | "ratio" | "dilution"))
+        || query.iter().any(|t| t.text == "what")
+            && query.iter().any(|t| {
                 let w = fts::stem(&t.text);
                 quantity::scalar_noun(&w) && aw.contains(&w) && bw.contains(&w)
-            }));
+            })
+        || query.first().is_some_and(|t| t.text == "what")
+            && query.get(1).is_some_and(|t| {
+                let w = fts::stem(&t.text);
+                aw.contains(&w) && bw.contains(&w)
+            });
     asks_quantity && quantity::single_reading(a.text, ac, b.text, bc, topic)
 }

@@ -26,6 +26,9 @@ pub(super) fn scalar_noun(stem: &str) -> bool {
             | "length"
             | "height"
             | "distanc"
+            | "temperatur"
+            | "ratio"
+            | "dilut"
     )
 }
 
@@ -51,6 +54,9 @@ fn measured_unit(unit: &str) -> Option<(&'static str, u128)> {
         "gbp" | "sterl" => ("sterling", 1),
         "jpy" | "yen" => ("yen", 1),
         "percent" => ("percent", 1),
+        "degre" | "celsiu" => ("celsius", 1),
+        "fahrenheit" => ("fahrenheit", 1),
+        "kelvin" => ("kelvin", 1),
         _ => return None,
     })
 }
@@ -215,6 +221,25 @@ pub(super) fn quantity(text: &str, tokens: &[FtsToken], i: usize) -> Option<Quan
         (Some(symbol), _) => (symbol.to_owned(), 1),
         (None, Some((measure, scale))) => {
             end += 1;
+            let measure = if unit == "degre" {
+                match tokens.get(end).map(|t| t.text.as_str()) {
+                    Some("celsius" | "centigrade") => {
+                        end += 1;
+                        "celsius"
+                    }
+                    Some("fahrenheit") => {
+                        end += 1;
+                        "fahrenheit"
+                    }
+                    Some("kelvin") => {
+                        end += 1;
+                        "kelvin"
+                    }
+                    _ => "degree",
+                }
+            } else {
+                measure
+            };
             (measure.to_owned(), scale)
         }
         (None, None) => {
@@ -262,7 +287,26 @@ fn quantities(text: &str, tokens: &[FtsToken]) -> Vec<Quantity> {
 
 pub(super) fn single_reading(a: &str, at: &[FtsToken], b: &str, bt: &[FtsToken], topic: &Words) -> bool {
     let (left, right) = (quantities(a, at), quantities(b, bt));
-    let ([x], [y]) = (&left[..], &right[..]) else { return false };
+    let (x, y) = match (&left[..], &right[..]) {
+        ([x], [y]) => (x, y),
+        (xs, ys) if xs.len() >= 2 && xs.len() == ys.len() => {
+            // Multi-part ratios ("one part stock to two/four parts water"):
+            // require all other quantity pairs to agree and exactly one pair to differ.
+            let mut diff = None;
+            for (x, y) in xs.iter().zip(ys) {
+                if x.value == y.value && x.unit == y.unit {
+                    continue;
+                }
+                if diff.is_some() || !x.differs(y) {
+                    return false;
+                }
+                diff = Some((x, y));
+            }
+            let Some(pair) = diff else { return false };
+            pair
+        }
+        _ => return false,
+    };
     if x.unit.is_empty() || !x.differs(y) {
         return false;
     }
@@ -317,6 +361,8 @@ pub(super) fn single_reading(a: &str, at: &[FtsToken], b: &str, bt: &[FtsToken],
             .is_some_and(|(a, b)| a == b && a.last().is_some_and(|w| topic.contains(w)));
     }
     clocks && topic.contains("time")
+        || matches!(x.unit.as_str(), "celsius" | "fahrenheit" | "kelvin" | "degree") && topic.contains("temperatur")
+        || x.unit == "part" && (topic.contains("ratio") || topic.contains("dilut"))
         || topic.contains(&x.unit)
         || topic.contains("count") && a.intersection(&b).count() >= 4
         || a.intersection(&b).count() >= 2 && at.get(x.to).map(|w| &w.text) == bt.get(y.to).map(|w| &w.text)

@@ -760,6 +760,12 @@ fn approximate(word: &str) -> bool {
     matches!(word, "about" | "approximately" | "roughly" | "around" | "nearly" | "between")
 }
 
+impl Question {
+    pub(super) fn is_open(&self) -> bool {
+        self.value == Value::Open
+    }
+}
+
 pub(super) fn is_prospective_or_denied(tokens: &[FtsToken]) -> bool {
     tokens.iter().any(|t| observation::pending(&t.text) || observation::denied(&t.text))
 }

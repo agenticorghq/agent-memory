@@ -11,6 +11,7 @@ mod order;
 mod quantity;
 mod records;
 mod rivals;
+mod semantic;
 use alternatives::{choice_values, method_disagreement, opposite, opposite_proposition, proposition};
 use quantity::quantities_disagree;
 
@@ -366,9 +367,17 @@ pub(super) fn contradictory(a: &str, b: &str, left: &Words, right: &Words) -> bo
 
 fn choice(query: &[FtsToken]) -> Option<(String, String)> {
     let i = query.iter().position(|t| t.text == "or")?;
-    let (left, right) = (&query.get(i.checked_sub(1)?)?.text, &query.get(i + 1)?.text);
+    let left = &query.get(i.checked_sub(1)?)?.text;
+    let mut right_idx = i + 1;
+    while query
+        .get(right_idx)
+        .is_some_and(|t| matches!(t.text.as_str(), "still" | "already" | "instead" | "now"))
+    {
+        right_idx += 1;
+    }
+    let right = &query.get(right_idx)?.text;
     let right = if query.get(i.checked_sub(2)?).is_some_and(|t| t.text == *right) {
-        &query.get(i + 2)?.text
+        &query.get(right_idx + 1)?.text
     } else {
         right
     };
@@ -408,6 +417,18 @@ pub(super) fn qualifiers(query: &str, topic: &Words) -> Words {
             }
         }
     }
+    // Strip discourse planning filler ("on the day we're planning for") and verb particles
+    // ("put down", "set out") so they do not hide two genuinely competing alternatives.
+    for w in tokens.windows(2) {
+        if matches!(w[0].text.as_str(), "put" | "set" | "write" | "lay") && matches!(w[1].text.as_str(), "down" | "out" | "up") {
+            anchors.remove(&fts::stem(&w[1].text));
+        }
+    }
+    if tokens.windows(3).any(|w| w[0].text == "we" && w[1].text == "re" && w[2].text == "planning") {
+        for word in ["we", "re", "plan", "day"] {
+            anchors.remove(word);
+        }
+    }
     if tokens
         .iter()
         .any(|t| matches!(t.text.as_str(), "agree" | "disagree" | "conflict" | "contradict"))
@@ -441,6 +462,9 @@ fn generic_action(w: &str) -> bool {
             | "book"
             | "befor"
             | "after"
+            | "down"
+            | "out"
+            | "stock"
     )
 }
 

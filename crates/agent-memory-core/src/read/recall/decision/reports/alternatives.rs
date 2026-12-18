@@ -29,6 +29,11 @@ pub(super) fn attribution(word: &str) -> bool {
             | "gave"
             | "credits"
             | "credited"
+            | "logged"
+            | "logs"
+            | "wrote"
+            | "writes"
+            | "puts"
     )
 }
 
@@ -56,6 +61,16 @@ pub(super) fn document(word: &str) -> bool {
             | "form"
             | "slip"
             | "account"
+            | "docket"
+            | "printout"
+            | "closeout"
+            | "handover"
+            | "certificate"
+            | "voucher"
+            | "roster"
+            | "journal"
+            | "logbook"
+            | "summary"
     )
 }
 
@@ -91,8 +106,11 @@ pub(super) fn opposite(a: &str, b: &str) -> bool {
         ("avail", "unavail"),
         ("connect", "disconnect"),
         ("includ", "exclud"),
+        ("work", "broken"),
+        ("repair", "unrepair"),
     ];
     lexical.iter().any(|&(p, n)| (a, b) == (p, n) || (b, a) == (p, n))
+        || super::super::lexicon::semantic::opposite(a, b)
         || a.strip_prefix("un").is_some_and(|tail| tail.len() > 2 && tail == b)
         || b.strip_prefix("un").is_some_and(|tail| tail.len() > 2 && tail == a)
 }

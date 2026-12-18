@@ -66,13 +66,19 @@ pub(super) fn select(query: &str, names: &[String], rows: &[&Memory]) -> Option<
         .map(|name| fts::unicode61(name).into_iter().map(|t| t.text).collect::<Vec<_>>())
         .filter(|name| !name.is_empty())
         .collect();
+    let query_tokens = fts::unicode61(query);
+    let query_revisions: Vec<&str> = query_tokens
+        .iter()
+        .filter(|t| matches!(t.text.as_str(), "revised" | "updated" | "corrected"))
+        .map(|t| t.text.as_str())
+        .collect();
     let request = question(query, &names)?;
     let mut witnesses = Vec::new();
     for &m in rows.iter().take(24) {
         if m.text.len() > GIST_MAX || !matches!(m.kind(), Kind::Fact | Kind::Event | Kind::Observation) || m.triple.is_some() {
             continue;
         }
-        if let Some((claim, reporter)) = report(&m.text, &names) {
+        if let Some((claim, reporter)) = report(&m.text, &names, &query_revisions) {
             if claim.answers(&request, &names) {
                 witnesses.push((m, claim, reporter));
             }
@@ -104,10 +110,10 @@ fn correction(word: &str) -> bool {
     )
 }
 
-fn qualified(tokens: &[FtsToken]) -> bool {
+fn qualified(tokens: &[FtsToken], query_revisions: &[&str]) -> bool {
     super::super::attribute::is_prospective_or_denied(tokens)
         || tokens.iter().any(|t| {
-            correction(&t.text)
+            (correction(&t.text) && !query_revisions.contains(&t.text.as_str()))
                 || matches!(
                     t.text.as_str(),
                     "possibly"
@@ -129,9 +135,9 @@ fn qualified(tokens: &[FtsToken]) -> bool {
         })
 }
 
-fn report(text: &str, names: &[Vec<String>]) -> Option<(Order, Vec<String>)> {
+fn report(text: &str, names: &[Vec<String>], query_revisions: &[&str]) -> Option<(Order, Vec<String>)> {
     let all = fts::unicode61(text);
-    if qualified(&all) || all.iter().any(|t| t.text == "or") || text.contains(['?', '？']) {
+    if qualified(&all, query_revisions) || all.iter().any(|t| t.text == "or") || text.contains(['?', '？']) {
         return None;
     }
     let mut claims = clauses(text).filter_map(|clause| {
@@ -295,7 +301,7 @@ fn question(text: &str, names: &[Vec<String>]) -> Option<Order> {
         }
         _ => return None,
     };
-    if qualified(left) || qualified(right) {
+    if qualified(left, &["revised", "updated", "corrected"]) || qualified(right, &["revised", "updated", "corrected"]) {
         return None;
     }
     let mut order = pair(text, left, right, [frame, shared, &[]], names)?;

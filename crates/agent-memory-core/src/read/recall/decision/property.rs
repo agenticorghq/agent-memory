@@ -146,6 +146,12 @@ pub(super) fn select(
         }
     }
     let mut decision = Decision::selected(ids, selected);
+    if matches!(decision, Decision::Abstain) && question.is_open() {
+        let qualifiers = super::reports::qualifiers(query, topic);
+        if let Some(alt) = super::reports::competing(query, topic, &qualifiers, names, rows) {
+            return Ok(Some(alt));
+        }
+    }
     if let Decision::Supported { conflict, .. } = &mut decision {
         *conflict = pair.is_some();
     }
