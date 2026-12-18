@@ -1,0 +1,8 @@
+eacc0ca0773c644888af01ac6e72458452a17dcb57d86d24238f024e42173885  docs/plans/persona/m19-independent/scenes.rs
+14b57569c55cbc357a566f3618fb4c47f8b42f34287065a1b5d61d216585a00e  crates/agent-memory-testkit/src/persona/score.rs
+eecdc21f4ce77719ded8579f74d3e9369d2e16628428d3647dacb5911c320bfb  crates/agent-memory-testkit/src/persona/replay.rs
+466c17e55934af75ae4aa83d177dc6f3e6f3b58f246006579b49a8150975be2b  crates/agent-memory-testkit/src/persona/report.rs
+6b8f7eea585b631d44aa405325fc21f31662f3f366b4ab710fd1b5238c15f193  crates/agent-memory-testkit/src/persona/types.rs
+f1c2e88562513bc88817936f478db4266e630a3211c2ccb2621157e2720f3270  crates/agent-memory-testkit/src/persona/audit.rs
+c940586d85425f5f60f2cb618697746979659e7e21f67609de8c7894a060bdc2  crates/agent-memory-testkit/src/persona/audit/tests.rs
+8503c8a3860f4c78d80009249449403c6339d3ee017cf0172e6d55971cca5875  crates/agent-memory-testkit/src/persona/audit/archive.rs
