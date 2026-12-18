@@ -3,7 +3,23 @@
 [Start here](../../../START_HERE.md) to resume work. This index preserves
 the design decisions, results and verification procedures for each milestone.
 
-**Hold release.** The [M18 assessment](m18-results.md) covers the
+**Hold release.** The [M19 assessment](m19-results.md) covers the
+[architecture](m19-architecture.md) and [evaluation plan](m19-plan.md).
+Replacing closed lexical tables with a compiled Princeton WordNet 3.0
+lexicon and a bounded Granite `SpanAligner` lifted [Recall verification](m19-quality.md)
+from `2,142` to `2,280/2,288` (`99.65%`, `+138 / −0`, `0/572` unsupported)
+across 52 disclosed histories and broke the five-milestone `~89%` ceiling on
+the four sealed M19 independent histories (`157 → 165/176`, `93.75%`,
+`+8 / −0`, `0/44` unsupported, `4/4` conflicts, `12/12` preferences), `8`
+checks short of the `≥ 173/176` release gate. [Scheduled traffic, archive
+memory, and capacity](m19-service.md) preserved every M18 performance win
+(`20.50 / 43.80 ms` short Recall, `27.20 / 56.79 ms` long Recall, `0/3,600`
+late vectors, `331.9 MiB` max warm daemon RSS, `303.1 MiB` 100k vector
+archive peak RSS with `0` residual tmp, `14,899 acks/s` `/dev/shm`). See
+the [paired quality data](m19-quality.json), [verification](m19-verification.md),
+and [scoreboard](m19-scoreboard.json).
+
+The [M18 assessment](m18-results.md) covers the
 [architecture](m18-architecture.md) and [implementation plan](m18-plan.md).
 [Anonymous unlinked SQLite scratch](m18-memory.md) cut 100k vector
 archive peak RSS from `736.9` to `297.5 MiB` (`≤ 512 MiB`).

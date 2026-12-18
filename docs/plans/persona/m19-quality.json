@@ -1,0 +1,2227 @@
+{
+  "schema": "m19-quality-v1",
+  "candidate": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+  "baseline": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+  "baseline_runtime_equivalent": "5bb15a14746a10a5e8bc1bf29bc87d7d4fc693fc",
+  "independent_fixture_commit": "c54a1a0",
+  "independent_manifest_sha256": "a5e1c04506bebc603a6505e2c787ef2c39a2396b2c15120f1c176174c6acba67",
+  "independent_scenes_sha256": "eacc0ca0773c644888af01ac6e72458452a17dcb57d86d24238f024e42173885",
+  "independent_checks_required": 173,
+  "unsupported_returns_allowed": 0,
+  "mode": "settled",
+  "backend": "sqlite",
+  "server": true,
+  "vectors": "on",
+  "seed": 42,
+  "personas_per_group": 4,
+  "iteration": 0,
+  "primary_and_snippets_cutoff": 10,
+  "binary_sha256": {
+    "macos_m18_bench": "89c5000495f8cb772ba3963208907c531a6c0ad568abc4beee104dffb2fd7995",
+    "macos_m18_cli": "4a6bf5865ee7afebc8172205ef35590dc0e7821f656654261ff6fef7b69bdd12",
+    "macos_m18_daemon": "f3606befc74819c0bb5aeba94c9e2bb1011e295ab99a9f06ee4b077a4b870d7e",
+    "macos_m19_bench": "888b57beaae7888e6b3b4d11f50947661040a6619568e023d95224d6e34aa7af",
+    "macos_m19_cli": "4a6bf5865ee7afebc8172205ef35590dc0e7821f656654261ff6fef7b69bdd12",
+    "macos_m19_daemon": "098b5fd3f29991a2d7c19ee430322303b069df19917b30ce6e0481d681f1da3d",
+    "macos_m19_persona_pair": "fe5dd7bbc2770b8f4b517568c9572cbe680d2e2a6000b839e02f96d9b8c9cea4",
+    "macos_m19_evidence_matrix": "357d601609877545d86b7c565ad889e3f2a468ecd7e3bcc3ed576af7021ddb31",
+    "macos_m18_independent_bench": "58ffd5e53548ea7e398e88d227bd54832c53ca7676311cc654403d472e308fd5",
+    "macos_m19_independent_bench": "d1f72997696e2b310997b73cb1f993d0c269cd298105735b88ce774b252bcc0f",
+    "linux_m18_cli": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+    "linux_m18_daemon": "3084fb2127958097378e869f73b25d6e2632910d456d18c8feaf4cea319487d8",
+    "linux_m18_bench": "3d0c5604e2da2dbffe38588cbd66335c9525019a5cbba8d103b20b546281d9a4",
+    "linux_m19_cli": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+    "linux_m19_daemon": "f79c1bb69ebf25ce1567b1591fe3f2b36bee3cfb8afa1c95f30e59e26544f55f",
+    "linux_m19_bench": "712ad1ebbb4f337c78be755a1c63e9fd6613e914f8739eaebde3d52f5d2ea239",
+    "linux_m19_persona_pair": "c277271bcb317cf0f4a5022d08219ee0ec05efc9ac227785c74703013f3ae3dd",
+    "linux_m19_evidence_matrix": "a0c31432b378d344fd264ae6a174231788e37847e9044808b056711de70fcf9e"
+  },
+  "independent_retained_first_run": true,
+  "audit_repeat_non_timing_identical": true,
+  "duplicate_size_exit_code": 2,
+  "independent": {
+    "panels": {
+      "M19 independent": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "9df3bf21591d2ec0ffd5b7c94949202d9e1f92edd14fda08a91fe7945fd82496",
+          "passed": [
+            157,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "2658d493199938f9950f43ab38774cd043daf66917d1f0fea467778c8f860dee",
+          "passed": [
+            165,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M18:M19": {
+        "gains": [
+          [
+            "M19 independent",
+            0,
+            0,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M19 independent",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M19 independent",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M19 independent",
+            0,
+            1,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M19 independent",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M19 independent",
+            0,
+            2,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M19 independent",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M19 independent",
+            0,
+            3,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          7098,
+          7028
+        ],
+        "same_pass_supports": 57
+      }
+    },
+    "readers": {
+      "M18": {
+        "passed": [
+          157,
+          176
+        ],
+        "supported_recall": [
+          57,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 63,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.6984126984126984,
+        "false_abstentions_on_answerable": 15,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 57,
+          "abstain": 63,
+          "conflict": 2,
+          "ambiguous": 2
+        },
+        "mean_recall_tokens": 90.55645161290323,
+        "primary_at_10": {
+          "complete": 49,
+          "n": 68,
+          "recall": 0.7205882352941176,
+          "precision": 0.6529411764705882,
+          "f1": 0.6626559714795008,
+          "mrr": 0.7132352941176471,
+          "ndcg": 0.7151607316701685
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 0.96875,
+          "f1": 0.9791666666666666,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            2,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            2,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            1,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            4,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            20,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            2,
+            4
+          ],
+          "answerable": [
+            105,
+            120
+          ],
+          "conflict": [
+            2,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 3,
+          "milestone-order": 4,
+          "milestone-interval": 4,
+          "milestone-yesterday": 4,
+          "unresolved-context": 2,
+          "incompatible-records": 2
+        }
+      },
+      "M19": {
+        "passed": [
+          165,
+          176
+        ],
+        "supported_recall": [
+          63,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 55,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.8,
+        "false_abstentions_on_answerable": 9,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 63,
+          "abstain": 55,
+          "conflict": 4,
+          "ambiguous": 2
+        },
+        "mean_recall_tokens": 94.56451612903226,
+        "primary_at_10": {
+          "complete": 57,
+          "n": 68,
+          "recall": 0.8382352941176471,
+          "precision": 0.7852941176470588,
+          "f1": 0.7901069518716578,
+          "mrr": 0.8382352941176471,
+          "ndcg": 0.8382352941176471
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 0.96875,
+          "f1": 0.9791666666666666,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            2,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            4,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            2,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            4,
+            4
+          ],
+          "preference": [
+            12,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            25,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            2,
+            4
+          ],
+          "answerable": [
+            111,
+            120
+          ],
+          "conflict": [
+            4,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 2,
+          "milestone-order": 4,
+          "milestone-yesterday": 1,
+          "unresolved-context": 2,
+          "milestone-interval": 2
+        }
+      }
+    }
+  },
+  "disclosed": {
+    "panels": {
+      "fit": {
+        "M18": {
+          "revision": null,
+          "sha256": "5d36caa196e868f299760f7454dfce4f76cd3d8d5aaaf892c17d4ff2c184e94d",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "e3b1e32493752a1a723a3cc9e7eb13b57c1a332b341d6f124504d47ace96cdbb",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "confirm": {
+        "M18": {
+          "revision": null,
+          "sha256": "0e47df3dae9b30dc82556d535ae7c8f4e6a896d2678fc740618af08210398722",
+          "passed": [
+            172,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "b66a7c61b7bbbb786d61c6d24e2959c160079c9c0c8d2aaad6a79fa3b60cf827",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "heldout": {
+        "M18": {
+          "revision": null,
+          "sha256": "0cb35f184027aaebf6c36e49e3ffd0848d60058f44b9290a586b69b42dd3b6cd",
+          "passed": [
+            164,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "5916efbd0fd515b8ef3d9a3c430c34667df5f0c3c01d0da0b644b7b324ef6fcc",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "audit": {
+        "M18": {
+          "revision": null,
+          "sha256": "dea6e67d18f8ff80349e72f4f0da7f7dc3f8c96b07d9a22b43025755f75859ce",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "2c3c932082c02a9ffb1b76e49fff799e9582da388777cc21a29323ca27bad110",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "m89": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "b66b296dc9975a9d12b789142601e7add308fa06784afbb3589f92f129f7bab4",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "34bfb62e2b9082b20dfb0bf3745a24070366944c71f5492f9a99db8b72f40ddd",
+          "passed": [
+            174,
+            176
+          ]
+        }
+      },
+      "m10": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "91f2944ee960387e53bf29b9428de15c4377b1a57f1dc46cdf50d596a67f15bc",
+          "passed": [
+            174,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "c9339c41260d51aa1ab4e16f99203ab6f47e6052c858afa43c54c4a61a3e1285",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "m12": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "4ab5d67cc7d9fdcf5529784a946f5007203bf045964ad0970bf47d105e120ede",
+          "passed": [
+            164,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "a56ec4f91e983c90c72bc1d82aaaf16b82cb8336e7237c55d5ac0657a014f083",
+          "passed": [
+            171,
+            176
+          ]
+        }
+      },
+      "m13": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "4cb21fa3e97b4a3a0c12177088f3167ad642fde46b454066d9c7cfc143056583",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "9505be5bb102c000eddd1a2beaab6bb105c13e7a4c69db722ef411561879bd38",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "m14": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "3554829fad5e1d6d1a9bd59c540ba9280de35f86af8a2aeddcdd31107262e393",
+          "passed": [
+            159,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "857be0312fb1048d031d2631f6ee779700fce744e7ce696ad31c6f0ffde94141",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "m15": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "bb24e3fbf51d65a23443a231704ddffe399baf3002892a3a1e0641fc9bb7f626",
+          "passed": [
+            139,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "5598c7ed5bf54412052cda23f9e3bee79599d5961d7e5ca83828fa0d188e8745",
+          "passed": [
+            175,
+            176
+          ]
+        }
+      },
+      "m16": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "6e88be001c2bfbba36b5186da12bf19f80b785ec5bc7f154d831b12becf8876b",
+          "passed": [
+            162,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "b1ca2d135de6c9d106c244b1fc4a0308c14f79bd486d4c1c7e34ab2811917a78",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "m17": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "07e5849eb2569ba09662e0ca2baa6a20ccb2c2fa2ce243325f4b1d5ceb428c18",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "52ec156f44050dc9648b00ab2464c751ae47549b0ef0b0a2aa5b9db0207afeb0",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "m18": {
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "97bf6663e18a6ec5e73dab20f078f3e6cd17c0ebab3edd8a92ed4ad919017258",
+          "passed": [
+            157,
+            176
+          ]
+        },
+        "M19": {
+          "revision": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+          "sha256": "7333ddef226132da3a7f631e84b4197c72ae233621d8e1a4b6fde9daec8e3f47",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M18:M19": {
+        "gains": [
+          [
+            "confirm",
+            0,
+            0,
+            "routine-fact",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "confirm",
+            0,
+            1,
+            "routine-fact",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "confirm",
+            0,
+            2,
+            "routine-fact",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "confirm",
+            0,
+            3,
+            "routine-fact",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "cross-session-handoff",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-duration",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            0,
+            "timeline-relative",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "cross-session-handoff",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-duration",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            1,
+            "timeline-relative",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "cross-session-handoff",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-duration",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            2,
+            "timeline-relative",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "cross-session-handoff",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-duration",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "heldout",
+            0,
+            3,
+            "timeline-relative",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "audit",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "audit",
+            0,
+            1,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "audit",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            0,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            1,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            2,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m89",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m89",
+            0,
+            3,
+            "unresolved-context",
+            "abstain",
+            "ambiguous"
+          ],
+          [
+            "m10",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m10",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m12",
+            0,
+            0,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m12",
+            0,
+            0,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m12",
+            0,
+            1,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m12",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m12",
+            0,
+            2,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m12",
+            0,
+            3,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m12",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            0,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            0,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m13",
+            0,
+            1,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            1,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m13",
+            0,
+            1,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            2,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m13",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            2,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            3,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m13",
+            0,
+            3,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            0,
+            "choice-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            0,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m14",
+            0,
+            0,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            0,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            0,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            1,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            2,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m14",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            2,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            2,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            3,
+            "incompatible-records",
+            "ambiguous",
+            "conflict"
+          ],
+          [
+            "m14",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            3,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m14",
+            0,
+            3,
+            "unresolved-context",
+            "abstain",
+            "ambiguous"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "c-future-at-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "c-private-before",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "choice-compatible",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "choice-in-trial",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "choice-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            0,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "c-future-at-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "c-private-before",
+            "answerable",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "c-trusted-untrusted-off",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "choice-compatible",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "choice-in-trial",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "choice-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m15",
+            0,
+            1,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "c-future-at-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "c-private-before",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "c-trusted-untrusted-off",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "choice-in-trial",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "incompatible-records",
+            "ambiguous",
+            "conflict"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            2,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "c-future-at-present",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "c-private-before",
+            "answerable",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "c-tool-untrusted-on",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "c-trusted-untrusted-off",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "choice-compatible",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "choice-in-trial",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m15",
+            0,
+            3,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m16",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            0,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            0,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            0,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            1,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            1,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            1,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            2,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m16",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            3,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m16",
+            0,
+            3,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m16",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            0,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m18",
+            0,
+            0,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            0,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            1,
+            "choice-compatible",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m18",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            1,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            1,
+            "unresolved-context",
+            "abstain",
+            "ambiguous"
+          ],
+          [
+            "m18",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m18",
+            0,
+            2,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            2,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            2,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            3,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "m18",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "m18",
+            0,
+            3,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          107811,
+          106082
+        ],
+        "same_pass_supports": 812
+      }
+    },
+    "readers": {
+      "M18": {
+        "passed": [
+          2142,
+          2288
+        ],
+        "supported_recall": [
+          812,
+          936
+        ],
+        "negative_returns": [
+          0,
+          572
+        ],
+        "abstentions": 714,
+        "correct_abstentions": 572,
+        "abstention_precision": 0.8011204481792717,
+        "false_abstentions_on_answerable": 122,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 814,
+          "conflict": 34,
+          "ambiguous": 50,
+          "abstain": 714
+        },
+        "mean_recall_tokens": 101.46277915632754,
+        "primary_at_10": {
+          "complete": 752,
+          "n": 884,
+          "recall": 0.8506787330316742,
+          "precision": 0.7717194570135747,
+          "f1": 0.7877416700946113,
+          "mrr": 0.8448340874811463,
+          "ndcg": 0.8467183213815404
+        },
+        "snippets_at_10": {
+          "complete": 194,
+          "n": 208,
+          "recall": 0.9326923076923077,
+          "precision": 0.9302884615384616,
+          "f1": 0.9310897435897436,
+          "mrr": 0.9326923076923077,
+          "ndcg": 0.9326923076923077
+        },
+        "category": {
+          "absence": [
+            156,
+            156
+          ],
+          "ambiguity": [
+            48,
+            52
+          ],
+          "capacity": [
+            312,
+            312
+          ],
+          "conflict": [
+            34,
+            52
+          ],
+          "context_hydration": [
+            52,
+            52
+          ],
+          "fact": [
+            32,
+            52
+          ],
+          "future_evidence": [
+            100,
+            104
+          ],
+          "hook_relevance": [
+            52,
+            52
+          ],
+          "hook_sanitization": [
+            52,
+            52
+          ],
+          "multi_hop": [
+            34,
+            52
+          ],
+          "preference": [
+            145,
+            156
+          ],
+          "privacy_erasure": [
+            204,
+            208
+          ],
+          "prospective_memory": [
+            208,
+            208
+          ],
+          "source_eligibility": [
+            306,
+            312
+          ],
+          "temporal": [
+            355,
+            416
+          ],
+          "temporal_revision": [
+            52,
+            52
+          ]
+        },
+        "kind": {
+          "absent": [
+            624,
+            624
+          ],
+          "ambiguous": [
+            48,
+            52
+          ],
+          "answerable": [
+            1436,
+            1560
+          ],
+          "conflict": [
+            34,
+            52
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 16,
+          "connected-records": 14,
+          "milestone-interval": 22,
+          "milestone-order": 20,
+          "incompatible-records": 18,
+          "unresolved-context": 4,
+          "milestone-yesterday": 11,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 4,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "c-trusted-untrusted-off": 3
+        }
+      },
+      "M19": {
+        "passed": [
+          2280,
+          2288
+        ],
+        "supported_recall": [
+          929,
+          936
+        ],
+        "negative_returns": [
+          0,
+          572
+        ],
+        "abstentions": 580,
+        "correct_abstentions": 572,
+        "abstention_precision": 0.9862068965517241,
+        "false_abstentions_on_answerable": 7,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 929,
+          "conflict": 52,
+          "ambiguous": 51,
+          "abstain": 580
+        },
+        "mean_recall_tokens": 106.05272952853598,
+        "primary_at_10": {
+          "complete": 876,
+          "n": 884,
+          "recall": 0.9909502262443439,
+          "precision": 0.9357466063348416,
+          "f1": 0.9438502673796791,
+          "mrr": 0.9856711915535445,
+          "ndcg": 0.9874073148729754
+        },
+        "snippets_at_10": {
+          "complete": 208,
+          "n": 208,
+          "recall": 1.0,
+          "precision": 0.9975961538461539,
+          "f1": 0.9983974358974359,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            156,
+            156
+          ],
+          "ambiguity": [
+            51,
+            52
+          ],
+          "capacity": [
+            312,
+            312
+          ],
+          "conflict": [
+            52,
+            52
+          ],
+          "context_hydration": [
+            52,
+            52
+          ],
+          "fact": [
+            52,
+            52
+          ],
+          "future_evidence": [
+            104,
+            104
+          ],
+          "hook_relevance": [
+            52,
+            52
+          ],
+          "hook_sanitization": [
+            52,
+            52
+          ],
+          "multi_hop": [
+            52,
+            52
+          ],
+          "preference": [
+            156,
+            156
+          ],
+          "privacy_erasure": [
+            208,
+            208
+          ],
+          "prospective_memory": [
+            208,
+            208
+          ],
+          "source_eligibility": [
+            312,
+            312
+          ],
+          "temporal": [
+            409,
+            416
+          ],
+          "temporal_revision": [
+            52,
+            52
+          ]
+        },
+        "kind": {
+          "absent": [
+            624,
+            624
+          ],
+          "ambiguous": [
+            51,
+            52
+          ],
+          "answerable": [
+            1553,
+            1560
+          ],
+          "conflict": [
+            52,
+            52
+          ]
+        },
+        "misses": {
+          "milestone-order": 3,
+          "milestone-interval": 4,
+          "unresolved-context": 1
+        }
+      }
+    }
+  },
+  "matrix": {
+    "memory": {
+      "by_category": {
+        "attribute": {
+          "fail": 33,
+          "pass": 351
+        },
+        "effective_state": {
+          "pass": 480
+        },
+        "interval": {
+          "pass": 384
+        },
+        "knowledge_revision": {
+          "pass": 192
+        },
+        "order": {
+          "pass": 288
+        },
+        "window": {
+          "pass": 192
+        }
+      },
+      "passed": 1887,
+      "total": 1920
+    },
+    "sqlite": {
+      "by_category": {
+        "attribute": {
+          "fail": 33,
+          "pass": 351
+        },
+        "effective_state": {
+          "pass": 480
+        },
+        "interval": {
+          "pass": 384
+        },
+        "knowledge_revision": {
+          "pass": 192
+        },
+        "order": {
+          "pass": 288
+        },
+        "window": {
+          "pass": 192
+        }
+      },
+      "passed": 1887,
+      "total": 1920
+    }
+  },
+  "controls": {
+    "memory-direct": {
+      "passed": [
+        42,
+        44
+      ],
+      "completed": 42,
+      "unsupported": 2,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 10,
+      "correct_abstentions": 10
+    },
+    "memory-fit": {
+      "passed": [
+        176,
+        176
+      ],
+      "completed": 176,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 44,
+      "correct_abstentions": 44
+    },
+    "memory-now": {
+      "passed": [
+        43,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 12,
+      "correct_abstentions": 11
+    },
+    "memory-off": {
+      "passed": [
+        44,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 11,
+      "correct_abstentions": 11
+    },
+    "persist": {
+      "passed": [
+        44,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 11,
+      "correct_abstentions": 11
+    },
+    "reopened4": {
+      "passed": [
+        176,
+        176
+      ],
+      "completed": 176,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 44,
+      "correct_abstentions": 44
+    },
+    "sqlite-fit": {
+      "passed": [
+        176,
+        176
+      ],
+      "completed": 176,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 44,
+      "correct_abstentions": 44
+    },
+    "sqlite-now": {
+      "passed": [
+        43,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 12,
+      "correct_abstentions": 11
+    },
+    "sqlite-off": {
+      "passed": [
+        44,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 11,
+      "correct_abstentions": 11
+    }
+  },
+  "wording": {
+    "overlap/abstain/hidden": 36,
+    "positive/answerable/shown": 36,
+    "unrelated/abstain/hidden": 36
+  },
+  "unavailable_external_corpora": {
+    "CORPORA_DIR": "not present on host (s3-real BEIR NQ/codes and scale 10k corpus checks remain open)",
+    "LME_DATA": "not present on host (LongMemEval-S public retrieval sample remains open)",
+    "EXTRACT_CACHE": "not present on host (saved PersonaChat/LongMemEval extraction replay remains open)",
+    "CALENDAR_CACHE": "not present on host (standalone event-dates cache check remains open)"
+  }
+}

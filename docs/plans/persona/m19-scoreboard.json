@@ -1,0 +1,544 @@
+{
+  "schema": "m19-scoreboard-v1",
+  "candidate": "a97b16eacc8b59ab92624254746df7abfbbc1c8e3be88497fbdd1e0b6d11cbcc",
+  "baseline": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+  "baseline_runtime_equivalent": "5bb15a14746a10a5e8bc1bf29bc87d7d4fc693fc",
+  "decision": "hold_release",
+  "decision_summary": "M19 replaced closed lexical synonym lists with a compiled Princeton WordNet 3.0 lexicon (semantic.bin, 1,461,785 B static rodata) and a bounded Granite SpanAligner while preserving every M18 Track 1 (100k vector archive peak 303.1 MiB <= 512 MiB, 0 residual temp files) and Track 2 (Recall p50/p99 20.50/43.80 ms short and 27.20/56.79 ms long, 0/3,600 late vectors, Capture p99 10.90/7.69 ms < 15 ms, warm daemon peak 331.9 MiB, 14,899 acks/s /dev/shm) win. Disclosed quality rose from 2,142 to 2,280/2,288 (99.65%, +138/-0, 0/572 unsupported, 10/13 cohorts at 100%). Single blind sealed M19 independent scoring broke the five-milestone ~89% ceiling at 165/176 (93.75%, +8/-0 vs M18 157/176, 0/44 unsupported, 4/4 conflict, 12/12 preference, 4/4 multi_hop), 8 checks short of the >=173/176 release gate.",
+  "host_disclosure": {
+    "linux_container": "Linux 6.18.58 aarch64 GNU/Linux (Docker on Apple M2, 2 vCPUs, 8 GiB RAM, virtual overlayfs disk; rustc 1.100.1)",
+    "macos_host": "macOS ARM64 Apple M2 (8 cores, 24 GiB RAM)",
+    "hardware_differences_vs_m17_reference": "Linux measurements ran on a 2-vCPU ARM64 container without AVX-512 and on virtual overlayfs (bare fdatasync p50 0.21 ms) rather than bare-metal x86-64 AVX-512 NVMe. All M18 vs M19 comparisons are strictly paired on the same container and fixture."
+  },
+  "quality_file": "m19-quality.json",
+  "quality_sha256": "f12fe28281366620665544c214b7487896fda76e17eeccfb52fc76478ec01c64",
+  "disclosed": {
+    "groups": 13,
+    "histories": 52,
+    "m18_passed": [
+      2142,
+      2288
+    ],
+    "m19_passed": [
+      2280,
+      2288
+    ],
+    "m18_supported_recall": [
+      812,
+      936
+    ],
+    "m19_supported_recall": [
+      929,
+      936
+    ],
+    "m18_negative_returns": [
+      0,
+      572
+    ],
+    "m19_negative_returns": [
+      0,
+      572
+    ],
+    "gains": 138,
+    "losses": 0
+  },
+  "independent": {
+    "groups": 1,
+    "histories": 4,
+    "m18_passed": [
+      157,
+      176
+    ],
+    "m19_passed": [
+      165,
+      176
+    ],
+    "m18_supported_recall": [
+      57,
+      72
+    ],
+    "m19_supported_recall": [
+      63,
+      72
+    ],
+    "m18_negative_returns": [
+      0,
+      44
+    ],
+    "m19_negative_returns": [
+      0,
+      44
+    ],
+    "m19_abstention_precision": 0.8,
+    "m19_mean_recall_tokens": 94.56451612903226,
+    "target_passed": 173
+  },
+  "fixed_arrivals": {
+    "m18_short": {
+      "schedule": "short",
+      "query_sha256": "97590471dc9c36931165f0625362a77c9325200064c293544c4ba57e98e539c7",
+      "daemon_sha256": "3084fb2127958097378e869f73b25d6e2632910d456d18c8feaf4cea319487d8",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        331072,
+        331396,
+        343960
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 21.081560000027366,
+        "p95_ms": 34.46271500001785,
+        "p99_ms": 50.88508900001898
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.2395069999893167,
+        "p95_ms": 5.417475999990984,
+        "p99_ms": 8.368171000029179
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.979558999958499,
+        "p95_ms": 6.360833999991655,
+        "p99_ms": 10.775138999974843
+      }
+    },
+    "m19_short": {
+      "schedule": "short",
+      "query_sha256": "97590471dc9c36931165f0625362a77c9325200064c293544c4ba57e98e539c7",
+      "daemon_sha256": "f79c1bb69ebf25ce1567b1591fe3f2b36bee3cfb8afa1c95f30e59e26544f55f",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        330912,
+        331268,
+        331304
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 20.49633699999731,
+        "p95_ms": 32.2396789999857,
+        "p99_ms": 43.80417900000566
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.310807000048044,
+        "p95_ms": 4.890753999973185,
+        "p99_ms": 7.855516000006446
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.7059769999814307,
+        "p95_ms": 5.905848999987029,
+        "p99_ms": 10.903847999998106
+      }
+    },
+    "m18_long": {
+      "schedule": "long",
+      "query_sha256": "d8e35694d09ca8daee1e75c69dc7e9a696d8e57438fd2a8dffbf7d1d9decfcdf",
+      "daemon_sha256": "3084fb2127958097378e869f73b25d6e2632910d456d18c8feaf4cea319487d8",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        344460,
+        333040,
+        331900
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 27.405793000014,
+        "p95_ms": 39.875671999993756,
+        "p99_ms": 57.414350999920316
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 2.9949659999601863,
+        "p95_ms": 4.632506000007197,
+        "p99_ms": 7.16976799992608
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 3.8582569999334737,
+        "p95_ms": 5.823669000051268,
+        "p99_ms": 11.124766000079944
+      }
+    },
+    "m19_long": {
+      "schedule": "long",
+      "query_sha256": "d8e35694d09ca8daee1e75c69dc7e9a696d8e57438fd2a8dffbf7d1d9decfcdf",
+      "daemon_sha256": "f79c1bb69ebf25ce1567b1591fe3f2b36bee3cfb8afa1c95f30e59e26544f55f",
+      "cli_sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+      "daemon_peak_kib_by_trial": [
+        333852,
+        339844,
+        334276
+      ],
+      "recall": {
+        "attempts": 1800,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 27.197800999942956,
+        "p95_ms": 41.091725000001134,
+        "p99_ms": 56.789887999912025
+      },
+      "context": {
+        "attempts": 900,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 2.8833769999891956,
+        "p95_ms": 4.523712999912277,
+        "p99_ms": 7.05267199998616
+      },
+      "capture": {
+        "attempts": 300,
+        "failed": 0,
+        "late": 0,
+        "unavailable": 0,
+        "p50_ms": 4.011292999962279,
+        "p95_ms": 5.540210999924966,
+        "p99_ms": 7.688719999919158
+      }
+    }
+  },
+  "archives_linux": [
+    {
+      "build": "m19",
+      "vectors": "off",
+      "size": 1000,
+      "exit": 0,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 33732,
+      "report_peak_mib": 32.9,
+      "sampled_vmhwm_kib": 33732,
+      "sampled_vmhwm_mib": 32.9,
+      "sampled_rssanon_kib": 12044,
+      "sampled_rssanon_mib": 11.8,
+      "recall_p50_ms": 2.03,
+      "recall_p95_ms": 3.06,
+      "recall_p99_ms": 6.94,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m19",
+      "vectors": "off",
+      "size": 10000,
+      "exit": 0,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 69076,
+      "report_peak_mib": 67.5,
+      "sampled_vmhwm_kib": 69076,
+      "sampled_vmhwm_mib": 67.5,
+      "sampled_rssanon_kib": 30192,
+      "sampled_rssanon_mib": 29.5,
+      "recall_p50_ms": 1.3,
+      "recall_p95_ms": 3.25,
+      "recall_p99_ms": 28.05,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m19",
+      "vectors": "off",
+      "size": 100000,
+      "exit": 0,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 186032,
+      "report_peak_mib": 181.7,
+      "sampled_vmhwm_kib": 186032,
+      "sampled_vmhwm_mib": 181.7,
+      "sampled_rssanon_kib": 149240,
+      "sampled_rssanon_mib": 145.7,
+      "recall_p50_ms": 1.76,
+      "recall_p95_ms": 2.71,
+      "recall_p99_ms": 29.55,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m19",
+      "vectors": "on",
+      "size": 1000,
+      "exit": 0,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 292060,
+      "report_peak_mib": 285.2,
+      "sampled_vmhwm_kib": 292060,
+      "sampled_vmhwm_mib": 285.2,
+      "sampled_rssanon_kib": 227576,
+      "sampled_rssanon_mib": 222.2,
+      "recall_p50_ms": 7.73,
+      "recall_p95_ms": 15.29,
+      "recall_p99_ms": 16.8,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m19",
+      "vectors": "on",
+      "size": 10000,
+      "exit": 0,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 292568,
+      "report_peak_mib": 285.7,
+      "sampled_vmhwm_kib": 292568,
+      "sampled_vmhwm_mib": 285.7,
+      "sampled_rssanon_kib": 274548,
+      "sampled_rssanon_mib": 268.1,
+      "recall_p50_ms": 10.79,
+      "recall_p95_ms": 16.41,
+      "recall_p99_ms": 28.43,
+      "residual_tmp_files": []
+    },
+    {
+      "build": "m19",
+      "vectors": "on",
+      "size": 100000,
+      "exit": 0,
+      "passed": 44,
+      "cases": 44,
+      "report_peak_rss_kib": 310340,
+      "report_peak_mib": 303.1,
+      "sampled_vmhwm_kib": 310340,
+      "sampled_vmhwm_mib": 303.1,
+      "sampled_rssanon_kib": 266864,
+      "sampled_rssanon_mib": 260.6,
+      "recall_p50_ms": 14.95,
+      "recall_p95_ms": 52.19,
+      "recall_p99_ms": 59.76,
+      "residual_tmp_files": []
+    }
+  ],
+  "capacity_linux_pool64_10s": {
+    "overlayfs": {
+      "fdatasync_p50_ms": 0.21,
+      "m19_1agent_a_acks_s": 8046,
+      "m19_1agent_a_p50_ms": 1.35,
+      "m19_1agent_a_p99_ms": 11.35,
+      "m19_1agent_b_acks_s": 7327,
+      "m19_1agent_b_p50_ms": 1.33,
+      "m19_1agent_b_p99_ms": 10.13,
+      "m19_100agent_a_acks_s": 8936,
+      "m19_100agent_a_p50_ms": 10.36,
+      "m19_100agent_a_p99_ms": 25.24,
+      "m19_100agent_b_acks_s": 8818,
+      "m19_100agent_b_p50_ms": 10.5,
+      "m19_100agent_b_p99_ms": 25.24
+    },
+    "dev_shm_cpu_ceiling": {
+      "m19_100agent_a_acks_s": 14899,
+      "m19_100agent_a_p50_ms": 2.83,
+      "m19_100agent_a_p99_ms": 52.16,
+      "m19_100agent_b_acks_s": 14887,
+      "m19_100agent_b_p50_ms": 0.95,
+      "m19_100agent_b_p99_ms": 57.06
+    }
+  },
+  "cli_linux": {
+    "stripped_bytes": 1446720,
+    "sha256": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+    "exec_floor_ms": [
+      0.21,
+      0.25
+    ],
+    "unix_socket_ms": [
+      0.35,
+      0.38
+    ],
+    "loopback_tls_ms": [
+      0.63,
+      0.66
+    ]
+  },
+  "engine_by_query_length_ms": {
+    "8_cold": [
+      8.9,
+      11.3,
+      12.5
+    ],
+    "8_warm": [
+      2.7,
+      3.0,
+      3.3
+    ],
+    "16_cold": [
+      10.7,
+      13.2,
+      15.4
+    ],
+    "16_warm": [
+      3.0,
+      3.3,
+      3.6
+    ],
+    "32_cold": [
+      17.8,
+      19.1,
+      31.2
+    ],
+    "32_warm": [
+      3.8,
+      4.3,
+      4.6
+    ],
+    "64_cold": [
+      19.1,
+      19.6,
+      21.3
+    ],
+    "64_warm": [
+      3.7,
+      4.0,
+      4.4
+    ],
+    "128_cold": [
+      19.2,
+      19.7,
+      21.2
+    ],
+    "128_warm": [
+      4.2,
+      4.5,
+      4.8
+    ],
+    "512_cold": [
+      20.0,
+      22.0,
+      25.4
+    ],
+    "512_warm": [
+      5.5,
+      6.4,
+      7.1
+    ],
+    "late_vectors": [
+      0,
+      6000
+    ]
+  },
+  "verifier_cost_sqlite_us": {
+    "direct": [
+      20,
+      22,
+      25
+    ],
+    "nominal": [
+      25,
+      30,
+      33
+    ],
+    "missing": [
+      20,
+      24,
+      27
+    ],
+    "pair": [
+      127,
+      139,
+      149
+    ]
+  },
+  "workspace_linux": {
+    "passed": 1194,
+    "failed": 0,
+    "ignored": 6,
+    "ignored_separately_passed": 6,
+    "persona_pair_tests": 2,
+    "engineering_tests": 9,
+    "codegen_check": "pass",
+    "crash_loop_50": {
+      "cycles": 50,
+      "agents": 9,
+      "acknowledged": 105125,
+      "presence_checks": 187043,
+      "lost": 0,
+      "duplicated": 0
+    }
+  },
+  "traces": {
+    "std-sqlite": {
+      "passed": 7238,
+      "failed": 0,
+      "skipped": 61,
+      "vectors": true
+    },
+    "std-memory": {
+      "passed": 7238,
+      "failed": 0,
+      "skipped": 61,
+      "vectors": true
+    },
+    "std-sqlite-server": {
+      "passed": 7238,
+      "failed": 0,
+      "skipped": 61,
+      "vectors": true
+    },
+    "ext-sqlite-S7": {
+      "passed": 82,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-sqlite-S10": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-sqlite-S11": {
+      "passed": 122,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-memory-S10": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": true
+    },
+    "ext-lexical-S10": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "vectors": false
+    }
+  },
+  "open_checks": [
+    "blocklevel fault injection (dmsetup and /dev/loop-control unavailable in container)",
+    "network namespace isolation (unshare -n unavailable in container)",
+    "LazyFS physical power-loss check (unmounted in container)",
+    "CORPORA_DIR s3-real (BEIR NQ / codes) and 10k corpus scale benchmark (external corpus not present on host)",
+    "LME_DATA LongMemEval-S retrieval sample and EXTRACT_CACHE replay (external datasets not present on host)",
+    "bare-metal x86-64 AVX-512 + dedicated NVMe re-measurement of 100-agent durable capacity and long Recall medians"
+  ]
+}

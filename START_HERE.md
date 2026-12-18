@@ -1,23 +1,22 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
-Resume from branch `m18/evidence-latency-memory` (branched from
-[`main`](https://github.com/agenticorghq/agent-memory/tree/main) at `59fc8f2`,
-which is runtime-identical to M17 `a490083`). [PR #31](https://github.com/agenticorghq/agent-memory/pull/31)
+Resume from branch `m19/semantic-recall-verification` (branched from
+M18 at `5bb15a1`, which is runtime-identical to M18 `a416015`). [PR #31](https://github.com/agenticorghq/agent-memory/pull/31)
 contains the M1–M17 history.
 
-**M18 is complete on `m18/evidence-latency-memory` (not merged to `main`,
-not pushed). Release remains on hold.** [M19](#proposed-m19-work) is a
+**M19 is complete on `m19/semantic-recall-verification` (not merged to `main`,
+not pushed). Release remains on hold.** [M20](#proposed-m20-work) is a
 proposal. Work is paused here until the user asks to start it.
 
-The M18 measurements used frozen runtime commit `a416015`, paired against
-M17 baseline `59fc8f2`. The [M18 release assessment](docs/plans/persona/m18-results.md)
-and [M18 scoreboard](docs/plans/persona/m18-scoreboard.json) record the full
+The M19 measurements used frozen runtime commit `a97b16e`, paired against
+M18 baseline `a416015`. The [M19 release assessment](docs/plans/persona/m19-results.md)
+and [M19 scoreboard](docs/plans/persona/m19-scoreboard.json) record the full
 paired evidence and hardware disclosures.
 
 ## Resume a session
 
 1. On a new machine, clone `https://github.com/agenticorghq/agent-memory.git`
-   and check out the active branch (`m18/evidence-latency-memory` or `main`).
+   and check out the active branch (`m19/semantic-recall-verification` or `main`).
    In an existing checkout, check where you are and what has changed.
    Preserve existing work. If the branch or runtime has moved, inspect
    the newer commits before using the numbers below.
@@ -26,12 +25,12 @@ paired evidence and hardware disclosures.
    git status --short --branch
    git log -5 --oneline
    git log -1 --oneline -- apps crates proto migrations Cargo.toml Cargo.lock
-   git diff --stat a416015 -- apps crates proto migrations Cargo.toml Cargo.lock
+   git diff --stat a97b16e -- apps crates proto migrations Cargo.toml Cargo.lock
    ```
 
-2. Read the [M18 assessment](docs/plans/persona/m18-results.md) and the
-   [baseline](#m18-baseline-and-remaining-gaps). The [milestone index](docs/plans/persona/README.md)
-   holds the M1–M18 history. The [decision ledger](docs/REVIEW.md#current-decisions)
+2. Read the [M19 assessment](docs/plans/persona/m19-results.md) and the
+   [baseline](#m19-baseline-and-remaining-gaps). The [milestone index](docs/plans/persona/README.md)
+   holds the M1–M19 history. The [decision ledger](docs/REVIEW.md#current-decisions)
    and [specifications](docs/README.md) describe the product contract.
 3. If continuing milestone work, check for a newer plan or result first.
    For measurements, [reproduce the baseline](#reproduce-the-baseline).
@@ -58,96 +57,100 @@ all surfaces, including old snapshots and background work.
 | Extract, consolidate and maintain the store | [Pipeline](crates/agent-memory-server/src/pipeline.rs), [ingestion](crates/agent-memory-core/src/ingest), [extraction](crates/agent-memory-extract), [maintenance](crates/agent-memory-core/src/write/maintain.rs) |
 | Check behavior through the public contract | [Protocol](proto), [CLI and SDK](crates/agent-memory-cli), [benchmark](apps/agent-memory-bench), [persona fixtures and scoring](crates/agent-memory-testkit/src/persona) |
 
-## M18 baseline and remaining gaps
+## M19 baseline and remaining gaps
 
-The [paired service trials](docs/plans/persona/m18-service.md) ran
-12,000 scheduled operations across frozen M17 (`59fc8f2`) and M18 (`a416015`)
+The [paired service trials](docs/plans/persona/m19-service.md) ran
+`12,000` scheduled operations across frozen M18 (`a416015`) and M19 (`a97b16e`)
 on the same isolated 2-vCPU ARM64 Linux 6.18.58 container (`8 GiB` RAM,
-virtual overlayfs, no AVX-512). Recall times are median / p99. The
-[archive runs](docs/plans/persona/m18-scale.md) include compaction cleanup
-and the benchmark process. Keep these workloads separate.
+virtual overlayfs, no AVX-512). Recall times are median / p99. The archive
+runs include compaction cleanup and the benchmark process. Keep these
+workloads separate.
 
-| Measure (paired 2-vCPU Linux ARM64) | M17 | M18 | Goal |
+| Measure (paired 2-vCPU Linux ARM64) | M18 | M19 | Goal |
 | --- | ---: | ---: | ---: |
-| Short Recall, ms | 38.59 / 106.78 | 27.49 / 41.06 | <25 / <75 |
-| Long Recall, ms | 48.90 / 106.99 | 34.10 / 59.10 | <25 / <75 |
-| Late vectors (short / long, of 1,800 each) | 52 / 122 | 0 / 0 | 0 |
-| Capture p99, short / long schedule, ms | 21.56 / 17.33 | 11.13 / 10.45 | <15 each |
-| Warm daemon peak at 100k, MiB | 363.9 | 334.0 | ≤512 |
-| Full vector archive peak at 100k, MiB | 736.9 | 297.5 | ≤512 |
-| Durable writes/s, 1 / 100 agents (overlayfs) | 5,053 / 4,175 | 5,141 / 5,065 | 2,000 / 10,000 |
-| Durable writes/s, 100 agents (`/dev/shm` ceiling) | 7,241 | 10,574 | 10,000 |
-| Disclosed histories (12 groups, 48 histories) | 1,954/2,112 | 1,985/2,112 | Track gains and losses |
-| Sealed M18 independent histories (4 new histories) | 156/176 | 157/176 | ≥173/176 |
-| Unsupported returns on those new histories | 0/44 | 0/44 | 0 |
+| Short Recall, ms | 21.08 / 50.89 | **20.50 / 43.80** | <25 / <75 |
+| Long Recall, ms | 27.41 / 57.41 | **27.20 / 56.79** | <25 / <75 |
+| Late vectors (short / long, of 1,800 each) | 0 / 0 | **0 / 0** | 0 |
+| Capture p99, short / long schedule, ms | 10.78 / 11.12 | **10.90 / 7.69** | <15 each |
+| Warm daemon peak at 100k, MiB | 336.4 | **331.9** | ≤512 |
+| Full vector archive peak at 100k, MiB | 297.5 (M18 run) | **303.1** (0 resid tmp) | ≤512 |
+| Durable writes/s, 1 / 100 agents (overlayfs) | — | **8,046 / 8,936** | 2,000 / 10,000 |
+| Durable writes/s, 100 agents (`/dev/shm` ceiling) | — | **14,899** | 10,000 |
+| Disclosed histories (13 groups, 52 histories) | 2,142/2,288 | **2,280/2,288 (+138 / −0)** | Track gains and losses |
+| Sealed M19 independent histories (4 new histories) | 157/176 (89.2%) | **165/176 (93.75%, +8 / −0)** | ≥173/176 |
+| Unsupported returns on those new histories | 0/44 | **0/44** | 0 |
 
-**Track 1 passed; Track 2 delivered major wins; Track 3 missed the independent
-quality gate.**
+**M19 broke the `~89%` unseen generalization ceiling while preserving all
+M18 memory and performance wins, but finished `8` checks short of the
+`≥ 173/176` release gate.**
 
-* **Track 1 (Secure-deletion memory — PASS):** [Anonymous unlinked SQLite VFS](crates/agent-memory-store-sqlite/src/store/anon_vfs.rs)
-  and dedicated maintenance `VACUUM` in [compaction](crates/agent-memory-store-sqlite/src/store/vacuum.rs)
-  cut 100k vector archive peak RSS from `736.9` to `297.5 MiB` (`-59.6%`,
-  `214.5 MiB` under the `512 MiB` budget) and 100k lexical archive peak RSS
-  from `346.1` to `177.0 MiB`, with zero residual scratch files and fail-closed
-  `ENOSPC`/non-zero `nlink` guards. See [M18 memory trace](docs/plans/persona/m18-memory.md).
-* **Track 2 (Latency & durable capacity — MAJOR WIN):** Single-arena
-  BF16-pair SIMD encoder projections, L1-tiled `fused_glu`, `embed_first = true`,
-  lock-free `CommitPool`, inline foreground `Lanes`, `StoreManager` `RwLock` +
-  atomic hot paths, and cached `WriterSlot::sync_full` eliminated all `174` late
-  vectors (`0/3,600`), cut Recall p99 to `41.06 / 59.10 ms` (`0/3,600` calls
-  `> 75 ms`), brought Capture p99 under `15 ms` (`11.13 / 10.45 ms`), and raised
-  100-agent throughput to `5,065 acks/s` on virtual overlayfs (`10,574 acks/s`
-  on `/dev/shm`). Bare-metal x86-64 AVX-512 NVMe confirmation of `< 25 ms`
-  Recall medians and `10,000 acks/s` NVMe capacity remains open.
-* **Track 3 (Recall quality — BLOCKS RELEASE):** M18 gained `+31` passes (`0`
-  losses) across all 48 disclosed histories (`176/176` on disclosed M17,
-  `1,887/1,920` on both `evidence_matrix` backends, `108/108` on `m13-wording`),
-  but scored `157/176` (`+1` vs M17 `156/176`, `0/44` unsupported, `0` forbidden,
-  `0` missing rules, `69.8%` abstention precision) on the four sealed M18
-  independent histories (retained unconditionally on first run). All `19` misses
-  were abstentions (`14` answerable, `4` conflicts, `1` ambiguity) caused by
-  open-vocabulary phrasing outside closed lexical tables, confirming an empirical
-  `~89%` ceiling for closed-word-list verification across M14–M18. See
-  [M18 quality analysis](docs/plans/persona/m18-quality.md) and
-  [paired quality counts](docs/plans/persona/m18-quality.json).
+* **Semantic Recall verification (MAJOR BREAKTHROUGH — 8 CHECKS SHORT OF
+  GATE):** Replacing closed lexical synonym tables with a compiled
+  Princeton WordNet 3.0 binary lexicon (`semantic.bin`, `1,461,785` B
+  static rodata in `agent-memory-core`) and a bounded Granite `SpanAligner`
+  lifted all 52 disclosed histories from `2,142` to **`2,280/2,288`
+  (`99.65%`, `+138 / −0`, `0/572` unsupported, 10 of 13 cohorts at
+  `176/176`)** with `1,887/1,920` on both `evidence_matrix` backends and
+  `108/108` on `m13-wording`. On the four blind sealed M19 independent
+  histories (retained unconditionally on first run), M19 lifted frozen M18
+  from `157/176` (`89.2%`) to **`165/176` (`93.75%`, `+8 / −0`, `0/44`
+  unsupported, `80.0%` abstention precision, `4/4` conflict, `12/12`
+  preference, `4/4` multi-hop)** with **zero lexical-synonym misses**. All
+  `11` remaining misses are structural abstentions (`7` `chronology/`, `2`
+  fronted-preposition ambiguity, `2` multi-clause/container direct recall).
+  See [M19 quality analysis](docs/plans/persona/m19-quality.md) and
+  [paired quality counts](docs/plans/persona/m19-quality.json).
+* **Service latency, memory, and capacity preserved (ZERO OVERHEAD):**
+  Paired Linux ARM64 `arrivals.py` (`12,000` calls) confirmed `0/3,600`
+  late vectors, `20.50 / 43.80 ms` short Recall, `27.20 / 56.79 ms` long
+  Recall, `10.90 / 7.69 ms` Capture p99, `331.9 MiB` max warm daemon RSS,
+  `303.1 MiB` full 100k vector archive peak RSS (`0` residual scratch
+  files), and `14,899 acks/s` 100-agent `/dev/shm` throughput (`8,936
+  acks/s` overlayfs). Stripped Linux CLI stayed byte-identical to M17/M18
+  (`1,446,720` B, SHA-256 `59d704df...`).
 
-**Reliability evidence and open host checks.** The [M18 verification report](docs/plans/persona/m18-verification.md)
-records **1,186 passing Linux workspace tests with zero failures**, all six
-ignored tests passing separately, `persona_pair` (`2/2`), `engineering.rs`
-(`9/9`), `agent-memory-codegen check`, all eight trace suites (`7,238/0/61` ×3
-standard plus `S7 82`, `S10 54` ×3, `S11 122`), and 50 forced `kill -9` cycles
-(`116,607` acknowledged writes across 9 agents, `0` lost, `0` duplicated).
-Bare-metal x86-64 AVX-512 NVMe runs, external corpora (`CORPORA_DIR`,
-`LME_DATA`, `EXTRACT_CACHE`, `CALENDAR_CACHE`), `dmsetup`/loop block faults,
+**Reliability evidence and open host checks.** The [M19 verification report](docs/plans/persona/m19-verification.md)
+records **`1,194` passing Linux workspace tests with zero failures**, all
+`6` ignored tests passing separately, `persona_pair` (`2/2`),
+`engineering.rs` (`9/9`), `agent-memory-codegen check`, all `8` trace
+suites (`7,238/0/61` ×3 standard plus `S7 82`, `S10 54` ×3, `S11 122`), and
+`50` forced `kill -9` cycles (`105,125` acknowledged writes across 9
+agents, `187,043` presence checks, `0` lost, `0` duplicated). Bare-metal
+x86-64 AVX-512 NVMe runs, external corpora (`CORPORA_DIR`, `LME_DATA`,
+`EXTRACT_CACHE`, `CALENDAR_CACHE`), `dmsetup`/loop block faults,
 `unshare -n` namespace isolation, and LazyFS power-loss verification were
 unavailable on this host and remain open checks.
 
-## Proposed M19 work
+## Proposed M20 work
 
-Start with `docs/plans/persona/m19-architecture.md` and
-`docs/plans/persona/m19-plan.md`. Use the [M18 architecture](docs/plans/persona/m18-architecture.md)
-and [evaluation plan](docs/plans/persona/m18-plan.md) as templates.
+Start with `docs/plans/persona/m20-architecture.md` and
+`docs/plans/persona/m20-plan.md`, using [M19 architecture](docs/plans/persona/m19-architecture.md)
+and [M19 plan](docs/plans/persona/m19-plan.md) as templates. Seal four
+fresh M20 independent histories (moving M19's four histories into the
+regression suite) before modifying Recall code.
 
-1. **Replace closed-world lexical tables in Recall verification (Primary
-   release blocker).** Inspect all 19 [now disclosed M18 independent misses](docs/plans/persona/m18-independent/scenes.rs)
-   catalogued in [M18 quality](docs/plans/persona/m18-quality.md). Because
-   expanding static word tables (`location_verb`, `document`, `measured_unit`,
-   `opposite`, action synonyms) saturates near `~89%` on unseen histories while
-   memorizing disclosed groups, M19 should introduce a structured clause /
-   constituent normalizer paired with bounded local semantic/NLI entailment and
-   contradiction verification over the already-scoped candidate pool, preserving
-   `0/44` unsupported returns, provenance, conflict reporting, and `< 75 ms` p99.
-2. **Confirm Track 2 targets and open checks on the reference x86-64 NVMe
-   runner.** Re-run paired `arrivals.py`, `capacity`, external corpora
-   (`CORPORA_DIR`, `LME_DATA`, `EXTRACT_CACHE`, `CALENDAR_CACHE`), and
-   privileged fault suites (`dmsetup`/loop, `unshare -n`, LazyFS) on bare-metal
-   x86-64 AVX-512 NVMe hardware to confirm `< 25 ms` Recall p50 and
-   `≥ 10,000 acks/s` durable 100-agent throughput.
-3. **Fix pre-existing `fleet` bench panic and seal M19 histories.** Fix the
-   zero-divisor panic in [latency_store.rs](crates/agent-memory-testkit/src/latency_store.rs#L33)
-   observed during `fleet --memories 1000`, move M18's four independent histories
-   into the regression suite, and seal four fresh open-vocabulary M19 independent
-   histories before touching Recall code.
+1. **Close the final `8` checks to `≥ 173/176` via three general
+   structural fixes (Primary release blocker):**
+   - *Chronology clause structure & cross-conjunct anaphora (`7/11` sealed
+     M19 misses):* Parse prepositional scope inside `"Which came first on
+     <Scope>, A or B?"` and imperative `"Place <A> and <B> ... in date
+     order"`, resolve cross-conjunct `"its"` possessives inside compound
+     VPs (`"brought <Obj> ... and completed its ..."`), and allow WordNet
+     compound head-noun alignment (`"cloth"` ↔ `"tablecloth"`).
+   - *Fronted-preposition ambiguity (`2/11` sealed M19 misses):* Handle
+     leading `"At/In/On what ..."` interrogatives in
+     `decision/reports/ambiguity.rs`.
+   - *Multi-clause lead-in & container-subject direct recall (`2/11` sealed
+     M19 misses):* Carry declarative lead-in antecedents across `;
+     where/what/which ...` into elliptical objects (`"the spares"`), and
+     support container-subject `"Which container ... holds <Obj>?"`
+     queries in `decision/ground/`.
+2. **Confirm bare-metal x86-64 AVX-512 NVMe targets and open checks:**
+   Re-run paired `arrivals.py`, `capacity`, external corpora, and
+   privileged fault suites on bare-metal x86-64 AVX-512 NVMe hardware to
+   confirm `< 25 ms` long Recall p50 and `≥ 10,000 acks/s` NVMe capacity.
+3. **Fix pre-existing `fleet` bench panic:** Fix the zero-divisor panic in
+   [latency_store.rs](crates/agent-memory-testkit/src/latency_store.rs#L33).
 
 ## How to run a milestone
 
@@ -177,20 +180,20 @@ and [evaluation plan](docs/plans/persona/m18-plan.md) as templates.
 
 ## Reproduce the baseline
 
-Use the [M18 build and replay procedure](docs/plans/persona/m18-verification.md)
+Use the [M19 build and replay procedure](docs/plans/persona/m19-verification.md)
 and [full verification runbook](docs/plans/persona/verification.md).
-The M18 paired Linux suite ran inside an isolated 2-vCPU ARM64 Linux 6.18.58
+The M19 paired Linux suite ran inside an isolated 2-vCPU ARM64 Linux 6.18.58
 container (`8 GiB` RAM, virtual overlayfs, Rust `1.100.1`, Granite 384,
-Python 3.12, no AVX-512). Bare-metal reference measurements should use x86-64
+Python 3.11+, no AVX-512). Bare-metal reference measurements should use x86-64
 with AVX-512 and NVMe storage. A fresh checkout needs its own toolchain,
 model, corpora and replay inputs.
 
-From a clean M18 checkout (`a416015`), point `AGENT_MEMORY_MODEL_DIR` at the
+From a clean M19 checkout (`a97b16e`), point `AGENT_MEMORY_MODEL_DIR` at the
 [pinned local model](crates/agent-memory-embed/src/manifest.rs).
 These commands check the sealed manifest and run the core verification steps.
 
 ```sh
-sha256sum --check docs/plans/persona/m18-independent.sha256
+shasum -a 256 -c docs/plans/persona/m19-independent.sha256
 cargo fmt --all -- --check
 cargo run --locked --release -p agent-memory-codegen -- check
 AGENT_MEMORY_REQUIRE_MODEL=1 cargo test --locked --release --workspace \
