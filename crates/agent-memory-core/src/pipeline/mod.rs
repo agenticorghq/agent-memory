@@ -166,6 +166,7 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     }
     let claimed = leases.len() as u64 + forgot + indexed;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
+    let cons_plans = consolidate::plan(engine, store.as_ref(), &leases)?;
     let ctx = StageCtx {
         now,
         ids: engine.ids.clone(),
@@ -188,7 +189,7 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
                 JobKind::Reappraise => appraise::reappraise(txn, &lease, &ctx),
                 JobKind::Decay => Ok(()),
                 JobKind::Link => link::run(txn, &lease, &ctx),
-                JobKind::Consolidate => consolidate::run(txn, &lease, now),
+                JobKind::Consolidate => consolidate::apply(txn, &lease, cons_plans.get(&lease.job), &ctx),
                 // Never claimed here: extraction belongs to workers (ingestion §7).
                 JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect | JobKind::ForgetPerson => Ok(()),
             };

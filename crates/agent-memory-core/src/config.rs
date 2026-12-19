@@ -45,6 +45,14 @@ pub struct RecallConfig {
     /// it, `(from thread 'Billing retry')`. Only sessions with a title, a kind other than `main` or
     /// a fork point are named, so a store without threads renders exactly as before.
     pub source_tag: bool,
+    /// Maximum top authorized candidates evaluated by the local neural [`crate::ports::Verifier`].
+    pub verifier_top: usize,
+    /// Remaining deadline budget (ms) required to invoke the local neural verifier.
+    pub verifier_budget_ms: u64,
+    /// Whether live `Recall` invokes the configured neural [`crate::ports::Verifier`] synchronously.
+    /// Set `false` to run the verifier strictly in the asynchronous background consolidation pipeline
+    /// (`0 ms` live Recall overhead; pre-computed `LinkType::Contradicts` edges still surface in `O(1)`).
+    pub verify_on_read: bool,
 }
 
 impl Default for RecallConfig {
@@ -62,6 +70,9 @@ impl Default for RecallConfig {
             rerank_budget_ms: 30,
             rerank_best_budget_ms: 500,
             source_tag: true,
+            verifier_top: 6,
+            verifier_budget_ms: 35,
+            verify_on_read: true,
         }
     }
 }
@@ -76,6 +87,8 @@ impl RecallConfig {
             rerank_best_top: self.rerank_best_top.min(100),
             rerank_budget_ms: self.rerank_budget_ms.clamp(1, 10_000),
             rerank_best_budget_ms: self.rerank_best_budget_ms.clamp(1, 10_000),
+            verifier_top: self.verifier_top.min(24),
+            verifier_budget_ms: self.verifier_budget_ms.clamp(1, 10_000),
             ..self
         }
     }

@@ -225,6 +225,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         ..EngineConfig::default()
     };
     cfg.file.apply_engine(&mut engine_cfg);
+    if let Some(v) = cfg.file.bool("recall.verify_on_read") {
+        engine_cfg.recall.verify_on_read = v;
+    } else if let Ok(raw) = std::env::var("AGENT_MEMORY_VERIFY_ON_READ") {
+        engine_cfg.recall.verify_on_read = !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no");
+    }
     // P2 C1: `[worker] extractor = "command"` turns extraction jobs on and runs the built-in worker.
     let worker_plan = crate::extract_worker::plan(&cfg.file)?;
     engine_cfg.extract_jobs |= worker_plan.is_some();
@@ -267,6 +272,19 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         _ => None,
     };
+    #[cfg(feature = "embed")]
+    if let Some(dir) = cfg
+        .file
+        .str("recall.verifier_model_dir")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
+        .filter(|p| !p.as_os_str().is_empty())
+    {
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+        let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads)
+            .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
+        engine = engine.with_verifier(Arc::new(verifier));
+    }
     #[cfg(feature = "embed")]
     let rerank = if rerank_on {
         use agent_memory_embed::rerank::ManagedReranker;

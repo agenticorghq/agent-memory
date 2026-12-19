@@ -1,17 +1,25 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
-Resume from branch `m19/semantic-recall-verification` (branched from
-M18 at `5bb15a1`, which is runtime-identical to M18 `a416015`). [PR #31](https://github.com/agenticorghq/agent-memory/pull/31)
-contains the M1–M17 history.
+## Current Active Branch · `v2/semantic-memory` (Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
-**M19 is complete on `m19/semantic-recall-verification` (not merged to `main`,
-not pushed). Release remains on hold.** [M20](#proposed-m20-work) is a
-proposal. Work is paused here until the user asks to start it.
+**Active work has pivoted from M19's 25k-line rule verifiers onto `v2/semantic-memory`** (branched from M19 `1f5c09b`, which remains preserved untouched on `m19/semantic-recall-verification`; neither branch is merged to `main` or pushed).
 
-The M19 measurements used frozen runtime commit `a97b16e`, paired against
-M18 baseline `a416015`. The [M19 release assessment](docs/plans/persona/m19-results.md)
-and [M19 scoreboard](docs/plans/persona/m19-scoreboard.json) record the full
-paired evidence and hardware disclosures.
+- **Architecture & Results:** Read [v2 Architecture](docs/plans/v2-semantic-memory-architecture.md) and [v2 Results & CPU Pareto Benchmarks](docs/plans/v2-semantic-memory-results.md).
+- **What changed (`−27,535` lines deleted, `−1.46 MB` `semantic.bin` removed, `0` crates added to `Cargo.lock`):**
+  1. Replaced the legacy 25,140-line English syntax verifiers (`read/recall/{decision,chronology}`) with clean hexagonal ports (`ports::Verifier`, `ports::MemoryCurator`) and a ~1,143-line deterministic scoping + neural verification layer (`read/recall/decision/`).
+  2. Added pure-Rust CPU SIMD `BertVerifier` (`crates/agent-memory-embed/src/verifier.rs`, `#![forbid(unsafe_code)]`, `<= 1e-6` PyTorch parity, zero GPU/Python/ONNX runtime) plus zero-leakage training & KL-distillation tooling (`tools/train-verifier/train.py`).
+  3. Built **async background self-maintaining consolidation** (`pipeline/consolidate.rs` + `write/reconcile.rs`) that pre-computes `LinkType::Contradicts` / `LinkType::Supports` edges, supersessions, and probationary relationship/identity updates off-transaction (`recall.verify_on_read = false` runs live `Recall` with **`0 ms`** sync ML overhead at `p50 3.9–6.7 ms` CPU).
+- **Measured Pure-CPU Pareto Frontier (zero rules, `0` unsupported returns across all modes):**
+  - **Async-Only (`verify_on_read=false`, `0 ms` live ML):** `157/176` (`89.2%`) 4-split, `156/176` (`88.6%`, `100%` recall@10) `m19-independent`, `p50 3.9–6.7 ms / p95 14.1–18.0 ms`.
+  - **KL-Distilled 4.4M `verifier-tiny-v2` (`17.5 MB`, `1.1 ms` CPU):** `152/176` (`86.4%`) 4-split, `150/176` (`85.2%`) `m19-independent`, `p50 3.6–10.2 ms / p95 13.4–20.0 ms`.
+  - **22M `verifier-v2` (`87 MB`, `12.9 ms` 4-pair CPU):** `161/176` (`91.5%`, `heldout 42/44 = 95.5%`) 4-split, **`163/176` (`92.6%`, `0` unsupported, `0` forbidden)** `m19-independent` (vs. M18 `157/176` and M19 `165/176`), `p50 11.5–13.6 ms / p95 63.3–73.6 ms`.
+- **Cached local models (untracked in Git):** `~/.cache/agent-memory/models/{granite-r2, verifier-v2, verifier-tiny-v2}`.
+
+---
+
+## Previous Milestone Snapshot · M19 (`m19/semantic-recall-verification`, Preserved Untouched)
+
+M19 is preserved on `m19/semantic-recall-verification` (`1f5c09b`, frozen runtime `a97b16e`, branched from M18 at `5bb15a1`). [PR #31](https://github.com/agenticorghq/agent-memory/pull/31) contains the M1–M17 history. The [M19 release assessment](docs/plans/persona/m19-results.md) and [M19 scoreboard](docs/plans/persona/m19-scoreboard.json) record the full paired evidence and hardware disclosures.
 
 ## Resume a session
 
@@ -52,9 +60,9 @@ all surfaces, including old snapshots and background work.
 | --- | --- |
 | Authenticate, authorize and dispatch | [Server gateway](crates/agent-memory-server/src/gateway.rs), [core dispatch](crates/agent-memory-core/src/dispatch/mod.rs) |
 | Hydrate rules, identity, state and reminders | [Context](crates/agent-memory-core/src/read/context.rs), [brief](crates/agent-memory-core/src/read/brief), [reminders](crates/agent-memory-core/src/read/reminders.rs) |
-| Find, verify and pack cited evidence within budget | [Recall](crates/agent-memory-core/src/read/recall/mod.rs), [decision](crates/agent-memory-core/src/read/recall/decision.rs), [chronology](crates/agent-memory-core/src/read/recall/chronology.rs), [packing](crates/agent-memory-core/src/read/recall/pack.rs) |
-| Capture episodes, remember facts and apply revisions | [Capture](crates/agent-memory-core/src/write/capture.rs), [Remember](crates/agent-memory-core/src/write/remember.rs), [revision](crates/agent-memory-core/src/write/revise.rs) |
-| Extract, consolidate and maintain the store | [Pipeline](crates/agent-memory-server/src/pipeline.rs), [ingestion](crates/agent-memory-core/src/ingest), [extraction](crates/agent-memory-extract), [maintenance](crates/agent-memory-core/src/write/maintain.rs) |
+| Find, verify and pack cited evidence within budget | [Recall](crates/agent-memory-core/src/read/recall/mod.rs), [decision](crates/agent-memory-core/src/read/recall/decision/mod.rs), [neural verifier](crates/agent-memory-embed/src/verifier.rs), [packing](crates/agent-memory-core/src/read/recall/pack.rs) |
+| Capture episodes, remember facts, reconcile and apply revisions | [Capture](crates/agent-memory-core/src/write/capture.rs), [Remember](crates/agent-memory-core/src/write/remember.rs), [reconcile](crates/agent-memory-core/src/write/reconcile.rs), [revision](crates/agent-memory-core/src/write/revise.rs) |
+| Extract, asynchronously consolidate and maintain the store | [Pipeline](crates/agent-memory-server/src/pipeline.rs), [consolidate](crates/agent-memory-core/src/pipeline/consolidate.rs), [ingestion](crates/agent-memory-core/src/ingest), [extraction](crates/agent-memory-extract), [maintenance](crates/agent-memory-core/src/write/maintain.rs) |
 | Check behavior through the public contract | [Protocol](proto), [CLI and SDK](crates/agent-memory-cli), [benchmark](apps/agent-memory-bench), [persona fixtures and scoring](crates/agent-memory-testkit/src/persona) |
 
 ## M19 baseline and remaining gaps

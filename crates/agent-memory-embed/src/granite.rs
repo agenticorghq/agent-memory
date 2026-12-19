@@ -21,7 +21,7 @@ use crate::stfile::StFile;
 
 #[cfg(test)]
 mod attention;
-mod short;
+pub(crate) mod short;
 
 use short::{Act, PackedInput, PackedWeight};
 

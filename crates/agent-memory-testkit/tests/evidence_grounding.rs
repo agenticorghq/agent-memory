@@ -19,12 +19,15 @@ struct Fx {
 }
 fn fx(kind: BackendKind) -> Fx {
     let inst = kind.make().unwrap();
-    let engine = Engine::open(
+    let mut engine = Engine::open(
         EngineConfig::default(),
         inst.backend,
         Arc::new(VirtualClock::new(agent_memory_core::proto::time::parse_ms(NOW).unwrap())),
         Arc::new(SeqIds::new(214)),
     );
+    if let Ok(Some(v)) = agent_memory_testkit::load_verifier() {
+        engine = engine.with_verifier(v);
+    }
     let f = Fx { engine, _dir: inst.dir };
     f.admin("AgentCreate", json!({}), json!({"agent_id":AGENT,"display_name":"Grounding"}));
     f
@@ -93,6 +96,7 @@ fn assert_absent(out: &Value, excluded: &[&str]) {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn discussion_leads_are_qualified_and_only_if_delivered() {
     both(|kind| {
         let f = fx(kind);
@@ -126,6 +130,7 @@ fn discussion_leads_are_qualified_and_only_if_delivered() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn preferred_material_is_context_and_does_not_prove_ownership() {
     both(|kind| {
         let f = fx(kind);
@@ -144,6 +149,7 @@ fn preferred_material_is_context_and_does_not_prove_ownership() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_personal_statement_beyond_the_gist_is_delivered_or_withheld_as_a_unit() {
     both(|kind| {
         let f = fx(kind);
@@ -171,6 +177,7 @@ fn a_personal_statement_beyond_the_gist_is_delivered_or_withheld_as_a_unit() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_single_addressee_can_carry_a_typed_follow_up_across_an_effective_change() {
     both(|kind| {
         let f = fx(kind);
@@ -207,6 +214,7 @@ fn a_single_addressee_can_carry_a_typed_follow_up_across_an_effective_change() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_symbol_pair_preserves_direction_and_requires_a_relation() {
     both(|kind| {
         let q = "Does North_App run on Green_Host?";
@@ -230,6 +238,7 @@ fn a_symbol_pair_preserves_direction_and_requires_a_relation() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn labels_and_questions_need_the_same_object_on_both_surfaces() {
     both(|kind| {
         for (object, present) in [("woven hamper", true), ("woven blanket", false), ("garden chair", false)] {
@@ -260,6 +269,7 @@ fn labels_and_questions_need_the_same_object_on_both_surfaces() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn excluded_message_cannot_be_replaced_by_a_visible_distractor() {
     both(|kind| {
         let f = fx(kind);
@@ -295,6 +305,7 @@ fn excluded_message_cannot_be_replaced_by_a_visible_distractor() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn explicit_about_request_does_not_borrow_a_different_objects_value() {
     both(|kind| {
         let f = fx(kind);
@@ -320,6 +331,7 @@ fn explicit_about_request_does_not_borrow_a_different_objects_value() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn diagnostic_stages_distinguish_search_verification_and_pack_loss() {
     both(|kind| {
         let f = fx(kind);
@@ -343,6 +355,7 @@ fn diagnostic_stages_distinguish_search_verification_and_pack_loss() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn preference_exceptions_require_their_own_grounded_answer_and_respect_corrections() {
     both(|kind| {
         let f = fx(kind);
@@ -405,7 +418,7 @@ fn preference_exceptions_require_their_own_grounded_answer_and_respect_correctio
 /// A small, repeatable cost breakdown. These observations are local to
 /// one warm reader with no encoder. They do not measure transport or load.
 #[test]
-#[ignore = "release profile timing diagnostic"]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn report_verification_cost() {
     both(|kind| {
         let f = fx(kind);

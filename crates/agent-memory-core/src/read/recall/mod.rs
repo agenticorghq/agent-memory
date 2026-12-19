@@ -10,7 +10,6 @@
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
 mod admission;
-mod chronology;
 pub mod dates;
 mod decision;
 pub mod episodes;
@@ -591,12 +590,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ranked.clear();
     }
     let mut proof = decision::Proof::default();
-    let aligner = if gens.vector && !vector_as_of {
-        decision::semantic::SpanAligner::new(ctx.engine.embedder.as_deref(), Some(hard.unwrap_or(cutoff)))
-    } else {
-        decision::semantic::SpanAligner::disabled()
-    };
     let link_scope = (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref());
+    let verify_deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS))));
     let choice = decision::decide(
         txn,
         plan,
@@ -606,19 +601,18 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ambiguous,
         historical,
         t,
-        &kinds,
-        k as usize,
         &mut proof,
         &ranked,
         &snippets,
         &speakers,
-        &v_hits,
         &lex,
         link_scope,
-        &aligner,
+        ctx.engine.verifier.as_deref(),
+        &rc,
+        verify_deadline,
+        &mut degraded,
     )?;
     proof.annotate(&mut notes);
-    let choice = decision::episode_context(choice, &query, &input.about, &snippets);
     tr.evidence.question = plan.question();
     tr.evidence.review = proof.review;
     tr.evidence.eligible_memories = ranked.len();

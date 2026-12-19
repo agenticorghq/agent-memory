@@ -34,7 +34,7 @@ impl Act {
 
 /// Abramowitz & Stegun 7.1.26 (`|err| <= 1.5e-7`).
 #[inline(always)]
-fn erff_approx(x: f32) -> f32 {
+pub(crate) fn erff_approx(x: f32) -> f32 {
     let sign = if x < 0.0 { -1.0 } else { 1.0 };
     let a = x.abs();
     let t = 1.0 / (1.0 + 0.3275911 * a);
@@ -73,7 +73,7 @@ fn preferred_mr() -> usize {
 /// Pre-packed linear weight matrix (`tile_n = 2 * F32_LANES`).
 /// - `Bf16Pairs`: `[outputs / tile_n, depth, tile_n / 2]` of `u32`, word `j` = `(hi << 16) | lo`.
 /// - `F32`: `[outputs / tile_n, depth, tile_n]` of `f32`.
-pub(super) enum PackedWeight {
+pub(crate) enum PackedWeight {
     Bf16Pairs {
         data: Vec<u32>,
         outputs: usize,
@@ -90,13 +90,13 @@ pub(super) enum PackedWeight {
 
 /// Reusable pre-packed activations (`[panel_offsets, depth, panel_mr]`) shared across threads
 /// without per-block repacking or strided cache-line misses.
-pub(super) struct PackedInput {
+pub(crate) struct PackedInput {
     buf: Vec<f32>,
     panels: Vec<(usize, usize, usize)>, // (token_start, mr, buf_offset)
 }
 
 impl PackedInput {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             buf: Vec::new(),
             panels: Vec::new(),
@@ -191,7 +191,7 @@ impl PackedWeight {
         }
     }
 
-    pub(super) fn from_f32_rows(raw: &[f32], outputs: usize, depth: usize) -> Self {
+    pub(crate) fn from_f32_rows(raw: &[f32], outputs: usize, depth: usize) -> Self {
         let pref = preferred_tile_n();
         let tile_n = if outputs % pref == 0 {
             pref
@@ -248,9 +248,20 @@ impl PackedWeight {
         self.outputs() / self.tile_n()
     }
 
+    /// Single-threaded SIMD matmul (zero nested rayon splitting or scratch allocation), ideal when
+    /// outer callers already parallelize across batch items.
+    pub(crate) fn matmul_single(&self, x: &[f32], tokens: usize, y: &mut [f32], add: bool, xp: &mut PackedInput) {
+        let outputs = self.outputs();
+        let depth = self.depth();
+        debug_assert_eq!(x.len(), tokens * depth);
+        debug_assert_eq!(y.len(), tokens * outputs);
+        xp.pack(x, tokens, depth);
+        self.run_block_range_packed(xp, 0..self.blocks(), y, outputs, add);
+    }
+
     /// Computes `y = x * W^T` (or `y += x * W^T` when `add == true`) for `x: [tokens, depth]`
     /// and `y: [tokens, outputs]`. Packs `x` once into `xp`.
-    pub(super) fn matmul(&self, x: &[f32], tokens: usize, y: &mut [f32], add: bool, xp: &mut PackedInput, scratch: &mut Vec<f32>) {
+    pub(crate) fn matmul(&self, x: &[f32], tokens: usize, y: &mut [f32], add: bool, xp: &mut PackedInput, scratch: &mut Vec<f32>) {
         let outputs = self.outputs();
         let depth = self.depth();
         let tile_n = self.tile_n();

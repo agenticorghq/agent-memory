@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use agent_memory_testkit::persona::{self, Config, Mode, Split};
-use agent_memory_testkit::{load_embedder, BackendKind, RunOptions};
+use agent_memory_testkit::{load_embedder, load_verifier, BackendKind, RunOptions};
 use serde_json::Value;
 
 const USAGE: &str = "usage: agent-memory-bench persona --out <report.json>
@@ -188,6 +188,7 @@ pub(super) fn run<'a>(args: impl IntoIterator<Item = &'a str>) -> Result<i32, St
             return Err("--vectors on requires a real embedding model; set AGENT_MEMORY_MODEL_DIR".into());
         }
     }
+    options.verifier = load_verifier().map_err(|error| format!("loading semantic verifier model: {error}"))?;
 
     let report = persona::run(&options, &arguments.config)?;
     let code = exit_code(&report, arguments.strict)?;

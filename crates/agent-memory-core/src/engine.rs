@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, IdSource, Reranker};
+use crate::ports::{Clock, Embedder, IdSource, MemoryCurator, Reranker, Verifier};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -148,6 +148,10 @@ pub struct Engine {
     pub(crate) reranker: Option<Arc<dyn Reranker>>,
     /// The best cross-encoder, used when the call's deadline leaves its budget.
     pub(crate) reranker_best: Option<Arc<dyn Reranker>>,
+    /// Local neural semantic verifier (read path, replaces rule-based English verifiers).
+    pub(crate) verifier: Option<Arc<dyn Verifier>>,
+    /// Background self-maintaining memory curator (write/sleep reconciliation).
+    pub(crate) curator: Option<Arc<dyn MemoryCurator>>,
     /// C4c: where `source read` fetches `file:` and `repo:` documents itself.
     pub(crate) workspace: Option<Arc<dyn crate::workspace::Workspace>>,
     pub(crate) codes: Codes,
@@ -201,6 +205,8 @@ impl Engine {
             embedder: None,
             reranker: None,
             reranker_best: None,
+            verifier: None,
+            curator: None,
             workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
@@ -246,6 +252,28 @@ impl Engine {
     pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Engine {
         self.reranker = Some(reranker);
         self
+    }
+
+    /// Sets the local neural semantic verifier for Recall support/conflict/abstention decisions.
+    pub fn with_verifier(mut self, verifier: Arc<dyn Verifier>) -> Engine {
+        self.verifier = Some(verifier);
+        self
+    }
+
+    /// The neural semantic verifier, if one is configured.
+    pub fn verifier(&self) -> Option<&Arc<dyn Verifier>> {
+        self.verifier.as_ref()
+    }
+
+    /// Sets the background self-maintaining memory curator for write-time reconciliation.
+    pub fn with_curator(mut self, curator: Arc<dyn MemoryCurator>) -> Engine {
+        self.curator = Some(curator);
+        self
+    }
+
+    /// The background memory curator, if one is configured.
+    pub fn curator(&self) -> Option<&Arc<dyn MemoryCurator>> {
+        self.curator.as_ref()
     }
 
     /// The embedder, if one is configured.
@@ -448,6 +476,54 @@ impl Engine {
     /// The agent's open store; `None` when the agent does not exist or is not active.
     pub fn store(&self, agent: &str) -> Result<Option<Arc<dyn crate::storage::Store>>, crate::error::ApiError> {
         Ok(self.stores.active(&agent.to_string())?.map(|(_, s)| s))
+    }
+
+    /// Runs the configured [`MemoryCurator`] against `observation` and the agent's most recent
+    /// active memories, applying all validated actions transactionally (self-maintaining store).
+    pub fn reconcile_observation(
+        &self,
+        agent: &AgentId,
+        observation: &str,
+        max_existing: usize,
+    ) -> Result<crate::write::reconcile::ReconcileReport, crate::error::ApiError> {
+        let Some(curator) = self.curator.as_ref() else {
+            return Ok(Default::default());
+        };
+        let Some(store) = self.store(agent)? else {
+            return Err(crate::error::ApiError::not_found("agent not found"));
+        };
+        let now = self.now();
+        let existing: Vec<crate::ports::ExistingMemoryView> = {
+            let txn = store.read()?;
+            let mut q = crate::storage::MemoryQuery::new(crate::storage::MemoryFilter::current(now));
+            q.limit = max_existing.clamp(1, 200) as u32;
+            let rows = txn.query(&q)?.items;
+            rows.into_iter()
+                .filter(|m| !m.is_rule())
+                .map(|m| {
+                    let kind = m.kind();
+                    crate::ports::ExistingMemoryView {
+                        r#ref: m.r#ref,
+                        kind,
+                        text: m.text,
+                        valid_from_ms: m.valid_from,
+                    }
+                })
+                .collect()
+        };
+        let actions = curator
+            .reconcile(observation, &existing)
+            .map_err(|e| crate::error::ApiError::internal(format!("curator: {e}")))?;
+        if actions.is_empty() {
+            return Ok(Default::default());
+        }
+        let ids = self.ids.clone();
+        let (report, _) = self
+            .lanes
+            .submit(agent, store, crate::runtime::lanes::Priority::Pipeline, move |txn| {
+                crate::write::reconcile::apply_actions(txn, &actions, &ids, now, "curator:local")
+            })?;
+        Ok(report)
     }
 
     /// Graceful shutdown of the stores, after the workers stopped (server and CLI §6.3).

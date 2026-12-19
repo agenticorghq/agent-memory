@@ -5,7 +5,13 @@ use std::collections::HashMap;
 
 use agent_memory_proto::v1::RecallEventSpan;
 
-use super::{chronology, MemRid, Memory, Snippet};
+use super::{MemRid, Memory, Snippet};
+
+/// Signed UTC calendar-day difference between two millisecond timestamps (`last - first`).
+pub(super) fn elapsed_days(first_ms: i64, last_ms: i64) -> i64 {
+    const DAY_MS: i64 = 86_400_000;
+    last_ms.div_euclid(DAY_MS) - first_ms.div_euclid(DAY_MS)
+}
 
 pub(in crate::read::recall) enum Decision {
     Answerable,
@@ -15,23 +21,17 @@ pub(in crate::read::recall) enum Decision {
     Corroborated(MemRid, usize),
     Alternatives([MemRid; 2]),
     Linked([MemRid; 2]),
-    RoleContext {
-        anchor: MemRid,
-        credential: Option<MemRid>,
-    },
     Supported {
         memories: Vec<MemRid>,
         snippets: Vec<usize>,
         conflict: bool,
     },
     Pair([MemRid; 2]),
-    Observations([MemRid; 2]),
 }
 
 /// Keep dependent evidence atomic until packing has applied its limits.
 pub(in crate::read::recall) enum Comparison {
     Verified(RecallEventSpan),
-    Observations,
     Reports(usize),
 }
 
@@ -39,18 +39,14 @@ impl Comparison {
     pub(in crate::read::recall) fn required(&self) -> usize {
         match self {
             Self::Reports(n) => *n,
-            Self::Verified(_) | Self::Observations => 2,
+            Self::Verified(_) => 2,
         }
     }
 
-    pub(in crate::read::recall) fn deliver(self, warnings: &mut Vec<String>) -> Option<RecallEventSpan> {
+    pub(in crate::read::recall) fn deliver(self, _warnings: &mut Vec<String>) -> Option<RecallEventSpan> {
         match self {
             Self::Reports(_) => None,
             Self::Verified(span) => Some(span),
-            Self::Observations => {
-                warnings.push("event_span_unverified".into());
-                None
-            }
         }
     }
 }
@@ -109,19 +105,6 @@ impl Decision {
                 snippets.clear();
                 ("answerable", Some(Comparison::Reports(ids.len())))
             }
-            Self::RoleContext { anchor, credential } => {
-                ranked.retain(|(m, _)| m.rid == anchor || Some(m.rid) == credential);
-                snippets.clear();
-                if ranked.len() == 2 && ranked[0].0.rid != anchor {
-                    ranked.swap(0, 1);
-                }
-                let note = notes.entry(anchor).or_default();
-                if !note.is_empty() {
-                    note.push(' ');
-                }
-                note.push_str("(role identified, scope of permission unverified)");
-                ("ambiguous", Some(Comparison::Reports(1 + usize::from(credential.is_some()))))
-            }
             Self::Abstain => {
                 ranked.clear();
                 snippets.clear();
@@ -145,23 +128,9 @@ impl Decision {
                     ("answerable", None)
                 }
             }
-            Self::Pair(ids) | Self::Observations(ids) => {
+            Self::Pair(ids) => {
                 ranked.retain(|(m, _)| ids.contains(&m.rid));
                 snippets.clear();
-                if matches!(self, Self::Observations(_)) {
-                    if ranked.len() != 2 || ranked[0].0.rid == ranked[1].0.rid {
-                        ranked.clear();
-                        return ("abstain", None);
-                    }
-                    // Keep retrieval order. Charge the caution to the first
-                    // line so even text-only clients see the qualification.
-                    let note = notes.entry(ranked[0].0.rid).or_default();
-                    if !note.is_empty() {
-                        note.push(' ');
-                    }
-                    note.push_str("(related observations, order and interval unverified)");
-                    return ("answerable", Some(Comparison::Observations));
-                }
                 // Comparisons have an intrinsic order. Preserve retrieval scores
                 // but present the same sequence in both output formats.
                 if ranked.len() == 2 && ranked[0].0.rid != ids[0] {
@@ -171,7 +140,7 @@ impl Decision {
                     ranked.clear();
                     return ("abstain", None);
                 };
-                let Ok(days) = u32::try_from(chronology::elapsed_days(first.valid_from, last.valid_from)) else {
+                let Ok(days) = u32::try_from(elapsed_days(first.valid_from, last.valid_from)) else {
                     ranked.clear();
                     return ("abstain", None);
                 };

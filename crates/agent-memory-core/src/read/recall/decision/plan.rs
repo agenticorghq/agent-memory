@@ -1,7 +1,7 @@
 //! A query describes what we need to prove. A rank or an empty result from a
 //! particular generator must never change that requirement.
 
-use super::fts;
+use crate::text::fts;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(in crate::read::recall) enum Intent {
@@ -15,7 +15,6 @@ pub(in crate::read::recall) enum Intent {
 pub(in crate::read::recall) struct Plan<'a> {
     pub query: &'a str,
     pub intent: Intent,
-    pub time: bool,
 }
 
 impl<'a> Plan<'a> {
@@ -43,6 +42,15 @@ impl<'a> Plan<'a> {
                 "days" | "order" | "first" | "yesterday" | "today" | "tomorrow" | "when" | "date"
             );
         }
+        comparison |= tokens
+            .windows(2)
+            .any(|w| (w[0].text == "came" && w[1].text == "first") || (w[0].text == "happened" && w[1].text == "first"))
+            || tokens.windows(3).any(|w| {
+                matches!(
+                    (w[0].text.as_str(), w[1].text.as_str(), w[2].text.as_str()),
+                    ("before", "or", "after") | ("after", "or", "before")
+                )
+            });
         let auxiliary = matches!(
             initial,
             "can"
@@ -102,16 +110,12 @@ impl<'a> Plan<'a> {
             Intent::Browse
         } else if question {
             Intent::Question
-        } else if (2..=8).contains(&tokens.len()) && !literal && !task {
+        } else if (1..=8).contains(&tokens.len()) && !literal && !task {
             Intent::Label
         } else {
             Intent::Browse
         };
-        Self {
-            query,
-            intent,
-            time: time || comparison || order_cmd,
-        }
+        Self { query, intent }
     }
 
     pub(in crate::read::recall) fn question(self) -> bool {

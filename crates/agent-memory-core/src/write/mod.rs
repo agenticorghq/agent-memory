@@ -19,6 +19,7 @@ pub mod maintain;
 pub mod merges;
 pub mod notes;
 pub mod outcomes;
+pub mod reconcile;
 pub mod reflect;
 pub mod remember;
 pub mod revise;

@@ -22,6 +22,7 @@ pub mod managed;
 pub mod manifest;
 pub mod rerank;
 pub mod stfile;
+pub mod verifier;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

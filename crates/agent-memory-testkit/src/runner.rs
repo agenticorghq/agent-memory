@@ -186,6 +186,9 @@ impl<'a> Runner<'a> {
         if let Some(e) = &opts.embedder {
             engine = engine.with_embedder(e.clone());
         }
+        if let Some(v) = &opts.verifier {
+            engine = engine.with_verifier(v.clone());
+        }
         let settle = mode == "settle";
         if !settle {
             engine.pause(None);
