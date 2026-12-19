@@ -6,6 +6,8 @@
 //! candidate pairs (`<= 1e-6` numerical parity against PyTorch).
 //!
 //! Automatically adapts via `config.json`'s `id2label` to:
+//! - 5-class Laya-style System-1 Memory Decision Model (`absent`, `supports`, `contradicts`,
+//!   `context_only`, `supersedes`)
 //! - 4-class Memory Verifier (`absent`, `supports`, `contradicts`, `context_only`)
 //! - 3-class standard NLI (`contradiction`, `entailment`, `neutral`)
 //! Works identically across both 22M `MiniLM-L6-H384` and 4.4M `BERT-Tiny L2-H128` checkpoints.
@@ -45,6 +47,7 @@ struct LabelMap {
     support: Option<usize>,
     contradict: Option<usize>,
     context_only: Option<usize>,
+    supersedes: Option<usize>,
 }
 
 impl LabelMap {
@@ -56,6 +59,7 @@ impl LabelMap {
             support: None,
             contradict: None,
             context_only: None,
+            supersedes: None,
         };
         if let Some(obj) = v.get("id2label").and_then(|x| x.as_object()) {
             for (k, val) in obj {
@@ -70,17 +74,22 @@ impl LabelMap {
                     map.contradict = Some(idx);
                 } else if name.contains("context") {
                     map.context_only = Some(idx);
+                } else if name.contains("supersed") || name.contains("replaces") || name.contains("invalidat") {
+                    map.supersedes = Some(idx);
                 }
             }
         }
         if map.num_labels == 0 {
             map.num_labels = v.get("num_labels").and_then(|x| x.as_u64()).unwrap_or(4) as usize;
         }
-        if map.support.is_none() && map.num_labels == 4 {
+        if map.support.is_none() && (map.num_labels == 4 || map.num_labels == 5) {
             map.absent = Some(0);
             map.support = Some(1);
             map.contradict = Some(2);
             map.context_only = Some(3);
+            if map.num_labels == 5 {
+                map.supersedes = Some(4);
+            }
         }
         if map.num_labels < 2 || map.support.is_none() {
             return Err(err("id2label", "unsupported classifier label mapping"));
@@ -94,6 +103,7 @@ impl LabelMap {
             support: self.support.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
             contradict: self.contradict.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
             context_only: self.context_only.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
+            supersedes: self.supersedes.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
         }
     }
 }
@@ -493,6 +503,14 @@ mod tests {
                 "What did we work on yesterday?",
                 "[Event 12 days ago (2025-06-02) | Today 2025-06-14] Replaced the rear brake cable on the commuter bike.",
             ),
+            (
+                "Following the cutover, payroll-engine has moved to port 9443.",
+                "The active port for payroll-engine is 8080.",
+            ),
+            (
+                "The active port for payroll-engine is 8080.",
+                "Following the cutover, payroll-engine has moved to port 9443.",
+            ),
         ];
         for threads in [1usize, 2, 4] {
             let v = BertVerifier::load(Path::new(&dir), 160, threads).expect("load verifier");
@@ -500,8 +518,8 @@ mod tests {
             if threads == 1 {
                 for ((l, r), s) in pairs.iter().zip(&scores) {
                     eprintln!(
-                        "PARITY | absent={:.6} supports={:.6} contradicts={:.6} context_only={:.6} | {} || {}",
-                        s.absent, s.support, s.contradict, s.context_only, l, r
+                        "PARITY | absent={:.6} supports={:.6} contradicts={:.6} context_only={:.6} supersedes={:.6} | {} || {}",
+                        s.absent, s.support, s.contradict, s.context_only, s.supersedes, l, r
                     );
                 }
             }

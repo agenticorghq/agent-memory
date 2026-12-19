@@ -211,3 +211,178 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
         "Tier 2 Real GGUF CPU E2E PASS: live Remember={rem_ms:.2} ms, live Recall={rec_ms:.2} ms (0 ms live ML), supersede+conflict+procedure+relationship+injection all verified!"
     );
 }
+
+#[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (5-class Laya-style System-1 verifier-v3 / tiny-v3)"]
+fn real_system1_five_class_verifier_supersedes_bitemporally_and_flags_conflicts_on_cpu() {
+    let verifier = agent_memory_testkit::load_verifier()
+        .expect("load_verifier")
+        .expect("set AGENT_MEMORY_VERIFIER_DIR to run this test");
+
+    let backend = Arc::new(MemoryBackend::new());
+    let clock = Arc::new(VirtualClock::new(T0));
+    let ids = Arc::new(SeqIds::new(2027));
+
+    let mut cfg = EngineConfig::default();
+    // Strictly async-only: live Recall runs with 0.0 ms sync ML overhead!
+    cfg.recall.verify_on_read = false;
+    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_verifier(verifier);
+
+    let admin = Caller::admin("adm_s1v3");
+    let agent = Caller::agent(AGENT, "dev_s1v3");
+    let _: (AgentCreateOutput, _) = call(
+        &engine,
+        &admin,
+        "AgentCreate",
+        RequestMeta::default(),
+        AgentCreateInput {
+            agent_id: Some(AGENT.into()),
+            display_name: "System-1 5-Class Real CPU".into(),
+            ..Default::default()
+        },
+    );
+
+    // 1. Directional bi-temporal supersession on unseen Pool B entity (`payroll-engine`) — NO LLM!
+    remember(&engine, &agent, MemoryKind::Fact, "The active port for payroll-engine is 8080.");
+    remember(&engine, &agent, MemoryKind::Fact, "payroll-engine is owned by Aisha Bello.");
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    clock.advance(86_400_000).unwrap();
+    let t_before_ms = T0 + 43_200_000;
+    let t_bg = Instant::now();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "Following the cutover, payroll-engine has moved to port 9443.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    let bg_ms = t_bg.elapsed().as_secs_f64() * 1000.0;
+
+    let t_rec = Instant::now();
+    let (cur, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What is the active port for payroll-engine?".into()),
+            ..Default::default()
+        },
+    );
+    let rec_ms = t_rec.elapsed().as_secs_f64() * 1000.0;
+    let cur_texts: Vec<&str> = cur.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(
+        cur_texts.iter().any(|t| t.contains("9443")),
+        "expected updated port 9443: {cur_texts:?}"
+    );
+    assert!(
+        !cur_texts.iter().any(|t| t.contains("8080")),
+        "old port 8080 should be bi-temporally closed: {cur_texts:?}"
+    );
+
+    // Orthogonal attribute on same entity (`owned by Aisha Bello`) MUST stay active!
+    let (own, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("Who owns payroll-engine?".into()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        own.memories.iter().any(|m| m.text.contains("Aisha Bello")),
+        "orthogonal attribute must never be superseded: {:?}",
+        own.memories
+    );
+
+    // Historical `as_of` query MUST still return 8080 (bi-temporal integrity!).
+    let (hist, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What is the active port for payroll-engine?".into()),
+            as_of: Some(agent_memory_core::proto::time::ms_timestamp(t_before_ms)),
+            ..Default::default()
+        },
+    );
+    assert!(
+        hist.memories.iter().any(|m| m.text.contains("8080")),
+        "as_of must preserve original port 8080: {:?}",
+        hist.memories
+    );
+
+    // 2. Concurrent symmetric conflict -> `Contradicts` (NOT superseded!), surfaced in O(1).
+    clock.advance(60_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "The harbor docket lists Pinecrest Maritime charge as 310 EUR.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    clock.advance(60_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "The treasury voucher lists Pinecrest Maritime charge as 495 EUR.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    let (conf, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What is the Pinecrest Maritime charge?".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(conf.answer_status.as_deref(), Some("conflict"), "{:?}", conf.memories);
+    assert_eq!(conf.memories.len(), 2);
+
+    // 3. Scoped alternatives MUST neither supersede nor conflict!
+    clock.advance(60_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "For daytime shifts, order-book uses a 15-second timeout.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    clock.advance(60_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "For overnight shifts, order-book uses a 60-second timeout.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    let (scoped, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What timeout does order-book use?".into()),
+            ..Default::default()
+        },
+    );
+    assert_ne!(scoped.answer_status.as_deref(), Some("conflict"), "{:?}", scoped.memories);
+    let scoped_texts: Vec<&str> = scoped.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(
+        scoped_texts.iter().any(|t| t.contains("15-second")) && scoped_texts.iter().any(|t| t.contains("60-second")),
+        "scoped alternatives must both survive: {scoped_texts:?}"
+    );
+
+    eprintln!(
+        "Tier 2.1 System-1 5-Class Real CPU E2E PASS: bg consolidate={bg_ms:.2} ms, live Recall={rec_ms:.2} ms (0 ms live ML), bi-temporal supersede + orthogonal preservation + conflict + scoped-alt ALL verified!"
+    );
+}

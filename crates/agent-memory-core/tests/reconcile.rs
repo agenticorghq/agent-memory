@@ -523,3 +523,98 @@ fn async_curator_supersedes_without_duplication_and_upserts_procedural_playbooks
     );
     assert_eq!(curator.0.load(Ordering::SeqCst), calls_before);
 }
+
+#[test]
+fn system1_five_class_decision_encoder_supersedes_bitemporally_preserving_as_of_history() {
+    struct FiveClassSystem1;
+    impl Verifier for FiveClassSystem1 {
+        fn ready(&self) -> bool {
+            true
+        }
+        fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+            Ok(pairs
+                .iter()
+                .map(|(a, b)| {
+                    // Asymmetric directional supersession: `(newer, older)` high, `(older, newer)` low.
+                    if a.contains("switched to oolong") && b.contains("prefers green tea") {
+                        return VerifierScores {
+                            supersedes: 0.96,
+                            absent: 0.04,
+                            ..Default::default()
+                        };
+                    }
+                    VerifierScores {
+                        absent: 0.95,
+                        ..Default::default()
+                    }
+                })
+                .collect())
+        }
+    }
+
+    let backend = Arc::new(MemoryBackend::new());
+    let clock = Arc::new(VirtualClock::new(T0));
+    let ids = Arc::new(SeqIds::new(505));
+    let mut cfg = EngineConfig::default();
+    cfg.recall.verify_on_read = false;
+    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_verifier(Arc::new(FiveClassSystem1));
+
+    let admin = Caller::admin("adm_s1");
+    let agent = Caller::agent(AGENT, "dev_s1");
+    let _: (AgentCreateOutput, _) = call(
+        &engine,
+        &admin,
+        "AgentCreate",
+        RequestMeta::default(),
+        AgentCreateInput {
+            agent_id: Some(AGENT.into()),
+            display_name: "System-1 5-Class".into(),
+            ..Default::default()
+        },
+    );
+
+    remember(&engine, &agent, MemoryKind::Preference, "Clara prefers green tea.", None);
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    clock.advance(86_400_000).unwrap();
+    let t_before_update_sec = (T0 + 43_200_000) / 1000;
+    remember(&engine, &agent, MemoryKind::Preference, "Clara switched to oolong tea.", None);
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    // 1. Current live Recall (0 ms live ML) returns ONLY the updated preference.
+    let (cur, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What tea does Clara prefer?".into()),
+            ..Default::default()
+        },
+    );
+    let cur_texts: Vec<&str> = cur.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(cur_texts.iter().any(|t| t.contains("oolong")), "{cur_texts:?}");
+    assert!(!cur_texts.iter().any(|t| t.contains("green tea")), "{cur_texts:?}");
+
+    // 2. Historical `as_of` Recall STILL sees the original preference (bi-temporal preserved!).
+    let (hist, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What tea does Clara prefer?".into()),
+            as_of: Some(prost_types::Timestamp {
+                seconds: t_before_update_sec,
+                nanos: 0,
+            }),
+            ..Default::default()
+        },
+    );
+    let hist_texts: Vec<&str> = hist.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(
+        hist_texts.iter().any(|t| t.contains("green tea")),
+        "as_of must preserve history: {hist_texts:?}"
+    );
+    assert!(!hist_texts.iter().any(|t| t.contains("oolong")), "{hist_texts:?}");
+}

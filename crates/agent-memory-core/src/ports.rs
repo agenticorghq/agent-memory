@@ -287,17 +287,21 @@ pub trait Reranker: Send + Sync {
     fn score(&self, query: &str, passages: &[&str]) -> Result<Vec<f32>, EmbedError>;
 }
 
-/// Calibrated probabilities from a local semantic verifier cross-encoder for a `(left, right)` pair.
+/// Calibrated probabilities from a local Laya-style non-autoregressive System-1 semantic decision
+/// encoder for a `(left, right)` pair.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct VerifierScores {
     /// `right` does not answer `left` (or misses the requested attribute, person, or scope).
     pub absent: f32,
-    /// `right` directly answers `left` (or supplies a required hop/endpoint, or entails `right`).
+    /// `right` directly answers `left` (or supplies a required hop/endpoint, or entails `left`).
     pub support: f32,
-    /// `left` and `right` assert incompatible claims about the same subject/slot/event.
+    /// `left` and `right` assert incompatible concurrent claims about the same subject/slot/event.
     pub contradict: f32,
     /// `right` is related background discussion, not a grounded direct answer.
     pub context_only: f32,
+    /// `left` (newer assertion) explicitly updates, replaces, or supersedes `right` (older
+    /// assertion), warranting bi-temporal `valid_to` invalidation (`0.0` on 3/4-class models).
+    pub supersedes: f32,
 }
 
 /// Local neural semantic verifier (read path, implemented in `agent-memory-embed`).

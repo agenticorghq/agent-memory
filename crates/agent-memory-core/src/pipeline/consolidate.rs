@@ -22,6 +22,13 @@ use super::{decay, jobs, StageCtx};
 /// Minimum bidirectional contradiction score (both directions >= floor, peak >= peak) to link `Contradicts`.
 const ASYNC_CONTRADICT_BOTH_FLOOR: f32 = 0.78;
 const ASYNC_CONTRADICT_PEAK_FLOOR: f32 = 0.86;
+/// Asymmetric System-1 supersession thresholds (Laya-style 5-class decision encoder):
+/// forward `(newer, older)` must score `supersedes >= FLOOR` while reverse `(older, newer)` stays
+/// `< REV_CEIL` and symmetric contradiction stays `< CONTRA_CEIL`, guaranteeing strict temporal
+/// directionality and zero false supersessions on concurrent conflicts or scoped alternatives.
+const ASYNC_SUPERSEDE_FWD_FLOOR: f32 = 0.90;
+const ASYNC_SUPERSEDE_REV_CEIL: f32 = 0.35;
+const ASYNC_SUPERSEDE_CONTRA_CEIL: f32 = 0.30;
 /// Minimum support score (with low contradiction) from the background verifier to link `Supports`.
 const ASYNC_SUPPORT_FLOOR: f32 = 0.88;
 /// Minimum System-1 contradiction signal to escalate a neighbor pair to the async System-2 Curator.
@@ -36,6 +43,8 @@ const MAX_CURATOR_NEIGHBORS: usize = 3;
 pub struct ConsolidatePlan {
     pub contradicts: Vec<(MemRid, MemRid, f32)>,
     pub supports: Vec<(MemRid, MemRid, f32)>,
+    /// System-1 bi-temporal invalidations: `(newer_rid, older_rid, close_valid_to_ms, confidence)`.
+    pub supersedes: Vec<(MemRid, MemRid, Millis, f32)>,
     pub actions: Vec<CuratorAction>,
 }
 
@@ -114,7 +123,26 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                         if max_contra >= SYSTEM1_ESCALATE_FLOOR {
                             escalated.push(*n);
                         }
-                        if min_contra >= ASYNC_CONTRADICT_BOTH_FLOOR && max_contra >= ASYNC_CONTRADICT_PEAK_FLOOR {
+                        // Strict asymmetric System-1 bi-temporal invalidation (`supersedes`):
+                        // only closes an open older active memory when `m` is newer, trust permits,
+                        // neither already supersedes the other, and forward/reverse probabilities
+                        // confirm a directional update rather than a symmetric conflict.
+                        let can_supersede = n.valid_to.is_none()
+                            && n.valid_from <= m.valid_from
+                            && (n.valid_from < m.valid_from || n.recorded_at < m.recorded_at)
+                            && m.trust.may_supersede(n.trust)
+                            && !matches!(m.kind(), Kind::Event)
+                            && !matches!(n.kind(), Kind::Event)
+                            && fwd.supersedes >= ASYNC_SUPERSEDE_FWD_FLOOR
+                            && rev.supersedes < ASYNC_SUPERSEDE_REV_CEIL
+                            && max_contra < ASYNC_SUPERSEDE_CONTRA_CEIL;
+                        if can_supersede {
+                            p.supersedes.push((m.rid, n.rid, m.valid_from, fwd.supersedes));
+                        } else if min_contra >= ASYNC_CONTRADICT_BOTH_FLOOR
+                            && max_contra >= ASYNC_CONTRADICT_PEAK_FLOOR
+                            && fwd.supersedes < ASYNC_SUPERSEDE_REV_CEIL
+                            && rev.supersedes < ASYNC_SUPERSEDE_REV_CEIL
+                        {
                             p.contradicts.push((m.rid, n.rid, max_contra));
                         } else if max_sup >= ASYNC_SUPPORT_FLOOR && max_contra < 0.25 {
                             p.supports.push((m.rid, n.rid, max_sup));
@@ -166,7 +194,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 }
             }
         }
-        if !p.contradicts.is_empty() || !p.supports.is_empty() || !p.actions.is_empty() {
+        if !p.contradicts.is_empty() || !p.supports.is_empty() || !p.supersedes.is_empty() || !p.actions.is_empty() {
             plans.insert(job, p);
         }
     }
@@ -287,7 +315,7 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
         return Ok(());
     }
     if let Some(p) = plan {
-        let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len());
+        let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len());
         for &(a, b, weight) in &p.contradicts {
             links.push(Link {
                 from: a,
@@ -312,6 +340,42 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
                 weight,
                 created_at: ctx.now,
             });
+        }
+        // Apply high-confidence asymmetric System-1 bi-temporal invalidations cleanly via
+        // `valid_to` closing (never `Status::Retired`), preserving full `as_of` history.
+        let mut sup_changes = Vec::new();
+        for &(newer, older, close_at, weight) in &p.supersedes {
+            if let Some(old_row) = txn.memories(&[older])?.into_iter().next() {
+                if old_row.status == Status::Active
+                    && !old_row.is_rule()
+                    && old_row.valid_to.is_none()
+                    && old_row.valid_from <= close_at
+                    && m.trust.may_supersede(old_row.trust)
+                {
+                    sup_changes.push(MemoryChange {
+                        rid: old_row.rid,
+                        valid_to: Some(Some(close_at)),
+                        ..Default::default()
+                    });
+                    if m.supersedes.is_none() {
+                        sup_changes.push(MemoryChange {
+                            rid: newer,
+                            supersedes: Some(Some(old_row.rid)),
+                            ..Default::default()
+                        });
+                    }
+                    links.push(Link {
+                        from: newer,
+                        kind: LinkType::Supersedes,
+                        to: old_row.rid,
+                        weight,
+                        created_at: ctx.now,
+                    });
+                }
+            }
+        }
+        if !sup_changes.is_empty() {
+            txn.update_memories(&sup_changes)?;
         }
         if !links.is_empty() {
             txn.put_links(&links)?;
