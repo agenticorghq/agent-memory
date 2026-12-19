@@ -20,7 +20,7 @@ workspace = true
 download = ["dep:ureq"]
 
 [dependencies]
-agent-memory-core.workspace = true
+agent-memory-core = { workspace = true, features = ["extraction"] }
 blake3.workspace = true
 candle-core.workspace = true
 candle-nn.workspace = true

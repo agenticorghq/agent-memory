@@ -24,8 +24,12 @@ const ASYNC_CONTRADICT_BOTH_FLOOR: f32 = 0.78;
 const ASYNC_CONTRADICT_PEAK_FLOOR: f32 = 0.86;
 /// Minimum support score (with low contradiction) from the background verifier to link `Supports`.
 const ASYNC_SUPPORT_FLOOR: f32 = 0.88;
+/// Minimum System-1 contradiction signal to escalate a neighbor pair to the async System-2 Curator.
+const SYSTEM1_ESCALATE_FLOOR: f32 = 0.45;
 /// Maximum neighbor memories compared per newly consolidated memory.
 const MAX_NEIGHBORS: usize = 6;
+/// Maximum closely-overlapping neighbors forwarded to the background Tier 2 Curator SLM.
+const MAX_CURATOR_NEIGHBORS: usize = 3;
 
 /// Off-transaction background reconciliation work computed before acquiring the writer lane.
 #[derive(Debug, Default)]
@@ -39,7 +43,11 @@ pub struct ConsolidatePlan {
 /// transaction (storage §5 rule 4) for all claimed `Consolidate` jobs in the batch.
 pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<HashMap<JobRid, ConsolidatePlan>, ApiError> {
     let verifier = engine.verifier().filter(|v| v.ready());
-    let curator = engine.curator();
+    let curator = engine
+        .cfg
+        .auto_curate_writes
+        .then(|| engine.curator().filter(|c| c.ready()))
+        .flatten();
     if verifier.is_none() && curator.is_none() {
         return Ok(HashMap::new());
     }
@@ -68,7 +76,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 continue;
             }
             let neighbors = gather_neighbors(txn.as_ref(), m, &filter)?;
-            if !neighbors.is_empty() || curator.is_some() {
+            if !neighbors.is_empty() || (curator.is_some() && !is_curator_generated(m) && worth_solo_curation(m)) {
                 work.push((job, m.clone(), neighbors));
             }
         }
@@ -78,11 +86,17 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     let mut plans = HashMap::with_capacity(work.len());
     for (job, m, neighbors) in work {
         let mut p = ConsolidatePlan::default();
+        let mut escalated: Vec<&Memory> = Vec::new();
         if let Some(v) = verifier {
             // Two dated events on different timestamps form a timeline, never a contradiction.
+            // Likewise, an explicit supersession chain is a temporal update, never a conflict.
             let comparable: Vec<&Memory> = neighbors
                 .iter()
-                .filter(|n| !(m.kind() == Kind::Event && n.kind() == Kind::Event && m.valid_from != n.valid_from))
+                .filter(|n| {
+                    !(m.kind() == Kind::Event && n.kind() == Kind::Event && m.valid_from != n.valid_from)
+                        && m.supersedes != Some(n.rid)
+                        && n.supersedes != Some(m.rid)
+                })
                 .collect();
             if !comparable.is_empty() {
                 let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(comparable.len() * 2);
@@ -97,6 +111,9 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                         let min_contra = fwd.contradict.min(rev.contradict);
                         let max_contra = fwd.contradict.max(rev.contradict);
                         let max_sup = fwd.support.max(rev.support);
+                        if max_contra >= SYSTEM1_ESCALATE_FLOOR {
+                            escalated.push(*n);
+                        }
                         if min_contra >= ASYNC_CONTRADICT_BOTH_FLOOR && max_contra >= ASYNC_CONTRADICT_PEAK_FLOOR {
                             p.contradicts.push((m.rid, n.rid, max_contra));
                         } else if max_sup >= ASYNC_SUPPORT_FLOOR && max_contra < 0.25 {
@@ -107,17 +124,46 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             }
         }
         if let Some(c) = curator {
-            let views: Vec<ExistingMemoryView> = neighbors
-                .iter()
-                .map(|n| ExistingMemoryView {
-                    r#ref: n.r#ref.clone(),
-                    kind: n.kind(),
-                    text: n.text.clone(),
-                    valid_from_ms: n.valid_from,
-                })
-                .collect();
-            if let Ok(actions) = c.reconcile(&m.text, &views) {
-                p.actions = actions;
+            if !is_curator_generated(&m) {
+                // System 1 -> System 2 escalation: when a fast non-autoregressive verifier is
+                // present, only wake the generative Curator on neighbors System 1 flagged as
+                // potential updates/contradictions (skips ~95% of routine writes in < 10 ms).
+                let close: Vec<&Memory> = if verifier.is_some() {
+                    escalated.into_iter().take(MAX_CURATOR_NEIGHBORS).collect()
+                } else {
+                    curator_neighbors(&m, &neighbors)
+                };
+                if !close.is_empty() || worth_solo_curation(&m) {
+                    let views: Vec<ExistingMemoryView> = close
+                        .iter()
+                        .map(|n| ExistingMemoryView {
+                            r#ref: n.r#ref.clone(),
+                            kind: n.kind(),
+                            text: n.text.clone(),
+                            valid_from_ms: n.valid_from,
+                        })
+                        .collect();
+                    if let Ok(actions) = c.reconcile(&m.text, &views) {
+                        // If System 2 resolved a pair as clean Supersede (evolved state), drop any
+                        // provisional System-1 Contradicts edge on that retired target ref.
+                        let superseded_refs: HashSet<&str> = actions
+                            .iter()
+                            .filter_map(|a| match a {
+                                CuratorAction::Supersede { target_ref, .. } => Some(target_ref.as_str()),
+                                _ => None,
+                            })
+                            .collect();
+                        if !superseded_refs.is_empty() {
+                            let retired_rids: HashSet<MemRid> = close
+                                .iter()
+                                .filter(|n| superseded_refs.contains(n.r#ref.as_str()))
+                                .map(|n| n.rid)
+                                .collect();
+                            p.contradicts.retain(|&(_, other, _)| !retired_rids.contains(&other));
+                        }
+                        p.actions = actions;
+                    }
+                }
             }
         }
         if !p.contradicts.is_empty() || !p.supports.is_empty() || !p.actions.is_empty() {
@@ -125,6 +171,34 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         }
     }
     Ok(plans)
+}
+
+fn is_curator_generated(m: &Memory) -> bool {
+    m.created_by.starts_with("pipeline:") || m.created_by.starts_with("curator:")
+}
+
+/// Filters neighbors to closely overlapping active records (shared entity mention or >= 2 shared
+/// content terms) so isolated archival writes do not invoke the Tier 2 SLM needlessly on CPU.
+fn curator_neighbors<'a>(m: &Memory, neighbors: &'a [Memory]) -> Vec<&'a Memory> {
+    let m_terms: HashSet<String> = fts::terms(&m.text).into_iter().collect();
+    let mut scored: Vec<(usize, &'a Memory)> = neighbors
+        .iter()
+        .filter_map(|n| {
+            let shared_subject = m.subject_rid.is_some() && m.subject_rid == n.subject_rid;
+            let overlap = fts::terms(&n.text).into_iter().filter(|t| m_terms.contains(t)).count();
+            if shared_subject || overlap >= 2 {
+                Some((overlap + usize::from(shared_subject) * 4, n))
+            } else {
+                None
+            }
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0));
+    scored.into_iter().take(MAX_CURATOR_NEIGHBORS).map(|(_, n)| n).collect()
+}
+
+fn worth_solo_curation(m: &Memory) -> bool {
+    m.kind() == Kind::Lesson
 }
 
 fn gather_neighbors(txn: &dyn ReadTxn, m: &Memory, filter: &MemoryFilter) -> Result<Vec<Memory>, StoreError> {
@@ -243,7 +317,8 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
             txn.put_links(&links)?;
         }
         if !p.actions.is_empty() {
-            let _ = crate::write::reconcile::apply_actions(txn, &p.actions, &ctx.ids, ctx.now, "pipeline:consolidate")?;
+            let _ =
+                crate::write::reconcile::apply_actions_for_source(txn, &p.actions, &ctx.ids, ctx.now, "pipeline:consolidate", Some(&m))?;
         }
     }
     init_activation(txn, &m, ctx.now)?;

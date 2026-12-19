@@ -72,6 +72,13 @@ pub struct EngineConfig {
     pub notes_max_tokens: u32,
     /// The pipeline back-pressure thresholds (ingestion §3.5).
     pub backpressure: crate::runtime::backpressure::Thresholds,
+    /// Whether background `Consolidate` automatically invokes the configured [`MemoryCurator`]
+    /// on every eligible `Remember` write (default `false`: background `Consolidate` runs fast
+    /// non-destructive System-1 `Verifier` linking, while the generative `MemoryCurator` runs on
+    /// explicit `reconcile_observation` / episode curation to avoid false supersessions on raw
+    /// writes). Set `true` (or `[curator] auto_curate_writes = true`) to enable autonomous
+    /// post-write curator reconciliation inside `Consolidate`.
+    pub auto_curate_writes: bool,
     /// Pipeline threads that may embed at once (`embedding.background_threads`, ingestion §3.3).
     pub embed_background_threads: usize,
 }
@@ -110,6 +117,7 @@ impl Default for EngineConfig {
             backup_dir: None,
             notes_max_tokens: 1200,
             backpressure: Default::default(),
+            auto_curate_writes: false,
             embed_background_threads: 1,
             extract_jobs: false,
             reflection_threshold: 5.0,
@@ -518,10 +526,11 @@ impl Engine {
             return Ok(Default::default());
         }
         let ids = self.ids.clone();
+        let obs_owned = observation.trim().to_string();
         let (report, _) = self
             .lanes
             .submit(agent, store, crate::runtime::lanes::Priority::Pipeline, move |txn| {
-                crate::write::reconcile::apply_actions(txn, &actions, &ids, now, "curator:local")
+                crate::write::reconcile::apply_observation_actions(txn, &obs_owned, &actions, &ids, now, "curator:local")
             })?;
         Ok(report)
     }

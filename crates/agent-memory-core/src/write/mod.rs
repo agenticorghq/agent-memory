@@ -5,6 +5,8 @@ pub mod agents;
 pub mod authors;
 pub mod capture;
 pub mod capture_events;
+#[cfg(any(feature = "json", feature = "extraction"))]
+pub mod curator_protocol;
 pub mod entities;
 pub mod epochs;
 pub mod export;

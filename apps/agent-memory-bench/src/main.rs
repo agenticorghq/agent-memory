@@ -232,6 +232,7 @@ fn main() {
     };
     let embedder = agent_memory_testkit::load_embedder().unwrap_or_else(|e| fail(&e, 1));
     let verifier = agent_memory_testkit::load_verifier().unwrap_or_else(|e| fail(&e, 1));
+    let curator = agent_memory_testkit::load_curator().unwrap_or_else(|e| fail(&e, 1));
     eprintln!(
         "agent-memory-bench: {}",
         if embedder.is_some() {
@@ -250,6 +251,7 @@ fn main() {
         backend: kind,
         embedder,
         verifier,
+        curator,
         fusion,
         tuning,
         server,

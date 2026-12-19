@@ -15,11 +15,13 @@
 #![forbid(unsafe_code)]
 
 pub mod cache;
+pub mod curator;
 #[cfg(feature = "download")]
 pub mod download;
 pub mod granite;
 pub mod managed;
 pub mod manifest;
+pub mod qwen_gguf;
 pub mod rerank;
 pub mod stfile;
 pub mod verifier;

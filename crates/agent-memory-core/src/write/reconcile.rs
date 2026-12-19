@@ -1,8 +1,8 @@
 //! Self-maintaining write-time memory reconciliation (`ports::MemoryCurator`).
 //!
 //! Executes structured curator actions (`Add`, `Supersede`, `FlagConflict`, `UpdateRelationship`,
-//! `ProposeIdentity`) inside one ACID write transaction while deterministically enforcing hard
-//! system invariants:
+//! `ProposeIdentity`, `UpsertProcedure`) inside one ACID write transaction while deterministically
+//! enforcing hard system invariants:
 //! - Subconscious curation NEVER creates `Kind::Rule` records (admin-only).
 //! - Subconscious curation NEVER promotes `Trust::External` content or supersedes higher-trust rows.
 //! - Emergent identity & relationship updates require verified active lineage refs, respect active
@@ -34,8 +34,38 @@ pub struct ReconcileReport {
     pub conflicts_flagged: u32,
     pub relationships_updated: u32,
     pub identity_proposed: u32,
+    pub procedures_upserted: u32,
     pub rejected: u32,
     pub refs: Vec<String>,
+}
+
+fn is_new_alias(r: &str) -> bool {
+    let t = r.trim();
+    t.eq_ignore_ascii_case("NEW") || t.eq_ignore_ascii_case("OBSERVATION")
+}
+
+fn high_term_overlap(a: &str, b: &str) -> bool {
+    use std::collections::HashSet;
+    let ta: HashSet<String> = crate::text::fts::terms(a).into_iter().collect();
+    let tb: HashSet<String> = crate::text::fts::terms(b).into_iter().collect();
+    if ta.is_empty() || tb.is_empty() {
+        return false;
+    }
+    let shared = ta.intersection(&tb).count();
+    let min_len = ta.len().min(tb.len());
+    shared * 5 >= min_len * 3
+}
+
+fn resolve_active_or_source(txn: &dyn ReadTxn, r: &str, source: Option<&Memory>) -> Result<Option<Memory>, StoreError> {
+    if is_new_alias(r) {
+        return Ok(source.filter(|m| m.status == Status::Active).cloned());
+    }
+    if let Some(src) = source {
+        if src.r#ref == r.trim() && src.status == Status::Active {
+            return Ok(Some(src.clone()));
+        }
+    }
+    resolve_active_ref(txn, r)
 }
 
 fn resolve_active_ref(txn: &dyn ReadTxn, r: &str) -> Result<Option<Memory>, StoreError> {
@@ -75,7 +105,7 @@ fn build_memory(
         r#ref: short_ref(RefKind::Memory, &id),
         authority,
         stored_kind,
-        origin: Origin::Extracted,
+        origin: Origin::Remember,
         trust: Trust::Agent,
         status: Status::Active,
         retired_reason: None,
@@ -159,6 +189,66 @@ pub fn apply_actions(
     now: Millis,
     actor: &str,
 ) -> Result<ReconcileReport, ApiError> {
+    apply_actions_for_source(txn, actions, ids, now, actor, None)
+}
+
+/// Applies [`CuratorAction`]s for a raw unstored `observation`. If any action references `"NEW"`
+/// (e.g., `FlagConflict`, `UpdateRelationship`, `ProposeIdentity`), persists a real auditable
+/// `Kind::Observation` anchor memory inside the same ACID transaction so every link and core
+/// lineage row points to a verified stored record.
+pub fn apply_observation_actions(
+    txn: &mut dyn WriteTxn,
+    observation: &str,
+    actions: &[CuratorAction],
+    ids: &Arc<dyn IdSource>,
+    now: Millis,
+    actor: &str,
+) -> Result<ReconcileReport, ApiError> {
+    let needs_anchor = !observation.trim().is_empty()
+        && actions.iter().any(|a| match a {
+            CuratorAction::FlagConflict { ref_a, ref_b, .. } => is_new_alias(ref_a) || is_new_alias(ref_b),
+            CuratorAction::UpdateRelationship { lineage_refs, .. } | CuratorAction::ProposeIdentity { lineage_refs, .. } => {
+                lineage_refs.iter().any(|r| is_new_alias(r))
+            }
+            _ => false,
+        });
+    let anchor = if needs_anchor {
+        let mut nm = build_memory(
+            txn,
+            ids,
+            now,
+            Kind::Observation,
+            observation.trim().to_string(),
+            &[],
+            None,
+            now,
+            None,
+            actor,
+        )?;
+        let rid = txn.insert_memories(std::slice::from_ref(&nm))?[0];
+        nm.memory.rid = rid;
+        txn.enqueue(&[jobs::intake_job(JobKind::Encode, rid, Trust::Agent, now)])?;
+        Some(nm.memory)
+    } else {
+        None
+    };
+    apply_actions_for_source(txn, actions, ids, now, actor, anchor.as_ref())
+}
+
+/// Validates and applies [`CuratorAction`]s, optionally anchored to an already-stored active
+/// `source_memory` (background consolidation mode):
+/// - `Supersede` directly retires `target_ref` and links `source_memory --Supersedes--> old`
+///   without inserting a duplicate third record.
+/// - `"NEW"` in `FlagConflict` or `lineage_refs` resolves to `source_memory`.
+/// - `Add` duplicating `source_memory.text` is skipped cleanly.
+pub fn apply_actions_for_source(
+    txn: &mut dyn WriteTxn,
+    actions: &[CuratorAction],
+    ids: &Arc<dyn IdSource>,
+    now: Millis,
+    actor: &str,
+    source_memory: Option<&Memory>,
+) -> Result<ReconcileReport, ApiError> {
     let mut report = ReconcileReport::default();
     let mut drift_left = weekly_drift_remaining(txn, now)?;
     let privacy = Privacy::load(txn)?;
@@ -177,6 +267,13 @@ pub fn apply_actions(
                 if *kind == Kind::Rule || text.trim().is_empty() {
                     report.rejected += 1;
                     continue;
+                }
+                if let Some(src) = source_memory {
+                    // During post-write consolidation `src` is already stored; avoid inserting a
+                    // near-duplicate restatement of `src`.
+                    if src.text.trim().eq_ignore_ascii_case(text.trim()) || high_term_overlap(&src.text, text) {
+                        continue;
+                    }
                 }
                 let nm = build_memory(
                     txn,
@@ -211,41 +308,85 @@ pub fn apply_actions(
                     report.rejected += 1;
                     continue;
                 }
-                let nm = build_memory(
-                    txn,
-                    ids,
-                    now,
-                    old.kind(),
-                    new_text.trim().to_string(),
-                    &[],
-                    triple.clone(),
-                    now,
-                    Some(old.rid),
-                    actor,
-                )?;
-                let r#ref = nm.memory.r#ref.clone();
-                let new_rid = txn.insert_memories(&[nm])?[0];
-                let ch = MemoryChange {
-                    rid: old.rid,
-                    status: Some((Status::Retired, Some(RetiredReason::Rewritten), Some(now))),
-                    valid_to: Some(Some(now)),
-                    ..Default::default()
-                };
-                txn.update_memories(&[ch])?;
-                txn.put_links(&[Link {
-                    from: new_rid,
-                    kind: LinkType::Supersedes,
-                    to: old.rid,
-                    weight: 1.0,
-                    created_at: now,
-                }])?;
-                txn.enqueue(&[jobs::intake_job(JobKind::Encode, new_rid, Trust::Agent, now)])?;
-                report.superseded += 1;
-                report.refs.push(r#ref);
+                if let Some(src) = source_memory {
+                    if src.rid == old.rid || !src.trust.may_supersede(old.trust) {
+                        report.rejected += 1;
+                        continue;
+                    }
+                    // True bi-temporal supersession (matching `intake::supersede_change`): close
+                    // `old.valid_to` at `src.valid_from` WITHOUT setting `Status::Retired`, so
+                    // historical `as_of` queries remain 100% intact while `current(now)` returns
+                    // only the updated memory.
+                    if old.valid_from > src.valid_from {
+                        report.rejected += 1;
+                        continue;
+                    }
+                    let close_at = old.valid_to.map_or(src.valid_from, |t| t.min(src.valid_from));
+                    txn.update_memories(&[
+                        MemoryChange {
+                            rid: old.rid,
+                            valid_to: Some(Some(close_at)),
+                            ..Default::default()
+                        },
+                        MemoryChange {
+                            rid: src.rid,
+                            supersedes: Some(Some(old.rid)),
+                            ..Default::default()
+                        },
+                    ])?;
+                    txn.put_links(&[Link {
+                        from: src.rid,
+                        kind: LinkType::Supersedes,
+                        to: old.rid,
+                        weight: 1.0,
+                        created_at: now,
+                    }])?;
+                    report.superseded += 1;
+                    report.refs.push(src.r#ref.clone());
+                } else {
+                    if old.valid_from > now {
+                        report.rejected += 1;
+                        continue;
+                    }
+                    let nm = build_memory(
+                        txn,
+                        ids,
+                        now,
+                        old.kind(),
+                        new_text.trim().to_string(),
+                        &[],
+                        triple.clone(),
+                        now,
+                        Some(old.rid),
+                        actor,
+                    )?;
+                    let r#ref = nm.memory.r#ref.clone();
+                    let new_rid = txn.insert_memories(&[nm])?[0];
+                    let close_at = old.valid_to.map_or(now, |t| t.min(now));
+                    let ch = MemoryChange {
+                        rid: old.rid,
+                        valid_to: Some(Some(close_at)),
+                        ..Default::default()
+                    };
+                    txn.update_memories(&[ch])?;
+                    txn.put_links(&[Link {
+                        from: new_rid,
+                        kind: LinkType::Supersedes,
+                        to: old.rid,
+                        weight: 1.0,
+                        created_at: now,
+                    }])?;
+                    txn.enqueue(&[jobs::intake_job(JobKind::Encode, new_rid, Trust::Agent, now)])?;
+                    report.superseded += 1;
+                    report.refs.push(r#ref);
+                }
             }
 
             CuratorAction::FlagConflict { ref_a, ref_b, .. } => {
-                let (Some(a), Some(b)) = (resolve_active_ref(txn, ref_a)?, resolve_active_ref(txn, ref_b)?) else {
+                let (Some(a), Some(b)) = (
+                    resolve_active_or_source(txn, ref_a, source_memory)?,
+                    resolve_active_or_source(txn, ref_b, source_memory)?,
+                ) else {
                     report.rejected += 1;
                     continue;
                 };
@@ -272,6 +413,77 @@ pub fn apply_actions(
                 report.conflicts_flagged += 1;
             }
 
+            CuratorAction::UpsertProcedure {
+                title,
+                trigger,
+                steps,
+                about,
+                supersedes_ref,
+            } => {
+                let clean_steps: Vec<&str> = steps.iter().map(String::as_str).map(str::trim).filter(|s| !s.is_empty()).collect();
+                if title.trim().is_empty() || clean_steps.is_empty() {
+                    report.rejected += 1;
+                    continue;
+                }
+                let old_proc = match supersedes_ref.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    Some(r) => {
+                        let Some(old) = resolve_active_ref(txn, r)? else {
+                            report.rejected += 1;
+                            continue;
+                        };
+                        if old.is_rule() || !Trust::Agent.may_supersede(old.trust) {
+                            report.rejected += 1;
+                            continue;
+                        }
+                        Some(old)
+                    }
+                    None => None,
+                };
+                let formatted_steps: Vec<String> = clean_steps.iter().enumerate().map(|(i, s)| format!("{}. {}", i + 1, s)).collect();
+                let proc_text = if trigger.trim().is_empty() {
+                    format!("Procedure: {}. Steps: {}", title.trim(), formatted_steps.join(" "))
+                } else {
+                    format!(
+                        "Procedure: {}. When: {}. Steps: {}",
+                        title.trim(),
+                        trigger.trim(),
+                        formatted_steps.join(" ")
+                    )
+                };
+                let nm = build_memory(
+                    txn,
+                    ids,
+                    now,
+                    Kind::Lesson,
+                    proc_text,
+                    about,
+                    None,
+                    now,
+                    old_proc.as_ref().map(|m| m.rid),
+                    actor,
+                )?;
+                let r#ref = nm.memory.r#ref.clone();
+                let new_rid = txn.insert_memories(&[nm])?[0];
+                if let Some(old) = old_proc {
+                    let close_at = old.valid_to.map_or(now, |t| t.min(now));
+                    txn.update_memories(&[MemoryChange {
+                        rid: old.rid,
+                        valid_to: Some(Some(close_at)),
+                        ..Default::default()
+                    }])?;
+                    txn.put_links(&[Link {
+                        from: new_rid,
+                        kind: LinkType::Supersedes,
+                        to: old.rid,
+                        weight: 1.0,
+                        created_at: now,
+                    }])?;
+                }
+                txn.enqueue(&[jobs::intake_job(JobKind::Encode, new_rid, Trust::Agent, now)])?;
+                report.procedures_upserted += 1;
+                report.refs.push(r#ref);
+            }
+
             CuratorAction::UpdateRelationship {
                 counterpart,
                 summary,
@@ -281,7 +493,7 @@ pub fn apply_actions(
                     report.rejected += 1;
                     continue;
                 }
-                let lineage = resolve_lineage(txn, lineage_refs)?;
+                let lineage = resolve_lineage(txn, lineage_refs, source_memory)?;
                 if lineage.is_empty() {
                     report.rejected += 1;
                     continue;
@@ -314,7 +526,7 @@ pub fn apply_actions(
                     report.rejected += 1;
                     continue;
                 }
-                let lineage = resolve_lineage(txn, lineage_refs)?;
+                let lineage = resolve_lineage(txn, lineage_refs, source_memory)?;
                 if lineage.is_empty() {
                     report.rejected += 1;
                     continue;
@@ -346,10 +558,10 @@ pub fn apply_actions(
     Ok(report)
 }
 
-fn resolve_lineage(txn: &dyn ReadTxn, refs: &[String]) -> Result<Vec<Memory>, StoreError> {
+fn resolve_lineage(txn: &dyn ReadTxn, refs: &[String], source: Option<&Memory>) -> Result<Vec<Memory>, StoreError> {
     let mut out = Vec::new();
     for r in refs {
-        if let Some(m) = resolve_active_ref(txn, r)? {
+        if let Some(m) = resolve_active_or_source(txn, r, source)? {
             if m.trust != Trust::External {
                 out.push(m);
             }

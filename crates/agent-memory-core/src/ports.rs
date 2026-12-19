@@ -354,12 +354,25 @@ pub enum CuratorAction {
         text: String,
         lineage_refs: Vec<String>,
     },
+    /// Store or revise a procedural playbook ("how things work" -> `Kind::Lesson` /
+    /// `StoredKind::Procedure`), optionally superseding an earlier active playbook version.
+    UpsertProcedure {
+        title: String,
+        trigger: String,
+        steps: Vec<String>,
+        about: Vec<String>,
+        supersedes_ref: Option<String>,
+    },
 }
 
 /// Background self-maintaining memory curator (local fine-tuned SLM or pluggable LLM endpoint).
 /// Runs asynchronously off the write/read hot paths to keep memory reconciled, structured, and
 /// current.
 pub trait MemoryCurator: Send + Sync {
+    /// Whether the curator model/endpoint is loaded and ready to process background jobs.
+    fn ready(&self) -> bool {
+        true
+    }
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String>;
 }
 

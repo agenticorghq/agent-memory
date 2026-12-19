@@ -4,16 +4,18 @@
 
 **Active work has pivoted from M19's 25k-line rule verifiers onto `v2/semantic-memory`** (branched from M19 `1f5c09b`, which remains preserved untouched on `m19/semantic-recall-verification`; neither branch is merged to `main` or pushed).
 
-- **Architecture & Results:** Read [v2 Architecture](docs/plans/v2-semantic-memory-architecture.md) and [v2 Results & CPU Pareto Benchmarks](docs/plans/v2-semantic-memory-results.md).
+- **Architecture & Results:** Read [v2 Architecture](docs/plans/v2-semantic-memory-architecture.md), [v2 Tier 1 Results & CPU Pareto](docs/plans/v2-semantic-memory-results.md), and [v2 Tier 2 Curator Results & Pivot Findings](docs/plans/v2-tier2-curator-results.md).
 - **What changed (`−27,535` lines deleted, `−1.46 MB` `semantic.bin` removed, `0` crates added to `Cargo.lock`):**
   1. Replaced the legacy 25,140-line English syntax verifiers (`read/recall/{decision,chronology}`) with clean hexagonal ports (`ports::Verifier`, `ports::MemoryCurator`) and a ~1,143-line deterministic scoping + neural verification layer (`read/recall/decision/`).
   2. Added pure-Rust CPU SIMD `BertVerifier` (`crates/agent-memory-embed/src/verifier.rs`, `#![forbid(unsafe_code)]`, `<= 1e-6` PyTorch parity, zero GPU/Python/ONNX runtime) plus zero-leakage training & KL-distillation tooling (`tools/train-verifier/train.py`).
-  3. Built **async background self-maintaining consolidation** (`pipeline/consolidate.rs` + `write/reconcile.rs`) that pre-computes `LinkType::Contradicts` / `LinkType::Supports` edges, supersessions, and probationary relationship/identity updates off-transaction (`recall.verify_on_read = false` runs live `Recall` with **`0 ms`** sync ML overhead at `p50 3.9–6.7 ms` CPU).
-- **Measured Pure-CPU Pareto Frontier (zero rules, `0` unsupported returns across all modes):**
-  - **Async-Only (`verify_on_read=false`, `0 ms` live ML):** `157/176` (`89.2%`) 4-split, `156/176` (`88.6%`, `100%` recall@10) `m19-independent`, `p50 3.9–6.7 ms / p95 14.1–18.0 ms`.
-  - **KL-Distilled 4.4M `verifier-tiny-v2` (`17.5 MB`, `1.1 ms` CPU):** `152/176` (`86.4%`) 4-split, `150/176` (`85.2%`) `m19-independent`, `p50 3.6–10.2 ms / p95 13.4–20.0 ms`.
-  - **22M `verifier-v2` (`87 MB`, `12.9 ms` 4-pair CPU):** `161/176` (`91.5%`, `heldout 42/44 = 95.5%`) 4-split, **`163/176` (`92.6%`, `0` unsupported, `0` forbidden)** `m19-independent` (vs. M18 `157/176` and M19 `165/176`), `p50 11.5–13.6 ms / p95 63.3–73.6 ms`.
-- **Cached local models (untracked in Git):** `~/.cache/agent-memory/models/{granite-r2, verifier-v2, verifier-tiny-v2}`.
+  3. Built **async background self-maintaining consolidation** (`pipeline/consolidate.rs` + `write/reconcile.rs` + `write/curator_protocol.rs`) with bi-temporal `valid_to` supersession, procedural playbooks (`CuratorAction::UpsertProcedure` → `Kind::Lesson`), probationary relationship/identity evolution, and non-destructive System-1 default (`auto_curate_writes = false`, opt-in `[curator] auto_curate_writes = true` with System-1 → System-2 escalation gating).
+  4. Added **pure-Rust CPU quantized `Qwen2.5` / `Qwen3` GGUF Curator SLM** (`crates/agent-memory-embed/src/{qwen_gguf.rs,curator.rs}`, O(1) system-prompt KV prefix cache, pure-Rust safetensors-to-GGUF quantizer, **0 new crates**) + pluggable `CommandCurator` / `OpenAiCurator` adapters (`crates/agent-memory-extract/src/curator.rs`) + `[curator]` / `[recall]` server config (`config_file.rs`, `runtime.rs`) + MLX & Google Colab trainers (`tools/train-curator/`).
+- **Measured Pure-CPU Results (zero rules, `0` unsupported returns across all modes):**
+  - **Tier 1 Async-Only (`verify_on_read=false`, `0 ms` live ML):** `157/176` (`89.2%`) 4-split, `156/176` (`88.6%`, `100%` recall@10) `m19-independent`, `p50 3.9–6.7 ms / p95 14.1–18.0 ms`.
+  - **Tier 1 KL-Distilled 4.4M `verifier-tiny-v2` (`17.5 MB`, `1.1 ms` CPU):** `152/176` (`86.4%`) 4-split, `150/176` (`85.2%`) `m19-independent`, `p50 3.6–10.2 ms / p95 13.4–20.0 ms`.
+  - **Tier 1 22M `verifier-v2` (`87 MB`, `12.9 ms` 4-pair CPU):** `161/176` (`91.5%`, `heldout 42/44 = 95.5%`) 4-split, **`163/176` (`92.6%`, `0` unsupported, `0` forbidden)** `m19-independent` (vs. M18 `157/176` and M19 `165/176`), `p50 11.5–13.6 ms / p95 63.3–73.6 ms`.
+  - **Tier 2 Local GGUF Curator (`curator-0.5b-v2-q8`, `500.8 MiB`, full 152k multilingual vocab):** **`100.0%`** JSON syntax validity (`97.9%` strict schema), **`7/7 (100%)`** byte-exact BF16 parity, **`100.0%`** prompt-injection refusal (`0` rule forgeries), **`94.6%`** exact target-ref, `96.6%` `supersede` / `98.2%` `flag_conflict` / `100.0%` `upsert_procedure` F1 (`54.8 tok/s`, `p50 710 ms` idle CPU; `tier2_curator_e2e` PASS with `live Remember 0.18–0.94 ms`, `live Recall 0.36–0.73 ms`, `0 ms` live ML).
+- **Cached local models (untracked in Git):** `~/.cache/agent-memory/models/{granite-r2, verifier-v2, verifier-tiny-v2, curator-0.5b-v2-q8}`.
 
 ---
 

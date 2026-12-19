@@ -95,6 +95,17 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.rerank_best_top", Kind::Int(0, 100), true),
     ("recall.rerank_budget_ms", Kind::Int(1, 10_000), true),
     ("recall.rerank_best_budget_ms", Kind::Int(1, 10_000), true),
+    ("recall.verifier_model_dir", Kind::Str, true),
+    ("recall.verify_on_read", Kind::Bool, true),
+    ("recall.verifier_top", Kind::Int(1, 24), true),
+    ("recall.verifier_budget_ms", Kind::Int(1, 10_000), true),
+    ("curator.mode", Kind::Word(&["off", "local", "command"]), true),
+    ("curator.model_dir", Kind::Str, true),
+    ("curator.command", Kind::Strs, true),
+    ("curator.timeout_s", Kind::Int(1, 3600), true),
+    ("curator.max_tokens", Kind::Int(16, 512), true),
+    ("curator.threads", Kind::Int(1, 16), true),
+    ("curator.auto_curate_writes", Kind::Bool, true),
     ("worker.extractor", Kind::Word(&["none", "command", "http"]), true),
     ("worker.prompt_profile", Kind::Word(&["agent", "conversation"]), true),
     ("worker.command", Kind::Strs, true),
@@ -562,6 +573,18 @@ impl FileConfig {
         }
         if let Some(n) = self.int("recall.rerank_best_budget_ms") {
             r.rerank_best_budget_ms = n as u64;
+        }
+        if let Some(b) = self.bool("recall.verify_on_read") {
+            r.verify_on_read = b;
+        }
+        if let Some(n) = self.int("recall.verifier_top") {
+            r.verifier_top = n as usize;
+        }
+        if let Some(n) = self.int("recall.verifier_budget_ms") {
+            r.verifier_budget_ms = n as u64;
+        }
+        if let Some(b) = self.bool("curator.auto_curate_writes") {
+            e.auto_curate_writes = b;
         }
         if let Some(n) = self.int("limits.rules_always_max_tokens") {
             e.rules_always_max_tokens = n as u32;

@@ -155,6 +155,49 @@ pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memor
     Ok(Arc::new(e))
 }
 
+fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig) -> Result<Engine, String> {
+    let mode = file.str("curator.mode");
+    match mode {
+        Some("off") => Ok(engine),
+        Some("command") => {
+            let argv = file.strs("curator.command").unwrap_or_default();
+            let timeout = std::time::Duration::from_secs(file.int("curator.timeout_s").unwrap_or(60) as u64);
+            let curator = agent_memory_extract::CommandCurator::new(argv, timeout)?;
+            Ok(engine.with_curator(Arc::new(curator)))
+        }
+        Some("local") | None => {
+            #[cfg(feature = "embed")]
+            {
+                let dir = file
+                    .path("curator.model_dir")
+                    .or_else(|| std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV).map(PathBuf::from))
+                    .filter(|p| !p.as_os_str().is_empty());
+                if let Some(dir) = dir {
+                    let max_tokens = file
+                        .int("curator.max_tokens")
+                        .map(|n| n as usize)
+                        .unwrap_or(agent_memory_embed::curator::DEFAULT_MAX_NEW_TOKENS);
+                    let threads = file
+                        .int("curator.threads")
+                        .map(|n| n as usize)
+                        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
+                    let curator = agent_memory_embed::curator::LocalSlmCurator::load(&dir, max_tokens, threads)
+                        .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
+                    return Ok(engine.with_curator(Arc::new(curator)));
+                } else if mode == Some("local") {
+                    return Err("curator.mode = \"local\" requires curator.model_dir or AGENT_MEMORY_CURATOR_DIR".into());
+                }
+            }
+            #[cfg(not(feature = "embed"))]
+            if mode == Some("local") {
+                return Err("curator.mode = \"local\" requires the embed feature".into());
+            }
+            Ok(engine)
+        }
+        Some(other) => Err(format!("curator.mode = {other:?}: expected off, local or command")),
+    }
+}
+
 /// Starts a server: lock, backend, engine, listeners. Errors are one line for the operator.
 pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let layout = cfg.layout.clone();
@@ -275,8 +318,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     #[cfg(feature = "embed")]
     if let Some(dir) = cfg
         .file
-        .str("recall.verifier_model_dir")
-        .map(std::path::PathBuf::from)
+        .path("recall.verifier_model_dir")
         .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
         .filter(|p| !p.as_os_str().is_empty())
     {
@@ -285,6 +327,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
     }
+    engine = attach_curator(engine, &cfg.file)?;
     #[cfg(feature = "embed")]
     let rerank = if rerank_on {
         use agent_memory_embed::rerank::ManagedReranker;
@@ -307,6 +350,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     } else {
         None
     };
+    #[cfg(not(feature = "embed"))]
+    {
+        engine = attach_curator(engine, &cfg.file)?;
+    }
     #[cfg(not(feature = "embed"))]
     if cfg.file.has("recall.rerank_model_dir") || cfg.file.has("recall.rerank_best_model_dir") {
         return Err("this build has no reranker support (feature embed)".into());

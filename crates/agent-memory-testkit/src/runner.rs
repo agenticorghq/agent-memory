@@ -189,6 +189,9 @@ impl<'a> Runner<'a> {
         if let Some(v) = &opts.verifier {
             engine = engine.with_verifier(v.clone());
         }
+        if let Some(c) = &opts.curator {
+            engine = engine.with_curator(c.clone());
+        }
         let settle = mode == "settle";
         if !settle {
             engine.pause(None);

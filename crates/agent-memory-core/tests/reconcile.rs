@@ -409,3 +409,117 @@ fn async_background_consolidate_links_conflicts_so_live_recall_needs_zero_sync_m
         meta_rec.degraded
     );
 }
+
+#[test]
+fn async_curator_supersedes_without_duplication_and_upserts_procedural_playbooks() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct DynamicCurator(AtomicUsize);
+    impl MemoryCurator for DynamicCurator {
+        fn reconcile(&self, obs: &str, existing: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            if obs.contains("9090") {
+                if let Some(old) = existing.iter().find(|m| m.text.contains("8080")) {
+                    return Ok(vec![CuratorAction::Supersede {
+                        target_ref: old.r#ref.clone(),
+                        new_text: obs.to_string(),
+                        triple: None,
+                        reason: "billing port updated".into(),
+                    }]);
+                }
+            }
+            if obs.contains("Release checklist") {
+                let prev = existing.iter().find(|m| m.text.contains("Deploy Billing")).map(|m| m.r#ref.clone());
+                return Ok(vec![CuratorAction::UpsertProcedure {
+                    title: "Deploy Billing".into(),
+                    trigger: "Before cutting a billing-api release".into(),
+                    steps: vec!["Run cargo test".into(), "Verify port 9090".into()],
+                    about: vec!["billing-api".into()],
+                    supersedes_ref: prev,
+                }]);
+            }
+            Ok(vec![])
+        }
+    }
+
+    let backend = Arc::new(MemoryBackend::new());
+    let clock = Arc::new(VirtualClock::new(T0));
+    let ids = Arc::new(SeqIds::new(404));
+    let curator = Arc::new(DynamicCurator(AtomicUsize::new(0)));
+
+    let mut cfg = EngineConfig::default();
+    cfg.recall.verify_on_read = false;
+    cfg.auto_curate_writes = true;
+    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_curator(curator.clone());
+    let admin = Caller::admin("adm_v2");
+    let agent = Caller::agent(AGENT, "dev_v2");
+    let _: (AgentCreateOutput, _) = call(
+        &engine,
+        &admin,
+        "AgentCreate",
+        RequestMeta::default(),
+        AgentCreateInput {
+            agent_id: Some(AGENT.into()),
+            display_name: "V2 Curator".into(),
+            ..Default::default()
+        },
+    );
+
+    remember(&engine, &agent, MemoryKind::Fact, "Deploy port for billing API is 8080.", None);
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    clock.advance(60_000).unwrap();
+    remember(&engine, &agent, MemoryKind::Fact, "Deploy port for billing API is now 9090.", None);
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    // Live Recall with 0 ms sync ML sees ONLY the current port 9090 (8080 retired in background).
+    let (rec, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("What is the deploy port for billing API?".into()),
+            ..Default::default()
+        },
+    );
+    let texts: Vec<&str> = rec.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(texts.iter().any(|t| t.contains("9090")), "{texts:?}");
+    assert!(
+        !texts.iter().any(|t| t.contains("8080")),
+        "old memory should be superseded: {texts:?}"
+    );
+    assert_eq!(
+        texts.len(),
+        1,
+        "post-write supersession must not duplicate the new memory: {texts:?}"
+    );
+
+    // UpsertProcedure stores a procedural playbook (`Kind::Lesson`) and updates it cleanly.
+    let rep1 = engine
+        .reconcile_observation(&AGENT.to_string(), "Release checklist for billing-api", 20)
+        .unwrap();
+    assert_eq!(rep1.procedures_upserted, 1);
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    let calls_before = curator.0.load(Ordering::SeqCst);
+    // Curator-created procedures must NOT re-trigger recursive curator invocations.
+    let (proc_rec, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("How do we Deploy Billing before cutting a release?".into()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        proc_rec
+            .memories
+            .iter()
+            .any(|m| m.kind == MemoryKind::Lesson as i32 && m.text.contains("Verify port 9090")),
+        "{:?}",
+        proc_rec.memories
+    );
+    assert_eq!(curator.0.load(Ordering::SeqCst), calls_before);
+}
