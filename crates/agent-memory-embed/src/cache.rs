@@ -53,19 +53,44 @@ fn io_err(what: &str, e: io::Error) -> CacheError {
     CacheError::Io(format!("{what}: {}", e.kind()))
 }
 
-/// The manifests this build can use, by model name (the default first).
+/// The embedding manifests this build can use, by model name (the default first).
 pub fn manifests() -> &'static [&'static Manifest] {
     &[&manifest::GRANITE_R2]
 }
 
-/// The manifest of a model name.
+/// Auxiliary v2 neural models (System-1 5-class verifiers & System-2 local GGUF curator)
+/// managed in the same content-addressed blake3 cache.
+pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
+    &[
+        &manifest::VERIFIER_V4_MULTILINGUAL,
+        &manifest::VERIFIER_V4,
+        &manifest::VERIFIER_V3,
+        &manifest::VERIFIER_TINY_V3,
+        &manifest::CURATOR_0_5B_V3_Q8,
+        &manifest::CURATOR_0_5B_V2_Q8,
+    ]
+}
+
+/// The manifest of an embedding model name (eligible for `model use`).
 pub fn manifest_by_name(name: &str) -> Option<&'static Manifest> {
     manifests().iter().copied().find(|m| m.model == name)
 }
 
+/// Any pinned manifest installable into `<data_root>/models/` (embedder, verifier, or curator).
+pub fn installable_manifest(name: &str) -> Option<&'static Manifest> {
+    manifests()
+        .iter()
+        .chain(auxiliary_manifests().iter())
+        .copied()
+        .find(|m| m.model == name)
+}
+
 /// The blake3 that names a model's cache directory: its weights' hash.
 pub fn cache_id(m: &Manifest) -> &'static str {
-    m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default()
+    m.file(manifest::WEIGHTS)
+        .or_else(|| m.file(manifest::GGUF_WEIGHTS))
+        .map(|f| f.blake3)
+        .unwrap_or_default()
 }
 
 /// Our `LICENSE` and `NOTICE` for the model (the upstream repository ships neither, server and CLI
@@ -113,6 +138,30 @@ impl ModelCache {
         m.files
             .iter()
             .all(|f| fs::metadata(d.join(f.name)).is_ok_and(|x| x.is_file() && x.len() == f.size))
+    }
+
+    /// Returns the preferred installed System-1 verifier directory, preferring the multilingual
+    /// 5-class encoder (`verifier-v4-multilingual`) when installed, then calibrated `verifier-v4`,
+    /// then `verifier-v3`, then edge `verifier-tiny-v3`.
+    pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
+        [
+            &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V4,
+            &manifest::VERIFIER_V3,
+            &manifest::VERIFIER_TINY_V3,
+        ]
+        .into_iter()
+        .find(|m| self.is_installed(m))
+        .map(|m| self.dir_for(m))
+    }
+
+    /// Returns the preferred installed local Curator directory, preferring the latest pinned
+    /// curator (`curator-0.5b-v3-q8`) and falling back to earlier compatible releases (`v2-q8`).
+    pub fn preferred_curator_dir(&self) -> Option<PathBuf> {
+        [&manifest::CURATOR_0_5B_V3_Q8, &manifest::CURATOR_0_5B_V2_Q8]
+            .into_iter()
+            .find(|m| self.is_installed(m))
+            .map(|m| self.dir_for(m))
     }
 
     /// Size and blake3 of every installed file.
@@ -370,6 +419,67 @@ fn dir_size(p: &Path) -> u64 {
     fs::read_dir(p)
         .map(|rd| rd.flatten().map(|e| e.metadata().map(|m| m.len()).unwrap_or(0)).sum())
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_sparse_file(path: &Path, len: u64) {
+        let f = File::create(path).expect("create file");
+        f.set_len(len).expect("set_len");
+    }
+
+    fn seed_manifest_files(cache: &ModelCache, m: &Manifest) {
+        let dir = cache.dir_for(m);
+        fs::create_dir_all(&dir).expect("mkdir");
+        for f in m.files {
+            write_sparse_file(&dir.join(f.name), f.size);
+        }
+    }
+
+    #[test]
+    fn preferred_curator_dir_prefers_v3_and_falls_back_to_v2() {
+        let root = std::env::temp_dir().join(format!("am-cache-curator-prio-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let cache = ModelCache::new(&root);
+
+        assert!(cache.preferred_curator_dir().is_none());
+
+        seed_manifest_files(&cache, &manifest::CURATOR_0_5B_V2_Q8);
+        assert_eq!(cache.preferred_curator_dir(), Some(cache.dir_for(&manifest::CURATOR_0_5B_V2_Q8)));
+
+        seed_manifest_files(&cache, &manifest::CURATOR_0_5B_V3_Q8);
+        assert_eq!(cache.preferred_curator_dir(), Some(cache.dir_for(&manifest::CURATOR_0_5B_V3_Q8)));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn preferred_verifier_dir_prefers_v4_multilingual_then_v3_then_tiny() {
+        let root = std::env::temp_dir().join(format!("am-cache-verifier-prio-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let cache = ModelCache::new(&root);
+
+        assert!(cache.preferred_verifier_dir().is_none());
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_TINY_V3);
+        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_TINY_V3)));
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V3);
+        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V3)));
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V4);
+        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V4)));
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V4_MULTILINGUAL);
+        assert_eq!(
+            cache.preferred_verifier_dir(),
+            Some(cache.dir_for(&manifest::VERIFIER_V4_MULTILINGUAL))
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }
 
 /// Removes a cache directory whose permissions are `0500` and files `0400`.

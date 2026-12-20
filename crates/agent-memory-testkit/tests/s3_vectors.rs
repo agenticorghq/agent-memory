@@ -27,6 +27,8 @@ fn s3_hybrid_beats_lexical_on_paraphrases_with_the_real_embedder() {
         let opts = RunOptions {
             backend,
             embedder: Some(embedder.clone()),
+            verifier: None,
+            curator: None,
             fusion: None,
             tuning: None,
             server: false,

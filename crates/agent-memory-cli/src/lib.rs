@@ -17,6 +17,7 @@ pub mod hook;
 pub mod identity;
 pub mod json;
 pub mod keys;
+pub mod mcp;
 pub mod request;
 pub mod sdk;
 pub mod session;

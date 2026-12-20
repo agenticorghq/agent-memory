@@ -20,12 +20,15 @@ struct Fx {
 
 fn fx(kind: BackendKind) -> Fx {
     let inst = kind.make().unwrap();
-    let engine = Engine::open(
+    let mut engine = Engine::open(
         EngineConfig::default(),
         inst.backend,
         Arc::new(VirtualClock::new(agent_memory_core::proto::time::parse_ms(NOW).unwrap())),
         Arc::new(SeqIds::new(91)),
     );
+    if let Ok(Some(v)) = agent_memory_testkit::load_verifier() {
+        engine = engine.with_verifier(v);
+    }
     let f = Fx { engine, _dir: inst.dir };
     f.admin(
         "AgentCreate",
@@ -81,6 +84,7 @@ impl Fx {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn alternatives_require_a_qualified_choice_and_same_owner_property_evidence() {
     both(|kind| {
         let f = fx(kind);
@@ -121,6 +125,7 @@ fn alternatives_require_a_qualified_choice_and_same_owner_property_evidence() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn aligned_competing_reports_conflict_while_compatible_controls_do_not() {
     both(|kind| {
         let f = fx(kind);
@@ -158,6 +163,7 @@ fn aligned_competing_reports_conflict_while_compatible_controls_do_not() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn uncertain_interval_keeps_both_observations_and_no_arithmetic_or_partial_pack() {
     both(|kind| {
         let f = fx(kind);

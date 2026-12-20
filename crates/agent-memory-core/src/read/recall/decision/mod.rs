@@ -1,0 +1,99 @@
+//! Clean Recall decision orchestration: deterministic entity/policy scoping + local neural
+//! semantic verification (`ports::Verifier`). Replaces the legacy 25k-line rule-based verifiers.
+
+use std::collections::HashMap;
+use std::time::Instant;
+
+use super::{
+    episodes::{Snippet, Speakers},
+    trace::{Operator, ReviewTrace},
+};
+use crate::config::RecallConfig;
+use crate::ports::Verifier;
+use crate::read::{lexical::LexResult, privacy::Privacy};
+use crate::storage::*;
+
+mod plan;
+mod projection;
+mod scope;
+mod verify;
+
+pub(super) use plan::Plan;
+pub(super) use projection::Decision;
+
+/// Auxiliary trace and detail data carried from decision into packing.
+#[derive(Default)]
+pub(super) struct Proof {
+    pub details: HashMap<MemRid, String>,
+    pub review: ReviewTrace,
+}
+
+impl Proof {
+    pub(super) fn annotate(&self, _notes: &mut HashMap<MemRid, String>) {}
+}
+
+/// Decides which already-authorized candidates answer the query, conflict, are ambiguous, or
+/// should be abstained.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn decide(
+    txn: &dyn ReadTxn,
+    plan: Plan<'_>,
+    operator: &mut Operator,
+    named: &[NodeRid],
+    requested: &[String],
+    ambiguous: bool,
+    historical: bool,
+    clock: i64,
+    proof: &mut Proof,
+    rows: &[(Memory, f64)],
+    snippets: &[Snippet],
+    speakers: &Speakers,
+    lex: &LexResult,
+    link_scope: Option<&Privacy>,
+    verifier: Option<&dyn Verifier>,
+    rc: &RecallConfig,
+    deadline: Option<Instant>,
+    degraded: &mut Vec<String>,
+) -> Result<Decision, StoreError> {
+    if ambiguous {
+        *operator = Operator::Identity;
+        return Ok(Decision::Ambiguous);
+    }
+    if plan.query.trim().is_empty() {
+        return Ok(Decision::Answerable);
+    }
+    if rows.is_empty() && snippets.is_empty() {
+        return Ok(Decision::Abstain);
+    }
+
+    let head_cap = if plan.intent == plan::Intent::Label { 64 } else { 24 };
+    let head = &rows[..rows.len().min(head_cap)];
+    let Some(scoped) = scope::resolve(txn, plan.query, head, named, requested, historical, link_scope)? else {
+        return Ok(Decision::Abstain);
+    };
+
+    if !plan.factual() {
+        if !scoped.direct.is_empty() {
+            let ids = scoped.eligible.iter().map(|m| m.rid).collect();
+            return Ok(Decision::selected(ids, (0..snippets.len()).collect()));
+        }
+        return Ok(Decision::Answerable);
+    }
+
+    Ok(verify::run(
+        plan,
+        clock,
+        &scoped,
+        snippets,
+        speakers,
+        lex,
+        if rc.verify_on_read { verifier } else { None },
+        rc.verify_on_read,
+        rc.verifier_top,
+        rc.verifier_budget_ms,
+        deadline,
+        degraded,
+        operator,
+        proof,
+    ))
+}

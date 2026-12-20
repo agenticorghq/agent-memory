@@ -1,7 +1,5 @@
 //! Conformance cases of P1a A2 (the background runtime): lease release.
 
-use agent_memory_core::storage::*;
-
 use super::*;
 
 pub(super) fn release_leases_returns_jobs_to_ready(kind: BackendKind) -> Result<(), String> {

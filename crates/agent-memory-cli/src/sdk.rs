@@ -220,6 +220,36 @@ impl Client {
         remember, "Remember", RememberRequest, RememberResponse, RememberInput, RememberOutput; key
     );
     operation!(
+        /// Reconcile an observation, procedure, or relationship update through the configured curator.
+        reconcile, "Reconcile", ReconcileRequest, ReconcileResponse, ReconcileInput, ReconcileOutput; key
+    );
+    operation!(
+        /// Retrieve everything known about one person, agent, project, repository or service.
+        about,
+        "About",
+        AboutRequest,
+        AboutResponse,
+        AboutInput,
+        AboutOutput
+    );
+    operation!(
+        /// Record task outcome, lesson, and feedback on recalled memories.
+        reflect, "Reflect", ReflectRequest, ReflectResponse, ReflectInput, ReflectOutput; key
+    );
+    operation!(
+        /// Retract one or more wrong or outdated memories.
+        forget, "Forget", ForgetRequest, ForgetResponse, ForgetInput, ForgetOutput; key
+    );
+    operation!(
+        /// Check active rules for conflicts before adopting a library, tool or service.
+        check,
+        "Check",
+        CheckRequest,
+        CheckResponse,
+        CheckInput,
+        CheckOutput
+    );
+    operation!(
         /// Create a touch-triggered watchpoint or a confirmed scheduled commitment.
         watch_add, "WatchAdd", WatchAddRequest, WatchAddResponse, WatchAddInput, WatchAddOutput; key
     );

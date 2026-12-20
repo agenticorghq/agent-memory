@@ -23,12 +23,15 @@ struct Fx {
 
 fn fx(kind: BackendKind) -> Fx {
     let inst = kind.make().unwrap();
-    let engine = Engine::open(
+    let mut engine = Engine::open(
         EngineConfig::default(),
         inst.backend,
         Arc::new(VirtualClock::new(T0)),
         Arc::new(SeqIds::new(5)),
     );
+    if let Ok(Some(v)) = agent_memory_testkit::load_verifier() {
+        engine = engine.with_verifier(v);
+    }
     let f = Fx {
         engine: Arc::new(engine),
         _dir: inst.dir,
@@ -72,6 +75,7 @@ impl Fx {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_personal_location_can_be_proved_by_one_eligible_user_turn() {
     both(|kind| {
         let f = fx(kind);
@@ -110,6 +114,7 @@ fn a_personal_location_can_be_proved_by_one_eligible_user_turn() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_personal_episode_needs_a_complete_affirmative_placement() {
     both(|kind| {
         let f = fx(kind);

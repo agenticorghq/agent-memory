@@ -287,6 +287,119 @@ pub trait Reranker: Send + Sync {
     fn score(&self, query: &str, passages: &[&str]) -> Result<Vec<f32>, EmbedError>;
 }
 
+/// Calibrated probabilities from a local Laya-style non-autoregressive System-1 semantic decision
+/// encoder for a `(left, right)` pair.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct VerifierScores {
+    /// `right` does not answer `left` (or misses the requested attribute, person, or scope).
+    pub absent: f32,
+    /// `right` directly answers `left` (or supplies a required hop/endpoint, or entails `left`).
+    pub support: f32,
+    /// `left` and `right` assert incompatible concurrent claims about the same subject/slot/event.
+    pub contradict: f32,
+    /// `right` is related background discussion, not a grounded direct answer.
+    pub context_only: f32,
+    /// `left` (newer assertion) explicitly updates, replaces, or supersedes `right` (older
+    /// assertion), warranting bi-temporal `valid_to` invalidation (`0.0` on 3/4-class models).
+    pub supersedes: f32,
+}
+
+/// Local neural semantic verifier (read path, implemented in `agent-memory-embed`).
+/// Replaces rule-based English syntax verifiers while `agent-memory-core` enforces deterministic
+/// privacy, trust, bi-temporal snapshot, entity-scope, and rule invariants.
+pub trait Verifier: Send + Sync {
+    /// Whether the verifier model is loaded and ready to score.
+    fn ready(&self) -> bool;
+    /// Batch-scores `(left, right)` text pairs; returns one [`VerifierScores`] per pair.
+    fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError>;
+    /// Bounded-wait batch scoring for latency-sensitive synchronous `Recall` reads.
+    /// Returns `Ok(None)` when the verifier CPU slot is saturated beyond `max_wait`, allowing
+    /// `Recall` to shed sync verification (`verifier_late`) cleanly without starving readers.
+    fn verify_within(&self, pairs: &[(&str, &str)], _max_wait: std::time::Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        self.verify(pairs).map(Some)
+    }
+}
+
+/// Snapshot view of an active memory supplied to a background [`MemoryCurator`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExistingMemoryView {
+    pub r#ref: String,
+    pub kind: crate::model::enums::Kind,
+    pub text: String,
+    pub valid_from_ms: i64,
+}
+
+/// Structured maintenance action proposed by a background [`MemoryCurator`].
+/// Every action is validated by deterministic core policy, trust, and drift-budget invariants
+/// before mutating the store.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CuratorAction {
+    /// Add a structured memory distilled from observations.
+    Add {
+        kind: crate::model::enums::Kind,
+        text: String,
+        about: Vec<String>,
+        triple: Option<crate::model::memory::RawTriple>,
+        valid_from_ms: Option<i64>,
+        salience: Option<f32>,
+    },
+    /// Supersede an outdated active memory with revised state or preference at write time.
+    Supersede {
+        target_ref: String,
+        new_text: String,
+        triple: Option<crate::model::memory::RawTriple>,
+        reason: String,
+    },
+    /// Record an explicit write-time contradiction edge between two active memories.
+    FlagConflict { ref_a: String, ref_b: String, slot: String },
+    /// Evolve a relationship memory about a person or peer agent.
+    UpdateRelationship {
+        counterpart: String,
+        summary: String,
+        lineage_refs: Vec<String>,
+    },
+    /// Propose a probationary core-memory trait/value/purpose backed by lineage.
+    ProposeIdentity {
+        facet: crate::model::identity::Facet,
+        text: String,
+        lineage_refs: Vec<String>,
+    },
+    /// Store or revise a procedural playbook ("how things work" -> `Kind::Lesson` /
+    /// `StoredKind::Procedure`), optionally superseding an earlier active playbook version.
+    UpsertProcedure {
+        title: String,
+        trigger: String,
+        steps: Vec<String>,
+        about: Vec<String>,
+        supersedes_ref: Option<String>,
+    },
+}
+
+/// Background self-maintaining memory curator (local fine-tuned SLM or pluggable LLM endpoint).
+/// Runs asynchronously off the write/read hot paths to keep memory reconciled, structured, and
+/// current.
+pub trait MemoryCurator: Send + Sync {
+    /// Whether the curator model/endpoint is configured and available to process jobs (an
+    /// idle-unloaded local curator still returns `true` so callers wake and reload it on demand).
+    fn ready(&self) -> bool {
+        true
+    }
+    /// Live residency state for observability (`"ready"`, `"unloaded"`, or `"loading"`).
+    fn state(&self) -> &'static str {
+        if self.ready() {
+            "ready"
+        } else {
+            "loading"
+        }
+    }
+    /// Drops resident model weights when the curator has been idle past its configured timeout.
+    /// Returns `true` when weights were actually released.
+    fn unload_if_idle(&self) -> bool {
+        false
+    }
+    fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

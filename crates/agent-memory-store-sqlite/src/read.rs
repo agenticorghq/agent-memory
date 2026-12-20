@@ -205,7 +205,13 @@ macro_rules! read_impl {
                 self.reads().score_vectors(space, rids, query)
             }
             fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
-                self.reads().pipeline_depth()
+                crate::lease::pipeline_depth(self.reads().0)
+            }
+            fn has_pending_lex(&self) -> Result<bool, StoreError> {
+                crate::lease::has_pending_lex(self.reads().0)
+            }
+            fn has_claimable_jobs(&self, kinds: &[JobKind], now: Millis) -> Result<bool, StoreError> {
+                crate::lease::has_claimable_jobs(self.reads().0, kinds, now)
             }
             fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
                 crate::ops::idempotent_response(self.reads().0, caller, key)
@@ -769,31 +775,5 @@ impl Reads<'_> {
             })
             .map_err(|e| err("spans_of", e))?;
         it.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| err("spans_of", e))
-    }
-
-    pub fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
-        let pending: i64 = self
-            .0
-            .query_row("SELECT count(*) FROM memories WHERE stage < 4", [], |r| r.get(0))
-            .map_err(|e| err("pipeline_depth", e))?;
-        let mut d = PipelineDepth {
-            pending_memories: pending as u64,
-            ..Default::default()
-        };
-        let mut st = self
-            .0
-            .prepare_cached("SELECT state, count(*) FROM pipeline_jobs GROUP BY state")
-            .map_err(|e| err("pipeline_depth", e))?;
-        let it = st
-            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as u64)))
-            .map_err(|e| err("pipeline_depth", e))?;
-        for x in it {
-            match x.map_err(|e| err("pipeline_depth", e))? {
-                (0, n) => d.ready_jobs = n,
-                (1, n) => d.leased_jobs = n,
-                (_, n) => d.dead_jobs += n,
-            }
-        }
-        Ok(d)
     }
 }

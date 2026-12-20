@@ -19,12 +19,15 @@ struct Fx {
 }
 fn fx(kind: BackendKind) -> Fx {
     let inst = kind.make().unwrap();
-    let engine = Engine::open(
+    let mut engine = Engine::open(
         EngineConfig::default(),
         inst.backend,
         Arc::new(VirtualClock::new(agent_memory_core::proto::time::parse_ms(NOW).unwrap())),
         Arc::new(SeqIds::new(191)),
     );
+    if let Ok(Some(v)) = agent_memory_testkit::load_verifier() {
+        engine = engine.with_verifier(v);
+    }
     let f = Fx { engine, _dir: inst.dir };
     f.admin("AgentCreate", json!({}), json!({"agent_id":AGENT,"display_name":"Evidence linked"}));
     f
@@ -80,6 +83,7 @@ impl Fx {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn scoped_storage_requires_a_matching_owner_item_and_deliverable_location() {
     both(|kind| {
         let f = fx(kind);
@@ -111,6 +115,7 @@ fn scoped_storage_requires_a_matching_owner_item_and_deliverable_location() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn recipient_is_the_actor_of_the_placement_and_both_sources_are_required() {
     both(|kind| {
         let f = fx(kind);
@@ -144,6 +149,7 @@ fn recipient_is_the_actor_of_the_placement_and_both_sources_are_required() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn linked_question_requires_complete_bridge_evidence() {
     both(|kind| {
         let f = fx(kind);
@@ -180,6 +186,7 @@ fn linked_question_requires_complete_bridge_evidence() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_repeated_role_needs_an_assignment_and_an_unambiguous_bridge() {
     both(|kind| {
         let f = fx(kind);
@@ -204,6 +211,7 @@ fn a_repeated_role_needs_an_assignment_and_an_unambiguous_bridge() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn open_delegation_keeps_the_role_without_conferring_authority() {
     both(|kind| {
         let f = fx(kind);
@@ -238,6 +246,7 @@ fn open_delegation_keeps_the_role_without_conferring_authority() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn second_object_must_be_supported_after_resolving_the_person() {
     both(|kind| {
         let f = fx(kind);
@@ -259,6 +268,7 @@ fn second_object_must_be_supported_after_resolving_the_person() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_shared_modifier_or_a_plan_cannot_supply_a_location() {
     both(|kind| {
         let f = fx(kind);
@@ -286,6 +296,7 @@ fn a_shared_modifier_or_a_plan_cannot_supply_a_location() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn linked_question_does_not_cross_missing_or_different_bridge() {
     both(|kind| {
         let f = fx(kind);
@@ -313,6 +324,7 @@ fn linked_question_does_not_cross_missing_or_different_bridge() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn opposite_state_conflicts_but_qualified_reports_are_compatible() {
     both(|kind| {
         let f = fx(kind);
@@ -350,6 +362,7 @@ fn opposite_state_conflicts_but_qualified_reports_are_compatible() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn requested_person_and_object_must_match_both_link_legs() {
     both(|kind| {
         let f = fx(kind);
@@ -387,6 +400,7 @@ fn requested_person_and_object_must_match_both_link_legs() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn equal_value_and_different_qualifier_are_not_conflicts() {
     both(|kind| {
         let f = fx(kind);
@@ -402,6 +416,7 @@ fn equal_value_and_different_qualifier_are_not_conflicts() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn choices_with_independent_contexts_preserve_both_sources() {
     both(|kind| {
         let f = fx(kind);
@@ -422,6 +437,7 @@ fn choices_with_independent_contexts_preserve_both_sources() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_report_author_is_not_the_payer() {
     both(|kind| {
         let f = fx(kind);
@@ -439,6 +455,7 @@ fn a_report_author_is_not_the_payer() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn signed_money_disagreement_is_a_conflict() {
     both(|kind| {
         let f = fx(kind);

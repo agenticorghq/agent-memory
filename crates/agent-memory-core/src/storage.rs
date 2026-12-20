@@ -422,6 +422,12 @@ pub trait ReadTxn {
     }
     // pipeline and idempotency
     fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
+    fn has_pending_lex(&self) -> Result<bool, StoreError> {
+        Ok(true)
+    }
+    fn has_claimable_jobs(&self, _kinds: &[JobKind], _now: Millis) -> Result<bool, StoreError> {
+        Ok(true)
+    }
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
     /// A leased job (any worker) with the token it is leased under; `None` when it is not leased.
     fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;

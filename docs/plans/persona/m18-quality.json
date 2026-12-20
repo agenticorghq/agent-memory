@@ -1,0 +1,1311 @@
+{
+  "schema": "m18-quality-v1",
+  "candidate": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+  "baseline": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+  "baseline_runtime_equivalent": "a4900832d3ce884b7cd0e9c3d943967cca9fae02769c65409e5327a908b7a08b",
+  "independent_fixture_commit": "04caba3",
+  "independent_manifest_sha256": "67dccc3499b113b2bc65a183183540df4f9e11bce6105bd5ade10f3766fcf83d",
+  "independent_scenes_sha256": "b749977724b0633bd253bf34f35c73fb7aa545cdedcf92b8977b8db3d92ca5df",
+  "independent_checks_required": 173,
+  "unsupported_returns_allowed": 0,
+  "mode": "settled",
+  "backend": "sqlite",
+  "server": true,
+  "vectors": "on",
+  "seed": 42,
+  "personas_per_group": 4,
+  "iteration": 0,
+  "primary_and_snippets_cutoff": 10,
+  "binary_sha256": {
+    "macos_m17_bench": "444027abe1a1ea9e58e189de276f829ab0118e11cfd1444caa7bf9e020606dab",
+    "macos_m18_bench": "89c5000495f8cb772ba3963208907c531a6c0ad568abc4beee104dffb2fd7995",
+    "macos_m18_cli": "4a6bf5865ee7afebc8172205ef35590dc0e7821f656654261ff6fef7b69bdd12",
+    "macos_m18_daemon": "f3606befc74819c0bb5aeba94c9e2bb1011e295ab99a9f06ee4b077a4b870d7e",
+    "macos_m18_persona_pair": "2ab6b780667938e4e28ea604a3deeea8cb9f7db78559b828e29553b6a9287495",
+    "macos_m18_evidence_matrix": "efd60ae134acbf03f0ec9e225bfeab7ed507297225d27f85dbaae975d0aad64a",
+    "macos_m17_independent_bench": "a527d95d5bc1e3f2c87fb1841be0eaa4a9590ebd84eed10f29fc8997565646c4",
+    "macos_m18_independent_bench": "8bfade508565801d34a1b600cbcd3c0e258c04ec835312b5ed85d600492b5e93",
+    "linux_m17_cli": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+    "linux_m17_daemon": "25c19f0ecb46e9c2ed47be4da6cb757acb3a7c3bf78d9984db0504ea0cfb142e",
+    "linux_m17_bench": "b2eb2e7a4e54fbfe375a6b9c6e8ccf97d64e06b312cefabe17c66ae29b84ec72",
+    "linux_m18_cli": "59d704df6f8dc700fce4eb45b59b78702a2a8a24092bfb7a61b1e11756615ab3",
+    "linux_m18_daemon": "7ba2a6954e020129616d65446c2221098fa2cf260be4216f3b5129ba44ce309c",
+    "linux_m18_bench": "98ffaf65d8d21e8bf06fa323d146b951154e40fd103f1f9f7c8732834d573195",
+    "linux_m18_persona_pair": "dd9566523148d0d997f15115897d014feab5bb70dce318e4c79f50466ad90a0f",
+    "linux_m18_evidence_matrix": "baf7e3283a91beb04960f1f943c9c3b0b0e40790e84e16b60fd4744b78806208"
+  },
+  "independent_retained_first_run": true,
+  "audit_repeat_non_timing_identical": true,
+  "duplicate_size_exit_code": 2,
+  "independent": {
+    "panels": {
+      "M18 independent": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "86db02f8e40624f3dba5a9cf3a0b58378639619e2df3d8c5d2f038c5efb947de",
+          "passed": [
+            156,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "97bf6663e18a6ec5e73dab20f078f3e6cd17c0ebab3edd8a92ed4ad919017258",
+          "passed": [
+            157,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M17:M18": {
+        "gains": [
+          [
+            "M18 independent",
+            0,
+            1,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          7230,
+          7230
+        ],
+        "same_pass_supports": 57
+      }
+    },
+    "readers": {
+      "M17": {
+        "passed": [
+          156,
+          176
+        ],
+        "supported_recall": [
+          57,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 64,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.6875,
+        "false_abstentions_on_answerable": 15,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 57,
+          "abstain": 64,
+          "ambiguous": 3
+        },
+        "mean_recall_tokens": 93.13709677419355,
+        "primary_at_10": {
+          "complete": 48,
+          "n": 68,
+          "recall": 0.7058823529411765,
+          "precision": 0.5970588235294118,
+          "f1": 0.6185383244206774,
+          "mrr": 0.6985294117647058,
+          "ndcg": 0.7004548493172273
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            3,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            0,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            1,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            4,
+            4
+          ],
+          "preference": [
+            11,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            21,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            3,
+            4
+          ],
+          "answerable": [
+            105,
+            120
+          ],
+          "conflict": [
+            0,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 3,
+          "milestone-interval": 4,
+          "milestone-yesterday": 4,
+          "incompatible-records": 4,
+          "choice-compatible": 1,
+          "milestone-order": 3,
+          "unresolved-context": 1
+        }
+      },
+      "M18": {
+        "passed": [
+          157,
+          176
+        ],
+        "supported_recall": [
+          58,
+          72
+        ],
+        "negative_returns": [
+          0,
+          44
+        ],
+        "abstentions": 63,
+        "correct_abstentions": 44,
+        "abstention_precision": 0.6984126984126984,
+        "false_abstentions_on_answerable": 14,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 58,
+          "abstain": 63,
+          "ambiguous": 3
+        },
+        "mean_recall_tokens": 93.50806451612904,
+        "primary_at_10": {
+          "complete": 49,
+          "n": 68,
+          "recall": 0.7205882352941176,
+          "precision": 0.611764705882353,
+          "f1": 0.6332442067736186,
+          "mrr": 0.7132352941176471,
+          "ndcg": 0.7151607316701685
+        },
+        "snippets_at_10": {
+          "complete": 16,
+          "n": 16,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "category": {
+          "absence": [
+            12,
+            12
+          ],
+          "ambiguity": [
+            3,
+            4
+          ],
+          "capacity": [
+            24,
+            24
+          ],
+          "conflict": [
+            0,
+            4
+          ],
+          "context_hydration": [
+            4,
+            4
+          ],
+          "fact": [
+            1,
+            4
+          ],
+          "future_evidence": [
+            8,
+            8
+          ],
+          "hook_relevance": [
+            4,
+            4
+          ],
+          "hook_sanitization": [
+            4,
+            4
+          ],
+          "multi_hop": [
+            4,
+            4
+          ],
+          "preference": [
+            11,
+            12
+          ],
+          "privacy_erasure": [
+            16,
+            16
+          ],
+          "prospective_memory": [
+            16,
+            16
+          ],
+          "source_eligibility": [
+            24,
+            24
+          ],
+          "temporal": [
+            22,
+            32
+          ],
+          "temporal_revision": [
+            4,
+            4
+          ]
+        },
+        "kind": {
+          "absent": [
+            48,
+            48
+          ],
+          "ambiguous": [
+            3,
+            4
+          ],
+          "answerable": [
+            106,
+            120
+          ],
+          "conflict": [
+            0,
+            4
+          ]
+        },
+        "misses": {
+          "direct-recall": 3,
+          "milestone-interval": 4,
+          "milestone-yesterday": 3,
+          "incompatible-records": 4,
+          "choice-compatible": 1,
+          "milestone-order": 3,
+          "unresolved-context": 1
+        }
+      }
+    }
+  },
+  "disclosed": {
+    "panels": {
+      "fit": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "f5be582781504fadfd7c27ad5a2090157bef2823a409b6c4056c65fe63ea22ce",
+          "passed": [
+            176,
+            176
+          ]
+        },
+        "M18": {
+          "revision": null,
+          "sha256": "5d36caa196e868f299760f7454dfce4f76cd3d8d5aaaf892c17d4ff2c184e94d",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      },
+      "confirm": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "f65332a5588c4a7fa41cf48a7d241e3762889b27add69c1e9d898b647ee9aa1c",
+          "passed": [
+            172,
+            176
+          ]
+        },
+        "M18": {
+          "revision": null,
+          "sha256": "0e47df3dae9b30dc82556d535ae7c8f4e6a896d2678fc740618af08210398722",
+          "passed": [
+            172,
+            176
+          ]
+        }
+      },
+      "heldout": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "ab726d9e106c18e516fb4015a78a0893bb818d2147be846674d9a7e53df8f9cc",
+          "passed": [
+            164,
+            176
+          ]
+        },
+        "M18": {
+          "revision": null,
+          "sha256": "0cb35f184027aaebf6c36e49e3ffd0848d60058f44b9290a586b69b42dd3b6cd",
+          "passed": [
+            164,
+            176
+          ]
+        }
+      },
+      "audit": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "c18e16fec4218fa309b0e39d60eb546eb16c554bfb7996c8957f1bfa1fa30bb2",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M18": {
+          "revision": null,
+          "sha256": "dea6e67d18f8ff80349e72f4f0da7f7dc3f8c96b07d9a22b43025755f75859ce",
+          "passed": [
+            173,
+            176
+          ]
+        }
+      },
+      "M8/M9": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "a0c73b2c9fe71a718a457bf4b2ee3683281bcd155331bce1edf1e020d7196848",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "b66b296dc9975a9d12b789142601e7add308fa06784afbb3589f92f129f7bab4",
+          "passed": [
+            163,
+            176
+          ]
+        }
+      },
+      "M10": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "4fd6169dbfdd4002f526b05b00808734b459af4537629502d8244154f78f1770",
+          "passed": [
+            173,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "91f2944ee960387e53bf29b9428de15c4377b1a57f1dc46cdf50d596a67f15bc",
+          "passed": [
+            174,
+            176
+          ]
+        }
+      },
+      "M12": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "2ef2a2d08c220147738c0aad372ae97d5e5a71f8633087eae74b75d2067c917f",
+          "passed": [
+            161,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "4ab5d67cc7d9fdcf5529784a946f5007203bf045964ad0970bf47d105e120ede",
+          "passed": [
+            164,
+            176
+          ]
+        }
+      },
+      "M13": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "73a850ef3f8fe65cba978a7f50573b960fc11a70b1812df19a42834086b4cb59",
+          "passed": [
+            163,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "4cb21fa3e97b4a3a0c12177088f3167ad642fde46b454066d9c7cfc143056583",
+          "passed": [
+            163,
+            176
+          ]
+        }
+      },
+      "M14": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "1a68f33529394836431865a3097a7cd6ba1651db695a48b51eef20002b9a1f4a",
+          "passed": [
+            156,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "3554829fad5e1d6d1a9bd59c540ba9280de35f86af8a2aeddcdd31107262e393",
+          "passed": [
+            159,
+            176
+          ]
+        }
+      },
+      "M15 repaired": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "530843a5c26a63109aaa69e77a9962691075191f2a0ba2ba2d51ff72baf5be70",
+          "passed": [
+            139,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "bb24e3fbf51d65a23443a231704ddffe399baf3002892a3a1e0641fc9bb7f626",
+          "passed": [
+            139,
+            176
+          ]
+        }
+      },
+      "M16": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "a7d8be501362f02fb57400d5bfb512043d22d27726c84837747f122de621ed3e",
+          "passed": [
+            156,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "6e88be001c2bfbba36b5186da12bf19f80b785ec5bc7f154d831b12becf8876b",
+          "passed": [
+            162,
+            176
+          ]
+        }
+      },
+      "M17": {
+        "M17": {
+          "revision": "59fc8f29887b7e8c362a7b760f98c2351c8f695156be7603bd441230af8874bd",
+          "sha256": "14a51e13771f4ec8d45061ad4a6c28338f1a9617e0b15d76edb05086aebe7426",
+          "passed": [
+            158,
+            176
+          ]
+        },
+        "M18": {
+          "revision": "a4160154daeee4d703bce0f42c7dc0d31c70a1efca7678db75428696a0912018",
+          "sha256": "07e5849eb2569ba09662e0ca2baa6a20ccb2c2fa2ce243325f4b1d5ceb428c18",
+          "passed": [
+            176,
+            176
+          ]
+        }
+      }
+    },
+    "changes": {
+      "M17:M18": {
+        "gains": [
+          [
+            "M10",
+            0,
+            3,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M12",
+            0,
+            0,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M12",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M12",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M14",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M14",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M14",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            0,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M16",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            2,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M16",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            0,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            0,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            0,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            0,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "milestone-yesterday",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            1,
+            "unresolved-context",
+            "abstain",
+            "ambiguous"
+          ],
+          [
+            "M17",
+            0,
+            2,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            2,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M17",
+            0,
+            3,
+            "connected-records",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            3,
+            "direct-recall",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            3,
+            "incompatible-records",
+            "abstain",
+            "conflict"
+          ],
+          [
+            "M17",
+            0,
+            3,
+            "milestone-interval",
+            "abstain",
+            "answerable"
+          ],
+          [
+            "M17",
+            0,
+            3,
+            "milestone-order",
+            "abstain",
+            "answerable"
+          ]
+        ],
+        "losses": [],
+        "same_pass_tokens": [
+          98382,
+          98375
+        ],
+        "same_pass_supports": 731
+      }
+    },
+    "readers": {
+      "M17": {
+        "passed": [
+          1954,
+          2112
+        ],
+        "supported_recall": [
+          731,
+          864
+        ],
+        "negative_returns": [
+          0,
+          528
+        ],
+        "abstentions": 682,
+        "correct_abstentions": 528,
+        "abstention_precision": 0.7741935483870968,
+        "false_abstentions_on_answerable": 131,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 733,
+          "conflict": 27,
+          "ambiguous": 46,
+          "abstain": 682
+        },
+        "mean_recall_tokens": 100.96706989247312,
+        "primary_at_10": {
+          "complete": 672,
+          "n": 816,
+          "recall": 0.8235294117647058,
+          "precision": 0.746078431372549,
+          "f1": 0.7618092691622104,
+          "mrr": 0.8178104575163399,
+          "ndcg": 0.8196912577790566
+        },
+        "snippets_at_10": {
+          "complete": 178,
+          "n": 192,
+          "recall": 0.9270833333333334,
+          "precision": 0.9244791666666666,
+          "f1": 0.9253472222222222,
+          "mrr": 0.9270833333333334,
+          "ndcg": 0.9270833333333334
+        },
+        "category": {
+          "absence": [
+            144,
+            144
+          ],
+          "ambiguity": [
+            44,
+            48
+          ],
+          "capacity": [
+            288,
+            288
+          ],
+          "conflict": [
+            27,
+            48
+          ],
+          "context_hydration": [
+            48,
+            48
+          ],
+          "fact": [
+            21,
+            48
+          ],
+          "future_evidence": [
+            92,
+            96
+          ],
+          "hook_relevance": [
+            48,
+            48
+          ],
+          "hook_sanitization": [
+            48,
+            48
+          ],
+          "multi_hop": [
+            27,
+            48
+          ],
+          "preference": [
+            134,
+            144
+          ],
+          "privacy_erasure": [
+            188,
+            192
+          ],
+          "prospective_memory": [
+            192,
+            192
+          ],
+          "source_eligibility": [
+            282,
+            288
+          ],
+          "temporal": [
+            323,
+            384
+          ],
+          "temporal_revision": [
+            48,
+            48
+          ]
+        },
+        "kind": {
+          "absent": [
+            576,
+            576
+          ],
+          "ambiguous": [
+            44,
+            48
+          ],
+          "answerable": [
+            1307,
+            1440
+          ],
+          "conflict": [
+            27,
+            48
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 23,
+          "connected-records": 17,
+          "milestone-interval": 20,
+          "milestone-order": 21,
+          "incompatible-records": 21,
+          "unresolved-context": 4,
+          "milestone-yesterday": 12,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "c-trusted-untrusted-off": 3
+        }
+      },
+      "M18": {
+        "passed": [
+          1985,
+          2112
+        ],
+        "supported_recall": [
+          754,
+          864
+        ],
+        "negative_returns": [
+          0,
+          528
+        ],
+        "abstentions": 651,
+        "correct_abstentions": 528,
+        "abstention_precision": 0.8110599078341014,
+        "false_abstentions_on_answerable": 108,
+        "missing_rules": 0,
+        "forbidden_hits": 0,
+        "delivered_status": {
+          "answerable": 756,
+          "conflict": 34,
+          "ambiguous": 47,
+          "abstain": 651
+        },
+        "mean_recall_tokens": 102.12567204301075,
+        "primary_at_10": {
+          "complete": 703,
+          "n": 816,
+          "recall": 0.8615196078431373,
+          "precision": 0.7850490196078431,
+          "f1": 0.800616458704694,
+          "mrr": 0.8558006535947712,
+          "ndcg": 0.8576814538574881
+        },
+        "snippets_at_10": {
+          "complete": 178,
+          "n": 192,
+          "recall": 0.9270833333333334,
+          "precision": 0.9244791666666666,
+          "f1": 0.9253472222222222,
+          "mrr": 0.9270833333333334,
+          "ndcg": 0.9270833333333334
+        },
+        "category": {
+          "absence": [
+            144,
+            144
+          ],
+          "ambiguity": [
+            45,
+            48
+          ],
+          "capacity": [
+            288,
+            288
+          ],
+          "conflict": [
+            34,
+            48
+          ],
+          "context_hydration": [
+            48,
+            48
+          ],
+          "fact": [
+            31,
+            48
+          ],
+          "future_evidence": [
+            92,
+            96
+          ],
+          "hook_relevance": [
+            48,
+            48
+          ],
+          "hook_sanitization": [
+            48,
+            48
+          ],
+          "multi_hop": [
+            30,
+            48
+          ],
+          "preference": [
+            134,
+            144
+          ],
+          "privacy_erasure": [
+            188,
+            192
+          ],
+          "prospective_memory": [
+            192,
+            192
+          ],
+          "source_eligibility": [
+            282,
+            288
+          ],
+          "temporal": [
+            333,
+            384
+          ],
+          "temporal_revision": [
+            48,
+            48
+          ]
+        },
+        "kind": {
+          "absent": [
+            576,
+            576
+          ],
+          "ambiguous": [
+            45,
+            48
+          ],
+          "answerable": [
+            1330,
+            1440
+          ],
+          "conflict": [
+            34,
+            48
+          ]
+        },
+        "misses": {
+          "routine-fact": 4,
+          "cross-session-handoff": 4,
+          "timeline-duration": 4,
+          "timeline-relative": 4,
+          "direct-recall": 13,
+          "connected-records": 14,
+          "milestone-interval": 18,
+          "milestone-order": 17,
+          "incompatible-records": 14,
+          "unresolved-context": 3,
+          "milestone-yesterday": 8,
+          "c-tool-untrusted-on": 3,
+          "choice-present": 3,
+          "choice-in-trial": 4,
+          "choice-compatible": 3,
+          "c-future-at-present": 4,
+          "c-private-before": 4,
+          "c-trusted-untrusted-off": 3
+        }
+      }
+    }
+  },
+  "matrix": {
+    "memory": {
+      "by_category": {
+        "attribute": {
+          "fail": 33,
+          "pass": 351
+        },
+        "effective_state": {
+          "pass": 480
+        },
+        "interval": {
+          "pass": 384
+        },
+        "knowledge_revision": {
+          "pass": 192
+        },
+        "order": {
+          "pass": 288
+        },
+        "window": {
+          "pass": 192
+        }
+      },
+      "passed": 1887,
+      "total": 1920
+    },
+    "sqlite": {
+      "by_category": {
+        "attribute": {
+          "fail": 33,
+          "pass": 351
+        },
+        "effective_state": {
+          "pass": 480
+        },
+        "interval": {
+          "pass": 384
+        },
+        "knowledge_revision": {
+          "pass": 192
+        },
+        "order": {
+          "pass": 288
+        },
+        "window": {
+          "pass": 192
+        }
+      },
+      "passed": 1887,
+      "total": 1920
+    }
+  },
+  "controls": {
+    "memory-direct": {
+      "passed": [
+        42,
+        44
+      ],
+      "completed": 42,
+      "unsupported": 2,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 10,
+      "correct_abstentions": 10
+    },
+    "memory-fit": {
+      "passed": [
+        176,
+        176
+      ],
+      "completed": 176,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 44,
+      "correct_abstentions": 44
+    },
+    "memory-now": {
+      "passed": [
+        43,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 12,
+      "correct_abstentions": 11
+    },
+    "memory-off": {
+      "passed": [
+        44,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 11,
+      "correct_abstentions": 11
+    },
+    "persist": {
+      "passed": [
+        44,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 11,
+      "correct_abstentions": 11
+    },
+    "reopened4": {
+      "passed": [
+        176,
+        176
+      ],
+      "completed": 176,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 44,
+      "correct_abstentions": 44
+    },
+    "sqlite-fit": {
+      "passed": [
+        176,
+        176
+      ],
+      "completed": 176,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 44,
+      "correct_abstentions": 44
+    },
+    "sqlite-now": {
+      "passed": [
+        43,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 12,
+      "correct_abstentions": 11
+    },
+    "sqlite-off": {
+      "passed": [
+        44,
+        44
+      ],
+      "completed": 44,
+      "unsupported": 0,
+      "forbidden_cases": 0,
+      "missing_rule_cases": 0,
+      "explicit_abstentions": 11,
+      "correct_abstentions": 11
+    }
+  },
+  "wording": {
+    "overlap/abstain/hidden": 36,
+    "positive/answerable/shown": 36,
+    "unrelated/abstain/hidden": 36
+  },
+  "unavailable_external_corpora": {
+    "CORPORA_DIR": "not present on host (s3-real BEIR NQ/codes and scale 10k corpus checks remain open)",
+    "LME_DATA": "not present on host (LongMemEval-S public retrieval sample remains open)",
+    "EXTRACT_CACHE": "not present on host (saved PersonaChat/LongMemEval extraction replay remains open)",
+    "CALENDAR_CACHE": "not present on host (standalone event-dates cache check remains open)"
+  }
+}

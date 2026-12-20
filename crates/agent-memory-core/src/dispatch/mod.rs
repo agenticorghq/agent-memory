@@ -89,9 +89,12 @@ impl Ctx<'_> {
         }))
     }
 
-    /// Records the decoded input for idempotency (its canonical re-encoding is hashed).
+    /// Records the decoded input for idempotency (its canonical re-encoding is hashed only when
+    /// an idempotency key is actually present).
     pub fn set_input<M: Message>(&mut self, input: &M) {
-        self.input_hash = Some(idempotency::input_hash(self.spec.name, &input.encode_to_vec(), &self.meta));
+        if !self.meta.idempotency_key.is_empty() && !self.meta.dry_run {
+            self.input_hash = Some(idempotency::input_hash(self.spec.name, &input.encode_to_vec(), &self.meta));
+        }
     }
 }
 
@@ -149,9 +152,11 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
     let mut render: Option<i32> = None;
     let mut authorized: Option<String> = None;
     let result = run(engine, caller, spec, request, &mut meta, &mut render, &mut authorized, started);
+    let elapsed_f64 = started.elapsed().as_secs_f64() * 1e3;
     meta.elapsed_ms = started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
     match result {
         Ok(out) => {
+            record_ok_telemetry(engine, spec.name, authorized.as_deref(), request, &out.data, elapsed_f64);
             meta.status = out.status.unwrap_or(ResponseStatus::Completed) as i32;
             if let Some(r) = out.revision {
                 meta.revision = r;
@@ -178,18 +183,55 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
             reply
         }
         Err(e) => {
-            let rendered = (render == Some(Render::Text as i32)).then(|| {
-                format!(
-                    "error {}: {}\n",
-                    e.code.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase(),
-                    e.message
-                )
-            });
+            let code_word = e.code.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase();
+            engine
+                .telemetry()
+                .record_verb(authorized.as_deref(), spec.name, elapsed_f64, Some(&code_word));
+            let rendered = (render == Some(Render::Text as i32)).then(|| format!("error {code_word}: {}\n", e.message));
             let mut reply = reply::build(Some(spec), meta, Some(e.to_wire()), None, rendered);
             render_json(&mut reply, render);
             reply.agent = authorized;
             reply
         }
+    }
+}
+
+fn record_ok_telemetry(engine: &Engine, verb: &str, agent: Option<&str>, request: &[u8], data: &[u8], elapsed_ms: f64) {
+    use agent_memory_proto::v1::{FeedbackInput, RecallOutput, ReconcileOutput, ReflectInput, UseVerdict};
+    let t = engine.telemetry();
+    t.record_verb(agent, verb, elapsed_ms, None);
+    let Some(agent) = agent else { return };
+    match verb {
+        "Recall" => {
+            if let Ok(o) = RecallOutput::decode(data) {
+                t.record_recall(agent, !o.memories.is_empty(), o.answer_status.as_deref());
+            }
+        }
+        "Reflect" => {
+            if let Ok(raw) = reply::RawRequest::decode(request) {
+                if let Some(inp) = raw.input.and_then(|b| ReflectInput::decode(b.as_slice()).ok()) {
+                    t.record_feedback(agent, inp.helped.len() as u64, (inp.misled.len() + inp.irrelevant.len()) as u64);
+                }
+            }
+        }
+        "Feedback" => {
+            if let Ok(raw) = reply::RawRequest::decode(request) {
+                if let Some(inp) = raw.input.and_then(|b| FeedbackInput::decode(b.as_slice()).ok()) {
+                    let n = inp.refs.len().max(1) as u64;
+                    match UseVerdict::try_from(inp.verdict).unwrap_or(UseVerdict::Unspecified) {
+                        UseVerdict::Helpful => t.record_feedback(agent, n, 0),
+                        UseVerdict::Harmful | UseVerdict::Irrelevant => t.record_feedback(agent, 0, n),
+                        UseVerdict::Unspecified => {}
+                    }
+                }
+            }
+        }
+        "Reconcile" => {
+            if let Ok(o) = ReconcileOutput::decode(data) {
+                t.record_curation(agent, u64::from(o.conflicts_flagged), u64::from(o.superseded));
+            }
+        }
+        _ => {}
     }
 }
 

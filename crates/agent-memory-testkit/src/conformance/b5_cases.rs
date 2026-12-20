@@ -1,8 +1,6 @@
 //! Conformance cases of P1b B5: the registry's `rule_index` and `identity_index`, and the entity
 //! links of a store (aliases, identities, display names).
 
-use agent_memory_core::storage::*;
-
 use super::*;
 
 pub(super) fn registry_indexes_rules_and_identities(kind: BackendKind) -> Result<(), String> {

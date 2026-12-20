@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, IdSource, Reranker};
+use crate::ports::{Clock, Embedder, IdSource, MemoryCurator, Reranker, Verifier};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -72,6 +72,13 @@ pub struct EngineConfig {
     pub notes_max_tokens: u32,
     /// The pipeline back-pressure thresholds (ingestion §3.5).
     pub backpressure: crate::runtime::backpressure::Thresholds,
+    /// Whether background `Consolidate` automatically invokes the configured [`MemoryCurator`]
+    /// on every eligible `Remember` write (default `false`: background `Consolidate` runs fast
+    /// non-destructive System-1 `Verifier` linking, while the generative `MemoryCurator` runs on
+    /// explicit `reconcile_observation` / episode curation to avoid false supersessions on raw
+    /// writes). Set `true` (or `[curator] auto_curate_writes = true`) to enable autonomous
+    /// post-write curator reconciliation inside `Consolidate`.
+    pub auto_curate_writes: bool,
     /// Pipeline threads that may embed at once (`embedding.background_threads`, ingestion §3.3).
     pub embed_background_threads: usize,
 }
@@ -110,6 +117,7 @@ impl Default for EngineConfig {
             backup_dir: None,
             notes_max_tokens: 1200,
             backpressure: Default::default(),
+            auto_curate_writes: false,
             embed_background_threads: 1,
             extract_jobs: false,
             reflection_threshold: 5.0,
@@ -148,6 +156,10 @@ pub struct Engine {
     pub(crate) reranker: Option<Arc<dyn Reranker>>,
     /// The best cross-encoder, used when the call's deadline leaves its budget.
     pub(crate) reranker_best: Option<Arc<dyn Reranker>>,
+    /// Local neural semantic verifier (read path, replaces rule-based English verifiers).
+    pub(crate) verifier: Option<Arc<dyn Verifier>>,
+    /// Background self-maintaining memory curator (write/sleep reconciliation).
+    pub(crate) curator: Option<Arc<dyn MemoryCurator>>,
     /// C4c: where `source read` fetches `file:` and `repo:` documents itself.
     pub(crate) workspace: Option<Arc<dyn crate::workspace::Workspace>>,
     pub(crate) codes: Codes,
@@ -161,6 +173,8 @@ pub struct Engine {
     pub(crate) focus: crate::read::recall::focus::Focus,
     /// Exposures, use events and `recalled` events of reads, waiting to be written (ingestion §3.8).
     pub(crate) side_effects: crate::runtime::side_effects::SideEffects,
+    /// Privacy-safe runtime metrics exposed via `StatusOutput.metrics` (zero raw memory text).
+    pub(crate) telemetry: crate::runtime::telemetry::Telemetry,
     /// Recall's generators (all, except in the bench's S3 ablations).
     generators: AtomicU8,
     /// Bench only: another lexical shape (the unwindowed shape the frequent-term rule is gated
@@ -201,6 +215,8 @@ impl Engine {
             embedder: None,
             reranker: None,
             reranker_best: None,
+            verifier: None,
+            curator: None,
             workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
@@ -208,6 +224,7 @@ impl Engine {
             context_sessions: Mutex::new(Default::default()),
             focus: Default::default(),
             side_effects: Default::default(),
+            telemetry: Default::default(),
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
             fusion_override: Mutex::new(None),
@@ -248,6 +265,28 @@ impl Engine {
         self
     }
 
+    /// Sets the local neural semantic verifier for Recall support/conflict/abstention decisions.
+    pub fn with_verifier(mut self, verifier: Arc<dyn Verifier>) -> Engine {
+        self.verifier = Some(verifier);
+        self
+    }
+
+    /// The neural semantic verifier, if one is configured.
+    pub fn verifier(&self) -> Option<&Arc<dyn Verifier>> {
+        self.verifier.as_ref()
+    }
+
+    /// Sets the background self-maintaining memory curator for write-time reconciliation.
+    pub fn with_curator(mut self, curator: Arc<dyn MemoryCurator>) -> Engine {
+        self.curator = Some(curator);
+        self
+    }
+
+    /// The background memory curator, if one is configured.
+    pub fn curator(&self) -> Option<&Arc<dyn MemoryCurator>> {
+        self.curator.as_ref()
+    }
+
     /// The embedder, if one is configured.
     pub fn embedder(&self) -> Option<&Arc<dyn Embedder>> {
         self.embedder.as_ref()
@@ -262,6 +301,11 @@ impl Engine {
     /// The resident code indexes (vector search, storage §10.3).
     pub fn codes(&self) -> &Codes {
         &self.codes
+    }
+
+    /// Privacy-safe per-verb, recall-quality, and curator telemetry.
+    pub fn telemetry(&self) -> &crate::runtime::telemetry::Telemetry {
+        &self.telemetry
     }
 
     /// Handles one call: `method` is the rpc name or its full path, `request` the encoded
@@ -448,6 +492,43 @@ impl Engine {
     /// The agent's open store; `None` when the agent does not exist or is not active.
     pub fn store(&self, agent: &str) -> Result<Option<Arc<dyn crate::storage::Store>>, crate::error::ApiError> {
         Ok(self.stores.active(&agent.to_string())?.map(|(_, s)| s))
+    }
+
+    /// Runs the configured [`MemoryCurator`] against `observation` and the agent's most relevant
+    /// active memories (hybrid semantic + entity + IDF-lexical + recency), applying all validated
+    /// actions transactionally (self-maintaining store).
+    pub fn reconcile_observation(
+        &self,
+        agent: &AgentId,
+        observation: &str,
+        max_existing: usize,
+    ) -> Result<crate::write::reconcile::ReconcileReport, crate::error::ApiError> {
+        let Some(curator) = self.curator.as_ref() else {
+            return Ok(Default::default());
+        };
+        let Some(store) = self.store(agent)? else {
+            return Err(crate::error::ApiError::not_found("agent not found"));
+        };
+        let now = self.now();
+        let existing = crate::read::curator_context::gather(self, agent, store.as_ref(), now, observation, max_existing.clamp(1, 200))?;
+        let actions = curator
+            .reconcile(observation, &existing)
+            .map_err(|e| crate::error::ApiError::internal(format!("curator: {e}")))?;
+        if actions.is_empty() {
+            return Ok(Default::default());
+        }
+        let ids = self.ids.clone();
+        let obs_owned = observation.trim().to_string();
+        let (report, _) = self
+            .lanes
+            .submit(agent, store, crate::runtime::lanes::Priority::Pipeline, move |txn| {
+                crate::write::reconcile::apply_observation_actions(txn, &obs_owned, &actions, &ids, now, "curator:local")
+            })?;
+        if report.conflicts_flagged > 0 || report.superseded > 0 {
+            self.telemetry()
+                .record_curation(agent, u64::from(report.conflicts_flagged), u64::from(report.superseded));
+        }
+        Ok(report)
     }
 
     /// Graceful shutdown of the stores, after the workers stopped (server and CLI §6.3).

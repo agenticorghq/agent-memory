@@ -3,7 +3,38 @@
 [Start here](../../../START_HERE.md) to resume work. This index preserves
 the design decisions, results and verification procedures for each milestone.
 
-**Hold release.** The [M17 assessment](m17-results.md) covers the
+**Hold release.** The [M19 assessment](m19-results.md) covers the
+[architecture](m19-architecture.md) and [evaluation plan](m19-plan.md).
+Replacing closed lexical tables with a compiled Princeton WordNet 3.0
+lexicon and a bounded Granite `SpanAligner` lifted [Recall verification](m19-quality.md)
+from `2,142` to `2,280/2,288` (`99.65%`, `+138 / −0`, `0/572` unsupported)
+across 52 disclosed histories and broke the five-milestone `~89%` ceiling on
+the four sealed M19 independent histories (`157 → 165/176`, `93.75%`,
+`+8 / −0`, `0/44` unsupported, `4/4` conflicts, `12/12` preferences), `8`
+checks short of the `≥ 173/176` release gate. [Scheduled traffic, archive
+memory, and capacity](m19-service.md) preserved every M18 performance win
+(`20.50 / 43.80 ms` short Recall, `27.20 / 56.79 ms` long Recall, `0/3,600`
+late vectors, `331.9 MiB` max warm daemon RSS, `303.1 MiB` 100k vector
+archive peak RSS with `0` residual tmp, `14,899 acks/s` `/dev/shm`). See
+the [paired quality data](m19-quality.json), [verification](m19-verification.md),
+and [scoreboard](m19-scoreboard.json).
+
+The [M18 assessment](m18-results.md) covers the
+[architecture](m18-architecture.md) and [implementation plan](m18-plan.md).
+[Anonymous unlinked SQLite scratch](m18-memory.md) cut 100k vector
+archive peak RSS from `736.9` to `297.5 MiB` (`≤ 512 MiB`).
+[Scheduled traffic](m18-service.md) eliminated all `174` late vectors
+(`0/3,600`), lowered Recall p99 to `41.06 / 59.10 ms` (`< 75 ms`),
+lowered Capture p99 to `11.13 / 10.45 ms` (`< 15 ms`), and raised
+100-agent capacity to `5,065 acks/s` on overlayfs (`10,574 acks/s` on
+`/dev/shm`). [Recall verification](m18-quality.md) gained `+31` passes
+(`0` losses) across 48 disclosed histories (`176/176` on disclosed M17),
+but scored `157/176` (`+1` vs M17 `156/176`, `0/44` unsupported) on the
+four sealed M18 independent histories, missing the `≥ 173/176` gate. See
+the [paired quality data](m18-quality.json), [scale runs](m18-scale.md),
+[verification](m18-verification.md), and [scoreboard](m18-scoreboard.json).
+
+The [M17 assessment](m17-results.md) covers the
 [architecture](m17-architecture.md) and [implementation plan](m17-plan.md).
 [Evidence selection](m17-quality.md) gained 15 passes on 44 known
 histories. M16 and M17 each passed 158/176 on the four independent

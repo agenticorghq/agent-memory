@@ -38,6 +38,8 @@ pub struct Manifest {
 
 /// The weights file (its hash names the embedding space).
 pub const WEIGHTS: &str = "model.safetensors";
+/// The quantized weights file for GGUF models (e.g. local Curator SLM).
+pub const GGUF_WEIGHTS: &str = "model.gguf";
 
 /// The default model (S-2): granite-embedding-97m-multilingual-r2 at revision 835ad140….
 ///
@@ -146,6 +148,211 @@ pub const RERANK_BEST: Manifest = Manifest {
     max_tokens: 256,
     cls_id: 101,
     sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// v2.1 Calibrated English System-1 5-class decision encoder (22M MiniLM-L6-H384, Apache-2.0):
+/// trained with balanced SQuADv2 same-paragraph hard negatives & multi-slot entity-bank QA
+/// calibration (`87 MB`, `7.78 ms` 1-pair CPU, `8.34e-7` PyTorch parity, `174/176 = 98.86%`
+/// sealed blind `m19-independent` with `0` unsupported returns).
+pub const VERIFIER_V4: Manifest = Manifest {
+    model: "verifier-v4",
+    repo: "agenticorghq/agent-memory-verifier-v4",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1_075,
+            blake3: "d4d319c0f4edd74ed2a727958b225cc145a4890f0f18a1d779c5d1573cd356ac",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 90_872_540,
+            blake3: "dc7b4022c9330ef34643e87205939d8e17453386f5606932f5cd13947b0687af",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 711_494,
+            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// v2.1 System-1 5-class Laya-style decision encoder (22M MiniLM-L6-H384, Apache-2.0):
+/// classifies `(absent, supports, contradicts, context_only, supersedes)` at ~8 ms/pair CPU.
+pub const VERIFIER_V3: Manifest = Manifest {
+    model: "verifier-v3",
+    repo: "agenticorghq/agent-memory-verifier-v3",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1_075,
+            blake3: "d4d319c0f4edd74ed2a727958b225cc145a4890f0f18a1d779c5d1573cd356ac",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 90_872_540,
+            blake3: "cc1f017332c9a25c5e6d80b2cfcbd3844ad3bcd7eb47e0a3fda841606642d4fb",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 711_494,
+            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// v2.1 KL-distilled 4.4M System-1 5-class decision encoder (BERT-Tiny L2-H128, Apache-2.0):
+/// ~0.35 ms/pair CPU, 17.5 MB footprint.
+pub const VERIFIER_TINY_V3: Manifest = Manifest {
+    model: "verifier-tiny-v3",
+    repo: "agenticorghq/agent-memory-verifier-tiny-v3",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1_073,
+            blake3: "987ace038e79bf7d0e6b338b0d26d4392241ede11ff71a91fa2de0175d48cb71",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 17_550_828,
+            blake3: "fd7687be62dd6690e34e5ad67d0fb0edd3fad17bcc157639e185b68e09816492",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 711_494,
+            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// v2.1 Multilingual System-1 5-class decision encoder (mMiniLMv2-L6-H384 distilled from
+/// XLM-RoBERTa-Large + cross-tokenizer English KL-distillation from `verifier-v3`, Apache-2.0):
+/// 250k BF16 paged vocabulary (`12 MiB` hot prefix RAM), `100.0%` ES/PT Pool B F1, `98.8%` EN
+/// Pool B supersedes F1, `9.5e-6` pure-Rust parity vs PyTorch.
+pub const VERIFIER_V4_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4-multilingual",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 915,
+            blake3: "9a9431799e1ca23d71ee5adb4245846551dc175eae701f966da46cfb7a000334",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 235_994_092,
+            blake3: "de661b8eeddfb061c24c1466a6aefd5df00755c416b50a98b3db3f14054e8d3f",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 17_082_832,
+            blake3: "847d1803e6c50e9e64e4367843d5417830b2145ab5eccd7cf6315969e130910d",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 0,
+    sep_id: 2,
+    pad_id: 1,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// v2 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
+/// vocab, 500.8 MiB, 54.8 tok/s CPU, 100% JSON syntax & prompt-injection refusal).
+pub const CURATOR_0_5B_V2_Q8: Manifest = Manifest {
+    model: "curator-0.5b-v2-q8",
+    repo: "agenticorghq/agent-memory-curator-0.5b-v2-q8",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: GGUF_WEIGHTS,
+            size: 525_142_080,
+            blake3: "f0b226f27e7aaa5dc406c245ade2842f85e23a39e2a66255950ee7baf9176c43",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 11_421_892,
+            blake3: "4626cfb950f52b57e5bd38f1f922112a41e99b2169c669f2323d22a581458de7",
+        },
+    ],
+    dims: 896,
+    pooling: "gguf",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 4096,
+    cls_id: 0,
+    sep_id: 0,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
+/// v3 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
+/// vocab, 500.8 MiB; multi-turn `[user]/[assistant]` transcripts, EN/ES/PT multilingual, 100% JSON
+/// syntax & schema validity, 96.7% pure-Rust CPU 7-class Macro-F1, 98.1% exact target-ref).
+pub const CURATOR_0_5B_V3_Q8: Manifest = Manifest {
+    model: "curator-0.5b-v3-q8",
+    repo: "agenticorghq/agent-memory-curator-0.5b-v3-q8",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: GGUF_WEIGHTS,
+            size: 525_142_080,
+            blake3: "cb243c4d0226c69216fdf71c65590b25e0df5ad01b01325b1b3db88c29d193b4",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 11_421_892,
+            blake3: "4626cfb950f52b57e5bd38f1f922112a41e99b2169c669f2323d22a581458de7",
+        },
+    ],
+    dims: 896,
+    pooling: "gguf",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 4096,
+    cls_id: 0,
+    sep_id: 0,
     pad_id: 0,
     centre: &[],
     centre_blake3: EMPTY_BLAKE3,

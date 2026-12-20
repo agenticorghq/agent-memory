@@ -319,3 +319,69 @@ fn a_captured_turn_logs_what_the_person_typed() {
     assert_eq!(got[0]["text"], "why does the exporter retry twice?");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn report_summarizes_v21_pilot_events_and_remains_backward_compatible() {
+    let log = lines(&[
+        json!({"at": 0, "op": "context", "agent": "a", "ok": true, "ms": 4.2, "pinned_present": true, "brief_present": true, "reminders_present": false}),
+        json!({"at": MIN, "op": "recall", "agent": "a", "ok": true, "ms": 11.5, "query": "billing port", "refs": ["m-1"], "answer_status": "grounded", "truncated": true}),
+        json!({"at": 2 * MIN, "op": "recall", "agent": "a", "ok": true, "ms": 14.0, "query": "invoice amount", "refs": ["m-2", "m-3"], "answer_status": "conflict"}),
+        json!({"at": 3 * MIN, "op": "reflect", "agent": "a", "ok": true, "helped": ["m-1"], "misled": ["m-2"], "irrelevant": []}),
+        json!({"at": 4 * MIN, "op": "remember", "agent": "a", "ok": true, "ms": 1.8, "text": "New port is 9443", "refs": ["m-4"]}),
+        json!({"at": 5 * MIN, "op": "capture", "agent": "a", "ok": true, "ms": 6.0, "accepted": 3, "need_file": false}),
+        json!({"at": 6 * MIN, "op": "reconcile", "agent": "a", "ok": true, "ms": 640.0, "text": "Port moved", "added": 1, "superseded": 2, "conflicts_flagged": 1, "procedures_upserted": 1, "rejected": 0}),
+        json!({"at": 7 * MIN, "op": "recall", "agent": "a", "ok": false, "ms": 0.4, "error_code": "unauthenticated"}),
+        json!({"at": 8 * MIN, "op": "capture", "agent": "a", "ok": false, "ms": 0.9, "error_code": "busy"}),
+    ]);
+    let board = score(&log, &Options::default());
+    let j = board.json();
+    assert_eq!(j["recalls"], 2);
+    assert_eq!(j["helpful"], 1);
+    assert_eq!(j["not_relevant"], 1);
+    assert_eq!(j["truncated_recalls"], 1);
+    assert_eq!(j["answer_status"]["grounded"], 1);
+    assert_eq!(j["answer_status"]["conflict"], 1);
+    assert_eq!(j["contexts"], 1);
+    assert_eq!(j["context_brief_present"], 1);
+    assert_eq!(j["context_pinned_present"], 1);
+    assert_eq!(j["context_reminders_present"], 0);
+    assert_eq!(j["context_latency_ms"]["p50"], 4.2);
+    assert_eq!(j["captures"], 1);
+    assert_eq!(j["capture_events_accepted"], 3);
+    assert_eq!(j["capture_latency_ms"]["p50"], 6.0);
+    assert_eq!(j["reconciles"], 1);
+    assert_eq!(j["reconcile_actions"]["added"], 1);
+    assert_eq!(j["reconcile_actions"]["superseded"], 2);
+    assert_eq!(j["reconcile_actions"]["conflicts_flagged"], 1);
+    assert_eq!(j["reconcile_actions"]["procedures_upserted"], 1);
+    assert_eq!(j["reconcile_actions"]["rejected"], 0);
+    assert_eq!(j["reconcile_latency_ms"]["p50"], 640.0);
+    assert_eq!(j["remember_latency_ms"]["p50"], 1.8);
+    assert_eq!(j["errors"], 2);
+    assert_eq!(j["error_codes"]["unauthenticated"], 1);
+    assert_eq!(j["error_codes"]["busy"], 1);
+
+    let md = board.markdown(5);
+    assert!(md.contains("Recall answer status | conflict=1, grounded=1"), "{md}");
+    assert!(md.contains("Truncated recalls | 1"), "{md}");
+    assert!(
+        md.contains("Contexts (brief / pinned / reminders; p50 / p95) | 1 (1 / 1 / 0; 4.2 ms / 4.2 ms)"),
+        "{md}"
+    );
+    assert!(
+        md.contains("Captures / accepted events (p50 / p95) | 1 / 3 (6.0 ms / 6.0 ms)"),
+        "{md}"
+    );
+    assert!(
+        md.contains("Curator actions (add / sup / conflict / proc / rej) | 1 / 2 / 1 / 1 / 0"),
+        "{md}"
+    );
+    assert!(md.contains("Error codes | busy=1, unauthenticated=1"), "{md}");
+
+    // Pre-v2.1 legacy log without new fields scores cleanly without v2.1 clutter.
+    let legacy = lines(&[json!({"at": 0, "op": "recall", "agent": "a", "ok": true, "ms": 9.0, "query": "legacy", "refs": ["m-1"]})]);
+    let lb = score(&legacy, &Options::default());
+    assert_eq!(lb.json()["contexts"], 0);
+    assert_eq!(lb.json()["answer_status"], json!({}));
+    assert!(!lb.markdown(5).contains("Curator actions"));
+}

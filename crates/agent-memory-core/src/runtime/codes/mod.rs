@@ -307,6 +307,8 @@ impl VectorQuery<'_> {
 #[derive(Default)]
 pub struct Codes {
     map: Mutex<HashMap<(AgentId, String), Slot>>,
+    /// Agents that have at least one resident index loaded (fast-path filter for write notifications).
+    loaded: RwLock<HashSet<AgentId>>,
     /// Memories whose flags changed since the index last looked, per agent.
     changed: Mutex<HashMap<AgentId, HashSet<MemRid>>>,
     /// The same, by memory id (foreground writes know ids, not rids).
@@ -314,6 +316,18 @@ pub struct Codes {
 }
 
 impl Codes {
+    fn has_loaded(&self, agent: &AgentId) -> bool {
+        self.loaded.read().map(|s| s.contains(agent)).unwrap_or(true)
+    }
+
+    fn mark_loaded(&self, agent: &AgentId) {
+        if !self.has_loaded(agent) {
+            if let Ok(mut s) = self.loaded.write() {
+                s.insert(agent.clone());
+            }
+        }
+    }
+
     fn slot(&self, agent: &AgentId, space: &str) -> Slot {
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         map.entry((agent.clone(), space.to_string())).or_default().clone()
@@ -334,7 +348,7 @@ impl Codes {
     /// Memories whose status, tier or validity changed: their flags are refreshed on the next
     /// search.
     pub fn changed(&self, agent: &AgentId, rids: &[MemRid]) {
-        if rids.is_empty() {
+        if rids.is_empty() || !self.has_loaded(agent) {
             return;
         }
         let mut c = self.changed.lock().unwrap_or_else(|e| e.into_inner());
@@ -343,7 +357,7 @@ impl Codes {
 
     /// As [`Codes::changed`], by memory id (`Done.affected` of a foreground write).
     pub fn changed_ids(&self, agent: &AgentId, ids: &[String]) {
-        if ids.is_empty() {
+        if ids.is_empty() || !self.has_loaded(agent) {
             return;
         }
         let mut c = self.changed_ids.lock().unwrap_or_else(|e| e.into_inner());
@@ -352,6 +366,9 @@ impl Codes {
 
     /// Drops an agent's indexes (store closed or evicted).
     pub fn forget(&self, agent: &AgentId) {
+        if let Ok(mut s) = self.loaded.write() {
+            s.remove(agent);
+        }
         self.map.lock().unwrap_or_else(|e| e.into_inner()).retain(|k, _| &k.0 != agent);
         self.changed.lock().unwrap_or_else(|e| e.into_inner()).remove(agent);
         self.changed_ids.lock().unwrap_or_else(|e| e.into_inner()).remove(agent);
@@ -398,7 +415,11 @@ impl Codes {
         {
             let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
             match g.as_mut() {
-                None => *g = Some(CodeIndex::load(space, txn)?),
+                None => {
+                    // Mark loaded before scanning so concurrent writes record flag invalidations.
+                    self.mark_loaded(agent);
+                    *g = Some(CodeIndex::load(space, txn)?);
+                }
                 Some(ix) if !pending.is_empty() => {
                     for (_, row) in txn.codes_of(space.id, pending)? {
                         ix.set_flags(row.rid, row.flags);

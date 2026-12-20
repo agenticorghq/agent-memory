@@ -38,15 +38,20 @@ impl SqliteWriteTxn {
         pending: Pending,
         schema_version: u32,
     ) -> Result<Self, StoreError> {
-        // SQLite applies synchronous at prepare time. Prepare it afresh before each BEGIN.
-        let sync = if full && !background {
-            "PRAGMA synchronous = FULL"
+        // SQLite applies synchronous at prepare time; only execute the PRAGMA when toggling mode.
+        let want_full = full && !background;
+        let r = if slot.sync_full.load(std::sync::atomic::Ordering::Relaxed) != want_full {
+            let sync = if want_full {
+                "PRAGMA synchronous = FULL"
+            } else {
+                "PRAGMA synchronous = NORMAL"
+            };
+            conn.execute_batch(sync)
+                .map(|_| slot.sync_full.store(want_full, std::sync::atomic::Ordering::Relaxed))
         } else {
-            "PRAGMA synchronous = NORMAL"
-        };
-        let r = conn
-            .execute_batch(sync)
-            .and_then(|_| conn.prepare_cached("BEGIN IMMEDIATE")?.execute([]));
+            Ok(())
+        }
+        .and_then(|_| conn.prepare_cached("BEGIN IMMEDIATE")?.execute([]));
         if let Err(e) = r {
             slot.put(conn);
             return Err(err("begin", e));

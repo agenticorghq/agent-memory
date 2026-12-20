@@ -10,6 +10,7 @@ pub fn route(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         "Remember" => write::remember::handle(ctx, input),
         "Forget" => write::forget::handle(ctx, input),
         "Capture" => write::capture::handle(ctx, input),
+        "Reconcile" => write::reconcile::handle(ctx, input),
         "Feedback" => write::feedback::handle(ctx, input),
         // Round 22: reflect in record mode (the prompt mode is P2).
         "Reflect" => write::reflect::handle(ctx, input),

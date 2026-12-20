@@ -42,3 +42,8 @@ pub use conn::Limits;
 pub use gateway::{ConnInfo, Credential, Gateway, Payload, ServerInfo, Transport};
 pub use layout::{Layout, Settings};
 pub use runtime::{start, BackendChoice, Running, ServeConfig};
+
+/// Opens a private (`0600`), unlinked (`nlink == 0`) scratch file via `agent-memory-platform`.
+pub fn open_anonymous_temp(dir: &std::path::Path) -> std::io::Result<std::fs::File> {
+    agent_memory_platform::open_anonymous_temp(dir)
+}

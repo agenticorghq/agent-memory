@@ -18,9 +18,14 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::Remember)?;
     let prepared = intake::prepare(ctx, &input, Origin::Remember, None, "")?;
     let now = ctx.now;
+    let written_ref = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
+    let written_ref_in = written_ref.clone();
     let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
         let id = prepared.memory.memory.id.hyphenated();
         let (written, superseded, _) = intake::apply(txn, prepared, now)?;
+        if let Ok(mut slot) = written_ref_in.lock() {
+            *slot = Some(written.r#ref.clone());
+        }
         let out = RememberOutput {
             written: vec![written],
             superseded,
@@ -31,10 +36,16 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         })
     })?;
     let mut out = applied.output(revision);
-    let written = RememberOutput::decode(out.data.as_slice()).unwrap_or_default();
-    out.text = Some(format!(
-        "ok {}\n",
-        written.written.iter().map(|w| w.r#ref.as_str()).collect::<Vec<_>>().join(" ")
-    ));
+    let text = match written_ref.lock().ok().and_then(|mut s| s.take()) {
+        Some(r) => format!("ok {r}\n"),
+        None => {
+            let written = RememberOutput::decode(out.data.as_slice()).unwrap_or_default();
+            format!(
+                "ok {}\n",
+                written.written.iter().map(|w| w.r#ref.as_str()).collect::<Vec<_>>().join(" ")
+            )
+        }
+    };
+    out.text = Some(text);
     Ok(out)
 }

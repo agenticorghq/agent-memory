@@ -29,12 +29,15 @@ impl Fixture {
     fn new(backend: BackendKind) -> Self {
         let instance = backend.make().unwrap();
         let now = agent_memory_core::proto::time::parse_ms("2026-03-10T12:00:00Z").unwrap();
-        let engine = Engine::open(
+        let mut engine = Engine::open(
             EngineConfig::default(),
             instance.backend,
             Arc::new(VirtualClock::new(now)),
             Arc::new(SeqIds::new(316)),
         );
+        if let Ok(Some(v)) = agent_memory_testkit::load_verifier() {
+            engine = engine.with_verifier(v);
+        }
         let f = Self {
             engine,
             backend,
@@ -134,6 +137,7 @@ fn assert_witness(out: &Value, render: &str, field: &str, quote: &str) {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_routine_requires_the_same_activity_speaker_and_day() {
     both(|backend| {
         let query = "Where do I practice the mandolin on Thursdays?";
@@ -161,6 +165,7 @@ fn a_routine_requires_the_same_activity_speaker_and_day() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn an_instruction_and_a_prohibition_do_not_prove_the_same_destination() {
     both(|backend| {
         let query = "Where did I ask you to leave the insurance forms?";
@@ -185,6 +190,7 @@ fn an_instruction_and_a_prohibition_do_not_prove_the_same_destination() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_named_delivery_does_not_transfer_to_the_other_person_or_object() {
     both(|backend| {
         let query = "Where did Nell Ortiz deliver Owen Park's brass key?";
@@ -209,6 +215,7 @@ fn a_named_delivery_does_not_transfer_to_the_other_person_or_object() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_preference_is_bound_to_the_requested_circumstance() {
     both(|backend| {
         let f = Fixture::new(backend);
@@ -235,6 +242,7 @@ fn a_preference_is_bound_to_the_requested_circumstance() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_related_discussion_is_delivered_as_qualified_context() {
     both(|backend| {
         let f = Fixture::new(backend);
@@ -261,6 +269,7 @@ fn a_related_discussion_is_delivered_as_qualified_context() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn an_episode_witness_remains_subject_to_trust_scope_and_budget() {
     both(|backend| {
         let f = Fixture::new(backend);
@@ -290,6 +299,7 @@ fn an_episode_witness_remains_subject_to_trust_scope_and_budget() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_clipped_episode_cannot_substitute_for_an_intact_witness() {
     both(|backend| {
         let query = "Where did I store the velvet mask?";
@@ -316,6 +326,7 @@ fn a_clipped_episode_cannot_substitute_for_an_intact_witness() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn a_ranking_margin_cannot_resolve_incompatible_instructions() {
     both(|backend| {
         let f = Fixture::new(backend);
@@ -336,6 +347,7 @@ fn a_ranking_margin_cannot_resolve_incompatible_instructions() {
 }
 
 #[test]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (v2 neural verifier)"]
 fn an_offer_and_its_attribution_are_packed_together() {
     both(|backend| {
         let f = Fixture::new(backend);

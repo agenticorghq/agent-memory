@@ -71,6 +71,9 @@ impl Zipf {
 
     /// The rank for a uniform `u` in `[0, 1)`.
     pub fn rank(&self, u: f64) -> usize {
+        if self.cdf.is_empty() {
+            return 0;
+        }
         self.cdf.partition_point(|c| *c < u).min(self.cdf.len() - 1)
     }
 
@@ -165,6 +168,9 @@ fn data_root(o: &Options) -> PathBuf {
 
 fn engine_over(o: &Options, populate: bool) -> Result<(Arc<Engine>, Arc<Counting>), String> {
     let mut cfg = SqliteConfig::new(data_root(o));
+    cfg.anon_temp = Some(agent_memory_store_sqlite::AnonTempHook(Arc::new(
+        agent_memory_platform::open_anonymous_temp,
+    )));
     if populate {
         // Population is a load, not the measurement: no fsync per batch.
         cfg.durability = agent_memory_store_sqlite::Durability::Normal;
@@ -348,6 +354,9 @@ fn cold_warm(o: &Options) -> Result<String, String> {
     let vocab = vocabulary();
     let mut rng = Rng(0x5eed);
     let n = o.cold_sample.min(o.agents);
+    if n == 0 {
+        return Ok("cold_sample=0 (skipped)\n".into());
+    }
     let picks: Vec<usize> = (0..n).map(|k| k * o.agents / n).collect();
     let (mut cold, mut warm, mut cold_q, mut warm_q) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut dropped = 0;
@@ -431,7 +440,7 @@ pub fn run(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), Stri
             _ => return Err(usage.to_string()),
         }
     }
-    if o.agents == 0 || o.memories == 0 {
+    if o.agents == 0 || o.memories == 0 || o.max_open == 0 || o.requests == 0 || o.clients == 0 {
         return Err(usage.to_string());
     }
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);

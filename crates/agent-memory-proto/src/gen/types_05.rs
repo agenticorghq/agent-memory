@@ -106,7 +106,115 @@ impl ::prost::Name for StatusInput {
         "/agentmemory.v1.StatusInput".into()
     }
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct VerbMetrics {
+    #[prost(string, tag = "1")]
+    pub verb: ::prost::alloc::string::String,
+    #[prost(uint64, tag = "2")]
+    pub calls: u64,
+    #[prost(uint64, tag = "3")]
+    pub errors: u64,
+    #[prost(double, tag = "4")]
+    pub p50_ms: f64,
+    #[prost(double, tag = "5")]
+    pub p95_ms: f64,
+    #[prost(message, repeated, tag = "6")]
+    pub error_codes: ::prost::alloc::vec::Vec<CountGroup>,
+}
+impl ::prost::Name for VerbMetrics {
+    const NAME: &'static str = "VerbMetrics";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.VerbMetrics".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.VerbMetrics".into()
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RecallQualityMetrics {
+    #[prost(uint64, tag = "1")]
+    pub total: u64,
+    #[prost(uint64, tag = "2")]
+    pub hits: u64,
+    #[prost(uint64, tag = "3")]
+    pub empty: u64,
+    #[prost(uint64, tag = "4")]
+    pub answered: u64,
+    #[prost(uint64, tag = "5")]
+    pub conflict: u64,
+    #[prost(uint64, tag = "6")]
+    pub insufficient: u64,
+    #[prost(uint64, tag = "7")]
+    pub helped: u64,
+    #[prost(uint64, tag = "8")]
+    pub misled: u64,
+    #[prost(uint64, tag = "9")]
+    pub conflicts_flagged: u64,
+    #[prost(uint64, tag = "10")]
+    pub supersessions: u64,
+}
+impl ::prost::Name for RecallQualityMetrics {
+    const NAME: &'static str = "RecallQualityMetrics";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.RecallQualityMetrics".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.RecallQualityMetrics".into()
+    }
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CuratorMetrics {
+    #[prost(uint32, tag = "1")]
+    pub queue_depth: u32,
+    #[prost(uint32, tag = "2")]
+    pub dead_jobs: u32,
+    #[prost(uint64, tag = "3")]
+    pub episodes_distilled: u64,
+    #[prost(uint64, tag = "4")]
+    pub lessons_distilled: u64,
+    #[prost(double, tag = "5")]
+    pub distill_p50_ms: f64,
+    #[prost(double, tag = "6")]
+    pub distill_p95_ms: f64,
+    #[prost(string, tag = "7")]
+    pub verifier_state: ::prost::alloc::string::String,
+    #[prost(string, tag = "8")]
+    pub curator_state: ::prost::alloc::string::String,
+    #[prost(uint64, tag = "9")]
+    pub process_rss_bytes: u64,
+}
+impl ::prost::Name for CuratorMetrics {
+    const NAME: &'static str = "CuratorMetrics";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.CuratorMetrics".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.CuratorMetrics".into()
+    }
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RuntimeMetrics {
+    #[prost(message, repeated, tag = "1")]
+    pub verbs: ::prost::alloc::vec::Vec<VerbMetrics>,
+    #[prost(message, optional, tag = "2")]
+    pub recall_quality: ::core::option::Option<RecallQualityMetrics>,
+    #[prost(message, optional, tag = "3")]
+    pub curator: ::core::option::Option<CuratorMetrics>,
+}
+impl ::prost::Name for RuntimeMetrics {
+    const NAME: &'static str = "RuntimeMetrics";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.RuntimeMetrics".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.RuntimeMetrics".into()
+    }
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct StatusOutput {
     #[prost(string, tag = "1")]
     pub server: ::prost::alloc::string::String,
@@ -128,6 +236,8 @@ pub struct StatusOutput {
     pub open_stores: u32,
     #[prost(uint64, tag = "10")]
     pub side_effects_dropped: u64,
+    #[prost(message, optional, tag = "11")]
+    pub metrics: ::core::option::Option<RuntimeMetrics>,
 }
 impl ::prost::Name for StatusOutput {
     const NAME: &'static str = "StatusOutput";
@@ -137,6 +247,54 @@ impl ::prost::Name for StatusOutput {
     }
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.StatusOutput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReconcileInput {
+    #[prost(string, tag = "1")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(uint32, optional, tag = "2")]
+    pub max_neighbors: ::core::option::Option<u32>,
+}
+impl ::prost::Name for ReconcileInput {
+    const NAME: &'static str = "ReconcileInput";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.ReconcileInput".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.ReconcileInput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReconcileOutput {
+    #[prost(uint32, tag = "1")]
+    pub added: u32,
+    #[prost(uint32, tag = "2")]
+    pub superseded: u32,
+    #[prost(uint32, tag = "3")]
+    pub conflicts_flagged: u32,
+    #[prost(uint32, tag = "4")]
+    pub relationships_updated: u32,
+    #[prost(uint32, tag = "5")]
+    pub identity_proposed: u32,
+    #[prost(uint32, tag = "6")]
+    pub procedures_upserted: u32,
+    #[prost(uint32, tag = "7")]
+    pub rejected: u32,
+    #[prost(string, repeated, tag = "8")]
+    pub refs: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag = "9")]
+    pub text: ::prost::alloc::string::String,
+}
+impl ::prost::Name for ReconcileOutput {
+    const NAME: &'static str = "ReconcileOutput";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.ReconcileOutput".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.ReconcileOutput".into()
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -735,160 +893,4 @@ pub struct TrajectoryResolveInput {
     pub used: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, optional, tag = "4")]
     pub note: ::core::option::Option<::prost::alloc::string::String>,
-}
-impl ::prost::Name for TrajectoryResolveInput {
-    const NAME: &'static str = "TrajectoryResolveInput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.TrajectoryResolveInput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.TrajectoryResolveInput".into()
-    }
-}
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct TrajectoryResolveOutput {
-    #[prost(uint32, tag = "1")]
-    pub activated: u32,
-    #[prost(uint32, tag = "2")]
-    pub aborted: u32,
-}
-impl ::prost::Name for TrajectoryResolveOutput {
-    const NAME: &'static str = "TrajectoryResolveOutput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.TrajectoryResolveOutput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.TrajectoryResolveOutput".into()
-    }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct FeedbackInput {
-    #[prost(string, repeated, tag = "1")]
-    pub refs: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(enumeration = "UseVerdict", tag = "2")]
-    pub verdict: i32,
-    #[prost(float, optional, tag = "3")]
-    pub weight: ::core::option::Option<f32>,
-    #[prost(string, optional, tag = "4")]
-    pub query: ::core::option::Option<::prost::alloc::string::String>,
-    #[prost(enumeration = "FeedbackScope", tag = "5")]
-    pub scope: i32,
-}
-impl ::prost::Name for FeedbackInput {
-    const NAME: &'static str = "FeedbackInput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.FeedbackInput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.FeedbackInput".into()
-    }
-}
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct FeedbackOutput {
-    #[prost(uint32, tag = "1")]
-    pub applied: u32,
-}
-impl ::prost::Name for FeedbackOutput {
-    const NAME: &'static str = "FeedbackOutput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.FeedbackOutput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.FeedbackOutput".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct EntityLinkInput {
-    #[prost(string, optional, tag = "1")]
-    pub entity: ::core::option::Option<::prost::alloc::string::String>,
-    #[prost(string, optional, tag = "2")]
-    pub identity: ::core::option::Option<::prost::alloc::string::String>,
-    #[prost(string, optional, tag = "3")]
-    pub name: ::core::option::Option<::prost::alloc::string::String>,
-    #[prost(string, optional, tag = "4")]
-    pub kind: ::core::option::Option<::prost::alloc::string::String>,
-    #[prost(string, repeated, tag = "5")]
-    pub aliases: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(string, optional, tag = "6")]
-    pub bind_credential: ::core::option::Option<::prost::alloc::string::String>,
-}
-impl ::prost::Name for EntityLinkInput {
-    const NAME: &'static str = "EntityLinkInput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.EntityLinkInput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.EntityLinkInput".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct EntityLinkOutput {
-    #[prost(message, optional, tag = "1")]
-    pub node: ::core::option::Option<Node>,
-}
-impl ::prost::Name for EntityLinkOutput {
-    const NAME: &'static str = "EntityLinkOutput";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.EntityLinkOutput".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.EntityLinkOutput".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct ServerRef {
-    #[prost(string, tag = "1")]
-    pub id: ::prost::alloc::string::String,
-    #[prost(string, repeated, tag = "2")]
-    pub urls: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(string, repeated, tag = "3")]
-    pub tls_pins: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-}
-impl ::prost::Name for ServerRef {
-    const NAME: &'static str = "ServerRef";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.ServerRef".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.ServerRef".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct AgentIdentity {
-    #[prost(string, tag = "1")]
-    pub schema: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub handle: ::prost::alloc::string::String,
-    #[prost(string, tag = "3")]
-    pub agent_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "4")]
-    pub display_name: ::prost::alloc::string::String,
-    #[prost(message, optional, tag = "5")]
-    pub server: ::core::option::Option<ServerRef>,
-    #[prost(message, optional, tag = "6")]
-    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
-}
-impl ::prost::Name for AgentIdentity {
-    const NAME: &'static str = "AgentIdentity";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.AgentIdentity".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.AgentIdentity".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct EnrollCreate {
-    #[prost(string, tag = "1")]
-    pub handle: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub display_name: ::prost::alloc::string::String,
 }

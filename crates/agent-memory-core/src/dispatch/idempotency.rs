@@ -119,9 +119,9 @@ where
                 txn.clear_idempotency(&caller, key)?;
             }
         }
-        let sp = txn.savepoint()?;
+        let sp = if dry_run { Some(txn.savepoint()?) } else { None };
         let done = f(txn)?;
-        if dry_run {
+        if let Some(sp) = sp {
             txn.rollback_to(sp)?;
             return Ok((Applied::DryRun(done.data), vec![]));
         }

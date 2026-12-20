@@ -1,0 +1,183 @@
+# Deploying `agent-memory` to Agents (v2.1 Production Guide)
+
+This guide covers deploying `agent-memory` on pure CPU using the **3-layer agent integration stack**:
+1. **Layer 1 · Light CLI + Portable Skill (`agent-memory` + `skills/agent-memory/SKILL.md`)** — works in any terminal, SSH box, CI job, or container (`1.2 MB` binary, zero ML runtime in the CLI).
+2. **Layer 2 · Passive Harness Hooks (`agent-memoryd setup --harness claude-code|codex`)** — automatically captures tool outcomes and turn transcripts in the background and distills them subconsciously via the local CPU Curator.
+3. **Layer 3 · Thin Stdio MCP Server (`agent-memory mcp`)** — plug-and-play MCP integration for Claude Desktop, Cursor, Windsurf, Antigravity, and MCP-native agent frameworks.
+
+---
+
+## 1. Build the Two Binaries
+
+```sh
+# 1. Server daemon with pure-Rust CPU SIMD embedder, System-1 5-class verifier, and System-2 GGUF curator
+cargo build --locked --release -p agent-memoryd --features agent-memoryd/embed
+
+# 2. Tiny light CLI (~1.2 MB stripped; zero SQLite/ML/async bloat) — also serves `agent-memory mcp`
+cargo build --locked --profile cli -p agent-memory
+```
+
+Place `target/release/agent-memoryd` on your server/host `PATH` and `target/cli/agent-memory` on every agent's `PATH`.
+
+---
+
+## 2. Initialize the Daemon & Install Models
+
+```sh
+# Create data root, server identity, TLS cert, and owner admin key
+agent-memoryd init
+```
+
+Install the pinned local CPU models into the server's content-addressed cache (`<data_root>/models/<blake3>`) using `agent-memoryd model install` (either from local directories/tarballs produced by `tools/package-models.sh` or from a configured mirror):
+
+```sh
+# Embedder (auto-downloads by default when embedding.download = "auto")
+agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
+
+# System-1 5-class decision encoder:
+# - `verifier-v4-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; native EN/ES/PT/FR/DE + 100 languages)
+# - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
+# - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
+agent-memoryd model install --name verifier-v4-multilingual --from ~/.cache/agent-memory/models/verifier-v4-multilingual
+# or: agent-memoryd model install --name verifier-v4 --from ~/.cache/agent-memory/models/verifier-v4
+
+# Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
+agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
+```
+
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4-multilingual` (falling back to `verifier-v4`, then `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+
+---
+
+## 3. Choose a Production `config.toml` Profile
+
+Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.toml` (Linux) or `~/Library/Application Support/agent-memory/config.toml` (macOS).
+
+### Profile A · Fast Async-Only + Subconscious Distillation *(Recommended for Frontier-LLM Agents)*
+- **Live `Recall`:** `~3.7 ms` p50 (`0.0 ms` synchronous ML, `100%` recall@10).
+- **Background CPU:** `verifier-v3` (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
+
+```toml
+[recall]
+verify_on_read = false
+
+[curator]
+mode = "local"
+auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
+unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle (~324 MiB idle RSS); 0 = always warm
+
+[worker]
+extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
+```
+
+### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
+- **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).
+
+```toml
+[recall]
+verify_on_read = true
+
+[curator]
+mode = "local"
+auto_curate_writes = false
+
+[worker]
+extractor = "curator"
+```
+
+### Profile C · Ultra-Light Edge CPU (`17.5 MB` Verifier, No Generative Curator)
+- **Live `Recall`:** `~3.5 ms` p50 (`0.35 ms` background System-1 inference).
+
+```toml
+[recall]
+verifier_model_dir = "/path/to/verifier-tiny-v3"
+verify_on_read = false
+
+[curator]
+mode = "off"
+```
+
+Start the daemon:
+```sh
+agent-memoryd serve
+```
+
+---
+
+## 4. Connect Agents (3-Layer Integration Stack)
+
+### Layer 1 · Enroll Agent + CLI + Portable Skill
+In any project repository:
+```sh
+agent-memory init my-agent
+```
+- Writes non-secret `.agents/agent-memory/my-agent/agent-memory.json` (safe to commit) and stores private device keys outside the repo.
+- For containers, sandboxed worktrees, or host-managed orchestrators, provision a service admin key and issue short-lived session-bound tokens instead:
+  ```sh
+  # One-time daemon setup with a 0600 service-admin key for the host
+  agent-memoryd init --service-admin /etc/agent-memory/service-admin.key
+
+  # Provision an arbitrary opaque bank ID (1..=128 chars from [A-Za-z0-9_-]) and issue a token
+  agent-memoryd agent create "Worker Bank" --agent-id bank-0195f1a2b3c4
+  agent-memoryd token issue bank-0195f1a2b3c4 --ttl-s 1800 --session sess-01 --label worker
+  ```
+- Inside untrusted worktrees, run both CLI and MCP in **strict host-token mode** (`--strict-host-token --token-file <path> --server <url> [--pin sha256:<hex>]`). Strict mode fails closed unless a host token, explicit server endpoint, and TLS pin (for `tls://`) are present; skips `.agents/` and `.git` workspace scans completely so a poisoned worktree cannot hijack `server.urls`; and hot-reloads `--token-file` on every call (retrying once on `unauthenticated`).
+- Copy [skills/agent-memory/SKILL.md](../skills/agent-memory/SKILL.md) into your agent's skills directory (`.agents/skills/agent-memory/SKILL.md`, `.claude/skills/agent-memory/SKILL.md`, or `~/.gemini/skills/agent-memory/SKILL.md`) or add this one line to `AGENTS.md` / `CLAUDE.md`:
+  > `Your long-term memory is agent-memory: run \`agent-memory primer\`, then remember and recall as it says.`
+
+### Layer 2 · Passive Harness Capture Hooks (Subconscious Memory)
+Install native capture hooks with one command:
+```sh
+# Claude Code (writes .claude/settings.local.json; supports --scope local|project|user)
+agent-memoryd setup --harness claude-code
+
+# OpenAI Codex (writes ~/.codex/config.toml notify hook)
+agent-memoryd setup --harness codex
+```
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` distills those captured episodes into durable facts, procedures, and relationships asynchronously on CPU.
+
+### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
+Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:
+```sh
+# Local enrolled agent
+agent-memory mcp --print-config --agent my-agent
+
+# Hardened sandbox / container with rotated host token file
+agent-memory mcp --print-config --strict-host-token \
+  --token-file /run/secrets/memory.token --server unix:/run/agent-memoryd/daemon.sock
+```
+Outputs:
+```json
+{
+  "mcpServers": {
+    "agent-memory": {
+      "command": "agent-memory",
+      "args": ["mcp", "--agent", "my-agent"]
+    }
+  }
+}
+```
+Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing.
+
+---
+
+## 5. Observability, Pilot vs Release Telemetry & Direct AMP v1 Hosts
+
+### Privacy-Safe Runtime Metrics (`StatusOutput.metrics`)
+`agent-memory status --format json` (and AMP `Status`) exposes structured `metrics` with **zero raw memory text or secrets**:
+- `verbs`: per-verb call counts, p50/p95 latency (ms), and error-code counts (`Recall`, `Context`, `Remember`, `Capture`, `Reconcile`, `AgentDelete`, `AgentExport`, `AgentImport`, etc.).
+- `recall`: hit vs empty count, `answer_status` breakdown (`answerable`, `conflict`, `abstain`, `ambiguous`), `Reflect` `helped` vs `misled` counts, and background conflict/supersession totals.
+- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, process RSS (`rss_bytes`), and loaded model states.
+- **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
+
+### Pre-Release Pilot vs Official Release Telemetry (`[dogfood]`)
+```toml
+[dogfood]
+log = true
+text = false   # Official release default: metadata-only (text fields replaced by blake3 hashes)
+# text = true  # Pre-release internal pilot diagnostic opt-in: captures Recall/Context/Remember/Capture/Reconcile text
+               # STRICT INVARIANT: every logged text string still passes through secret redaction first.
+```
+
+### Direct AMP v1 Host Integration & Bank Cloning
+Hosts implementing the binary AMP v1 wire protocol directly (e.g., Unix socket `Hello` → P-256 `Auth` → `Call.json_request` / `Render::Json`, `AgentExport` streaming with `blake3` footer verification, and non-destructive bank cloning via `AgentImport(as_agent = "<new_bank_id>")`) can validate byte-exact framing against [docs/amp-v1-wire-vectors.md](amp-v1-wire-vectors.md) and [docs/fixtures/amp-v1-golden-vectors.json](fixtures/amp-v1-golden-vectors.json).

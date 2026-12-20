@@ -46,7 +46,7 @@ fn catalogue_of_section_7_equals_the_service_methods() {
         .filter_map(|rest| rest.split('"').next())
         .map(str::to_string)
         .collect();
-    assert_eq!(idl.len(), 80, "80 methods (§14.8)");
+    assert_eq!(idl.len(), 81, "81 methods (§14.8)");
     idl.sort();
     documented.sort();
     let missing: Vec<_> = idl.iter().filter(|w| !documented.contains(w)).collect();

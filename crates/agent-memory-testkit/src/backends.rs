@@ -51,6 +51,9 @@ impl BackendKind {
             BackendKind::Sqlite | BackendKind::SqliteNormal | BackendKind::SqliteStage => {
                 let dir = TempDir::new("agent-memory-testkit")?;
                 let mut cfg = SqliteConfig::new(dir.path.clone());
+                cfg.anon_temp = Some(agent_memory_store_sqlite::AnonTempHook(Arc::new(
+                    agent_memory_server::open_anonymous_temp,
+                )));
                 if self == BackendKind::SqliteNormal {
                     cfg.durability = Durability::Normal;
                 }

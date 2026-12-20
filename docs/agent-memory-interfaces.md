@@ -347,6 +347,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | Op (CLI) | Purpose | Writes | Role | P |
 | --- | --- | --- | --- | --- |
 | `capture` | Automatic capture: episodes, outcomes, feedback, observations; harness hooks with an agent credential | yes | agent (hooks: trust `agent`, source `hook`) / admin (relayed trust) | P1b |
+| `reconcile` | Conscious observation reconciliation through the configured curator (supersession, conflicts, procedural playbooks, relationships) | yes | agent | P2 |
 | `feedback` | Helpful / harmful / irrelevant for used memories | yes | agent | P1b (utility P2) |
 | `trajectory resolve` | Commit or abort staged lessons; record the outcome | yes | agent | P2 |
 | `source read`, `source changed` | Register a document read (chunk hashes) and queue the agent's projection; mark projections stale (`source changed` fans out) | yes | admin | P2 |
@@ -1810,9 +1811,26 @@ message ListInput { repeated MemoryKind kinds = 1; optional string about = 2; op
 message CountGroup { string key = 1; uint64 count = 2; }
 message ListOutput { repeated Memory memories = 1; repeated CountGroup groups = 2; uint64 total = 3; string text = 4; }
 message StatusInput {}
+message VerbMetrics { string verb = 1; uint64 calls = 2; uint64 errors = 3; double p50_ms = 4; double p95_ms = 5;
+                      repeated CountGroup error_codes = 6; }
+message RecallQualityMetrics { uint64 total = 1; uint64 hits = 2; uint64 empty = 3; uint64 answered = 4;
+                               uint64 conflict = 5; uint64 insufficient = 6; uint64 helped = 7; uint64 misled = 8;
+                               uint64 conflicts_flagged = 9; uint64 supersessions = 10; }
+message CuratorMetrics { uint32 queue_depth = 1; uint32 dead_jobs = 2; uint64 episodes_distilled = 3;
+                         uint64 lessons_distilled = 4; double distill_p50_ms = 5; double distill_p95_ms = 6;
+                         string verifier_state = 7; string curator_state = 8; uint64 process_rss_bytes = 9; }
+message RuntimeMetrics { repeated VerbMetrics verbs = 1; optional RecallQualityMetrics recall_quality = 2;
+                         optional CuratorMetrics curator = 3; }
 message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;
                        string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9;
-                       uint64 side_effects_dropped = 10; }   // round 22: read side effects dropped under back-pressure since the engine started (the named agent's own)
+                       uint64 side_effects_dropped = 10; optional RuntimeMetrics metrics = 11; }   // round 22 + v2.1 privacy-safe runtime metrics
+
+// v2: conscious observation reconciliation (supersession, conflicts, procedural playbooks, relationships)
+message ReconcileInput { string text = 1; optional uint32 max_neighbors = 2; }
+message ReconcileOutput { uint32 added = 1; uint32 superseded = 2; uint32 conflicts_flagged = 3;
+                          uint32 relationships_updated = 4; uint32 identity_proposed = 5;
+                          uint32 procedures_upserted = 6; uint32 rejected = 7; repeated string refs = 8;
+                          string text = 9; }
 ```
 
 ### 14.5 host.proto
@@ -2060,6 +2078,7 @@ service AgentMemory {
   rpc Logout(LogoutRequest) returns (LogoutResponse) { option (op) = { cli: "logout" role: ROLE_AGENT writes: true audience: AUDIENCE_CLIENT phase: "P1a" }; }
   // agent-scoped operations for hosts and harnesses
   rpc Capture(CaptureRequest) returns (CaptureResponse) { option (op) = { cli: "capture" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
+  rpc Reconcile(ReconcileRequest) returns (ReconcileResponse) { option (op) = { cli: "reconcile" primary_field: "text" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P2" }; }
   rpc Feedback(FeedbackRequest) returns (FeedbackResponse) { option (op) = { cli: "feedback" primary_field: "refs" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc TrajectoryResolve(TrajectoryResolveRequest) returns (TrajectoryResolveResponse) { option (op) = { cli: "trajectory resolve" primary_field: "trajectory" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P2" }; }
   rpc SourceRead(SourceReadRequest) returns (SourceReadResponse) { option (op) = { cli: "source read" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }

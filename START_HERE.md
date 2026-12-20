@@ -1,22 +1,46 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
-Resume from [`main`](https://github.com/agenticorghq/agent-memory/tree/main).
-[PR #31](https://github.com/agenticorghq/agent-memory/pull/31) contains
-the M1–M17 work and its history.
+## Current Active Branch · `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
-**M17 is complete. Release is on hold.** [M18](#proposed-m18-work)
-is a proposal. Work is paused here until the user asks to start it.
+**`v2.1` is live on `main`** (squash-merged from `v2/semantic-memory`, which preserves the full development history alongside M19's preserved snapshot on `m19/semantic-recall-verification` at `1f5c09b`).
 
-The M17 measurements used runtime commit `a490083`. Commit `6dd12c5`
-published the [release assessment](docs/plans/persona/m17-results.md)
-and [scoreboard](docs/plans/persona/m17-scoreboard.json). Both
-revisions contain the same runtime and benchmark sources.
+- **Architecture, Deployment & Results:** Read [Deployment Guide](docs/deployment-guide.md), [AMP v1 Wire Vectors](docs/amp-v1-wire-vectors.md), [Portable Agent Skill](skills/agent-memory/SKILL.md), [v2 Architecture](docs/plans/v2-semantic-memory-architecture.md), [v2 Tier 1 Results](docs/plans/v2-semantic-memory-results.md), [v2 Tier 2 Curator Results](docs/plans/v2-tier2-curator-results.md), [v2 Tier 2.1 System-1 5-Class Results](docs/plans/v2-tier2.1-system1-results.md), and [v2.1 Production Readiness & Linux Load Trials](docs/plans/v2-production-readiness.md).
+- **What changed (`−27,535` lines deleted, `−1.46 MB` `semantic.bin` removed, `0` crates added to `Cargo.lock`):**
+  1. Replaced the legacy 25,140-line English syntax verifiers (`read/recall/{decision,chronology}`) with clean hexagonal ports (`ports::Verifier`, `ports::MemoryCurator`) and a ~1,143-line deterministic scoping + neural verification layer (`read/recall/decision/`).
+  2. Added pure-Rust CPU SIMD `BertVerifier` (`crates/agent-memory-embed/src/verifier.rs`, `#![forbid(unsafe_code)]`, `<= 2e-6` PyTorch parity, bounded 2-thread single-flight `verify_within` load shedding, zero GPU/Python/ONNX runtime, backward-compatible 3/4/5-class `LabelMap`) plus zero-leakage `4→5` warm-start training & KL-distillation tooling (`tools/train-verifier/train.py`).
+  3. Built **Tier 2.1 Laya-style 5-class non-autoregressive System-1 decision engine** (`absent`, `supports`, `contradicts`, `context_only`, **`supersedes`**) in `pipeline/consolidate.rs` with strict asymmetric bi-temporal `valid_to` invalidation (`fwd >= 0.90 && rev < 0.35 && max_contra < 0.30`, never `Status::Retired`, preserving `as_of` history), procedural playbooks (`CuratorAction::UpsertProcedure` → `Kind::Lesson`), probationary relationship/identity evolution, and non-destructive System-1 default (`auto_curate_writes = false`, opt-in `[curator] auto_curate_writes = true` with System-1 → System-2 escalation gating).
+  4. Added **pure-Rust CPU quantized `Qwen2.5` / `Qwen3` GGUF Curator SLM** (`crates/agent-memory-embed/src/{qwen_gguf.rs,curator.rs}`, O(1) system-prompt KV prefix cache, pure-Rust safetensors-to-GGUF quantizer, **0 new crates**) + pluggable `CommandCurator` / `OpenAiCurator` adapters (`crates/agent-memory-extract/src/curator.rs`) + `[curator]` / `[recall]` server config (`config_file.rs`, `runtime.rs`) + MLX & Google Colab trainers (`tools/train-curator/`).
+  5. **Production Wiring & 3-Layer Integration Stack (v2.1):**
+     - **Conscious `Reconcile` RPC + Subconscious Episode Distillation:** Backward-compatible `rpc Reconcile` across `docs/agent-memory-interfaces.md`, `proto/`, `agent-memory-codegen`, `core`, `cli`, and `sdk`, plus `pipeline::distill` + `[worker] extractor = "curator"` so captured episodes and Claude Code / Codex hook transcripts distill asynchronously on CPU (`0 ms` live write ML).
+     - **Zero-Dep `agent-memory mcp` + Portable Skill:** Stdio MCP JSON-RPC 2.0 server (`crates/agent-memory-cli/src/mcp.rs`, 8 tools + `agent-memory://primer` + `--print-config`, I-13 fencing, `0` new crates, Linux ARM64 stripped CLI stays **`1,446,720 B`**!) + [skills/agent-memory/SKILL.md](skills/agent-memory/SKILL.md) + [docs/deployment-guide.md](docs/deployment-guide.md).
+     - **Pinned Model Packaging & Auto-Discovery:** `blake3`-pinned manifests for `verifier-v4-multilingual`, `verifier-v4`, `verifier-v3`, `verifier-tiny-v3`, `curator-0.5b-v3-q8`, and `curator-0.5b-v2-q8` in `agent-memory-embed/src/{manifest.rs,cache.rs}`, wired into `agent-memoryd model list|install|gc`, `<data_root>/models/` auto-discovery (`preferred_verifier_dir` & `preferred_curator_dir`), and [tools/package-models.sh](tools/package-models.sh). Pre-built stripped Linux `x86_64`/`aarch64` tarballs ship via `.github/workflows/release-binaries.yml` (`v2.1.0-alpha.2` on `main`; model packs on `models-v2.1-alpha`).
+     - **2-vCPU Linux ARM64 Docker Load Trials:** CLI budget **PASS** (`1,446,720 B`, `0.35 ms` Unix / `0.61 ms` TLS p50, `2.4 MiB` RSS); `v3-async` short **beat M19** (`20.49 / 38.65 ms` vs `20.50 / 43.80 ms`, `0` fail, `0` late, `324.0 MiB` peak RSS); `v3-sync` short cleared `< 25 / < 75 ms` (`20.67 / 62.93 ms`, `0` fail, `0` late); single-flight load shedding cut `v3-sync` long p50 `3.7×` (`110.2 → 29.3 ms`).
+  6. **Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Verification:**
+     - **Strict Host-Token Isolation:** Added `--strict-host-token` & `--token-file <path>` (fail-closed, zero `.agents/` or `.git` scan, live token rotation in CLI & MCP), dropped `agt_` prefix filter for arbitrary `[A-Za-z0-9_-]{1,128}` bank IDs, validated & audited `TokenIssueInput.session`, and fixed admin `Status` + `Call.json_request` error envelopes.
+     - **Two-Sided Metrics & Pilot/Release Telemetry:** Added tenant-isolated/admin-aggregated `StatusOutput.metrics` (`RuntimeMetrics`: per-verb latency/errors, recall quality/`Reflect`/async supersessions, curator distillation/queue/RSS/model states) and extended `[dogfood]` logging (`text = false` release default vs `text = true` secret-redacted pilot mode) across `Recall`/`Context`/`Remember`/`Capture`/`Reconcile`.
+     - **AMP v1 Golden Vectors & Linux `x86_64` Profile A:** Published byte-exact [AMP v1 Wire Vectors](docs/amp-v1-wire-vectors.md) + [amp-v1-golden-vectors.json](docs/fixtures/amp-v1-golden-vectors.json) (including `AgentExport` `blake3` footer + non-destructive `AgentImport(as_agent)` bank cloning), verified `linux/amd64` binaries (`1.68 MB` CLI / `29.6 MB` daemon), `blake3`-pinned tarball installation (`tools/package-models.sh`), end-to-end Profile A Recall (`40/40` hits, `1.13 GiB` peak `VmHWM` with all 3 models loaded), and live subconscious Curator episode distillation (`1` episode → `1` lesson).
+     - **Managed Curator Lifecycle (`ManagedCurator`) & Hybrid Curator Context Retrieval:** Added lazy-load + idle-unload (`[curator] unload_after_minutes = 15` default, `0` = always warm, env `AGENT_MEMORY_CURATOR_UNLOAD_MINUTES`) with `malloc_trim()` on Linux glibc (`~324 MiB` idle RSS), upgraded `pipeline::distill`, `write::reconcile`, and `Engine::reconcile_observation` from naive top-24 scans to 4-channel hybrid retrieval (`read::curator_context`: off-txn vector KNN + entity spotting + IDF-prioritized FTS/pending + recency tail, strict rule/external/privacy exclusions), upgraded `agent-memoryd dogfood report` for v2.1 pilot events (`Context`, `Capture`, `Reconcile`, `answer_status`, `error_codes`), and added GitHub Actions CI + multi-arch Linux (`x86_64`/`aarch64`) release binary workflows (`.github/workflows/`).
+- **Measured Pure-CPU Results (zero rules, `0` unsupported returns across all modes):**
+  - **Tier 2.1 Calibrated 22M `verifier-v4` Sync + Async (`87 MB`, `7.78 ms` 1-pair / `8.73 ms` 4-pair CPU, `8.34e-7` PyTorch parity):** **`174/176` (`98.86%`, CLEARS `>= 173/176` RELEASE GATE, `+9` vs 25k-line M19, `+17` vs M18, `12/12` absence, `4/4` ambiguity, `4/4` conflict, `4/4` multi-hop, `4/4` fact, `4/4` temporal revision, `0` unsupported)** on sealed blind `m19-independent` (`p50 13.2 ms / p95 74.2 ms`), **`171/176` (`97.2%`, `fit 44/44`)** on 4-split, and async `158/176` 4-split / `156/176` (`100%` recall@10, `4.7 ms` p50) `m19-independent`.
+  - **Tier 2.1 Multilingual `verifier-v4-multilingual` (mMiniLMv2-L6-H384, BF16 paged 250k XLM-R vocab + `12 MiB` hot prefix RAM, cross-tokenizer EN KL-distilled from `verifier-v3`, `9.54e-6` EN/ES/PT PyTorch parity):** **`100.0%` ES/PT Pool B (`560/560`)**, **`98.77%` EN Pool B supersedes / `100.0%` contradicts**, `m19-independent` async **`156/176` (`88.64%`, `100%` recall@10, `4.22 ms` p50, `0` unsupported)** & sync **`157/176` (`89.20%`, ties M18, `13.36 ms` p50, `0` unsupported)**, 4-split async `157/176` / sync `153/176`, real-engine EN + native ES/PT E2E PASS (`0.18 ms` live Recall, O(1) conflict surfacing on `Intent::Label` queries).
+  - **Tier 2.1 22M `verifier-v3` Sync + Async (`87 MB`, `7.97 ms` 1-pair / `8.32 ms` 4-pair CPU):** **`165/176` (`93.75%`, TIED 25k-line M19, `+2` vs `v2`, `+8` vs M18, `4/4` ambiguity, `4/4` conflict, `4/4` multi-hop, `0` unsupported)** on sealed blind `m19-independent` (`p50 12.2 ms`), and `161/176` (`91.5%`) on 4-split (`p50 10.3–13.1 ms`).
+  - **Tier 2.1 22M `verifier-v3` Async-Only (`verify_on_read=false`, `0 ms` live ML):** **`158/176` (`89.8%`, `+1 / −0` vs `v2-async`, `0` false supersessions)** 4-split (`p50 3.7–5.7 ms / p95 12.2–13.7 ms`), `156/176` (`88.64%`, `100%` recall@10, `p50 3.7 ms`) `m19-independent`; real CPU E2E (`17.86 ms` bg consolidate, `0.40 ms` live Recall) + sealed OOD Pool B **`100.0%` conflict P/R** & **`94.1% P / 90.6% R` asymmetric supersede** (`100.0% P` at `>= 0.95`, `0` orthogonal FPs).
+  - **Tier 2.1 KL-Distilled 4.4M `verifier-tiny-v3` (`17.5 MB`, `0.35 ms` 1-pair / `0.43 ms` 4-pair CPU):** Async-Only `156/176` (`88.6%`) 4-split & `156/176` (`88.64%`, `p50 3.5 ms`) `m19-independent`, `100.0%` OOD supersede precision (`0` FP); Sync `150/176` (`p50 3.5–5.8 ms`).
+  - **Tier 2 Local GGUF Curator (`curator-0.5b-v3-q8`, `500.8 MiB`, full 152k multilingual vocab, multi-turn `[user]/[assistant]` + EN/ES/PT):** **`100.0%`** JSON syntax & strict schema validity (`140/140`), **`7/7 (100%)`** byte-exact BF16 parity, **`96.67%`** pure-Rust CPU 7-class Macro-F1 (`97.37%` MLX 600-row, `+12.1 pts` vs `v2`), **`98.08%`** exact target-ref (`51/52`), **`100.0%`** `supersede` / `flag_conflict` / `upsert_procedure` / `add` / `noop` F1, **`90.0%` CPU / `93.3%` MLX** `update_relationship` F1 (`+20.8–24.1 pts`), **`97.32%`** multi-turn transcript accuracy (`218/224`), **`99.04%`** ES/PT multilingual accuracy (`103/104`), **`100.0%`** prompt-injection refusal (`0` rule forgeries), real-engine `tier2_curator_e2e` PASS (`live Remember 0.46 ms`, `live Recall 0.40 ms`, `0 ms` live ML).
+- **Cached local models (untracked in Git):** `~/.cache/agent-memory/models/{granite-r2, verifier-v2, verifier-tiny-v2, verifier-v3, verifier-tiny-v3, verifier-v4, verifier-v4-multilingual, curator-0.5b-v2-q8, curator-0.5b-v3-q8}`.
+
+---
+
+## Previous Milestone Snapshot · M19 (`m19/semantic-recall-verification`, Preserved Untouched)
+
+M19 is preserved on `m19/semantic-recall-verification` (`1f5c09b`, frozen runtime `a97b16e`, branched from M18 at `5bb15a1`). [PR #31](https://github.com/agenticorghq/agent-memory/pull/31) contains the M1–M17 history. The [M19 release assessment](docs/plans/persona/m19-results.md) and [M19 scoreboard](docs/plans/persona/m19-scoreboard.json) record the full paired evidence and hardware disclosures.
 
 ## Resume a session
 
 1. On a new machine, clone `https://github.com/agenticorghq/agent-memory.git`
-   and open `agent-memory/START_HERE.md` on `main`. In an existing
-   checkout, check where you are and what has changed.
+   and stay on `main` (`v2.1` active line; `v2/semantic-memory` and
+   `m19/semantic-recall-verification` remain preserved as history branches).
+   In an existing checkout, check where you are and what has changed.
    Preserve existing work. If the branch or runtime has moved, inspect
    the newer commits before using the numbers below.
 
@@ -24,12 +48,12 @@ revisions contain the same runtime and benchmark sources.
    git status --short --branch
    git log -5 --oneline
    git log -1 --oneline -- apps crates proto migrations Cargo.toml Cargo.lock
-   git diff --stat a490083 -- apps crates proto migrations Cargo.toml Cargo.lock
+   git diff --stat a97b16e -- apps crates proto migrations Cargo.toml Cargo.lock
    ```
 
-2. Read the [M17 assessment](docs/plans/persona/m17-results.md) and the
-   [baseline](#m17-baseline-and-remaining-gaps). The [milestone index](docs/plans/persona/README.md)
-   holds the M1–M17 history. The [decision ledger](docs/REVIEW.md#current-decisions)
+2. Read the [M19 assessment](docs/plans/persona/m19-results.md) and the
+   [baseline](#m19-baseline-and-remaining-gaps). The [milestone index](docs/plans/persona/README.md)
+   holds the M1–M19 history. The [decision ledger](docs/REVIEW.md#current-decisions)
    and [specifications](docs/README.md) describe the product contract.
 3. If continuing milestone work, check for a newer plan or result first.
    For measurements, [reproduce the baseline](#reproduce-the-baseline).
@@ -51,87 +75,105 @@ all surfaces, including old snapshots and background work.
 | --- | --- |
 | Authenticate, authorize and dispatch | [Server gateway](crates/agent-memory-server/src/gateway.rs), [core dispatch](crates/agent-memory-core/src/dispatch/mod.rs) |
 | Hydrate rules, identity, state and reminders | [Context](crates/agent-memory-core/src/read/context.rs), [brief](crates/agent-memory-core/src/read/brief), [reminders](crates/agent-memory-core/src/read/reminders.rs) |
-| Find, verify and pack cited evidence within budget | [Recall](crates/agent-memory-core/src/read/recall/mod.rs), [decision](crates/agent-memory-core/src/read/recall/decision.rs), [chronology](crates/agent-memory-core/src/read/recall/chronology.rs), [packing](crates/agent-memory-core/src/read/recall/pack.rs) |
-| Capture episodes, remember facts and apply revisions | [Capture](crates/agent-memory-core/src/write/capture.rs), [Remember](crates/agent-memory-core/src/write/remember.rs), [revision](crates/agent-memory-core/src/write/revise.rs) |
-| Extract, consolidate and maintain the store | [Pipeline](crates/agent-memory-server/src/pipeline.rs), [ingestion](crates/agent-memory-core/src/ingest), [extraction](crates/agent-memory-extract), [maintenance](crates/agent-memory-core/src/write/maintain.rs) |
+| Find, verify and pack cited evidence within budget | [Recall](crates/agent-memory-core/src/read/recall/mod.rs), [decision](crates/agent-memory-core/src/read/recall/decision/mod.rs), [neural verifier](crates/agent-memory-embed/src/verifier.rs), [packing](crates/agent-memory-core/src/read/recall/pack.rs) |
+| Capture episodes, remember facts, reconcile and apply revisions | [Capture](crates/agent-memory-core/src/write/capture.rs), [Remember](crates/agent-memory-core/src/write/remember.rs), [reconcile](crates/agent-memory-core/src/write/reconcile.rs), [revision](crates/agent-memory-core/src/write/revise.rs) |
+| Extract, asynchronously consolidate and maintain the store | [Pipeline](crates/agent-memory-server/src/pipeline.rs), [consolidate](crates/agent-memory-core/src/pipeline/consolidate.rs), [ingestion](crates/agent-memory-core/src/ingest), [extraction](crates/agent-memory-extract), [maintenance](crates/agent-memory-core/src/write/maintain.rs) |
 | Check behavior through the public contract | [Protocol](proto), [CLI and SDK](crates/agent-memory-cli), [benchmark](apps/agent-memory-bench), [persona fixtures and scoring](crates/agent-memory-testkit/src/persona) |
 
-## M17 baseline and remaining gaps
+## M19 baseline and remaining gaps
 
-The [paired service trials](docs/plans/persona/m17-service.md) used
-12,000 scheduled operations across two builds on a two-CPU Linux worker.
-Recall times are median / p99. The [archive runs](docs/plans/persona/m17-scale.md)
-include cleanup and the benchmark process. Keep these workloads separate.
+The [paired service trials](docs/plans/persona/m19-service.md) ran
+`12,000` scheduled operations across frozen M18 (`a416015`) and M19 (`a97b16e`)
+on the same isolated 2-vCPU ARM64 Linux 6.18.58 container (`8 GiB` RAM,
+virtual overlayfs, no AVX-512). Recall times are median / p99. The archive
+runs include compaction cleanup and the benchmark process. Keep these
+workloads separate.
 
-| Measure | M16 | M17 | Goal |
+| Measure (paired 2-vCPU Linux ARM64) | M18 | M19 | Goal |
 | --- | ---: | ---: | ---: |
-| Short Recall, ms | 25.72 / 65.65 | 25.32 / 60.91 | <25 / <75 |
-| Long Recall, ms | 38.69 / 88.38 | 36.03 / 88.43 | <25 / <75 |
-| Capture p99, short / long schedule, ms | 15.94 / 12.59 | 31.50 / 25.32 | <15 each |
-| Warm daemon peak at 100k, MiB | 481.1 | 374.4 | ≤512 |
-| Full vector archive peak at 100k, MiB | 795.0 | 731.3 | ≤512 |
-| Durable writes/s, one / 100 agents | 3,971 / 2,225 | 3,089 / 2,555 | 2,000 / 10,000 |
-| Known histories | 1,781/1,936 | 1,796/1,936 | Track gains and losses |
-| Same four new histories | 158/176 | 158/176 | ≥173/176 |
-| Unsupported returns on those new histories | 0/44 | 0/44 | 0 |
+| Short Recall, ms | 21.08 / 50.89 | **20.50 / 43.80** | <25 / <75 |
+| Long Recall, ms | 27.41 / 57.41 | **27.20 / 56.79** | <25 / <75 |
+| Late vectors (short / long, of 1,800 each) | 0 / 0 | **0 / 0** | 0 |
+| Capture p99, short / long schedule, ms | 10.78 / 11.12 | **10.90 / 7.69** | <15 each |
+| Warm daemon peak at 100k, MiB | 336.4 | **331.9** | ≤512 |
+| Full vector archive peak at 100k, MiB | 297.5 (M18 run) | **303.1** (0 resid tmp) | ≤512 |
+| Durable writes/s, 1 / 100 agents (overlayfs) | — | **8,046 / 8,936** | 2,000 / 10,000 |
+| Durable writes/s, 100 agents (`/dev/shm` ceiling) | — | **14,899** | 10,000 |
+| Disclosed histories (13 groups, 52 histories) | 2,142/2,288 | **2,280/2,288 (+138 / −0)** | Track gains and losses |
+| Sealed M19 independent histories (4 new histories) | 157/176 (89.2%) | **165/176 (93.75%, +8 / −0)** | ≥173/176 |
+| Unsupported returns on those new histories | 0/44 | **0/44** | 0 |
 
-**The quality gain is concentrated.** Twelve of the 15 gains came
-from two residence histories. On the new histories both readers
-answered 58/72 supported requests. All 18 misses were abstentions,
-including 14 answerable questions, three disagreements and one
-ambiguity. The separate public sample still returned memories on
-two of five unsupported queries. Earlier independent scores used
-different histories. The goal is at least 98% on fresh histories
-with zero unsupported returns, missing rules or forbidden evidence.
+**M19 broke the `~89%` unseen generalization ceiling while preserving all
+M18 memory and performance wins, but finished `8` checks short of the
+`≥ 173/176` release gate.**
 
-On the [same 44 known histories](docs/plans/persona/m17-quality.md#what-changed-since-m13),
-M17 passed two more checks than M13. It returned evidence on 56 fewer
-unsupported requests and gave 55 fewer supported answers. Track
-[both measures by category](docs/plans/persona/m17-quality.json)
-when deciding whether a retrieval change helped.
+* **Semantic Recall verification (MAJOR BREAKTHROUGH — 8 CHECKS SHORT OF
+  GATE):** Replacing closed lexical synonym tables with a compiled
+  Princeton WordNet 3.0 binary lexicon (`semantic.bin`, `1,461,785` B
+  static rodata in `agent-memory-core`) and a bounded Granite `SpanAligner`
+  lifted all 52 disclosed histories from `2,142` to **`2,280/2,288`
+  (`99.65%`, `+138 / −0`, `0/572` unsupported, 10 of 13 cohorts at
+  `176/176`)** with `1,887/1,920` on both `evidence_matrix` backends and
+  `108/108` on `m13-wording`. On the four blind sealed M19 independent
+  histories (retained unconditionally on first run), M19 lifted frozen M18
+  from `157/176` (`89.2%`) to **`165/176` (`93.75%`, `+8 / −0`, `0/44`
+  unsupported, `80.0%` abstention precision, `4/4` conflict, `12/12`
+  preference, `4/4` multi-hop)** with **zero lexical-synonym misses**. All
+  `11` remaining misses are structural abstentions (`7` `chronology/`, `2`
+  fronted-preposition ambiguity, `2` multi-clause/container direct recall).
+  See [M19 quality analysis](docs/plans/persona/m19-quality.md) and
+  [paired quality counts](docs/plans/persona/m19-quality.json).
+* **Service latency, memory, and capacity preserved (ZERO OVERHEAD):**
+  Paired Linux ARM64 `arrivals.py` (`12,000` calls) confirmed `0/3,600`
+  late vectors, `20.50 / 43.80 ms` short Recall, `27.20 / 56.79 ms` long
+  Recall, `10.90 / 7.69 ms` Capture p99, `331.9 MiB` max warm daemon RSS,
+  `303.1 MiB` full 100k vector archive peak RSS (`0` residual scratch
+  files), and `14,899 acks/s` 100-agent `/dev/shm` throughput (`8,936
+  acks/s` overlayfs). Stripped Linux CLI stayed byte-identical to M17/M18
+  (`1,446,720` B, SHA-256 `59d704df...`).
 
-**Reliability evidence has limits.** The [test report](docs/plans/persona/m17-checks.md)
-records 1,181 passing workspace tests. All six ignored tests passed
-separately. Each trace mode passed 7,238 checks and skipped 61.
-Fifty forced restarts preserved 117,624 acknowledged writes across
-nine agents without duplicates. Network isolation, block faults and
-power loss remain unverified. All 20 extraction replay inputs lacked
-recorded responses. Repeat those checks on a suitable runner.
+**Reliability evidence and open host checks.** The [M19 verification report](docs/plans/persona/m19-verification.md)
+records **`1,194` passing Linux workspace tests with zero failures**, all
+`6` ignored tests passing separately, `persona_pair` (`2/2`),
+`engineering.rs` (`9/9`), `agent-memory-codegen check`, all `8` trace
+suites (`7,238/0/61` ×3 standard plus `S7 82`, `S10 54` ×3, `S11 122`), and
+`50` forced `kill -9` cycles (`105,125` acknowledged writes across 9
+agents, `187,043` presence checks, `0` lost, `0` duplicated). Bare-metal
+x86-64 AVX-512 NVMe runs, external corpora (`CORPORA_DIR`, `LME_DATA`,
+`EXTRACT_CACHE`, `CALENDAR_CACHE`), `dmsetup`/loop block faults,
+`unshare -n` namespace isolation, and LazyFS power-loss verification were
+unavailable on this host and remain open checks.
 
-## Proposed M18 work
+## Proposed M20 work
 
-Start with `docs/plans/persona/m18-architecture.md` and
-`docs/plans/persona/m18-plan.md`. Use the [M17 architecture](docs/plans/persona/m17-architecture.md)
-and [evaluation plan](docs/plans/persona/m17-plan.md) as examples.
-Specify interfaces, failure behavior, negative tests, ownership,
-budgets, rollback and how to disprove each proposed improvement.
+Start with `docs/plans/persona/m20-architecture.md` and
+`docs/plans/persona/m20-plan.md`, using [M19 architecture](docs/plans/persona/m19-architecture.md)
+and [M19 plan](docs/plans/persona/m19-plan.md) as templates. Seal four
+fresh M20 independent histories (moving M19's four histories into the
+regression suite) before modifying Recall code.
 
-1. **Bound memory during secure deletion.** Start with the
-   [memory trace and rejected experiments](docs/plans/persona/m17-memory.md),
-   [SQLite compaction](crates/agent-memory-store-sqlite/src/store/vacuum.rs)
-   and [store manager](crates/agent-memory-core/src/runtime/store_manager.rs).
-   Reducing hot mappings from 64 to 16 MiB per connection helped the
-   daemon. Anonymous memory still grew by 400 MiB during the final
-   archive spike, consistent with a full in-memory vacuum. File-backed
-   scratch could leave a named copy on failure. Incremental vacuum
-   left deleted bytes. Prototype bounded scratch that guarantees
-   anonymity before writing. Test open, unlink and disk-full failures,
-   reader snapshots, WAL truncation, residual bytes and crash recovery.
-2. **Reduce latency and improve durable capacity.** Replay consecutive
-   Captures at indices 199 and 200 of trial 2. Separate server queueing,
-   [writer acquisition](crates/agent-memory-core/src/runtime/lanes.rs),
-   [commit](crates/agent-memory-store-sqlite/src/commit.rs), sync and
-   reply times. Trace concurrent [query work](crates/agent-memory-core/src/runtime/query_pool.rs)
-   and [encoder projections](crates/agent-memory-embed/src/granite/short.rs).
-   Test one and 100 agents. Preserve durable acknowledgement, full
-   vector work, fallback paths, token budgets and existing deadlines.
-3. **Recover supported answers.** Follow the 18 [now disclosed cases](docs/plans/persona/m17-independent/scenes.rs)
-   through eligibility, ranking, verification and final packing.
-   Identify which premise was missing or rejected. Pair each proposed
-   fix with a near match missing that premise. Preserve uncertainty,
-   provenance, conflicting accounts and abstention when support is absent.
-   The [M16 trace](docs/plans/persona/m16-witness/independent.md) is a
-   diagnostic example from a different evaluation.
+1. **Close the final `8` checks to `≥ 173/176` via three general
+   structural fixes (Primary release blocker):**
+   - *Chronology clause structure & cross-conjunct anaphora (`7/11` sealed
+     M19 misses):* Parse prepositional scope inside `"Which came first on
+     <Scope>, A or B?"` and imperative `"Place <A> and <B> ... in date
+     order"`, resolve cross-conjunct `"its"` possessives inside compound
+     VPs (`"brought <Obj> ... and completed its ..."`), and allow WordNet
+     compound head-noun alignment (`"cloth"` ↔ `"tablecloth"`).
+   - *Fronted-preposition ambiguity (`2/11` sealed M19 misses):* Handle
+     leading `"At/In/On what ..."` interrogatives in
+     `decision/reports/ambiguity.rs`.
+   - *Multi-clause lead-in & container-subject direct recall (`2/11` sealed
+     M19 misses):* Carry declarative lead-in antecedents across `;
+     where/what/which ...` into elliptical objects (`"the spares"`), and
+     support container-subject `"Which container ... holds <Obj>?"`
+     queries in `decision/ground/`.
+2. **Confirm bare-metal x86-64 AVX-512 NVMe targets and open checks:**
+   Re-run paired `arrivals.py`, `capacity`, external corpora, and
+   privileged fault suites on bare-metal x86-64 AVX-512 NVMe hardware to
+   confirm `< 25 ms` long Recall p50 and `≥ 10,000 acks/s` NVMe capacity.
+3. **Fix pre-existing `fleet` bench panic:** Fix the zero-divisor panic in
+   [latency_store.rs](crates/agent-memory-testkit/src/latency_store.rs#L33).
 
 ## How to run a milestone
 
@@ -147,7 +189,7 @@ budgets, rollback and how to disprove each proposed improvement.
   synchronized. Preserve authorization, trust, redaction, idempotency,
   historical visibility, mandatory rules and deletion guarantees.
 * **Freeze the comparison.** Record revisions, model and fixture hashes,
-  seed, budgets, hardware, cache state and sync policy. M17's four
+  seed, budgets, hardware, cache state and sync policy. M18's four
   histories are now regression data. Reserve new independent histories,
   preflight setup without scoring Recall, freeze both readers, retain
   the first evaluation and inspect every changed delivery. Never tune
@@ -161,20 +203,20 @@ budgets, rollback and how to disprove each proposed improvement.
 
 ## Reproduce the baseline
 
-Use the [M17 build and replay procedure](docs/plans/persona/m17-verification.md)
+Use the [M19 build and replay procedure](docs/plans/persona/m19-verification.md)
 and [full verification runbook](docs/plans/persona/verification.md).
-The M17 worker used Rust 1.100.1, x86-64 with AVX-512, Granite 384
-and Python 3.12 for offline tooling. On the retained Cloud worker,
-`../work/env` and `../work/m14/cargo-env` may still describe toolchain
-and cache paths. Inspect them before reuse. A fresh checkout needs
-its own toolchain, model, corpora and replay inputs.
+The M19 paired Linux suite ran inside an isolated 2-vCPU ARM64 Linux 6.18.58
+container (`8 GiB` RAM, virtual overlayfs, Rust `1.100.1`, Granite 384,
+Python 3.11+, no AVX-512). Bare-metal reference measurements should use x86-64
+with AVX-512 and NVMe storage. A fresh checkout needs its own toolchain,
+model, corpora and replay inputs.
 
-From a clean M17 checkout, point `AGENT_MEMORY_MODEL_DIR` at the
+From a clean M19 checkout (`a97b16e`), point `AGENT_MEMORY_MODEL_DIR` at the
 [pinned local model](crates/agent-memory-embed/src/manifest.rs).
-These commands check the fixture and run the core verification steps.
+These commands check the sealed manifest and run the core verification steps.
 
 ```sh
-sha256sum --check docs/plans/persona/m17-independent.sha256
+shasum -a 256 -c docs/plans/persona/m19-independent.sha256
 cargo fmt --all -- --check
 cargo run --locked --release -p agent-memory-codegen -- check
 AGENT_MEMORY_REQUIRE_MODEL=1 cargo test --locked --release --workspace \

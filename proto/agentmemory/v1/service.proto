@@ -35,6 +35,7 @@ service AgentMemory {
   rpc Logout(LogoutRequest) returns (LogoutResponse) { option (op) = { cli: "logout" role: ROLE_AGENT writes: true audience: AUDIENCE_CLIENT phase: "P1a" }; }
   // agent-scoped operations for hosts and harnesses
   rpc Capture(CaptureRequest) returns (CaptureResponse) { option (op) = { cli: "capture" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
+  rpc Reconcile(ReconcileRequest) returns (ReconcileResponse) { option (op) = { cli: "reconcile" primary_field: "text" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P2" }; }
   rpc Feedback(FeedbackRequest) returns (FeedbackResponse) { option (op) = { cli: "feedback" primary_field: "refs" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P1b" }; }
   rpc TrajectoryResolve(TrajectoryResolveRequest) returns (TrajectoryResolveResponse) { option (op) = { cli: "trajectory resolve" primary_field: "trajectory" role: ROLE_AGENT writes: true audience: AUDIENCE_AGENT phase: "P2" }; }
   rpc SourceRead(SourceReadRequest) returns (SourceReadResponse) { option (op) = { cli: "source read" primary_field: "uri" role: ROLE_ADMIN writes: true audience: AUDIENCE_ADMIN phase: "P2" store_scoped: true }; }

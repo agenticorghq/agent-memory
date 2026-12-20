@@ -128,8 +128,18 @@ fn coalesce(effects: Vec<Effect>) -> Coalesced {
     (exposures, uses, events)
 }
 
-/// Writes one agent's buffered effects in one lane transaction at the lowest priority. Returns
-/// how many effects were written (0: nothing buffered, or dropped under back-pressure).
+/// Chunk size for sliced side-effect application so foreground writes wait at most one short slice.
+const SLICE_CHUNK: usize = 16;
+
+enum Chunk {
+    Exposures(String, Vec<(MemRid, u32)>),
+    Uses(Vec<(MemRid, Use, Millis)>),
+    Events(Vec<Effect>),
+}
+
+/// Writes one agent's buffered effects through its lane at the lowest priority, sliced into short
+/// chunks so foreground writes never wait behind a large side-effect flush. Returns how many
+/// effects were written (0: nothing buffered, or dropped under back-pressure).
 pub fn apply(engine: &Engine, agent: &AgentId) -> Result<usize, ApiError> {
     let effects = engine.side_effects.take(agent);
     if effects.is_empty() {
@@ -144,51 +154,71 @@ pub fn apply(engine: &Engine, agent: &AgentId) -> Result<usize, ApiError> {
     }
     let n = effects.len();
     let (exposures, uses, events) = coalesce(effects);
+    let mut chunks = Vec::new();
+    let mut by_scope: HashMap<String, Vec<(MemRid, u32)>> = HashMap::new();
+    for (scope, rid, rank) in exposures {
+        by_scope.entry(scope).or_default().push((rid, rank));
+    }
+    for (scope, rows) in by_scope {
+        for part in rows.chunks(SLICE_CHUNK) {
+            chunks.push(Chunk::Exposures(scope.clone(), part.to_vec()));
+        }
+    }
+    for part in uses.chunks(SLICE_CHUNK) {
+        chunks.push(Chunk::Uses(part.to_vec()));
+    }
+    for part in events.chunks(SLICE_CHUNK) {
+        chunks.push(Chunk::Events(part.to_vec()));
+    }
     let now = engine.now();
-    let result = engine.lanes.submit(agent, store, Priority::SideEffect, move |txn| {
-        let mut moved = Vec::new();
-        let mut by_scope: HashMap<String, Vec<(MemRid, u32)>> = HashMap::new();
-        for (scope, rid, rank) in exposures {
-            by_scope.entry(scope).or_default().push((rid, rank));
-        }
-        for (scope, rows) in by_scope {
-            txn.log_exposures(&ExposureScope(scope), &rows, now)?;
-        }
-        let pinned_now = |txn: &mut dyn WriteTxn, rid: MemRid| -> Result<bool, ApiError> { Ok(txn.pinned(&[rid], now)?.contains(&rid)) };
-        for (rid, kind, at) in uses {
-            let Some(m) = txn.memories(&[rid])?.into_iter().next() else {
-                continue;
-            };
-            let mut act = txn.activations(&[rid])?.into_iter().next().map(|a| a.1).unwrap_or_default();
-            if act.events.is_empty() {
-                act.record(m.recorded_at, Use::Creation);
+    let result = engine
+        .lanes
+        .submit_sliced(agent, store, Priority::SideEffect, chunks, move |txn, chunk| {
+            let mut moved = Vec::new();
+            match chunk {
+                Chunk::Exposures(scope, rows) => {
+                    txn.log_exposures(&ExposureScope(scope), &rows, now)?;
+                }
+                Chunk::Uses(rows) => {
+                    for (rid, kind, at) in rows {
+                        let Some(m) = txn.memories(&[rid])?.into_iter().next() else {
+                            continue;
+                        };
+                        let mut act = txn.activations(&[rid])?.into_iter().next().map(|a| a.1).unwrap_or_default();
+                        if act.events.is_empty() {
+                            act.record(m.recorded_at, Use::Creation);
+                        }
+                        let pinned = txn.pinned(&[rid], now)?.contains(&rid);
+                        if decay::record_use(txn, &m, act, kind, at.max(m.recorded_at), pinned)? {
+                            moved.push(rid);
+                        }
+                    }
+                }
+                Chunk::Events(rows) => {
+                    for e in rows {
+                        if let Effect::Recalled {
+                            refs,
+                            query_hash,
+                            session,
+                            at,
+                        } = e
+                        {
+                            txn.append_events(&[NewEvent {
+                                at,
+                                kind: EventKind::Recalled as i32,
+                                subject: format!("s:{}", session.clone().unwrap_or_default()),
+                                session,
+                                data: vec![("refs".into(), refs.join(" ")), ("query".into(), query_hash)],
+                            }])?;
+                        }
+                    }
+                }
             }
-            let pinned = pinned_now(txn, rid)?;
-            if decay::record_use(txn, &m, act, kind, at.max(m.recorded_at), pinned)? {
-                moved.push(rid);
-            }
-        }
-        for e in events {
-            if let Effect::Recalled {
-                refs,
-                query_hash,
-                session,
-                at,
-            } = e
-            {
-                txn.append_events(&[NewEvent {
-                    at,
-                    kind: EventKind::Recalled as i32,
-                    subject: format!("s:{}", session.clone().unwrap_or_default()),
-                    session,
-                    data: vec![("refs".into(), refs.join(" ")), ("query".into(), query_hash)],
-                }])?;
-            }
-        }
-        Ok(moved)
-    });
+            Ok(moved)
+        });
     match result {
-        Ok((moved, _)) => {
+        Ok((chunks_moved, _)) => {
+            let moved: Vec<MemRid> = chunks_moved.into_iter().flatten().collect();
             engine.codes.changed(agent, &moved);
             engine.side_effects.applied.fetch_add(n as u64, Ordering::Relaxed);
             Ok(n)

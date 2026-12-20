@@ -31,6 +31,7 @@ enum Command {
     AgentMove,
     Spool,
     Primer,
+    Mcp,
     Help,
     Version,
 }
@@ -69,6 +70,7 @@ fn find_command(args: &[String]) -> Result<Command, Usage> {
     Ok(match first {
         "help" => Command::Help,
         "primer" => Command::Primer,
+        "mcp" => Command::Mcp,
         "init" => Command::Init,
         "login" => Command::Login,
         "logout" => Command::Logout,
@@ -127,7 +129,9 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
             io.say(&help::verb_page(op));
             0
         }
-        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool | Command::AdminKeyAdd if wants_help => {
+        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool | Command::AdminKeyAdd | Command::Mcp
+            if wants_help =>
+        {
             let name = args.iter().find(|a| !a.starts_with('-')).map_or("", String::as_str);
             io.say(help::command_page(name).unwrap_or(help::HELP));
             0
@@ -138,6 +142,7 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
         Command::Whoami => account::whoami(env, io, &args),
         Command::Spool => account::spool(env, io, &args),
         Command::AdminKeyAdd => crate::enroll::admin_key_add(env, io, &args),
+        Command::Mcp => crate::mcp::run(env, io, &args),
         Command::AgentMove if wants_help => {
             io.say(help::AGENT_MOVE);
             0
@@ -387,8 +392,11 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
         Ok(s) => s,
         Err(f) => return print_failure(io, json, &f),
     };
-    let root = identity::repo_root(env);
-    let workspace = root.join(".git").exists().then(|| root.to_string_lossy().into_owned());
+    let root = (!session::strict_host_token(env, &g)).then(|| identity::repo_root(env));
+    let workspace = root
+        .as_ref()
+        .filter(|r| r.join(".git").exists())
+        .map(|r| r.to_string_lossy().into_owned());
     let started_ms = env.now_ms();
     // Every write carries an idempotency key: a retry, a renewal or a spool replay repeats it.
     let key = if op.writes {
@@ -416,7 +424,7 @@ fn run_op(env: &Env, io: &mut Io, op: &'static Op, words: usize, args: &[String]
             let code = print_result(io, json, &reply);
             if reply.ok() {
                 if let Some(rs) = &session.resolved {
-                    if let (Some(h), Some(root)) = (&rs.explicit_handle, Some(&root)) {
+                    if let (Some(h), Some(root)) = (&rs.explicit_handle, root.as_deref()) {
                         identity::note_last_used(env, root, h);
                     }
                 }

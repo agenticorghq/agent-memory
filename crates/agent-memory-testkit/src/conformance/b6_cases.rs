@@ -1,8 +1,6 @@
 //! Conformance cases of P1b B6: core memories, the identity log with its lineage, and
 //! `entity_stats`.
 
-use agent_memory_core::storage::*;
-
 use super::*;
 
 fn core(ids: &SeqIds, memory: MemRid, facet: Facet, status: CoreStatus, strength: f32) -> NewCore {

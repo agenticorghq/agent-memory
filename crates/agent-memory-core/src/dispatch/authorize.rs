@@ -154,7 +154,7 @@ fn bind_agent(caller: &Caller, spec: &MethodSpec, meta: &RequestMeta) -> Result<
         }
         _ => {
             if meta.agent.is_empty() {
-                if spec.fan_out {
+                if spec.fan_out || spec.name == "Status" {
                     return Ok(None);
                 }
                 return Err(ApiError::invalid("meta.agent", "no agent named: set meta.agent"));

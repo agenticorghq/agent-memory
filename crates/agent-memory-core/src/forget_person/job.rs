@@ -45,6 +45,9 @@ pub fn run_round(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
         return Ok(0);
     };
     let now = engine.now();
+    if !store.read()?.has_claimable_jobs(&[JobKind::ForgetPerson], now)? {
+        return Ok(0);
+    }
     let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
         Ok(txn.claim(WORKER, &[JobKind::ForgetPerson], now, LEASE_MS, 1)?)
     })?;

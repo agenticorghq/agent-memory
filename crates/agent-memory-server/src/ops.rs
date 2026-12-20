@@ -615,11 +615,43 @@ fn token_issue(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, Ap
     if inp.label.len() > 64 {
         return Err(ApiError::invalid("label", "label is at most 64 bytes"));
     }
+    let session = match inp.session.as_deref() {
+        Some(s) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() || trimmed.len() > 128 || trimmed.bytes().any(|b| b < 0x20 || b == 0x7f) {
+                return Err(ApiError::invalid("session", "session must be 1 to 128 printable bytes").field("session"));
+            }
+            Some(trimmed)
+        }
+        None => None,
+    };
     agent_exists(gw, &inp.agent_id).map_err(|e| if e.code == ErrorCode::NotFound { e.field("agent_id") } else { e })?;
+    // When `session` is provided and `label` is empty, tag the token label with `session:<id>`
+    // (capped to 64 bytes) and always record the validated session in the audit trail.
+    let effective_label = if !inp.label.is_empty() {
+        inp.label.clone()
+    } else if let Some(sess) = session {
+        let mut l = format!("session:{sess}");
+        l.truncate(64);
+        l
+    } else {
+        String::new()
+    };
     let issued = gw
         .auth
-        .issue_to_agent(&inp.agent_id, inp.ttl_s, &inp.label, &who.caller.credential)
+        .issue_to_agent(&inp.agent_id, inp.ttl_s, &effective_label, &who.caller.credential)
         .map_err(store_err)?;
+    if let Some(sess) = session {
+        gw.auth.audit_row(
+            "token_session_bound",
+            &crate::auth::AuditRow {
+                credential: &who.caller.credential,
+                agent: Some(&inp.agent_id),
+                source: None,
+                detail: &format!("{} session={}", issued.token_id, sess),
+            },
+        );
+    }
     done(
         &TokenIssueOutput {
             token_id: issued.token_id.clone(),

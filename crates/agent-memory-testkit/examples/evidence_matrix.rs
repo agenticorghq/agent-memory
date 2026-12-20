@@ -297,10 +297,13 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn open(backend: BackendKind) -> Result<Self, String> {
+    fn open(backend: BackendKind, verifier: Option<&Arc<dyn agent_memory_core::ports::Verifier>>) -> Result<Self, String> {
         let instance = backend.make()?;
         let clock = Arc::new(VirtualClock::new(parse_ms(NOW).expect("fixed clock")));
-        let engine = Engine::open(EngineConfig::default(), instance.backend, clock.clone(), Arc::new(SeqIds::new(553)));
+        let mut engine = Engine::open(EngineConfig::default(), instance.backend, clock.clone(), Arc::new(SeqIds::new(553)));
+        if let Some(v) = verifier {
+            engine = engine.with_verifier(v.clone());
+        }
         let fixture = Self {
             engine,
             clock,
@@ -589,8 +592,13 @@ fn check_case(record: &mut Value, history: &History, control: Control, refs: &[S
     }
 }
 
-fn run_history(backend: BackendKind, history: &History, results: &mut Vec<Value>) {
-    let prepared = Fixture::open(backend).and_then(|fixture| {
+fn run_history(
+    backend: BackendKind,
+    verifier: Option<&Arc<dyn agent_memory_core::ports::Verifier>>,
+    history: &History,
+    results: &mut Vec<Value>,
+) {
+    let prepared = Fixture::open(backend, verifier).and_then(|fixture| {
         let (refs, revision) = fixture.populate(history)?;
         let tail = fixture.continuation(history, &refs)?;
         Ok((fixture, refs, revision, tail))
@@ -720,9 +728,16 @@ fn main() -> ExitCode {
         }
     }
     assert!(inputs.len() >= 1_000, "paired challenge has fewer than 1,000 distinct inputs");
+    let verifier = match agent_memory_testkit::load_verifier() {
+        Ok(v) => v,
+        Err(error) => {
+            eprintln!("Could not load semantic verifier: {error}");
+            return ExitCode::from(2);
+        }
+    };
     let mut results = Vec::with_capacity(inputs.len());
     for history in &histories {
-        run_history(backend, history, &mut results);
+        run_history(backend, verifier.as_ref(), history, &mut results);
     }
     let has_miss = results.iter().any(|row| row["outcome"] != "pass");
     let report = summary(backend, &histories, results);

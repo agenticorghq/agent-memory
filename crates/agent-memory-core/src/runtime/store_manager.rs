@@ -24,8 +24,9 @@
 //! - The descriptor and memory formulas of the section are in [`FleetPlan`].
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -90,67 +91,7 @@ impl ManagerConfig {
     }
 }
 
-/// The descriptor and memory arithmetic of storage §7.2, from the process' `RLIMIT_NOFILE`.
-///
-/// A writer uses 3 descriptors (`memory.db`, `-wal`, `-shm`), design B's WAL-sync stage 1 more, each
-/// open reader 2, plus at most 1 deferred `memory.db` descriptor per store: `5` per store plus `2`
-/// per reader, and `max_open` is lowered to `(nofile - reserve - 2 x readers) / 5`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FleetPlan {
-    pub max_open: usize,
-    /// Reader connections kept in the process: `max_open / 2`.
-    pub readers: usize,
-    /// Descriptors the plan can use at its peak, `reserve` included.
-    pub descriptors: u64,
-    /// `max_open` was lowered to fit `RLIMIT_NOFILE`.
-    pub lowered: bool,
-    /// The fixed page-cache split: readers 1.5 MiB each, writers 256 KiB each.
-    pub page_cache_bytes: u64,
-    /// Parsed schema, about 0.5 MiB per connection.
-    pub schema_bytes: u64,
-}
-
-/// Descriptors per open store (writer 3, the WAL-sync stage 1, one deferred) and per reader.
-pub const FDS_PER_STORE: u64 = 5;
-pub const FDS_PER_READER: u64 = 2;
-/// Descriptors the server keeps for sockets, listeners, logs and the model files.
-pub const FD_RESERVE: u64 = 256;
-const WRITER_CACHE: u64 = 256 << 10;
-const READER_CACHE: u64 = 1536 << 10;
-const SCHEMA_PER_CONN: u64 = 512 << 10;
-
-impl FleetPlan {
-    /// The plan for `requested` open stores under a descriptor limit; `Err` when the limit cannot
-    /// hold even one store (the server refuses to start, with the numbers in the message).
-    pub fn new(requested: usize, nofile: u64, reserve: u64) -> Result<FleetPlan, String> {
-        let mut m = requested.max(1) as u64;
-        let usable = nofile.saturating_sub(reserve);
-        let cost = |m: u64| FDS_PER_STORE * m + FDS_PER_READER * (m / 2);
-        // The largest `max_open` whose stores and its `max_open / 2` readers fit.
-        while m > 0 && cost(m) > usable {
-            m = m.min(usable / (FDS_PER_STORE + FDS_PER_READER / 2)).min(m - 1);
-        }
-        if m == 0 {
-            return Err(format!(
-                "RLIMIT_NOFILE is {nofile}, too low for the store manager (it needs {reserve} descriptors of reserve and about 6 per open store): raise the limit"
-            ));
-        }
-        let readers = m / 2;
-        Ok(FleetPlan {
-            max_open: m as usize,
-            readers: readers as usize,
-            descriptors: reserve + FDS_PER_STORE * m + FDS_PER_READER * readers,
-            lowered: (m as usize) < requested.max(1),
-            page_cache_bytes: m * WRITER_CACHE + readers * READER_CACHE,
-            schema_bytes: (m + readers) * SCHEMA_PER_CONN,
-        })
-    }
-
-    /// The memory the pools can hold at their peak (page cache and parsed schemas).
-    pub fn rss_bytes(&self) -> u64 {
-        self.page_cache_bytes + self.schema_bytes
-    }
-}
+pub use crate::runtime::fleet_plan::{FleetPlan, FDS_PER_READER, FDS_PER_STORE, FD_RESERVE};
 
 struct Entry {
     store: Arc<dyn Store>,
@@ -161,32 +102,38 @@ struct Entry {
     /// `Arc::strong_count` of the handle when nobody but the manager (and the backend, for the
     /// memory backend) holds it: more than this means a request, a lane or a read has it.
     base: usize,
-    last: u64,
-    /// The latest request, for the mmap hold.
-    used: Instant,
-    /// The latest use by the caller's clock (`touch`), for idle close.
-    last_ms: Option<Millis>,
-    uses: u32,
-    mmap: bool,
-    /// When the store's pending-memories counter was last set from the real count (open counts).
-    reconciled: Instant,
+    last: AtomicU64,
+    /// Latest request in monotonic ns since `Shared::origin`, for the mmap hold.
+    used_ns: AtomicU64,
+    /// Latest use by the caller's clock (`touch`), for idle close (`i64::MIN` = unset).
+    last_ms: AtomicI64,
+    /// Last `touch` written to the registry (`i64::MIN` = none), and latest observed use.
+    touch_written: AtomicI64,
+    touch_last: AtomicI64,
+    uses: AtomicU32,
+    mmap: AtomicBool,
+    /// Last `reconcile_pending` in monotonic ns since `Shared::origin`.
+    reconciled_ns: AtomicU64,
 }
 
 #[derive(Default)]
 struct State {
-    map: HashMap<AgentId, Entry>,
-    tick: u64,
     opening: HashSet<AgentId>,
     closing: HashSet<AgentId>,
-    mmap_count: usize,
-    /// Promotions and demotions so far (each one is a `Store::tune` that changes the setting).
-    mmap_changes: u64,
 }
 
 struct Shared {
+    /// Read-mostly open store map; lock order is always `state` -> `entries` on writers.
+    entries: RwLock<HashMap<AgentId, Arc<Entry>>>,
     state: Mutex<State>,
     cv: Condvar,
     trim: Mutex<Option<TrimHook>>,
+    origin: Instant,
+    tick: AtomicU64,
+    mmap_count: AtomicUsize,
+    /// Earliest monotonic ns an mmap holder could satisfy `mmap_hold` (`0` = check now).
+    mmap_next_check_ns: AtomicU64,
+    mmap_changes: AtomicU64,
 }
 
 struct Closer {
@@ -239,9 +186,15 @@ impl StoreManager {
         let epoch = Arc::new(RecordEpoch::default());
         let backend: Arc<dyn Backend> = Arc::new(EpochBackend::new(backend, epoch.clone()));
         let shared = Arc::new(Shared {
+            entries: RwLock::new(HashMap::new()),
             state: Mutex::new(State::default()),
             cv: Condvar::new(),
             trim: Mutex::new(None),
+            origin: Instant::now(),
+            tick: AtomicU64::new(0),
+            mmap_count: AtomicUsize::new(0),
+            mmap_next_check_ns: AtomicU64::new(0),
+            mmap_changes: AtomicU64::new(0),
         });
         let (tx, rx) = channel::<ToClose>();
         let s2 = shared.clone();
@@ -290,39 +243,59 @@ impl StoreManager {
         *lock(&self.shared.trim) = hook;
     }
 
+    #[inline]
+    fn now_ns(&self) -> u64 {
+        self.shared.origin.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
+    }
+
     /// Records a use of an agent's store: the registry's `last_used_at` is written on the first
     /// use, then at most every 10 minutes, and on close; the open handle's idle clock restarts.
     pub fn touch(&self, agent: &AgentId, at: Millis) {
-        if let Some(e) = lock(&self.shared.state).map.get_mut(agent) {
-            e.last_ms = Some(e.last_ms.map_or(at, |l| l.max(at)));
+        if let Ok(entries) = self.shared.entries.read() {
+            if let Some(e) = entries.get(agent) {
+                e.last_ms.fetch_max(at, Ordering::Relaxed);
+                e.touch_last.fetch_max(at, Ordering::Relaxed);
+                let written = e.touch_written.load(Ordering::Relaxed);
+                if written != i64::MIN && at.saturating_sub(written) < TOUCH_EVERY_MS {
+                    return;
+                }
+            }
         }
-        let write = {
+        let (write, written_now) = {
             let mut t = lock(&self.touched);
             match t.get_mut(agent) {
                 Some((written, last)) => {
                     *last = (*last).max(at);
                     if at - *written >= TOUCH_EVERY_MS {
                         *written = at;
-                        true
+                        (true, *written)
                     } else {
-                        false
+                        (false, *written)
                     }
                 }
                 None => {
                     t.insert(agent.clone(), (at, at));
-                    true
+                    (true, at)
                 }
             }
         };
+        if let Ok(entries) = self.shared.entries.read() {
+            if let Some(e) = entries.get(agent) {
+                e.touch_written.store(written_now, Ordering::Relaxed);
+            }
+        }
         if write {
             let _ = self.backend.registry().apply(RegistryChange::Touch { agent: agent.clone(), at });
         }
     }
 
     /// Writes the latest use of a store that is closing.
-    fn touch_on_close(&self, agent: &AgentId) {
+    fn touch_on_close(&self, agent: &AgentId, entry_last: i64) {
         let last = lock(&self.touched).remove(agent);
-        if let Some((written, last)) = last {
+        if let Some((written, mut last)) = last {
+            if entry_last != i64::MIN {
+                last = last.max(entry_last);
+            }
             if last > written {
                 let _ = self.backend.registry().apply(RegistryChange::Touch {
                     agent: agent.clone(),
@@ -356,15 +329,39 @@ impl StoreManager {
         let deadline = Instant::now() + Duration::from_millis(self.cfg.open_wait_ms);
         let mut g = lock(&self.shared.state);
         loop {
-            if let Some(e) = g.map.get_mut(agent) {
-                (e.rec, e.epoch, e.rec_at) = (rec.clone(), epoch, Instant::now());
-                let (store, tune) = self.hit(&mut g, agent);
+            let refreshed = {
+                let mut entries = self.shared.entries.write().unwrap_or_else(|e| e.into_inner());
+                entries.get(agent).cloned().map(|old| {
+                    let now_ns = self.now_ns();
+                    let tick = self.shared.tick.fetch_add(1, Ordering::Relaxed) + 1;
+                    let uses = old.uses.load(Ordering::Relaxed).saturating_add(1);
+                    let store = old.store.clone();
+                    let next = Arc::new(Entry {
+                        store: store.clone(),
+                        rec: rec.clone(),
+                        epoch,
+                        rec_at: Instant::now(),
+                        base: old.base,
+                        last: AtomicU64::new(tick),
+                        used_ns: AtomicU64::new(now_ns),
+                        last_ms: AtomicI64::new(old.last_ms.load(Ordering::Relaxed)),
+                        touch_written: AtomicI64::new(old.touch_written.load(Ordering::Relaxed)),
+                        touch_last: AtomicI64::new(old.touch_last.load(Ordering::Relaxed)),
+                        uses: AtomicU32::new(uses),
+                        mmap: AtomicBool::new(old.mmap.load(Ordering::Relaxed)),
+                        reconciled_ns: AtomicU64::new(old.reconciled_ns.load(Ordering::Relaxed)),
+                    });
+                    entries.insert(agent.clone(), next);
+                    (store, now_ns)
+                })
+            };
+            if let Some((store, now_ns)) = refreshed {
+                let tune = self.promote_locked(agent, now_ns);
                 drop(g);
                 self.apply_tuning(tune);
                 return Ok(Some((rec, store)));
             }
             if g.closing.contains(agent) {
-                // A close is short (0.8 ms p50, 16 ms p95, S-7); wait for it, never reopen beside it.
                 g = self
                     .shared
                     .cv
@@ -391,27 +388,29 @@ impl StoreManager {
         g.opening.remove(agent);
         self.shared.cv.notify_all();
         let store = opened?;
-        g.tick += 1;
-        let tick = g.tick;
-        // Our `store` is the handle's only holder besides the backend's own, if it keeps one.
+        let tick = self.shared.tick.fetch_add(1, Ordering::Relaxed) + 1;
+        let now_ns = self.now_ns();
         let base = Arc::strong_count(&store);
-        g.map.insert(
+        let touch_written = lock(&self.touched).get(agent).map_or(i64::MIN, |(w, _)| *w);
+        self.shared.entries.write().unwrap_or_else(|e| e.into_inner()).insert(
             agent.clone(),
-            Entry {
+            Arc::new(Entry {
                 store: store.clone(),
                 rec: rec.clone(),
                 epoch,
                 rec_at: Instant::now(),
                 base,
-                last: tick,
-                used: Instant::now(),
-                last_ms: None,
-                uses: 1,
-                mmap: false,
-                reconciled: Instant::now(),
-            },
+                last: AtomicU64::new(tick),
+                used_ns: AtomicU64::new(now_ns),
+                last_ms: AtomicI64::new(i64::MIN),
+                touch_written: AtomicI64::new(touch_written),
+                touch_last: AtomicI64::new(i64::MIN),
+                uses: AtomicU32::new(1),
+                mmap: AtomicBool::new(false),
+                reconciled_ns: AtomicU64::new(now_ns),
+            }),
         );
-        let tune = self.promote(&mut g, agent);
+        let tune = self.promote_locked(agent, now_ns);
         drop(g);
         self.apply_tuning(tune);
         self.evict_to(self.cfg.max_open.saturating_sub(self.cfg.free_slots).max(1), Some(agent));
@@ -419,71 +418,85 @@ impl StoreManager {
     }
 
     /// The open store of `agent` with its cached record, if the record is still good.
+    /// Warm hot path takes only a shared read lock on `entries` and zero exclusive mutexes.
     fn cached(&self, agent: &AgentId, epoch: u64) -> Option<OpenStore> {
-        let mut g = lock(&self.shared.state);
-        let e = g.map.get(agent)?;
-        if e.epoch != epoch || e.rec_at.elapsed() >= self.cfg.record_ttl {
-            return None;
+        let (rec, store, need_promote, now_ns) = {
+            let entries = self.shared.entries.read().unwrap_or_else(|e| e.into_inner());
+            let e = entries.get(agent)?;
+            if e.epoch != epoch || e.rec_at.elapsed() >= self.cfg.record_ttl {
+                return None;
+            }
+            let store = e.store.clone();
+            let rec = e.rec.clone();
+            let now_ns = self.now_ns();
+            e.used_ns.store(now_ns, Ordering::Relaxed);
+            e.last
+                .store(self.shared.tick.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
+            let mut uses = e.uses.load(Ordering::Relaxed);
+            if uses < 2 {
+                uses = e.uses.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+            }
+            let need_promote = !e.mmap.load(Ordering::Relaxed)
+                && uses >= 2
+                && self.cfg.mmap_stores > 0
+                && (self.shared.mmap_count.load(Ordering::Relaxed) < self.cfg.mmap_stores || {
+                    let next = self.shared.mmap_next_check_ns.load(Ordering::Relaxed);
+                    next == 0 || now_ns >= next
+                });
+            (rec, store, need_promote, now_ns)
+        };
+        if need_promote {
+            let tune = {
+                let _g = lock(&self.shared.state);
+                self.promote_locked(agent, now_ns)
+            };
+            self.apply_tuning(tune);
         }
-        let rec = e.rec.clone();
-        let (store, tune) = self.hit(&mut g, agent);
-        drop(g);
-        self.apply_tuning(tune);
         Some((rec, store))
     }
 
-    /// A use of an open store: the LRU tick, the use count and the mmap rank.
-    fn hit(&self, g: &mut State, agent: &AgentId) -> (Arc<dyn Store>, Tunings) {
-        g.tick += 1;
-        let tick = g.tick;
-        let store = {
-            let e = g.map.get_mut(agent).expect("checked by the caller");
-            e.last = tick;
-            e.used = Instant::now();
-            e.uses = e.uses.saturating_add(1);
-            e.store.clone()
-        };
-        let tune = self.promote(g, agent);
-        (store, tune)
-    }
-
-    /// Up to `mmap_stores` hot stores have mmap on. A store is promoted on its second use, so a
-    /// flood of single-use stores does not churn the hot ones; when the slots are taken, the least
-    /// recently used holder gives its slot up only if it has been idle for `mmap_hold` (otherwise
-    /// the newcomer waits, and is promoted by a later request once a slot has gone idle).
-    fn promote(&self, g: &mut State, agent: &AgentId) -> Tunings {
+    /// Promotes `agent` to mmap while `shared.state` is locked (serializing slot trades).
+    fn promote_locked(&self, agent: &AgentId, now_ns: u64) -> Tunings {
         let mut tune = Vec::new();
-        let Some(e) = g.map.get(agent) else { return tune };
-        if e.mmap || e.uses < 2 || self.cfg.mmap_stores == 0 {
+        let entries = self.shared.entries.read().unwrap_or_else(|e| e.into_inner());
+        let Some(e) = entries.get(agent) else { return tune };
+        if e.mmap.load(Ordering::Relaxed) || e.uses.load(Ordering::Relaxed) < 2 || self.cfg.mmap_stores == 0 {
             return tune;
         }
-        let last = e.last;
-        if g.mmap_count >= self.cfg.mmap_stores {
-            let hold = self.cfg.mmap_hold;
-            let victim = g
-                .map
+        let last = e.last.load(Ordering::Relaxed);
+        if self.shared.mmap_count.load(Ordering::Relaxed) >= self.cfg.mmap_stores {
+            let next = self.shared.mmap_next_check_ns.load(Ordering::Relaxed);
+            if next != 0 && now_ns < next {
+                return tune;
+            }
+            let hold_ns = self.cfg.mmap_hold.as_nanos().min(u128::from(u64::MAX)) as u64;
+            let victim = entries
                 .iter()
-                .filter(|(_, v)| v.mmap)
-                .min_by_key(|(_, v)| v.last)
-                .map(|(k, v)| (k.clone(), v.last, v.used.elapsed() >= hold));
+                .filter(|(_, v)| v.mmap.load(Ordering::Relaxed))
+                .min_by_key(|(_, v)| v.last.load(Ordering::Relaxed))
+                .map(|(_, v)| (v.clone(), v.last.load(Ordering::Relaxed), v.used_ns.load(Ordering::Relaxed)));
             match victim {
-                Some((k, l, idle)) if l < last && idle => {
-                    if let Some(v) = g.map.get_mut(&k) {
-                        v.mmap = false;
-                        tune.push((v.store.clone(), 0));
-                        g.mmap_changes += 1;
-                    }
-                    g.mmap_count -= 1;
+                Some((v, l, used_ns)) if l < last && now_ns.saturating_sub(used_ns) >= hold_ns => {
+                    v.mmap.store(false, Ordering::Relaxed);
+                    tune.push((v.store.clone(), 0));
+                    self.shared.mmap_changes.fetch_add(1, Ordering::Relaxed);
+                    self.shared.mmap_count.fetch_sub(1, Ordering::Relaxed);
+                    self.shared.mmap_next_check_ns.store(0, Ordering::Relaxed);
                 }
-                _ => return tune,
+                Some((_, _, used_ns)) => {
+                    self.shared
+                        .mmap_next_check_ns
+                        .store(used_ns.saturating_add(hold_ns).max(1), Ordering::Relaxed);
+                    return tune;
+                }
+                None => return tune,
             }
         }
-        if let Some(e) = g.map.get_mut(agent) {
-            e.mmap = true;
-            tune.push((e.store.clone(), self.cfg.mmap_bytes));
-            g.mmap_count += 1;
-            g.mmap_changes += 1;
-        }
+        e.mmap.store(true, Ordering::Relaxed);
+        tune.push((e.store.clone(), self.cfg.mmap_bytes));
+        self.shared.mmap_count.fetch_add(1, Ordering::Relaxed);
+        self.shared.mmap_changes.fetch_add(1, Ordering::Relaxed);
+        self.shared.mmap_next_check_ns.store(0, Ordering::Relaxed);
         tune
     }
 
@@ -527,15 +540,14 @@ impl StoreManager {
     fn evict_to(&self, limit: usize, keep: Option<&AgentId>) {
         loop {
             let candidates: Vec<(AgentId, Arc<dyn Store>, u64)> = {
-                let g = lock(&self.shared.state);
-                if g.map.len() <= limit {
+                let entries = self.shared.entries.read().unwrap_or_else(|e| e.into_inner());
+                if entries.len() <= limit {
                     return;
                 }
-                let mut idle: Vec<_> = g
-                    .map
+                let mut idle: Vec<_> = entries
                     .iter()
                     .filter(|(k, e)| Some(*k) != keep && Arc::strong_count(&e.store) == e.base)
-                    .map(|(k, e)| (k.clone(), e.store.clone(), e.last))
+                    .map(|(k, e)| (k.clone(), e.store.clone(), e.last.load(Ordering::Relaxed)))
                     .collect();
                 idle.sort_by_key(|c| c.2);
                 idle.truncate(4);
@@ -565,26 +577,27 @@ impl StoreManager {
     fn remove_if_idle(&self, agent: &AgentId, store: &Arc<dyn Store>, last: u64) -> bool {
         let removed = {
             let mut g = lock(&self.shared.state);
-            let ok = g
-                .map
-                .get(agent)
-                .is_some_and(|e| e.last == last && Arc::strong_count(&e.store) == e.base + 1 && Arc::ptr_eq(&e.store, store));
+            let mut entries = self.shared.entries.write().unwrap_or_else(|e| e.into_inner());
+            let ok = entries.get(agent).is_some_and(|e| {
+                e.last.load(Ordering::Relaxed) == last && Arc::strong_count(&e.store) == e.base + 1 && Arc::ptr_eq(&e.store, store)
+            });
             if !ok {
                 None
             } else {
-                let e = g.map.remove(agent).expect("checked");
-                if e.mmap {
-                    g.mmap_count -= 1;
+                let e = entries.remove(agent).expect("checked");
+                if e.mmap.load(Ordering::Relaxed) {
+                    self.shared.mmap_count.fetch_sub(1, Ordering::Relaxed);
+                    self.shared.mmap_next_check_ns.store(0, Ordering::Relaxed);
                 }
                 g.closing.insert(agent.clone());
                 Some(e)
             }
         };
         let Some(e) = removed else { return false };
-        self.touch_on_close(agent);
-        // Our `store` clone and the entry's are the last two references: the closer gets one,
-        // the other drops with the caller.
-        self.send_to_closer(agent.clone(), e.store);
+        self.touch_on_close(agent, e.touch_last.load(Ordering::Relaxed));
+        let store = e.store.clone();
+        drop(e);
+        self.send_to_closer(agent.clone(), store);
         true
     }
 
@@ -593,13 +606,16 @@ impl StoreManager {
     /// Returns how many were handed to the closer.
     pub fn close_idle(&self, now: Millis) -> usize {
         let candidates: Vec<(AgentId, Arc<dyn Store>, u64)> = {
-            let mut g = lock(&self.shared.state);
+            let entries = self.shared.entries.read().unwrap_or_else(|e| e.into_inner());
             let mut out = Vec::new();
-            for (k, e) in g.map.iter_mut() {
-                // A handle never touched gets its idle clock from the first sweep.
-                let seen = *e.last_ms.get_or_insert(now);
+            for (k, e) in entries.iter() {
+                let mut seen = e.last_ms.load(Ordering::Relaxed);
+                if seen == i64::MIN {
+                    let _ = e.last_ms.compare_exchange(i64::MIN, now, Ordering::Relaxed, Ordering::Relaxed);
+                    seen = e.last_ms.load(Ordering::Relaxed);
+                }
                 if now - seen >= self.cfg.idle_close_ms && Arc::strong_count(&e.store) == e.base {
-                    out.push((k.clone(), e.store.clone(), e.last));
+                    out.push((k.clone(), e.store.clone(), e.last.load(Ordering::Relaxed)));
                 }
             }
             out
@@ -619,15 +635,16 @@ impl StoreManager {
     /// Sets the pipeline counter of the open stores whose last count is `every` old from the real
     /// count (the housekeeping thread, every 30 s), at most `max` per call. Returns how many ran.
     pub fn reconcile_pending(&self, every: Duration, max: usize) -> usize {
+        let now_ns = self.now_ns();
+        let every_ns = every.as_nanos().min(u128::from(u64::MAX)) as u64;
         let due: Vec<Arc<dyn Store>> = {
-            let mut g = lock(&self.shared.state);
-            let now = Instant::now();
-            g.map
-                .values_mut()
-                .filter(|e| now.duration_since(e.reconciled) >= every)
+            let entries = self.shared.entries.read().unwrap_or_else(|e| e.into_inner());
+            entries
+                .values()
+                .filter(|e| now_ns.saturating_sub(e.reconciled_ns.load(Ordering::Relaxed)) >= every_ns)
                 .take(max)
                 .map(|e| {
-                    e.reconciled = now;
+                    e.reconciled_ns.store(now_ns, Ordering::Relaxed);
                     e.store.clone()
                 })
                 .collect()
@@ -654,18 +671,19 @@ impl StoreManager {
     /// Drops an agent's handle (archive, purge): closed here, so the caller can move or remove the
     /// files at once.
     pub fn forget(&self, agent: &AgentId) {
-        self.touch_on_close(agent);
         let removed = {
             let mut g = lock(&self.shared.state);
-            let e = g.map.remove(agent);
+            let e = self.shared.entries.write().unwrap_or_else(|e| e.into_inner()).remove(agent);
             if let Some(e) = &e {
-                if e.mmap {
-                    g.mmap_count -= 1;
+                if e.mmap.load(Ordering::Relaxed) {
+                    self.shared.mmap_count.fetch_sub(1, Ordering::Relaxed);
+                    self.shared.mmap_next_check_ns.store(0, Ordering::Relaxed);
                 }
                 g.closing.insert(agent.clone());
             }
             e
         };
+        self.touch_on_close(agent, removed.as_ref().map_or(i64::MIN, |e| e.touch_last.load(Ordering::Relaxed)));
         if let Some(e) = removed {
             let _ = e.store.close();
             drop(e);
@@ -679,10 +697,11 @@ impl StoreManager {
     /// Closes every open store on this thread (graceful shutdown: each is checkpointed `TRUNCATE`).
     /// Returns how many were open.
     pub fn close_all(&self) -> usize {
-        let all: Vec<(AgentId, Entry)> = {
+        let all: Vec<(AgentId, Arc<Entry>)> = {
             let mut g = lock(&self.shared.state);
-            g.mmap_count = 0;
-            let all: Vec<_> = g.map.drain().collect();
+            self.shared.mmap_count.store(0, Ordering::Relaxed);
+            self.shared.mmap_next_check_ns.store(0, Ordering::Relaxed);
+            let all: Vec<_> = self.shared.entries.write().unwrap_or_else(|e| e.into_inner()).drain().collect();
             for (k, _) in &all {
                 g.closing.insert(k.clone());
             }
@@ -690,7 +709,7 @@ impl StoreManager {
         };
         let n = all.len();
         for (agent, e) in all {
-            self.touch_on_close(&agent);
+            self.touch_on_close(&agent, e.touch_last.load(Ordering::Relaxed));
             let _ = e.store.close();
             drop(e);
             lock(&self.shared.state).closing.remove(&agent);
@@ -701,17 +720,17 @@ impl StoreManager {
     }
 
     pub fn open_count(&self) -> usize {
-        lock(&self.shared.state).map.len()
+        self.shared.entries.read().unwrap_or_else(|e| e.into_inner()).len()
     }
 
     /// Open stores with mmap on (status, tests).
     pub fn mmap_count(&self) -> usize {
-        lock(&self.shared.state).mmap_count
+        self.shared.mmap_count.load(Ordering::Relaxed)
     }
 
     /// How many times the manager changed a store's mmap setting, on or off (tests, status).
     pub fn mmap_changes(&self) -> u64 {
-        lock(&self.shared.state).mmap_changes
+        self.shared.mmap_changes.load(Ordering::Relaxed)
     }
 
     /// One bounded pass of the background migrator (storage §13): up to `max_stores` stores that

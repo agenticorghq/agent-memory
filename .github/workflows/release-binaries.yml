@@ -1,0 +1,108 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to attach binaries to (leave empty for workflow artifacts only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout (SHA-256 git object-format safe)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch origin "${GITHUB_SHA}" || git fetch origin "+${GITHUB_REF}:refs/remotes/origin/ci-head"
+          git checkout --detach "${GITHUB_SHA}" 2>/dev/null || git checkout --detach FETCH_HEAD
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build stripped light CLI (<= 3 MiB) & daemon (--features embed)
+        run: |
+          cargo build --locked --profile cli -p agent-memory
+          CLI_BYTES=$(stat -c%s target/cli/agent-memory)
+          echo "Light CLI (${{ matrix.target }}): ${CLI_BYTES} bytes"
+          test "${CLI_BYTES}" -le 3145728
+
+          cargo build --locked --release -p agent-memoryd --features embed
+          strip target/release/agent-memoryd
+          DAEMON_BYTES=$(stat -c%s target/release/agent-memoryd)
+          echo "Daemon (${{ matrix.target }}): ${DAEMON_BYTES} bytes"
+
+      - name: Package deterministic release tarballs
+        run: |
+          mkdir -p dist/bin
+          tar --sort=name --mtime='UTC 2025-01-01' --owner=0 --group=0 --numeric-owner \
+            -C target/cli -czf "dist/bin/agent-memory-${{ matrix.target }}.tar.gz" agent-memory
+          tar --sort=name --mtime='UTC 2025-01-01' --owner=0 --group=0 --numeric-owner \
+            -C target/release -czf "dist/bin/agent-memoryd-${{ matrix.target }}.tar.gz" agent-memoryd
+          (cd dist/bin && sha256sum *.tar.gz > "SHA256SUMS-${{ matrix.target }}")
+          cat "dist/bin/SHA256SUMS-${{ matrix.target }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.target }}
+          path: dist/bin/*
+
+  publish:
+    name: Publish release checksums & assets
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Combine SHA256SUMS
+        run: |
+          cd artifacts
+          cat SHA256SUMS-* | sort -k2 > SHA256SUMS
+          rm -f SHA256SUMS-*
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: artifacts/*
+
+      - name: Attach assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          if gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --repo "${GH_REPO}" --clobber
+          else
+            gh release create "${TAG}" artifacts/* --repo "${GH_REPO}" --title "Agent Memory ${TAG}" --generate-notes --prerelease
+          fi

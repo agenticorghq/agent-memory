@@ -1,8 +1,5 @@
 //! Conformance cases of the graph, entities, link hints and spans, vectors and deletion.
 
-use agent_memory_core::model::enums::*;
-use agent_memory_core::storage::*;
-
 use super::*;
 use crate::backends::BackendKind;
 

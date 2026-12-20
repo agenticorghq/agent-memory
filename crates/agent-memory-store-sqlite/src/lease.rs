@@ -139,3 +139,50 @@ pub fn finish(c: &Connection, job: JobRid, token: &LeaseToken, outcome: &JobOutc
     }
     Ok(true)
 }
+
+pub fn pipeline_depth(c: &Connection) -> Result<PipelineDepth, StoreError> {
+    let pending: i64 = c
+        .query_row("SELECT count(*) FROM memories WHERE stage < 4", [], |r| r.get(0))
+        .map_err(|e| err("pipeline_depth", e))?;
+    let mut d = PipelineDepth {
+        pending_memories: pending as u64,
+        ..Default::default()
+    };
+    let mut st = c
+        .prepare_cached("SELECT state, count(*) FROM pipeline_jobs GROUP BY state")
+        .map_err(|e| err("pipeline_depth", e))?;
+    let it = st
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as u64)))
+        .map_err(|e| err("pipeline_depth", e))?;
+    for x in it {
+        match x.map_err(|e| err("pipeline_depth", e))? {
+            (0, n) => d.ready_jobs = n,
+            (1, n) => d.leased_jobs = n,
+            (_, n) => d.dead_jobs += n,
+        }
+    }
+    Ok(d)
+}
+
+pub fn has_pending_lex(c: &Connection) -> Result<bool, StoreError> {
+    c.prepare_cached("SELECT EXISTS(SELECT 1 FROM memory_lex_pending LIMIT 1)")
+        .and_then(|mut st| st.query_row([], |r| r.get::<_, i64>(0)))
+        .map(|n| n != 0)
+        .map_err(|e| err("has_pending_lex", e))
+}
+
+pub fn has_claimable_jobs(c: &Connection, kinds: &[JobKind], now: Millis) -> Result<bool, StoreError> {
+    if kinds.is_empty() {
+        return Ok(false);
+    }
+    let kinds_sql = kinds.iter().map(|k| (*k as i64).to_string()).collect::<Vec<_>>().join(",");
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM pipeline_jobs
+         WHERE state IN (0,1) AND kind IN ({kinds_sql}) AND next_attempt_at <= ?1
+           AND (state = 0 OR lease_expires_at <= ?1) LIMIT 1)"
+    );
+    c.prepare_cached(&sql)
+        .and_then(|mut st| st.query_row([now], |r| r.get::<_, i64>(0)))
+        .map(|n| n != 0)
+        .map_err(|e| err("has_claimable_jobs", e))
+}

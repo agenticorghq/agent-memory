@@ -8,7 +8,7 @@
 //! `NORMAL` by configuration) through the commit pool, off the lane thread; background batches
 //! commit with `NORMAL`. The store manager of the core owns handle caching; the fleet extras
 //! (global reader budget, idle close, `store.lock`, mmap and fadvise) arrive with P1a.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 mod activation;
 mod appraisal;
@@ -70,6 +70,17 @@ impl std::fmt::Debug for PrefetchHook {
     }
 }
 
+/// A hook the platform layer fills in to open an anonymous (`nlink == 0`), private (`0600`)
+/// scratch file in a store's directory before byte 0 is written (M18 bounded-memory `VACUUM`).
+#[derive(Clone)]
+pub struct AnonTempHook(pub Arc<dyn Fn(&Path) -> std::io::Result<std::fs::File> + Send + Sync>);
+
+impl std::fmt::Debug for AnonTempHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AnonTempHook")
+    }
+}
+
 /// The commit mode of acknowledged batches (storage §7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Durability {
@@ -106,6 +117,8 @@ pub struct SqliteConfig {
     pub skip_wal_sync: bool,
     /// `syncfs(2)`, for design B's `syncfs` mode (the platform crate's call).
     pub syncfs: Option<SyncfsHook>,
+    /// Anonymous scratch file opener (`O_TMPFILE | O_EXCL` on Linux) for maintenance `VACUUM`.
+    pub anon_temp: Option<AnonTempHook>,
 }
 
 impl SqliteConfig {
@@ -123,6 +136,7 @@ impl SqliteConfig {
             journal_size_limit: 64 << 20,
             skip_wal_sync: false,
             syncfs: None,
+            anon_temp: None,
         }
     }
 }

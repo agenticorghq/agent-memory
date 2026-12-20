@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod command;
+pub mod curator;
 pub mod prompt;
 pub mod rebase;
 pub mod recorded;
@@ -25,6 +26,9 @@ mod openai;
 #[cfg(feature = "http")]
 pub use anthropic::AnthropicExtractor;
 pub use command::CommandExtractor;
+pub use curator::CommandCurator;
+#[cfg(feature = "http")]
+pub use curator::OpenAiCurator;
 #[cfg(feature = "http")]
 pub use openai::OpenAiExtractor;
 pub use recorded::RecordedExtractor;

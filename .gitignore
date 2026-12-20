@@ -30,3 +30,6 @@ target/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Local release / model packaging artifacts
+dist/

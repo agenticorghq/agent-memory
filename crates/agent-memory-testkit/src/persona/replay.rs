@@ -180,6 +180,12 @@ impl<'a> Replay<'a> {
         config.extract_jobs = self.extract_jobs;
         config.recall.graph_waits_for_vector = true;
         config.recall.deadline_ms = 10_000;
+        if let Ok(raw) = std::env::var("AGENT_MEMORY_VERIFY_ON_READ") {
+            config.recall.verify_on_read = !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no");
+        }
+        if let Ok(raw) = std::env::var("AGENT_MEMORY_AUTO_CURATE_WRITES") {
+            config.auto_curate_writes = matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
+        }
         if let Some(fusion) = self.options.fusion {
             config.fusion = fusion;
         }
@@ -189,6 +195,12 @@ impl<'a> Replay<'a> {
         let mut engine = Engine::open(config, backend, self.clock.clone(), self.ids.clone());
         if let Some(embedder) = &self.options.embedder {
             engine = engine.with_embedder(embedder.clone());
+        }
+        if let Some(verifier) = &self.options.verifier {
+            engine = engine.with_verifier(verifier.clone());
+        }
+        if let Some(curator) = &self.options.curator {
+            engine = engine.with_curator(curator.clone());
         }
         if self.mode == Mode::Immediate {
             engine.pause(None);

@@ -10,7 +10,6 @@
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
 mod admission;
-mod chronology;
 pub mod dates;
 mod decision;
 pub mod episodes;
@@ -591,6 +590,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ranked.clear();
     }
     let mut proof = decision::Proof::default();
+    let link_scope = (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref());
+    let verify_deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS))));
     let choice = decision::decide(
         txn,
         plan,
@@ -600,18 +601,18 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ambiguous,
         historical,
         t,
-        &kinds,
-        k as usize,
         &mut proof,
         &ranked,
         &snippets,
         &speakers,
-        &v_hits,
         &lex,
-        (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref()),
+        link_scope,
+        ctx.engine.verifier.as_deref(),
+        &rc,
+        verify_deadline,
+        &mut degraded,
     )?;
     proof.annotate(&mut notes);
-    let choice = decision::episode_context(choice, &query, &input.about, &snippets);
     tr.evidence.question = plan.question();
     tr.evidence.review = proof.review;
     tr.evidence.eligible_memories = ranked.len();
@@ -753,30 +754,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     }
     // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the
     // lane, at the lowest priority. The answer never waits for them.
-    {
-        let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
-            (Some(t), _) => Some(format!("t:{t}")),
-            (None, Some(s)) => Some(format!("s:{s}")),
-            (None, None) => None,
-        };
-        let mut effects: Vec<crate::runtime::side_effects::Effect> = Vec::new();
-        if let Some(scope) = scope.filter(|_| !historical) {
-            for (i, (m, _)) in packed.memories.iter().enumerate() {
-                effects.push(crate::runtime::side_effects::Effect::Exposure {
-                    scope: scope.clone(),
-                    rid: m.rid,
-                    rank: i as u32 + 1,
-                });
-            }
-        }
-        effects.push(crate::runtime::side_effects::Effect::Recalled {
-            refs: packed.memories.iter().take(20).map(|(m, _)| m.r#ref.clone()).collect(),
-            query_hash: blake3::hash(query.as_bytes()).to_hex()[..16].to_string(),
-            session: ctx.session_id(),
-            at: ctx.now,
-        });
-        ctx.engine.side_effects.push(ctx.agent()?, effects);
-    }
+    admission::queue_side_effects(ctx, &query, historical, &packed.memories)?;
     if ctx.render_text() {
         out.text = packed.text.clone();
     }

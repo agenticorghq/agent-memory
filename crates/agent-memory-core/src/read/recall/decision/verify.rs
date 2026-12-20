@@ -1,0 +1,566 @@
+//! Neural semantic verification orchestrator (`ports::Verifier`) plus clean offline fallback.
+//! Replaces ~25k lines of hand-written English syntax verifiers with batched cross-encoder scoring
+//! over already-authorized, privacy-filtered, entity-scoped candidates.
+
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use super::plan::{Intent, Plan};
+use super::projection::Decision;
+use super::scope::Scoped;
+use super::Proof;
+use crate::model::{
+    enums::{Kind, Sensitivity, Status, Trust},
+    feedback,
+};
+use crate::ports::{Verifier, VerifierScores};
+use crate::read::{
+    lexical::LexResult,
+    recall::{
+        episodes::{Snippet, Speakers},
+        trace::{Operator, ReviewResult},
+    },
+};
+use crate::storage::*;
+use crate::text::fts;
+
+/// Minimum calibrated `support` probability for a candidate to ground an answer.
+const SUPPORT_FLOOR: f32 = 0.25;
+/// Minimum calibrated `support` probability for a concatenated 2-hop bridge pair (kept stricter
+/// than single-memory support so partner attributes do not false-transfer onto the anchor).
+const HOP_SUPPORT_FLOOR: f32 = 0.50;
+/// Minimum calibrated `support` probability for each member of an ambiguous alternative pair.
+const AMBIGUOUS_FLOOR: f32 = 0.70;
+/// Maximum support-score gap between two candidates to still treat them as tied alternatives.
+const AMBIGUOUS_MAX_GAP: f32 = 0.18;
+/// Minimum calibrated `contradict` probability between two candidates to emit `conflict`.
+const CONTRADICT_PEAK_FLOOR: f32 = 0.58;
+const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
+/// Maximum support-score spread from top candidate to stay in the verified answer set.
+const TOP_MARGIN: f32 = 0.22;
+/// Minimum calibrated `context_only` probability when no direct support exists.
+const CONTEXT_FLOOR: f32 = 0.55;
+
+/// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
+pub(super) fn iso_date(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    // Howard Hinnant's civil-from-days algorithm (Gregorian proleptic calendar).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn format_memory(m: &Memory, clock: i64) -> String {
+    if m.kind() == Kind::Event {
+        let days_ago = clock.div_euclid(86_400_000) - m.valid_from.div_euclid(86_400_000);
+        let rel = match days_ago {
+            0 => "today".to_string(),
+            1 => "yesterday".to_string(),
+            -1 => "tomorrow".to_string(),
+            d if d > 1 => format!("{d} days ago"),
+            d => format!("in {} days", -d),
+        };
+        format!(
+            "[Event {} ({}) | Today {}] {}",
+            rel,
+            iso_date(m.valid_from),
+            iso_date(clock),
+            m.text
+        )
+    } else {
+        m.text.clone()
+    }
+}
+
+fn format_snippet(s: &Snippet) -> String {
+    if let Some(author) = &s.author_name {
+        format!("[Speaker: {author}] {}", s.text)
+    } else {
+        s.text.clone()
+    }
+}
+
+fn content_terms(text: &str) -> HashSet<String> {
+    fts::unicode61(text)
+        .into_iter()
+        .filter(|t| !feedback::STOP.contains(&t.text.as_str()))
+        .map(|t| fts::stem(&t.text))
+        .filter(|s| s.len() > 1 && !feedback::STOP.contains(&s.as_str()))
+        .collect()
+}
+
+/// Evaluates authorized candidates using the local neural [`Verifier`] when available and within
+/// the remaining call deadline; otherwise runs the clean high-recall offline fallback.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run(
+    plan: Plan<'_>,
+    clock: i64,
+    scoped: &Scoped<'_>,
+    snippets: &[Snippet],
+    speakers: &Speakers,
+    lex: &LexResult,
+    verifier: Option<&dyn Verifier>,
+    verify_on_read: bool,
+    verifier_top: usize,
+    verifier_budget_ms: u64,
+    deadline: Option<Instant>,
+    degraded: &mut Vec<String>,
+    operator: &mut Operator,
+    proof: &mut Proof,
+) -> Decision {
+    if scoped.eligible.is_empty() && snippets.is_empty() {
+        return Decision::Abstain;
+    }
+
+    // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
+    // term coverage without spending neural verifier cycles, while still surfacing pre-computed
+    // verified `Contradicts` conflicts in O(1) across any language.
+    if plan.intent == Intent::Label {
+        return label_match(plan.query, scoped, snippets, operator);
+    }
+
+    // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
+    let ready_verifier = match verifier {
+        Some(v) if v.ready() => {
+            let has_budget =
+                deadline.is_none_or(|d| d.saturating_duration_since(Instant::now()) >= Duration::from_millis(verifier_budget_ms));
+            if has_budget {
+                Some(v)
+            } else {
+                degraded.push("verifier_late".to_string());
+                None
+            }
+        }
+        _ => {
+            if verify_on_read && plan.question() {
+                degraded.push("verifier_unavailable".to_string());
+            }
+            None
+        }
+    };
+
+    let Some(v) = ready_verifier else {
+        return offline_fallback(plan, scoped, snippets, lex, operator);
+    };
+
+    let max_wait = deadline
+        .map(|d| d.saturating_duration_since(Instant::now()) / 3)
+        .unwrap_or_else(|| Duration::from_millis(25))
+        .clamp(Duration::from_millis(5), Duration::from_millis(25));
+    match neural_verify(plan, clock, scoped, snippets, speakers, v, verifier_top, max_wait, operator, proof) {
+        Some(decision) => decision,
+        None => {
+            degraded.push("verifier_late".to_string());
+            offline_fallback(plan, scoped, snippets, lex, operator)
+        }
+    }
+}
+
+fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Decision {
+    let q_terms = content_terms(query);
+    if q_terms.is_empty() {
+        return Decision::Answerable;
+    }
+    let needed = q_terms.len().min(2);
+    let mems: Vec<MemRid> = scoped
+        .eligible
+        .iter()
+        .filter(|m| {
+            let mut terms = content_terms(&m.text);
+            if !m.search_extra.is_empty() {
+                terms.extend(content_terms(&m.search_extra));
+            }
+            q_terms.iter().filter(|t| terms.contains(*t)).count() >= needed
+        })
+        .map(|m| m.rid)
+        .collect();
+    let snips: Vec<usize> = snippets
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            let terms = content_terms(&s.text);
+            q_terms.iter().filter(|t| terms.contains(*t)).count() >= needed
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if mems.is_empty() && snips.is_empty() {
+        return Decision::Abstain;
+    }
+    if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
+        let matched: HashSet<MemRid> = mems.iter().copied().collect();
+        if let Some(&(a, b)) = scoped
+            .explicit_conflicts
+            .iter()
+            .find(|&&(a, b)| matched.contains(&a) && matched.contains(&b))
+        {
+            *operator = Operator::Conflict;
+            return Decision::Supported {
+                memories: vec![a, b],
+                snippets: vec![],
+                conflict: true,
+            };
+        }
+    }
+    if q_terms.len() >= 2 {
+        return Decision::Answerable;
+    }
+    Decision::selected(mems, snips)
+}
+
+/// High-recall delivery when no neural verifier is configured (e.g., offline CLI or frontier LLM
+/// consumer mode). Enforces all deterministic entity-scoping and privacy invariants without
+/// brittle English syntax vetoes.
+fn offline_fallback(plan: Plan<'_>, scoped: &Scoped<'_>, snippets: &[Snippet], lex: &LexResult, operator: &mut Operator) -> Decision {
+    if !plan.factual() {
+        return Decision::Answerable;
+    }
+    *operator = Operator::Observation;
+    if scoped.eligible.is_empty() && snippets.is_empty() {
+        return Decision::Abstain;
+    }
+    // Surface pre-computed write-time / async-background conflicts in O(1) ONLY when both
+    // conflicting memories are in the top query-matched candidates for this query.
+    if !scoped.explicit_conflicts.is_empty() {
+        let top_ids: HashSet<MemRid> = scoped.eligible.iter().take(6).map(|m| m.rid).collect();
+        let lex_ids: HashSet<MemRid> = lex.hits.iter().map(|(m, _)| m.rid).collect();
+        if let Some(&(a, b)) = scoped
+            .explicit_conflicts
+            .iter()
+            .find(|&&(a, b)| top_ids.contains(&a) && top_ids.contains(&b) && (lex_ids.contains(&a) || lex_ids.contains(&b)))
+        {
+            *operator = Operator::Conflict;
+            return Decision::Supported {
+                memories: vec![a, b],
+                snippets: vec![],
+                conflict: true,
+            };
+        }
+    }
+    if !scoped.direct.is_empty() {
+        let mut ids: Vec<MemRid> = scoped.eligible.iter().map(|m| m.rid).collect();
+        ids.truncate(10);
+        let snips: Vec<usize> = (0..snippets.len().min(4)).collect();
+        return Decision::selected(ids, snips);
+    }
+    if lex.hits.is_empty() && scoped.eligible.is_empty() && snippets.is_empty() {
+        return Decision::Abstain;
+    }
+    Decision::Answerable
+}
+
+#[allow(clippy::too_many_arguments)]
+fn neural_verify(
+    plan: Plan<'_>,
+    clock: i64,
+    scoped: &Scoped<'_>,
+    snippets: &[Snippet],
+    speakers: &Speakers,
+    verifier: &dyn Verifier,
+    verifier_top: usize,
+    max_wait: Duration,
+    operator: &mut Operator,
+    proof: &mut Proof,
+) -> Option<Decision> {
+    let max_mems = verifier_top.clamp(2, 16);
+    let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
+    let snip_cands: Vec<(usize, &Snippet)> = snippets
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| speakers.reviewable.get(i).copied().unwrap_or(true))
+        .take(4)
+        .collect();
+
+    if mem_cands.is_empty() && snip_cands.is_empty() {
+        return Some(Decision::Abstain);
+    }
+
+    // Multi-hop bridge pairs sharing a graph bridge node (direct + bridged concatenated into one
+    // cross-attention window so 2-hop chains are verified even when hop 2 doesn't repeat the anchor).
+    let mut hop_pairs: Vec<(&Memory, &Memory)> = Vec::new();
+    if !scoped.bridged.is_empty() {
+        'outer: for a in mem_cands.iter().copied().filter(|m| scoped.direct.contains(&m.rid)) {
+            let Some(na) = scoped.mem_nodes.get(&a.rid) else { continue };
+            for b in mem_cands.iter().copied().filter(|m| scoped.bridged.contains(&m.rid)) {
+                let Some(nb) = scoped.mem_nodes.get(&b.rid) else { continue };
+                if na.iter().any(|n| nb.contains(n)) {
+                    hop_pairs.push((a, b));
+                    if hop_pairs.len() >= 4 {
+                        break 'outer;
+                    }
+                }
+            }
+        }
+    }
+
+    // Temporal comparison pairs: for `Intent::Comparison`, concatenate pairs of candidate dated
+    // events into one cross-attention window so interval/ordering queries naming two milestones
+    // verify both endpoints jointly (e.g. "How many days passed between A and B?").
+    let mut cmp_pairs: Vec<(&Memory, &Memory)> = Vec::new();
+    if plan.intent == Intent::Comparison {
+        let evs: Vec<&Memory> = mem_cands.iter().copied().filter(|m| m.kind() == Kind::Event).take(4).collect();
+        for i in 0..evs.len() {
+            for j in (i + 1)..evs.len() {
+                let (first, last) = if evs[i].valid_from <= evs[j].valid_from {
+                    (evs[i], evs[j])
+                } else {
+                    (evs[j], evs[i])
+                };
+                cmp_pairs.push((first, last));
+                if cmp_pairs.len() >= 4 {
+                    break;
+                }
+            }
+            if cmp_pairs.len() >= 4 {
+                break;
+            }
+        }
+    }
+
+    let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len() + cmp_pairs.len());
+    for m in &mem_cands {
+        formatted.push(format_memory(m, clock));
+    }
+    for &(_, s) in &snip_cands {
+        formatted.push(format_snippet(s));
+    }
+    for &(a, b) in &hop_pairs {
+        formatted.push(format!("{} {}", format_memory(a, clock), format_memory(b, clock)));
+    }
+    for &(a, b) in &cmp_pairs {
+        formatted.push(format!("{} {}", format_memory(a, clock), format_memory(b, clock)));
+    }
+
+    let pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
+    proof.review.considered = pairs.len();
+    let scores = match verifier.verify_within(&pairs, max_wait) {
+        Ok(Some(s)) => s,
+        Ok(None) => return None,
+        Err(_) => return Some(Decision::Abstain),
+    };
+    proof.review.scored = scores.len();
+
+    let mut supported_mems: Vec<(&Memory, VerifierScores)> = Vec::new();
+    let mut context_mems: Vec<(&Memory, f32)> = Vec::new();
+    for (m, &sc) in mem_cands.iter().zip(&scores[..mem_cands.len()]) {
+        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
+            supported_mems.push((*m, sc));
+            proof.review.above_floor += 1;
+        } else if sc.context_only >= CONTEXT_FLOOR && sc.context_only > sc.absent {
+            context_mems.push((*m, sc.context_only));
+        }
+    }
+
+    let snip_start = mem_cands.len();
+    let hop_start = snip_start + snip_cands.len();
+    let cmp_start = hop_start + hop_pairs.len();
+    let mut supported_snips: Vec<(usize, &Snippet, VerifierScores)> = Vec::new();
+    for (&(idx, s), &sc) in snip_cands.iter().zip(&scores[snip_start..hop_start]) {
+        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
+            supported_snips.push((idx, s, sc));
+            proof.review.above_floor += 1;
+        }
+    }
+
+    let best_hop = hop_pairs
+        .iter()
+        .zip(&scores[hop_start..cmp_start])
+        .filter(|(_, sc)| sc.support >= HOP_SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only)
+        .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
+        .map(|(&(a, b), &sc)| (a, b, sc));
+
+    let best_cmp = cmp_pairs
+        .iter()
+        .zip(&scores[cmp_start..])
+        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only)
+        .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
+        .map(|(&(a, b), &sc)| (a, b, sc));
+
+    supported_mems.sort_by(|a, b| b.1.support.total_cmp(&a.1.support));
+    supported_snips.sort_by(|a, b| b.2.support.total_cmp(&a.2.support));
+
+    // Verified temporal comparison / interval pair: two dated events verified jointly.
+    if let Some((first, last, _)) = best_cmp {
+        *operator = Operator::Time;
+        proof.review.result = ReviewResult::Assertion;
+        return Some(Decision::Pair([first.rid, last.rid]));
+    }
+
+    // Verified 2-hop graph bridge chain: preferred when the joint chain answers what neither hop
+    // alone answered, or when both hops individually support the query.
+    if let Some((a, b, hop_sc)) = best_hop {
+        let top_single = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
+        if supported_mems.is_empty() || hop_sc.support >= top_single - 0.05 {
+            *operator = Operator::Linked;
+            proof.review.result = ReviewResult::Assertion;
+            return Some(Decision::Linked([a.rid, b.rid]));
+        }
+    }
+
+    // Nothing directly supported: surface qualified context only if strongly conversational,
+    // otherwise cleanly abstain (preserving 0 unsupported returns).
+    if supported_mems.is_empty() && supported_snips.is_empty() {
+        if !context_mems.is_empty() {
+            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
+            *operator = Operator::Context;
+            proof.review.result = ReviewResult::Context;
+            return Some(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
+        }
+        proof.review.result = ReviewResult::NoWitness;
+        return Some(Decision::Abstain);
+    }
+
+    // Corroborated first-person authored snippet + matching memory fact packed atomically.
+    if let Some(&(ep_idx, snip, _)) = supported_snips.first() {
+        if let Some(author) = snip.hit.author {
+            if let Some(&(fact, _)) = supported_mems.iter().find(|(m, _)| {
+                !m.stale
+                    && m.status == Status::Active
+                    && m.sensitivity == Sensitivity::Normal
+                    && m.trust != Trust::External
+                    && scoped.mem_nodes.get(&m.rid).is_some_and(|ns| ns.contains(&author))
+            }) {
+                *operator = Operator::Observation;
+                proof.review.result = ReviewResult::Corroborated;
+                return Some(Decision::Corroborated(fact.rid, ep_idx));
+            }
+        }
+    }
+
+    // Multi-hop bridge pair: one direct memory + one bridged memory both supporting the query.
+    if supported_mems.len() >= 2 && !scoped.bridged.is_empty() {
+        let hop1 = supported_mems.iter().find(|(m, _)| scoped.direct.contains(&m.rid));
+        let hop2 = supported_mems.iter().find(|(m, _)| scoped.bridged.contains(&m.rid));
+        if let (Some((a, _)), Some((b, _))) = (hop1, hop2) {
+            *operator = Operator::Linked;
+            proof.review.result = ReviewResult::Assertion;
+            return Some(Decision::Linked([a.rid, b.rid]));
+        }
+    }
+
+    // Temporal comparison / interval pair: only for explicit comparison/ordering queries.
+    if plan.intent == Intent::Comparison {
+        let events: Vec<&Memory> = supported_mems
+            .iter()
+            .map(|(m, _)| *m)
+            .filter(|m| m.kind() == Kind::Event)
+            .take(2)
+            .collect();
+        if events.len() == 2 && events[0].rid != events[1].rid {
+            let (first, last) = if events[0].valid_from <= events[1].valid_from {
+                (events[0].rid, events[1].rid)
+            } else {
+                (events[1].rid, events[0].rid)
+            };
+            *operator = Operator::Time;
+            proof.review.result = ReviewResult::Assertion;
+            return Some(Decision::Pair([first, last]));
+        }
+    }
+
+    // Keep only candidates within the top support margin before conflict/ambiguity checks so a
+    // weak rank-#4/#5 distractor never overrides a high-confidence rank-#1 direct answer.
+    let top_sup = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
+    let top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
+        .into_iter()
+        .filter(|(_, s)| s.support >= (top_sup - TOP_MARGIN).max(SUPPORT_FLOOR))
+        .collect();
+
+    // Fast O(1) check for pre-computed write-time / async-background `Contradicts` edges ONLY
+    // between top-margin candidates that actually support this query (and involving the top
+    // supporting candidate or a near-tie within 0.03 so an unrelated same-entity conflict never
+    // overrides a stronger direct answer).
+    if top_mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
+        let top_rid = top_mems[0].0.rid;
+        let near_top: HashSet<MemRid> = top_mems
+            .iter()
+            .filter(|(_, s)| s.support >= top_sup - 0.03)
+            .map(|(m, _)| m.rid)
+            .collect();
+        let sup_ids: HashSet<MemRid> = top_mems.iter().map(|(m, _)| m.rid).collect();
+        if let Some(&(a, b)) = scoped.explicit_conflicts.iter().find(|&&(a, b)| {
+            sup_ids.contains(&a)
+                && sup_ids.contains(&b)
+                && (a == top_rid || b == top_rid || (near_top.contains(&a) && near_top.contains(&b)))
+        }) {
+            *operator = Operator::Conflict;
+            proof.review.result = ReviewResult::Competing;
+            return Some(Decision::Supported {
+                memories: vec![a, b],
+                snippets: vec![],
+                conflict: true,
+            });
+        }
+    }
+
+    // Pairwise contradiction & ambiguity check on the top 2 top-margin supporting memories.
+    if top_mems.len() >= 2 {
+        let (a, sa) = top_mems[0];
+        let (b, sb) = top_mems[1];
+        let distinct_day_events = a.kind() == Kind::Event && b.kind() == Kind::Event && a.valid_from != b.valid_from;
+        let same_triple_slot = a.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate))
+            == b.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate));
+        if a.rid != b.rid && !distinct_day_events && same_triple_slot {
+            let pair_scores = verifier
+                .verify_within(&[(&a.text, &b.text), (&b.text, &a.text)], max_wait)
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            let max_contra = pair_scores.iter().map(|s| s.contradict).fold(0.0f32, f32::max);
+            let min_contra = pair_scores.iter().map(|s| s.contradict).fold(1.0f32, f32::min);
+            let max_entail = pair_scores.iter().map(|s| s.support).fold(0.0f32, f32::max);
+            if max_contra >= CONTRADICT_PEAK_FLOOR && min_contra >= CONTRADICT_BOTH_FLOOR {
+                *operator = Operator::Conflict;
+                proof.review.result = ReviewResult::Competing;
+                return Some(Decision::Supported {
+                    memories: vec![a.rid, b.rid],
+                    snippets: vec![],
+                    conflict: true,
+                });
+            }
+            if max_entail < 0.55
+                && sa.support >= AMBIGUOUS_FLOOR
+                && sb.support >= AMBIGUOUS_FLOOR
+                && (sa.support - sb.support).abs() <= AMBIGUOUS_MAX_GAP
+                && a.kind() == b.kind()
+            {
+                *operator = Operator::Observation;
+                proof.review.result = ReviewResult::Competing;
+                return Some(Decision::Alternatives([a.rid, b.rid]));
+            }
+        }
+    }
+
+    // Standard grounded answer: keep the top-margin supporting memory(s) and/or snippet(s).
+    *operator = Operator::Observation;
+    proof.review.result = if top_mems.is_empty() {
+        ReviewResult::Message
+    } else {
+        ReviewResult::Assertion
+    };
+    let mems: Vec<MemRid> = top_mems.into_iter().take(3).map(|(m, _)| m.rid).collect();
+    let snips: Vec<usize> = if mems.is_empty() {
+        supported_snips.into_iter().take(2).map(|(i, _, _)| i).collect()
+    } else {
+        vec![]
+    };
+    Some(Decision::selected(mems, snips))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn iso_date_formats_known_epochs() {
+        assert_eq!(iso_date(0), "1970-01-01");
+        assert_eq!(iso_date(1_735_689_600_000), "2025-01-01");
+    }
+}

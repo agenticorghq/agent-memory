@@ -164,3 +164,34 @@ pub(super) fn acquire<'s>(
         tr,
     })
 }
+
+pub(super) fn queue_side_effects(
+    ctx: &Ctx,
+    query: &str,
+    historical: bool,
+    memories: &[(crate::model::memory::Memory, f64)],
+) -> Result<(), ApiError> {
+    let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
+        (Some(t), _) => Some(format!("t:{t}")),
+        (None, Some(s)) => Some(format!("s:{s}")),
+        (None, None) => None,
+    };
+    let mut effects: Vec<crate::runtime::side_effects::Effect> = Vec::new();
+    if let Some(scope) = scope.filter(|_| !historical) {
+        for (i, (m, _)) in memories.iter().enumerate() {
+            effects.push(crate::runtime::side_effects::Effect::Exposure {
+                scope: scope.clone(),
+                rid: m.rid,
+                rank: i as u32 + 1,
+            });
+        }
+    }
+    effects.push(crate::runtime::side_effects::Effect::Recalled {
+        refs: memories.iter().take(20).map(|(m, _)| m.r#ref.clone()).collect(),
+        query_hash: blake3::hash(query.as_bytes()).to_hex()[..16].to_string(),
+        session: ctx.session_id(),
+        at: ctx.now,
+    });
+    ctx.engine.side_effects.push(ctx.agent()?, effects);
+    Ok(())
+}

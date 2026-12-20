@@ -110,6 +110,9 @@ fn open_backend(
             cfg.prefetch = Some(agent_memory_store_sqlite::PrefetchHook(Arc::new(|p| {
                 agent_memory_platform::fadvise_willneed(p, 1 << 20)
             })));
+            cfg.anon_temp = Some(agent_memory_store_sqlite::AnonTempHook(Arc::new(
+                agent_memory_platform::open_anonymous_temp,
+            )));
             let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| format!("opening the stores: {e}"))?;
             Ok(Arc::new(backend))
         }
@@ -150,6 +153,71 @@ pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memor
     };
     let e = agent_memory_embed::GraniteEmbedder::load(&cfg).map_err(|e| format!("loading the model: {e}"))?;
     Ok(Arc::new(e))
+}
+
+fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
+    let _ = models_dir;
+    let mode = file.str("curator.mode");
+    match mode {
+        Some("off") => Ok(engine),
+        Some("command") => {
+            let argv = file.strs("curator.command").unwrap_or_default();
+            let timeout = std::time::Duration::from_secs(file.int("curator.timeout_s").unwrap_or(60) as u64);
+            let curator = agent_memory_extract::CommandCurator::new(argv, timeout)?;
+            Ok(engine.with_curator(Arc::new(curator)))
+        }
+        Some("local") | None => {
+            #[cfg(feature = "embed")]
+            {
+                let cache = agent_memory_embed::cache::ModelCache::new(models_dir);
+                let cached_curator = cache.preferred_curator_dir();
+                let dir = file
+                    .path("curator.model_dir")
+                    .or_else(|| std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV).map(PathBuf::from))
+                    .or(cached_curator)
+                    .filter(|p| !p.as_os_str().is_empty());
+                if let Some(dir) = dir {
+                    let max_tokens = file
+                        .int("curator.max_tokens")
+                        .map(|n| n as usize)
+                        .unwrap_or(agent_memory_embed::curator::DEFAULT_MAX_NEW_TOKENS);
+                    let threads = file
+                        .int("curator.threads")
+                        .map(|n| n as usize)
+                        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
+                    let unload_after = match std::env::var(agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV) {
+                        Ok(raw) if !raw.trim().is_empty() => {
+                            let mins: u64 = raw.trim().parse().map_err(|_| {
+                                format!(
+                                    "{} {raw:?}: expected non-negative integer minutes (0 = always loaded)",
+                                    agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV
+                                )
+                            })?;
+                            std::time::Duration::from_secs(mins.saturating_mul(60))
+                        }
+                        _ => match file.int("curator.unload_after_minutes") {
+                            Some(mins) => std::time::Duration::from_secs((mins.max(0) as u64).saturating_mul(60)),
+                            None => agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER,
+                        },
+                    };
+                    let curator = agent_memory_embed::curator::ManagedCurator::open(dir.clone(), max_tokens, threads, unload_after)
+                        .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
+                    return Ok(engine.with_curator(Arc::new(curator)));
+                } else if mode == Some("local") {
+                    return Err(
+                        "curator.mode = \"local\" requires curator.model_dir, AGENT_MEMORY_CURATOR_DIR, or `agent-memoryd model install --name curator-0.5b-v3-q8 --from <dir|tar>`"
+                            .into(),
+                    );
+                }
+            }
+            #[cfg(not(feature = "embed"))]
+            if mode == Some("local") {
+                return Err("curator.mode = \"local\" requires the embed feature".into());
+            }
+            Ok(engine)
+        }
+        Some(other) => Err(format!("curator.mode = {other:?}: expected off, local or command")),
+    }
 }
 
 /// Starts a server: lock, backend, engine, listeners. Errors are one line for the operator.
@@ -222,6 +290,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         ..EngineConfig::default()
     };
     cfg.file.apply_engine(&mut engine_cfg);
+    if let Some(v) = cfg.file.bool("recall.verify_on_read") {
+        engine_cfg.recall.verify_on_read = v;
+    } else if let Ok(raw) = std::env::var("AGENT_MEMORY_VERIFY_ON_READ") {
+        engine_cfg.recall.verify_on_read = !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no");
+    }
     // P2 C1: `[worker] extractor = "command"` turns extraction jobs on and runs the built-in worker.
     let worker_plan = crate::extract_worker::plan(&cfg.file)?;
     engine_cfg.extract_jobs |= worker_plan.is_some();
@@ -264,6 +337,25 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         _ => None,
     };
+    let models_dir = layout.root.join("models");
+    #[cfg(feature = "embed")]
+    if let Some(dir) = {
+        let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);
+        let cached_verifier = cache.preferred_verifier_dir();
+        cfg.file
+            .path("recall.verifier_model_dir")
+            .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
+            .or(cached_verifier)
+            .filter(|p| !p.as_os_str().is_empty())
+    } {
+        // Bound verifier thread pool to 2 threads (matching rerank_loader.rs::THREADS) so
+        // 2-vCPU containers never oversubscribe across Granite + SQLite + Verifier.
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(2));
+        let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads)
+            .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
+        engine = engine.with_verifier(Arc::new(verifier));
+    }
+    engine = attach_curator(engine, &cfg.file, &models_dir)?;
     #[cfg(feature = "embed")]
     let rerank = if rerank_on {
         use agent_memory_embed::rerank::ManagedReranker;
@@ -287,6 +379,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         None
     };
     #[cfg(not(feature = "embed"))]
+    {
+        engine = attach_curator(engine, &cfg.file, &models_dir)?;
+    }
+    #[cfg(not(feature = "embed"))]
     if cfg.file.has("recall.rerank_model_dir") || cfg.file.has("recall.rerank_best_model_dir") {
         return Err("this build has no reranker support (feature embed)".into());
     }
@@ -300,10 +396,6 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         agent_memory_platform::malloc_trim();
     })));
     let housekeeper = crate::fleet::Housekeeper::start(engine.clone(), Some(layout.root.clone()));
-    let extract_worker = worker_plan.map(|mut p| {
-        p.workspace = workspace.clone();
-        crate::extract_worker::ExtractWorker::start(engine.clone(), p)
-    });
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
     let auth = Arc::new(Auth::open(
         backend.clone(),
@@ -336,6 +428,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     };
     let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
+    let extract_worker = worker_plan.map(|mut p| {
+        if let crate::extract_worker::WorkerPlan::Command { workspace: ref mut ws, .. } = p {
+            *ws = workspace.clone();
+        }
+        crate::extract_worker::ExtractWorker::start(engine.clone(), p, Some(background.clone()))
+    });
     let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
     // The environment's window (read by `tls_rotation`) wins over the file's.
     if std::env::var_os("AGENT_MEMORY_TLS_ROTATE_WINDOW_S").is_none() {

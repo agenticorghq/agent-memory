@@ -12,6 +12,7 @@ pub mod appraise;
 pub mod consolidate;
 pub mod control;
 pub mod decay;
+pub mod distill;
 pub mod encode;
 pub mod jobs;
 pub mod link;
@@ -133,9 +134,17 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     }
     // P2 C7a: the memories queued since the last round enter the lexical index in small batches
     // (one short lane operation each), paused or not: indexing is not a stage.
-    let (indexed, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-        Ok(txn.index_pending(LEX_BATCH)?)
-    })?;
+    // Pre-check on a reader snapshot so empty wakeups (e.g. after Capture) open zero write txns.
+    let indexed = if store.read()?.has_pending_lex()? {
+        engine
+            .lanes
+            .submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+                Ok(txn.index_pending(LEX_BATCH)?)
+            })?
+            .0
+    } else {
+        0
+    };
     if !matches!(mode, Round::Drain) && engine.pipeline.is_paused(agent) {
         return Ok(indexed);
     }
@@ -143,14 +152,22 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     // Forgetting a person runs one step per round, apart from the stages (P1b B7).
     let forgot = crate::forget_person::run_round(engine, agent)?;
     let kinds = claimable(engine);
-    let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-        Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
-    })?;
+    let leases = if store.read()?.has_claimable_jobs(&kinds, now)? {
+        engine
+            .lanes
+            .submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+                Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
+            })?
+            .0
+    } else {
+        Vec::new()
+    };
     if leases.is_empty() {
         return Ok(forgot + indexed);
     }
     let claimed = leases.len() as u64 + forgot + indexed;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
+    let cons_plans = consolidate::plan(engine, store.as_ref(), &leases)?;
     let ctx = StageCtx {
         now,
         ids: engine.ids.clone(),
@@ -159,6 +176,8 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     let space = encode::space_spec(engine);
     let added = Arc::new(Mutex::new(Vec::new()));
     let sink = added.clone();
+    let curated = Arc::new(Mutex::new((0u64, 0u64)));
+    let curated_sink = curated.clone();
     let applied = engine
         .lanes
         .submit_sliced(agent, store.clone(), Priority::Pipeline, leases, move |txn, lease| {
@@ -173,7 +192,12 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
                 JobKind::Reappraise => appraise::reappraise(txn, &lease, &ctx),
                 JobKind::Decay => Ok(()),
                 JobKind::Link => link::run(txn, &lease, &ctx),
-                JobKind::Consolidate => consolidate::run(txn, &lease, now),
+                JobKind::Consolidate => consolidate::apply(txn, &lease, cons_plans.get(&lease.job), &ctx).map(|(c, s)| {
+                    if let Ok(mut k) = curated_sink.lock() {
+                        k.0 += c;
+                        k.1 += s;
+                    }
+                }),
                 // Never claimed here: extraction belongs to workers (ingestion §7).
                 JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect | JobKind::ForgetPerson => Ok(()),
             };
@@ -182,6 +206,8 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     // Slices committed before a failure stay: their vectors reach the resident index either way.
     let added = std::mem::take(&mut *added.lock().unwrap_or_else(|e| e.into_inner()));
     engine.codes.added(agent, &added);
+    let (conflicts, supersessions) = *curated.lock().unwrap_or_else(|e| e.into_inner());
+    engine.telemetry().record_curation(agent.as_str(), conflicts, supersessions);
     applied?;
     Ok(claimed)
 }

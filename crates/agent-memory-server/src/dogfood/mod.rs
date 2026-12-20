@@ -24,7 +24,8 @@ use std::sync::Mutex;
 use agent_memory_core::dispatch::reply::{RawRequest, RawResponse};
 use agent_memory_core::Reply;
 use agent_memory_proto::v1::{
-    FeedbackInput, FeedbackScope, RecallInput, RecallOutput, ReflectInput, RememberInput, RememberOutput, UseVerdict,
+    CaptureOutput, ContextOutput, FeedbackInput, FeedbackScope, RecallInput, RecallOutput, ReconcileInput, ReconcileOutput, ReflectInput,
+    RememberInput, RememberOutput, UseVerdict,
 };
 use prost::Message;
 use serde_json::{json, Value};
@@ -34,7 +35,10 @@ pub const FILE: &str = "dogfood.jsonl";
 
 /// The operations the log records (the rest of the catalogue is not memory use).
 pub fn logged(method: &str) -> bool {
-    matches!(method, "Recall" | "Feedback" | "Reflect" | "Remember")
+    matches!(
+        method,
+        "Recall" | "Context" | "Feedback" | "Reflect" | "Remember" | "Capture" | "Reconcile"
+    )
 }
 
 /// The append-only log of one server.
@@ -94,6 +98,28 @@ impl Log {
         let data = resp.data.unwrap_or_default();
         let mut line = json!({"at": at, "op": method.to_ascii_lowercase(), "agent": agent, "ok": reply.ok(),
             "ms": (ms * 100.0).round() / 100.0});
+        if let Some(m) = &resp.meta {
+            if !m.operation_id.is_empty() {
+                line["op_id"] = json!(m.operation_id);
+            }
+            if m.tokens > 0 {
+                line["tokens"] = json!(m.tokens);
+            }
+            if m.dropped > 0 {
+                line["dropped"] = json!(m.dropped);
+            }
+            if m.truncated {
+                line["truncated"] = json!(true);
+            }
+            if !m.degraded.is_empty() {
+                line["degraded"] = json!(m.degraded);
+            }
+        }
+        if let Some(err) = &resp.error {
+            if let Ok(code) = agent_memory_proto::v1::ErrorCode::try_from(err.code) {
+                line["error_code"] = json!(code.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase());
+            }
+        }
         if let Some(s) = session {
             line["session"] = json!(s);
         }
@@ -104,13 +130,33 @@ impl Log {
             "Recall" => {
                 let i = RecallInput::decode(input.as_slice()).unwrap_or_default();
                 let o = RecallOutput::decode(data.as_slice()).unwrap_or_default();
-                line["query"] = json!(i.query.unwrap_or_default());
+                line["query"] = json!(agent_memory_core::redact::redact(&i.query.unwrap_or_default()).text);
                 line["refs"] = json!(o.memories.iter().map(|m| m.r#ref.clone()).collect::<Vec<_>>());
                 line["marked"] = json!(o.memories.iter().filter(|m| m.feedback.is_some()).count());
-                let degraded = resp.meta.map(|m| m.degraded).unwrap_or_default();
-                if !degraded.is_empty() {
-                    line["degraded"] = json!(degraded);
+                if let Some(ans) = o.answer_status.as_deref() {
+                    line["answer_status"] = json!(ans);
                 }
+            }
+            "Context" => {
+                let o = ContextOutput::decode(data.as_slice()).unwrap_or_default();
+                line["pinned_present"] = json!(o.pinned.is_some());
+                line["brief_present"] = json!(o.brief.is_some());
+                line["reminders_present"] = json!(o.reminders.is_some());
+            }
+            "Capture" => {
+                let o = CaptureOutput::decode(data.as_slice()).unwrap_or_default();
+                line["accepted"] = json!(o.accepted.len());
+                line["need_file"] = json!(o.need_file.is_some());
+            }
+            "Reconcile" => {
+                let i = ReconcileInput::decode(input.as_slice()).unwrap_or_default();
+                let o = ReconcileOutput::decode(data.as_slice()).unwrap_or_default();
+                line["text"] = json!(agent_memory_core::redact::redact(&i.text).text);
+                line["added"] = json!(o.added);
+                line["superseded"] = json!(o.superseded);
+                line["conflicts_flagged"] = json!(o.conflicts_flagged);
+                line["procedures_upserted"] = json!(o.procedures_upserted);
+                line["rejected"] = json!(o.rejected);
             }
             "Feedback" => {
                 let i = FeedbackInput::decode(input.as_slice()).unwrap_or_default();
@@ -135,7 +181,7 @@ impl Log {
             "Remember" => {
                 let i = RememberInput::decode(input.as_slice()).unwrap_or_default();
                 let o = RememberOutput::decode(data.as_slice()).unwrap_or_default();
-                line["text"] = json!(i.text);
+                line["text"] = json!(agent_memory_core::redact::redact(&i.text).text);
                 line["refs"] = json!(o.written.iter().map(|w| w.r#ref.clone()).collect::<Vec<_>>());
             }
             _ => return,
@@ -146,7 +192,8 @@ impl Log {
     /// The messages a person typed in a turn a harness hook captured (one line each).
     pub fn prompts(&self, agent: &str, session: Option<&str>, texts: &[String], at: i64) {
         for t in texts {
-            let mut line = json!({"at": at, "op": "prompt", "agent": agent, "text": t});
+            let safe = agent_memory_core::redact::redact(t).text;
+            let mut line = json!({"at": at, "op": "prompt", "agent": agent, "text": safe});
             if let Some(s) = session {
                 line["session"] = json!(s);
             }

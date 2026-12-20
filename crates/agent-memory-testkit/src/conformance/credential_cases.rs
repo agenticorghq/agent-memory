@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use agent_memory_core::credentials::*;
-use agent_memory_core::storage::*;
 
 use super::*;
 

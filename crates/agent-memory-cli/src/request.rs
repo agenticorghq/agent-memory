@@ -34,6 +34,7 @@ pub const GLOBAL_WITH_VALUE: &[&str] = &[
     "server",
     "server-id",
     "pin",
+    "token-file",
     "name",
     "out",
     "to",
@@ -61,6 +62,8 @@ pub struct Globals {
     pub server: Option<String>,
     pub server_id: Option<String>,
     pub pin: Option<String>,
+    pub token_file: Option<String>,
+    pub strict_host_token: bool,
     pub name: Option<String>,
     /// `agent export --out FILE`, and `agent move --to URL --to-pin PINS --to-server-id ID --policy P`.
     pub out: Option<String>,
@@ -305,6 +308,7 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
             Long("dry-run") => g.dry_run = true,
             Long("no-wait") => g.no_wait = true,
             Long("all") => g.all = true,
+            Long("strict-host-token") => g.strict_host_token = true,
             Long(name) if GLOBAL_WITH_VALUE.contains(&name) && !op.is_some_and(|o| find_field(o.input, name).is_some()) => {
                 let name = name.to_string();
                 let v = p.value()?.to_string_lossy().into_owned();
@@ -343,6 +347,7 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
                     "server" => g.server = Some(v),
                     "server-id" => g.server_id = Some(v),
                     "pin" => g.pin = Some(v),
+                    "token-file" => g.token_file = Some(v),
                     "name" => g.name = Some(v),
                     "out" => g.out = Some(v),
                     "to" => g.to = Some(v),

@@ -38,6 +38,8 @@ pub use backends::BackendKind;
 pub struct RunOptions {
     pub backend: BackendKind,
     pub embedder: Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>,
+    pub verifier: Option<std::sync::Arc<dyn agent_memory_core::ports::Verifier>>,
+    pub curator: Option<std::sync::Arc<dyn agent_memory_core::ports::MemoryCurator>>,
     pub fusion: Option<agent_memory_core::read::recall::rank::FusionConfig>,
     /// The I1 recall levers (`None`: all off, the engine's defaults).
     pub tuning: Option<agent_memory_core::read::recall::tuning::RecallTuning>,
@@ -52,6 +54,8 @@ impl RunOptions {
         Self {
             backend,
             embedder: None,
+            verifier: None,
+            curator: None,
             fusion: None,
             tuning: None,
             server: false,
@@ -82,6 +86,35 @@ pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
 pub fn load_reranker(dir: &std::path::Path) -> Result<std::sync::Arc<dyn agent_memory_core::ports::Reranker>, String> {
     let r = agent_memory_embed::rerank::BertReranker::load(dir, 256, 2).map_err(|e| e.to_string())?;
     Ok(std::sync::Arc::new(r))
+}
+
+/// Loads the local neural semantic verifier when `AGENT_MEMORY_VERIFIER_DIR` is set.
+pub fn load_verifier() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::Verifier>>, String> {
+    let Some(dir) = std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV) else {
+        return Ok(None);
+    };
+    if dir.is_empty() {
+        return Ok(None);
+    }
+    let path = std::path::PathBuf::from(dir);
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+    let v = agent_memory_embed::verifier::BertVerifier::load(&path, 160, threads).map_err(|e| e.to_string())?;
+    Ok(Some(std::sync::Arc::new(v)))
+}
+
+/// Loads the local quantized CPU Curator SLM when `AGENT_MEMORY_CURATOR_DIR` is set.
+pub fn load_curator() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::MemoryCurator>>, String> {
+    let Some(dir) = std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV) else {
+        return Ok(None);
+    };
+    if dir.is_empty() {
+        return Ok(None);
+    }
+    let path = std::path::PathBuf::from(dir);
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+    let c = agent_memory_embed::curator::LocalSlmCurator::load(&path, agent_memory_embed::curator::DEFAULT_MAX_NEW_TOKENS, threads)
+        .map_err(|e| e.to_string())?;
+    Ok(Some(std::sync::Arc::new(c)))
 }
 
 /// Runs one trace in each of its modes on the memory backend.

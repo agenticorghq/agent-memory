@@ -322,13 +322,19 @@ impl Gateway {
         if !self.delay.is_zero() && spec.name != "Hello" {
             std::thread::sleep(self.delay);
         }
+        let started = std::time::Instant::now();
         let who = match self.resolve(cred) {
             Ok(w) => w,
             Err(e) if spec.role == Role::None => {
                 let _ = e;
                 Who::anonymous()
             }
-            Err(e) => return self.refuse(spec, payload, unauthenticated(&e)),
+            Err(e) => {
+                self.engine
+                    .telemetry()
+                    .record_verb(None, spec.name, started.elapsed().as_secs_f64() * 1e3, Some("unauthenticated"));
+                return self.refuse(spec, payload, unauthenticated(&e));
+            }
         };
         if !ops::handled(spec) {
             if spec.role == Role::Admin && who.caller.role == CallerRole::Admin {
@@ -345,16 +351,39 @@ impl Gateway {
             Payload::Binary(b) => b.to_vec(),
             Payload::Json(j) => match decode_json(spec, j) {
                 Ok(b) => b,
-                Err(e) => return self.refuse(spec, payload, e),
+                Err(e) => {
+                    self.engine.telemetry().record_verb(
+                        who.caller.agent.as_deref(),
+                        spec.name,
+                        started.elapsed().as_secs_f64() * 1e3,
+                        Some(&code_word(e.code)),
+                    );
+                    return self.refuse(spec, payload, e);
+                }
             },
         };
         let raw = match RawRequest::decode(bytes.as_slice()) {
             Ok(r) => r,
-            Err(_) => return self.refuse(spec, payload, ApiError::invalid("input", "the request does not decode")),
+            Err(_) => {
+                self.engine.telemetry().record_verb(
+                    who.caller.agent.as_deref(),
+                    spec.name,
+                    started.elapsed().as_secs_f64() * 1e3,
+                    Some("invalid_input"),
+                );
+                return self.refuse(spec, payload, ApiError::invalid("input", "the request does not decode"));
+            }
         };
         let meta = raw.meta.unwrap_or_default();
         let render = meta.render;
+        let metric_agent = Some(meta.agent.as_str()).filter(|a| !a.is_empty()).or(who.caller.agent.as_deref());
         if let Err(e) = check_role(spec, &who, &meta) {
+            self.engine.telemetry().record_verb(
+                metric_agent,
+                spec.name,
+                started.elapsed().as_secs_f64() * 1e3,
+                Some(&code_word(e.code)),
+            );
             return self.finish(spec, render, Err(e));
         }
         let input = raw.input.unwrap_or_default();
@@ -368,9 +397,22 @@ impl Gateway {
             _ => ops::run(self, conn, &who, spec, &meta, &input),
         };
         match outcome {
-            Ok(Some(done)) => self.finish(spec, render, Ok(done)),
+            Ok(Some(done)) => {
+                self.engine
+                    .telemetry()
+                    .record_verb(metric_agent, spec.name, started.elapsed().as_secs_f64() * 1e3, None);
+                self.finish(spec, render, Ok(done))
+            }
             Ok(None) => self.engine_call(&who, spec, method, payload),
-            Err(e) => self.finish(spec, render, Err(e)),
+            Err(e) => {
+                self.engine.telemetry().record_verb(
+                    metric_agent,
+                    spec.name,
+                    started.elapsed().as_secs_f64() * 1e3,
+                    Some(&code_word(e.code)),
+                );
+                self.finish(spec, render, Err(e))
+            }
         }
     }
 
@@ -394,7 +436,15 @@ impl Gateway {
     fn refuse(&self, spec: &'static MethodSpec, payload: Payload<'_>, e: ApiError) -> Reply {
         let render = match payload {
             Payload::Binary(b) => RawRequest::decode(b).ok().and_then(|r| r.meta).and_then(|m| m.render),
-            Payload::Json(_) => None,
+            Payload::Json(j) => serde_json::from_str::<serde_json::Value>(j)
+                .ok()
+                .and_then(|v| v.get("meta")?.get("render")?.as_str().map(str::to_string))
+                .map(|r| match r.as_str() {
+                    "text" => Render::Text as i32,
+                    "none" => Render::None as i32,
+                    _ => Render::Json as i32,
+                })
+                .or(Some(Render::Json as i32)),
         };
         self.finish(spec, render, Err(e))
     }
