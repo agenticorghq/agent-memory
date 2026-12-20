@@ -9,7 +9,7 @@
 use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::pipeline::jobs;
-use crate::ports::ExistingMemoryView;
+use crate::read::curator_context;
 use crate::read::privacy::Privacy;
 use crate::redact::redact;
 use crate::runtime::lanes::Priority;
@@ -29,7 +29,7 @@ fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
 fn format_transcript(messages: &[EpisodeMessage]) -> String {
     let mut out = String::new();
     for m in messages {
-        if m.injected || m.role == "tool" {
+        if m.injected || m.role == "tool" || m.source == crate::model::enums::Trust::External {
             continue;
         }
         let clean = sanitize(&redact(&m.text).text);
@@ -93,8 +93,8 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             continue;
         };
 
-        // 1. Read episode messages + active context from a short read snapshot (dropped before CPU ML).
-        let prepared: Option<(String, Vec<ExistingMemoryView>)> = {
+        // 1. Read episode messages from a short read snapshot (dropped before any CPU ML).
+        let transcript: Option<String> = {
             let txn = store.read()?;
             match txn.episode(ep_rid)? {
                 None => None,
@@ -104,33 +104,12 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     let hidden = privacy.hidden_episode_messages(&*txn, ep_rid, &msgs)?;
                     msgs.retain(|m| !hidden.contains(&m.seq));
                     let transcript = format_transcript(&msgs);
-                    if transcript.is_empty() {
-                        None
-                    } else {
-                        let mut q = MemoryQuery::new(MemoryFilter::current(now));
-                        q.limit = MAX_EXISTING_CONTEXT as u32;
-                        let existing = txn
-                            .query(&q)?
-                            .items
-                            .into_iter()
-                            .filter(|m| !m.is_rule())
-                            .map(|m| {
-                                let kind = m.kind();
-                                ExistingMemoryView {
-                                    r#ref: m.r#ref,
-                                    kind,
-                                    text: m.text,
-                                    valid_from_ms: m.valid_from,
-                                }
-                            })
-                            .collect();
-                        Some((transcript, existing))
-                    }
+                    (!transcript.is_empty()).then_some(transcript)
                 }
             }
         };
 
-        let Some((transcript, existing)) = prepared else {
+        let Some(transcript) = transcript else {
             let l = lease.clone();
             engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
                 Ok(txn.finish(l.job, &l.token, &JobOutcome::Done)?)
@@ -138,7 +117,9 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             continue;
         };
 
-        // 2. Run System-2 Curator off-transaction on CPU.
+        // 2. Gather relevant existing memories via hybrid retrieval (vector + entity + IDF-FTS + recency),
+        //    then run System-2 Curator off-transaction on CPU.
+        let existing = curator_context::gather(engine, agent, store.as_ref(), now, &transcript, MAX_EXISTING_CONTEXT)?;
         let distill_started = std::time::Instant::now();
         let outcome = curator.reconcile(&transcript, &existing);
 

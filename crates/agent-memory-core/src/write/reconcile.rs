@@ -675,27 +675,10 @@ pub fn handle(ctx: &mut crate::dispatch::Ctx, raw: &[u8]) -> Result<crate::dispa
         ));
     };
     let max_existing = inp.max_neighbors.unwrap_or(24).clamp(1, 64) as usize;
+    let agent = ctx.agent()?.clone();
     let store = ctx.store()?.clone();
     let now = ctx.now;
-    let existing: Vec<crate::ports::ExistingMemoryView> = {
-        let txn = store.read()?;
-        let mut q = MemoryQuery::new(MemoryFilter::current(now));
-        q.limit = max_existing as u32;
-        txn.query(&q)?
-            .items
-            .into_iter()
-            .filter(|m| !m.is_rule())
-            .map(|m| {
-                let kind = m.kind();
-                crate::ports::ExistingMemoryView {
-                    r#ref: m.r#ref,
-                    kind,
-                    text: m.text,
-                    valid_from_ms: m.valid_from,
-                }
-            })
-            .collect()
-    };
+    let existing = crate::read::curator_context::gather(ctx.engine, &agent, store.as_ref(), now, text, max_existing)?;
     let actions = curator
         .reconcile(text, &existing)
         .map_err(|e| ApiError::internal(format!("curator: {e}")))?;
@@ -721,8 +704,13 @@ pub fn handle(ctx: &mut crate::dispatch::Ctx, raw: &[u8]) -> Result<crate::dispa
     let ids = ctx.engine.ids().clone();
     let obs_owned = text.to_string();
     let actor = format!("curator:{}", ctx.caller.credential);
+    let recorded = Arc::new(std::sync::Mutex::new((0u64, 0u64)));
+    let recorded_inner = recorded.clone();
     let (applied, revision) = crate::dispatch::idempotency::write(ctx, crate::runtime::lanes::Priority::Foreground, move |txn| {
         let rep = apply_observation_actions(txn, &obs_owned, &actions, &ids, now, &actor)?;
+        if let Ok(mut g) = recorded_inner.lock() {
+            *g = (u64::from(rep.conflicts_flagged), u64::from(rep.superseded));
+        }
         let mut out = ReconcileOutput {
             added: rep.added,
             superseded: rep.superseded,
@@ -740,6 +728,11 @@ pub fn handle(ctx: &mut crate::dispatch::Ctx, raw: &[u8]) -> Result<crate::dispa
             affected: rep.refs,
         })
     })?;
+    if let Ok(g) = recorded.lock() {
+        if g.0 > 0 || g.1 > 0 {
+            ctx.engine.telemetry().record_curation(&agent, g.0, g.1);
+        }
+    }
     let mut out = applied.output(revision);
     if let Ok(decoded) = ReconcileOutput::decode(out.data.as_slice()) {
         out.text = Some(decoded.text);

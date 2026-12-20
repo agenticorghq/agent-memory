@@ -7,6 +7,7 @@ pub mod about_sources;
 pub(crate) mod brief;
 pub mod check;
 pub mod context;
+pub(crate) mod curator_context;
 pub mod entities;
 pub mod get;
 pub(crate) mod insight;

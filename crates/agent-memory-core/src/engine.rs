@@ -494,8 +494,9 @@ impl Engine {
         Ok(self.stores.active(&agent.to_string())?.map(|(_, s)| s))
     }
 
-    /// Runs the configured [`MemoryCurator`] against `observation` and the agent's most recent
-    /// active memories, applying all validated actions transactionally (self-maintaining store).
+    /// Runs the configured [`MemoryCurator`] against `observation` and the agent's most relevant
+    /// active memories (hybrid semantic + entity + IDF-lexical + recency), applying all validated
+    /// actions transactionally (self-maintaining store).
     pub fn reconcile_observation(
         &self,
         agent: &AgentId,
@@ -509,24 +510,7 @@ impl Engine {
             return Err(crate::error::ApiError::not_found("agent not found"));
         };
         let now = self.now();
-        let existing: Vec<crate::ports::ExistingMemoryView> = {
-            let txn = store.read()?;
-            let mut q = crate::storage::MemoryQuery::new(crate::storage::MemoryFilter::current(now));
-            q.limit = max_existing.clamp(1, 200) as u32;
-            let rows = txn.query(&q)?.items;
-            rows.into_iter()
-                .filter(|m| !m.is_rule())
-                .map(|m| {
-                    let kind = m.kind();
-                    crate::ports::ExistingMemoryView {
-                        r#ref: m.r#ref,
-                        kind,
-                        text: m.text,
-                        valid_from_ms: m.valid_from,
-                    }
-                })
-                .collect()
-        };
+        let existing = crate::read::curator_context::gather(self, agent, store.as_ref(), now, observation, max_existing.clamp(1, 200))?;
         let actions = curator
             .reconcile(observation, &existing)
             .map_err(|e| crate::error::ApiError::internal(format!("curator: {e}")))?;
@@ -540,6 +524,10 @@ impl Engine {
             .submit(agent, store, crate::runtime::lanes::Priority::Pipeline, move |txn| {
                 crate::write::reconcile::apply_observation_actions(txn, &obs_owned, &actions, &ids, now, "curator:local")
             })?;
+        if report.conflicts_flagged > 0 || report.superseded > 0 {
+            self.telemetry()
+                .record_curation(agent, u64::from(report.conflicts_flagged), u64::from(report.superseded));
+        }
         Ok(report)
     }
 

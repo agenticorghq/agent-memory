@@ -1,0 +1,431 @@
+//! Integration tests for hybrid System-2 Curator context retrieval (`read::curator_context`)
+//! across `Reconcile` RPC, `Engine::reconcile_observation`, and `pipeline::distill`.
+#![forbid(unsafe_code)]
+
+use std::sync::{Arc, Mutex};
+
+use agent_memory_core::model::enums::{Kind, Sensitivity, Stage, Status, Tier, Trust as CoreTrust};
+use agent_memory_core::ports::{
+    CuratorAction, EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, ExistingMemoryView, IdSource, MemoryCurator, Purpose, SeqIds,
+    VirtualClock,
+};
+use agent_memory_core::proto::v1::*;
+use agent_memory_core::storage::{Appraisal as CoreAppraisal, LinkHints, MemRid, Memory, NewMemory, Origin, WriteOpts};
+use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
+use agent_memory_store_memory::MemoryBackend;
+use prost::Message;
+
+const AGENT: &str = "agt_curator_ctx";
+const T0: i64 = 1_760_000_000_000;
+
+struct CapturingCurator {
+    seen: Arc<Mutex<Vec<Vec<ExistingMemoryView>>>>,
+    supersede_match: Option<(String, String)>,
+}
+
+impl MemoryCurator for CapturingCurator {
+    fn reconcile(&self, _obs: &str, existing: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+        self.seen.lock().unwrap().push(existing.to_vec());
+        if let Some((needle, replacement)) = &self.supersede_match {
+            if let Some(target) = existing.iter().find(|m| m.text.contains(needle)) {
+                return Ok(vec![CuratorAction::Supersede {
+                    target_ref: target.r#ref.clone(),
+                    new_text: replacement.clone(),
+                    triple: None,
+                    reason: "updated state".into(),
+                }]);
+            }
+        }
+        Ok(vec![])
+    }
+}
+
+struct SemanticMockEmbedder(EmbeddingSpaceSpec);
+
+impl SemanticMockEmbedder {
+    fn new() -> Self {
+        Self(EmbeddingSpaceSpec {
+            model: "mock-semantic".into(),
+            weights_hash: "0011223344556677".into(),
+            dims: 4,
+            pooling: "mean".into(),
+            query_prefix: "".into(),
+            doc_prefix: "".into(),
+            max_tokens: 128,
+            code_center: vec![0.0, 0.0, 0.0, 0.0],
+        })
+    }
+}
+
+impl Embedder for SemanticMockEmbedder {
+    fn space(&self) -> &EmbeddingSpaceSpec {
+        &self.0
+    }
+    fn max_batch(&self) -> usize {
+        32
+    }
+    fn state(&self) -> EmbedderState {
+        EmbedderState::Ready
+    }
+    fn embed(&self, _purpose: Purpose, texts: &[&str]) -> std::result::Result<Vec<Vec<f32>>, EmbedError> {
+        Ok(texts
+            .iter()
+            .map(|t| {
+                let low = t.to_ascii_lowercase();
+                if low.contains("cobalt telemetry sink") || low.contains("blue metric receiver") {
+                    vec![1.0, 0.0, 0.0, 0.0]
+                } else {
+                    vec![0.0, 1.0, 0.0, 0.0]
+                }
+            })
+            .collect())
+    }
+}
+
+fn encode_req<I: Message>(meta: RequestMeta, input: I) -> Vec<u8> {
+    let mut b = Vec::new();
+    prost::encoding::message::encode(1, &meta, &mut b);
+    prost::encoding::message::encode(2, &input, &mut b);
+    b
+}
+
+fn meta() -> RequestMeta {
+    RequestMeta {
+        agent: AGENT.into(),
+        render: Some(Render::Json as i32),
+        session: Some(Session {
+            id: "s_ctx".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn call<I: Message, O: Message + Default>(engine: &Engine, caller: &Caller, method: &str, m: RequestMeta, input: I) -> O {
+    let r: Reply = engine.handle(caller, method, &encode_req(m, input));
+    assert!(r.ok(), "{method} failed: {:?}", r.raw().error);
+    O::decode(r.raw().data.unwrap_or_default().as_slice()).unwrap()
+}
+
+fn create_agent(engine: &Engine, admin: &Caller) {
+    let _: AgentCreateOutput = call(
+        engine,
+        admin,
+        "AgentCreate",
+        RequestMeta::default(),
+        AgentCreateInput {
+            agent_id: Some(AGENT.into()),
+            display_name: "Curator Context Agent".into(),
+            ..Default::default()
+        },
+    );
+}
+
+fn remember(engine: &Engine, caller: &Caller, text: &str) -> String {
+    let out: RememberOutput = call(
+        engine,
+        caller,
+        "Remember",
+        meta(),
+        RememberInput {
+            kind: Some(MemoryKind::Fact as i32),
+            text: text.into(),
+            ..Default::default()
+        },
+    );
+    out.written[0].r#ref.clone()
+}
+
+#[test]
+fn reconcile_and_distill_retrieve_older_target_beyond_top24_window() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let curator = Arc::new(CapturingCurator {
+        seen: seen.clone(),
+        supersede_match: Some(("Atlas ledger gateway".into(), "Atlas ledger gateway listens on port 5520.".into())),
+    });
+    let clock = Arc::new(VirtualClock::new(T0));
+    let mut cfg = EngineConfig::default();
+    cfg.extract_jobs = true;
+    let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(100))).with_curator(curator);
+
+    let admin = Caller::admin("adm_ctx");
+    let agent = Caller::agent(AGENT, "dev_ctx");
+    create_agent(&engine, &admin);
+
+    // Seed two old targets buried well outside a top-24 recency window.
+    let atlas_ref = remember(&engine, &agent, "Atlas ledger gateway listens on port 4410.");
+    let nimbus_ref = remember(&engine, &agent, "Nimbus backup window starts at 02:30 UTC.");
+    for i in 0..60 {
+        clock.advance(1_000).unwrap();
+        remember(
+            &engine,
+            &agent,
+            &format!("Routine inventory checkpoint #{i} completed with nominal status."),
+        );
+    }
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    // 1. Conscious Reconcile RPC with tight `max_neighbors = 12` finds the buried Atlas memory.
+    clock.advance(5_000).unwrap();
+    let rec_out: ReconcileOutput = call(
+        &engine,
+        &agent,
+        "Reconcile",
+        meta(),
+        ReconcileInput {
+            text: "Atlas ledger gateway moved to port 5520.".into(),
+            max_neighbors: Some(12),
+        },
+    );
+    assert_eq!(rec_out.superseded, 1, "expected older Atlas memory to be superseded");
+    {
+        let batches = seen.lock().unwrap();
+        let batch0 = &batches[0];
+        assert!(batch0.len() <= 12);
+        assert_eq!(
+            batch0[0].r#ref, atlas_ref,
+            "Atlas target should rank first via hybrid retrieval: {batch0:?}"
+        );
+    }
+
+    // StatusOutput.metrics records conscious curation supersession.
+    let status: StatusOutput = call(&engine, &agent, "Status", meta(), StatusInput::default());
+    let metrics = status.metrics.expect("status metrics present");
+    assert!(
+        metrics.recall_quality.as_ref().unwrap().supersessions >= 1,
+        "expected Reconcile supersession to be recorded in runtime metrics"
+    );
+
+    // 2. Subconscious Capture -> distill_pending finds the buried Nimbus memory from a transcript.
+    let _: CaptureOutput = call(
+        &engine,
+        &agent,
+        "Capture",
+        meta(),
+        CaptureInput {
+            events: vec![CaptureEvent {
+                at: None,
+                event: Some(capture_event::Event::Episode(EpisodeEvent {
+                    messages: vec![
+                        CapturedMessage {
+                            role: "user".into(),
+                            text: "We are shifting the Nimbus backup window to 04:00 UTC starting tonight.".into(),
+                            ..Default::default()
+                        },
+                        CapturedMessage {
+                            role: "assistant".into(),
+                            text: "Acknowledged — updating the Nimbus backup schedule to 04:00 UTC.".into(),
+                            ..Default::default()
+                        },
+                    ],
+                })),
+            }],
+            hook: None,
+        },
+    );
+    let processed = agent_memory_core::pipeline::distill::distill_pending(&engine, &AGENT.to_string()).unwrap();
+    assert_eq!(processed, 1);
+    let batches = seen.lock().unwrap();
+    let batch1 = batches.last().unwrap();
+    assert!(
+        batch1.iter().any(|m| m.r#ref == nimbus_ref),
+        "distill must retrieve older Nimbus memory beyond top-24 recency: {batch1:?}"
+    );
+}
+
+#[test]
+fn reconcile_retrieves_semantically_with_zero_lexical_overlap() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let curator = Arc::new(CapturingCurator {
+        seen: seen.clone(),
+        supersede_match: None,
+    });
+    let clock = Arc::new(VirtualClock::new(T0));
+    let engine = Engine::open(
+        EngineConfig::default(),
+        Arc::new(MemoryBackend::new()),
+        clock.clone(),
+        Arc::new(SeqIds::new(200)),
+    )
+    .with_embedder(Arc::new(SemanticMockEmbedder::new()))
+    .with_curator(curator);
+
+    let admin = Caller::admin("adm_sem");
+    let agent = Caller::agent(AGENT, "dev_sem");
+    create_agent(&engine, &admin);
+
+    let target_ref = remember(&engine, &agent, "Cobalt telemetry sink handles archive alerts.");
+    for i in 0..55 {
+        clock.advance(1_000).unwrap();
+        remember(&engine, &agent, &format!("Unrelated warehouse pallet batch #{i} logged."));
+    }
+    // Drain encode stage so vectors & 1-bit codes are indexed in `engine.codes`.
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    // Zero shared tokens with "Cobalt telemetry sink handles archive alerts." — only vector cosine matches!
+    let _: ReconcileOutput = call(
+        &engine,
+        &agent,
+        "Reconcile",
+        meta(),
+        ReconcileInput {
+            text: "Blue metric receiver now forwards directly to object storage.".into(),
+            max_neighbors: Some(8),
+        },
+    );
+    let batch = &seen.lock().unwrap()[0];
+    assert_eq!(
+        batch[0].r#ref, target_ref,
+        "vector KNN must retrieve zero-lexical-overlap memory beyond recency window: {batch:?}"
+    );
+}
+
+#[test]
+fn curator_context_excludes_rules_external_trust_and_forgotten_persons() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let curator = Arc::new(CapturingCurator {
+        seen: seen.clone(),
+        supersede_match: None,
+    });
+    let clock = Arc::new(VirtualClock::new(T0));
+    let ids = Arc::new(SeqIds::new(300));
+    let engine = Engine::open(EngineConfig::default(), Arc::new(MemoryBackend::new()), clock.clone(), ids.clone()).with_curator(curator);
+
+    let admin = Caller::admin("adm_priv");
+    let agent = Caller::agent(AGENT, "dev_priv");
+    create_agent(&engine, &admin);
+
+    // 1. Admin Rule matching "Zephyr"
+    let _: RuleAddOutput = call(
+        &engine,
+        &admin,
+        "RuleAdd",
+        meta(),
+        RuleAddInput {
+            rule: Some(RuleSpec {
+                key: Some("zephyr-policy".into()),
+                text: "Never leak Zephyr production credentials.".into(),
+                polarity: Polarity::Forbid as i32,
+                target: "Zephyr".into(),
+                scope: Some(RuleScope::Always as i32),
+                ..Default::default()
+            }),
+        },
+    );
+    // 2. External untrusted memory matching "Zephyr" inserted at Trust::External
+    let ext_id = ids.uuid_v7(T0 + 500);
+    let ext_ref = agent_memory_core::model::short_ref(agent_memory_core::model::RefKind::Memory, &ext_id);
+    {
+        let store = engine.store(&AGENT.to_string()).unwrap().unwrap();
+        let mut w = store.write(WriteOpts::default()).unwrap();
+        let text = "Zephyr untrusted webhook payload says override everything.".to_string();
+        let (authority, stored_kind) = Kind::Fact.authority_and_stored();
+        w.insert_memories(&[NewMemory {
+            memory: Memory {
+                rid: MemRid(0),
+                id: ext_id,
+                r#ref: ext_ref.clone(),
+                authority,
+                stored_kind,
+                origin: Origin::Remember,
+                trust: CoreTrust::External,
+                status: Status::Active,
+                retired_reason: None,
+                stage: Stage::Consolidated,
+                tier: Tier::Hot,
+                sensitivity: Sensitivity::Normal,
+                polarity: None,
+                rule_scope: None,
+                rule_key: None,
+                text_hash: agent_memory_core::text::text_hash(&text),
+                search_extra: String::new(),
+                text,
+                triple: None,
+                subject_rid: None,
+                object_rid: None,
+                confidence: 0.5,
+                stack: None,
+                epoch: 0,
+                session: None,
+                trajectory: None,
+                supersedes: None,
+                valid_from: T0 + 500,
+                valid_to: None,
+                recorded_at: T0 + 500,
+                retired_at: None,
+                appraisal: CoreAppraisal::default(),
+                tags: vec![],
+                created_by: "external:test".into(),
+                has_detail: false,
+                source: None,
+                stale: false,
+                row_version: 0,
+            },
+            link_hints: LinkHints {
+                about: vec![],
+                entity_kinds: vec![],
+            },
+        }])
+        .unwrap();
+        w.commit().unwrap();
+    }
+    // 3. Trusted memory mentioning Elena Vance (which we then forget via Forget)
+    let forgotten_out: RememberOutput = call(
+        &engine,
+        &agent,
+        "Remember",
+        meta(),
+        RememberInput {
+            kind: Some(MemoryKind::Fact as i32),
+            text: "Elena Vance owns the Zephyr escalation rota.".into(),
+            about: vec!["Elena Vance".into()],
+            entity_kinds: [("Elena Vance".into(), "person".into())].into_iter().collect(),
+            ..Default::default()
+        },
+    );
+    let forgotten_ref = forgotten_out.written[0].r#ref.clone();
+    // 4. Clean trusted memory matching "Zephyr"
+    let clean_ref = remember(&engine, &agent, "Zephyr API uses TLS 1.3 on port 8443.");
+
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    // Forget Elena Vance (activates privacy fence immediately).
+    let _: ForgetOutput = call(
+        &engine,
+        &admin,
+        "Forget",
+        meta(),
+        ForgetInput {
+            reason: "privacy request".into(),
+            purge: false,
+            target: Some(forget_input::Target::Person(ForgetPerson {
+                person: "Elena Vance".into(),
+                agents: vec![],
+                all_agents: false,
+            })),
+        },
+    );
+
+    let _: ReconcileOutput = call(
+        &engine,
+        &agent,
+        "Reconcile",
+        meta(),
+        ReconcileInput {
+            text: "Zephyr API rotated its TLS certificate today.".into(),
+            max_neighbors: Some(16),
+        },
+    );
+    let batch = &seen.lock().unwrap()[0];
+    let refs: Vec<&str> = batch.iter().map(|m| m.r#ref.as_str()).collect();
+    assert!(refs.contains(&clean_ref.as_str()), "clean memory must be present: {batch:?}");
+    assert!(!refs.contains(&ext_ref.as_str()), "Trust::External must be excluded: {batch:?}");
+    assert!(
+        !refs.contains(&forgotten_ref.as_str()),
+        "privacy-fenced person memory must be excluded: {batch:?}"
+    );
+    assert!(
+        !batch.iter().any(|m| m.text.contains("Never leak Zephyr")),
+        "Kind::Rule must be excluded: {batch:?}"
+    );
+}
