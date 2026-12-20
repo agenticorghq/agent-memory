@@ -98,10 +98,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" artifacts/* --clobber
+          if gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --repo "${GH_REPO}" --clobber
           else
-            gh release create "${TAG}" artifacts/* --title "Agent Memory ${TAG}" --generate-notes --prerelease
+            gh release create "${TAG}" artifacts/* --repo "${GH_REPO}" --title "Agent Memory ${TAG}" --generate-notes --prerelease
           fi
