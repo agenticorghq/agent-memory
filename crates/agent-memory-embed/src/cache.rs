@@ -61,7 +61,12 @@ pub fn manifests() -> &'static [&'static Manifest] {
 /// Auxiliary v2 neural models (System-1 5-class verifiers & System-2 local GGUF curator)
 /// managed in the same content-addressed blake3 cache.
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
-    &[&manifest::VERIFIER_V3, &manifest::VERIFIER_TINY_V3, &manifest::CURATOR_0_5B_V2_Q8]
+    &[
+        &manifest::VERIFIER_V3,
+        &manifest::VERIFIER_TINY_V3,
+        &manifest::CURATOR_0_5B_V3_Q8,
+        &manifest::CURATOR_0_5B_V2_Q8,
+    ]
 }
 
 /// The manifest of an embedding model name (eligible for `model use`).

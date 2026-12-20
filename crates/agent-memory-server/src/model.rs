@@ -430,6 +430,7 @@ mod imp {
                         &agent_memory_embed::RERANK_BEST,
                         &agent_memory_embed::VERIFIER_V3,
                         &agent_memory_embed::VERIFIER_TINY_V3,
+                        &agent_memory_embed::CURATOR_0_5B_V3_Q8,
                         &agent_memory_embed::CURATOR_0_5B_V2_Q8,
                     ]
                     .map(|m| cache::cache_id(m).to_string()),

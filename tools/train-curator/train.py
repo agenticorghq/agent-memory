@@ -17,10 +17,16 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-import torch
-from peft import LoraConfig, get_peft_model
-from torch.utils.data import DataLoader, Dataset
-from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup
+try:
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from torch.utils.data import DataLoader, Dataset
+    from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup
+except ImportError:  # Allows MLX-only hosts to import shared eval helpers without PyTorch/PEFT.
+    torch = None  # type: ignore[assignment]
+    LoraConfig = get_peft_model = DataLoader = None  # type: ignore[assignment]
+    AutoModelForCausalLM = AutoTokenizer = get_cosine_schedule_with_warmup = None  # type: ignore[assignment]
+    Dataset = object  # type: ignore[assignment,misc]
 
 from dataset import POOL_EVAL, POOL_TRAIN, generate_split
 

@@ -37,11 +37,11 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 # System-1 5-class decision encoder (choose 87 MB verifier-v3 or 17.5 MB verifier-tiny-v3)
 agent-memoryd model install --name verifier-v3 --from ~/.cache/agent-memory/models/verifier-v3
 
-# Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab)
-agent-memoryd model install --name curator-0.5b-v2-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v2-q8
+# Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
+agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v3` (falling back to `verifier-tiny-v3`) and `curator-0.5b-v2-q8` automatically with zero manual file paths.
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v3` (falling back to `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -51,7 +51,7 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 
 ### Profile A · Fast Async-Only + Subconscious Distillation *(Recommended for Frontier-LLM Agents)*
 - **Live `Recall`:** `~3.7 ms` p50 (`0.0 ms` synchronous ML, `100%` recall@10).
-- **Background CPU:** `verifier-v3` (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v2-q8` distills captured conversation episodes asynchronously off-path.
+- **Background CPU:** `verifier-v3` (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
 
 ```toml
 [recall]

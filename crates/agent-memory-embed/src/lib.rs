@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex};
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 use tokenizers::{Tokenizer, TruncationParams};
 
-pub use manifest::{Manifest, CURATOR_0_5B_V2_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3};
+pub use manifest::{Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3};
 
 /// The environment variable naming the model directory.
 pub const MODEL_DIR_ENV: &str = "AGENT_MEMORY_MODEL_DIR";

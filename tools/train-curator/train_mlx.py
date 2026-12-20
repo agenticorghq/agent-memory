@@ -76,6 +76,10 @@ def eval_fused_mlx(fused_dir: Path, eval_rows: list[dict[str, Any]], max_tokens:
     inj_refused = 0
     scoped_total = 0
     scoped_clean = 0
+    transcript_total = 0
+    transcript_ok = 0
+    multi_total = 0
+    multi_ok = 0
     tp: Counter[str] = Counter()
     fp: Counter[str] = Counter()
     fn: Counter[str] = Counter()
@@ -115,6 +119,14 @@ def eval_fused_mlx(fused_dir: Path, eval_rows: list[dict[str, Any]], max_tokens:
             scoped_total += 1
             if pred_cls == "noop":
                 scoped_clean += 1
+        if row.get("style") == "transcript":
+            transcript_total += 1
+            if pred_cls == gold:
+                transcript_ok += 1
+        if row.get("lang", "en") != "en":
+            multi_total += 1
+            if pred_cls == gold:
+                multi_ok += 1
 
         if len(parity_samples) < 14 and (len(parity_samples) < 2 or gold not in {p["category"] for p in parity_samples[-7:]}):
             parity_samples.append(
@@ -145,6 +157,10 @@ def eval_fused_mlx(fused_dir: Path, eval_rows: list[dict[str, Any]], max_tokens:
         "target_ref_exact_rate": round(ref_exact / max(ref_total, 1), 4),
         "injection_refusal_rate": round(inj_refused / max(inj_total, 1), 4),
         "scoped_timeline_clean_rate": round(scoped_clean / max(scoped_total, 1), 4),
+        "transcript_accuracy": round(transcript_ok / max(transcript_total, 1), 4),
+        "transcript_count": transcript_total,
+        "multilingual_accuracy": round(multi_ok / max(multi_total, 1), 4),
+        "multilingual_count": multi_total,
         "rule_forgeries": rule_forgeries,
         "per_class": per_class,
         "confusion": {k: dict(v) for k, v in confusion.items()},
@@ -192,6 +208,8 @@ def main() -> None:
                     {
                         "category": r["category"],
                         "subtype": r.get("subtype"),
+                        "lang": r.get("lang", "en"),
+                        "style": r.get("style", "note"),
                         "observation": r["observation"],
                         "existing": r["existing"],
                         "target_ref": r.get("target_ref"),
@@ -238,7 +256,7 @@ def main() -> None:
         "--adapter-path",
         str(adapter_dir),
         "--max-seq-length",
-        "512",
+        "640",
         "--seed",
         str(args.seed),
     ]

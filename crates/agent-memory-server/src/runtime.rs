@@ -171,8 +171,13 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
             {
                 let cache = agent_memory_embed::cache::ModelCache::new(models_dir);
                 let cached_curator = cache
-                    .is_installed(&agent_memory_embed::CURATOR_0_5B_V2_Q8)
-                    .then(|| cache.dir_for(&agent_memory_embed::CURATOR_0_5B_V2_Q8));
+                    .is_installed(&agent_memory_embed::CURATOR_0_5B_V3_Q8)
+                    .then(|| cache.dir_for(&agent_memory_embed::CURATOR_0_5B_V3_Q8))
+                    .or_else(|| {
+                        cache
+                            .is_installed(&agent_memory_embed::CURATOR_0_5B_V2_Q8)
+                            .then(|| cache.dir_for(&agent_memory_embed::CURATOR_0_5B_V2_Q8))
+                    });
                 let dir = file
                     .path("curator.model_dir")
                     .or_else(|| std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV).map(PathBuf::from))

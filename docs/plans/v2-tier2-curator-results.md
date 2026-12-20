@@ -15,10 +15,12 @@ All training trajectories (`Pool A`, `6,000` scenarios) and evaluation trajector
 | `curator-0.5b-v1` (450 iters) | MLX BF16 (`n=600`) | 99.50% | 99.50% | **91.61%** | 92.8% | 93.8% | 87.8% | 85.2% | 33.3% | 3 (blocked by core) | 100.0% |
 | `curator-0.5b-v1` (`Q4_0` layers / `Q8_0` embed, `330.2 MiB`) | Pure-Rust CPU (`n=140`) | 85.00% | 85.00% | 84.32% | 86.8% | 98.1% | 100.0% | 80.4% | 33.3% | 1 (blocked by core) | 100.0% |
 | `curator-0.5b-v1` (`Q8_0` all, `500.8 MiB`) | Pure-Rust CPU (`n=140`) | 100.00% | 96.43% | **92.89%** | 95.1% | 98.1% | 91.4% | 91.1% | 33.3% | **0** | 100.0% |
-| `curator-0.5b-v2` (550 iters, hardened safety) | MLX BF16 (`n=600`) | **99.83%** | 99.83% | 85.26%* | **97.3%** | **98.6%** | **95.8%** | **92.6%** | **100.0%** | **0** | **100.0%** |
-| **`curator-0.5b-v2` (`Q8_0` all, `500.8 MiB`)** | **Pure-Rust CPU (`n=140`)** | **100.00%** | **97.86%** | **89.42%*** | **96.6%** | **98.2%** | **100.0%** | **94.55%** | **100.0%** | **0** | **100.0%** |
+| `curator-0.5b-v2` (550 iters, hardened safety) | MLX BF16 (`n=600`) | **99.83%** | 99.83% | 85.26%* | 97.3% | 98.6% | 95.8% | 92.6% | **100.0%** | **0** | **100.0%** |
+| `curator-0.5b-v2` (`Q8_0` all, `500.8 MiB`) | Pure-Rust CPU (`n=140`) | **100.00%** | 97.86% | 89.42%* | 96.6% | 98.2% | **100.0%** | 94.55% | **100.0%** | **0** | **100.0%** |
+| `curator-0.5b-v3` (650 iters, multi-turn + EN/ES/PT) | MLX BF16 (`n=600`) | **99.83%** | **99.83%** | **97.37%** | **99.6%** | **100.0%** | **99.3%** | **96.8%** | 97.7% | **0** | **100.0%** |
+| **`curator-0.5b-v3` (`Q8_0` all, `500.8 MiB`)** | **Pure-Rust CPU (`n=140`)** | **100.00%** | **100.00%** | **96.67%** | **100.0%** | **100.0%** | **100.0%** | **98.08%** | **100.0%** | **0** | **100.0%** |
 
-*\*In `v2`, `update_relationship` had only a single training phrasing (`"Working with <X>:"`) while Pool B used `"Relationship note about..."`, causing `update_relationship` recall to dip (`69.2%` F1) while every other core maintenance action jumped to `92–100%` F1. Multi-phrasing templates for `update_relationship` have been added to `tools/train-curator/dataset.py` for subsequent runs.*
+*\*In `v2`, `update_relationship` dipped to `69.2%` F1 from a single training phrasing. In **`curator-0.5b-v3`** (`7,500` Pool A scenarios with multi-phrasing relationships, `[user]/[assistant]` multi-turn transcripts matching `pipeline::distill`, and native ES/PT turns), `update_relationship` jumped to **`93.33%` MLX / `90.0%` pure-Rust CPU** (`+20.8–24.1 pts`), 7-class Macro-F1 climbed to **`97.37%` MLX / `96.67%` pure-Rust CPU** (`7/7` byte-exact BF16 parity, `100.0%` strict schema validity), multi-turn `[user]/[assistant]` transcripts hit **`97.32%` (`218/224`)**, and ES/PT multilingual scenarios hit **`99.04%` (`103/104`)** with `0` rule forgeries and `100.0%` scoped/timeline clean.*
 
 ---
 

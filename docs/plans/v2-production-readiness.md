@@ -106,3 +106,4 @@ Packaged uncompressed POSIX `ustar` archives (`COPYFILE_DISABLE=1`, zero AppleDo
 | `verifier-v3.tar` | `91,588,608` | `14c772a1c41edff8321cf80a091f8bb6c811f4fab0d2adfe959726b6c2e09648` | `1a5e95a1575a2152d6a35c66513e39fdff4b0ac1c8ca2be2c62a5eba607888e3` |
 | `verifier-tiny-v3.tar` | `18,266,624` | `734f9cbd4fc0c7dca06fd88e0bb0659819798ff3a37e523959fb007697aee63f` | `3efba21b405dd683a2ccf5af0977ed58eb71fd1904fee6a3a8b846a842bb01d1` |
 | `curator-0.5b-v2-q8.tar` | `536,566,784` | `b2cf8291846a33e9c636884b00616c01e7ae389c92bb3378d3e56b50cc8dee33` | `43fdc9ccb327ebd28ae36a95ab99525479e0c427bc7e5710d72c684d42fe8102` |
+| **`curator-0.5b-v3-q8.tar`** *(recommended)* | `536,566,784` | `936487aac55648774a6e0e6ad837e3e01f850f4542ec1e1070dd1ee0eb2dcb30` | `5b5b93dede7e2f82b1ad988b1ea33d9591b493ca75ffedb69a34a708fab98005` |

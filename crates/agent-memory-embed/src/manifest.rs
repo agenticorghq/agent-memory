@@ -253,6 +253,37 @@ pub const CURATOR_0_5B_V2_Q8: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// v3 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
+/// vocab, 500.8 MiB; multi-turn `[user]/[assistant]` transcripts, EN/ES/PT multilingual, 100% JSON
+/// syntax & schema validity, 96.7% pure-Rust CPU 7-class Macro-F1, 98.1% exact target-ref).
+pub const CURATOR_0_5B_V3_Q8: Manifest = Manifest {
+    model: "curator-0.5b-v3-q8",
+    repo: "agenticorghq/agent-memory-curator-0.5b-v3-q8",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: GGUF_WEIGHTS,
+            size: 525_142_080,
+            blake3: "cb243c4d0226c69216fdf71c65590b25e0df5ad01b01325b1b3db88c29d193b4",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 11_421_892,
+            blake3: "4626cfb950f52b57e5bd38f1f922112a41e99b2169c669f2323d22a581458de7",
+        },
+    ],
+    dims: 896,
+    pooling: "gguf",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 4096,
+    cls_id: 0,
+    sep_id: 0,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
 impl Manifest {
     pub fn file(&self, name: &str) -> Option<&ModelFile> {
         self.files.iter().find(|f| f.name == name)
