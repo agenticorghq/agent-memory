@@ -66,7 +66,7 @@ Evaluated on a disposable 100,000-memory indexed SQLite store (`granite-r2` + `v
 
 ---
 
-## 4. Slice 1 Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Benchmark (`T-A76`)
+## 4. Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Benchmark
 
 Completed all host-agnostic security, wire-contract, observability, packaging, and Linux `x86_64` deliverables with **0 new crates in `Cargo.lock`** and `#![forbid(unsafe_code)]`:
 
@@ -80,7 +80,7 @@ Completed all host-agnostic security, wire-contract, observability, packaging, a
 
 ### 4.2 Linux `x86_64` Profile A Benchmark (`granite-r2` + `verifier-v3` async + `curator-0.5b-v2-q8`)
 
-Measured inside `rust:slim-bookworm` (`--platform linux/amd64`, Linux `6.18.58 x86_64`, Rust `1.100.1`, 2 vCPUs) running under Rosetta 2 / QEMU `linux/amd64` emulation on an Apple M2 host. **Important hardware disclosure:** Binary compatibility, ELF sizes, `blake3` model loading, functional parity, and `/proc/<pid>/status` RSS/HWM are exact for `x86_64`; wall-clock compute latencies include `linux/amd64` translation overhead (native bare-metal `x86_64` AVX2 servers such as `EU-01`/`EU-02` run compute kernels ~10–15× faster, consistent with native ARM64 Docker `20.49 ms` / local `3.7 ms` Recall and `710 ms` Curator distillation).
+Measured inside `rust:slim-bookworm` (`--platform linux/amd64`, Linux `6.18.58 x86_64`, Rust `1.100.1`, 2 vCPUs) running under Rosetta 2 / QEMU `linux/amd64` emulation on an Apple M2 host. **Important hardware disclosure:** Binary compatibility, ELF sizes, `blake3` model loading, functional parity, and `/proc/<pid>/status` RSS/HWM are exact for `x86_64`; wall-clock compute latencies include `linux/amd64` translation overhead (native bare-metal `x86_64` AVX2 servers run compute kernels ~10–15× faster, consistent with native ARM64 Docker `20.49 ms` / local `3.7 ms` Recall and `710 ms` Curator distillation).
 
 | Measure (Linux `x86_64`, Profile A, all 3 models loaded) | Measured (`linux/amd64` emulated container) | Notes / Target |
 | --- | ---: | --- |
@@ -89,7 +89,7 @@ Measured inside `rust:slim-bookworm` (`--platform linux/amd64`, Linux `6.18.58 x
 | `Remember` server latency (`n=20`, `StatusOutput.metrics`) | **`p50 1.38 ms` / `p95 4.28 ms`** (`0` err) | `0 ms` live write ML |
 | `Capture` server latency (`n=1`, `StatusOutput.metrics`) | **`19.39 ms`** (`0` err) | Enqueues async `JobKind::Extract` |
 | `Status` server latency (`n=101`, `StatusOutput.metrics`) | **`p50 0.07 ms` / `p95 0.31 ms`** (`0` err) | Live `/proc/self/status` RSS |
-| Steady-state `Recall` server latency (`n=40`, `verify_on_read=false`) | **`p50 76.63 ms` / `p95 81.86 ms`** (`40/40` hits, `0` err) | Includes `linux/amd64` emulation overhead; native bare-metal `x86_64` AVX2 sign-off on `EU-01`/`EU-02` |
+| Steady-state `Recall` server latency (`n=40`, `verify_on_read=false`) | **`p50 76.63 ms` / `p95 81.86 ms`** (`40/40` hits, `0` err) | Includes `linux/amd64` emulation overhead; bare-metal `x86_64` AVX2 sign-off runs on target Linux hosts |
 | Steady-state `Recall` CLI e2e (`--strict-host-token --token-file`) | `p50 123.95 ms` / `p95 173.22 ms` / `p99 193.57 ms` | Includes per-call emulated process spawn |
 | Subconscious `Capture → curator-0.5b-v2-q8` distillation | **`1` episode → `1` lesson distilled** (`135.6 s` emulated) | Native Apple Silicon CPU baseline: `710 ms` p50 |
 | Steady-state daemon RSS (all 3 Profile A models loaded) | **`997.8 MiB` `VmRSS`** / **`1,019.7 MiB` `VmHWM`** | `StatusOutput.metrics.process_rss_bytes = 1,046,200,320 B` |

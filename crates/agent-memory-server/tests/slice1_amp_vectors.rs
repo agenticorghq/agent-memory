@@ -1,4 +1,4 @@
-//! T-A76 Slice 1 Prep — byte-exact AMP v1 wire golden test vectors, raw-UDS framing parity,
+//! v2.1 byte-exact AMP v1 wire golden test vectors, raw-UDS framing parity,
 //! `AgentExport` `blake3` footer verification, and non-destructive `AgentImport(as_agent)` cloning.
 #![forbid(unsafe_code)]
 

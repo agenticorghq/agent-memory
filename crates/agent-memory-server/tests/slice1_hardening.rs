@@ -1,4 +1,4 @@
-//! T-A76 Slice 1 Prep — strict host-token security hardening, multi-tenant primitives,
+//! v2.1 host-agnostic strict host-token security hardening, multi-tenant primitives,
 //! and privacy-safe runtime metrics + pilot/release telemetry.
 #![forbid(unsafe_code)]
 

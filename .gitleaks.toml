@@ -31,6 +31,8 @@ regexes = [
   '''amt_A{43}''',
   # The 32 bytes 00 01 02 ... 1f, base64url: the documented AMP sample (protocol 5).
   '''amt_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBka[A-Za-z0-9_-]*''',
+  # Deterministic placeholder token in the AMP v1 golden wire vectors fixture.
+  '''amt_golden_example_token_0+''',
 ]
 paths = [
   # `redact.rs` tests that a PEM block is redacted; the "key" is `MIIabc`.
