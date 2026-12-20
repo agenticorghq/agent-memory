@@ -23,6 +23,9 @@ pub struct Rng(pub u64);
 
 impl Rng {
     pub fn step(&mut self) -> u64 {
+        if self.0 == 0 {
+            self.0 = 0x9e37_79b9_7f4a_7c15;
+        }
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -30,11 +33,17 @@ impl Rng {
     }
 
     pub fn below(&mut self, n: usize) -> usize {
+        if n <= 1 {
+            return 0;
+        }
         (self.step() % n as u64) as usize
     }
 
     /// Zipf-ish: low indexes are more likely.
     pub fn zipf(&mut self, n: usize) -> usize {
+        if n <= 1 {
+            return 0;
+        }
         let a = self.below(n);
         let b = self.below(n);
         a.min(b).min(self.below(n))
@@ -137,6 +146,9 @@ pub fn vocabulary() -> Vec<String> {
 
 /// A query of `words` words from the vocabulary, cut to the 2,000-byte limit.
 pub fn query_of(vocab: &[String], rng: &mut Rng, words: usize) -> String {
+    if vocab.is_empty() || words == 0 {
+        return String::new();
+    }
     let q: Vec<&str> = (0..words).map(|_| vocab[rng.zipf(vocab.len())].as_str()).collect();
     let mut q = q.join(" ");
     q.truncate(1990);
@@ -153,6 +165,12 @@ pub fn populate(
     rng: &mut Rng,
     log: &mut dyn FnMut(String),
 ) -> Result<(), String> {
+    if n == 0 {
+        return Ok(());
+    }
+    if vocab.is_empty() {
+        return Err("vocabulary is empty".into());
+    }
     let mut texts = Vec::with_capacity(n);
     for _ in 0..n {
         let s: Vec<&str> = (0..12).map(|_| vocab[rng.zipf(vocab.len())].as_str()).collect();
@@ -231,4 +249,24 @@ pub fn populate(
     }
     log(format!("populated {n} memories in {:?}", t.elapsed()));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rng_and_query_of_never_panic_on_zero_or_empty_inputs() {
+        let mut rng = Rng(0);
+        assert_eq!(rng.below(0), 0);
+        assert_eq!(rng.below(1), 0);
+        assert_eq!(rng.zipf(0), 0);
+        assert_eq!(rng.zipf(1), 0);
+        assert!(rng.below(100) < 100);
+        assert!(query_of(&[], &mut rng, 5).is_empty());
+        let vocab = vocabulary();
+        assert!(!vocab.is_empty());
+        assert!(query_of(&vocab, &mut rng, 0).is_empty());
+        assert!(!query_of(&vocab, &mut rng, 4).is_empty());
+    }
 }

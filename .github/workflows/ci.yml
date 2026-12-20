@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "v2/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  rust-gates:
+    name: Format, codegen, engineering & tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format & whitespace checks
+        run: |
+          cargo fmt --all -- --check
+          git diff --check
+
+      - name: Protocol codegen parity check
+        run: cargo run --locked --release -p agent-memory-codegen -- check
+
+      - name: Engineering gates (closures, unsafe allowlist, file-size ratchet)
+        run: cargo test --locked -p agent-memory-testkit --test engineering
+
+      - name: Core, embed, extract, CLI & server unit/integration tests
+        run: |
+          cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile
+          cargo test --locked -p agent-memory-embed --lib
+          cargo test --locked -p agent-memory-extract
+          cargo test --locked -p agent-memory-cli
+          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test slice1_hardening --test slice1_amp_vectors
+          cargo test --locked -p agent-memory-testkit --lib latency_store
+          cargo test --locked -p agent-memory-bench --bin agent-memory-bench fleet
+
+      - name: Daemon embed feature check & light CLI size gate (<= 3 MiB)
+        run: |
+          cargo check --locked -p agent-memoryd --features embed
+          cargo build --locked --profile cli -p agent-memory
+          CLI_BYTES=$(stat -c%s target/cli/agent-memory)
+          echo "Stripped x86_64 light CLI size: ${CLI_BYTES} bytes"
+          test "${CLI_BYTES}" -le 3145728
