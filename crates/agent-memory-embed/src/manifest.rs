@@ -260,6 +260,46 @@ pub const VERIFIER_TINY_V3: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// v2.1 Calibrated Multilingual System-1 5-class decision encoder (mMiniLMv2-L6-H384 distilled
+/// from XLM-RoBERTa-Large + cross-tokenizer English KL-distillation from calibrated `verifier-v4`
+/// with 1:1 SQuADv2 same-paragraph hard negatives & entity-bank QA calibration, Apache-2.0):
+/// 250k BF16 paged vocabulary (`12 MiB` hot prefix RAM), `100.0%` ES/PT Pool B F1 (`560/560`),
+/// `98.8%` EN Pool B supersedes / `100.0%` contradicts / `99.7%` absent, `2.56e-6` pure-Rust
+/// parity vs PyTorch, **`166/176` (`94.32%`, beats 25k-line M19)** sealed blind `m19-independent`
+/// sync (`0` unsupported) and `166/176` 4-split sync (`+13` vs `verifier-v4-multilingual`).
+pub const VERIFIER_V4_1_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4.1-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4.1-multilingual",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 915,
+            blake3: "9a9431799e1ca23d71ee5adb4245846551dc175eae701f966da46cfb7a000334",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 235_994_092,
+            blake3: "e963281e8bf649ada45b3b6c53d8348ba740b4c5d37eb976076726160984fd57",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 17_082_832,
+            blake3: "847d1803e6c50e9e64e4367843d5417830b2145ab5eccd7cf6315969e130910d",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 0,
+    sep_id: 2,
+    pad_id: 1,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
 /// v2.1 Multilingual System-1 5-class decision encoder (mMiniLMv2-L6-H384 distilled from
 /// XLM-RoBERTa-Large + cross-tokenizer English KL-distillation from `verifier-v3`, Apache-2.0):
 /// 250k BF16 paged vocabulary (`12 MiB` hot prefix RAM), `100.0%` ES/PT Pool B F1, `98.8%` EN

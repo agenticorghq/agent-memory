@@ -428,6 +428,7 @@ mod imp {
                     [
                         &agent_memory_embed::RERANK_FAST,
                         &agent_memory_embed::RERANK_BEST,
+                        &agent_memory_embed::VERIFIER_V4_1_MULTILINGUAL,
                         &agent_memory_embed::VERIFIER_V4_MULTILINGUAL,
                         &agent_memory_embed::VERIFIER_V4,
                         &agent_memory_embed::VERIFIER_V3,

@@ -62,6 +62,7 @@ pub fn manifests() -> &'static [&'static Manifest] {
 /// managed in the same content-addressed blake3 cache.
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
+        &manifest::VERIFIER_V4_1_MULTILINGUAL,
         &manifest::VERIFIER_V4_MULTILINGUAL,
         &manifest::VERIFIER_V4,
         &manifest::VERIFIER_V3,
@@ -140,11 +141,12 @@ impl ModelCache {
             .all(|f| fs::metadata(d.join(f.name)).is_ok_and(|x| x.is_file() && x.len() == f.size))
     }
 
-    /// Returns the preferred installed System-1 verifier directory, preferring the multilingual
-    /// 5-class encoder (`verifier-v4-multilingual`) when installed, then calibrated `verifier-v4`,
-    /// then `verifier-v3`, then edge `verifier-tiny-v3`.
+    /// Returns the preferred installed System-1 verifier directory, preferring the calibrated
+    /// multilingual 5-class encoder (`verifier-v4.1-multilingual`, then `verifier-v4-multilingual`)
+    /// when installed, then calibrated `verifier-v4`, then `verifier-v3`, then edge `verifier-tiny-v3`.
     pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
         [
+            &manifest::VERIFIER_V4_1_MULTILINGUAL,
             &manifest::VERIFIER_V4_MULTILINGUAL,
             &manifest::VERIFIER_V4,
             &manifest::VERIFIER_V3,
@@ -476,6 +478,12 @@ mod tests {
         assert_eq!(
             cache.preferred_verifier_dir(),
             Some(cache.dir_for(&manifest::VERIFIER_V4_MULTILINGUAL))
+        );
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V4_1_MULTILINGUAL);
+        assert_eq!(
+            cache.preferred_verifier_dir(),
+            Some(cache.dir_for(&manifest::VERIFIER_V4_1_MULTILINGUAL))
         );
 
         let _ = fs::remove_dir_all(&root);
