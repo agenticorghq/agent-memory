@@ -139,6 +139,54 @@ impl ::prost::Name for StatusOutput {
         "/agentmemory.v1.StatusOutput".into()
     }
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReconcileInput {
+    #[prost(string, tag = "1")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(uint32, optional, tag = "2")]
+    pub max_neighbors: ::core::option::Option<u32>,
+}
+impl ::prost::Name for ReconcileInput {
+    const NAME: &'static str = "ReconcileInput";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.ReconcileInput".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.ReconcileInput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReconcileOutput {
+    #[prost(uint32, tag = "1")]
+    pub added: u32,
+    #[prost(uint32, tag = "2")]
+    pub superseded: u32,
+    #[prost(uint32, tag = "3")]
+    pub conflicts_flagged: u32,
+    #[prost(uint32, tag = "4")]
+    pub relationships_updated: u32,
+    #[prost(uint32, tag = "5")]
+    pub identity_proposed: u32,
+    #[prost(uint32, tag = "6")]
+    pub procedures_upserted: u32,
+    #[prost(uint32, tag = "7")]
+    pub rejected: u32,
+    #[prost(string, repeated, tag = "8")]
+    pub refs: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag = "9")]
+    pub text: ::prost::alloc::string::String,
+}
+impl ::prost::Name for ReconcileOutput {
+    const NAME: &'static str = "ReconcileOutput";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.ReconcileOutput".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.ReconcileOutput".into()
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum RuleVia {
@@ -849,46 +897,4 @@ pub struct ServerRef {
     pub urls: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag = "3")]
     pub tls_pins: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-}
-impl ::prost::Name for ServerRef {
-    const NAME: &'static str = "ServerRef";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.ServerRef".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.ServerRef".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct AgentIdentity {
-    #[prost(string, tag = "1")]
-    pub schema: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub handle: ::prost::alloc::string::String,
-    #[prost(string, tag = "3")]
-    pub agent_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "4")]
-    pub display_name: ::prost::alloc::string::String,
-    #[prost(message, optional, tag = "5")]
-    pub server: ::core::option::Option<ServerRef>,
-    #[prost(message, optional, tag = "6")]
-    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
-}
-impl ::prost::Name for AgentIdentity {
-    const NAME: &'static str = "AgentIdentity";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.AgentIdentity".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.AgentIdentity".into()
-    }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct EnrollCreate {
-    #[prost(string, tag = "1")]
-    pub handle: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub display_name: ::prost::alloc::string::String,
 }

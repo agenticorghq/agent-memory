@@ -12,6 +12,7 @@ pub mod appraise;
 pub mod consolidate;
 pub mod control;
 pub mod decay;
+pub mod distill;
 pub mod encode;
 pub mod jobs;
 pub mod link;

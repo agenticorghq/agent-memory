@@ -155,7 +155,8 @@ pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memor
     Ok(Arc::new(e))
 }
 
-fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig) -> Result<Engine, String> {
+fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
+    let _ = models_dir;
     let mode = file.str("curator.mode");
     match mode {
         Some("off") => Ok(engine),
@@ -168,9 +169,14 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig) -> Resu
         Some("local") | None => {
             #[cfg(feature = "embed")]
             {
+                let cache = agent_memory_embed::cache::ModelCache::new(models_dir);
+                let cached_curator = cache
+                    .is_installed(&agent_memory_embed::CURATOR_0_5B_V2_Q8)
+                    .then(|| cache.dir_for(&agent_memory_embed::CURATOR_0_5B_V2_Q8));
                 let dir = file
                     .path("curator.model_dir")
                     .or_else(|| std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV).map(PathBuf::from))
+                    .or(cached_curator)
                     .filter(|p| !p.as_os_str().is_empty());
                 if let Some(dir) = dir {
                     let max_tokens = file
@@ -185,7 +191,10 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig) -> Resu
                         .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
                 } else if mode == Some("local") {
-                    return Err("curator.mode = \"local\" requires curator.model_dir or AGENT_MEMORY_CURATOR_DIR".into());
+                    return Err(
+                        "curator.mode = \"local\" requires curator.model_dir, AGENT_MEMORY_CURATOR_DIR, or `agent-memoryd model install --name curator-0.5b-v2-q8 --from <dir|tar>`"
+                            .into(),
+                    );
                 }
             }
             #[cfg(not(feature = "embed"))]
@@ -315,19 +324,31 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         _ => None,
     };
+    let models_dir = layout.root.join("models");
     #[cfg(feature = "embed")]
-    if let Some(dir) = cfg
-        .file
-        .path("recall.verifier_model_dir")
-        .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
-        .filter(|p| !p.as_os_str().is_empty())
-    {
-        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+    if let Some(dir) = {
+        let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);
+        let cached_verifier = if cache.is_installed(&agent_memory_embed::VERIFIER_V3) {
+            Some(cache.dir_for(&agent_memory_embed::VERIFIER_V3))
+        } else if cache.is_installed(&agent_memory_embed::VERIFIER_TINY_V3) {
+            Some(cache.dir_for(&agent_memory_embed::VERIFIER_TINY_V3))
+        } else {
+            None
+        };
+        cfg.file
+            .path("recall.verifier_model_dir")
+            .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
+            .or(cached_verifier)
+            .filter(|p| !p.as_os_str().is_empty())
+    } {
+        // Bound verifier thread pool to 2 threads (matching rerank_loader.rs::THREADS) so
+        // 2-vCPU containers never oversubscribe across Granite + SQLite + Verifier.
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(2));
         let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
     }
-    engine = attach_curator(engine, &cfg.file)?;
+    engine = attach_curator(engine, &cfg.file, &models_dir)?;
     #[cfg(feature = "embed")]
     let rerank = if rerank_on {
         use agent_memory_embed::rerank::ManagedReranker;
@@ -352,7 +373,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     };
     #[cfg(not(feature = "embed"))]
     {
-        engine = attach_curator(engine, &cfg.file)?;
+        engine = attach_curator(engine, &cfg.file, &models_dir)?;
     }
     #[cfg(not(feature = "embed"))]
     if cfg.file.has("recall.rerank_model_dir") || cfg.file.has("recall.rerank_best_model_dir") {
@@ -368,10 +389,6 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         agent_memory_platform::malloc_trim();
     })));
     let housekeeper = crate::fleet::Housekeeper::start(engine.clone(), Some(layout.root.clone()));
-    let extract_worker = worker_plan.map(|mut p| {
-        p.workspace = workspace.clone();
-        crate::extract_worker::ExtractWorker::start(engine.clone(), p)
-    });
     agent_memory_platform::fs::ensure_private_dir(&layout.server_dir()).map_err(|e| format!("server directory: {e}"))?;
     let auth = Arc::new(Auth::open(
         backend.clone(),
@@ -404,6 +421,12 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     };
     let gateway_engine = engine.clone();
     let background = Background::start(engine.clone());
+    let extract_worker = worker_plan.map(|mut p| {
+        if let crate::extract_worker::WorkerPlan::Command { workspace: ref mut ws, .. } = p {
+            *ws = workspace.clone();
+        }
+        crate::extract_worker::ExtractWorker::start(engine.clone(), p, Some(background.clone()))
+    });
     let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
     // The environment's window (read by `tls_rotation`) wins over the file's.
     if std::env::var_os("AGENT_MEMORY_TLS_ROTATE_WINDOW_S").is_none() {

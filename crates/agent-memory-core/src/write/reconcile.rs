@@ -655,3 +655,107 @@ fn propose_core(
     txn.update_cores(&[ch])?;
     Ok(Some(cref))
 }
+
+/// RPC handler for `Reconcile`: consciously reconciles an observation, runbook, or relationship
+/// update against active memories using the configured [`MemoryCurator`] outside any write txn,
+/// then commits all validated actions atomically with full idempotency support.
+pub fn handle(ctx: &mut crate::dispatch::Ctx, raw: &[u8]) -> Result<crate::dispatch::Output, ApiError> {
+    use agent_memory_proto::v1::{ReconcileInput, ReconcileOutput};
+    use prost::Message;
+
+    let inp: ReconcileInput = crate::dispatch::decode_input(raw)?;
+    ctx.set_input(&inp);
+    let text = inp.text.trim();
+    if text.is_empty() || text.len() > 32 * 1024 {
+        return Err(ApiError::invalid("text", "text must be 1 to 32768 bytes"));
+    }
+    let Some(curator) = ctx.engine.curator().filter(|c| c.ready()) else {
+        return Err(ApiError::unsupported(
+            "no memory curator is configured on this server (set [curator] mode = \"local\" or \"command\")",
+        ));
+    };
+    let max_existing = inp.max_neighbors.unwrap_or(24).clamp(1, 64) as usize;
+    let store = ctx.store()?.clone();
+    let now = ctx.now;
+    let existing: Vec<crate::ports::ExistingMemoryView> = {
+        let txn = store.read()?;
+        let mut q = MemoryQuery::new(MemoryFilter::current(now));
+        q.limit = max_existing as u32;
+        txn.query(&q)?
+            .items
+            .into_iter()
+            .filter(|m| !m.is_rule())
+            .map(|m| {
+                let kind = m.kind();
+                crate::ports::ExistingMemoryView {
+                    r#ref: m.r#ref,
+                    kind,
+                    text: m.text,
+                    valid_from_ms: m.valid_from,
+                }
+            })
+            .collect()
+    };
+    let actions = curator
+        .reconcile(text, &existing)
+        .map_err(|e| ApiError::internal(format!("curator: {e}")))?;
+
+    if ctx.meta.dry_run {
+        let mut preview = ReconcileOutput::default();
+        for a in &actions {
+            match a {
+                CuratorAction::Add { .. } => preview.added += 1,
+                CuratorAction::Supersede { .. } => preview.superseded += 1,
+                CuratorAction::FlagConflict { .. } => preview.conflicts_flagged += 1,
+                CuratorAction::UpdateRelationship { .. } => preview.relationships_updated += 1,
+                CuratorAction::ProposeIdentity { .. } => preview.identity_proposed += 1,
+                CuratorAction::UpsertProcedure { .. } => preview.procedures_upserted += 1,
+            }
+        }
+        preview.text = format_reconcile_text(&preview, true);
+        let mut out = crate::dispatch::Output::new(&preview);
+        out.text = Some(preview.text);
+        return Ok(out);
+    }
+
+    let ids = ctx.engine.ids().clone();
+    let obs_owned = text.to_string();
+    let actor = format!("curator:{}", ctx.caller.credential);
+    let (applied, revision) = crate::dispatch::idempotency::write(ctx, crate::runtime::lanes::Priority::Foreground, move |txn| {
+        let rep = apply_observation_actions(txn, &obs_owned, &actions, &ids, now, &actor)?;
+        let mut out = ReconcileOutput {
+            added: rep.added,
+            superseded: rep.superseded,
+            conflicts_flagged: rep.conflicts_flagged,
+            relationships_updated: rep.relationships_updated,
+            identity_proposed: rep.identity_proposed,
+            procedures_upserted: rep.procedures_upserted,
+            rejected: rep.rejected,
+            refs: rep.refs.clone(),
+            text: String::new(),
+        };
+        out.text = format_reconcile_text(&out, false);
+        Ok(crate::dispatch::idempotency::Done {
+            data: out.encode_to_vec(),
+            affected: rep.refs,
+        })
+    })?;
+    let mut out = applied.output(revision);
+    if let Ok(decoded) = ReconcileOutput::decode(out.data.as_slice()) {
+        out.text = Some(decoded.text);
+    }
+    Ok(out)
+}
+
+fn format_reconcile_text(o: &agent_memory_proto::v1::ReconcileOutput, dry_run: bool) -> String {
+    let prefix = if dry_run { "dry-run" } else { "ok" };
+    let refs = if o.refs.is_empty() {
+        String::new()
+    } else {
+        format!(" refs=[{}]", o.refs.join(", "))
+    };
+    format!(
+        "{prefix} added={} superseded={} conflicts={} procedures={} relationships={} identity={} rejected={}{refs}\n",
+        o.added, o.superseded, o.conflicts_flagged, o.procedures_upserted, o.relationships_updated, o.identity_proposed, o.rejected,
+    )
+}

@@ -31,6 +31,7 @@ enum Command {
     AgentMove,
     Spool,
     Primer,
+    Mcp,
     Help,
     Version,
 }
@@ -69,6 +70,7 @@ fn find_command(args: &[String]) -> Result<Command, Usage> {
     Ok(match first {
         "help" => Command::Help,
         "primer" => Command::Primer,
+        "mcp" => Command::Mcp,
         "init" => Command::Init,
         "login" => Command::Login,
         "logout" => Command::Logout,
@@ -127,7 +129,9 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
             io.say(&help::verb_page(op));
             0
         }
-        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool | Command::AdminKeyAdd if wants_help => {
+        Command::Init | Command::Login | Command::Logout | Command::Whoami | Command::Spool | Command::AdminKeyAdd | Command::Mcp
+            if wants_help =>
+        {
             let name = args.iter().find(|a| !a.starts_with('-')).map_or("", String::as_str);
             io.say(help::command_page(name).unwrap_or(help::HELP));
             0
@@ -138,6 +142,7 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
         Command::Whoami => account::whoami(env, io, &args),
         Command::Spool => account::spool(env, io, &args),
         Command::AdminKeyAdd => crate::enroll::admin_key_add(env, io, &args),
+        Command::Mcp => crate::mcp::run(env, io, &args),
         Command::AgentMove if wants_help => {
             io.say(help::AGENT_MOVE);
             0

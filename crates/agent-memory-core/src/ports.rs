@@ -312,6 +312,12 @@ pub trait Verifier: Send + Sync {
     fn ready(&self) -> bool;
     /// Batch-scores `(left, right)` text pairs; returns one [`VerifierScores`] per pair.
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError>;
+    /// Bounded-wait batch scoring for latency-sensitive synchronous `Recall` reads.
+    /// Returns `Ok(None)` when the verifier CPU slot is saturated beyond `max_wait`, allowing
+    /// `Recall` to shed sync verification (`verifier_late`) cleanly without starving readers.
+    fn verify_within(&self, pairs: &[(&str, &str)], _max_wait: std::time::Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        self.verify(pairs).map(Some)
+    }
 }
 
 /// Snapshot view of an active memory supplied to a background [`MemoryCurator`].

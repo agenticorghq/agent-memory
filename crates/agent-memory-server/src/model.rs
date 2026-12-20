@@ -280,13 +280,14 @@ mod imp {
             }
         }
 
-        /// Installs from a directory or a tar archive, verifies, loads.
-        pub fn install_from(&self, src: &Path) -> Result<(), ApiError> {
-            let m = self.manifest();
+        /// Installs `manifest` from a directory or a tar archive, verifies, and reloads if active embedder.
+        pub fn install_manifest_from(&self, m: &'static Manifest, src: &Path) -> Result<(), ApiError> {
             self.cache
                 .install_from(m, src, &mut |_, _| {})
                 .map_err(|e| ApiError::invalid("from", e.to_string()))?;
-            self.load();
+            if self.manifest().model == m.model {
+                self.load();
+            }
             Ok(())
         }
 
@@ -368,23 +369,37 @@ mod imp {
         let bad = |_| ApiError::invalid("input", "the input does not decode");
         match spec.name {
             "ModelList" => {
-                let models: Vec<ModelInfo> = cache::manifests().iter().map(|m| svc.info(m)).collect();
+                let models: Vec<ModelInfo> = cache::manifests()
+                    .iter()
+                    .chain(cache::auxiliary_manifests().iter())
+                    .map(|m| svc.info(m))
+                    .collect();
                 let mut text = models.iter().map(line).collect::<Vec<_>>().join("\n");
                 text.push_str("\nLICENSE (Apache-2.0) and NOTICE ship with agent-memoryd");
                 done(&ModelListOutput { models }, text)
             }
             "ModelInstall" => {
                 let i = ModelInstallInput::decode(input).map_err(bad)?;
-                if let Some(name) = i.name.as_deref() {
-                    if cache::manifest_by_name(name).is_none() {
-                        return Err(ApiError::not_found(format!("no model named {name}")));
+                let target = match i.name.as_deref() {
+                    Some(name) => cache::installable_manifest(name).ok_or_else(|| ApiError::not_found(format!("no model named {name}")))?,
+                    None => svc.manifest(),
+                };
+                match i.from.as_deref() {
+                    Some(src) => svc.install_manifest_from(target, Path::new(src))?,
+                    None => {
+                        if cache::manifest_by_name(target.model).is_none() {
+                            return Err(ApiError::invalid(
+                                "from",
+                                format!(
+                                    "{} requires --from <dir|tar> (or package via tools/package-models.sh)",
+                                    target.model
+                                ),
+                            ));
+                        }
+                        svc.request_download(i.mirror.clone());
                     }
                 }
-                match i.from.as_deref() {
-                    Some(src) => svc.install_from(Path::new(src))?,
-                    None => svc.request_download(i.mirror.clone()),
-                }
-                let info = svc.info(svc.manifest());
+                let info = svc.info(target);
                 done(&ModelInstallOutput { model: Some(info.clone()) }, line(&info))
             }
             "ModelUse" => {
@@ -408,8 +423,17 @@ mod imp {
                 // SPEC: "no store references" needs the stores' embedding spaces (P1b); until then
                 // the active model and the loaded one are kept and everything else goes.
                 let mut keep = vec![cache::cache_id(svc.manifest()).to_string()];
-                // The cross-encoders of recall §3.7 stay too.
-                keep.extend([&agent_memory_embed::RERANK_FAST, &agent_memory_embed::RERANK_BEST].map(|m| cache::cache_id(m).to_string()));
+                // The cross-encoders of recall §3.7 and v2 System-1/System-2 models stay too.
+                keep.extend(
+                    [
+                        &agent_memory_embed::RERANK_FAST,
+                        &agent_memory_embed::RERANK_BEST,
+                        &agent_memory_embed::VERIFIER_V3,
+                        &agent_memory_embed::VERIFIER_TINY_V3,
+                        &agent_memory_embed::CURATOR_0_5B_V2_Q8,
+                    ]
+                    .map(|m| cache::cache_id(m).to_string()),
+                );
                 let rep = svc.cache.gc(&keep);
                 done(
                     &ModelGcOutput {

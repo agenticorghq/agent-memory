@@ -1,8 +1,10 @@
-//! The built-in extraction worker (ingestion §7.1, P2 C1). With `[worker] extractor = "command"`
-//! the server turns on extraction jobs and runs one worker thread in-process: it claims jobs of
-//! every agent through the engine's worker operations, runs `worker.command` for each, and submits
-//! the output to the validator. With `extractor = "none"` (the default) no job is created and the
-//! thread is not started; `http` is the extract crate's feature and is not in this build.
+//! The built-in extraction / subconscious episode distillation worker (ingestion §7.1, P2 C1, v2):
+//! - `[worker] extractor = "command"` runs the external `episode-extraction/1` command worker.
+//! - `[worker] extractor = "curator"` (also automatic when `[curator] mode = "local"|"command"`
+//!   and `worker.extractor` is unset) runs the built-in subconscious episode distiller, claiming
+//!   `JobKind::Extract` jobs from captured conversations/hooks and reconciling them off-path
+//!   through `engine.curator()` without blocking live `Capture` / `Remember` / `Recall`.
+//! - `[worker] extractor = "none"` disables episode extraction jobs.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -14,6 +16,7 @@ use agent_memory_extract::prompt::Profile;
 use agent_memory_extract::{CommandExtractor, Worker};
 
 use crate::config_file::FileConfig;
+use crate::pipeline::Background;
 
 /// How long the thread waits before claiming again when no job was ready.
 const IDLE: Duration = Duration::from_secs(1);
@@ -22,27 +25,52 @@ pub const TIMEOUT_S: i64 = 120;
 
 /// What `[worker]` asks for.
 #[derive(Clone)]
-pub struct WorkerPlan {
-    pub extractor: CommandExtractor,
-    pub profile: Profile,
-    /// C4c: `[workspace] roots`, so the worker also projects workspace documents.
-    pub workspace: Option<Arc<dyn agent_memory_core::workspace::Workspace>>,
+pub enum WorkerPlan {
+    Command {
+        extractor: CommandExtractor,
+        profile: Profile,
+        /// C4c: `[workspace] roots`, so the worker also projects workspace documents.
+        workspace: Option<Arc<dyn agent_memory_core::workspace::Workspace>>,
+    },
+    /// v2 subconscious episode distillation through the engine's configured `ports::MemoryCurator`.
+    Curator,
 }
 
 impl std::fmt::Debug for WorkerPlan {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("WorkerPlan")
-            .field("extractor", &self.extractor)
-            .field("profile", &self.profile)
-            .field("workspace", &self.workspace.is_some())
-            .finish()
+        match self {
+            WorkerPlan::Command {
+                extractor,
+                profile,
+                workspace,
+            } => f
+                .debug_struct("WorkerPlan::Command")
+                .field("extractor", extractor)
+                .field("profile", profile)
+                .field("workspace", &workspace.is_some())
+                .finish(),
+            WorkerPlan::Curator => f.write_str("WorkerPlan::Curator"),
+        }
     }
 }
 
-/// Reads `[worker]`: `None` without an extractor, an error for one this build cannot run.
+/// Reads `[worker]` (and `[curator]` for default subconscious episode distillation):
+/// `None` without an extractor, an error for one this build cannot run.
 pub fn plan(file: &FileConfig) -> Result<Option<WorkerPlan>, String> {
-    match file.str("worker.extractor").unwrap_or("none") {
+    let curator_enabled = matches!(file.str("curator.mode"), Some("local" | "command"));
+    let choice = match file.str("worker.extractor") {
+        Some(v) => v,
+        None if curator_enabled => "curator",
+        None => "none",
+    };
+    match choice {
         "none" => Ok(None),
+        "curator" => {
+            if !curator_enabled {
+                return Err("worker.extractor = \"curator\" requires [curator] mode = \"local\" or \"command\"".into());
+            }
+            Ok(Some(WorkerPlan::Curator))
+        }
         "command" => {
             let argv = file.strs("worker.command").unwrap_or_default();
             let timeout = Duration::from_secs(file.int("worker.timeout_s").unwrap_or(TIMEOUT_S) as u64);
@@ -51,15 +79,13 @@ pub fn plan(file: &FileConfig) -> Result<Option<WorkerPlan>, String> {
                 Some("conversation") => Profile::Conversation,
                 _ => Profile::Agent,
             };
-            Ok(Some(WorkerPlan {
+            Ok(Some(WorkerPlan::Command {
                 extractor,
                 profile,
                 workspace: None,
             }))
         }
-        other => Err(format!(
-            "worker.extractor = {other:?}: this build runs only the command extractor (or none)"
-        )),
+        other => Err(format!("worker.extractor = {other:?}: this build runs command, curator, or none")),
     }
 }
 
@@ -70,30 +96,54 @@ pub struct ExtractWorker {
 }
 
 impl ExtractWorker {
-    pub fn start(engine: Arc<Engine>, plan: WorkerPlan) -> Arc<ExtractWorker> {
+    pub fn start(engine: Arc<Engine>, plan: WorkerPlan, background: Option<Arc<Background>>) -> Arc<ExtractWorker> {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
+        let name = match plan {
+            WorkerPlan::Command { .. } => "extract-worker",
+            WorkerPlan::Curator => "curator-worker",
+        };
         let handle = std::thread::Builder::new()
-            .name("extract-worker".into())
-            .spawn(move || {
-                let mut worker = Worker::new(&engine, &plan.extractor, "builtin");
-                worker.profile = plan.profile;
-                worker.workspace = plan.workspace.clone();
-                while !flag.load(Ordering::Relaxed) {
-                    let (stats, reports) = worker.run(1, &[]);
-                    for r in reports.iter().filter(|r| r.error.is_some()) {
-                        eprintln!(
-                            "agent-memoryd: extraction job {} of {}: {}",
-                            r.job,
-                            r.agent,
-                            r.error.as_deref().unwrap_or("")
-                        );
+            .name(name.into())
+            .spawn(move || match plan {
+                WorkerPlan::Command {
+                    extractor,
+                    profile,
+                    workspace,
+                } => {
+                    let mut worker = Worker::new(&engine, &extractor, "builtin");
+                    worker.profile = profile;
+                    worker.workspace = workspace;
+                    while !flag.load(Ordering::Relaxed) {
+                        let (stats, reports) = worker.run(1, &[]);
+                        for r in reports.iter().filter(|r| r.error.is_some()) {
+                            eprintln!(
+                                "agent-memoryd: extraction job {} of {}: {}",
+                                r.job,
+                                r.agent,
+                                r.error.as_deref().unwrap_or("")
+                            );
+                        }
+                        if stats.jobs == 0 {
+                            sleep_idle(&flag);
+                        }
                     }
-                    if stats.jobs == 0 {
-                        let mut waited = Duration::ZERO;
-                        while waited < IDLE && !flag.load(Ordering::Relaxed) {
-                            std::thread::sleep(Duration::from_millis(50));
-                            waited += Duration::from_millis(50);
+                }
+                WorkerPlan::Curator => {
+                    while !flag.load(Ordering::Relaxed) {
+                        match agent_memory_core::pipeline::distill::run_all_agents(&engine, 2) {
+                            Ok(done) if !done.is_empty() => {
+                                if let Some(bg) = &background {
+                                    for (agent, _) in done {
+                                        bg.notify(&agent);
+                                    }
+                                }
+                            }
+                            Ok(_) => sleep_idle(&flag),
+                            Err(e) => {
+                                eprintln!("agent-memoryd: curator episode worker: {e}");
+                                sleep_idle(&flag);
+                            }
                         }
                     }
                 }
@@ -110,6 +160,14 @@ impl ExtractWorker {
         if let Some(h) = self.handle.lock().ok().and_then(|mut h| h.take()) {
             let _ = h.join();
         }
+    }
+}
+
+fn sleep_idle(flag: &AtomicBool) {
+    let mut waited = Duration::ZERO;
+    while waited < IDLE && !flag.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(50));
+        waited += Duration::from_millis(50);
     }
 }
 

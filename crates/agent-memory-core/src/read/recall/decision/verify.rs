@@ -147,7 +147,17 @@ pub(super) fn run(
         return offline_fallback(plan, scoped, snippets, lex, operator);
     };
 
-    neural_verify(plan, clock, scoped, snippets, speakers, v, verifier_top, operator, proof)
+    let max_wait = deadline
+        .map(|d| d.saturating_duration_since(Instant::now()) / 3)
+        .unwrap_or_else(|| Duration::from_millis(25))
+        .clamp(Duration::from_millis(5), Duration::from_millis(25));
+    match neural_verify(plan, clock, scoped, snippets, speakers, v, verifier_top, max_wait, operator, proof) {
+        Some(decision) => decision,
+        None => {
+            degraded.push("verifier_late".to_string());
+            offline_fallback(plan, scoped, snippets, lex, operator)
+        }
+    }
 }
 
 fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]) -> Decision {
@@ -236,9 +246,10 @@ fn neural_verify(
     speakers: &Speakers,
     verifier: &dyn Verifier,
     verifier_top: usize,
+    max_wait: Duration,
     operator: &mut Operator,
     proof: &mut Proof,
-) -> Decision {
+) -> Option<Decision> {
     let max_mems = verifier_top.clamp(2, 16);
     let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
     let snip_cands: Vec<(usize, &Snippet)> = snippets
@@ -249,7 +260,7 @@ fn neural_verify(
         .collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
-        return Decision::Abstain;
+        return Some(Decision::Abstain);
     }
 
     // Multi-hop bridge pairs sharing a graph bridge node (direct + bridged concatenated into one
@@ -310,8 +321,10 @@ fn neural_verify(
 
     let pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
     proof.review.considered = pairs.len();
-    let Ok(scores) = verifier.verify(&pairs) else {
-        return Decision::Abstain;
+    let scores = match verifier.verify_within(&pairs, max_wait) {
+        Ok(Some(s)) => s,
+        Ok(None) => return None,
+        Err(_) => return Some(Decision::Abstain),
     };
     proof.review.scored = scores.len();
 
@@ -358,7 +371,7 @@ fn neural_verify(
     if let Some((first, last, _)) = best_cmp {
         *operator = Operator::Time;
         proof.review.result = ReviewResult::Assertion;
-        return Decision::Pair([first.rid, last.rid]);
+        return Some(Decision::Pair([first.rid, last.rid]));
     }
 
     // Verified 2-hop graph bridge chain: preferred when the joint chain answers what neither hop
@@ -368,7 +381,7 @@ fn neural_verify(
         if supported_mems.is_empty() || hop_sc.support >= top_single - 0.05 {
             *operator = Operator::Linked;
             proof.review.result = ReviewResult::Assertion;
-            return Decision::Linked([a.rid, b.rid]);
+            return Some(Decision::Linked([a.rid, b.rid]));
         }
     }
 
@@ -379,10 +392,10 @@ fn neural_verify(
             context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
             *operator = Operator::Context;
             proof.review.result = ReviewResult::Context;
-            return Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect());
+            return Some(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
         }
         proof.review.result = ReviewResult::NoWitness;
-        return Decision::Abstain;
+        return Some(Decision::Abstain);
     }
 
     // Corroborated first-person authored snippet + matching memory fact packed atomically.
@@ -397,7 +410,7 @@ fn neural_verify(
             }) {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Corroborated;
-                return Decision::Corroborated(fact.rid, ep_idx);
+                return Some(Decision::Corroborated(fact.rid, ep_idx));
             }
         }
     }
@@ -409,7 +422,7 @@ fn neural_verify(
         if let (Some((a, _)), Some((b, _))) = (hop1, hop2) {
             *operator = Operator::Linked;
             proof.review.result = ReviewResult::Assertion;
-            return Decision::Linked([a.rid, b.rid]);
+            return Some(Decision::Linked([a.rid, b.rid]));
         }
     }
 
@@ -429,7 +442,7 @@ fn neural_verify(
             };
             *operator = Operator::Time;
             proof.review.result = ReviewResult::Assertion;
-            return Decision::Pair([first, last]);
+            return Some(Decision::Pair([first, last]));
         }
     }
 
@@ -452,11 +465,11 @@ fn neural_verify(
         {
             *operator = Operator::Conflict;
             proof.review.result = ReviewResult::Competing;
-            return Decision::Supported {
+            return Some(Decision::Supported {
                 memories: vec![a, b],
                 snippets: vec![],
                 conflict: true,
-            };
+            });
         }
     }
 
@@ -468,18 +481,22 @@ fn neural_verify(
         let same_triple_slot = a.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate))
             == b.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate));
         if a.rid != b.rid && !distinct_day_events && same_triple_slot {
-            let pair_scores = verifier.verify(&[(&a.text, &b.text), (&b.text, &a.text)]).unwrap_or_default();
+            let pair_scores = verifier
+                .verify_within(&[(&a.text, &b.text), (&b.text, &a.text)], max_wait)
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             let max_contra = pair_scores.iter().map(|s| s.contradict).fold(0.0f32, f32::max);
             let min_contra = pair_scores.iter().map(|s| s.contradict).fold(1.0f32, f32::min);
             let max_entail = pair_scores.iter().map(|s| s.support).fold(0.0f32, f32::max);
             if max_contra >= CONTRADICT_PEAK_FLOOR && min_contra >= CONTRADICT_BOTH_FLOOR {
                 *operator = Operator::Conflict;
                 proof.review.result = ReviewResult::Competing;
-                return Decision::Supported {
+                return Some(Decision::Supported {
                     memories: vec![a.rid, b.rid],
                     snippets: vec![],
                     conflict: true,
-                };
+                });
             }
             if max_entail < 0.55
                 && sa.support >= AMBIGUOUS_FLOOR
@@ -489,7 +506,7 @@ fn neural_verify(
             {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Competing;
-                return Decision::Alternatives([a.rid, b.rid]);
+                return Some(Decision::Alternatives([a.rid, b.rid]));
             }
         }
     }
@@ -507,7 +524,7 @@ fn neural_verify(
     } else {
         vec![]
     };
-    Decision::selected(mems, snips)
+    Some(Decision::selected(mems, snips))
 }
 
 #[cfg(test)]

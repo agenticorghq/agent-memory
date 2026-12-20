@@ -86,6 +86,9 @@ message LogoutResponse { ResponseMeta meta = 1; Error error = 2; LogoutOutput da
 message CaptureRequest { RequestMeta meta = 1; CaptureInput input = 2; }
 message CaptureResponse { ResponseMeta meta = 1; Error error = 2; CaptureOutput data = 3; }
 
+message ReconcileRequest { RequestMeta meta = 1; ReconcileInput input = 2; }
+message ReconcileResponse { ResponseMeta meta = 1; Error error = 2; ReconcileOutput data = 3; }
+
 message FeedbackRequest { RequestMeta meta = 1; FeedbackInput input = 2; }
 message FeedbackResponse { ResponseMeta meta = 1; Error error = 2; FeedbackOutput data = 3; }
 

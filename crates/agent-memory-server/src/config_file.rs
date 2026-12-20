@@ -106,7 +106,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("curator.max_tokens", Kind::Int(16, 512), true),
     ("curator.threads", Kind::Int(1, 16), true),
     ("curator.auto_curate_writes", Kind::Bool, true),
-    ("worker.extractor", Kind::Word(&["none", "command", "http"]), true),
+    ("worker.extractor", Kind::Word(&["none", "command", "curator", "http"]), true),
     ("worker.prompt_profile", Kind::Word(&["agent", "conversation"]), true),
     ("worker.command", Kind::Strs, true),
     ("worker.timeout_s", Kind::Int(1, 86_400), true),

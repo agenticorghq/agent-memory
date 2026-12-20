@@ -13,7 +13,8 @@
 //! Works identically across both 22M `MiniLM-L6-H384` and 4.4M `BERT-Tiny L2-H128` checkpoints.
 
 use std::path::Path;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Verifier, VerifierScores};
 use candle_core::{DType, Tensor};
@@ -383,11 +384,23 @@ impl FastBert {
     }
 }
 
+struct GateGuard<'a>(&'a (Mutex<bool>, Condvar));
+
+impl Drop for GateGuard<'_> {
+    fn drop(&mut self) {
+        let mut busy = self.0 .0.lock().unwrap_or_else(|e| e.into_inner());
+        *busy = false;
+        self.0 .1.notify_one();
+    }
+}
+
 /// Pure-Rust CPU SIMD cross-encoder implementing [`Verifier`].
 pub struct BertVerifier {
     model: FastBert,
     tokenizer: Tokenizer,
     pool: rayon::ThreadPool,
+    /// Single-flight CPU gate: bounds concurrent neural batches so 2-vCPU servers never thrash.
+    gate: (Mutex<bool>, Condvar),
 }
 
 impl BertVerifier {
@@ -412,7 +425,49 @@ impl BertVerifier {
             .thread_name(|i| format!("am-verify-{i}"))
             .build()
             .map_err(|e| err("thread pool", e))?;
-        Ok(Self { model, tokenizer, pool })
+        Ok(Self {
+            model,
+            tokenizer,
+            pool,
+            gate: (Mutex::new(false), Condvar::new()),
+        })
+    }
+
+    fn acquire(&self, max_wait: Option<Duration>) -> Option<GateGuard<'_>> {
+        let mut busy = self.gate.0.lock().unwrap_or_else(|e| e.into_inner());
+        match max_wait {
+            None => {
+                while *busy {
+                    busy = self.gate.1.wait(busy).unwrap_or_else(|e| e.into_inner());
+                }
+            }
+            Some(wait) => {
+                let deadline = Instant::now() + wait;
+                while *busy {
+                    let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                        return None;
+                    };
+                    if rem.is_zero() {
+                        return None;
+                    }
+                    let (g, _) = self.gate.1.wait_timeout(busy, rem).unwrap_or_else(|e| e.into_inner());
+                    busy = g;
+                }
+            }
+        }
+        *busy = true;
+        Some(GateGuard(&self.gate))
+    }
+
+    fn run_batch(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+        let mut encoded = Vec::with_capacity(pairs.len());
+        for &(left, right) in pairs {
+            let enc = self.tokenizer.encode((left, right), true).map_err(|e| err("tokenize", e))?;
+            encoded.push((enc.get_ids().to_vec(), enc.get_type_ids().to_vec()));
+        }
+        Ok(self
+            .pool
+            .install(|| encoded.par_iter().map(|(ids, types)| self.model.forward_one(ids, types)).collect()))
     }
 }
 
@@ -425,15 +480,18 @@ impl Verifier for BertVerifier {
         if pairs.is_empty() {
             return Ok(Vec::new());
         }
-        let mut encoded = Vec::with_capacity(pairs.len());
-        for &(left, right) in pairs {
-            let enc = self.tokenizer.encode((left, right), true).map_err(|e| err("tokenize", e))?;
-            encoded.push((enc.get_ids().to_vec(), enc.get_type_ids().to_vec()));
+        let _guard = self.acquire(None);
+        self.run_batch(pairs)
+    }
+
+    fn verify_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        if pairs.is_empty() {
+            return Ok(Some(Vec::new()));
         }
-        let results = self
-            .pool
-            .install(|| encoded.par_iter().map(|(ids, types)| self.model.forward_one(ids, types)).collect());
-        Ok(results)
+        let Some(_guard) = self.acquire(Some(max_wait)) else {
+            return Ok(None);
+        };
+        self.run_batch(pairs).map(Some)
     }
 }
 
@@ -467,6 +525,13 @@ impl Verifier for ManagedVerifier {
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
         match self.get() {
             Some(v) => v.verify(pairs),
+            None => Err(EmbedError("the semantic verifier is not loaded".into())),
+        }
+    }
+
+    fn verify_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        match self.get() {
+            Some(v) => v.verify_within(pairs, max_wait),
             None => Err(EmbedError("the semantic verifier is not loaded".into())),
         }
     }

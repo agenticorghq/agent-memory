@@ -171,3 +171,10 @@ message StatusInput {}
 message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;
                        string embedder = 7; repeated string degraded = 8; uint32 open_stores = 9;
                        uint64 side_effects_dropped = 10; }   // round 22: read side effects dropped under back-pressure since the engine started (the named agent's own)
+
+// v2: conscious observation reconciliation (supersession, conflicts, procedural playbooks, relationships)
+message ReconcileInput { string text = 1; optional uint32 max_neighbors = 2; }
+message ReconcileOutput { uint32 added = 1; uint32 superseded = 2; uint32 conflicts_flagged = 3;
+                          uint32 relationships_updated = 4; uint32 identity_proposed = 5;
+                          uint32 procedures_upserted = 6; uint32 rejected = 7; repeated string refs = 8;
+                          string text = 9; }

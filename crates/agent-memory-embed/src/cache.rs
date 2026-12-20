@@ -53,19 +53,37 @@ fn io_err(what: &str, e: io::Error) -> CacheError {
     CacheError::Io(format!("{what}: {}", e.kind()))
 }
 
-/// The manifests this build can use, by model name (the default first).
+/// The embedding manifests this build can use, by model name (the default first).
 pub fn manifests() -> &'static [&'static Manifest] {
     &[&manifest::GRANITE_R2]
 }
 
-/// The manifest of a model name.
+/// Auxiliary v2 neural models (System-1 5-class verifiers & System-2 local GGUF curator)
+/// managed in the same content-addressed blake3 cache.
+pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
+    &[&manifest::VERIFIER_V3, &manifest::VERIFIER_TINY_V3, &manifest::CURATOR_0_5B_V2_Q8]
+}
+
+/// The manifest of an embedding model name (eligible for `model use`).
 pub fn manifest_by_name(name: &str) -> Option<&'static Manifest> {
     manifests().iter().copied().find(|m| m.model == name)
 }
 
+/// Any pinned manifest installable into `<data_root>/models/` (embedder, verifier, or curator).
+pub fn installable_manifest(name: &str) -> Option<&'static Manifest> {
+    manifests()
+        .iter()
+        .chain(auxiliary_manifests().iter())
+        .copied()
+        .find(|m| m.model == name)
+}
+
 /// The blake3 that names a model's cache directory: its weights' hash.
 pub fn cache_id(m: &Manifest) -> &'static str {
-    m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default()
+    m.file(manifest::WEIGHTS)
+        .or_else(|| m.file(manifest::GGUF_WEIGHTS))
+        .map(|f| f.blake3)
+        .unwrap_or_default()
 }
 
 /// Our `LICENSE` and `NOTICE` for the model (the upstream repository ships neither, server and CLI
