@@ -223,6 +223,43 @@ pub const VERIFIER_TINY_V3: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// v2.1 Multilingual System-1 5-class decision encoder (mMiniLMv2-L6-H384 distilled from
+/// XLM-RoBERTa-Large + cross-tokenizer English KL-distillation from `verifier-v3`, Apache-2.0):
+/// 250k BF16 paged vocabulary (`12 MiB` hot prefix RAM), `100.0%` ES/PT Pool B F1, `98.8%` EN
+/// Pool B supersedes F1, `9.5e-6` pure-Rust parity vs PyTorch.
+pub const VERIFIER_V4_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4-multilingual",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 915,
+            blake3: "9a9431799e1ca23d71ee5adb4245846551dc175eae701f966da46cfb7a000334",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 235_994_092,
+            blake3: "de661b8eeddfb061c24c1466a6aefd5df00755c416b50a98b3db3f14054e8d3f",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 17_082_832,
+            blake3: "847d1803e6c50e9e64e4367843d5417830b2145ab5eccd7cf6315969e130910d",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 0,
+    sep_id: 2,
+    pad_id: 1,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
 /// v2 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
 /// vocab, 500.8 MiB, 54.8 tok/s CPU, 100% JSON syntax & prompt-injection refusal).
 pub const CURATOR_0_5B_V2_Q8: Manifest = Manifest {

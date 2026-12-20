@@ -62,6 +62,7 @@ pub fn manifests() -> &'static [&'static Manifest] {
 /// managed in the same content-addressed blake3 cache.
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
+        &manifest::VERIFIER_V4_MULTILINGUAL,
         &manifest::VERIFIER_V3,
         &manifest::VERIFIER_TINY_V3,
         &manifest::CURATOR_0_5B_V3_Q8,
@@ -136,6 +137,20 @@ impl ModelCache {
         m.files
             .iter()
             .all(|f| fs::metadata(d.join(f.name)).is_ok_and(|x| x.is_file() && x.len() == f.size))
+    }
+
+    /// Returns the preferred installed System-1 verifier directory, preferring the multilingual
+    /// 5-class encoder (`verifier-v4-multilingual`) when installed, then English `verifier-v3`,
+    /// then edge `verifier-tiny-v3`.
+    pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
+        [
+            &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V3,
+            &manifest::VERIFIER_TINY_V3,
+        ]
+        .into_iter()
+        .find(|m| self.is_installed(m))
+        .map(|m| self.dir_for(m))
     }
 
     /// Returns the preferred installed local Curator directory, preferring the latest pinned
@@ -434,6 +449,29 @@ mod tests {
 
         seed_manifest_files(&cache, &manifest::CURATOR_0_5B_V3_Q8);
         assert_eq!(cache.preferred_curator_dir(), Some(cache.dir_for(&manifest::CURATOR_0_5B_V3_Q8)));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn preferred_verifier_dir_prefers_v4_multilingual_then_v3_then_tiny() {
+        let root = std::env::temp_dir().join(format!("am-cache-verifier-prio-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let cache = ModelCache::new(&root);
+
+        assert!(cache.preferred_verifier_dir().is_none());
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_TINY_V3);
+        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_TINY_V3)));
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V3);
+        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V3)));
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V4_MULTILINGUAL);
+        assert_eq!(
+            cache.preferred_verifier_dir(),
+            Some(cache.dir_for(&manifest::VERIFIER_V4_MULTILINGUAL))
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

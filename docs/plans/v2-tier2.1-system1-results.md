@@ -32,6 +32,7 @@ Both 5-class models were trained in `tools/train-verifier/train.py` with **4→5
 | `verifier-v3` (v3.0 cold-start, rejected) | 22M / 87 MB | `<= 1e-6` | P=100.0% / R=30.8% | P=0.0% / R=0.0% (capped `<0.90`, shortcut on ortho) | — | 6 |
 | **`verifier-v3` (final, 4→5 warm-start + 3:1 hard negs)** | **22M / 87 MB** | **`1.76e-6`** | **`100.0% P / 100.0% R (26/26, 0 FP)`** | **`94.1% P / 90.6% R (96/106)`** | **`100.0% P / 75.5% R (80/106, 0 FP)`** | **`0`** |
 | **`verifier-tiny-v3` (final, KL-distilled)** | **4.4M / 17.5 MB** | **`7.32e-7`** | `100.0% P / 30.8% R (8/26, 0 FP)` | **`100.0% P / 43.4% R (46/106, 0 FP)`** | — | **`0`** |
+| **`verifier-v4-multilingual` (mMiniLMv2-L6-H384, BF16 paged 250k vocab + EN KL-distilled)** | **22M encoder + 250k BF16 vocab (`241 MiB` tar, `12 MiB` hot prefix RAM)** | **`9.54e-6` (EN/ES/PT)** | **EN `100.0%` F1 · ES/PT `100.0%` F1** | **EN `97.6% P / 100.0% R (98.8% F1)` · ES/PT `100.0% P / 100.0% R (560/560)`** | — | **`0`** |
 
 *Note on honest disclosure:* Because `verifier-v3` and `verifier-tiny-v3` warm-started from `verifier-v2` / `verifier-tiny-v2` on the same `seed=42` public QA/NLI split, in-distribution validation accuracy (`93.36%` / `88.84%`) reflects multi-stage training on public data; generalization is judged strictly by **sealed disjoint Pool B** and **blind persona benchmarks** below.
 
@@ -62,6 +63,8 @@ Evaluated sequentially on clean idle Apple M2 CPU with `granite-r2` embeddings, 
 | **Tier 2.1 `v3-async` (22M, `0 ms` live ML)** | 39/44 | **40/44** | **40/44 (+1)** | 39/44 | **158/176 (89.8%)** | **156/176 (88.64%, 100% rec@10)** | **0** | **`3.7–5.7 ms` / `12.2–13.7 ms`** | **`3.7 ms` / `14.6 ms`** |
 | Tier 2.1 `tiny-v3-sync` (4.4M, sync + async) | 38/44 | 39/44 | 35/44 | 38/44 | 150/176 (85.2%) | 150/176 (85.23%) | **0** | `3.8–5.8 ms` / `13.7–23.4 ms` | `3.5 ms` / `16.1 ms` |
 | **Tier 2.1 `v3-sync` (22M, sync + async)** | **40/44** | **40/44** | **41/44** | **40/44** | **161/176 (91.5%)** | **`165/176 (93.75%)`** | **0** | **`10.3–13.1 ms` / `55.9–77.1 ms`** | **`12.2 ms` / `78.5 ms`** |
+| **Tier 2.1 `v4-multilingual-async` (100-lang, `0 ms` live ML)** | 39/44 | **40/44** | 39/44 | 39/44 | **157/176 (89.2%)** | **156/176 (88.64%, 100% rec@10)** | **0** | **`5.1–9.3 ms` / `17.3–28.2 ms`** | **`4.2 ms` / `18.5 ms`** |
+| **Tier 2.1 `v4-multilingual-sync` (100-lang, sync + async)** | **40/44** | 38/44 | 36/44 | 39/44 | **153/176 (86.9%)** | **157/176 (89.20%, ties M18)** | **0** | **`17.6–20.7 ms` / `72.9–174.4 ms`** | **`13.4 ms` / `91.9 ms`** |
 | *Prior Tier 1 `v2-async` (4-class, `0 ms` live ML)* | *39/44* | *40/44* | *39/44* | *39/44* | *157/176 (89.2%)* | *156/176 (88.64%)* | *0* | *3.9–6.7 ms / 14.1–18.0 ms* | — |
 | *Prior Tier 1 `v2-sync` (4-class, 22M)* | *41/44* | *38/44* | *42/44* | *40/44* | *161/176 (91.5%)* | *163/176 (92.61%)* | *0* | *11.5–13.6 ms / 63.3–73.6 ms* | — |
 | *Reference: M18 legacy rules (~20k LOC)* | — | — | — | — | — | *157/176 (89.20%)* | *0* | — | — |
@@ -73,6 +76,7 @@ Evaluated sequentially on clean idle Apple M2 CPU with `granite-r2` embeddings, 
 2. **Zero False-Supersession Regressions in Async-Only Mode (`0.0 ms` Live ML):**
    - `v3-async` climbed to **`158/176` (`+1 / −0` vs `v2-async`, `confirm 40/44`, `heldout 40/44`)** at **`3.7–5.7 ms` p50 / `12.2–13.7 ms` p95** while autonomously performing bi-temporal supersession off-path (`17.86 ms`), solving the `fit: 39 → 34/44` regression seen with unsupervised `0.5B` LLM write curation.
 3. **Production Deployment Defaults:**
-   - **Frontier-LLM host agents (lowest live latency):** `verifier-v3` + `verify_on_read = false` (`v3-async`, `3.7 ms` p50 live `Recall`, `100%` recall@10, `17.86 ms` background maintenance, `0 ms` live ML).
-   - **Autonomous / strict-abstention host agents (highest standalone accuracy):** `verifier-v3` + `verify_on_read = true` (`v3-sync`, **`165/176 = 93.75%`** blind `m19-independent`, `0` unsupported, `12.2 ms` p50).
+   - **Multilingual frontier-LLM host agents (end-to-end multilingual stack, lowest live latency):** `verifier-v4-multilingual` + `verify_on_read = false` (`v4-multilingual-async`, `4.2 ms` p50 live `Recall`, `100%` recall@10 on `m19-independent`, `100%` ES/PT Pool B F1, `12 MiB` BF16 hot-token prefix RAM + paged 250k XLM-R vocab, `0 ms` live ML). Real-engine `real_system1_multilingual_es_pt_supersedes_and_flags_conflicts_on_cpu` PASS (ES/PT bi-temporal supersession, orthogonal preservation, `as_of` history, and O(1) Portuguese conflict surfacing via language-agnostic `label_match`).
+   - **English-only frontier-LLM host agents (smallest System-1 footprint):** `verifier-v3` + `verify_on_read = false` (`v3-async`, `3.7 ms` p50 live `Recall`, `100%` recall@10, `17.86 ms` background maintenance, `0 ms` live ML).
+   - **Autonomous / strict-abstention English host agents (highest standalone accuracy):** `verifier-v3` + `verify_on_read = true` (`v3-sync`, **`165/176 = 93.75%`** blind `m19-independent`, `0` unsupported, `12.2 ms` p50).
    - **Ultra-constrained edge CPUs (`17.5 MB` RAM budget):** `verifier-tiny-v3` + `verify_on_read = false` (`tiny-v3-async`, `0.35 ms` background inference, `3.5 ms` p50 live `Recall`, `156/176` blind `m19-independent`).

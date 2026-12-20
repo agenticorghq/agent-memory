@@ -341,13 +341,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     #[cfg(feature = "embed")]
     if let Some(dir) = {
         let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);
-        let cached_verifier = if cache.is_installed(&agent_memory_embed::VERIFIER_V3) {
-            Some(cache.dir_for(&agent_memory_embed::VERIFIER_V3))
-        } else if cache.is_installed(&agent_memory_embed::VERIFIER_TINY_V3) {
-            Some(cache.dir_for(&agent_memory_embed::VERIFIER_TINY_V3))
-        } else {
-            None
-        };
+        let cached_verifier = cache.preferred_verifier_dir();
         cfg.file
             .path("recall.verifier_model_dir")
             .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))

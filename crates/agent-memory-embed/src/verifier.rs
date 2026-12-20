@@ -25,6 +25,107 @@ use crate::granite::short::{erff_approx, PackedInput, PackedWeight};
 use crate::rerank::BertConfig;
 use crate::stfile::StFile;
 
+/// Number of leading SentencePiece tokens kept hot in BF16 RAM for paged multilingual tables
+/// (`16_384 * 384 * 2 B = 12 MiB`, avoiding >70% of `pread` syscalls across concurrent threads).
+const PAGED_HOT_ROWS: usize = 16_384;
+
+/// Token embedding table: small English vocabularies stay resident in F32 RAM, while large
+/// multilingual vocabularies (e.g. 250k XLM-RoBERTa) or BF16 embedding tables stay paged in the
+/// OS page cache with a tiny 12 MiB BF16 prefix cache (`97%` RAM savings vs resident F32).
+enum WordEmb {
+    Resident {
+        data: Vec<f32>,
+        vocab: usize,
+    },
+    Paged {
+        file: StFile,
+        name: String,
+        vocab: usize,
+        hot_rows: usize,
+        hot_bf16: Vec<u16>,
+    },
+}
+
+impl WordEmb {
+    fn load(file: StFile, name: &str, hidden: usize) -> Result<Self, EmbedError> {
+        let (dt, shape) = file.info(name).map_err(|e| err(name, e))?;
+        if shape.len() != 2 || shape[1] != hidden {
+            return Err(err(name, "word embedding shape mismatch"));
+        }
+        let vocab = shape[0];
+        if vocab > 65_536 || dt == DType::BF16 {
+            let (hot_rows, hot_bf16) = file
+                .row_prefix_bf16(name, PAGED_HOT_ROWS)
+                .map_err(|e| err(name, e))?
+                .unwrap_or((0, Vec::new()));
+            Ok(Self::Paged {
+                file,
+                name: name.to_string(),
+                vocab,
+                hot_rows,
+                hot_bf16,
+            })
+        } else {
+            let data = tensor_f32(&file, name)?;
+            Ok(Self::Resident { data, vocab })
+        }
+    }
+
+    fn vocab(&self) -> usize {
+        match self {
+            Self::Resident { vocab, .. } | Self::Paged { vocab, .. } => *vocab,
+        }
+    }
+
+    fn lookup_rows(&self, ids: &[u32], hidden: usize, out: &mut Vec<f32>) {
+        let max_id = self.vocab().saturating_sub(1);
+        match self {
+            Self::Resident { data, .. } => {
+                out.clear();
+                out.reserve(ids.len() * hidden);
+                for &id in ids {
+                    let wid = (id as usize).min(max_id);
+                    out.extend_from_slice(&data[wid * hidden..(wid + 1) * hidden]);
+                }
+            }
+            Self::Paged {
+                file,
+                name,
+                hot_rows,
+                hot_bf16,
+                ..
+            } => {
+                out.clear();
+                out.resize(ids.len() * hidden, 0.0);
+                let mut miss_pos: Vec<usize> = Vec::new();
+                let mut miss_ids: Vec<u32> = Vec::new();
+                for (pos, &id) in ids.iter().enumerate() {
+                    let wid = (id as usize).min(max_id);
+                    if wid < *hot_rows {
+                        let src = &hot_bf16[wid * hidden..(wid + 1) * hidden];
+                        let dst = &mut out[pos * hidden..(pos + 1) * hidden];
+                        for (d, &u) in dst.iter_mut().zip(src) {
+                            *d = f32::from_bits(u32::from(u) << 16);
+                        }
+                    } else {
+                        miss_pos.push(pos);
+                        miss_ids.push(wid as u32);
+                    }
+                }
+                if !miss_ids.is_empty() {
+                    let mut raw = Vec::new();
+                    let mut fetched = Vec::new();
+                    if file.rows_f32(name, &miss_ids, &mut raw, &mut fetched).is_ok() {
+                        for (j, &pos) in miss_pos.iter().enumerate() {
+                            out[pos * hidden..(pos + 1) * hidden].copy_from_slice(&fetched[j * hidden..(j + 1) * hidden]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Environment variable naming the local semantic verifier model directory.
 pub const VERIFIER_DIR_ENV: &str = "AGENT_MEMORY_VERIFIER_DIR";
 
@@ -158,7 +259,8 @@ struct FastBert {
     heads: usize,
     head_dim: usize,
     max_pos: usize,
-    word_emb: Vec<f32>,
+    pos_offset: usize,
+    word_emb: WordEmb,
     pos_emb: Vec<f32>,
     type_emb: Vec<f32>,
     emb_ln: LayerNormWeights,
@@ -171,34 +273,35 @@ struct FastBert {
 }
 
 impl FastBert {
-    fn load(file: &StFile, cfg: &BertConfig, labels: LabelMap) -> Result<Self, EmbedError> {
+    fn load(file: StFile, cfg: &BertConfig, is_roberta: bool, labels: LabelMap) -> Result<Self, EmbedError> {
         let (h, inter) = (cfg.hidden_size, cfg.intermediate_size);
-        let word_emb = tensor_f32(file, "bert.embeddings.word_embeddings.weight")?;
-        let pos_emb = tensor_f32(file, "bert.embeddings.position_embeddings.weight")?;
-        let type_emb = tensor_f32(file, "bert.embeddings.token_type_embeddings.weight")?;
-        let emb_ln = LayerNormWeights::load(file, "bert.embeddings.LayerNorm", cfg.layer_norm_eps)?;
+        let prefix = if is_roberta { "roberta" } else { "bert" };
+        let pos_offset = if is_roberta { cfg.pad_token_id as usize + 1 } else { 0 };
+        let pos_emb = tensor_f32(&file, &format!("{prefix}.embeddings.position_embeddings.weight"))?;
+        let type_emb = tensor_f32(&file, &format!("{prefix}.embeddings.token_type_embeddings.weight"))?;
+        let emb_ln = LayerNormWeights::load(&file, &format!("{prefix}.embeddings.LayerNorm"), cfg.layer_norm_eps)?;
 
         let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
         for i in 0..cfg.num_hidden_layers {
-            let p = format!("bert.encoder.layer.{i}");
+            let p = format!("{prefix}.encoder.layer.{i}");
             let mut qkv_raw = Vec::with_capacity(3 * h * h);
-            qkv_raw.extend(tensor_f32(file, &format!("{p}.attention.self.query.weight"))?);
-            qkv_raw.extend(tensor_f32(file, &format!("{p}.attention.self.key.weight"))?);
-            qkv_raw.extend(tensor_f32(file, &format!("{p}.attention.self.value.weight"))?);
+            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.query.weight"))?);
+            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.key.weight"))?);
+            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.value.weight"))?);
             let mut qkv_b = Vec::with_capacity(3 * h);
-            qkv_b.extend(tensor_f32(file, &format!("{p}.attention.self.query.bias"))?);
-            qkv_b.extend(tensor_f32(file, &format!("{p}.attention.self.key.bias"))?);
-            qkv_b.extend(tensor_f32(file, &format!("{p}.attention.self.value.bias"))?);
+            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.query.bias"))?);
+            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.key.bias"))?);
+            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.value.bias"))?);
 
-            let out_raw = tensor_f32(file, &format!("{p}.attention.output.dense.weight"))?;
-            let out_b = tensor_f32(file, &format!("{p}.attention.output.dense.bias"))?;
-            let attn_ln = LayerNormWeights::load(file, &format!("{p}.attention.output.LayerNorm"), cfg.layer_norm_eps)?;
+            let out_raw = tensor_f32(&file, &format!("{p}.attention.output.dense.weight"))?;
+            let out_b = tensor_f32(&file, &format!("{p}.attention.output.dense.bias"))?;
+            let attn_ln = LayerNormWeights::load(&file, &format!("{p}.attention.output.LayerNorm"), cfg.layer_norm_eps)?;
 
-            let inter_raw = tensor_f32(file, &format!("{p}.intermediate.dense.weight"))?;
-            let inter_b = tensor_f32(file, &format!("{p}.intermediate.dense.bias"))?;
-            let down_raw = tensor_f32(file, &format!("{p}.output.dense.weight"))?;
-            let down_b = tensor_f32(file, &format!("{p}.output.dense.bias"))?;
-            let out_ln = LayerNormWeights::load(file, &format!("{p}.output.LayerNorm"), cfg.layer_norm_eps)?;
+            let inter_raw = tensor_f32(&file, &format!("{p}.intermediate.dense.weight"))?;
+            let inter_b = tensor_f32(&file, &format!("{p}.intermediate.dense.bias"))?;
+            let down_raw = tensor_f32(&file, &format!("{p}.output.dense.weight"))?;
+            let down_b = tensor_f32(&file, &format!("{p}.output.dense.bias"))?;
+            let out_ln = LayerNormWeights::load(&file, &format!("{p}.output.LayerNorm"), cfg.layer_norm_eps)?;
 
             layers.push(BertLayer {
                 qkv_w: PackedWeight::from_f32_rows(&qkv_raw, 3 * h, h),
@@ -214,13 +317,25 @@ impl FastBert {
             });
         }
 
-        let pool_raw = tensor_f32(file, "bert.pooler.dense.weight")?;
-        let pool_b = tensor_f32(file, "bert.pooler.dense.bias")?;
-        let cls_w = tensor_f32(file, "classifier.weight")?;
-        let cls_b = tensor_f32(file, "classifier.bias")?;
+        let (pool_raw, pool_b, cls_w, cls_b) = if is_roberta {
+            (
+                tensor_f32(&file, "classifier.dense.weight")?,
+                tensor_f32(&file, "classifier.dense.bias")?,
+                tensor_f32(&file, "classifier.out_proj.weight")?,
+                tensor_f32(&file, "classifier.out_proj.bias")?,
+            )
+        } else {
+            (
+                tensor_f32(&file, "bert.pooler.dense.weight")?,
+                tensor_f32(&file, "bert.pooler.dense.bias")?,
+                tensor_f32(&file, "classifier.weight")?,
+                tensor_f32(&file, "classifier.bias")?,
+            )
+        };
         if cls_b.len() != labels.num_labels || cls_w.len() != labels.num_labels * h {
             return Err(err("classifier", "classifier weight shape mismatch"));
         }
+        let word_emb = WordEmb::load(file, &format!("{prefix}.embeddings.word_embeddings.weight"), h)?;
 
         Ok(Self {
             hidden: h,
@@ -228,6 +343,7 @@ impl FastBert {
             heads: cfg.num_attention_heads,
             head_dim: h / cfg.num_attention_heads,
             max_pos: cfg.max_position_embeddings,
+            pos_offset,
             word_emb,
             pos_emb,
             type_emb,
@@ -242,23 +358,22 @@ impl FastBert {
     }
 
     fn forward_one(&self, ids: &[u32], types: &[u32]) -> VerifierScores {
-        let s = ids.len().min(self.max_pos);
+        let s = ids.len().min(self.max_pos.saturating_sub(self.pos_offset));
         if s == 0 {
             return VerifierScores::default();
         }
         let h = self.hidden;
-        let mut x = vec![0.0f32; s * h];
-        let vocab = self.word_emb.len() / h;
-        let type_cnt = self.type_emb.len() / h;
+        let mut x = Vec::with_capacity(s * h);
+        self.word_emb.lookup_rows(&ids[..s], h, &mut x);
+        let type_cnt = (self.type_emb.len() / h).max(1);
         for t in 0..s {
-            let wid = (ids[t] as usize).min(vocab.saturating_sub(1));
-            let tid = (types[t] as usize).min(type_cnt.saturating_sub(1));
+            let tid = (types[t] as usize).min(type_cnt - 1);
+            let pos = (t + self.pos_offset).min(self.max_pos.saturating_sub(1));
             let dst = &mut x[t * h..(t + 1) * h];
-            let w = &self.word_emb[wid * h..(wid + 1) * h];
-            let p = &self.pos_emb[t * h..(t + 1) * h];
+            let p = &self.pos_emb[pos * h..(pos + 1) * h];
             let ty = &self.type_emb[tid * h..(tid + 1) * h];
             for d in 0..h {
-                dst[d] = w[d] + p[d] + ty[d];
+                dst[d] += p[d] + ty[d];
             }
         }
         self.emb_ln.apply_in_place(&mut x, s, h);
@@ -408,13 +523,18 @@ impl BertVerifier {
     pub fn load(dir: &Path, max_len: usize, threads: usize) -> Result<Self, EmbedError> {
         let cfg_bytes = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         let cfg = BertConfig::parse(&cfg_bytes).map_err(|e| err("config.json", e))?;
+        let is_roberta = serde_json::from_slice::<serde_json::Value>(&cfg_bytes)
+            .ok()
+            .and_then(|v| v["model_type"].as_str().map(str::to_string))
+            .is_some_and(|m| matches!(m.as_str(), "xlm-roberta" | "roberta" | "camembert"));
         let labels = LabelMap::from_config(&cfg_bytes)?;
         let file = StFile::open(&dir.join("model.safetensors")).map_err(|e| err("weights", e))?;
-        let model = FastBert::load(&file, &cfg, labels)?;
+        let model = FastBert::load(file, &cfg, is_roberta, labels)?;
+        let pos_cap = cfg.max_position_embeddings.saturating_sub(model.pos_offset).max(32);
         let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
         tokenizer
             .with_truncation(Some(TruncationParams {
-                max_length: max_len.clamp(32, cfg.max_position_embeddings),
+                max_length: max_len.clamp(32, pos_cap),
                 strategy: TruncationStrategy::LongestFirst,
                 ..Default::default()
             }))
@@ -586,6 +706,29 @@ mod tests {
                         "PARITY | absent={:.6} supports={:.6} contradicts={:.6} context_only={:.6} supersedes={:.6} | {} || {}",
                         s.absent, s.support, s.contradict, s.context_only, s.supersedes, l, r
                     );
+                }
+                let samples_path = Path::new(&dir).join("parity_samples.json");
+                if samples_path.is_file() {
+                    let raw = std::fs::read_to_string(&samples_path).expect("read parity_samples.json");
+                    let items: Vec<serde_json::Value> = serde_json::from_str(&raw).expect("parse parity_samples.json");
+                    let mut max_delta = 0.0f32;
+                    for item in &items {
+                        let a = item["a"].as_str().unwrap();
+                        let b = item["b"].as_str().unwrap();
+                        let exp: Vec<f32> = item["probs"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|x| x.as_f64().unwrap() as f32)
+                            .collect();
+                        let got = v.verify(&[(a, b)]).expect("verify sample")[0];
+                        let got_v = [got.absent, got.support, got.contradict, got.context_only, got.supersedes];
+                        for (g, e) in got_v.iter().zip(&exp) {
+                            max_delta = max_delta.max((g - e).abs());
+                        }
+                    }
+                    eprintln!("PARITY_SAMPLES_JSON | count={} max_abs_delta={:.6e}", items.len(), max_delta);
+                    assert!(max_delta < 5e-4, "parity_samples.json max_abs_delta={max_delta} exceeded 5e-4");
                 }
             }
             for batch in [1usize, 4, 6] {

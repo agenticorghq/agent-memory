@@ -386,3 +386,169 @@ fn real_system1_five_class_verifier_supersedes_bitemporally_and_flags_conflicts_
         "Tier 2.1 System-1 5-Class Real CPU E2E PASS: bg consolidate={bg_ms:.2} ms, live Recall={rec_ms:.2} ms (0 ms live ML), bi-temporal supersede + orthogonal preservation + conflict + scoped-alt ALL verified!"
     );
 }
+
+#[test]
+#[ignore = "requires multilingual AGENT_MEMORY_VERIFIER_DIR (verifier-v4-multilingual)"]
+fn real_system1_multilingual_es_pt_supersedes_and_flags_conflicts_on_cpu() {
+    let verifier = agent_memory_testkit::load_verifier()
+        .expect("load_verifier")
+        .expect("set AGENT_MEMORY_VERIFIER_DIR to run this test");
+
+    let backend = Arc::new(MemoryBackend::new());
+    let clock = Arc::new(VirtualClock::new(T0));
+    let ids = Arc::new(SeqIds::new(2028));
+
+    let mut cfg = EngineConfig::default();
+    cfg.recall.verify_on_read = false;
+    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_verifier(verifier);
+
+    let admin = Caller::admin("adm_s1v4");
+    let agent = Caller::agent(AGENT, "dev_s1v4");
+    let _: (AgentCreateOutput, _) = call(
+        &engine,
+        &admin,
+        "AgentCreate",
+        RequestMeta::default(),
+        AgentCreateInput {
+            agent_id: Some(AGENT.into()),
+            display_name: "System-1 Multilingual ES/PT CPU".into(),
+            ..Default::default()
+        },
+    );
+
+    // 1. Native Spanish bi-temporal supersession + orthogonal preservation + `as_of` history.
+    remember(&engine, &agent, MemoryKind::Fact, "El puerto activo de payroll-engine es 8080.");
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "payroll-engine es administrado por el equipo de Sofía Paredes.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    clock.advance(86_400_000).unwrap();
+    let t_before_ms = T0 + 43_200_000;
+    let t_bg = Instant::now();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "Tras el corte de red, payroll-engine pasó al puerto 9443.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    let es_bg_ms = t_bg.elapsed().as_secs_f64() * 1000.0;
+
+    let (es_cur, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("puerto activo payroll-engine".into()),
+            ..Default::default()
+        },
+    );
+    let es_texts: Vec<&str> = es_cur.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(es_texts.iter().any(|t| t.contains("9443")), "ES new port missing: {es_texts:?}");
+    assert!(
+        !es_texts.iter().any(|t| t.contains("8080")),
+        "ES old port not superseded: {es_texts:?}"
+    );
+
+    let (es_hist, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("puerto activo payroll-engine".into()),
+            as_of: Some(agent_memory_core::proto::time::ms_timestamp(t_before_ms)),
+            ..Default::default()
+        },
+    );
+    assert!(
+        es_hist.memories.iter().any(|m| m.text.contains("8080")),
+        "ES as_of lost original port 8080: {:?}",
+        es_hist.memories
+    );
+
+    let (es_own, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("Sofía Paredes payroll-engine".into()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        es_own.memories.iter().any(|m| m.text.contains("Sofía Paredes")),
+        "ES orthogonal attribute must survive: {:?}",
+        es_own.memories
+    );
+
+    // 2. Native Portuguese bi-temporal supersession + concurrent conflict + scoped alternatives.
+    clock.advance(60_000).unwrap();
+    remember(&engine, &agent, MemoryKind::Fact, "A porta ativa do gateway-sul é 8080.");
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    clock.advance(86_400_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "Depois da virada de rede, gateway-sul passou para a porta 9443.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    let (pt_cur, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("porta ativa gateway-sul".into()),
+            ..Default::default()
+        },
+    );
+    let pt_texts: Vec<&str> = pt_cur.memories.iter().map(|m| m.text.as_str()).collect();
+    assert!(pt_texts.iter().any(|t| t.contains("9443")), "PT new port missing: {pt_texts:?}");
+    assert!(
+        !pt_texts.iter().any(|t| t.contains("8080")),
+        "PT old port not superseded: {pt_texts:?}"
+    );
+
+    clock.advance(60_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "O recibo portuário da Pinecrest Maritime registra cobrança de 310 EUR.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    clock.advance(60_000).unwrap();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Fact,
+        "O comprovante de tesouraria da Pinecrest Maritime registra cobrança de 495 EUR.",
+    );
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    let (pt_conf, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("cobrança Pinecrest Maritime".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(pt_conf.answer_status.as_deref(), Some("conflict"), "{:?}", pt_conf.memories);
+    assert_eq!(pt_conf.memories.len(), 2);
+
+    eprintln!(
+        "Tier 2.1 Multilingual ES/PT System-1 Real CPU E2E PASS: ES bg consolidate={es_bg_ms:.2} ms, ES/PT bi-temporal supersede + orthogonal + as_of + PT conflict ALL verified!"
+    );
+}

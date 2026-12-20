@@ -118,9 +118,10 @@ pub(super) fn run(
     }
 
     // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
-    // term coverage without spending neural verifier cycles.
+    // term coverage without spending neural verifier cycles, while still surfacing pre-computed
+    // verified `Contradicts` conflicts in O(1) across any language.
     if plan.intent == Intent::Label {
-        return label_match(plan.query, scoped, snippets);
+        return label_match(plan.query, scoped, snippets, operator);
     }
 
     // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
@@ -160,7 +161,7 @@ pub(super) fn run(
     }
 }
 
-fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]) -> Decision {
+fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Decision {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
         return Decision::Answerable;
@@ -189,6 +190,21 @@ fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]) -> Decisi
         .collect();
     if mems.is_empty() && snips.is_empty() {
         return Decision::Abstain;
+    }
+    if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
+        let matched: HashSet<MemRid> = mems.iter().copied().collect();
+        if let Some(&(a, b)) = scoped
+            .explicit_conflicts
+            .iter()
+            .find(|&&(a, b)| matched.contains(&a) && matched.contains(&b))
+        {
+            *operator = Operator::Conflict;
+            return Decision::Supported {
+                memories: vec![a, b],
+                snippets: vec![],
+                conflict: true,
+            };
+        }
     }
     if q_terms.len() >= 2 {
         return Decision::Answerable;

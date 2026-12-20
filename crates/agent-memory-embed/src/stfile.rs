@@ -70,6 +70,11 @@ impl StFile {
         self.entries.keys()
     }
 
+    pub fn info(&self, name: &str) -> Result<(DType, &[usize])> {
+        let (dt, shape, _) = self.entry(name)?;
+        Ok((*dt, shape.as_slice()))
+    }
+
     fn entry(&self, name: &str) -> Result<&(DType, Vec<usize>, u64)> {
         self.entries.get(name).ok_or_else(|| Error::Msg(format!("no tensor {name}")))
     }
@@ -130,6 +135,21 @@ impl StFile {
         let t = self.tensor(name)?.to_dtype(DType::F32)?;
         let dims = t.dims().to_vec();
         Ok((dims, t.flatten_all()?.to_vec1::<f32>()?))
+    }
+
+    /// Reads the first `max_rows.min(rows)` rows of a 2-D `BF16` tensor in one read as raw `u16`
+    /// values (used to keep the most frequent SentencePiece tokens hot in RAM with ~12 MiB RSS).
+    pub fn row_prefix_bf16(&self, name: &str, max_rows: usize) -> Result<Option<(usize, Vec<u16>)>> {
+        let (dt, shape, start) = self.entry(name)?;
+        if *dt != DType::BF16 || shape.len() != 2 {
+            return Ok(None);
+        }
+        let n_rows = shape[0].min(max_rows);
+        let cols = shape[1];
+        let mut bytes = vec![0u8; n_rows * cols * 2];
+        self.file.read_exact_at(&mut bytes, self.base + start)?;
+        let out: Vec<u16> = bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        Ok(Some((n_rows, out)))
     }
 
     /// Reads `ids` rows of a 2-D embedding table directly into `out` as `f32` without allocating a Candle `Tensor`.

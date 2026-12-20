@@ -696,10 +696,19 @@ def generate_disjoint_supersedes_eval(rng: random.Random) -> List[Tuple[str, str
 
 
 class PairDataset(Dataset):
-    def __init__(self, rows: List[Tuple[str, str, int]], tokenizer, max_len: int = 160):
+    def __init__(
+        self,
+        rows: List[Tuple[str, str, int]],
+        tokenizer,
+        max_len: int = 160,
+        teacher_logits: np.ndarray | None = None,
+        has_teacher: np.ndarray | None = None,
+    ):
         self.rows = rows
         self.tokenizer = tokenizer
         self.max_len = max_len
+        self.teacher_logits = teacher_logits
+        self.has_teacher = has_teacher
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -708,35 +717,319 @@ class PairDataset(Dataset):
         a, b, y = self.rows[idx]
         enc = self.tokenizer(a, b, truncation="longest_first", max_length=self.max_len, padding=False)
         enc["labels"] = y
+        if self.teacher_logits is not None and self.has_teacher is not None:
+            enc["t_logits"] = self.teacher_logits[idx]
+            enc["has_t"] = bool(self.has_teacher[idx])
         return enc
 
 
-def make_collate(pad_id: int):
+def load_xnli_pairs(rng: random.Random, langs: Tuple[str, ...] = ("es", "fr", "de"), per_lang: int = 6000) -> List[Tuple[str, str, int]]:
+    """Loads native multilingual NLI pairs from `facebook/xnli` (entailment -> supports,
+    contradiction -> contradicts, neutral -> absent)."""
+    pairs: List[Tuple[str, str, int]] = []
+    per_cls = per_lang // 3
+    for lang in langs:
+        print(f"Loading facebook/xnli ({lang}) ...", flush=True)
+        ds = load_dataset("facebook/xnli", lang, split="train")
+        ent, con, neu = [], [], []
+        for row in ds:
+            lbl = row["label"]
+            p = row["premise"].strip()[:360]
+            h = row["hypothesis"].strip()[:240]
+            if len(p) < 12 or len(h) < 12:
+                continue
+            if lbl == 0 and len(ent) < per_cls * 2:
+                ent.append((h, p, 1))
+            elif lbl == 2 and len(con) < per_cls * 2:
+                con.append((p, h, 2))
+            elif lbl == 1 and len(neu) < per_cls * 2:
+                neu.append((p, h, 0))
+            if len(ent) >= per_cls * 2 and len(con) >= per_cls * 2 and len(neu) >= per_cls * 2:
+                break
+        rng.shuffle(ent)
+        rng.shuffle(con)
+        rng.shuffle(neu)
+        pairs.extend(ent[:per_cls])
+        pairs.extend(con[:per_cls])
+        pairs.extend(neu[:per_cls])
+        print(f"  xnli[{lang}]: +{min(len(ent), per_cls)} supports, +{min(len(con), per_cls)} contradicts, +{min(len(neu), per_cls)} absent", flush=True)
+    return pairs
+
+
+def generate_multilingual_memory_pairs(rng: random.Random, n_total: int = 16000) -> List[Tuple[str, str, int]]:
+    """Strictly Pool-A multilingual (ES + PT + cross-lingual EN<->ES/PT) 5-class memory pairs
+    covering supports, contradicts, context_only, asymmetric supersedes, and hard negatives."""
+    people = [
+        "Clara Reyes", "Devon Brooks", "Priya Nair", "Mateo Silva", "Tessa Lind", "Noah Adler",
+        "Hannah Cho", "Owen Mercer", "Elena Kovac", "Samir Patel", "Gwen Foster", "Leo Brandt",
+        "Nora Quinn", "Victor Hale", "Maya Lin", "Caleb Shaw",
+    ]
+    cities = ["Boston", "Denver", "Portland", "Austin", "Ghent", "Lyon", "Graz", "Verona", "Basel", "Krakow"]
+    services = ["billing-api", "ledger-sync", "auth-gateway", "checkout-worker", "search-proxy", "cache-warmer", "alert-router", "audit-collector"]
+    drinks = ["té oolong", "espresso", "matcha latte", "agua con gas", "café filtrado", "té de manzanilla", "cortado"]
+    companies = ["Northwind Labs", "Redpine Robotics", "Copperleaf Systems", "Silverline Freight", "Granite Cloud", "Riverbend Analytics"]
+    regions = ["eu-west-1", "us-east-2", "ap-northeast-1", "sa-east-1", "eu-central-1"]
+
+    out: List[Tuple[str, str, int]] = []
+    while len(out) < n_total:
+        lang = rng.choice(["es", "pt"])
+        p1, p2 = rng.sample(people, 2)
+        c1, c2 = rng.sample(cities, 2)
+        svc1, svc2 = rng.sample(services, 2)
+        d1, d2 = rng.sample(drinks, 2)
+        co1, co2 = rng.sample(companies, 2)
+        reg1, reg2 = rng.sample(regions, 2)
+        port1, port2 = rng.sample([3001, 4040, 5050, 6100, 7070, 8080, 8443, 9090, 9443], 2)
+        v1 = rng.choice([180, 240, 310, 420, 580])
+        v2 = v1 + rng.choice([65, 95, 130])
+        cross = rng.random() < 0.25  # 25% cross-lingual EN <-> ES/PT!
+
+        kind = rng.randrange(5)
+        if lang == "es":
+            if kind == 0:
+                old_s = f"Deploy port for {svc1} is {port1}." if cross else f"El puerto de despliegue de {svc1} es {port1}."
+                new_s = rng.choice([
+                    f"Actualizamos el puerto de despliegue de {svc1} de {port1} a {port2}.",
+                    f"Desde hoy {svc1} escucha en el puerto {port2} en lugar de {port1}.",
+                    f"El puerto activo de {svc1} cambió a {port2}.",
+                ])
+                q_s = f"¿En qué puerto se despliega {svc1}?"
+                ortho = f"{svc1} corre en la región {reg1}."
+                diff = f"El puerto de despliegue de {svc2} es {port1}."
+                conf_a = f"La factura firmada de {co1} indica un cargo de {v1} EUR."
+                conf_b = f"El comprobante bancario de {co1} indica un cargo de {v2} EUR."
+            elif kind == 1:
+                old_s = f"{p1} lives in {c1}." if cross else f"{p1} vive en {c1}."
+                new_s = rng.choice([
+                    f"{p1} se mudó de {c1} a {c2} esta semana.",
+                    f"{p1} ahora reside en {c2} después de dejar {c1}.",
+                    f"Actualización: {p1} vive ahora en {c2}.",
+                ])
+                q_s = f"¿En qué ciudad vive actualmente {p1}?"
+                ortho = f"{p1} trabaja en {co1}."
+                diff = f"{p2} vive en {c1}."
+                conf_a = f"El manifiesto indica que {svc1} necesita 16 GB de RAM."
+                conf_b = f"La auditoría indica que {svc1} necesita 32 GB de RAM."
+            elif kind == 2:
+                old_s = f"{p1} prefers {d1}." if cross else f"{p1} prefiere {d1}."
+                new_s = rng.choice([
+                    f"{p1} dejó de tomar {d1} y ahora prefiere {d2}.",
+                    f"{p1} cambió su bebida favorita de {d1} a {d2}.",
+                ])
+                q_s = f"¿Qué bebida prefiere {p1}?"
+                ortho = f"{p1} vive en {c1}."
+                diff = f"{p2} prefiere {d1}."
+                conf_a = f"El registro de entrada dice que el PIN de {co1} es 4419."
+                conf_b = f"El cambio de turno dice que el PIN de {co1} es 7820."
+            elif kind == 3:
+                old_s = f"{svc1} runs in {reg1}." if cross else f"{svc1} se ejecuta en la región {reg1}."
+                new_s = f"Migramos {svc1} de {reg1} a {reg2}."
+                q_s = f"¿En qué región corre {svc1}?"
+                ortho = f"El responsable principal de {svc1} es {p1}."
+                diff = f"{svc2} se ejecuta en la región {reg1}."
+                conf_a = f"En horario diurno, {svc1} usa un timeout de 15 segundos."
+                conf_b = f"En horario nocturno, {svc1} usa un timeout de 60 segundos."
+                out.append((conf_a, conf_b, 0))
+                out.append((conf_b, conf_a, 0))
+                conf_a = None
+            else:
+                # context_only in Spanish
+                q_ctx = f"¿Recomiendas cambiar el motor de base de datos de {svc1}?"
+                ctx_p = f"En la reunión pasada comentamos brevemente los costes de almacenamiento de {svc1}."
+                out.append((q_ctx, ctx_p, 3))
+                continue
+        else:
+            if kind == 0:
+                old_s = f"Deploy port for {svc1} is {port1}." if cross else f"A porta de deploy de {svc1} é {port1}."
+                new_s = rng.choice([
+                    f"Mudamos a porta de deploy de {svc1} de {port1} para {port2}.",
+                    f"Agora {svc1} roda na porta {port2} em vez de {port1}.",
+                    f"A porta ativa de {svc1} foi alterada para {port2}.",
+                ])
+                q_s = f"Em qual porta o serviço {svc1} faz deploy?"
+                ortho = f"{svc1} roda na região {reg1}."
+                diff = f"A porta de deploy de {svc2} é {port1}."
+                conf_a = f"A fatura assinada de {co1} registra um valor de {v1} EUR."
+                conf_b = f"O comprovante bancário de {co1} informa um valor de {v2} EUR."
+            elif kind == 1:
+                old_s = f"{p1} lives in {c1}." if cross else f"{p1} mora em {c1}."
+                new_s = rng.choice([
+                    f"{p1} mudou-se de {c1} para {c2} nesta semana.",
+                    f"{p1} agora reside em {c2} após deixar {c1}.",
+                    f"Atualização: {p1} mora em {c2} agora.",
+                ])
+                q_s = f"Em qual cidade {p1} mora atualmente?"
+                ortho = f"{p1} trabalha na {co1}."
+                diff = f"{p2} mora em {c1}."
+                conf_a = f"A ficha técnica diz que {svc1} precisa de 16 GB de RAM."
+                conf_b = f"O relatório de auditoria diz que {svc1} precisa de 32 GB de RAM."
+            elif kind == 2:
+                old_s = f"{p1} prefers {d1}." if cross else f"{p1} prefere {d1}."
+                new_s = rng.choice([
+                    f"{p1} parou de beber {d1} e agora prefere {d2}.",
+                    f"{p1} trocou {d1} por {d2} recentemente.",
+                ])
+                q_s = f"Qual bebida {p1} prefere?"
+                ortho = f"{p1} mora em {c1}."
+                diff = f"{p2} prefere {d1}."
+                conf_a = f"O log de portaria informa que o PIN da {co1} é 4419."
+                conf_b = f"A passagem de turno informa que o PIN da {co1} é 7820."
+            elif kind == 3:
+                old_s = f"{svc1} runs in {reg1}." if cross else f"{svc1} roda na região {reg1}."
+                new_s = f"Migramos {svc1} de {reg1} para {reg2}."
+                q_s = f"Em qual região {svc1} roda?"
+                ortho = f"O responsável por {svc1} é {p1}."
+                diff = f"{svc2} roda na região {reg1}."
+                conf_a = f"No turno diurno, {svc1} usa timeout de 15 segundos."
+                conf_b = f"No turno noturno, {svc1} usa timeout de 60 segundos."
+                out.append((conf_a, conf_b, 0))
+                out.append((conf_b, conf_a, 0))
+                conf_a = None
+            else:
+                q_ctx = f"Você recomenda trocar o banco de dados de {svc1}?"
+                ctx_p = f"Na última reunião discutimos rapidamente os custos de disco de {svc1}."
+                out.append((q_ctx, ctx_p, 3))
+                continue
+
+        out.append((new_s, old_s, 4))
+        out.append((old_s, new_s, 0))
+        out.append((new_s, ortho, 0))
+        out.append((new_s, diff, 0))
+        out.append((q_s, new_s, 1))
+        out.append((q_s, diff, 0))
+        if conf_a is not None:
+            out.append((conf_a, conf_b, 2))
+            out.append((conf_b, conf_a, 2))
+    rng.shuffle(out)
+    return out[:n_total]
+
+
+def generate_disjoint_multilingual_eval(rng: random.Random) -> List[Tuple[str, str, int]]:
+    """Strictly unseen Pool B Spanish & Portuguese entities/phrasings for honest multilingual OOD eval."""
+    people = ["Aisha Bello", "Soren Holm", "Beatriz Moura", "Kenji Watanabe", "Maren Solberg", "Tariq Haddad"]
+    cities = ["Oslo", "Porto", "Kyoto", "Bologna", "Halifax", "Reykjavik"]
+    services = ["payroll-engine", "order-book", "token-issuer", "telemetry-hub", "mail-relay", "backup-daemon"]
+    companies = ["Pinecrest Maritime", "Cobalt Foundry", "Kestrel Aerospace", "Starlight Rail"]
+
+    rows: List[Tuple[str, str, int]] = []
+    for i in range(80):
+        lang = "es" if i % 2 == 0 else "pt"
+        p1, p2 = rng.sample(people, 2)
+        c1, c2 = rng.sample(cities, 2)
+        svc1, svc2 = rng.sample(services, 2)
+        co1, co2 = rng.sample(companies, 2)
+        p_old, p_new = rng.sample([3100, 4200, 5300, 7443, 8181, 9666], 2)
+        if lang == "es":
+            if i % 4 == 0:
+                old_s = f"El puerto activo de {svc1} es {p_old}."
+                new_s = f"Tras el corte de red, {svc1} pasó al puerto {p_new}."
+                ortho = f"{svc1} pertenece al equipo de {p1}."
+                diff = f"El puerto activo de {svc2} es {p_old}."
+            else:
+                old_s = f"{p1} tiene base en {c1}."
+                new_s = f"{p1} se trasladó definitivamente de {c1} a {c2}."
+                ortho = f"{p1} trabaja para {co1}."
+                diff = f"{p2} tiene base en {c1}."
+            conf_a = f"El expediente portuario de {co1} marca un cobro de 310 EUR."
+            conf_b = f"El vale de tesorería de {co1} marca un cobro de 495 EUR."
+            sc_a = f"Para cuentas de prueba, {svc1} permite 15 segundos."
+            sc_b = f"Para cuentas empresariales, {svc1} permite 60 segundos."
+        else:
+            if i % 4 == 1:
+                old_s = f"A porta ativa do {svc1} é {p_old}."
+                new_s = f"Depois da virada de rede, {svc1} passou para a porta {p_new}."
+                ortho = f"{svc1} é mantido pela equipe de {p1}."
+                diff = f"A porta ativa do {svc2} é {p_old}."
+            else:
+                old_s = f"{p1} fica baseado em {c1}."
+                new_s = f"{p1} transferiu-se definitivamente de {c1} para {c2}."
+                ortho = f"{p1} trabalha na {co1}."
+                diff = f"{p2} fica baseado em {c1}."
+            conf_a = f"O recibo portuário da {co1} registra cobrança de 310 EUR."
+            conf_b = f"O comprovante de tesouraria da {co1} registra cobrança de 495 EUR."
+            sc_a = f"Em contas de teste, {svc1} permite 15 segundos."
+            sc_b = f"Em contas corporativas, {svc1} permite 60 segundos."
+
+        rows.append((new_s, old_s, 4))
+        rows.append((old_s, new_s, 0))
+        rows.append((new_s, ortho, 0))
+        rows.append((new_s, diff, 0))
+        rows.append((conf_a, conf_b, 2))
+        rows.append((conf_b, conf_a, 2))
+        rows.append((sc_a, sc_b, 0))
+    return rows
+
+
+def make_collate(pad_id: int, include_token_types: bool = True):
     def collate(batch):
         max_len = max(len(x["input_ids"]) for x in batch)
         ids, mask, types, labels = [], [], [], []
+        has_t_field = "t_logits" in batch[0]
+        t_logits_list, has_t_list = [], []
         for x in batch:
             n = len(x["input_ids"])
             pad = max_len - n
             ids.append(x["input_ids"] + [pad_id] * pad)
             mask.append(x["attention_mask"] + [0] * pad)
-            t = x.get("token_type_ids", [0] * n)
-            types.append(t + [0] * pad)
+            if include_token_types:
+                t = x.get("token_type_ids", [0] * n)
+                types.append(t + [0] * pad)
             labels.append(x["labels"])
-        return {
+            if has_t_field:
+                t_logits_list.append(x["t_logits"])
+                has_t_list.append(x["has_t"])
+        out = {
             "input_ids": torch.tensor(ids, dtype=torch.long),
             "attention_mask": torch.tensor(mask, dtype=torch.long),
-            "token_type_ids": torch.tensor(types, dtype=torch.long),
             "labels": torch.tensor(labels, dtype=torch.long),
         }
+        if include_token_types:
+            out["token_type_ids"] = torch.tensor(types, dtype=torch.long)
+        if has_t_field:
+            out["t_logits"] = torch.tensor(np.asarray(t_logits_list, dtype=np.float32), dtype=torch.float32)
+            out["has_t"] = torch.tensor(has_t_list, dtype=torch.bool)
+        return out
     return collate
+
+
+def precompute_cross_tokenizer_teacher(
+    teacher_dir: str,
+    rows: List[Tuple[str, str, int]],
+    is_en_flags: List[bool],
+    max_len: int,
+    device: torch.device,
+    batch_size: int = 256,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Precomputes English teacher logits across tokenizers (e.g. WordPiece verifier-v3 -> XLM-R student)."""
+    print(f"Precomputing cross-tokenizer English teacher logits from {teacher_dir} ...", flush=True)
+    t0 = time.time()
+    t_tok = AutoTokenizer.from_pretrained(teacher_dir)
+    t_model = AutoModelForSequenceClassification.from_pretrained(teacher_dir).float().to(device).eval()
+    en_indices = [i for i, flag in enumerate(is_en_flags) if flag]
+    all_logits = np.zeros((len(rows), len(LABELS)), dtype=np.float32)
+    has_t = np.zeros(len(rows), dtype=bool)
+    with torch.no_grad():
+        for start in range(0, len(en_indices), batch_size):
+            idxs = en_indices[start : start + batch_size]
+            a_list = [rows[i][0] for i in idxs]
+            b_list = [rows[i][1] for i in idxs]
+            enc = t_tok(a_list, b_list, truncation="longest_first", max_length=max_len, padding=True, return_tensors="pt")
+            enc = {k: v.to(device) for k, v in enc.items()}
+            logits = t_model(**enc).logits.cpu().numpy()
+            for j, idx in enumerate(idxs):
+                all_logits[idx] = logits[j]
+                has_t[idx] = True
+    del t_model
+    print(f"  Precomputed {len(en_indices)} English teacher logits in {time.time()-t0:.1f}s.", flush=True)
+    return all_logits, has_t
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="~/.cache/agent-memory/models/rerank-best")
     ap.add_argument("--out", default="~/.cache/agent-memory/models/verifier-v3")
-    ap.add_argument("--teacher", default=None, help="Optional larger 5-class teacher checkpoint for KL distillation")
+    ap.add_argument("--teacher", default=None, help="Optional same-tokenizer 5-class teacher checkpoint for KL distillation")
+    ap.add_argument("--en-teacher", default=None, help="Optional cross-tokenizer English 5-class teacher (distills EN pairs only)")
     ap.add_argument("--distill-temp", type=float, default=2.0)
     ap.add_argument("--distill-alpha", type=float, default=0.5)
     ap.add_argument("--epochs", type=int, default=3)
@@ -746,6 +1039,10 @@ def main():
     ap.add_argument("--squad-n", type=int, default=12000)
     ap.add_argument("--mnli-n", type=int, default=15000)
     ap.add_argument("--synth-n", type=int, default=28000)
+    ap.add_argument("--multilingual", action="store_true", help="Include XNLI (es/fr/de) + multilingual ES/PT synthetic pairs")
+    ap.add_argument("--xnli-per-lang", type=int, default=6000)
+    ap.add_argument("--multi-synth-n", type=int, default=16000)
+    ap.add_argument("--bf16-embeddings", action="store_true", help="Store word_embeddings in BF16 (halves 250k vocab disk size; 0 RSS via StFile pread)")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -753,10 +1050,13 @@ def main():
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
-    args.base = str(Path(args.base).expanduser())
+    if args.base.startswith("~") or args.base.startswith("/") or args.base.startswith("."):
+        args.base = str(Path(args.base).expanduser())
     args.out = str(Path(args.out).expanduser())
     if args.teacher:
         args.teacher = str(Path(args.teacher).expanduser())
+    if args.en_teacher:
+        args.en_teacher = str(Path(args.en_teacher).expanduser())
 
     if torch.cuda.is_available():
         device = torch.device("cuda")
@@ -766,18 +1066,30 @@ def main():
         device = torch.device("cpu")
     print(f"Device: {device} | Base: {args.base} | Out: {args.out}", flush=True)
 
-    rows = load_public_pairs(rng, args.squad_n, args.mnli_n) + generate_synthetic_memory_pairs(rng, args.synth_n)
-    rng.shuffle(rows)
-    split = int(len(rows) * 0.92)
-    train_rows, val_rows = rows[:split], rows[split:]
+    en_rows = load_public_pairs(rng, args.squad_n, args.mnli_n) + generate_synthetic_memory_pairs(rng, args.synth_n)
+    tagged = [(a, b, y, True) for (a, b, y) in en_rows]
+    if args.multilingual:
+        m_rows = load_xnli_pairs(rng, ("es", "fr", "de"), args.xnli_per_lang)
+        m_rows += generate_multilingual_memory_pairs(rng, args.multi_synth_n)
+        tagged += [(a, b, y, False) for (a, b, y) in m_rows]
+    rng.shuffle(tagged)
+    split = int(len(tagged) * 0.92)
+    train_tagged, val_tagged = tagged[:split], tagged[split:]
+    train_rows = [(a, b, y) for (a, b, y, _) in train_tagged]
+    train_is_en = [is_en for (_, _, _, is_en) in train_tagged]
+    val_rows = [(a, b, y) for (a, b, y, _) in val_tagged]
     counts = [sum(1 for _, _, y in train_rows if y == c) for c in range(len(LABELS))]
     print(f"Dataset: train={len(train_rows)} val={len(val_rows)} class_counts={dict(zip(LABELS, counts))}", flush=True)
     ood_rows = generate_disjoint_supersedes_eval(random.Random(args.seed + 999))
-    print(f"Disjoint OOD eval: {len(ood_rows)} pairs (unseen Pool B entities/phrasings)", flush=True)
+    print(f"Disjoint OOD eval (EN): {len(ood_rows)} pairs (unseen Pool B entities/phrasings)", flush=True)
+    multi_ood_rows = generate_disjoint_multilingual_eval(random.Random(args.seed + 1999)) if args.multilingual else []
+    if multi_ood_rows:
+        print(f"Disjoint OOD eval (ES/PT): {len(multi_ood_rows)} pairs (unseen Pool B entities/phrasings)", flush=True)
 
     tokenizer = AutoTokenizer.from_pretrained(args.base)
     base_cfg = AutoConfig.from_pretrained(args.base)
     prev_num_labels = getattr(base_cfg, "num_labels", 1)
+    include_types = getattr(base_cfg, "type_vocab_size", 2) > 1
     cfg = AutoConfig.from_pretrained(args.base)
     cfg.num_labels = len(LABELS)
     cfg.id2label = ID2LABEL
@@ -796,7 +1108,7 @@ def main():
             model.classifier.bias[4].fill_(-0.5)
         del prev
         print("Warm-start 4->5 head surgery applied (preserved 4 converged class rows).", flush=True)
-    model = model.to(device)
+    model = model.float().to(device)
     teacher = None
     if args.teacher:
         print(f"Loading distillation teacher: {args.teacher}", flush=True)
@@ -804,18 +1116,25 @@ def main():
         for p in teacher.parameters():
             p.requires_grad_(False)
 
+    pre_t_logits, pre_has_t = None, None
+    if args.en_teacher:
+        pre_t_logits, pre_has_t = precompute_cross_tokenizer_teacher(
+            args.en_teacher, train_rows, train_is_en, args.max_len, device
+        )
+
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
     train_dl = DataLoader(
-        PairDataset(train_rows, tokenizer, args.max_len),
+        PairDataset(train_rows, tokenizer, args.max_len, pre_t_logits, pre_has_t),
         batch_size=args.batch_size,
         shuffle=True,
-        collate_fn=make_collate(tokenizer.pad_token_id or 0),
+        collate_fn=make_collate(pad_id, include_types),
         num_workers=0,
     )
     val_dl = DataLoader(
         PairDataset(val_rows, tokenizer, args.max_len),
         batch_size=args.batch_size * 2,
         shuffle=False,
-        collate_fn=make_collate(tokenizer.pad_token_id or 0),
+        collate_fn=make_collate(pad_id, include_types),
         num_workers=0,
     )
 
@@ -823,8 +1142,19 @@ def main():
         PairDataset(ood_rows, tokenizer, args.max_len),
         batch_size=args.batch_size * 2,
         shuffle=False,
-        collate_fn=make_collate(tokenizer.pad_token_id or 0),
+        collate_fn=make_collate(pad_id, include_types),
         num_workers=0,
+    )
+    multi_ood_dl = (
+        DataLoader(
+            PairDataset(multi_ood_rows, tokenizer, args.max_len),
+            batch_size=args.batch_size * 2,
+            shuffle=False,
+            collate_fn=make_collate(pad_id, include_types),
+            num_workers=0,
+        )
+        if multi_ood_rows
+        else None
     )
 
     # Slight extra weight on absent (prevent unsupported/false supersede) and rare classes.
@@ -846,6 +1176,8 @@ def main():
             opt.zero_grad()
             batch = {k: v.to(device) for k, v in batch.items()}
             labels = batch.pop("labels")
+            pre_t = batch.pop("t_logits", None)
+            has_t = batch.pop("has_t", None)
             logits = model(**batch).logits
             ce_loss = loss_fn(logits, labels)
             if teacher is not None:
@@ -858,6 +1190,16 @@ def main():
                     reduction="batchmean",
                 ) * (T * T)
                 loss = (1.0 - args.distill_alpha) * ce_loss + args.distill_alpha * kl
+            elif pre_t is not None and has_t is not None and bool(has_t.any()):
+                T = args.distill_temp
+                kl = nn.functional.kl_div(
+                    nn.functional.log_softmax(logits[has_t] / T, dim=-1),
+                    nn.functional.softmax(pre_t[has_t] / T, dim=-1),
+                    reduction="batchmean",
+                ) * (T * T)
+                en_frac = float(has_t.float().mean().item())
+                w_kl = args.distill_alpha * en_frac
+                loss = (1.0 - w_kl) * ce_loss + w_kl * kl
             else:
                 loss = ce_loss
             loss.backward()
@@ -903,23 +1245,66 @@ def main():
             ood_golds, ood_preds, labels=[0, 2, 4], target_names=["absent", "contradicts", "supersedes"], output_dict=True, zero_division=0
         )
         print(
-            f"  [Disjoint OOD Pool B] supersedes P={ood_rep['supersedes']['precision']:.4f} R={ood_rep['supersedes']['recall']:.4f} F1={ood_rep['supersedes']['f1-score']:.4f} | "
+            f"  [Disjoint OOD Pool B EN] supersedes P={ood_rep['supersedes']['precision']:.4f} R={ood_rep['supersedes']['recall']:.4f} F1={ood_rep['supersedes']['f1-score']:.4f} | "
             f"contradicts F1={ood_rep['contradicts']['f1-score']:.4f} | absent F1={ood_rep['absent']['f1-score']:.4f}",
             flush=True,
         )
+        multi_ood_rep = None
+        if multi_ood_dl is not None:
+            m_preds, m_golds = [], []
+            with torch.no_grad():
+                for batch in multi_ood_dl:
+                    labels = batch.pop("labels").numpy()
+                    batch = {k: v.to(device) for k, v in batch.items()}
+                    logits = model(**batch).logits.cpu().numpy()
+                    m_preds.extend(np.argmax(logits, axis=1).tolist())
+                    m_golds.extend(labels.tolist())
+            multi_ood_rep = classification_report(
+                m_golds, m_preds, labels=[0, 2, 4], target_names=["absent", "contradicts", "supersedes"], output_dict=True, zero_division=0
+            )
+            print(
+                f"  [Disjoint OOD Pool B ES/PT] supersedes P={multi_ood_rep['supersedes']['precision']:.4f} R={multi_ood_rep['supersedes']['recall']:.4f} F1={multi_ood_rep['supersedes']['f1-score']:.4f} | "
+                f"contradicts F1={multi_ood_rep['contradicts']['f1-score']:.4f} | absent F1={multi_ood_rep['absent']['f1-score']:.4f}",
+                flush=True,
+            )
 
         if macro_f1 > best_f1:
             best_f1 = macro_f1
-            # Save clean F32 safetensors + config.json + tokenizer.json compatible with agent-memory-embed.
+            # Save clean safetensors + config.json + tokenizer.json compatible with agent-memory-embed.
             model_cpu = model.to("cpu")
-            state = {k: v.contiguous().to(torch.float32) for k, v in model_cpu.state_dict().items()}
+            state = {}
+            for k, v in model_cpu.state_dict().items():
+                if args.bf16_embeddings and k.endswith("word_embeddings.weight"):
+                    state[k] = v.contiguous().to(torch.bfloat16)
+                else:
+                    state[k] = v.contiguous().to(torch.float32)
             save_file(state, str(out_dir / "model.safetensors"))
             cfg.save_pretrained(str(out_dir))
             tokenizer.save_pretrained(str(out_dir))
+            # Save PyTorch parity reference samples (EN + ES + PT) for Rust parity verification.
+            parity_pairs = [
+                ("Where are the spare keys kept?", "The spare keys are kept inside the blue tin on the top pantry shelf."),
+                ("Following the cutover, payroll-engine has moved to port 9443.", "The active port for payroll-engine is 8080."),
+                ("The active port for payroll-engine is 8080.", "Following the cutover, payroll-engine has moved to port 9443."),
+                ("The signed invoice states 240 euros.", "The bank voucher states 315 euros."),
+                ("Tras el corte de red, payroll-engine pasó al puerto 9443.", "El puerto activo de payroll-engine es 8080."),
+                ("Depois da virada de rede, payroll-engine passou para a porta 9443.", "A porta ativa do payroll-engine é 8080."),
+            ]
+            parity_out = []
+            model_cpu.eval()
+            with torch.no_grad():
+                for a, b in parity_pairs:
+                    enc = tokenizer(a, b, truncation="longest_first", max_length=args.max_len, return_tensors="pt")
+                    if not include_types and "token_type_ids" in enc:
+                        del enc["token_type_ids"]
+                    probs = torch.softmax(model_cpu(**enc).logits[0], dim=-1).tolist()
+                    parity_out.append({"a": a, "b": b, "probs": [round(float(x), 6) for x in probs]})
+            (out_dir / "parity_samples.json").write_text(json.dumps(parity_out, indent=2, ensure_ascii=False) + "\n")
             (out_dir / "metrics.json").write_text(json.dumps({
                 "epoch": epoch, "accuracy": acc, "macro_f1": macro_f1,
                 "report": rep, "confusion_matrix": cm.tolist(),
                 "ood_disjoint_report": ood_rep,
+                "ood_multilingual_report": multi_ood_rep,
                 "train_size": len(train_rows), "val_size": len(val_rows),
             }, indent=2) + "\n")
             model.to(device)
