@@ -139,18 +139,22 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
         };
 
         // 2. Run System-2 Curator off-transaction on CPU.
+        let distill_started = std::time::Instant::now();
         let outcome = curator.reconcile(&transcript, &existing);
 
         // 3. Apply validated actions + finish lease in one short ACID transaction.
         let ids = engine.ids().clone();
         let finish_now = engine.now();
-        engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+        let (applied, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+            let mut stats: Option<(u64, u64, u64)> = None;
             match outcome {
                 Ok(ref actions) if !actions.is_empty() => {
                     let sp = txn.savepoint()?;
                     match reconcile::apply_observation_actions(txn, &transcript, actions, &ids, finish_now, "curator:episode") {
-                        Ok(_) => {
+                        Ok(report) => {
                             txn.finish(lease.job, &lease.token, &JobOutcome::Done)?;
+                            let lessons = u64::from(report.added + report.procedures_upserted);
+                            stats = Some((lessons, u64::from(report.conflicts_flagged), u64::from(report.superseded)));
                         }
                         Err(e) => {
                             txn.rollback_to(sp)?;
@@ -161,14 +165,19 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                 }
                 Ok(_) => {
                     txn.finish(lease.job, &lease.token, &JobOutcome::Done)?;
+                    stats = Some((0, 0, 0));
                 }
                 Err(ref err) => {
                     let fail = jobs::failure(&lease, finish_now, err);
                     txn.finish(lease.job, &lease.token, &fail)?;
                 }
             }
-            Ok(())
+            Ok(stats)
         })?;
+        if let Some((lessons, conflicts, superseded)) = applied {
+            let ms = distill_started.elapsed().as_secs_f64() * 1e3;
+            engine.telemetry().record_distill(agent, lessons, conflicts, superseded, ms);
+        }
     }
     Ok(processed)
 }

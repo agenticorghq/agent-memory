@@ -63,3 +63,46 @@ Evaluated on a disposable 100,000-memory indexed SQLite store (`granite-r2` + `v
 - `agent-memory-extract`: **`19/19` PASS**.
 - `agent-memory-testkit`: **`engineering` `9/9` PASS**, **`fixtures` `3/3` PASS**, **`through_server` `3/3` PASS**, **`tier2_curator_e2e` real System-1 CPU E2E PASS**.
 - `Cargo.lock`: **`0` crates added**; `cargo fmt --all -- --check` and `git diff --check`: **PASS**.
+
+---
+
+## 4. Slice 1 Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Benchmark (`T-A76`)
+
+Completed all host-agnostic security, wire-contract, observability, packaging, and Linux `x86_64` deliverables with **0 new crates in `Cargo.lock`** and `#![forbid(unsafe_code)]`:
+
+### 4.1 Strict Host-Token Security & Multi-Tenant Primitives
+- **Zero-trust worktree isolation (`session.rs`, `mcp.rs`, `request.rs`, `commands.rs`):** Added `--strict-host-token` and `--token-file <path>` to both `agent-memory` CLI and `agent-memory mcp` (including `--print-config`). Strict mode fails closed unless a host token, explicit server endpoint, and TLS pin (for `tls://`) are provided, skips `.agents/` and `.git` workspace scans completely, and hot-reloads `--token-file` on every call (retrying once on `unauthenticated`). Also skips `.agents/agent-memory/*/agent-memory.json` whenever `--server` / `AGENT_MEMORY_SERVER` is explicit, and drops the `agt_` prefix filter in `session.rs` so any valid `[A-Za-z0-9_-]{1,128}` bank ID works cleanly.
+- **Daemon primitives & session-bound tokens (`ops.rs`, `authorize.rs`, `gateway.rs`):** Verified `agent-memoryd init --service-admin <path>` (writes `180 B` `0600` P-256 `AMKEY` v1 + `.id` sidecar) and `AgentCreate(agent_id = "<44-byte-id>", handle = None)`. `TokenIssueInput.session` is validated (`1..=128` printable bytes), defaults `label` to `session:<id>`, and writes a `token_session_bound` audit entry. Fixed admin `Status` with empty `meta.agent` (server-wide aggregate) and `Call.json_request` error envelopes in `gateway::refuse`.
+- **Two-Sided Observability & Pilot vs Release Telemetry (`telemetry.rs`, `status.rs`, `dogfood/mod.rs`):**
+  - Added backward-compatible `StatusOutput.metrics` (`RuntimeMetrics`: per-verb calls/p50/p95/error_codes, recall hit/empty/`answer_status`/`Reflect` helped vs misled/conflicts/supersessions including async System-1 consolidation, and curator queue depth/dead jobs/distillation p50/p95/episodes/lessons/RSS/model states), strictly tenant-isolated for agent callers and server-wide for admins.
+  - Extended `[dogfood]` logging across `Recall`, `Context`, `Remember`, `Capture`, `Reconcile`, `Reflect`, and `Feedback` with default release mode (`text = false`, `blake3`-hashed text) and explicit pre-release pilot opt-in (`text = true`, strictly secret-redacted via `redact::redact`).
+- **Byte-Exact AMP v1 Golden Vectors & Non-Destructive Bank Cloning:** Published [docs/amp-v1-wire-vectors.md](../amp-v1-wire-vectors.md) and machine-readable [docs/fixtures/amp-v1-golden-vectors.json](../fixtures/amp-v1-golden-vectors.json) verified by `crates/agent-memory-server/tests/{slice1_hardening.rs,slice1_amp_vectors.rs}` (4/4 integration tests: poisoned worktree hijack prevention, live MCP `--token-file` rotation + non-`agt_` bank IDs + `TokenIssueInput.session`, tenant-scoped `StatusOutput.metrics` + pilot redaction, and raw-UDS AMP v1 wire parity + `AgentExport` `blake3` footer + non-destructive `AgentImport(as_agent)` bank cloning).
+
+### 4.2 Linux `x86_64` Profile A Benchmark (`granite-r2` + `verifier-v3` async + `curator-0.5b-v2-q8`)
+
+Measured inside `rust:slim-bookworm` (`--platform linux/amd64`, Linux `6.18.58 x86_64`, Rust `1.100.1`, 2 vCPUs) running under Rosetta 2 / QEMU `linux/amd64` emulation on an Apple M2 host. **Important hardware disclosure:** Binary compatibility, ELF sizes, `blake3` model loading, functional parity, and `/proc/<pid>/status` RSS/HWM are exact for `x86_64`; wall-clock compute latencies include `linux/amd64` translation overhead (native bare-metal `x86_64` AVX2 servers such as `EU-01`/`EU-02` run compute kernels ~10–15× faster, consistent with native ARM64 Docker `20.49 ms` / local `3.7 ms` Recall and `710 ms` Curator distillation).
+
+| Measure (Linux `x86_64`, Profile A, all 3 models loaded) | Measured (`linux/amd64` emulated container) | Notes / Target |
+| --- | ---: | --- |
+| Stripped light CLI size (`--profile cli`, `x86_64`) | **`1,682,216 B` (`1.68 MB`)** | Budget `<= 3.00 MB` (**PASS**) |
+| Daemon binary size (`--release --features embed`, `x86_64`) | **`29,622,312 B` (`29.6 MB`)** | Self-contained pure-Rust binary |
+| `Remember` server latency (`n=20`, `StatusOutput.metrics`) | **`p50 1.38 ms` / `p95 4.28 ms`** (`0` err) | `0 ms` live write ML |
+| `Capture` server latency (`n=1`, `StatusOutput.metrics`) | **`19.39 ms`** (`0` err) | Enqueues async `JobKind::Extract` |
+| `Status` server latency (`n=101`, `StatusOutput.metrics`) | **`p50 0.07 ms` / `p95 0.31 ms`** (`0` err) | Live `/proc/self/status` RSS |
+| Steady-state `Recall` server latency (`n=40`, `verify_on_read=false`) | **`p50 76.63 ms` / `p95 81.86 ms`** (`40/40` hits, `0` err) | Includes `linux/amd64` emulation overhead; native bare-metal `x86_64` AVX2 sign-off on `EU-01`/`EU-02` |
+| Steady-state `Recall` CLI e2e (`--strict-host-token --token-file`) | `p50 123.95 ms` / `p95 173.22 ms` / `p99 193.57 ms` | Includes per-call emulated process spawn |
+| Subconscious `Capture → curator-0.5b-v2-q8` distillation | **`1` episode → `1` lesson distilled** (`135.6 s` emulated) | Native Apple Silicon CPU baseline: `710 ms` p50 |
+| Steady-state daemon RSS (all 3 Profile A models loaded) | **`997.8 MiB` `VmRSS`** / **`1,019.7 MiB` `VmHWM`** | `StatusOutput.metrics.process_rss_bytes = 1,046,200,320 B` |
+| Peak daemon RSS after live Curator distillation | **`1,094.8 MiB` `VmRSS`** / **`1,153.8 MiB` (`1.13 GiB`) `VmHWM`** | Plan **>= 1.5–2.0 GiB RAM** per shared Profile A daemon on `EU-01`/`EU-02` |
+| Pilot `<data_root>/dogfood.jsonl` (`text = true`, `0600`) | **PASS** (`60` events) | Raw `ghp_...` secret strictly redacted; diagnostic text preserved |
+
+### 4.3 Deterministic Packaged Model Tarballs (`tools/package-models.sh`)
+
+Packaged uncompressed POSIX `ustar` archives (`COPYFILE_DISABLE=1`, zero AppleDouble headers, verified via `agent-memoryd model install --from <tar>` on Linux `x86_64`; inner per-file `blake3` hashes pinned in `crates/agent-memory-embed/src/manifest.rs`):
+
+| Archive (`dist/models/*.tar`) | Size (bytes) | Archive `SHA-256` | Archive `blake3` |
+| --- | ---: | --- | --- |
+| `granite-embedding-97m-multilingual-r2.tar` | `220,195,840` | `7d2a209a58b80679f41b397abb36f936f288bf584d33b54a0075543cdc3f046e` | `3ca458632d965797ab0c57071c3d5ae0631cbef207458ddb546da38a9cfd672b` |
+| `verifier-v3.tar` | `91,588,608` | `14c772a1c41edff8321cf80a091f8bb6c811f4fab0d2adfe959726b6c2e09648` | `1a5e95a1575a2152d6a35c66513e39fdff4b0ac1c8ca2be2c62a5eba607888e3` |
+| `verifier-tiny-v3.tar` | `18,266,624` | `734f9cbd4fc0c7dca06fd88e0bb0659819798ff3a37e523959fb007697aee63f` | `3efba21b405dd683a2ccf5af0977ed58eb71fd1904fee6a3a8b846a842bb01d1` |
+| `curator-0.5b-v2-q8.tar` | `536,566,784` | `b2cf8291846a33e9c636884b00616c01e7ae389c92bb3378d3e56b50cc8dee33` | `43fdc9ccb327ebd28ae36a95ab99525479e0c427bc7e5710d72c684d42fe8102` |

@@ -117,21 +117,50 @@ fn targets_of_identity(env: &Env, id: &Identity) -> Result<Vec<Target>, Failure>
         .collect()
 }
 
-/// The host-injected token: `AGENT_MEMORY_TOKEN`, or the file `AGENT_MEMORY_TOKEN_FILE` (read on
-/// every call, so a host's rotation is picked up by the next one).
-pub fn host_token(env: &Env) -> Result<Option<String>, Failure> {
-    if let Some(path) = env.var("AGENT_MEMORY_TOKEN_FILE") {
+/// Whether strict host-token mode is active (`--strict-host-token` or
+/// `AGENT_MEMORY_STRICT_HOST_TOKEN=1|true|yes`). In strict mode, the CLI fails closed unless both
+/// a host token and an explicit server route (with TLS pin for `tls://`) are provided, and never
+/// reads repository identity files or scans `.git`.
+pub fn strict_host_token(env: &Env, g: &Globals) -> bool {
+    g.strict_host_token
+        || env
+            .var("AGENT_MEMORY_STRICT_HOST_TOKEN")
+            .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+}
+
+/// The host-injected token: `--token-file`, `AGENT_MEMORY_TOKEN_FILE`, or `AGENT_MEMORY_TOKEN`.
+/// File-backed tokens are read on every call so a host's rotation is picked up immediately.
+pub fn host_token_for(env: &Env, g: &Globals) -> Result<Option<String>, Failure> {
+    if let Some(path) = g.token_file.as_deref().or_else(|| env.var("AGENT_MEMORY_TOKEN_FILE")) {
+        let label = if g.token_file.is_some() {
+            "--token-file"
+        } else {
+            "AGENT_MEMORY_TOKEN_FILE"
+        };
         let text = std::fs::read_to_string(path).map_err(|e| {
             Failure::new(
                 "unauthenticated",
-                format!("AGENT_MEMORY_TOKEN_FILE {path}: {e}"),
-                "the host rewrites this file before the token expires",
+                format!("{label} {path}: {e}"),
+                "the host writes and rotates this file before the token expires",
             )
         })?;
         let t = text.trim().to_string();
-        return Ok((!t.is_empty()).then_some(t));
+        if t.is_empty() {
+            return Err(Failure::new(
+                "unauthenticated",
+                format!("{label} {path} is empty"),
+                "write a valid access token to the token file before invoking agent-memory",
+            ));
+        }
+        return Ok(Some(t));
     }
     Ok(env.var("AGENT_MEMORY_TOKEN").map(str::to_string))
+}
+
+/// The host-injected token from the environment alone (`AGENT_MEMORY_TOKEN_FILE` or
+/// `AGENT_MEMORY_TOKEN`).
+pub fn host_token(env: &Env) -> Result<Option<String>, Failure> {
+    host_token_for(env, &Globals::default())
 }
 
 fn resolve_failure(e: ResolveError, g: &Globals) -> Failure {
@@ -171,13 +200,22 @@ fn resolve_failure(e: ResolveError, g: &Globals) -> Failure {
 
 /// Session for an agent verb: the agent (or the host's token) and its credential.
 pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
+    let strict = strict_host_token(env, g);
     let over = server_override(env, g);
     let configured_id = g
         .server_id
         .as_deref()
         .or_else(|| env.var("AGENT_MEMORY_SERVER_ID"))
         .filter(|id| !id.trim().is_empty());
-    if let Some(token) = host_token(env)? {
+    let token = host_token_for(env, g)?;
+    if strict && token.is_none() {
+        return Err(Failure::new(
+            "unauthenticated",
+            "strict host-token mode requires a host token",
+            "pass --token-file <path> or set AGENT_MEMORY_TOKEN_FILE / AGENT_MEMORY_TOKEN",
+        ));
+    }
+    if let Some(token) = token {
         // A host token wins (access §4): it is bound to one agent, which names itself.
         let own = env.var("AGENT_MEMORY_AGENT");
         if let (Some(flag), Some(own)) = (g.agent.as_deref(), own) {
@@ -189,7 +227,47 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
                 ));
             }
         }
-        let identity = identity::resolve(env, g.agent.as_deref()).ok().and_then(|r| r.identity);
+        if strict {
+            let Some((url, pins, _)) = over else {
+                let mut f = Failure::new(
+                    "invalid_input",
+                    "strict host-token mode requires an explicit server endpoint",
+                    "pass --server <url> or set AGENT_MEMORY_SERVER",
+                );
+                f.exit = 2;
+                return Err(f);
+            };
+            let target =
+                target_of(env, &url, &pins).map_err(|e| Failure::new("invalid_input", e, "check --server / AGENT_MEMORY_SERVER"))?;
+            if matches!(&target, Target::Tls { pins, .. } if pins.is_empty()) {
+                let mut f = Failure::new(
+                    "invalid_input",
+                    "strict host-token mode requires a TLS pin for tls:// endpoints",
+                    "pass --pin sha256:<hex> or set AGENT_MEMORY_SERVER_PIN",
+                );
+                f.exit = 2;
+                return Err(f);
+            }
+            return Ok(Session {
+                agent_id: g
+                    .agent
+                    .as_deref()
+                    .or_else(|| own.filter(|a| identity::safe_id(a)))
+                    .unwrap_or_default()
+                    .to_string(),
+                resolved: None,
+                server_id: configured_id.unwrap_or_default().to_string(),
+                targets: vec![target],
+                cred: Cred::Host(token),
+            });
+        }
+        // When an explicit server endpoint is supplied, never read repo identity files from cwd
+        // (prevents an untrusted worktree from hijacking server.urls or conflicting server_id).
+        let identity = if over.is_some() {
+            None
+        } else {
+            identity::resolve(env, g.agent.as_deref()).ok().and_then(|r| r.identity)
+        };
         let id = agent_server_id(configured_id, identity.as_ref())?;
         let (urls, pins) = match (over, identity) {
             (Some((url, pins, _)), _) => (vec![url], pins),
@@ -201,12 +279,12 @@ pub fn agent_session(env: &Env, g: &Globals) -> Result<Session, Failure> {
             .map(|u| target_of(env, u, &pins).map_err(|e| Failure::new("invalid_input", e, "check AGENT_MEMORY_SERVER")))
             .collect::<Result<Vec<_>, _>>()?;
         return Ok(Session {
-            // A host can give the token's agent ID explicitly. With no ID, the server resolves it
-            // from the token. An environment value that is a handle retains that behavior.
+            // A host can give the token's agent ID explicitly (any valid AM-ADR-79 id).
+            // With no ID, the server resolves it directly from the token.
             agent_id: g
                 .agent
                 .as_deref()
-                .or_else(|| own.filter(|a| a.starts_with("agt_") && identity::safe_id(a)))
+                .or_else(|| own.filter(|a| identity::safe_id(a)))
                 .unwrap_or_default()
                 .to_string(),
             resolved: None,

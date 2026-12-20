@@ -107,10 +107,16 @@ In any project repository:
 agent-memory init my-agent
 ```
 - Writes non-secret `.agents/agent-memory/my-agent/agent-memory.json` (safe to commit) and stores private device keys outside the repo.
-- For containers or headless CI sandboxes, issue a scoped token instead:
+- For containers, sandboxed worktrees, or host-managed orchestrators, provision a service admin key and issue short-lived session-bound tokens instead:
   ```sh
-  agent-memoryd token issue my-agent --label ci-worker
+  # One-time daemon setup with a 0600 service-admin key for the host
+  agent-memoryd init --service-admin /etc/agent-memory/service-admin.key
+
+  # Provision an arbitrary opaque bank ID (1..=128 chars from [A-Za-z0-9_-]) and issue a token
+  agent-memoryd agent create "Worker Bank" --agent-id bank-0195f1a2b3c4
+  agent-memoryd token issue bank-0195f1a2b3c4 --ttl-s 1800 --session sess-01 --label worker
   ```
+- Inside untrusted worktrees, run both CLI and MCP in **strict host-token mode** (`--strict-host-token --token-file <path> --server <url> [--pin sha256:<hex>]`). Strict mode fails closed unless a host token, explicit server endpoint, and TLS pin (for `tls://`) are present; skips `.agents/` and `.git` workspace scans completely so a poisoned worktree cannot hijack `server.urls`; and hot-reloads `--token-file` on every call (retrying once on `unauthenticated`).
 - Copy [skills/agent-memory/SKILL.md](../skills/agent-memory/SKILL.md) into your agent's skills directory (`.agents/skills/agent-memory/SKILL.md`, `.claude/skills/agent-memory/SKILL.md`, or `~/.gemini/skills/agent-memory/SKILL.md`) or add this one line to `AGENTS.md` / `CLAUDE.md`:
   > `Your long-term memory is agent-memory: run \`agent-memory primer\`, then remember and recall as it says.`
 
@@ -128,7 +134,12 @@ Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:
 ```sh
+# Local enrolled agent
 agent-memory mcp --print-config --agent my-agent
+
+# Hardened sandbox / container with rotated host token file
+agent-memory mcp --print-config --strict-host-token \
+  --token-file /run/secrets/memory.token --server unix:/run/agent-memoryd/daemon.sock
 ```
 Outputs:
 ```json
@@ -142,3 +153,26 @@ Outputs:
 }
 ```
 Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing.
+
+---
+
+## 5. Observability, Pilot vs Release Telemetry & Direct AMP v1 Hosts
+
+### Privacy-Safe Runtime Metrics (`StatusOutput.metrics`)
+`agent-memory status --format json` (and AMP `Status`) exposes structured `metrics` with **zero raw memory text or secrets**:
+- `verbs`: per-verb call counts, p50/p95 latency (ms), and error-code counts (`Recall`, `Context`, `Remember`, `Capture`, `Reconcile`, `AgentDelete`, `AgentExport`, `AgentImport`, etc.).
+- `recall`: hit vs empty count, `answer_status` breakdown (`answerable`, `conflict`, `abstain`, `ambiguous`), `Reflect` `helped` vs `misled` counts, and background conflict/supersession totals.
+- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, process RSS (`rss_bytes`), and loaded model states.
+- **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
+
+### Pre-Release Pilot vs Official Release Telemetry (`[dogfood]`)
+```toml
+[dogfood]
+log = true
+text = false   # Official release default: metadata-only (text fields replaced by blake3 hashes)
+# text = true  # Pre-release internal pilot diagnostic opt-in: captures Recall/Context/Remember/Capture/Reconcile text
+               # STRICT INVARIANT: every logged text string still passes through secret redaction first.
+```
+
+### Direct AMP v1 Host Integration & Bank Cloning
+Hosts implementing the binary AMP v1 wire protocol directly (e.g., Unix socket `Hello` → P-256 `Auth` → `Call.json_request` / `Render::Json`, `AgentExport` streaming with `blake3` footer verification, and non-destructive bank cloning via `AgentImport(as_agent = "<new_bank_id>")`) can validate byte-exact framing against [docs/amp-v1-wire-vectors.md](amp-v1-wire-vectors.md) and [docs/fixtures/amp-v1-golden-vectors.json](fixtures/amp-v1-golden-vectors.json).

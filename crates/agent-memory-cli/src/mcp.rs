@@ -89,6 +89,8 @@ struct McpOpts {
     server: Option<String>,
     pin: Option<String>,
     server_id: Option<String>,
+    token_file: Option<String>,
+    strict_host_token: bool,
     render: Render,
     print_config: bool,
 }
@@ -100,6 +102,8 @@ fn parse_opts(args: &[String]) -> Result<McpOpts, String> {
         server: None,
         pin: None,
         server_id: None,
+        token_file: None,
+        strict_host_token: false,
         render: Render::Text,
         print_config: false,
     };
@@ -112,6 +116,12 @@ fn parse_opts(args: &[String]) -> Result<McpOpts, String> {
         };
         if a == "--print-config" {
             opts.print_config = true;
+        } else if a == "--strict-host-token" {
+            opts.strict_host_token = true;
+        } else if a == "--token-file" {
+            opts.token_file = Some(next(&mut i, "--token-file")?);
+        } else if let Some(v) = a.strip_prefix("--token-file=") {
+            opts.token_file = Some(v.to_string());
         } else if a == "--agent" {
             opts.agent = Some(next(&mut i, "--agent")?);
         } else if let Some(v) = a.strip_prefix("--agent=") {
@@ -168,6 +178,25 @@ pub fn run(env: &Env, io: &mut Io, args: &[String]) -> i32 {
             cmd_args.push(quote("--agent"));
             cmd_args.push(quote(a));
         }
+        if opts.strict_host_token {
+            cmd_args.push(quote("--strict-host-token"));
+        }
+        if let Some(tf) = &opts.token_file {
+            cmd_args.push(quote("--token-file"));
+            cmd_args.push(quote(tf));
+        }
+        if let Some(s) = &opts.server {
+            cmd_args.push(quote("--server"));
+            cmd_args.push(quote(s));
+        }
+        if let Some(p) = &opts.pin {
+            cmd_args.push(quote("--pin"));
+            cmd_args.push(quote(p));
+        }
+        if let Some(sid) = &opts.server_id {
+            cmd_args.push(quote("--server-id"));
+            cmd_args.push(quote(sid));
+        }
         io.say(&format!(
             "{{\n  \"mcpServers\": {{\n    \"agent-memory\": {{\n      \"command\": \"agent-memory\",\n      \"args\": [{}]\n    }}\n  }}\n}}\n",
             cmd_args.join(", ")
@@ -180,6 +209,8 @@ pub fn run(env: &Env, io: &mut Io, args: &[String]) -> i32 {
         server: opts.server.clone(),
         pin: opts.pin.clone(),
         server_id: opts.server_id.clone(),
+        token_file: opts.token_file.clone(),
+        strict_host_token: opts.strict_host_token,
         session: Some(opts.session_id.clone()),
         ..Default::default()
     };
@@ -314,68 +345,88 @@ fn invoke_tool(
     op: &'static Op,
     args_json: &str,
 ) -> (String, bool) {
-    if cached_session.is_none() {
+    let strict = session::strict_host_token(env, globals);
+    let has_token_file = globals.token_file.is_some() || env.var("AGENT_MEMORY_TOKEN_FILE").is_some();
+    if has_token_file || cached_session.is_none() {
         match session::agent_session(env, globals) {
             Ok(s) => *cached_session = Some(s),
             Err(f) => return (format!("{}: {} ({})", f.code, f.message, f.hint), true),
         }
     }
-    let session = cached_session.as_ref().expect("session cached");
-    let root = identity::repo_root(env);
-    let workspace = root.join(".git").exists().then(|| root.to_string_lossy().into_owned());
+    let workspace = if strict {
+        None
+    } else {
+        let root = identity::repo_root(env);
+        root.join(".git").exists().then(|| root.to_string_lossy().into_owned())
+    };
     let now = env.now_ms();
     let key = op.writes.then(|| crate::util::ulid(now));
-    let meta = MetaParts {
-        thread: ThreadFlags::default(),
-        agent: &session.agent_id,
-        render: opts.render,
-        idempotency_key: key.as_deref(),
-        session: Some(&opts.session_id),
-        parent_session: None,
-        subagent: None,
-        model: env.var("AGENT_MEMORY_MODEL"),
-        trajectory: None,
-        workspace: workspace.as_deref(),
-        dry_run: false,
-        deadline_ms: Some(10_000),
-        act_as: None,
-        content_trust: None,
-    };
-    let req_bytes = request::encode_request(&meta, &[]);
-    let json_text = request::json_request(&meta, args_json);
-    let route = Route {
-        env,
-        server_id: &session.server_id,
-        targets: &session.targets,
-        timeout: MCP_TIMEOUT,
-    };
-    match client::call(&route, &session.cred.as_who(), &op.path(), &req_bytes, Some(&json_text)) {
-        Ok(reply) => {
-            if reply.ok() {
-                let text = if !reply.result.rendered.is_empty() {
-                    String::from_utf8_lossy(&reply.result.rendered).into_owned()
+
+    for attempt in 0..2 {
+        let session = cached_session.as_ref().expect("session cached");
+        let meta = MetaParts {
+            thread: ThreadFlags::default(),
+            agent: &session.agent_id,
+            render: opts.render,
+            idempotency_key: key.as_deref(),
+            session: Some(&opts.session_id),
+            parent_session: None,
+            subagent: None,
+            model: env.var("AGENT_MEMORY_MODEL"),
+            trajectory: None,
+            workspace: workspace.as_deref(),
+            dry_run: false,
+            deadline_ms: Some(10_000),
+            act_as: None,
+            content_trust: None,
+        };
+        let req_bytes = request::encode_request(&meta, &[]);
+        let json_text = request::json_request(&meta, args_json);
+        let route = Route {
+            env,
+            server_id: &session.server_id,
+            targets: &session.targets,
+            timeout: MCP_TIMEOUT,
+        };
+        match client::call(&route, &session.cred.as_who(), &op.path(), &req_bytes, Some(&json_text)) {
+            Ok(reply) => {
+                if reply.unauthenticated() && has_token_file && attempt == 0 {
+                    *cached_session = None;
+                    match session::agent_session(env, globals) {
+                        Ok(fresh) => {
+                            *cached_session = Some(fresh);
+                            continue;
+                        }
+                        Err(f) => return (format!("{}: {} ({})", f.code, f.message, f.hint), true),
+                    }
+                }
+                if reply.ok() {
+                    let text = if !reply.result.rendered.is_empty() {
+                        String::from_utf8_lossy(&reply.result.rendered).into_owned()
+                    } else {
+                        "ok".into()
+                    };
+                    return (text, false);
                 } else {
-                    "ok".into()
-                };
-                (text, false)
-            } else {
-                let msg = if !reply.result.rendered.is_empty() {
-                    String::from_utf8_lossy(&reply.result.rendered).into_owned()
-                } else if let Some(err) = reply.hello_ok.error {
-                    format!("{}: {}", err.code, err.message)
-                } else {
-                    format!("daemon refused call (code={})", reply.result.code)
-                };
-                (msg, true)
+                    let msg = if !reply.result.rendered.is_empty() {
+                        String::from_utf8_lossy(&reply.result.rendered).into_owned()
+                    } else if let Some(err) = reply.hello_ok.error {
+                        format!("{}: {}", err.code, err.message)
+                    } else {
+                        format!("daemon refused call (code={})", reply.result.code)
+                    };
+                    return (msg, true);
+                }
             }
+            Err(CallError::Offline(why)) => return (format!("agent-memoryd offline: {why}"), true),
+            Err(CallError::WrongServer(why)) => {
+                *cached_session = None;
+                return (format!("wrong server identity: {why}"), true);
+            }
+            Err(CallError::Protocol(why)) => return (format!("protocol error: {why}"), true),
         }
-        Err(CallError::Offline(why)) => (format!("agent-memoryd offline: {why}"), true),
-        Err(CallError::WrongServer(why)) => {
-            *cached_session = None;
-            (format!("wrong server identity: {why}"), true)
-        }
-        Err(CallError::Protocol(why)) => (format!("protocol error: {why}"), true),
     }
+    ("unauthenticated: token refresh exhausted".into(), true)
 }
 
 fn jsonrpc_ok(id: &str, result_json: &str) -> String {

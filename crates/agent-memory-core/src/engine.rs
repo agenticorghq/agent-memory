@@ -173,6 +173,8 @@ pub struct Engine {
     pub(crate) focus: crate::read::recall::focus::Focus,
     /// Exposures, use events and `recalled` events of reads, waiting to be written (ingestion §3.8).
     pub(crate) side_effects: crate::runtime::side_effects::SideEffects,
+    /// Privacy-safe runtime metrics exposed via `StatusOutput.metrics` (zero raw memory text).
+    pub(crate) telemetry: crate::runtime::telemetry::Telemetry,
     /// Recall's generators (all, except in the bench's S3 ablations).
     generators: AtomicU8,
     /// Bench only: another lexical shape (the unwindowed shape the frequent-term rule is gated
@@ -222,6 +224,7 @@ impl Engine {
             context_sessions: Mutex::new(Default::default()),
             focus: Default::default(),
             side_effects: Default::default(),
+            telemetry: Default::default(),
             generators: AtomicU8::new(crate::read::recall::Generators::ALL.bits()),
             lexical_override: Mutex::new(None),
             fusion_override: Mutex::new(None),
@@ -298,6 +301,11 @@ impl Engine {
     /// The resident code indexes (vector search, storage §10.3).
     pub fn codes(&self) -> &Codes {
         &self.codes
+    }
+
+    /// Privacy-safe per-verb, recall-quality, and curator telemetry.
+    pub fn telemetry(&self) -> &crate::runtime::telemetry::Telemetry {
+        &self.telemetry
     }
 
     /// Handles one call: `method` is the rpc name or its full path, `request` the encoded

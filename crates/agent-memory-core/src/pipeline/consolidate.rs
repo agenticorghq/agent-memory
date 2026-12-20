@@ -308,14 +308,19 @@ pub fn init_activation(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Resul
 }
 
 /// Applies activation setup, any pre-computed async semantic edges/curator actions, and advances
-/// the memory to `Stage::Consolidated`.
-pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePlan>, ctx: &StageCtx) -> Result<(), ApiError> {
-    let Some(m) = jobs::target_memory(txn, lease)? else { return Ok(()) };
+/// the memory to `Stage::Consolidated`. Returns `(conflicts_flagged, supersessions)`.
+pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePlan>, ctx: &StageCtx) -> Result<(u64, u64), ApiError> {
+    let Some(m) = jobs::target_memory(txn, lease)? else {
+        return Ok((0, 0));
+    };
     if m.stage >= Stage::Consolidated {
-        return Ok(());
+        return Ok((0, 0));
     }
+    let mut conflicts_flagged = 0u64;
+    let mut supersessions = 0u64;
     if let Some(p) = plan {
         let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len());
+        conflicts_flagged += p.contradicts.len() as u64;
         for &(a, b, weight) in &p.contradicts {
             links.push(Link {
                 from: a,
@@ -352,6 +357,7 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
                     && old_row.valid_from <= close_at
                     && m.trust.may_supersede(old_row.trust)
                 {
+                    supersessions += 1;
                     sup_changes.push(MemoryChange {
                         rid: old_row.rid,
                         valid_to: Some(Some(close_at)),
@@ -381,10 +387,13 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
             txn.put_links(&links)?;
         }
         if !p.actions.is_empty() {
-            let _ =
+            let report =
                 crate::write::reconcile::apply_actions_for_source(txn, &p.actions, &ctx.ids, ctx.now, "pipeline:consolidate", Some(&m))?;
+            conflicts_flagged += u64::from(report.conflicts_flagged);
+            supersessions += u64::from(report.superseded);
         }
     }
     init_activation(txn, &m, ctx.now)?;
-    jobs::advance(txn, &m, Stage::Consolidated, ctx.now)
+    jobs::advance(txn, &m, Stage::Consolidated, ctx.now)?;
+    Ok((conflicts_flagged, supersessions))
 }

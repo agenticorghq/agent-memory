@@ -176,6 +176,8 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     let space = encode::space_spec(engine);
     let added = Arc::new(Mutex::new(Vec::new()));
     let sink = added.clone();
+    let curated = Arc::new(Mutex::new((0u64, 0u64)));
+    let curated_sink = curated.clone();
     let applied = engine
         .lanes
         .submit_sliced(agent, store.clone(), Priority::Pipeline, leases, move |txn, lease| {
@@ -190,7 +192,12 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
                 JobKind::Reappraise => appraise::reappraise(txn, &lease, &ctx),
                 JobKind::Decay => Ok(()),
                 JobKind::Link => link::run(txn, &lease, &ctx),
-                JobKind::Consolidate => consolidate::apply(txn, &lease, cons_plans.get(&lease.job), &ctx),
+                JobKind::Consolidate => consolidate::apply(txn, &lease, cons_plans.get(&lease.job), &ctx).map(|(c, s)| {
+                    if let Ok(mut k) = curated_sink.lock() {
+                        k.0 += c;
+                        k.1 += s;
+                    }
+                }),
                 // Never claimed here: extraction belongs to workers (ingestion §7).
                 JobKind::Extract | JobKind::Project | JobKind::ProjectWorkspace | JobKind::Reflect | JobKind::ForgetPerson => Ok(()),
             };
@@ -199,6 +206,8 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     // Slices committed before a failure stay: their vectors reach the resident index either way.
     let added = std::mem::take(&mut *added.lock().unwrap_or_else(|e| e.into_inner()));
     engine.codes.added(agent, &added);
+    let (conflicts, supersessions) = *curated.lock().unwrap_or_else(|e| e.into_inner());
+    engine.telemetry().record_curation(agent.as_str(), conflicts, supersessions);
     applied?;
     Ok(claimed)
 }

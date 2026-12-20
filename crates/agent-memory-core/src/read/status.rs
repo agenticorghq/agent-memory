@@ -18,13 +18,17 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     };
     let mut warnings = Vec::new();
     let mut text = String::new();
+    let mut queue_depth = 0u32;
+    let mut scope_agent: Option<String> = None;
     match &ctx.store {
         Some((rec, store)) => {
             let depth = store.read()?.pipeline_depth()?;
+            scope_agent = Some(rec.agent.clone());
             out.agent = rec.agent.clone();
             out.store_state = rec.state.word().to_string();
             out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
             out.dead_jobs = depth.dead_jobs.min(u64::from(u32::MAX)) as u32;
+            queue_depth = (depth.ready_jobs + depth.leased_jobs).min(u64::from(u32::MAX)) as u32;
             // The read side effects this agent lost to back-pressure since the engine started.
             out.side_effects_dropped = ctx.engine.side_effects().dropped_of(&rec.agent);
             if backpressure::backlog(&depth, &ctx.engine.cfg.backpressure) {
@@ -74,6 +78,27 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         out.open_stores = ctx.engine.open_stores().min(u32::MAX as usize) as u32;
         text.push_str(&format!("{} stores open\n", out.open_stores));
     }
+    let verifier_state = match ctx.engine.verifier() {
+        Some(v) if v.ready() => "ready",
+        Some(_) => "loading",
+        None => "disabled",
+    };
+    let curator_state = match ctx.engine.curator() {
+        Some(c) if c.ready() => "ready",
+        Some(_) => "loading",
+        None => "disabled",
+    };
+    // Strict tenant scoping: agent callers only ever receive their own agent's metrics (never RSS
+    // or server-wide cross-agent aggregates); admin callers receive either the named agent or the
+    // full server aggregate including process RSS.
+    out.metrics = Some(ctx.engine.telemetry().snapshot(
+        scope_agent.as_deref(),
+        queue_depth,
+        out.dead_jobs,
+        verifier_state,
+        curator_state,
+        ctx.is_admin(),
+    ));
     text.push_str(&format!("embedder {}\n", out.embedder));
     if !out.degraded.is_empty() {
         text.push_str(&format!("degraded: {}\n", out.degraded.join(", ")));

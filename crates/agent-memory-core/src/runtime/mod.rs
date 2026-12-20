@@ -12,4 +12,5 @@ pub mod record_epoch;
 pub mod scheduler;
 pub mod side_effects;
 pub mod store_manager;
+pub mod telemetry;
 pub mod workers;
