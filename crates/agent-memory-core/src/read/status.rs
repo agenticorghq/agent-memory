@@ -84,8 +84,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         None => "disabled",
     };
     let curator_state = match ctx.engine.curator() {
-        Some(c) if c.ready() => "ready",
-        Some(_) => "loading",
+        Some(c) => c.state(),
         None => "disabled",
     };
     // Strict tenant scoping: agent callers only ever receive their own agent's metrics (never RSS

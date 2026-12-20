@@ -93,7 +93,7 @@ Measured inside `rust:slim-bookworm` (`--platform linux/amd64`, Linux `6.18.58 x
 | Steady-state `Recall` CLI e2e (`--strict-host-token --token-file`) | `p50 123.95 ms` / `p95 173.22 ms` / `p99 193.57 ms` | Includes per-call emulated process spawn |
 | Subconscious `Capture → curator-0.5b-v2-q8` distillation | **`1` episode → `1` lesson distilled** (`135.6 s` emulated) | Native Apple Silicon CPU baseline: `710 ms` p50 |
 | Steady-state daemon RSS (all 3 Profile A models loaded) | **`997.8 MiB` `VmRSS`** / **`1,019.7 MiB` `VmHWM`** | `StatusOutput.metrics.process_rss_bytes = 1,046,200,320 B` |
-| Peak daemon RSS after live Curator distillation | **`1,094.8 MiB` `VmRSS`** / **`1,153.8 MiB` (`1.13 GiB`) `VmHWM`** | Plan **>= 1.5–2.0 GiB RAM** per shared Profile A daemon on `EU-01`/`EU-02` |
+| Peak daemon RSS after live Curator distillation | **`1,094.8 MiB` `VmRSS`** / **`1,153.8 MiB` (`1.13 GiB`) `VmHWM`** | Plan **>= 1.5–2.0 GiB RAM** when warm; default `[curator] unload_after_minutes = 15` (`ManagedCurator` + `malloc_trim()`) drops idle RSS back to **`~324 MiB`** (`0` = always warm) |
 | Pilot `<data_root>/dogfood.jsonl` (`text = true`, `0600`) | **PASS** (`60` events) | Raw `ghp_...` secret strictly redacted; diagnostic text preserved |
 
 ### 4.3 Deterministic Packaged Model Tarballs (`tools/package-models.sh`)

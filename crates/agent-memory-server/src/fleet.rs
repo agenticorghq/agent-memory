@@ -109,6 +109,9 @@ impl Housekeeper {
                     if last_idle.elapsed() >= IDLE_EVERY {
                         last_idle = Instant::now();
                         engine.close_idle_stores();
+                        if engine.curator().is_some_and(|c| c.unload_if_idle()) {
+                            let _ = agent_memory_platform::malloc_trim();
+                        }
                     }
                     if let Some(root) = &root {
                         if last_sweep.is_none_or(|t| t.elapsed() >= SWEEP_EVERY) {

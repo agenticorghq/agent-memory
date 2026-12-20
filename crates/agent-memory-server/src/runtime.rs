@@ -187,7 +187,22 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                         .int("curator.threads")
                         .map(|n| n as usize)
                         .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
-                    let curator = agent_memory_embed::curator::LocalSlmCurator::load(&dir, max_tokens, threads)
+                    let unload_after = match std::env::var(agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV) {
+                        Ok(raw) if !raw.trim().is_empty() => {
+                            let mins: u64 = raw.trim().parse().map_err(|_| {
+                                format!(
+                                    "{} {raw:?}: expected non-negative integer minutes (0 = always loaded)",
+                                    agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV
+                                )
+                            })?;
+                            std::time::Duration::from_secs(mins.saturating_mul(60))
+                        }
+                        _ => match file.int("curator.unload_after_minutes") {
+                            Some(mins) => std::time::Duration::from_secs((mins.max(0) as u64).saturating_mul(60)),
+                            None => agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER,
+                        },
+                    };
+                    let curator = agent_memory_embed::curator::ManagedCurator::open(dir.clone(), max_tokens, threads, unload_after)
                         .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
                 } else if mode == Some("local") {

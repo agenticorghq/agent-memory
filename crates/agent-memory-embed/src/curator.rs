@@ -5,7 +5,8 @@
 //! prefix cache so live `Remember`, `Capture`, and `Recall` experience `0.0 ms` overhead.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator};
 use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actions, SYSTEM_PROMPT};
@@ -15,6 +16,13 @@ use crate::qwen_gguf::{KvCache, QwenGguf};
 
 /// Environment variable pointing at a local quantized Curator GGUF model directory.
 pub const CURATOR_DIR_ENV: &str = "AGENT_MEMORY_CURATOR_DIR";
+
+/// Environment variable overriding `[curator] unload_after_minutes` (`0` = keep permanently loaded).
+pub const CURATOR_UNLOAD_MINUTES_ENV: &str = "AGENT_MEMORY_CURATOR_UNLOAD_MINUTES";
+
+/// Default idle duration before [`ManagedCurator`] releases its GGUF weights back to the OS
+/// (matches `ManagedEmbedder`'s 15-minute idle policy).
+pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
 
 /// Default maximum new JSON tokens generated per curation call.
 pub const DEFAULT_MAX_NEW_TOKENS: usize = 192;
@@ -156,9 +164,182 @@ impl MemoryCurator for LocalSlmCurator {
         true
     }
 
+    fn state(&self) -> &'static str {
+        "ready"
+    }
+
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         let (raw, _, _) = self.generate_json(observation, existing).map_err(|e| e.to_string())?;
         parse_actions(&raw)
+    }
+}
+
+type CuratorLoader = Box<dyn Fn() -> Result<Arc<dyn MemoryCurator>, EmbedError> + Send + Sync>;
+
+struct ManagedState {
+    loaded: Option<Arc<dyn MemoryCurator>>,
+    last_use: Instant,
+    in_flight: usize,
+    loads: u64,
+    unloads: u64,
+}
+
+/// Lifecycle wrapper around [`LocalSlmCurator`] with lazy loading and idle unloading, mirroring
+/// [`crate::managed::ManagedEmbedder`].
+///
+/// - When `unload_after > 0` (default 15 minutes): validates model files at startup without
+///   allocating weights (`state() == "unloaded"`), loads single-flight on first `reconcile()`,
+///   and releases weights back to the OS once idle with zero in-flight calls.
+/// - When `unload_after == 0`: eagerly loads weights at startup and keeps them permanently warm.
+pub struct ManagedCurator {
+    unload_after: Duration,
+    loader: CuratorLoader,
+    inner: Mutex<ManagedState>,
+    /// Single-flight guard for loading/unloading; lock order is always `load_gate` -> `inner`.
+    load_gate: Mutex<()>,
+}
+
+struct InFlightGuard<'a>(&'a ManagedCurator);
+
+impl Drop for InFlightGuard<'_> {
+    fn drop(&mut self) {
+        let mut g = self.0.lock_inner();
+        g.in_flight = g.in_flight.saturating_sub(1);
+        g.last_use = Instant::now();
+    }
+}
+
+impl ManagedCurator {
+    /// Validates the GGUF curator directory on disk and configures lazy/idle-unload lifecycle.
+    /// When `unload_after` is zero, loads the model eagerly at startup and never auto-unloads.
+    pub fn open(dir: PathBuf, max_new_tokens: usize, threads: usize, unload_after: Duration) -> Result<Self, EmbedError> {
+        let _ = find_gguf(&dir)?;
+        let tok = dir.join("tokenizer.json");
+        if !tok.is_file() {
+            return Err(ce("tokenizer.json", format!("missing {}", tok.display())));
+        }
+        Self::open_with_loader(unload_after, move || {
+            let loaded = LocalSlmCurator::load(&dir, max_new_tokens, threads)?;
+            Ok(Arc::new(loaded) as Arc<dyn MemoryCurator>)
+        })
+    }
+
+    /// Constructs a [`ManagedCurator`] backed by a custom loader closure (used by [`Self::open`]
+    /// and deterministic lifecycle unit tests).
+    pub fn open_with_loader<F>(unload_after: Duration, loader: F) -> Result<Self, EmbedError>
+    where
+        F: Fn() -> Result<Arc<dyn MemoryCurator>, EmbedError> + Send + Sync + 'static,
+    {
+        let (loaded, loads) = if unload_after.is_zero() { (Some(loader()?), 1) } else { (None, 0) };
+        Ok(Self {
+            unload_after,
+            loader: Box::new(loader),
+            inner: Mutex::new(ManagedState {
+                loaded,
+                last_use: Instant::now(),
+                in_flight: 0,
+                loads,
+                unloads: 0,
+            }),
+            load_gate: Mutex::new(()),
+        })
+    }
+
+    fn lock_inner(&self) -> std::sync::MutexGuard<'_, ManagedState> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Configured idle timeout (`Duration::ZERO` means stay permanently loaded).
+    pub fn unload_after(&self) -> Duration {
+        self.unload_after
+    }
+
+    /// Whether the curator weights are currently resident in memory.
+    pub fn is_loaded(&self) -> bool {
+        self.lock_inner().loaded.is_some()
+    }
+
+    /// Number of times the model has been loaded (initial load + reloads after idle unload).
+    pub fn loads(&self) -> u64 {
+        self.lock_inner().loads
+    }
+
+    /// Number of times the model has been unloaded due to idleness.
+    pub fn unloads(&self) -> u64 {
+        self.lock_inner().unloads
+    }
+
+    /// Unloads resident weights when no call is in flight and at least `idle` has elapsed since
+    /// the last call completed. Returns `true` if weights were dropped.
+    pub fn unload_if_idle_for(&self, idle: Duration) -> bool {
+        if idle.is_zero() {
+            return false;
+        }
+        let Ok(_gate) = self.load_gate.try_lock() else {
+            return false;
+        };
+        let dropped = {
+            let mut g = self.lock_inner();
+            if g.in_flight == 0 && g.loaded.is_some() && g.last_use.elapsed() >= idle {
+                g.unloads += 1;
+                g.loaded.take()
+            } else {
+                None
+            }
+        };
+        let released = dropped.is_some();
+        drop(dropped);
+        released
+    }
+
+    fn acquire(&self) -> Result<(Arc<dyn MemoryCurator>, InFlightGuard<'_>), EmbedError> {
+        {
+            let mut g = self.lock_inner();
+            if let Some(c) = g.loaded.clone() {
+                g.in_flight += 1;
+                g.last_use = Instant::now();
+                return Ok((c, InFlightGuard(self)));
+            }
+        }
+        let _gate = self.load_gate.lock().unwrap_or_else(|e| e.into_inner());
+        {
+            let mut g = self.lock_inner();
+            if let Some(c) = g.loaded.clone() {
+                g.in_flight += 1;
+                g.last_use = Instant::now();
+                return Ok((c, InFlightGuard(self)));
+            }
+        }
+        let fresh = (self.loader)()?;
+        let mut g = self.lock_inner();
+        g.loaded = Some(fresh.clone());
+        g.loads += 1;
+        g.in_flight += 1;
+        g.last_use = Instant::now();
+        Ok((fresh, InFlightGuard(self)))
+    }
+}
+
+impl MemoryCurator for ManagedCurator {
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn state(&self) -> &'static str {
+        if self.is_loaded() {
+            "ready"
+        } else {
+            "unloaded"
+        }
+    }
+
+    fn unload_if_idle(&self) -> bool {
+        self.unload_if_idle_for(self.unload_after)
+    }
+
+    fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
+        let (curator, _guard) = self.acquire().map_err(|e| e.to_string())?;
+        curator.reconcile(observation, existing)
     }
 }
 
@@ -200,6 +381,8 @@ fn json_object_complete(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Barrier;
 
     #[test]
     fn detects_complete_json_objects_with_braces_in_strings() {
@@ -207,5 +390,148 @@ mod tests {
         assert!(!json_object_complete(r#"{"actions":[{"text":"}"#));
         assert!(json_object_complete(r#"{"actions":[]}"#));
         assert!(json_object_complete(r#"{"actions":[{"text":"a } b"}]}"#));
+    }
+
+    struct StubCurator {
+        drops: Arc<AtomicUsize>,
+        calls: Arc<AtomicUsize>,
+        enter: Option<Arc<Barrier>>,
+        release: Option<Arc<Barrier>>,
+    }
+
+    impl Drop for StubCurator {
+        fn drop(&mut self) {
+            self.drops.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    impl MemoryCurator for StubCurator {
+        fn reconcile(&self, _observation: &str, _existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if let Some(b) = &self.enter {
+                b.wait();
+            }
+            if let Some(b) = &self.release {
+                b.wait();
+            }
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn managed_curator_lazy_loads_unloads_when_idle_and_reloads_on_demand() {
+        let drops = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (d, c) = (drops.clone(), calls.clone());
+        let managed = ManagedCurator::open_with_loader(Duration::from_millis(30), move || {
+            Ok(Arc::new(StubCurator {
+                drops: d.clone(),
+                calls: c.clone(),
+                enter: None,
+                release: None,
+            }) as Arc<dyn MemoryCurator>)
+        })
+        .unwrap();
+
+        // Starts unloaded (zero weights in RAM) yet reports ready() == true so callers wake it.
+        assert!(managed.ready());
+        assert!(!managed.is_loaded());
+        assert_eq!(managed.state(), "unloaded");
+        assert_eq!(managed.loads(), 0);
+
+        // First reconcile lazily loads and runs.
+        assert_eq!(managed.reconcile("obs 1", &[]).unwrap(), Vec::new());
+        assert!(managed.is_loaded());
+        assert_eq!(managed.state(), "ready");
+        assert_eq!(managed.loads(), 1);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // Before idle timeout expires, stays loaded.
+        assert!(!managed.unload_if_idle_for(Duration::from_secs(60)));
+        assert!(managed.is_loaded());
+        assert_eq!(drops.load(Ordering::SeqCst), 0);
+
+        // After idle timeout, unloads and actually drops the underlying instance.
+        std::thread::sleep(Duration::from_millis(45));
+        assert!(managed.unload_if_idle());
+        assert!(!managed.is_loaded());
+        assert_eq!(managed.state(), "unloaded");
+        assert_eq!(managed.unloads(), 1);
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+
+        // Next reconcile seamlessly reloads on demand.
+        assert_eq!(managed.reconcile("obs 2", &[]).unwrap(), Vec::new());
+        assert!(managed.is_loaded());
+        assert_eq!(managed.state(), "ready");
+        assert_eq!(managed.loads(), 2);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn managed_curator_zero_timeout_loads_eagerly_and_never_unloads() {
+        let drops = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (d, c) = (drops.clone(), calls.clone());
+        let managed = ManagedCurator::open_with_loader(Duration::ZERO, move || {
+            Ok(Arc::new(StubCurator {
+                drops: d.clone(),
+                calls: c.clone(),
+                enter: None,
+                release: None,
+            }) as Arc<dyn MemoryCurator>)
+        })
+        .unwrap();
+
+        assert!(managed.is_loaded());
+        assert_eq!(managed.state(), "ready");
+        assert_eq!(managed.loads(), 1);
+        assert!(!managed.unload_if_idle());
+        assert!(managed.is_loaded());
+        assert_eq!(drops.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn managed_curator_never_unloads_while_reconcile_is_in_flight() {
+        let drops = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let enter = Arc::new(Barrier::new(2));
+        let release = Arc::new(Barrier::new(2));
+        let (d, c, e, r) = (drops.clone(), calls.clone(), enter.clone(), release.clone());
+        let managed = Arc::new(
+            ManagedCurator::open_with_loader(Duration::from_millis(10), move || {
+                Ok(Arc::new(StubCurator {
+                    drops: d.clone(),
+                    calls: c.clone(),
+                    enter: Some(e.clone()),
+                    release: Some(r.clone()),
+                }) as Arc<dyn MemoryCurator>)
+            })
+            .unwrap(),
+        );
+
+        let m_bg = managed.clone();
+        let handle = std::thread::spawn(move || m_bg.reconcile("slow obs", &[]).unwrap());
+        enter.wait();
+        std::thread::sleep(Duration::from_millis(25));
+        // Even though elapsed > timeout, reconcile is still in flight so unload MUST refuse.
+        assert!(!managed.unload_if_idle());
+        assert!(managed.is_loaded());
+        assert_eq!(drops.load(Ordering::SeqCst), 0);
+
+        release.wait();
+        handle.join().unwrap();
+
+        std::thread::sleep(Duration::from_millis(25));
+        assert!(managed.unload_if_idle());
+        assert!(!managed.is_loaded());
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn managed_curator_open_validates_missing_files_before_lazy_start() {
+        let err = ManagedCurator::open(PathBuf::from("/nonexistent-curator-dir"), 128, 2, DEFAULT_UNLOAD_AFTER)
+            .err()
+            .expect("missing directory must fail fast");
+        assert!(err.0.contains("no GGUF model file"), "{err}");
     }
 }

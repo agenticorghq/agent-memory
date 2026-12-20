@@ -139,7 +139,12 @@ impl ExtractWorker {
                                     }
                                 }
                             }
-                            Ok(_) => sleep_idle(&flag),
+                            Ok(_) => {
+                                if engine.curator().is_some_and(|c| c.unload_if_idle()) {
+                                    let _ = agent_memory_platform::malloc_trim();
+                                }
+                                sleep_idle(&flag);
+                            }
                             Err(e) => {
                                 eprintln!("agent-memoryd: curator episode worker: {e}");
                                 sleep_idle(&flag);

@@ -60,6 +60,7 @@ verify_on_read = false
 [curator]
 mode = "local"
 auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
+unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle (~324 MiB idle RSS); 0 = always warm
 
 [worker]
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU

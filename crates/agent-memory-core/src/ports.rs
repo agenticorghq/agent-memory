@@ -379,9 +379,23 @@ pub enum CuratorAction {
 /// Runs asynchronously off the write/read hot paths to keep memory reconciled, structured, and
 /// current.
 pub trait MemoryCurator: Send + Sync {
-    /// Whether the curator model/endpoint is loaded and ready to process background jobs.
+    /// Whether the curator model/endpoint is configured and available to process jobs (an
+    /// idle-unloaded local curator still returns `true` so callers wake and reload it on demand).
     fn ready(&self) -> bool {
         true
+    }
+    /// Live residency state for observability (`"ready"`, `"unloaded"`, or `"loading"`).
+    fn state(&self) -> &'static str {
+        if self.ready() {
+            "ready"
+        } else {
+            "loading"
+        }
+    }
+    /// Drops resident model weights when the curator has been idle past its configured timeout.
+    /// Returns `true` when weights were actually released.
+    fn unload_if_idle(&self) -> bool {
+        false
     }
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String>;
 }
