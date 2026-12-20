@@ -1,8 +1,8 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
-## Current Active Branch · `v2/semantic-memory` (Dedicated Neural Semantic & Async Self-Maintaining Architecture)
+## Current Active Branch · `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
-**Active work has pivoted from M19's 25k-line rule verifiers onto `v2/semantic-memory`** (branched from M19 `1f5c09b`, which remains preserved untouched on `m19/semantic-recall-verification`; neither branch is merged to `main` or pushed).
+**`v2.1` is live on `main`** (squash-merged from `v2/semantic-memory`, which preserves the full development history alongside M19's preserved snapshot on `m19/semantic-recall-verification` at `1f5c09b`).
 
 - **Architecture, Deployment & Results:** Read [Deployment Guide](docs/deployment-guide.md), [AMP v1 Wire Vectors](docs/amp-v1-wire-vectors.md), [Portable Agent Skill](skills/agent-memory/SKILL.md), [v2 Architecture](docs/plans/v2-semantic-memory-architecture.md), [v2 Tier 1 Results](docs/plans/v2-semantic-memory-results.md), [v2 Tier 2 Curator Results](docs/plans/v2-tier2-curator-results.md), [v2 Tier 2.1 System-1 5-Class Results](docs/plans/v2-tier2.1-system1-results.md), and [v2.1 Production Readiness & Linux Load Trials](docs/plans/v2-production-readiness.md).
 - **What changed (`−27,535` lines deleted, `−1.46 MB` `semantic.bin` removed, `0` crates added to `Cargo.lock`):**
@@ -13,7 +13,7 @@
   5. **Production Wiring & 3-Layer Integration Stack (v2.1):**
      - **Conscious `Reconcile` RPC + Subconscious Episode Distillation:** Backward-compatible `rpc Reconcile` across `docs/agent-memory-interfaces.md`, `proto/`, `agent-memory-codegen`, `core`, `cli`, and `sdk`, plus `pipeline::distill` + `[worker] extractor = "curator"` so captured episodes and Claude Code / Codex hook transcripts distill asynchronously on CPU (`0 ms` live write ML).
      - **Zero-Dep `agent-memory mcp` + Portable Skill:** Stdio MCP JSON-RPC 2.0 server (`crates/agent-memory-cli/src/mcp.rs`, 8 tools + `agent-memory://primer` + `--print-config`, I-13 fencing, `0` new crates, Linux ARM64 stripped CLI stays **`1,446,720 B`**!) + [skills/agent-memory/SKILL.md](skills/agent-memory/SKILL.md) + [docs/deployment-guide.md](docs/deployment-guide.md).
-     - **Pinned Model Packaging & Auto-Discovery:** `blake3`-pinned manifests for `verifier-v4-multilingual`, `verifier-v4`, `verifier-v3`, `verifier-tiny-v3`, `curator-0.5b-v3-q8`, and `curator-0.5b-v2-q8` in `agent-memory-embed/src/{manifest.rs,cache.rs}`, wired into `agent-memoryd model list|install|gc`, `<data_root>/models/` auto-discovery (`preferred_verifier_dir` & `preferred_curator_dir`), and [tools/package-models.sh](tools/package-models.sh). Pre-built stripped Linux `x86_64`/`aarch64` tarballs ship via `.github/workflows/release-binaries.yml` (`v2.1.0-alpha.1`: CLI `840 KB`/`793 KB`, daemon `9.0 MB`/`8.3 MB`).
+     - **Pinned Model Packaging & Auto-Discovery:** `blake3`-pinned manifests for `verifier-v4-multilingual`, `verifier-v4`, `verifier-v3`, `verifier-tiny-v3`, `curator-0.5b-v3-q8`, and `curator-0.5b-v2-q8` in `agent-memory-embed/src/{manifest.rs,cache.rs}`, wired into `agent-memoryd model list|install|gc`, `<data_root>/models/` auto-discovery (`preferred_verifier_dir` & `preferred_curator_dir`), and [tools/package-models.sh](tools/package-models.sh). Pre-built stripped Linux `x86_64`/`aarch64` tarballs ship via `.github/workflows/release-binaries.yml` (`v2.1.0-alpha.2` on `main`; model packs on `models-v2.1-alpha`).
      - **2-vCPU Linux ARM64 Docker Load Trials:** CLI budget **PASS** (`1,446,720 B`, `0.35 ms` Unix / `0.61 ms` TLS p50, `2.4 MiB` RSS); `v3-async` short **beat M19** (`20.49 / 38.65 ms` vs `20.50 / 43.80 ms`, `0` fail, `0` late, `324.0 MiB` peak RSS); `v3-sync` short cleared `< 25 / < 75 ms` (`20.67 / 62.93 ms`, `0` fail, `0` late); single-flight load shedding cut `v3-sync` long p50 `3.7×` (`110.2 → 29.3 ms`).
   6. **Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Verification:**
      - **Strict Host-Token Isolation:** Added `--strict-host-token` & `--token-file <path>` (fail-closed, zero `.agents/` or `.git` scan, live token rotation in CLI & MCP), dropped `agt_` prefix filter for arbitrary `[A-Za-z0-9_-]{1,128}` bank IDs, validated & audited `TokenIssueInput.session`, and fixed admin `Status` + `Call.json_request` error envelopes.
@@ -38,7 +38,8 @@ M19 is preserved on `m19/semantic-recall-verification` (`1f5c09b`, frozen runtim
 ## Resume a session
 
 1. On a new machine, clone `https://github.com/agenticorghq/agent-memory.git`
-   and check out the active branch (`m19/semantic-recall-verification` or `main`).
+   and stay on `main` (`v2.1` active line; `v2/semantic-memory` and
+   `m19/semantic-recall-verification` remain preserved as history branches).
    In an existing checkout, check where you are and what has changed.
    Preserve existing work. If the branch or runtime has moved, inspect
    the newer commits before using the numbers below.
