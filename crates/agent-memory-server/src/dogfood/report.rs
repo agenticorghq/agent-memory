@@ -46,6 +46,7 @@ struct RecallRow {
     ms: f64,
     empty: bool,
     degraded: bool,
+    truncated: bool,
     marked: bool,
     helpful: bool,
     not_relevant: bool,
@@ -65,6 +66,23 @@ impl RecallRow {
 #[derive(Default)]
 pub struct Board {
     recalls: Vec<RecallRow>,
+    answer_status: BTreeMap<String, usize>,
+    contexts: usize,
+    context_ms: Vec<f64>,
+    context_pinned_present: usize,
+    context_brief_present: usize,
+    context_reminders_present: usize,
+    captures: usize,
+    capture_ms: Vec<f64>,
+    capture_events_accepted: u64,
+    reconciles: usize,
+    reconcile_ms: Vec<f64>,
+    reconcile_added: u64,
+    reconcile_superseded: u64,
+    reconcile_conflicts: u64,
+    reconcile_procedures: u64,
+    reconcile_rejected: u64,
+    remember_ms: Vec<f64>,
     prompts: usize,
     reasks: Vec<(i64, String, String)>,
     /// Re-asks the replay can check, and those whose recall returned the earlier prompt.
@@ -73,6 +91,7 @@ pub struct Board {
     remembers: usize,
     feedback: usize,
     errors: usize,
+    error_codes: BTreeMap<String, usize>,
     skipped: usize,
 }
 
@@ -145,6 +164,9 @@ pub fn score(text: &str, o: &Options) -> Board {
         let op = v.get("op").and_then(Value::as_str).unwrap_or("");
         if !ok && op != "prompt" {
             b.errors += 1;
+            if let Some(code) = v.get("error_code").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                *b.error_codes.entry(code.to_string()).or_default() += 1;
+            }
             continue;
         }
         let mark = |b: &mut Board, rs: &[String], good: bool| {
@@ -164,11 +186,15 @@ pub fn score(text: &str, o: &Options) -> Board {
             "recall" => {
                 let rs = refs(v, "refs");
                 let i = b.recalls.len();
+                if let Some(ans) = v.get("answer_status").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                    *b.answer_status.entry(ans.to_string()).or_default() += 1;
+                }
                 b.recalls.push(RecallRow {
                     at: t,
                     ms: v.get("ms").and_then(Value::as_f64).unwrap_or(0.0),
                     empty: rs.is_empty(),
                     degraded: v.get("degraded").is_some(),
+                    truncated: v.get("truncated").and_then(Value::as_bool).unwrap_or(false),
                     marked: v.get("marked").and_then(Value::as_u64).unwrap_or(0) > 0,
                     ..Default::default()
                 });
@@ -179,6 +205,39 @@ pub fn score(text: &str, o: &Options) -> Board {
                     recall_of_turn.insert(turn, rs);
                 }
                 queries.entry(agent.clone()).or_default().push((i, line_terms(v, "query")));
+            }
+            "context" => {
+                b.contexts += 1;
+                if let Some(lat) = v.get("ms").and_then(Value::as_f64) {
+                    b.context_ms.push(lat);
+                }
+                if v.get("pinned_present").and_then(Value::as_bool).unwrap_or(false) {
+                    b.context_pinned_present += 1;
+                }
+                if v.get("brief_present").and_then(Value::as_bool).unwrap_or(false) {
+                    b.context_brief_present += 1;
+                }
+                if v.get("reminders_present").and_then(Value::as_bool).unwrap_or(false) {
+                    b.context_reminders_present += 1;
+                }
+            }
+            "capture" => {
+                b.captures += 1;
+                if let Some(lat) = v.get("ms").and_then(Value::as_f64) {
+                    b.capture_ms.push(lat);
+                }
+                b.capture_events_accepted += v.get("accepted").and_then(Value::as_u64).unwrap_or(0);
+            }
+            "reconcile" => {
+                b.reconciles += 1;
+                if let Some(lat) = v.get("ms").and_then(Value::as_f64) {
+                    b.reconcile_ms.push(lat);
+                }
+                b.reconcile_added += v.get("added").and_then(Value::as_u64).unwrap_or(0);
+                b.reconcile_superseded += v.get("superseded").and_then(Value::as_u64).unwrap_or(0);
+                b.reconcile_conflicts += v.get("conflicts_flagged").and_then(Value::as_u64).unwrap_or(0);
+                b.reconcile_procedures += v.get("procedures_upserted").and_then(Value::as_u64).unwrap_or(0);
+                b.reconcile_rejected += v.get("rejected").and_then(Value::as_u64).unwrap_or(0);
             }
             "feedback" => {
                 b.feedback += 1;
@@ -195,6 +254,9 @@ pub fn score(text: &str, o: &Options) -> Board {
             }
             "remember" => {
                 b.remembers += 1;
+                if let Some(lat) = v.get("ms").and_then(Value::as_f64) {
+                    b.remember_ms.push(lat);
+                }
                 let rt = line_terms(v, "text");
                 if let Some(qs) = queries.get(&agent) {
                     // The latest recall within the window whose query this remember answers.
@@ -294,6 +356,13 @@ impl Board {
         let lat: Vec<f64> = self.recalls.iter().map(|r| r.ms).collect();
         let n = self.recalls.len();
         let rate = |k: usize| if n == 0 { Value::Null } else { json!(k as f64 / n as f64) };
+        let lat_obj = |xs: &[f64]| {
+            json!({
+                "p50": quantile(xs, 0.5),
+                "p95": quantile(xs, 0.95),
+                "p99": quantile(xs, 0.99),
+            })
+        };
         json!({
             "recalls": n,
             "hits": self.count(RecallRow::hit), "hit_rate": rate(self.count(RecallRow::hit)),
@@ -304,10 +373,32 @@ impl Board {
             "misses": self.count(RecallRow::miss),
             "marked_before_shown": self.count(|r| r.marked),
             "degraded": self.count(|r| r.degraded),
-            "latency_ms": {"p50": quantile(&lat, 0.5), "p95": quantile(&lat, 0.95), "p99": quantile(&lat, 0.99)},
+            "truncated_recalls": self.count(|r| r.truncated),
+            "answer_status": self.answer_status,
+            "latency_ms": lat_obj(&lat),
+            "contexts": self.contexts,
+            "context_pinned_present": self.context_pinned_present,
+            "context_brief_present": self.context_brief_present,
+            "context_reminders_present": self.context_reminders_present,
+            "context_latency_ms": lat_obj(&self.context_ms),
+            "captures": self.captures,
+            "capture_events_accepted": self.capture_events_accepted,
+            "capture_latency_ms": lat_obj(&self.capture_ms),
+            "reconciles": self.reconciles,
+            "reconcile_actions": {
+                "added": self.reconcile_added,
+                "superseded": self.reconcile_superseded,
+                "conflicts_flagged": self.reconcile_conflicts,
+                "procedures_upserted": self.reconcile_procedures,
+                "rejected": self.reconcile_rejected,
+            },
+            "reconcile_latency_ms": lat_obj(&self.reconcile_ms),
+            "remember_latency_ms": lat_obj(&self.remember_ms),
             "prompts": self.prompts, "reasks": self.reasks.len(),
             "reask_checked": self.reask_checked, "reask_found": self.reask_found,
-            "remembers": self.remembers, "feedback": self.feedback, "errors": self.errors, "skipped_lines": self.skipped,
+            "remembers": self.remembers, "feedback": self.feedback, "errors": self.errors,
+            "error_codes": self.error_codes,
+            "skipped_lines": self.skipped,
         })
     }
 
@@ -343,6 +434,72 @@ impl Board {
             ),
         );
         row("Degraded recalls", self.count(|r| r.degraded).to_string());
+        if !self.answer_status.is_empty() {
+            let parts: Vec<String> = self.answer_status.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            row("Recall answer status", parts.join(", "));
+        }
+        let truncated = self.count(|r| r.truncated);
+        if truncated > 0 {
+            row("Truncated recalls", truncated.to_string());
+        }
+        if self.contexts > 0 {
+            row(
+                "Contexts (brief / pinned / reminders; p50 / p95)",
+                format!(
+                    "{} ({} / {} / {}; {} / {})",
+                    self.contexts,
+                    self.context_brief_present,
+                    self.context_pinned_present,
+                    self.context_reminders_present,
+                    ms(quantile(&self.context_ms, 0.5)),
+                    ms(quantile(&self.context_ms, 0.95)),
+                ),
+            );
+        }
+        if self.captures > 0 {
+            row(
+                "Captures / accepted events (p50 / p95)",
+                format!(
+                    "{} / {} ({} / {})",
+                    self.captures,
+                    self.capture_events_accepted,
+                    ms(quantile(&self.capture_ms, 0.5)),
+                    ms(quantile(&self.capture_ms, 0.95)),
+                ),
+            );
+        }
+        if self.reconciles > 0 {
+            row(
+                "Reconciles (p50 / p95)",
+                format!(
+                    "{} ({} / {})",
+                    self.reconciles,
+                    ms(quantile(&self.reconcile_ms, 0.5)),
+                    ms(quantile(&self.reconcile_ms, 0.95)),
+                ),
+            );
+            row(
+                "Curator actions (add / sup / conflict / proc / rej)",
+                format!(
+                    "{} / {} / {} / {} / {}",
+                    self.reconcile_added,
+                    self.reconcile_superseded,
+                    self.reconcile_conflicts,
+                    self.reconcile_procedures,
+                    self.reconcile_rejected,
+                ),
+            );
+        }
+        if !self.remember_ms.is_empty() {
+            row(
+                "Remember latency p50 / p95",
+                format!(
+                    "{} / {}",
+                    ms(quantile(&self.remember_ms, 0.5)),
+                    ms(quantile(&self.remember_ms, 0.95)),
+                ),
+            );
+        }
         row("Person prompts", self.prompts.to_string());
         row(
             "Re-asks",
@@ -370,6 +527,10 @@ impl Board {
         row("Remembers / feedback calls", format!("{} / {}", self.remembers, self.feedback));
         if self.errors + self.skipped > 0 {
             row("Failed calls / unreadable lines", format!("{} / {}", self.errors, self.skipped));
+        }
+        if !self.error_codes.is_empty() {
+            let parts: Vec<String> = self.error_codes.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            row("Error codes", parts.join(", "));
         }
         let mut days: BTreeMap<String, Vec<&RecallRow>> = BTreeMap::new();
         for r in &self.recalls {
