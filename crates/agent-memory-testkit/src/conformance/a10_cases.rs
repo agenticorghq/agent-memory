@@ -1,8 +1,6 @@
 //! Conformance cases of P1a A10: the outbox read, the hourly purge, requeue, the purge of all
 //! content, rebuilding derived indexes, and the store-level maintenance calls.
 
-use agent_memory_core::storage::*;
-
 use super::*;
 
 fn event(at: i64, subject: &str) -> NewEvent {

@@ -1,7 +1,5 @@
 //! P1b conformance cases: the appraisal port (B2), and the activation and exposure port (B3).
 
-use agent_memory_core::storage::*;
-
 use super::*;
 use crate::backends::BackendKind;
 

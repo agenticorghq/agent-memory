@@ -170,14 +170,7 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
             #[cfg(feature = "embed")]
             {
                 let cache = agent_memory_embed::cache::ModelCache::new(models_dir);
-                let cached_curator = cache
-                    .is_installed(&agent_memory_embed::CURATOR_0_5B_V3_Q8)
-                    .then(|| cache.dir_for(&agent_memory_embed::CURATOR_0_5B_V3_Q8))
-                    .or_else(|| {
-                        cache
-                            .is_installed(&agent_memory_embed::CURATOR_0_5B_V2_Q8)
-                            .then(|| cache.dir_for(&agent_memory_embed::CURATOR_0_5B_V2_Q8))
-                    });
+                let cached_curator = cache.preferred_curator_dir();
                 let dir = file
                     .path("curator.model_dir")
                     .or_else(|| std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV).map(PathBuf::from))
@@ -212,7 +205,7 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                     return Ok(engine.with_curator(Arc::new(curator)));
                 } else if mode == Some("local") {
                     return Err(
-                        "curator.mode = \"local\" requires curator.model_dir, AGENT_MEMORY_CURATOR_DIR, or `agent-memoryd model install --name curator-0.5b-v2-q8 --from <dir|tar>`"
+                        "curator.mode = \"local\" requires curator.model_dir, AGENT_MEMORY_CURATOR_DIR, or `agent-memoryd model install --name curator-0.5b-v3-q8 --from <dir|tar>`"
                             .into(),
                     );
                 }

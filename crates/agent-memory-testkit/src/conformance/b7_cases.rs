@@ -1,8 +1,6 @@
 //! Conformance cases of P1b B7: the text scan and rewrite, re-pointing and erasing a node, the
 //! forget log, and the physical cleanup call.
 
-use agent_memory_core::storage::*;
-
 use super::*;
 
 fn entry(state: ForgetState, label: &str, seq: u64, placeholder: u64) -> ForgetLogEntry {
