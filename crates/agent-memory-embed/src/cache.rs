@@ -63,6 +63,7 @@ pub fn manifests() -> &'static [&'static Manifest] {
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
         &manifest::VERIFIER_V4_MULTILINGUAL,
+        &manifest::VERIFIER_V4,
         &manifest::VERIFIER_V3,
         &manifest::VERIFIER_TINY_V3,
         &manifest::CURATOR_0_5B_V3_Q8,
@@ -140,11 +141,12 @@ impl ModelCache {
     }
 
     /// Returns the preferred installed System-1 verifier directory, preferring the multilingual
-    /// 5-class encoder (`verifier-v4-multilingual`) when installed, then English `verifier-v3`,
-    /// then edge `verifier-tiny-v3`.
+    /// 5-class encoder (`verifier-v4-multilingual`) when installed, then calibrated `verifier-v4`,
+    /// then `verifier-v3`, then edge `verifier-tiny-v3`.
     pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
         [
             &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V4,
             &manifest::VERIFIER_V3,
             &manifest::VERIFIER_TINY_V3,
         ]
@@ -466,6 +468,9 @@ mod tests {
 
         seed_manifest_files(&cache, &manifest::VERIFIER_V3);
         assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V3)));
+
+        seed_manifest_files(&cache, &manifest::VERIFIER_V4);
+        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V4)));
 
         seed_manifest_files(&cache, &manifest::VERIFIER_V4_MULTILINGUAL);
         assert_eq!(

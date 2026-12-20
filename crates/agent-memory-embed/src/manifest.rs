@@ -153,6 +153,43 @@ pub const RERANK_BEST: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// v2.1 Calibrated English System-1 5-class decision encoder (22M MiniLM-L6-H384, Apache-2.0):
+/// trained with balanced SQuADv2 same-paragraph hard negatives & multi-slot entity-bank QA
+/// calibration (`87 MB`, `7.78 ms` 1-pair CPU, `8.34e-7` PyTorch parity, `174/176 = 98.86%`
+/// sealed blind `m19-independent` with `0` unsupported returns).
+pub const VERIFIER_V4: Manifest = Manifest {
+    model: "verifier-v4",
+    repo: "agenticorghq/agent-memory-verifier-v4",
+    revision: "v2.1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1_075,
+            blake3: "d4d319c0f4edd74ed2a727958b225cc145a4890f0f18a1d779c5d1573cd356ac",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 90_872_540,
+            blake3: "dc7b4022c9330ef34643e87205939d8e17453386f5606932f5cd13947b0687af",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 711_494,
+            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
 /// v2.1 System-1 5-class Laya-style decision encoder (22M MiniLM-L6-H384, Apache-2.0):
 /// classifies `(absent, supports, contradicts, context_only, supersedes)` at ~8 ms/pair CPU.
 pub const VERIFIER_V3: Manifest = Manifest {

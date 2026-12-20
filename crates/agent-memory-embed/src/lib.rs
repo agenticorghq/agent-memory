@@ -33,7 +33,7 @@ use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpa
 use tokenizers::{Tokenizer, TruncationParams};
 
 pub use manifest::{
-    Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3,
+    Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3, VERIFIER_V4,
     VERIFIER_V4_MULTILINGUAL,
 };
 

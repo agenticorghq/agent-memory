@@ -36,16 +36,16 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 
 # System-1 5-class decision encoder:
 # - `verifier-v4-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; native EN/ES/PT/FR/DE + 100 languages)
-# - `verifier-v3` (87 MiB, English-optimized; highest standalone sync recall 165/176)
+# - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
 # - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
 agent-memoryd model install --name verifier-v4-multilingual --from ~/.cache/agent-memory/models/verifier-v4-multilingual
-# or: agent-memoryd model install --name verifier-v3 --from ~/.cache/agent-memory/models/verifier-v3
+# or: agent-memoryd model install --name verifier-v4 --from ~/.cache/agent-memory/models/verifier-v4
 
 # Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4-multilingual` (falling back to `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4-multilingual` (falling back to `verifier-v4`, then `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -70,8 +70,8 @@ unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
 
-### Profile B · Strict Standalone Recall (`165/176 = 93.75%` Blind Accuracy, `0` Unsupported)
-- **Live `Recall`:** `~12.2 ms` p50 (`verifier-v3` verifies answers & abstentions synchronously on read + asynchronously on write).
+### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
+- **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).
 
 ```toml
 [recall]

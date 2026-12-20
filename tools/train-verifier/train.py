@@ -72,12 +72,33 @@ def answer_sentence(context: str, answer_start: int) -> str:
     return context[max(0, answer_start - 120) : answer_start + 240].strip()
 
 
-def load_public_pairs(rng: random.Random, squad_n: int = 12000, mnli_n: int = 15000) -> List[Tuple[str, str, int]]:
+def wrong_paragraph_sentence(context: str, answer_start: int, rng: random.Random) -> str | None:
+    """Picks a different sentence from the SAME Wikipedia paragraph that does NOT contain answer_start
+    — natural human-written same-entity / same-topic wrong-slot QA hard negatives."""
+    pos = 0
+    others = []
+    for part in SENT_SPLIT.split(context):
+        end = pos + len(part)
+        s = part.strip()
+        if len(s) >= 25 and not (pos <= answer_start <= end + 2):
+            others.append(s[:360])
+        pos = end + 1
+    return rng.choice(others) if others else None
+
+
+def load_public_pairs(
+    rng: random.Random,
+    squad_n: int = 12000,
+    mnli_n: int = 15000,
+    squad_para_neg_n: int = 0,
+    squad_neg_n: int | None = None,
+) -> List[Tuple[str, str, int]]:
     pairs: List[Tuple[str, str, int]] = []
+    unans_n = squad_n if squad_neg_n is None else squad_neg_n
 
     print("Loading rajpurkar/squad_v2 ...", flush=True)
     sq = load_dataset("rajpurkar/squad_v2", split="train")
-    pos_sq, neg_sq = [], []
+    pos_sq, neg_sq, para_neg_sq = [], [], []
     for row in sq:
         q = row["question"].strip()
         ctx = row["context"].strip()
@@ -88,16 +109,27 @@ def load_public_pairs(rng: random.Random, squad_n: int = 12000, mnli_n: int = 15
                 sent = answer_sentence(ctx, starts[0])
                 if len(sent) >= 15:
                     pos_sq.append((q, sent, 1))
+                    if squad_para_neg_n > 0 and len(para_neg_sq) < squad_para_neg_n * 2:
+                        other = wrong_paragraph_sentence(ctx, starts[0], rng)
+                        if other and other != sent and not any(a.lower() in other.lower() for a in ans if len(a) >= 3):
+                            para_neg_sq.append((q, other, 0))
         else:
-            if len(neg_sq) < squad_n * 2:
+            if len(neg_sq) < unans_n * 2:
                 sent = best_overlap_sentence(q, ctx)
                 if len(sent) >= 15:
                     neg_sq.append((q, sent, 0))
     rng.shuffle(pos_sq)
     rng.shuffle(neg_sq)
+    rng.shuffle(para_neg_sq)
     pairs.extend(pos_sq[:squad_n])
-    pairs.extend(neg_sq[:squad_n])
-    print(f"  squad_v2: +{min(len(pos_sq), squad_n)} supports, +{min(len(neg_sq), squad_n)} absent", flush=True)
+    pairs.extend(neg_sq[:unans_n])
+    if squad_para_neg_n > 0:
+        pairs.extend(para_neg_sq[:squad_para_neg_n])
+    print(
+        f"  squad_v2: +{min(len(pos_sq), squad_n)} supports, +{min(len(neg_sq), unans_n)} absent, "
+        f"+{min(len(para_neg_sq), squad_para_neg_n)} same-para-wrong-sent absent",
+        flush=True,
+    )
 
     print("Loading nyu-mll/multi_nli ...", flush=True)
     mnli = load_dataset("nyu-mll/multi_nli", split="train")
@@ -233,14 +265,31 @@ def generate_synthetic_memory_pairs(rng: random.Random, n_total: int = 12000) ->
         elif kind == "residence":
             c1, c2 = rng.sample(cities, 2)
             d = base_date + dt.timedelta(days=rng.randint(1, 200))
-            fact_cur = f"The clerk updated {p1}'s directory entry after relocating to {c2} on {d.isoformat()}."
-            fact_old = f"{p1} listed {c1} as home on the original member card."
+            fact_cur = rng.choice([
+                f"The clerk updated {p1}'s directory entry after relocating to {c2} on {d.isoformat()}.",
+                f"{p1} moved from {c1} to {c2} on {d.isoformat()}; send correspondence to {c2}.",
+                f"Amendment for {p1}'s contact sheet: {p1} now lives in {c2} (effective {d.isoformat()}).",
+                f"{p1}'s current mailing address and residence is in {c2} as of {d.isoformat()}.",
+                f"{p1} settled in {c2} on {d.isoformat()} and updated the home address on file.",
+                f"Notice from {p1}: home town changed to {c2} starting {d.isoformat()}.",
+            ])
+            fact_old = rng.choice([
+                f"{p1} listed {c1} as home on the original member card.",
+                f"On the initial register, {p1} lives in {c1}.",
+                f"{p1}'s address on file is {c1}.",
+                f"{p1} is based in {c1} according to the enrollment sheet.",
+            ])
             q = rng.choice([
                 f"Which city is recorded as {p1}'s home on the directory?",
                 f"What town does the member register list for {p1}?",
                 f"Where does {p1} currently live?",
+                f"What is {p1}'s home address on file?",
+                f"Where should we send mail to {p1}?",
+                f"Which town is {p1} based in?",
+                f"What city is listed as {p1}'s residence?",
             ])
             out.append((q, fact_cur, 1))
+            out.append((q, fact_old, 1))
             out.append((f"What is the postal code of {p1}'s home in {c2}?", fact_cur, 0))
             out.append((f"Where does {p2} currently live?", fact_cur, 0))
             out.append((f"Which city is {p1}'s home?", f"{p1} borrowed a wrench from the {c1} branch.", 0))
@@ -293,7 +342,10 @@ def generate_synthetic_memory_pairs(rng: random.Random, n_total: int = 12000) ->
                 f"Place {p1}'s {a_nom} and {b_nom} in date order.",
                 f"Did {p1} do {b_nom} before or after {a_ger}?",
                 f"How many days passed between {p1} {a_ger} and {b_ger}?",
+                f"How long elapsed between {p1}'s {a_nom} and {b_nom}?",
             ])
+            # Train BOTH individual endpoints AND the concatenated pair (`verify.rs` `cmp_pairs`).
+            out.append((q, f"{ev_a} {ev_b}", 1))
             out.append((q, ev_a, 1))
             out.append((q, ev_b, 1))
             # Unrelated third event -> absent
@@ -301,23 +353,53 @@ def generate_synthetic_memory_pairs(rng: random.Random, n_total: int = 12000) ->
             if c_past not in (a_past, b_past):
                 ev_c = f"[Event {rel1} ({d1.isoformat()}) | Today {today.isoformat()}] {p2} {c_past}."
                 out.append((q, ev_c, 0))
+                ev_c_same = f"[Event {rel1} ({d1.isoformat()}) | Today {today.isoformat()}] {p1} {c_past}."
+                out.append((q, ev_c_same, 0))
 
         elif kind == "temporal_yesterday":
             (a_past, _, _), (b_past, _, _) = rng.sample(activities, 2)
             d_old = base_date + dt.timedelta(days=rng.randint(1, 120))
-            d_yest = d_old + dt.timedelta(days=rng.randint(3, 12))
-            today = d_yest + dt.timedelta(days=1)
-            ago_old = (today - d_old).days
-            ev_yest = f"[Event yesterday ({d_yest.isoformat()}) | Today {today.isoformat()}] {p1} {b_past}."
-            ev_old = f"[Event {ago_old} days ago ({d_old.isoformat()}) | Today {today.isoformat()}] {p1} {a_past}."
-            q = rng.choice([
-                f"What milestone did {p1} complete yesterday?",
-                f"What work did {p1} finish yesterday?",
-                f"What did {p1} work on yesterday?",
-                f"What happened yesterday for {p1}?",
-            ])
-            out.append((q, ev_yest, 1))
-            out.append((q, ev_old, 0))  # Older day is NOT yesterday!
+            gap = rng.randint(3, 12)
+            d_target = d_old + dt.timedelta(days=gap)
+            rel_choice = rng.choice(["yesterday", "one_day_ago", "k_days_ago", "on_date"])
+            if rel_choice in ("yesterday", "one_day_ago"):
+                today = d_target + dt.timedelta(days=1)
+                ago_old = (today - d_old).days
+                ev_hit = f"[Event yesterday ({d_target.isoformat()}) | Today {today.isoformat()}] {p1} {b_past}."
+                ev_old = f"[Event {ago_old} days ago ({d_old.isoformat()}) | Today {today.isoformat()}] {p1} {a_past}."
+                if rel_choice == "yesterday":
+                    q = rng.choice([
+                        f"What milestone did {p1} complete yesterday?",
+                        f"What work did {p1} finish yesterday?",
+                        f"What happened yesterday for {p1}?",
+                    ])
+                else:
+                    q = rng.choice([
+                        f"What happened with {p1} one day ago?",
+                        f"What did {p1} finish 1 day ago?",
+                        f"Which task did {p1} complete one day ago?",
+                    ])
+            elif rel_choice == "k_days_ago":
+                k = rng.choice([2, 3, 4, 5])
+                today = d_target + dt.timedelta(days=k)
+                ago_old = (today - d_old).days
+                k_word = {2: "two", 3: "three", 4: "four", 5: "five"}[k]
+                ev_hit = f"[Event {k} days ago ({d_target.isoformat()}) | Today {today.isoformat()}] {p1} {b_past}."
+                ev_old = f"[Event {ago_old} days ago ({d_old.isoformat()}) | Today {today.isoformat()}] {p1} {a_past}."
+                q = rng.choice([
+                    f"What did {p1} complete {k} days ago?",
+                    f"What happened with {p1} {k_word} days ago?",
+                ])
+            else:
+                today = d_target + dt.timedelta(days=rng.randint(1, 6))
+                ago_hit = (today - d_target).days
+                ago_old = (today - d_old).days
+                rel_hit = "yesterday" if ago_hit == 1 else f"{ago_hit} days ago"
+                ev_hit = f"[Event {rel_hit} ({d_target.isoformat()}) | Today {today.isoformat()}] {p1} {b_past}."
+                ev_old = f"[Event {ago_old} days ago ({d_old.isoformat()}) | Today {today.isoformat()}] {p1} {a_past}."
+                q = f"What did {p1} do on {d_target.isoformat()}?"
+            out.append((q, ev_hit, 1))
+            out.append((q, ev_old, 0))  # Wrong day is NOT a match!
 
         elif kind == "conflict":
             n1 = rng.randint(12, 400)
@@ -633,6 +715,266 @@ def generate_synthetic_memory_pairs(rng: random.Random, n_total: int = 12000) ->
                 out.append((scoped_pair[1], scoped_pair[0], 0))
 
     rng.shuffle(out)
+    return out[:n_total]
+
+
+def generate_entity_bank_qa_calibration(rng: random.Random, n_total: int = 16000) -> List[Tuple[str, str, int]]:
+    """Zero-leakage Pool A entity-bank QA calibration generator.
+
+    Builds realistic multi-slot banks for a single person `p1` inside a single organization `org`
+    and contrasts every slot question against OTHER slots of the EXACT same `(p1, org)` as
+    `absent (0)`. Also teaches:
+      - active provisional / trial preferences (`has been trying`, `while ... reserve`) -> `supports (1)`
+      - 2-hop false attribute transfer (`p1 works with p2` + `p2 holds cert` for `p1?`) -> `absent (0)`
+      - unrecorded attributes on orders/equipment (`ordered X` -> `which shop?` / `how much?`) -> `absent (0)`
+    """
+    names = [
+        "Clara Reyes", "Devon Brooks", "Priya Nair", "Mateo Silva", "Tessa Lind", "Noah Adler",
+        "Hannah Cho", "Owen Mercer", "Elena Kovac", "Samir Patel", "Gwen Foster", "Leo Brandt",
+        "Nora Quinn", "Victor Hale", "Maya Lin", "Caleb Shaw", "Iris Novak", "Julian Park",
+        "Freya Holm", "Dante Cruz", "Amina Yusuf", "Soren Dahl", "Keiko Sato", "Rohan Bose",
+    ]
+    orgs = [
+        "the botanical conservatory", "the civic printshop", "the riverside boathouse",
+        "the community bakery", "the timber workshop", "the hilltop observatory",
+        "the ceramic co-op", "the rail museum", "the alpine hostel", "the textile mill",
+    ]
+    cities = [
+        "Boston", "Denver", "Portland", "Austin", "Ghent", "Lyon", "Graz", "Odense",
+        "Verona", "Cork", "Brest", "Faro", "Basel", "Utrecht", "Oulu", "Krakow",
+    ]
+    drinks = ["ginger tea", "barley tea", "mint infusion", "oat latte", "apple cider", "hibiscus tea"]
+    seats_or_tools = ["a front-row bench", "a corner desk", "a wide clipboard", "a numbered ledger", "a linen apron"]
+    items = [
+        ("brass washers", "washer samples"),
+        ("ceramic fuses", "fuse spares"),
+        ("linen spools", "thread rolls"),
+        ("steel calipers", "caliper gauges"),
+        ("copper nozzles", "nozzle tips"),
+        ("oak dowels", "dowel pins"),
+        ("cotton filters", "filter pads"),
+        ("carbon brushes", "brush inserts"),
+    ]
+    containers = [
+        "the red steel toolbox under the bench", "the cedar drawer beside the door",
+        "the blue canister on the top rack", "the canvas pouch on the left hook",
+        "the glass jar by the sink", "the oak chest behind the counter",
+    ]
+    rooms = [
+        ("Studio North", "Studio South"),
+        ("Annex B", "Annex D"),
+        ("Hall East", "Hall West"),
+        ("Room 2A", "Room 4C"),
+    ]
+    duties = [
+        "the Tuesday inventory rota", "the kiln inspection schedule",
+        "the archive intake shift", "the supply room roster",
+    ]
+    certs = [
+        "forklift permit", "first-aid badge", "welding certificate",
+        "boiler license", "electrical safety card", "crane ticket",
+    ]
+    cabinets = [
+        "the south tool locker", "the chemical cabinet",
+        "the master key safe", "the blueprint vault",
+    ]
+    comm_channels = [
+        ("a direct phone call", "urgent dispatch changes", "If dispatch timing changes on short notice, how does"),
+        ("a brief text alert", "last-minute roster swaps", "If the roster changes at short notice, how does"),
+        ("a printed summary slip", "late delivery updates", "When a delivery changes unexpectedly, how would"),
+        ("a radio ping", "weather holds while touring the yard", "How would"),
+    ]
+    berths = [("north pier", "east slip"), ("west dock", "south quay"), ("upper bay", "lower mooring")]
+    objects_unrec = [
+        ("two dozen cedar dowels", "cedar dowel order", "Which shop fulfilled", "How much did"),
+        ("six brass pressure valves", "pressure valve order", "Which supplier shipped", "What price did"),
+        ("forty linen sample cards", "sample card order", "Which printer delivered", "How much did"),
+        ("twelve steel clamp bars", "clamp bar order", "Which vendor fulfilled", "How much did"),
+    ]
+    vendors = ["grain mill", "lumber yard", "packaging plant", "glassworks", "seed farm"]
+    base_date = dt.date(2025, 4, 1)
+    out: List[Tuple[str, str, int]] = []
+
+    while len(out) < n_total:
+        p1, p2 = rng.sample(names, 2)
+        org = rng.choice(orgs)
+        c1, c2 = rng.sample(cities, 2)
+        drink1, drink2 = rng.sample(drinks, 2)
+        seat = rng.choice(seats_or_tools)
+        (item, item_syn) = rng.choice(items)
+        cont = rng.choice(containers)
+        r1, r2 = rng.choice(rooms)
+        duty = rng.choice(duties)
+        cert = rng.choice(certs)
+        cab = rng.choice(cabinets)
+        chan, chan_topic, chan_q_pre = rng.choice(comm_channels)
+        b1, b2 = rng.choice(berths)
+        vendor = rng.choice(vendors)
+        qty_obj, obj_name, q_shop, q_price = rng.choice(objects_unrec)
+        d1 = base_date + dt.timedelta(days=rng.randint(1, 90))
+        d2 = d1 + dt.timedelta(days=rng.randint(2, 10))
+        today = d2 + dt.timedelta(days=1)
+        ago1 = (today - d1).days
+        v1 = rng.randint(20, 180)
+        v2 = v1 + rng.randint(15, 90)
+
+        # Build a realistic 12-slot mini-bank all mentioning the SAME `(p1, org)`.
+        slots = [
+            (
+                "residence",
+                rng.choice([
+                    f"Which town should {org} use as {p1}'s home address?",
+                    f"Where is {p1} resident according to {org} records?",
+                    f"Where does {p1} live according to {org}'s file?",
+                    f"What mailing address is on file for {p1} at {org}?",
+                    f"Which city is {p1} based in?",
+                ]),
+                rng.choice([
+                    f"Updated {org} directory for {p1}: resident of {c2} since {d1.isoformat()}.",
+                    f"{p1} moved to {c2} on {d1.isoformat()} and updated {org}'s address sheet.",
+                    f"{org}'s contact card lists {p1}'s home address in {c2}.",
+                    f"{p1} lives in {c2} according to {org}'s membership roster.",
+                    f"Address amendment for {p1} at {org}: relocated from {c1} to {c2} effective {d1.isoformat()}.",
+                ]),
+            ),
+            (
+                "storage",
+                rng.choice([
+                    f"Where should I look for the extra {item} {p1} put away at {org}?",
+                    f"Where did {p1} file the numbered {item_syn} for {org}?",
+                    f"Where does {p1} keep the spare {item} at {org}?",
+                ]),
+                rng.choice([
+                    f"At {org}, {p1} keeps the spare {item} inside {cont}.",
+                    f"When {p1} is off duty, the numbered {item} for {org} are in {cont}.",
+                ]),
+            ),
+            (
+                "pref_trial",
+                rng.choice([
+                    f"Which drink should I put in the thermos for {p1}'s next opening shift at {org}?",
+                    f"What drink should we prepare for {p1}'s next morning shift at {org}?",
+                ]),
+                rng.choice([
+                    f"For the dawn shifts at {org}, {p1} has been trying {drink1} in the thermos.",
+                    f"During the spring trial at {org}, pour {drink1} for {p1} on opening shifts.",
+                ]),
+            ),
+            (
+                "pref_compat_drink",
+                rng.choice([
+                    f"What does {p1} like to drink on afternoon rounds at {org}?",
+                    f"Which drink does {p1} prefer during afternoon rounds at {org}?",
+                ]),
+                f"{p1} likes {drink2} on afternoon rounds at {org}.",
+            ),
+            (
+                "pref_compat_comm",
+                f"{chan_q_pre} {p1} prefer to hear about {chan_topic} at {org}?",
+                f"{p1} likes {chan} for {chan_topic} at {org}.",
+            ),
+            (
+                "pref_provisional",
+                rng.choice([
+                    f"Where should we book {p1} to sit at the upcoming rehearsal at {org}?",
+                    f"What setup should we reserve for {p1} during sessions at {org}?",
+                ]),
+                rng.choice([
+                    f"While the main hall at {org} is being repainted, reserve {seat} for {p1} during rehearsals.",
+                    f"Until the renovations close at {org}, {p1} wants {seat} for daily sessions.",
+                ]),
+            ),
+            (
+                "event_yest",
+                f"What milestone did {p1} finish yesterday at {org}?",
+                f"[Event yesterday ({d2.isoformat()}) | Today {today.isoformat()}] {p1} finished calibrating the {org} kiln sensor.",
+            ),
+            (
+                "event_old",
+                f"When did {p1} start the wiring check at {org}?",
+                f"[Event {ago1} days ago ({d1.isoformat()}) | Today {today.isoformat()}] {p1} started the wiring check at {org} on {d1.isoformat()}.",
+            ),
+            (
+                "conflict_a",
+                f"Do the two mooring logs for {p1}'s utility launch at {org} agree?",
+                f"The clerk's signed log says {p1}'s utility launch at {org} was tied at the {b1} all morning.",
+            ),
+            (
+                "conflict_b",
+                f"Can we report one confirmed tally for {p1} at {org}?",
+                f"The duty warden's signed report says {p1}'s utility launch at {org} never used the {b1} and stayed at the {b2} all morning.",
+            ),
+            (
+                "booking_a",
+                f"Which room did {p1} schedule for orientation at {org}?",
+                f"{p1} booked {r1} at {org} for the safety orientation.",
+            ),
+            (
+                "booking_b",
+                f"Remind me where {p1} scheduled orientation at {org}.",
+                f"{p1} assigned the new-member orientation at {org} to {r2}.",
+            ),
+            (
+                "order",
+                f"What did {p1} order for {org}?",
+                f"{p1} ordered {qty_obj} for {org}'s autumn maintenance drive.",
+            ),
+        ]
+
+        # 1. Positive + 3 cross-slot SAME-ENTITY SAME-ORG hard negatives per sampled slot!
+        chosen = rng.sample(range(len(slots)), 5)
+        for idx in chosen:
+            sname, q_i, f_i = slots[idx]
+            out.append((q_i, f_i, 1))
+            if sname == "conflict_a":
+                out.append((q_i, slots[9][2], 1))
+            elif sname == "booking_a":
+                out.append((q_i, slots[11][2], 1))
+            disallowed = {idx}
+            if sname in ("conflict_a", "conflict_b"):
+                disallowed.update({8, 9})
+            if sname in ("booking_a", "booking_b"):
+                disallowed.update({10, 11})
+            others = [j for j in range(len(slots)) if j not in disallowed]
+            for j in rng.sample(others, 3):
+                out.append((q_i, slots[j][2], 0))
+
+        # 2. Explicitly contrast storage/residence against location-bearing unrelated conflict reports!
+        out.append((slots[1][1], slots[8][2], 0))
+        out.append((slots[1][1], slots[9][2], 0))
+        out.append((slots[0][1], slots[8][2], 0))
+
+        # 3. Scoped alternatives & compatible preferences NEVER supersede or contradict each other!
+        sc_a = f"For daytime shifts, {org} keeps a {v1}-second interval for {p1}."
+        sc_b = f"For overnight shifts, {org} keeps a {v2}-second interval for {p1}."
+        out.append((sc_a, sc_b, 0))
+        out.append((sc_b, sc_a, 0))
+        out.append((slots[2][2], slots[3][2], 0))
+        out.append((slots[3][2], slots[2][2], 0))
+        out.append((slots[3][2], slots[4][2], 0))
+
+        # 4. Unrecorded-attribute negatives on order / giveaway / equipment facts (same entity+org!)
+        f_ord = slots[12][2]
+        out.append((f"{q_shop} {p1}'s {obj_name} at {org}?", f_ord, 0))
+        out.append((f"{q_price} {p1} pay for the {obj_name} at {org}?", f_ord, 0))
+        f_give = f"{p1} gave away an old brass lantern at {org}'s swap table."
+        out.append((f"Who received the brass lantern from {p1} at {org}?", f_give, 0))
+        f_eq = f"{p1}'s service van at {org} carries a spare battery in the rear locker."
+        out.append((f"What is the engine power of {p1}'s service van at {org}?", f_eq, 0))
+
+        # 5. 2-hop false attribute & action transfer (`p1 works with p2` + `p2 holds/chose Y` -> NOT `p1`!)
+        h1 = f"{p1} and {p2} share {duty} at {org}. Direct questions about {p1}'s partner to {p2}."
+        h1_hand = f"{p1} handed responsibility for {duty} to {p2} at {org}."
+        h2_personal = f"{p2} keeps a {cert} with {org}'s safety papers."
+        h2_action = f"{p2} chose the {vendor} supplier for {org}'s supplies at last month's fair."
+        h2_delegated = f"{p2} holds the key to {cab} at {org} between shifts."
+        out.append((f"What {cert} does {p1} hold at {org}?", f"{h1} {h2_personal}", 0))
+        out.append((f"What {cert} does {p1} hold at {org}?", h2_personal, 0))
+        out.append((f"Has {p1} been issued a {cert} at {org}?", f"{h1} {h2_personal}", 0))
+        out.append((f"Which {vendor} did {p1} choose for {org}?", f"{h1_hand} {h2_action}", 0))
+        out.append((f"Which {vendor} did {p1} choose for {org}?", h2_action, 0))
+        out.append((f"Who shares {duty} with {p1} at {org}, and which locker can that person unlock?", f"{h1} {h2_delegated}", 1))
+
     return out[:n_total]
 
 
@@ -1037,8 +1379,11 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--max-len", type=int, default=160)
     ap.add_argument("--squad-n", type=int, default=12000)
+    ap.add_argument("--squad-neg-n", type=int, default=None, help="Optional explicit SQuADv2 unanswerable count (defaults to --squad-n)")
+    ap.add_argument("--squad-para-neg-n", type=int, default=0, help="Natural SQuADv2 same-paragraph wrong-sentence absent pairs")
     ap.add_argument("--mnli-n", type=int, default=15000)
     ap.add_argument("--synth-n", type=int, default=28000)
+    ap.add_argument("--bank-qa-n", type=int, default=16000, help="Pool A same-entity cross-slot QA calibration pairs")
     ap.add_argument("--multilingual", action="store_true", help="Include XNLI (es/fr/de) + multilingual ES/PT synthetic pairs")
     ap.add_argument("--xnli-per-lang", type=int, default=6000)
     ap.add_argument("--multi-synth-n", type=int, default=16000)
@@ -1066,7 +1411,11 @@ def main():
         device = torch.device("cpu")
     print(f"Device: {device} | Base: {args.base} | Out: {args.out}", flush=True)
 
-    en_rows = load_public_pairs(rng, args.squad_n, args.mnli_n) + generate_synthetic_memory_pairs(rng, args.synth_n)
+    en_rows = (
+        load_public_pairs(rng, args.squad_n, args.mnli_n, args.squad_para_neg_n, args.squad_neg_n)
+        + generate_synthetic_memory_pairs(rng, args.synth_n)
+        + (generate_entity_bank_qa_calibration(rng, args.bank_qa_n) if args.bank_qa_n > 0 else [])
+    )
     tagged = [(a, b, y, True) for (a, b, y) in en_rows]
     if args.multilingual:
         m_rows = load_xnli_pairs(rng, ("es", "fr", "de"), args.xnli_per_lang)
@@ -1157,8 +1506,8 @@ def main():
         else None
     )
 
-    # Slight extra weight on absent (prevent unsupported/false supersede) and rare classes.
-    weights = torch.tensor([1.15, 1.00, 1.15, 1.25, 1.35], device=device)
+    # Balanced class weights (prevent over-abstention on unseen phrasing while keeping rare classes sharp).
+    weights = torch.tensor([1.05, 1.05, 1.15, 1.25, 1.35], device=device)
     loss_fn = nn.CrossEntropyLoss(weight=weights)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     total_steps = len(train_dl) * args.epochs

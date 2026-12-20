@@ -25,7 +25,10 @@ use crate::storage::*;
 use crate::text::fts;
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
-const SUPPORT_FLOOR: f32 = 0.42;
+const SUPPORT_FLOOR: f32 = 0.25;
+/// Minimum calibrated `support` probability for a concatenated 2-hop bridge pair (kept stricter
+/// than single-memory support so partner attributes do not false-transfer onto the anchor).
+const HOP_SUPPORT_FLOOR: f32 = 0.50;
 /// Minimum calibrated `support` probability for each member of an ambiguous alternative pair.
 const AMBIGUOUS_FLOOR: f32 = 0.70;
 /// Maximum support-score gap between two candidates to still treat them as tied alternatives.
@@ -347,7 +350,7 @@ fn neural_verify(
     let mut supported_mems: Vec<(&Memory, VerifierScores)> = Vec::new();
     let mut context_mems: Vec<(&Memory, f32)> = Vec::new();
     for (m, &sc) in mem_cands.iter().zip(&scores[..mem_cands.len()]) {
-        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only {
+        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
             supported_mems.push((*m, sc));
             proof.review.above_floor += 1;
         } else if sc.context_only >= CONTEXT_FLOOR && sc.context_only > sc.absent {
@@ -360,7 +363,7 @@ fn neural_verify(
     let cmp_start = hop_start + hop_pairs.len();
     let mut supported_snips: Vec<(usize, &Snippet, VerifierScores)> = Vec::new();
     for (&(idx, s), &sc) in snip_cands.iter().zip(&scores[snip_start..hop_start]) {
-        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only {
+        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
             supported_snips.push((idx, s, sc));
             proof.review.above_floor += 1;
         }
@@ -369,14 +372,14 @@ fn neural_verify(
     let best_hop = hop_pairs
         .iter()
         .zip(&scores[hop_start..cmp_start])
-        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only)
+        .filter(|(_, sc)| sc.support >= HOP_SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only)
         .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
         .map(|(&(a, b), &sc)| (a, b, sc));
 
     let best_cmp = cmp_pairs
         .iter()
         .zip(&scores[cmp_start..])
-        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only)
+        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only)
         .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
         .map(|(&(a, b), &sc)| (a, b, sc));
 
@@ -471,14 +474,22 @@ fn neural_verify(
         .collect();
 
     // Fast O(1) check for pre-computed write-time / async-background `Contradicts` edges ONLY
-    // between top-margin candidates that actually support this query.
+    // between top-margin candidates that actually support this query (and involving the top
+    // supporting candidate or a near-tie within 0.03 so an unrelated same-entity conflict never
+    // overrides a stronger direct answer).
     if top_mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
-        let sup_ids: HashSet<MemRid> = top_mems.iter().map(|(m, _)| m.rid).collect();
-        if let Some(&(a, b)) = scoped
-            .explicit_conflicts
+        let top_rid = top_mems[0].0.rid;
+        let near_top: HashSet<MemRid> = top_mems
             .iter()
-            .find(|&&(a, b)| sup_ids.contains(&a) && sup_ids.contains(&b))
-        {
+            .filter(|(_, s)| s.support >= top_sup - 0.03)
+            .map(|(m, _)| m.rid)
+            .collect();
+        let sup_ids: HashSet<MemRid> = top_mems.iter().map(|(m, _)| m.rid).collect();
+        if let Some(&(a, b)) = scoped.explicit_conflicts.iter().find(|&&(a, b)| {
+            sup_ids.contains(&a)
+                && sup_ids.contains(&b)
+                && (a == top_rid || b == top_rid || (near_top.contains(&a) && near_top.contains(&b)))
+        }) {
             *operator = Operator::Conflict;
             proof.review.result = ReviewResult::Competing;
             return Some(Decision::Supported {
