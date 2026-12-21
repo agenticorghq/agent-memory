@@ -25,6 +25,7 @@ pub mod init;
 pub mod inproc;
 pub mod layout;
 pub mod listener;
+pub mod mcp_http;
 pub mod model;
 pub mod oneshot;
 pub mod ops;
@@ -41,6 +42,7 @@ pub mod util;
 pub use conn::Limits;
 pub use gateway::{ConnInfo, Credential, Gateway, Payload, ServerInfo, Transport};
 pub use layout::{Layout, Settings};
+pub use mcp_http::McpHttpConfig;
 pub use runtime::{start, BackendChoice, Running, ServeConfig};
 
 /// Opens a private (`0600`), unlinked (`nlink == 0`) scratch file via `agent-memory-platform`.

@@ -34,6 +34,8 @@ admin key add:
 serve:
   --backend <sqlite|memory>  default sqlite
   --listen <host:port|off>   --socket <path|off>   override the settings
+  --mcp-http-listen <h:p>    enable standalone Streamable HTTP MCP (/mcp) on host:port (HTTPS by default)
+  --mcp-http-no-tls          serve plaintext HTTP on loopback only (127.0.0.1/::1 behind Caddy/Tailscale)
   --model-dir <dir>          the embedding model (build feature embed)
   --max-connections <n>      live connections over both listeners (default 1024; 0: no cap)
   --max-connections-per-ip <n>  live TLS connections per peer IP (default 64; 0: no cap)
@@ -165,6 +167,8 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     let mut cfg_backend = BackendChoice::Sqlite;
     let mut unix: Option<Option<PathBuf>> = None;
     let mut tls: Option<Option<SocketAddr>> = None;
+    let mut mcp_http_listen: Option<SocketAddr> = None;
+    let mut mcp_http_no_tls = false;
     let mut model: Option<PathBuf> = None;
     let mut max_conns: Option<usize> = None;
     let mut max_per_ip: Option<usize> = None;
@@ -216,6 +220,14 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
                     parse_addr(&v).map(|a| tls = Some(Some(a)))
                 }
             }),
+            Long("mcp-http-listen") => p.value().map_err(|e| e.to_string()).and_then(|v| {
+                let v = v.to_string_lossy().into_owned();
+                parse_addr(&v).map(|a| mcp_http_listen = Some(a))
+            }),
+            Long("mcp-http-no-tls") => {
+                mcp_http_no_tls = true;
+                Ok(())
+            }
             Long("download") => p.value().map_err(|e| e.to_string()).and_then(|v| {
                 let v = v.to_string_lossy().into_owned();
                 crate::model::DownloadMode::parse(&v)
@@ -262,6 +274,32 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     cfg.backend = cfg_backend;
     cfg.unix_socket = unix;
     cfg.tls_listen = tls;
+    if let Some(addr) = mcp_http_listen {
+        let mut mcfg = match crate::mcp_http::McpHttpConfig::from_file(&file) {
+            Ok(Some(existing)) => existing,
+            Ok(None) => crate::mcp_http::McpHttpConfig {
+                listen: addr,
+                tls: true,
+                tls_cert: None,
+                tls_key: None,
+                allowed_origins: Vec::new(),
+                public_url: None,
+                oauth_issuer: None,
+                max_connections: 128,
+            },
+            Err(e) => return usage(&e),
+        };
+        mcfg.listen = addr;
+        if mcp_http_no_tls {
+            mcfg.tls = false;
+        }
+        if let Err(e) = mcfg.validate() {
+            return usage(&e);
+        }
+        cfg.mcp_http = Some(mcfg);
+    } else if mcp_http_no_tls {
+        return usage("--mcp-http-no-tls requires --mcp-http-listen");
+    }
     cfg.model_dir = model;
     #[cfg(feature = "embed")]
     let models_file = file.clone();

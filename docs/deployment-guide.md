@@ -163,6 +163,20 @@ Outputs:
 ```
 Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing.
 
+### Layer 3b · Standalone Remote HTTPS Streamable HTTP MCP (`POST /mcp`)
+For remote or web agents that cannot spawn the local CLI binary, enable `agent-memoryd`'s opt-in Streamable HTTP MCP listener (separate from AMP v1, off by default, zero new dependencies):
+```toml
+[mcp_http]
+listen = "0.0.0.0:7721"             # Or 127.0.0.1:7721 with tls = false behind Caddy/Tailscale/nginx
+tls = true                          # Direct rustls HTTPS; tls = false is fail-closed limited to loopback
+tls_cert = "/path/to/fullchain.pem" # Optional (e.g. tailscale cert / Let's Encrypt); defaults to daemon cert
+tls_key = "/path/to/privkey.pem"
+allowed_origins = ["https://app.example.com"]
+public_url = "https://memory.example.com"        # Optional RFC 9728 /.well-known/oauth-protected-resource
+oauth_issuer = "https://auth.example.com"        # Optional OAuth 2.1 issuer URL
+```
+Issue a per-agent Bearer token via `agent-memoryd token issue <agent_id>` and point any Streamable HTTP MCP client (`2024-11-05` through `2026-07-28`) at `https://<host>:7721/mcp` with `Authorization: Bearer <token>`. Admin tokens are refused (`403`), `mcp-session-id` is strictly bound per principal, and bank identity is always derived from the verified token.
+
 ---
 
 ## 5. Observability, Pilot vs Release Telemetry & Direct AMP v1 Hosts

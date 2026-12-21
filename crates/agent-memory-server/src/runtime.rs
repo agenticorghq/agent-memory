@@ -46,6 +46,8 @@ pub struct ServeConfig {
     /// Overrides of the settings: `Some(None)` turns the listener off.
     pub unix_socket: Option<Option<PathBuf>>,
     pub tls_listen: Option<Option<SocketAddr>>,
+    /// Optional standalone Streamable HTTP MCP listener (off by default).
+    pub mcp_http: Option<crate::mcp_http::McpHttpConfig>,
     /// The rate limits on agent writes (ingestion §3.5): `None` keeps the defaults, `Some(None)`
     /// turns them off (the engine-capacity bench and tests that write in bulk).
     pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
@@ -67,6 +69,7 @@ impl ServeConfig {
             limits: Limits::default(),
             unix_socket: None,
             tls_listen: None,
+            mcp_http: None,
             rate_limits: None,
             test_delay: None,
             file: Default::default(),
@@ -80,8 +83,11 @@ pub struct Running {
     pub shared: Arc<Shared>,
     pub unix_path: Option<PathBuf>,
     pub tls_addr: Option<SocketAddr>,
+    pub mcp_http_addr: Option<SocketAddr>,
+    pub mcp_http_tls: bool,
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
+    mcp_http: Option<crate::mcp_http::McpHttpListener>,
     background: Arc<Background>,
     engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
@@ -469,10 +475,24 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     if let Some((bound, _)) = tls_bound {
         listeners.push(listener::tls(shared.clone(), bound, tls_config).map_err(|e| format!("tls listener: {e}"))?);
     }
+    let mcp_http_cfg = match cfg.mcp_http {
+        Some(c) => Some(c),
+        None => crate::mcp_http::McpHttpConfig::from_file(&cfg.file)?,
+    };
+    let (mcp_http, mcp_http_addr, mcp_http_tls) = match mcp_http_cfg {
+        Some(mcfg) => {
+            let is_tls = mcfg.tls;
+            let l = crate::mcp_http::start(gateway.clone(), mcfg, &identity.current)?;
+            let addr = l.local_addr();
+            (Some(l), Some(addr), is_tls)
+        }
+        None => (None, None, false),
+    };
     let listening: Vec<String> = unix_path
         .iter()
         .map(|p| format!("unix:{}", p.display()))
         .chain(tls_addr.map(|a| format!("tls://{a}")))
+        .chain(mcp_http_addr.map(|a| format!("{}://{a}/mcp", if mcp_http_tls { "https" } else { "http" })))
         .collect();
     let _ = lock.set_info(&listening.join(" "));
     Ok(Running {
@@ -480,8 +500,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         shared,
         unix_path,
         tls_addr,
+        mcp_http_addr,
+        mcp_http_tls,
         identity,
         listeners,
+        mcp_http,
         background,
         engine: gateway_engine,
         housekeeper,
@@ -501,12 +524,19 @@ impl Running {
             .iter()
             .map(|p| format!("unix:{}", p.display()))
             .chain(self.tls_addr.map(|a| format!("tls://{a}")))
+            .chain(
+                self.mcp_http_addr
+                    .map(|a| format!("{}://{a}/mcp", if self.mcp_http_tls { "https" } else { "http" })),
+            )
             .collect()
     }
 
     /// Graceful shutdown: stop accepting, `GoAway{shutdown}` to every connection, let the
     /// in-flight calls finish (5 s at most), stop the background workers, release the lock.
     pub fn shutdown(mut self) {
+        if let Some(mut m) = self.mcp_http.take() {
+            m.stop();
+        }
         for l in &mut self.listeners {
             l.stop();
         }

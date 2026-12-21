@@ -70,7 +70,7 @@ jobs:
           cargo test --locked -p agent-memory-embed --lib
           cargo test --locked -p agent-memory-extract
           cargo test --locked -p agent-memory-cli
-          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test slice1_hardening --test slice1_amp_vectors
+          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test mcp_http --test slice1_hardening --test slice1_amp_vectors
           cargo test --locked -p agent-memory-testkit --lib latency_store
           cargo test --locked -p agent-memory-bench --bin agent-memory-bench fleet
 
