@@ -429,3 +429,69 @@ fn curator_context_excludes_rules_external_trust_and_forgotten_persons() {
         "Kind::Rule must be excluded: {batch:?}"
     );
 }
+
+#[test]
+fn recall_skips_query_embedding_when_bank_has_no_vector_space() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingEmbedder {
+        spec: EmbeddingSpaceSpec,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl Embedder for CountingEmbedder {
+        fn space(&self) -> &EmbeddingSpaceSpec {
+            &self.spec
+        }
+        fn max_batch(&self) -> usize {
+            8
+        }
+        fn state(&self) -> EmbedderState {
+            EmbedderState::Ready
+        }
+        fn embed(&self, _purpose: Purpose, texts: &[&str]) -> std::result::Result<Vec<Vec<f32>>, EmbedError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(texts.iter().map(|_| vec![1.0, 0.0, 0.0, 0.0]).collect())
+        }
+    }
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let embedder = Arc::new(CountingEmbedder {
+        spec: SemanticMockEmbedder::new().0,
+        calls: calls.clone(),
+    });
+    let backend = Arc::new(MemoryBackend::new());
+    let engine = Engine::open(
+        EngineConfig::default(),
+        backend,
+        Arc::new(VirtualClock::new(T0)),
+        Arc::new(SeqIds::new(99)),
+    )
+    .with_embedder(embedder);
+    let admin = Caller::admin("adm_test");
+    create_agent(&engine, &admin);
+    let agent = Caller::agent(AGENT, "dev_1");
+    let reply = engine.handle(
+        &agent,
+        "Recall",
+        &encode_req(
+            meta(),
+            RecallInput {
+                query: Some("What deployment policy applies to staging?".into()),
+                ..Default::default()
+            },
+        ),
+    );
+    assert!(reply.ok(), "Recall failed: {:?}", reply.raw().error);
+    let raw = reply.raw();
+    let degraded = &raw.meta.as_ref().unwrap().degraded;
+    assert!(
+        degraded.iter().any(|d| d == "vector_unavailable"),
+        "expected vector_unavailable on empty bank, got {degraded:?}"
+    );
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        0,
+        "empty bank with no vector space must skip query embedding"
+    );
+}

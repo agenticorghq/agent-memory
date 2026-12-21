@@ -38,7 +38,7 @@ pub struct ModelsConfig {
     pub mirrors: Vec<String>,
     /// Retry backoff of a failing download (5 s to 10 minutes; tests shorten it).
     pub backoff: (std::time::Duration, std::time::Duration),
-    /// The model unloads after this long without embedding work (15 minutes).
+    /// The model unloads after this long without embedding work (15 minutes; `0` = stay loaded).
     pub unload_after: std::time::Duration,
     /// How often the loader thread checks for idleness.
     pub tick: std::time::Duration,
@@ -214,7 +214,9 @@ mod imp {
                             std::thread::sleep(step);
                             left -= step;
                         }
-                        me.embedder.unload_if_idle(me.cfg.unload_after);
+                        if !me.cfg.unload_after.is_zero() {
+                            me.embedder.unload_if_idle(me.cfg.unload_after);
+                        }
                     }
                 })
                 .ok();

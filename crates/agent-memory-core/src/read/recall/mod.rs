@@ -165,6 +165,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     if rc.embed_first && !vb_started {
         vb = begin_vector(
             ctx,
+            txn,
             gens.vector,
             vector_as_of,
             &query,
@@ -247,6 +248,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     if !vb_started {
         vb = begin_vector(
             ctx,
+            txn,
             gens.vector,
             vector_as_of,
             &query,

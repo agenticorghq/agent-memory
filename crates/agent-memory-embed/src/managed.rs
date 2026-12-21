@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose};
+use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 
 use crate::cache::ModelCache;
 use crate::{EmbedConfig, GraniteEmbedder};
@@ -260,5 +260,50 @@ impl Embedder for ManagedEmbedder {
 
     fn embed(&self, purpose: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
         self.model()?.embed(purpose, texts)
+    }
+
+    fn query_cut(&self, text: &str, cap: usize) -> QueryCut {
+        if let Some(m) = self.g().loaded.clone() {
+            return m.query_cut(text, cap);
+        }
+        // Unloaded fallback (never blocks to reload on the cut path): bound both whitespace words
+        // and UTF-8 bytes so code/JSON/URL tokens cannot expand into hundreds of BPE tokens.
+        let max_words = cap.max(1);
+        let max_bytes = max_words.saturating_mul(8).max(64);
+        let mut out = String::new();
+        for word in text.split_whitespace().take(max_words) {
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(word);
+            if out.len() >= max_bytes {
+                let mut end = max_bytes.min(out.len());
+                while end > 0 && !out.is_char_boundary(end) {
+                    end -= 1;
+                }
+                out.truncate(end);
+                break;
+            }
+        }
+        let key = blake3::hash(out.as_bytes()).to_hex().to_string();
+        QueryCut { text: out, key }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unloaded_query_cut_bounds_long_code_words_without_reloading() {
+        let managed = ManagedEmbedder::new(EmbedConfig::default());
+        let long_code = (0..40)
+            .map(|i| format!("/very/long/repository/path/module_{i}/component_handler_impl_v2.rs"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let cut = managed.query_cut(&long_code, 32);
+        assert!(cut.text.len() <= 256, "expected <= 256 bytes, got {}", cut.text.len());
+        assert!(!managed.is_loaded(), "query_cut must not trigger a synchronous model reload");
+        assert_eq!(managed.loads(), 0);
     }
 }

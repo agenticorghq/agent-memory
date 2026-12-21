@@ -58,11 +58,15 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 - **Background CPU:** `verifier-v3` (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
 
 ```toml
+[embedding]
+unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~195 MiB) to avoid ~1.4s idle reload spikes
+
 [recall]
 verify_on_read = false
 
 [curator]
 mode = "local"
+threads = 2                  # Keep background Curator from starving live Recall threads
 auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
 unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle (~324 MiB idle RSS); 0 = always warm
 

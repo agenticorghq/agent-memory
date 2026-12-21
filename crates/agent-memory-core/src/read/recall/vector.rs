@@ -72,6 +72,7 @@ pub(super) enum Embedded {
 /// first `query_embed_max_tokens` tokens is queued on the query pool.
 fn start_vector(
     ctx: &Ctx,
+    txn: &dyn ReadTxn,
     query: &str,
     epoch: Option<u64>,
     ticket: Option<&QueryCacheTicket>,
@@ -100,6 +101,11 @@ fn start_vector(
     let store_id = ctx.store()?.id();
     let spec = e.space();
     let space = spec.space_name();
+    let aside = format!("{space}{}", crate::model::vectors::ASIDE_SUFFIX);
+    if !txn.spaces()?.iter().any(|s| s.name == space || s.name == aside) {
+        degraded.push("vector_unavailable".into());
+        return Ok(VectorBranch::off());
+    }
     let cap = ctx.engine.recall_config().query_embed_max_tokens;
     let cut_started = Instant::now();
     let cut = e.query_cut(query, cap);
@@ -192,6 +198,7 @@ impl Drop for EndOnDrop {
 /// Starts the vector branch for this call, or records why there is none.
 pub(super) fn begin_vector(
     ctx: &Ctx,
+    txn: &dyn ReadTxn,
     wanted: bool,
     as_of: bool,
     query: &str,
@@ -203,7 +210,7 @@ pub(super) fn begin_vector(
         if as_of {
             degraded.push("vector_as_of".to_string());
         } else {
-            return start_vector(ctx, query, epoch, ticket, degraded);
+            return start_vector(ctx, txn, query, epoch, ticket, degraded);
         }
     }
     Ok(VectorBranch::off())

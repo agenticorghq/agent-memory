@@ -75,7 +75,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("embedding.background_threads", Kind::Int(1, 64), false),
     ("embedding.batch", Kind::Int(8, 32), false),
     ("embedding.max_tokens", Kind::Int(1, 8192), false),
-    ("embedding.unload_after_minutes", Kind::Int(1, 1 << 20), true),
+    ("embedding.unload_after_minutes", Kind::Int(0, 1 << 20), true),
     ("search.code_candidates", Kind::Int(1, 1024), false),
     ("search.frequent_term_docs", Kind::Float(0.0, 1.0), true),
     ("search.frequent_term_window", Kind::Int(1, 1 << 24), true),
@@ -790,5 +790,10 @@ decay_base = 0.5
         let c0 = FileConfig::from_text("[curator]\nmode = \"local\"\nunload_after_minutes = 0\n", "c").unwrap();
         assert_eq!(c0.int("curator.unload_after_minutes"), Some(0));
         assert!(FileConfig::from_text("[curator]\nunload_after_minutes = -1\n", "c").is_err());
+
+        let e0 = FileConfig::from_text("[embedding]\nunload_after_minutes = 0\n", "c").unwrap();
+        assert_eq!(e0.int("embedding.unload_after_minutes"), Some(0));
+        assert!(e0.warnings.is_empty(), "{:?}", e0.warnings);
+        assert!(FileConfig::from_text("[embedding]\nunload_after_minutes = -1\n", "c").is_err());
     }
 }

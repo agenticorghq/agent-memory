@@ -116,7 +116,16 @@ pub(super) fn acquire<'s>(
     }
     if can_prepare && (pressured || store.prefers_split_recall()) && Instant::now() < cutoff {
         let epoch = crate::model::forget::privacy_epoch(snapshot.as_ref())?;
-        vb = begin_vector(ctx, true, false, query, epoch, ctx.query_cache_ticket.as_ref(), &mut degraded)?;
+        vb = begin_vector(
+            ctx,
+            snapshot.as_ref(),
+            true,
+            false,
+            query,
+            epoch,
+            ctx.query_cache_ticket.as_ref(),
+            &mut degraded,
+        )?;
         vb_started = true;
         tr.pre_embed_us = trace::us(ctx.started.elapsed());
         if vb.submitted() {
