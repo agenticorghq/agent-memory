@@ -324,8 +324,8 @@ fn a_captured_turn_logs_what_the_person_typed() {
 fn report_summarizes_v21_pilot_events_and_remains_backward_compatible() {
     let log = lines(&[
         json!({"at": 0, "op": "context", "agent": "a", "ok": true, "ms": 4.2, "pinned_present": true, "brief_present": true, "reminders_present": false}),
-        json!({"at": MIN, "op": "recall", "agent": "a", "ok": true, "ms": 11.5, "query": "billing port", "refs": ["m-1"], "answer_status": "grounded", "truncated": true}),
-        json!({"at": 2 * MIN, "op": "recall", "agent": "a", "ok": true, "ms": 14.0, "query": "invoice amount", "refs": ["m-2", "m-3"], "answer_status": "conflict"}),
+        json!({"at": MIN, "op": "recall", "agent": "a", "ok": true, "ms": 11.5, "query": "billing port", "refs": ["m-1"], "answer_status": "grounded", "truncated": true, "degraded": ["vector_unavailable"]}),
+        json!({"at": 2 * MIN, "op": "recall", "agent": "a", "ok": true, "ms": 14.0, "query": "invoice amount", "refs": ["m-2", "m-3"], "answer_status": "conflict", "degraded": []}),
         json!({"at": 3 * MIN, "op": "reflect", "agent": "a", "ok": true, "helped": ["m-1"], "misled": ["m-2"], "irrelevant": []}),
         json!({"at": 4 * MIN, "op": "remember", "agent": "a", "ok": true, "ms": 1.8, "text": "New port is 9443", "refs": ["m-4"]}),
         json!({"at": 5 * MIN, "op": "capture", "agent": "a", "ok": true, "ms": 6.0, "accepted": 3, "need_file": false}),
@@ -339,6 +339,8 @@ fn report_summarizes_v21_pilot_events_and_remains_backward_compatible() {
     assert_eq!(j["helpful"], 1);
     assert_eq!(j["not_relevant"], 1);
     assert_eq!(j["truncated_recalls"], 1);
+    assert_eq!(j["degraded"], 1);
+    assert_eq!(j["degraded_reasons"]["vector_unavailable"], 1);
     assert_eq!(j["answer_status"]["grounded"], 1);
     assert_eq!(j["answer_status"]["conflict"], 1);
     assert_eq!(j["contexts"], 1);
@@ -362,6 +364,8 @@ fn report_summarizes_v21_pilot_events_and_remains_backward_compatible() {
     assert_eq!(j["error_codes"]["busy"], 1);
 
     let md = board.markdown(5);
+    assert!(md.contains("Degraded recalls | 1"), "{md}");
+    assert!(md.contains("Degraded reasons | vector_unavailable=1"), "{md}");
     assert!(md.contains("Recall answer status | conflict=1, grounded=1"), "{md}");
     assert!(md.contains("Truncated recalls | 1"), "{md}");
     assert!(

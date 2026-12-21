@@ -67,6 +67,7 @@ impl RecallRow {
 pub struct Board {
     recalls: Vec<RecallRow>,
     answer_status: BTreeMap<String, usize>,
+    degraded_reasons: BTreeMap<String, usize>,
     contexts: usize,
     context_ms: Vec<f64>,
     context_pinned_present: usize,
@@ -185,6 +186,10 @@ pub fn score(text: &str, o: &Options) -> Board {
         match op {
             "recall" => {
                 let rs = refs(v, "refs");
+                let deg_reasons = refs(v, "degraded");
+                for reason in &deg_reasons {
+                    *b.degraded_reasons.entry(reason.clone()).or_default() += 1;
+                }
                 let i = b.recalls.len();
                 if let Some(ans) = v.get("answer_status").and_then(Value::as_str).filter(|s| !s.is_empty()) {
                     *b.answer_status.entry(ans.to_string()).or_default() += 1;
@@ -193,7 +198,7 @@ pub fn score(text: &str, o: &Options) -> Board {
                     at: t,
                     ms: v.get("ms").and_then(Value::as_f64).unwrap_or(0.0),
                     empty: rs.is_empty(),
-                    degraded: v.get("degraded").is_some(),
+                    degraded: !deg_reasons.is_empty(),
                     truncated: v.get("truncated").and_then(Value::as_bool).unwrap_or(false),
                     marked: v.get("marked").and_then(Value::as_u64).unwrap_or(0) > 0,
                     ..Default::default()
@@ -208,6 +213,9 @@ pub fn score(text: &str, o: &Options) -> Board {
             }
             "context" => {
                 b.contexts += 1;
+                for reason in refs(v, "degraded") {
+                    *b.degraded_reasons.entry(reason).or_default() += 1;
+                }
                 if let Some(lat) = v.get("ms").and_then(Value::as_f64) {
                     b.context_ms.push(lat);
                 }
@@ -373,6 +381,7 @@ impl Board {
             "misses": self.count(RecallRow::miss),
             "marked_before_shown": self.count(|r| r.marked),
             "degraded": self.count(|r| r.degraded),
+            "degraded_reasons": self.degraded_reasons,
             "truncated_recalls": self.count(|r| r.truncated),
             "answer_status": self.answer_status,
             "latency_ms": lat_obj(&lat),
@@ -434,6 +443,10 @@ impl Board {
             ),
         );
         row("Degraded recalls", self.count(|r| r.degraded).to_string());
+        if !self.degraded_reasons.is_empty() {
+            let parts: Vec<String> = self.degraded_reasons.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            row("Degraded reasons", parts.join(", "));
+        }
         if !self.answer_status.is_empty() {
             let parts: Vec<String> = self.answer_status.iter().map(|(k, v)| format!("{k}={v}")).collect();
             row("Recall answer status", parts.join(", "));
