@@ -250,12 +250,13 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
         }
     }
     // Flag > environment variable > configuration file > default (architecture §12).
-    let file = match crate::config_file::FileConfig::load_default(config_path.as_deref()) {
+    let file = match crate::config_file::FileConfig::load_for_serve(config_path.as_deref(), &root) {
         Ok(f) => f,
         Err(e) => return usage(&e),
     };
+    let loaded_config = file.path.clone();
     for w in &file.warnings {
-        eprintln!("agentmemoryd: config: {w}");
+        eprintln!("agent-memoryd: config warning: {w}");
     }
     if !root_flag && std::env::var_os("AGENT_MEMORY_DATA_ROOT").is_none_or(|v| v.is_empty()) {
         if let Some(r) = file.data_root() {
@@ -334,6 +335,10 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
         }
     };
     eprintln!("agent-memoryd serving: {}", running.listening().join(" "));
+    match &loaded_config {
+        Some(p) => eprintln!("agent-memoryd: config {}", p.display()),
+        None => eprintln!("agent-memoryd: config defaults (no config.toml found)"),
+    }
     while agent_memory_platform::termination_requests() == 0 {
         std::thread::sleep(Duration::from_millis(50));
     }

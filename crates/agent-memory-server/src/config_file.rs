@@ -79,8 +79,8 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("embedding.model", Kind::Str, false),
     ("embedding.download", Kind::Word(&["auto", "manual"]), true),
     ("embedding.mirrors", Kind::Strs, true),
-    ("embedding.query_threads", Kind::Int(1, 64), false),
-    ("embedding.background_threads", Kind::Int(1, 64), false),
+    ("embedding.query_threads", Kind::Int(1, 64), true),
+    ("embedding.background_threads", Kind::Int(1, 64), true),
     ("embedding.batch", Kind::Int(8, 32), false),
     ("embedding.max_tokens", Kind::Int(1, 8192), false),
     ("embedding.unload_after_minutes", Kind::Int(0, 1 << 20), true),
@@ -475,6 +475,36 @@ impl FileConfig {
         }
     }
 
+    /// Loads config for `agent-memoryd serve`:
+    /// `--config` > `$AGENT_MEMORY_CONFIG` > `<config dir>/config.toml` > `<data_root>/config.toml`.
+    /// When both `<config dir>/config.toml` and `<data_root>/config.toml` exist, warns explicitly
+    /// which file was loaded and which was ignored.
+    pub fn load_for_serve(explicit: Option<&Path>, data_root: &Path) -> Result<FileConfig, String> {
+        if let Some(p) = explicit {
+            return FileConfig::load(p, true);
+        }
+        let (default, must) = FileConfig::default_path();
+        Self::load_with_fallback(&default, must, &data_root.join("config.toml"))
+    }
+
+    pub(crate) fn load_with_fallback(primary: &Path, must_exist: bool, data_root_config: &Path) -> Result<FileConfig, String> {
+        if must_exist || primary.is_file() {
+            let mut cfg = FileConfig::load(primary, must_exist)?;
+            if !must_exist && data_root_config.is_file() && !same_path(primary, data_root_config) {
+                cfg.warnings.push(format!(
+                    "loaded {}; ignoring {} (pass --config or set AGENT_MEMORY_CONFIG to choose one)",
+                    primary.display(),
+                    data_root_config.display()
+                ));
+            }
+            return Ok(cfg);
+        }
+        if data_root_config.is_file() {
+            return FileConfig::load(data_root_config, true);
+        }
+        Ok(FileConfig::default())
+    }
+
     pub fn has(&self, key: &str) -> bool {
         self.values.contains_key(key)
     }
@@ -649,6 +679,10 @@ impl FileConfig {
         }
         Ok(Some((unix, tls)))
     }
+}
+
+fn same_path(a: &Path, b: &Path) -> bool {
+    a == b || matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(ca), Ok(cb)) if ca == cb)
 }
 
 #[cfg(test)]

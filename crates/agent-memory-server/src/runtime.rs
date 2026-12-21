@@ -152,6 +152,21 @@ fn seed_memory_credentials(backend: &dyn Backend, layout: &Layout) -> Result<(),
 }
 
 #[cfg(feature = "embed")]
+fn embed_config(file: &crate::config_file::FileConfig, model_dir: Option<PathBuf>) -> agent_memory_embed::EmbedConfig {
+    let mut cfg = agent_memory_embed::EmbedConfig {
+        model_dir,
+        ..Default::default()
+    };
+    if let Some(n) = file.int("embedding.query_threads") {
+        cfg.query_threads = n.max(1) as usize;
+    }
+    if let Some(n) = file.int("embedding.background_threads") {
+        cfg.background_threads = n.max(1) as usize;
+    }
+    cfg
+}
+
+#[cfg(feature = "embed")]
 pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
     let cfg = agent_memory_embed::EmbedConfig {
         model_dir: Some(dir.to_path_buf()),
@@ -332,12 +347,14 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     }
     #[cfg(feature = "embed")]
     if let Some(dir) = &cfg.model_dir {
-        engine = engine.with_embedder(load_embedder(dir)?);
+        let ecfg = embed_config(&cfg.file, Some(dir.clone()));
+        let e = agent_memory_embed::GraniteEmbedder::load(&ecfg).map_err(|e| format!("loading the model: {e}"))?;
+        engine = engine.with_embedder(Arc::new(e));
     }
     #[cfg(feature = "embed")]
     let models = match (&cfg.models, &cfg.model_dir) {
         (Some(mc), None) => {
-            let managed = agent_memory_embed::managed::ManagedEmbedder::new(agent_memory_embed::EmbedConfig::default());
+            let managed = agent_memory_embed::managed::ManagedEmbedder::new(embed_config(&cfg.file, None));
             engine = engine.with_embedder(managed.clone());
             Some(crate::model::ModelService::new(layout.root.join("models"), managed, mc.clone()))
         }

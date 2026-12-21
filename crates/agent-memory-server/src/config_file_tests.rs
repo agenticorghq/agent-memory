@@ -165,3 +165,37 @@ fn mcp_http_table_parses_and_validates_loopback_rule() {
     let bad = FileConfig::from_text("[mcp_http]\nlisten = \"0.0.0.0:7721\"\ntls = false\n", "c").unwrap();
     assert!(crate::mcp_http::McpHttpConfig::from_file(&bad).is_err());
 }
+
+#[test]
+fn serve_config_falls_back_to_data_root_and_warns_on_duplicate() {
+    let dir = std::env::temp_dir().join(format!("am-cfg-fb-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let xdg = dir.join("xdg.toml");
+    let data = dir.join("data.toml");
+
+    // Neither exists -> defaults with no path.
+    let empty = FileConfig::load_with_fallback(&xdg, false, &data).unwrap();
+    assert!(empty.path.is_none());
+
+    // Only data_root/config.toml exists -> loaded as fallback.
+    std::fs::write(&data, "[embedding]\nunload_after_minutes = 0\nquery_threads = 1\n").unwrap();
+    let fb = FileConfig::load_with_fallback(&xdg, false, &data).unwrap();
+    assert_eq!(fb.path.as_deref(), Some(data.as_path()));
+    assert_eq!(fb.int("embedding.unload_after_minutes"), Some(0));
+    assert_eq!(fb.int("embedding.query_threads"), Some(1));
+    assert!(fb.warnings.is_empty(), "{:?}", fb.warnings);
+
+    // Both exist -> loads primary and warns explicitly about the ignored data_root file.
+    std::fs::write(&xdg, "[recall]\ndeadline_ms = 120\n").unwrap();
+    let both = FileConfig::load_with_fallback(&xdg, false, &data).unwrap();
+    assert_eq!(both.path.as_deref(), Some(xdg.as_path()));
+    assert_eq!(both.int("recall.deadline_ms"), Some(120));
+    assert!(
+        both.warnings.iter().any(|w| w.contains("ignoring") && w.contains("data.toml")),
+        "{:?}",
+        both.warnings
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
