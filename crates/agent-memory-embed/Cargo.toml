@@ -31,4 +31,4 @@ tokenizers.workspace = true
 ureq = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "x86_64")'.dependencies]
-pulp = { workspace = true, features = ["x86-v4"] }
+pulp = { workspace = true, features = ["x86-v3", "x86-v4"] }

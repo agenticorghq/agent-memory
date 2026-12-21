@@ -319,15 +319,33 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     // P2 C1: `[worker] extractor = "command"` turns extraction jobs on and runs the built-in worker.
     let worker_plan = crate::extract_worker::plan(&cfg.file)?;
     engine_cfg.extract_jobs |= worker_plan.is_some();
-    // Recall's cross-encoders (recall §3.7, round 28): on with the model manager or a configured
-    // directory, unless `recall.rerank = "off"`; then the top 20 are reordered by default.
+    let models_dir = layout.root.join("models");
+    // Recall's cross-encoders (recall §3.7, round 28): enabled with auto-download, an installed
+    // reranker pack, an explicit directory, or `recall.rerank = "on"`. With `--download manual`
+    // and no reranker installed, stay off so v2.1 verifier-only hosts never spam `rerank_unavailable`.
     let rerank_dirs = (
         cfg.file.path("recall.rerank_model_dir"),
         cfg.file.path("recall.rerank_best_model_dir"),
     );
+    let rerank_installed = {
+        #[cfg(feature = "embed")]
+        {
+            let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);
+            cache.is_installed(&agent_memory_embed::RERANK_FAST) || cache.is_installed(&agent_memory_embed::RERANK_BEST)
+        }
+        #[cfg(not(feature = "embed"))]
+        {
+            false
+        }
+    };
+    let auto_download = cfg
+        .models
+        .as_ref()
+        .is_some_and(|mc| mc.download == crate::model::DownloadMode::Auto);
+    let rerank_requested = cfg.file.str("recall.rerank") == Some("on") || rerank_dirs.0.is_some() || rerank_dirs.1.is_some();
     let rerank_on = cfg!(feature = "embed")
         && cfg.file.str("recall.rerank") != Some("off")
-        && (cfg.models.is_some() || rerank_dirs.0.is_some() || rerank_dirs.1.is_some());
+        && (rerank_requested || (cfg.models.is_some() && (auto_download || rerank_installed)));
     if rerank_on && !cfg.file.has("recall.rerank_top") {
         engine_cfg.recall.rerank_top = 20;
     }
@@ -360,7 +378,6 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         _ => None,
     };
-    let models_dir = layout.root.join("models");
     #[cfg(feature = "embed")]
     if let Some(dir) = {
         let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);

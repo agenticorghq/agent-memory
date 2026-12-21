@@ -760,4 +760,18 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn runtime_simd_dispatch_uses_native_lanes() {
+        let lanes = Arch::new().dispatch(QueryLanes);
+        #[cfg(target_arch = "x86_64")]
+        if std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma") {
+            assert!(
+                lanes >= 8,
+                "x86_64 AVX2+FMA host fell back to {lanes} lanes (check pulp x86-v3 + std features)"
+            );
+        }
+        #[cfg(target_arch = "aarch64")]
+        assert!(lanes >= 4, "aarch64 NEON host fell back to {lanes} lanes");
+    }
 }
