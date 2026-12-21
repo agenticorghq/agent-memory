@@ -20,7 +20,7 @@ agent-memoryd - the agent-memory server
   setup    install the capture hooks of a harness: setup --harness claude-code|codex (setup --help)
   <op>     any other operation word (remember, recall, agent list, ...): forwarded to the running server
            as the owner admin key (--agent <id> to act for an agent); exit 1 when no server runs
-  dogfood  report [--log <file>] [--days <n>] [--json]: the dogfood scoreboard; replay --transcripts <dir>: score real
+  dogfood  report [--log <file>] [--since <dur|rfc3339>] [--days <n>] [--json]: the dogfood scoreboard; replay --transcripts <dir>: score real
            Claude Code conversations offline (dogfood --help)
   admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
   mcp-key  manage revocable long-lived per-agent MCP API keys: mcp-key create|list|revoke (mcp-key --help)

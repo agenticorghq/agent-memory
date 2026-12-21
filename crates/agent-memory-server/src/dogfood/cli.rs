@@ -11,6 +11,7 @@ const HELP: &str = "\
 agent-memoryd dogfood report   the scoreboard of the server's dogfood log
   --log <file>         default <data root>/dogfood.jsonl (the server writes it with [dogfood] log = true)
   --data-root <dir>    default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
+  --since <dur|ts>     only events at or after a duration ago (e.g. 1h, 30m, 7d) or RFC 3339 timestamp
   --days <n>           only the last n days
   --agent <id>         only this agent
   --examples <n>       re-ask examples to list (default 10)
@@ -55,9 +56,23 @@ fn path(p: &mut lexopt::Parser) -> Result<PathBuf, String> {
     p.value().map(PathBuf::from).map_err(|e| e.to_string())
 }
 
+fn parse_since(raw: &str, now_ms: i64) -> Result<i64, String> {
+    let s = raw.trim();
+    if let Some(dur) = agent_memory_proto::time::parse_duration_ms(s) {
+        return Ok(now_ms.saturating_sub(dur));
+    }
+    if let Ok(ms) = agent_memory_proto::time::parse_ms(s) {
+        return Ok(ms);
+    }
+    Err(format!(
+        "--since {raw:?}: expected a duration (e.g. 1h, 30m, 7d) or RFC 3339 timestamp (e.g. 2026-12-21T22:57:30Z)"
+    ))
+}
+
 fn report_cmd(mut p: lexopt::Parser) -> i32 {
     let (mut log, mut root, mut json) = (None, default_data_root(), false);
     let mut days = None;
+    let mut since_raw: Option<String> = None;
     let mut o = report::Options {
         examples: 10,
         ..Default::default()
@@ -71,6 +86,10 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
         let r: Result<(), String> = match arg {
             Long("log") => path(&mut p).map(|v| log = Some(v)),
             Long("data-root") => path(&mut p).map(|v| root = v),
+            Long("since") => p
+                .value()
+                .map(|v| since_raw = Some(v.to_string_lossy().into_owned()))
+                .map_err(|e| e.to_string()),
             Long("days") => num(&mut p).map(|v| days = Some(v as i64)),
             Long("agent") => p
                 .value()
@@ -102,10 +121,18 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
             return 1;
         }
     };
-    if let Some(d) = days {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as i64);
+    if since_raw.is_some() && days.is_some() {
+        return usage("pass either --since or --days, not both");
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    if let Some(raw) = &since_raw {
+        match parse_since(raw, now) {
+            Ok(ms) => o.since = Some(ms),
+            Err(m) => return usage(&m),
+        }
+    } else if let Some(d) = days {
         o.since = Some(now - d * 86_400_000);
     }
     let board = report::score(&text, &o);
@@ -203,4 +230,23 @@ fn replay_run(dir: &std::path::Path, out: &std::path::Path, model: Option<PathBu
     drop(log);
     let text = std::fs::read_to_string(out).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok((summary, text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_since_supports_durations_and_rfc3339() {
+        let now = 1_797_894_000_000i64;
+        assert_eq!(parse_since("1h", now).unwrap(), now - 3_600_000);
+        assert_eq!(parse_since("30m", now).unwrap(), now - 1_800_000);
+        assert_eq!(parse_since("7d", now).unwrap(), now - 7 * 86_400_000);
+        assert_eq!(
+            parse_since("2026-12-21T22:57:30Z", now).unwrap(),
+            agent_memory_proto::time::parse_ms("2026-12-21T22:57:30Z").unwrap()
+        );
+        assert!(parse_since("yesterday", now).is_err());
+        assert!(parse_since("0h", now).is_err());
+    }
 }
