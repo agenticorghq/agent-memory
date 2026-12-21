@@ -40,6 +40,10 @@ const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 const TOP_MARGIN: f32 = 0.22;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
+/// Minimum `granite-r2` cosine similarity for a multi-word (`>= 4` content terms) non-question
+/// phrase whose exact lexical stems miss to still surface genuine semantic/cross-lingual hits
+/// without loosening short (`1..=3` term) bare-label abstention.
+const SEMANTIC_LABEL_COSINE: f64 = 0.72;
 
 /// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
 pub(super) fn iso_date(ms: i64) -> String {
@@ -104,6 +108,7 @@ pub(super) fn run(
     plan: Plan<'_>,
     clock: i64,
     scoped: &Scoped<'_>,
+    v_hits: &[(MemRid, f64)],
     snippets: &[Snippet],
     speakers: &Speakers,
     lex: &LexResult,
@@ -124,7 +129,7 @@ pub(super) fn run(
     // term coverage without spending neural verifier cycles, while still surfacing pre-computed
     // verified `Contradicts` conflicts in O(1) across any language.
     if plan.intent == Intent::Label {
-        return label_match(plan.query, scoped, snippets, operator);
+        return label_match(plan.query, scoped, v_hits, snippets, operator);
     }
 
     // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
@@ -164,7 +169,7 @@ pub(super) fn run(
     }
 }
 
-fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Decision {
+fn label_match(query: &str, scoped: &Scoped<'_>, v_hits: &[(MemRid, f64)], snippets: &[Snippet], operator: &mut Operator) -> Decision {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
         return Decision::Answerable;
@@ -192,6 +197,23 @@ fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator:
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {
+        if q_terms.len() >= 4 && !v_hits.is_empty() {
+            let eligible_ids: HashSet<MemRid> = scoped.eligible.iter().map(|m| m.rid).collect();
+            let mut sem: Vec<(MemRid, f64)> = v_hits
+                .iter()
+                .copied()
+                .filter(|(rid, cos)| eligible_ids.contains(rid) && *cos >= SEMANTIC_LABEL_COSINE)
+                .collect();
+            sem.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            if let Some(&(_, best)) = sem.first() {
+                let floor = (best - 0.06).max(SEMANTIC_LABEL_COSINE);
+                let picked: Vec<MemRid> = sem.into_iter().filter(|(_, c)| *c >= floor).take(3).map(|(r, _)| r).collect();
+                if !picked.is_empty() {
+                    *operator = Operator::Observation;
+                    return Decision::selected(picked, vec![]);
+                }
+            }
+        }
         return Decision::Abstain;
     }
     if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {

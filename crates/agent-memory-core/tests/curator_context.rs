@@ -495,3 +495,66 @@ fn recall_skips_query_embedding_when_bank_has_no_vector_space() {
         "empty bank with no vector space must skip query embedding"
     );
 }
+
+#[test]
+fn recall_rescues_high_cosine_multiword_label_while_keeping_short_labels_strict() {
+    let backend = Arc::new(MemoryBackend::new());
+    let mut cfg = EngineConfig::default();
+    cfg.recall.verify_on_read = false;
+    let engine = Engine::open(cfg, backend, Arc::new(VirtualClock::new(T0)), Arc::new(SeqIds::new(120)))
+        .with_embedder(Arc::new(SemanticMockEmbedder::new()));
+    let admin = Caller::admin("adm_test");
+    create_agent(&engine, &admin);
+    let agent = Caller::agent(AGENT, "dev_1");
+
+    let saved_ref = remember(&engine, &agent, "The Cobalt telemetry sink runs on port 4318.");
+    // Drain encode stage so vectors & 1-bit codes are indexed in `engine.codes`.
+    agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+
+    // 1. Multi-word (>= 4 content terms) paraphrased label with zero lexical overlap and high
+    //    vector cosine (>= 0.72) is rescued and returns `answerable`.
+    let hit: RecallOutput = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("blue metric receiver endpoint".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(hit.answer_status.as_deref(), Some("answerable"));
+    assert!(
+        hit.memories.iter().any(|m| m.r#ref == saved_ref),
+        "expected Cobalt memory to be rescued via high cosine: {:?}",
+        hit.memories
+    );
+
+    // 2. Multi-word phrase with zero lexical overlap and low vector cosine still abstains.
+    let miss: RecallOutput = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("green invoice billing schedule".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(miss.answer_status.as_deref(), Some("abstain"));
+    assert!(miss.memories.is_empty());
+
+    // 3. Short 3-term bare label stays strictly lexical even when vector cosine is high.
+    let short_label: RecallOutput = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("blue metric receiver".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(short_label.answer_status.as_deref(), Some("abstain"));
+    assert!(short_label.memories.is_empty());
+}

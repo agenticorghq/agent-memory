@@ -605,6 +605,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         t,
         &mut proof,
         &ranked,
+        &v_hits,
         &snippets,
         &speakers,
         &lex,
