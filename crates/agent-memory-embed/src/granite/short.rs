@@ -51,9 +51,14 @@ impl WithSimd for QueryLanes {
     }
 }
 
+/// Runtime-dispatched SIMD f32 lane width (`16` AVX-512, `8` AVX2+FMA, `4` NEON, `1` scalar).
+pub fn simd_f32_lanes() -> usize {
+    Arch::new().dispatch(QueryLanes)
+}
+
 /// Preferred output tile width (`2 * F32_LANES`: 32 on AVX-512, 16 on AVX2, 8 on NEON/scalar).
 pub(super) fn preferred_tile_n() -> usize {
-    match Arch::new().dispatch(QueryLanes) {
+    match simd_f32_lanes() {
         16 => 32,
         8 => 16,
         _ => 8,

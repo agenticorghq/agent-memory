@@ -323,6 +323,17 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     }
     #[cfg(not(feature = "embed"))]
     let _ = download;
+    let verify_on_read = cfg.file.bool("recall.verify_on_read").unwrap_or_else(|| {
+        std::env::var("AGENT_MEMORY_VERIFY_ON_READ")
+            .map(|raw| !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no"))
+            .unwrap_or(true)
+    });
+    let curator_mode = cfg.file.str("curator.mode").unwrap_or("auto").to_string();
+    let rerank_cfg = cfg.file.str("recall.rerank").unwrap_or("auto").to_string();
+    #[cfg(feature = "embed")]
+    let embed_unload_min = cfg.models.as_ref().map_or(0, |m| m.unload_after.as_secs() / 60);
+    #[cfg(not(feature = "embed"))]
+    let embed_unload_min = 0u64;
     if let Err(e) = agent_memory_platform::install_termination_handlers() {
         eprintln!("agentmemoryd: cannot install signal handlers: {e}");
         return 1;
@@ -339,6 +350,13 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
         Some(p) => eprintln!("agent-memoryd: config {}", p.display()),
         None => eprintln!("agent-memoryd: config defaults (no config.toml found)"),
     }
+    #[cfg(feature = "embed")]
+    let simd_lanes = agent_memory_embed::simd_f32_lanes();
+    #[cfg(not(feature = "embed"))]
+    let simd_lanes = 0usize;
+    eprintln!(
+        "agent-memoryd: runtime simd_lanes={simd_lanes} embed_unload={embed_unload_min}m verify_on_read={verify_on_read} curator={curator_mode} rerank={rerank_cfg}"
+    );
     while agent_memory_platform::termination_requests() == 0 {
         std::thread::sleep(Duration::from_millis(50));
     }

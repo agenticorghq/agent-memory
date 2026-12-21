@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex};
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 use tokenizers::{Tokenizer, TruncationParams};
 
+pub use granite::short::simd_f32_lanes;
 pub use manifest::{
     Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3, VERIFIER_V4,
     VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_MULTILINGUAL,
