@@ -5,6 +5,7 @@
 //! Plaintext HTTP (`tls = false`) is fail-closed limited to loopback (`127.0.0.1` / `::1`) for
 //! reverse-proxy termination (Caddy, Tailscale Serve, nginx).
 
+pub mod keys;
 pub mod protocol;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -116,13 +117,14 @@ impl Drop for McpHttpListener {
 struct SharedMcp {
     gateway: Arc<Gateway>,
     cfg: McpHttpConfig,
+    keys: keys::McpKeyStore,
     sessions: McpSessions,
     tls: Option<Arc<rustls::ServerConfig>>,
     admission: Arc<Admission>,
 }
 
 /// Starts the standalone Streamable HTTP MCP listener.
-pub fn start(gateway: Arc<Gateway>, cfg: McpHttpConfig, fallback_key: &TlsKey) -> Result<McpHttpListener, String> {
+pub fn start(gateway: Arc<Gateway>, cfg: McpHttpConfig, keys_path: PathBuf, fallback_key: &TlsKey) -> Result<McpHttpListener, String> {
     cfg.validate()?;
     let tls = if cfg.tls {
         Some(build_tls_config(cfg.tls_cert.as_deref(), cfg.tls_key.as_deref(), fallback_key)?)
@@ -137,6 +139,7 @@ pub fn start(gateway: Arc<Gateway>, cfg: McpHttpConfig, fallback_key: &TlsKey) -
     let shared = Arc::new(SharedMcp {
         gateway,
         cfg,
+        keys: keys::McpKeyStore::open(keys_path),
         sessions: McpSessions::default(),
         tls,
         admission: Admission::new(max_conns, max_conns.min(64)),
@@ -520,8 +523,8 @@ fn serve_http_once<S: Read + Write>(shared: &SharedMcp, stream: &mut S, source: 
         return;
     }
 
-    // Authenticate Bearer token for POST /mcp and DELETE /mcp.
-    let auth = match authenticate(&shared.gateway, req.header("authorization")) {
+    // Authenticate Bearer token or revocable MCP API key for POST /mcp and DELETE /mcp.
+    let auth = match authenticate(&shared.gateway, &shared.keys, req.header("authorization")) {
         AuthOutcome::Ok(a) => a,
         AuthOutcome::Unauthorized(msg) => {
             let www = match (&shared.cfg.public_url, &shared.cfg.oauth_issuer) {

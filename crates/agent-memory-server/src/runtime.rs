@@ -482,7 +482,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let (mcp_http, mcp_http_addr, mcp_http_tls) = match mcp_http_cfg {
         Some(mcfg) => {
             let is_tls = mcfg.tls;
-            let l = crate::mcp_http::start(gateway.clone(), mcfg, &identity.current)?;
+            let keys_path = crate::mcp_http::keys::store_path(&layout);
+            let l = crate::mcp_http::start(gateway.clone(), mcfg, keys_path, &identity.current)?;
             let addr = l.local_addr();
             (Some(l), Some(addr), is_tls)
         }

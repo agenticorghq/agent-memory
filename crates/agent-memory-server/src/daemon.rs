@@ -23,6 +23,7 @@ agent-memoryd - the agent-memory server
   dogfood  report [--log <file>] [--days <n>] [--json]: the dogfood scoreboard; replay --transcripts <dir>: score real
            Claude Code conversations offline (dogfood --help)
   admin    with the server stopped: admin key add --kind owner|service (direct access to the data root is admin)
+  mcp-key  manage revocable long-lived per-agent MCP API keys: mcp-key create|list|revoke (mcp-key --help)
 Options (init, serve):
   --data-root <dir>          default $AGENT_MEMORY_DATA_ROOT or ~/.local/share/agent-memory
 init:
@@ -71,6 +72,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         "serve" => serve_cmd(parser),
         "schema" => schema_cmd(parser),
         "admin" => admin_cmd(parser),
+        "mcp-key" => crate::mcp_http::keys::cli(parser),
         "setup" => crate::setup::cli(parser),
         "dogfood" => crate::dogfood::cli::run(parser),
         "help" => {

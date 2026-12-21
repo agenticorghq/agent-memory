@@ -10,11 +10,13 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use agent_memory_core::Caller;
 use agent_memory_proto::v1::Role;
 use serde_json::{json, Value};
 
 use crate::auth::Principal;
 use crate::gateway::{ConnInfo, Credential, Gateway, Payload, Transport};
+use crate::mcp_http::keys::{McpKeyErr, McpKeyStore, MCP_KEY_PREFIX};
 use crate::util;
 
 /// Negotiable MCP Streamable HTTP protocol versions (newest first).
@@ -80,10 +82,19 @@ const TOOLS: &[ToolDef] = &[
     },
 ];
 
+/// Credential backing an authenticated MCP HTTP caller.
+#[derive(Debug, Clone)]
+pub(crate) enum AuthCred {
+    /// Short-lived AMP access token (`amt_...`).
+    AmpToken(String),
+    /// Revocable long-lived MCP API key (`amk_...`), strictly bound to one agent bank.
+    McpKey { key_id: String, agent: String },
+}
+
 /// An authenticated agent caller bound strictly to one memory bank.
 #[derive(Debug, Clone)]
 pub(crate) struct AgentAuth {
-    pub token: String,
+    pub cred: AuthCred,
     pub token_id: String,
     pub agent: String,
 }
@@ -165,9 +176,10 @@ pub(crate) enum AuthOutcome {
     Forbidden(&'static str),
 }
 
-/// Validates `Authorization: Bearer <token>` against `Gateway::resolve`, strictly requiring an
-/// agent-scoped token so remote MCP HTTP can never escalate to admin or cross-bank access.
-pub(crate) fn authenticate(gateway: &Gateway, auth_header: Option<&str>) -> AuthOutcome {
+/// Validates `Authorization: Bearer <token|amk_key>` against either the hot-reloading revocable
+/// MCP API key store (`amk_...`) or `Gateway::resolve` (`amt_...`), strictly requiring an
+/// agent-scoped principal so remote MCP HTTP can never escalate to admin or cross-bank access.
+pub(crate) fn authenticate(gateway: &Gateway, keys: &McpKeyStore, auth_header: Option<&str>) -> AuthOutcome {
     let Some(raw) = auth_header.map(str::trim) else {
         return AuthOutcome::Unauthorized("missing Authorization: Bearer token");
     };
@@ -179,6 +191,21 @@ pub(crate) fn authenticate(gateway: &Gateway, auth_header: Option<&str>) -> Auth
     else {
         return AuthOutcome::Unauthorized("expected Authorization: Bearer <token>");
     };
+    if token.starts_with(MCP_KEY_PREFIX) {
+        return match keys.verify(token, gateway.engine.now()) {
+            Ok(v) => AuthOutcome::Ok(AgentAuth {
+                cred: AuthCred::McpKey {
+                    key_id: v.key_id.clone(),
+                    agent: v.agent_id.clone(),
+                },
+                token_id: v.key_id,
+                agent: v.agent_id,
+            }),
+            Err(McpKeyErr::Revoked) => AuthOutcome::Unauthorized("MCP API key has been revoked"),
+            Err(McpKeyErr::Expired) => AuthOutcome::Unauthorized("MCP API key has expired"),
+            Err(McpKeyErr::Unknown) => AuthOutcome::Unauthorized("invalid MCP API key"),
+        };
+    }
     match gateway.resolve(&Credential::Token(token.to_string())) {
         Ok(who) => match who.principal {
             Some(Principal {
@@ -187,12 +214,12 @@ pub(crate) fn authenticate(gateway: &Gateway, auth_header: Option<&str>) -> Auth
                 token_id,
                 ..
             }) => AuthOutcome::Ok(AgentAuth {
-                token: token.to_string(),
+                cred: AuthCred::AmpToken(token.to_string()),
                 token_id,
                 agent,
             }),
             Some(Principal { role: Role::Admin, .. }) => {
-                AuthOutcome::Forbidden("admin tokens are not permitted on MCP HTTP; issue a per-agent token")
+                AuthOutcome::Forbidden("admin tokens are not permitted on MCP HTTP; issue a per-agent token or mcp-key")
             }
             _ => AuthOutcome::Forbidden("token is not bound to an agent memory bank"),
         },
@@ -355,7 +382,7 @@ pub(crate) fn handle_jsonrpc(
                     "name": "agent-memory",
                     "version": env!("CARGO_PKG_VERSION"),
                 },
-                "instructions": agent_memory_cli::help::PRIMER,
+                "instructions": agent_memory_cli::help::MCP_PRIMER,
             });
             RpcOutcome {
                 status: 200,
@@ -397,7 +424,7 @@ pub(crate) fn handle_jsonrpc(
                             "contents": [{
                                 "uri": "agent-memory://primer",
                                 "mimeType": "text/plain",
-                                "text": agent_memory_cli::help::PRIMER
+                                "text": agent_memory_cli::help::MCP_PRIMER
                             }]
                         }),
                     )),
@@ -501,7 +528,11 @@ fn invoke_tool(gateway: &Gateway, auth: &AgentAuth, source: &str, session_id: &s
         server_uid: agent_memory_platform::effective_uid(),
         conn_id: 0,
     };
-    let reply = gateway.call(&conn, &Credential::Token(auth.token.clone()), rpc_name, Payload::Json(&envelope));
+    let gateway_cred = match &auth.cred {
+        AuthCred::AmpToken(t) => Credential::Token(t.clone()),
+        AuthCred::McpKey { key_id, agent } => Credential::Trusted(Caller::agent(agent.clone(), key_id.clone())),
+    };
+    let reply = gateway.call(&conn, &gateway_cred, rpc_name, Payload::Json(&envelope));
     if reply.ok() {
         if let Some(text) = reply.rendered.filter(|t| !t.is_empty()) {
             (text, false)

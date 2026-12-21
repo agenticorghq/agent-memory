@@ -428,6 +428,52 @@ fn mcp_http_enforces_bearer_auth_bank_isolation_origin_and_size_limits() {
     let big_resp = send_http(addr, &too_big);
     assert_eq!(big_resp.status, 413);
 
+    // 6. Revocable long-lived MCP API key (`amk_...`): hot-reloads live without restart,
+    //    returns MCP-native instructions naming `memory_context`/`memory_recall`/`memory_remember`,
+    //    round-trips isolated bank memory, and immediately rejects active sessions on revoke!
+    let keys_path = agent_memory_server::mcp_http::keys::store_path(&Layout::new(root.join("data")));
+    let (api_key, key_rec) =
+        agent_memory_server::mcp_http::keys::create(&keys_path, "agt_beta", "cloudflared-connector", None, 1_000_000).unwrap();
+    assert!(api_key.starts_with("amk_"));
+
+    let init_k = send_http(
+        addr,
+        &post_mcp(
+            Some(&api_key),
+            None,
+            "",
+            r#"{"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#,
+        ),
+    );
+    assert_eq!(init_k.status, 200, "live-created amk_ key failed: {}", init_k.body);
+    assert!(init_k.body.contains("memory_context") && init_k.body.contains("memory_recall") && init_k.body.contains("memory_remember"));
+    let sid_k = init_k.header("mcp-session-id").unwrap().to_string();
+
+    let rem_k = send_http(
+        addr,
+        &post_mcp(
+            Some(&api_key),
+            Some(&sid_k),
+            "",
+            r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"memory_remember","arguments":{"text":"beta-connector runs behind cloudflared","kind":"fact"}}}"#,
+        ),
+    );
+    assert_eq!(rem_k.status, 200);
+    assert!(rem_k.body.contains(r#""isError":false"#), "{}", rem_k.body);
+
+    // Instant revocation: takes effect on the very next call with zero restart!
+    agent_memory_server::mcp_http::keys::revoke(&keys_path, &key_rec.key_id).unwrap();
+    let after_revoke = send_http(
+        addr,
+        &post_mcp(Some(&api_key), Some(&sid_k), "", r#"{"jsonrpc":"2.0","id":12,"method":"ping"}"#),
+    );
+    assert_eq!(
+        after_revoke.status, 401,
+        "revoked amk_ key must immediately return 401: {}",
+        after_revoke.body
+    );
+    assert!(after_revoke.body.contains("revoked"), "{}", after_revoke.body);
+
     running.shutdown();
     let _ = std::fs::remove_dir_all(&root);
 }

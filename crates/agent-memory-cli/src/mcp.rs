@@ -265,7 +265,7 @@ fn handle_line(env: &Env, globals: &Globals, opts: &McpOpts, cached_session: &mu
                 "{{\"protocolVersion\":{},\"capabilities\":{{\"tools\":{{}},\"resources\":{{}}}},\"serverInfo\":{{\"name\":\"agent-memory\",\"version\":{}}},\"instructions\":{}}}",
                 quote(&proto),
                 quote(env!("CARGO_PKG_VERSION")),
-                quote(help::PRIMER),
+                quote(help::MCP_PRIMER),
             );
             Some(jsonrpc_ok(id, &result))
         }
@@ -282,7 +282,7 @@ fn handle_line(env: &Env, globals: &Globals, opts: &McpOpts, cached_session: &mu
             if uri == "agent-memory://primer" {
                 let result = format!(
                     "{{\"contents\":[{{\"uri\":\"agent-memory://primer\",\"mimeType\":\"text/plain\",\"text\":{}}}]}}",
-                    quote(help::PRIMER)
+                    quote(help::MCP_PRIMER)
                 );
                 Some(jsonrpc_ok(id, &result))
             } else {
