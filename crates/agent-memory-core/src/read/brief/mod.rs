@@ -34,9 +34,14 @@ pub(super) fn handle(ctx: &Ctx, input: &ContextInput) -> Result<Output, ApiError
     if input.touched.as_ref().is_some_and(|t| t.entities.len() > recall::MAX_ABOUT) {
         return Err(ApiError::invalid("touched.entities", "at most 32 entities"));
     }
-    for _ in 0..2 {
+    for attempt in 0..8 {
         if let Some(out) = read(ctx, input, budget)? {
             return Ok(out);
+        }
+        if attempt >= 1 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        } else {
+            std::thread::yield_now();
         }
     }
     Err(ApiError::busy_because("the store changed during hydration; retry", 100))
