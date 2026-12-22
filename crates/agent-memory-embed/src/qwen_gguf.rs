@@ -295,13 +295,10 @@ impl QwenGguf {
         rms_norm(&h.narrow(1, tokens.len() - 1, 1)?, &self.final_norm, self.cfg.rms_norm_eps)
     }
 
-    /// The normed state of every token, `[1, tokens, hidden]`.
-    pub fn states(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
-        rms_norm(
-            &self.run(tokens, cache, self.layers.len(), None)?,
-            &self.final_norm,
-            self.cfg.rms_norm_eps,
-        )
+    /// What the first `layers` layers make of every token, `[1, tokens, hidden]`. The later ones do not run, so
+    /// only another call with as many can go on with `cache`.
+    pub fn read(&self, tokens: &[u32], cache: &mut KvCache, layers: usize) -> Result<Tensor> {
+        self.run(tokens, cache, layers, None)
     }
 
     /// What the layers up to the last one with an `adapter` make of every token, `[1, tokens, hidden]`. The

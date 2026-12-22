@@ -1,7 +1,8 @@
 # Read-outs and an adapter for the curator
 
 Fits the linear read-outs with which `curator-0.5b-v3-q8` picks the sentences of a conversation that are worth
-remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does not change.
+remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does not change. It reads with its first
+12 of 24 layers.
 
 - `sentences.txt`: invented, labelled sentences in English, Spanish and Portuguese. None comes from an
   evaluation set of this repository. Its header explains the marks.
@@ -9,8 +10,8 @@ remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does 
 - `fit.py`: fits the read-outs and prints how well they do in cross-validation. How to run it is at the top.
 
 Each read-out belongs to one model file: for other weights, write the states again and fit again.
-Cross-validated: "keep" finds 92% with 9% false, "leans" finds 41% with 3% false,
-"quoted" finds 86% with 3% false.
+Cross-validated: "keep" finds KF% with KN% false, "leans" finds LF% with LN% false, "quoted" finds QF% with QN% false.
+Read with all 24 layers, as before, it was 92% with 9%, 44% with 3% and 83% with 4%.
 
 ## Does an older memory still hold?
 
@@ -22,7 +23,7 @@ alone.
   and leaves it true, and other facts that stay true after that news.
 - `pairs.py`: makes the pairs from it and from `../train-slots/slots.txt`. The same news about somebody else is an
   example that ends nothing.
-- `outdated.py`: trains the adapter. How to run it is at the top.
+- `outdated.py`: trains the adapter three times from the same start and writes the mean. How to run it is at the top.
 
 It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
 
