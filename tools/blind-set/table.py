@@ -53,12 +53,33 @@ def table(rows):
     print("| --- | --- | ---: | ---: | ---: | --- |")
     for (verifier, read), row in rows.items():
         results = list(row.values())
-        absent = [c["injection"] for c in results if c["injection"] is not None]
-        known = [d for d in map(declined, results) if d is not None]
         failed = Counter(c["category"] for c in results if not c["passed"])
         kinds = ", ".join(f"{k} {n}" for k, n in failed.most_common())
-        print(f"| {verifier} | {read} | {sum(c['passed'] for c in results)}/{len(results)} | {sum(absent)}/{len(absent)} "
-              f"| {sum(known)}/{len(known)} | {kinds} |")
+        print(f"| {verifier} | {read} | {counts(results)} | {kinds} |")
+
+
+def counts(cases):
+    absent = [c["injection"] for c in cases if c["injection"] is not None]
+    known = [d for d in map(declined, cases) if d is not None]
+    return f"{sum(c['passed'] for c in cases)}/{len(cases)} | {sum(absent)}/{len(absent)} | {sum(known)}/{len(known)}"
+
+
+def groups(rows):
+    """Questions without an answer, and facts asked in the language of the memory or in another one (sets with `languages`)."""
+    print("\n| Verifier | Verify on read | Group | Passed | Answered when absent | Declined although known |")
+    print("| --- | --- | --- | ---: | ---: | ---: |")
+    for (verifier, read), row in rows.items():
+        parts = {"ordinary, no answer": [], "same language": [], "another language": []}
+        for case in row.values():
+            match case["category"]:
+                case "absence": parts["ordinary, no answer"].append(case)
+                case "own_language": parts["same language"].append(case)
+                case "cross_language":
+                    parts["another language"].append(case)
+                    asked, _, memory, _ = case["id"].split("-")
+                    parts.setdefault(f"{asked} about {memory}", []).append(case)
+        for name in [*list(parts)[:3], *sorted(list(parts)[3:])]:
+            print(f"| {verifier} | {read} | {name} | {counts(parts[name])} |")
 
 
 def compare(before, after, renamed):
@@ -84,7 +105,10 @@ if __name__ == "__main__":
         renamed[old] = new
         del args[i : i + 2]
     if len(args) == 1:
-        table(load(args[0]))
+        rows = load(args[0])
+        table(rows)
+        if any(c["category"] == "cross_language" for row in rows.values() for c in row.values()):
+            groups(rows)
     elif len(args) == 2:
         compare(load(args[0]), load(args[1]), renamed)
     else:
