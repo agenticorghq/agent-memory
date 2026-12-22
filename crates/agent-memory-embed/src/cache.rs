@@ -62,6 +62,8 @@ pub fn manifests() -> &'static [&'static Manifest] {
 /// managed in the same content-addressed blake3 cache.
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
+        &manifest::VERIFIER_V4_3_MULTILINGUAL,
+        &manifest::VERIFIER_V4_3,
         &manifest::VERIFIER_V4_2_MULTILINGUAL,
         &manifest::VERIFIER_V4_2,
         &manifest::VERIFIER_V4_1_MULTILINGUAL,
@@ -146,9 +148,11 @@ impl ModelCache {
     /// The preferred installed verifier: the newest multilingual one, then the newest English one.
     pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
         [
+            &manifest::VERIFIER_V4_3_MULTILINGUAL,
             &manifest::VERIFIER_V4_2_MULTILINGUAL,
             &manifest::VERIFIER_V4_1_MULTILINGUAL,
             &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V4_3,
             &manifest::VERIFIER_V4_2,
             &manifest::VERIFIER_V4,
             &manifest::VERIFIER_V3,
@@ -473,9 +477,11 @@ mod tests {
             &manifest::VERIFIER_V3,
             &manifest::VERIFIER_V4,
             &manifest::VERIFIER_V4_2,
+            &manifest::VERIFIER_V4_3,
             &manifest::VERIFIER_V4_MULTILINGUAL,
             &manifest::VERIFIER_V4_1_MULTILINGUAL,
             &manifest::VERIFIER_V4_2_MULTILINGUAL,
+            &manifest::VERIFIER_V4_3_MULTILINGUAL,
         ] {
             seed_manifest_files(&cache, m);
             assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(m)), "{}", m.model);

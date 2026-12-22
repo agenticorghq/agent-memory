@@ -1,0 +1,10 @@
+# Like phrases.txt, but only to measure.
+en | thing | dented trumpet; navy sleeping bag; carton of eggs; bent umbrella stand; tray of seedlings; framed diploma; roll of chicken wire; tartan scarf
+en | place | near the lift shaft; in the top cupboard; on the church steps; beneath the desk; at the ticket office
+en | says | {N} noticed the {T} {P}.; The {T} has been {P} since May.; Someone moved the {T}, it is now {P}.
+es | thing | trompeta abollada; saco de dormir azul marino; cartón de huevos; paragüero torcido; bandeja de plantones; diploma enmarcado; rollo de tela metálica; bufanda de cuadros
+es | place | cerca del ascensor; en la alacena de arriba; en la escalinata de la iglesia; bajo el escritorio; en la taquilla
+es | says | Desde mayo está {P} esto: {T}.; {N} movió algo, ahora está {P}: {T}.
+pt | thing | trompete amassado; saco de dormir azul-marinho; cartela de ovos; porta-guarda-chuva torto; bandeja de mudas; diploma emoldurado; rolo de tela de galinheiro; cachecol xadrez
+pt | place | perto do elevador; no armário de cima; na escadaria da igreja; embaixo da escrivaninha; na bilheteria
+pt | says | Desde maio está {P} isto: {T}.; {N} mudou uma coisa de lugar, agora está {P}: {T}.

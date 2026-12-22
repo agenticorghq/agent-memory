@@ -292,9 +292,8 @@ fn ndcg10(ranked: &[u64], rel: &HashMap<u64, u32>) -> f64 {
     }
 }
 
-fn lexical_part(dir: &Path, work: &Path, limit: u32, out: &mut String) -> Result<bool, String> {
-    let corpus = jsonl(&dir.join("nq/corpus.jsonl"))?;
-    let queries = jsonl(&dir.join("nq/queries.jsonl"))?;
+/// The judged passages of each NQ question, by grade.
+fn qrels(dir: &Path) -> Result<HashMap<String, HashMap<u64, u32>>, String> {
     let mut qrels: HashMap<String, HashMap<u64, u32>> = HashMap::new();
     for l in std::fs::read_to_string(dir.join("nq/qrels.tsv"))
         .map_err(|e| e.to_string())?
@@ -308,6 +307,13 @@ fn lexical_part(dir: &Path, work: &Path, limit: u32, out: &mut String) -> Result
                 .insert(rid.parse().map_err(|_| "qrels rid")?, s.parse().map_err(|_| "qrels grade")?);
         }
     }
+    Ok(qrels)
+}
+
+fn lexical_part(dir: &Path, work: &Path, limit: u32, out: &mut String) -> Result<bool, String> {
+    let corpus = jsonl(&dir.join("nq/corpus.jsonl"))?;
+    let queries = jsonl(&dir.join("nq/queries.jsonl"))?;
+    let qrels = qrels(dir)?;
     // A SQLite store of the passages: text = passage, search_extra = title (recall §3.1), in rid
     // order, so a hit's row id is the passage's rid.
     let _ = work;
@@ -398,7 +404,65 @@ fn lexical_part(dir: &Path, work: &Path, limit: u32, out: &mut String) -> Result
     Ok(ok)
 }
 
-/// `s3-real --corpora <dir> [--part codes|lexical|all] [--out <file>]`.
+/// The search of captured messages on the same passages, each one message: NDCG@10 against the
+/// judgements and the time per question. A build that ranks every match in FTS5 is the reference;
+/// run it on both to compare.
+fn messages_part(dir: &Path, out: &mut String) -> Result<(), String> {
+    let corpus = jsonl(&dir.join("nq/corpus.jsonl"))?;
+    let queries = jsonl(&dir.join("nq/queries.jsonl"))?;
+    let qrels = qrels(dir)?;
+    let inst = BackendKind::SqliteNormal.make()?;
+    let new = NewStore {
+        store_id: "bench-messages".into(),
+        agent: "agt_messages".into(),
+        display_name: "messages".into(),
+        settings: vec![],
+        created_at: 0,
+    };
+    let id = inst.backend.create(&new).map_err(|e| e.to_string())?;
+    let store = inst.backend.open(&id).map_err(|e| e.to_string())?;
+    let texts: Vec<String> = corpus
+        .iter()
+        .map(|r| r.get("text").and_then(Value::as_str).unwrap_or("").to_string())
+        .collect();
+    crate::scale_use::put_messages(store.as_ref(), &texts)?;
+    let (mut nd, mut times) = (0.0, Vec::new());
+    for q in &queries {
+        let (Some(qid), Some(text)) = (q.get("qid").and_then(Value::as_str), q.get("text").and_then(Value::as_str)) else {
+            continue;
+        };
+        let Some(rel) = qrels.get(qid) else { continue };
+        let txn = store.read().map_err(|e| e.to_string())?;
+        let ask = LexQuery {
+            index: LexIndex::Memories,
+            terms: agent_memory_core::read::lexical::query_terms(text)
+                .into_iter()
+                .map(|t| t.token)
+                .collect(),
+            shape: LexShape::Ranked,
+            exclude_rules: true,
+        };
+        let t = Instant::now();
+        let hits = txn.lexical_episodes(&ask, &[], 10).map_err(|e| e.to_string())?;
+        times.push(t.elapsed().as_secs_f64() * 1000.0);
+        // Ten messages per episode, in corpus order: the passage's rid is its place in the corpus.
+        let ranked: Vec<u64> = hits
+            .iter()
+            .map(|h| (h.episode.0 - 1) * crate::scale_use::PER_EPISODE as u64 + u64::from(h.seq) + 1)
+            .collect();
+        nd += ndcg10(&ranked, rel);
+    }
+    let n = times.len();
+    let (p50, p95, p99) = crate::scale::stats(times);
+    out.push_str(&format!(
+        "## Captured messages: {} passages, {n} questions\n\n| NDCG@10 | p50 ms | p95 ms | p99 ms |\n| ---: | ---: | ---: | ---: |\n| {:.4} | {p50:.1} | {p95:.1} | {p99:.1} |\n",
+        corpus.len(),
+        nd / n.max(1) as f64
+    ));
+    Ok(())
+}
+
+/// `s3-real --corpora <dir> [--part codes|lexical|messages|all] [--out <file>]`.
 pub fn s3_real(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> {
     let mut dir = PathBuf::from("/home/user/bench-data/corpora");
     let (mut part, mut out_file, mut limit) = ("all".to_string(), None::<PathBuf>, 50u32);
@@ -421,6 +485,11 @@ pub fn s3_real(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), 
     if part == "lexical" || part == "all" {
         let before = report.len();
         ok &= lexical_part(&dir, &dir, limit, &mut report)?;
+        print!("{}", &report[before..]);
+    }
+    if part == "messages" {
+        let before = report.len();
+        messages_part(&dir, &mut report)?;
         print!("{}", &report[before..]);
     }
     if let Some(p) = out_file {

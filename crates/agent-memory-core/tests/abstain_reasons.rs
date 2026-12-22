@@ -214,3 +214,29 @@ fn memories_that_the_call_left_out() {
     });
     assert_eq!(got, abstained("not_delivered"));
 }
+
+#[test]
+fn a_large_recall_gets_every_candidate() {
+    let teas: Vec<String> = (1..=30).map(|n| format!("Ana bought tea number {n} at the market.")).collect();
+    let mut memories: Vec<(&str, &[&str])> = teas.iter().map(|t| (t.as_str(), &["Ana"][..])).collect();
+    memories.push(("Bo bought coffee at the market.", &["Bo"]));
+    let bank = Bank::new(&memories);
+    let found = |k: u32, about: &[&str]| {
+        let input = RecallInput {
+            query: Some("Where did Ana buy each tea at the market?".into()),
+            about: about.iter().map(|a| a.to_string()).collect(),
+            k: Some(k),
+            max_tokens: Some(8_000),
+            ..Default::default()
+        };
+        let reply = call(&bank.engine, &bank.agent, "Recall", input);
+        let out = RecallOutput::decode(reply.raw().data.unwrap_or_default().as_slice()).unwrap();
+        out.memories.len()
+    };
+    // The verifier supports nothing. A small recall abstains, a large one leaves the reading to the
+    // caller, also of memories about someone else, unless the caller asked about Ana by name.
+    assert_eq!(found(50, &[]), 0);
+    assert_eq!(found(51, &[]), 31);
+    assert_eq!(found(51, &["Ana"]), 30);
+    assert_eq!(found(51, &["Bo"]), 1);
+}

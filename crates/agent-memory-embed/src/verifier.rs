@@ -1,8 +1,6 @@
 //! Fast pure-Rust CPU SIMD `BertForSequenceClassification` semantic verifier (`ports::Verifier`).
 //!
-//! Reuses the NEON / AVX2 / AVX-512 [`PackedWeight`] F32 GEMM kernels from `granite::short` with
-//! zero Candle tensor allocations on the hot path, one pass per thread over the unpadded rows of its
-//! share of the candidate pairs, final-layer CLS-only rows, and zero nested rayon splitting
+//! The network is in [`bert`]: the matrix kernels of `granite::short` without tensor allocations on the hot path
 //! (`<= 1e-6` numerical parity against PyTorch with exact weights).
 //!
 //! Automatically adapts via `config.json`'s `id2label` to:
@@ -10,6 +8,7 @@
 //!   `context_only`, `supersedes`)
 //! - 4-class Memory Verifier (`absent`, `supports`, `contradicts`, `context_only`)
 //! - 3-class standard NLI (`contradiction`, `entailment`, `neutral`)
+//!
 //! Works identically across both 22M `MiniLM-L6-H384` and 4.4M `BERT-Tiny L2-H128` checkpoints.
 
 use std::collections::HashMap;
@@ -19,17 +18,17 @@ use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
-use rayon::prelude::*;
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
-use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
-use crate::granite::short::{PackedInput, PackedWeight};
 use crate::quant::WeightQuant;
-use crate::relation::{self, RelationReadOut};
+use crate::relation::RelationReadOut;
 use crate::rerank::BertConfig;
 use crate::stfile::StFile;
-use crate::word_emb::{err, tensor_f32, WordEmb};
+use crate::word_emb::err;
 use crate::{hash_file, manifest::WEIGHTS};
+
+mod bert;
+use bert::{Encoded, FastBert};
 
 /// Scores remembered at most (about 200 KiB).
 const RECENT_PAIRS: usize = 4_096;
@@ -103,326 +102,6 @@ impl LabelMap {
             supersedes: self.supersedes.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
         }
     }
-}
-
-struct LayerNormWeights {
-    gamma: Vec<f32>,
-    beta: Vec<f32>,
-    eps: f32,
-}
-
-impl LayerNormWeights {
-    fn load(file: &StFile, prefix: &str, eps: f64) -> Result<Self, EmbedError> {
-        Ok(Self {
-            gamma: tensor_f32(file, &format!("{prefix}.weight"))?,
-            beta: tensor_f32(file, &format!("{prefix}.bias"))?,
-            eps: eps as f32,
-        })
-    }
-
-    fn apply_in_place(&self, rows: &mut [f32]) {
-        math::run(LayerNorm {
-            rows,
-            gain: &self.gamma,
-            bias: Some(&self.beta),
-            eps: self.eps,
-        });
-    }
-}
-
-struct BertLayer {
-    qkv_w: PackedWeight,
-    qkv_b: Vec<f32>,
-    out_w: PackedWeight,
-    out_b: Vec<f32>,
-    attn_ln: LayerNormWeights,
-    inter_w: PackedWeight,
-    inter_b: Vec<f32>,
-    down_w: PackedWeight,
-    down_b: Vec<f32>,
-    out_ln: LayerNormWeights,
-}
-
-struct FastBert {
-    hidden: usize,
-    inter: usize,
-    head_dim: usize,
-    max_pos: usize,
-    pos_offset: usize,
-    word_emb: WordEmb,
-    pos_emb: Vec<f32>,
-    type_emb: Vec<f32>,
-    emb_ln: LayerNormWeights,
-    layers: Vec<BertLayer>,
-    pool_w: PackedWeight,
-    pool_b: Vec<f32>,
-    cls_w: Vec<f32>,
-    cls_b: Vec<f32>,
-    labels: LabelMap,
-}
-
-impl FastBert {
-    fn load(file: StFile, cfg: &BertConfig, is_roberta: bool, labels: LabelMap, quant: WeightQuant) -> Result<Self, EmbedError> {
-        let (h, inter) = (cfg.hidden_size, cfg.intermediate_size);
-        let prefix = if is_roberta { "roberta" } else { "bert" };
-        let pos_offset = if is_roberta { cfg.pad_token_id as usize + 1 } else { 0 };
-        let pos_emb = tensor_f32(&file, &format!("{prefix}.embeddings.position_embeddings.weight"))?;
-        let type_emb = tensor_f32(&file, &format!("{prefix}.embeddings.token_type_embeddings.weight"))?;
-        let emb_ln = LayerNormWeights::load(&file, &format!("{prefix}.embeddings.LayerNorm"), cfg.layer_norm_eps)?;
-
-        let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
-        for i in 0..cfg.num_hidden_layers {
-            let p = format!("{prefix}.encoder.layer.{i}");
-            let mut qkv_raw = Vec::with_capacity(3 * h * h);
-            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.query.weight"))?);
-            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.key.weight"))?);
-            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.value.weight"))?);
-            let mut qkv_b = Vec::with_capacity(3 * h);
-            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.query.bias"))?);
-            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.key.bias"))?);
-            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.value.bias"))?);
-
-            let out_raw = tensor_f32(&file, &format!("{p}.attention.output.dense.weight"))?;
-            let out_b = tensor_f32(&file, &format!("{p}.attention.output.dense.bias"))?;
-            let attn_ln = LayerNormWeights::load(&file, &format!("{p}.attention.output.LayerNorm"), cfg.layer_norm_eps)?;
-
-            let inter_raw = tensor_f32(&file, &format!("{p}.intermediate.dense.weight"))?;
-            let inter_b = tensor_f32(&file, &format!("{p}.intermediate.dense.bias"))?;
-            let down_raw = tensor_f32(&file, &format!("{p}.output.dense.weight"))?;
-            let down_b = tensor_f32(&file, &format!("{p}.output.dense.bias"))?;
-            let out_ln = LayerNormWeights::load(&file, &format!("{p}.output.LayerNorm"), cfg.layer_norm_eps)?;
-
-            layers.push(BertLayer {
-                qkv_w: quant.pack_f32(&qkv_raw, 3 * h, h),
-                qkv_b,
-                out_w: quant.pack_f32(&out_raw, h, h),
-                out_b,
-                attn_ln,
-                inter_w: quant.pack_f32(&inter_raw, inter, h),
-                inter_b,
-                down_w: quant.pack_f32(&down_raw, h, inter),
-                down_b,
-                out_ln,
-            });
-        }
-
-        let (pool_raw, pool_b, cls_w, cls_b) = if is_roberta {
-            (
-                tensor_f32(&file, "classifier.dense.weight")?,
-                tensor_f32(&file, "classifier.dense.bias")?,
-                tensor_f32(&file, "classifier.out_proj.weight")?,
-                tensor_f32(&file, "classifier.out_proj.bias")?,
-            )
-        } else {
-            (
-                tensor_f32(&file, "bert.pooler.dense.weight")?,
-                tensor_f32(&file, "bert.pooler.dense.bias")?,
-                tensor_f32(&file, "classifier.weight")?,
-                tensor_f32(&file, "classifier.bias")?,
-            )
-        };
-        if cls_b.len() != labels.num_labels || cls_w.len() != labels.num_labels * h {
-            return Err(err("classifier", "classifier weight shape mismatch"));
-        }
-        let word_emb = WordEmb::load(file, &format!("{prefix}.embeddings.word_embeddings.weight"), h)?;
-
-        Ok(Self {
-            hidden: h,
-            inter,
-            head_dim: h / cfg.num_attention_heads,
-            max_pos: cfg.max_position_embeddings,
-            pos_offset,
-            word_emb,
-            pos_emb,
-            type_emb,
-            emb_ln,
-            layers,
-            pool_w: quant.pack_f32(&pool_raw, h, h),
-            pool_b,
-            cls_w,
-            cls_b,
-            labels,
-        })
-    }
-
-    /// Scores several pairs of token and type ids in one pass. The rows of all pairs go through each
-    /// projection together, so its weights are read from memory once instead of once per pair;
-    /// attention stays inside each pair, without padding.
-    ///
-    /// With `states`, also adds [`relation::STATES`] rows per pair: the first token after the last
-    /// layer, and the mean of what goes into the last layer and into the one before it.
-    fn forward(&self, pairs: &[Encoded], mut states: Option<&mut Vec<f32>>) -> Vec<VerifierScores> {
-        let h = self.hidden;
-        let cap = self.max_pos.saturating_sub(self.pos_offset);
-        let mut spans = Vec::with_capacity(pairs.len());
-        let mut total = 0usize;
-        for (ids, _) in pairs {
-            let len = ids.len().min(cap);
-            spans.push((total, len));
-            total += len;
-        }
-        if spans.iter().any(|&(_, len)| len == 0) {
-            if let Some(states) = &mut states {
-                states.resize(pairs.len() * relation::STATES * h, 0.0);
-            }
-            return vec![VerifierScores::default(); pairs.len()];
-        }
-        let mut x = Vec::with_capacity(total * h);
-        let mut rows = Vec::new();
-        let type_cnt = (self.type_emb.len() / h).max(1);
-        for ((ids, types), &(_, len)) in pairs.iter().zip(&spans) {
-            self.word_emb.lookup_rows(&ids[..len], h, &mut rows);
-            for (t, dst) in rows.chunks_exact_mut(h).enumerate() {
-                let tid = (types[t] as usize).min(type_cnt - 1);
-                let pos = (t + self.pos_offset).min(self.max_pos.saturating_sub(1));
-                let p = &self.pos_emb[pos * h..(pos + 1) * h];
-                let ty = &self.type_emb[tid * h..(tid + 1) * h];
-                for d in 0..h {
-                    dst[d] += p[d] + ty[d];
-                }
-            }
-            x.extend_from_slice(&rows);
-        }
-        self.emb_ln.apply_in_place(&mut x);
-
-        let mut xp = PackedInput::new();
-        let mut qkv = vec![0.0f32; total * 3 * h];
-        let mut ctx = vec![0.0f32; total * h];
-        let mut proj = vec![0.0f32; total * h];
-        let mut ffn = vec![0.0f32; total * self.inter];
-        let mut scores = vec![0.0f32; spans.iter().map(|s| s.1).max().unwrap_or(0)];
-        let scale = (self.head_dim as f32).powf(-0.5);
-
-        let mut means = [vec![], vec![]];
-        for (li, layer) in self.layers.iter().enumerate() {
-            let left = self.layers.len() - 1 - li;
-            if states.is_some() && left < means.len() {
-                means[left] = spans.iter().flat_map(|&(off, len)| mean(&x[off * h..(off + len) * h], h)).collect();
-            }
-            layer.qkv_w.matmul_single(&x, total, &mut qkv, false, &mut xp);
-            for row in qkv.chunks_exact_mut(3 * h) {
-                for (v, &b) in row.iter_mut().zip(&layer.qkv_b) {
-                    *v += b;
-                }
-            }
-
-            // Only the first token of each pair is read after the last layer.
-            let cls_only = li + 1 == self.layers.len();
-            let sq = if cls_only { spans.len() } else { total };
-            ctx[..sq * h].fill(0.0);
-            for (i, &(off, len)) in spans.iter().enumerate() {
-                let (at, queries) = if cls_only { (i, 1) } else { (off, len) };
-                let own = &qkv[off * 3 * h..(off + len) * 3 * h];
-                math::run(Attention {
-                    q: own,
-                    q_stride: 3 * h,
-                    kv: own,
-                    kv_stride: 3 * h,
-                    k_off: h,
-                    v_off: 2 * h,
-                    q_start: 0,
-                    q_count: queries,
-                    tokens: len,
-                    h,
-                    head_dim: self.head_dim,
-                    scale,
-                    half_window: None,
-                    out: &mut ctx[at * h..(at + queries) * h],
-                    scores: &mut scores,
-                });
-                if cls_only {
-                    x.copy_within(off * h..(off + 1) * h, i * h);
-                }
-            }
-
-            let (x, proj, ffn) = (&mut x[..sq * h], &mut proj[..sq * h], &mut ffn[..sq * self.inter]);
-            layer.out_w.matmul_single(&ctx[..sq * h], sq, proj, false, &mut xp);
-            add_residual(x, proj, &layer.out_b);
-            layer.attn_ln.apply_in_place(x);
-
-            layer.inter_w.matmul_single(x, sq, ffn, false, &mut xp);
-            math::run(Activate {
-                act: Act::GeluErf,
-                rows: ffn,
-                bias: Some(&layer.inter_b),
-            });
-            layer.down_w.matmul_single(ffn, sq, proj, false, &mut xp);
-            add_residual(x, proj, &layer.down_b);
-            layer.out_ln.apply_in_place(x);
-        }
-
-        let n = spans.len();
-        if let Some(states) = &mut states {
-            for i in 0..n {
-                for rows in [&x, &means[0], &means[1]] {
-                    states.extend_from_slice(&rows[i * h..(i + 1) * h]);
-                }
-            }
-        }
-        let mut pooled = vec![0.0f32; n * h];
-        self.pool_w.matmul_single(&x[..n * h], n, &mut pooled, false, &mut xp);
-        pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect()
-    }
-
-    fn classify(&self, pooled: &mut [f32]) -> VerifierScores {
-        for (v, &b) in pooled.iter_mut().zip(&self.pool_b) {
-            *v = (*v + b).tanh();
-        }
-        let mut logits: Vec<f32> = self
-            .cls_w
-            .chunks_exact(self.hidden)
-            .zip(&self.cls_b)
-            .map(|(row, &b)| pooled.iter().zip(row).fold(b, |dot, (p, w)| dot + p * w))
-            .collect();
-        let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-        let mut sum = 0.0f32;
-        for l in &mut logits {
-            *l = (*l - max).exp();
-            sum += *l;
-        }
-        for l in &mut logits {
-            *l /= sum;
-        }
-        self.labels.scores(&logits)
-    }
-}
-
-/// `x += rows + bias` for every row of `bias.len()`.
-fn add_residual(x: &mut [f32], rows: &[f32], bias: &[f32]) {
-    for (dst, row) in x.chunks_exact_mut(bias.len()).zip(rows.chunks_exact(bias.len())) {
-        for ((d, &r), &b) in dst.iter_mut().zip(row).zip(bias) {
-            *d += r + b;
-        }
-    }
-}
-
-/// The mean of the rows of width `h`.
-fn mean(rows: &[f32], h: usize) -> Vec<f32> {
-    let mut out = vec![0.0f32; h];
-    for row in rows.chunks_exact(h) {
-        out.iter_mut().zip(row).for_each(|(o, v)| *o += v);
-    }
-    let n = (rows.len() / h) as f32;
-    out.iter_mut().for_each(|o| *o /= n);
-    out
-}
-
-/// Token ids and type ids of one pair.
-type Encoded = (Vec<u32>, Vec<u32>);
-
-/// Cuts `pairs` into runs of about `total / parts` tokens each.
-fn split(pairs: &[Encoded], parts: usize) -> Vec<&[Encoded]> {
-    let total: usize = pairs.iter().map(|p| p.0.len()).sum();
-    let mut out = Vec::with_capacity(parts);
-    let (mut start, mut seen) = (0, 0);
-    for (i, pair) in pairs.iter().enumerate() {
-        seen += pair.0.len();
-        if seen * parts >= total * (out.len() + 1) {
-            out.push(&pairs[start..=i]);
-            start = i + 1;
-        }
-    }
-    out
 }
 
 struct GateGuard<'a>(&'a (Mutex<bool>, Condvar));
@@ -549,20 +228,21 @@ impl BertVerifier {
                 return Ok(None);
             };
             let encoded = missing.iter().map(|&i| self.encode(pairs[i])).collect::<Result<Vec<_>, _>>()?;
-            let parts = split(&encoded, self.pool.current_num_threads());
-            let new: Vec<VerifierScores> = self
-                .pool
-                .install(|| parts.into_par_iter().flat_map_iter(|part| self.model.forward(part, None)).collect());
-            let mut recent = self.recent.lock().unwrap_or_else(|e| e.into_inner());
-            if recent.len() + new.len() > RECENT_PAIRS {
-                recent.clear();
-            }
+            let new = self.pool.install(|| self.model.forward(&encoded, None));
+            self.remember(missing.iter().map(|&i| keys[i]).zip(new.iter().copied()));
             for (i, score) in missing.into_iter().zip(new) {
-                recent.insert(keys[i], score);
                 scores[i] = Some(score);
             }
         }
         Ok(scores.into_iter().collect())
+    }
+
+    fn remember(&self, scores: impl ExactSizeIterator<Item = (u64, VerifierScores)>) {
+        let mut recent = self.recent.lock().unwrap_or_else(|e| e.into_inner());
+        if recent.len() + scores.len() > RECENT_PAIRS {
+            recent.clear();
+        }
+        recent.extend(scores);
     }
 }
 
@@ -590,18 +270,18 @@ impl Verifier for BertVerifier {
         let Some(relation) = self.relation.get_or_init(read_out) else {
             return Ok(None);
         };
-        let both = pairs.iter().flat_map(|&(later, earlier)| [(later, earlier), (earlier, later)]);
-        let encoded = both.map(|pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
-        let parts = split(&encoded, self.pool.current_num_threads());
-        let _guard = self.acquire(None);
-        let states: Vec<f32> = self.pool.install(|| {
-            let read = |part| {
-                let mut states = Vec::new();
-                self.model.forward(part, Some(&mut states));
-                states
-            };
-            parts.into_par_iter().flat_map_iter(read).collect()
-        });
+        let both: Vec<_> = pairs
+            .iter()
+            .flat_map(|&(later, earlier)| [(later, earlier), (earlier, later)])
+            .collect();
+        let encoded = both.iter().map(|&pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
+        let mut states = Vec::new();
+        let scores = {
+            let _guard = self.acquire(None);
+            self.pool.install(|| self.model.forward(&encoded, Some(&mut states)))
+        };
+        // A question that both memories answer compares them again, and then it need not wait.
+        self.remember(both.iter().map(|pair| self.hasher.hash_one(pair)).zip(scores));
         Ok(Some(relation.read(&states)))
     }
 
@@ -613,19 +293,6 @@ impl Verifier for BertVerifier {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_split_keeps_every_pair_in_order_and_makes_no_more_runs_than_asked() {
-        let pair = |len: usize| (vec![len as u32; len], vec![0; len]);
-        for lens in [vec![9], vec![9, 9], vec![100, 3, 3, 3], vec![3, 3, 3, 100], vec![20; 7]] {
-            let pairs: Vec<Encoded> = lens.iter().map(|&n| pair(n)).collect();
-            for parts in 1..6 {
-                let runs = split(&pairs, parts);
-                assert!(runs.len() <= parts && runs.iter().all(|r| !r.is_empty()), "{lens:?} in {parts}");
-                assert_eq!(runs.concat(), pairs, "{lens:?} in {parts}");
-            }
-        }
-    }
 
     #[test]
     #[ignore = "requires AGENT_MEMORY_VERIFIER_DIR on disk"]
@@ -697,7 +364,7 @@ mod tests {
                     assert!(max_delta < 5e-4, "parity_samples.json max_abs_delta={max_delta} exceeded 5e-4");
                 }
             }
-            for batch in [1usize, 4, 6] {
+            for batch in [1usize, 2, 3, 4, 6] {
                 let mut times_ms = Vec::with_capacity(20);
                 for round in 0..20 {
                     // New texts each time: the scores of recent pairs are remembered.
@@ -713,6 +380,24 @@ mod tests {
                     threads, batch, times_ms[10], times_ms[19], times_ms[0]
                 );
             }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires AGENT_MEMORY_VERIFIER_DIR on disk"]
+    fn memories_related_in_the_background_are_not_scored_again() {
+        let dir = std::env::var(VERIFIER_DIR_ENV).expect("set AGENT_MEMORY_VERIFIER_DIR");
+        let load = || BertVerifier::load(Path::new(&dir), 160, 4, WeightQuant::VERIFIER).expect("load verifier");
+        let (a, b) = (
+            "The active port for payroll-engine is 8080.",
+            "Since the cutover, payroll-engine listens on port 9443.",
+        );
+        let (verifier, fresh) = (load(), load());
+        verifier.relate(&[(b, a)]).expect("relate").expect("a read-out for these weights");
+        for pair in [(a, b), (b, a)] {
+            let known = verifier.recent.lock().unwrap().get(&verifier.hasher.hash_one(pair)).copied();
+            let (known, scored) = (known.expect("scores of a related pair"), fresh.verify(&[pair]).expect("verify")[0]);
+            assert!((known.contradict - scored.contradict).abs() < 1e-3 && (known.support - scored.support).abs() < 1e-3);
         }
     }
 }

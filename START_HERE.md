@@ -23,17 +23,31 @@
   Still missed: changes told around the fact ("he left the bakery"). **A new verifier needs its own read-out**
   ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
-  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
-  CPU priority, are still missed.
+  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU without CPU priority is
+  still missed.
+- **Thinner verifiers, same accuracy:** `verifier-v4.3-multilingual` and `verifier-v4.3` are copies of v4.2 with the same six layers and
+  a third of the inner units. Recall with `verify_on_read = true` takes 23 ms p50 on AVX2 (35 before), so the goal of 25 is met on an
+  idle machine. On the second blind set they pass 311 and 319 of 352 (311 and 318), answer 17 and 8 of 96 absent questions (15 and 9) and
+  decline 10 and 11 of 144 known ones (11 and 8) ([results](docs/plans/v2.2-thinner-verifier.md)). They go first when installed, and
+  their files are **not published yet** either.
+- **At 1M memories with 1M captured messages** Recall with the answer check takes 62 to 65 ms p50 and 81 to 85 ms p95, from about
+  860 and 1,090 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
+  (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.
 - **Fewer answers that memory does not have:** `verifier-v4.2-multilingual` and `verifier-v4.2` learned that a memory about the
   right thing can still lack what is asked ([results](docs/plans/v2.2-answerability-results.md), [training](tools/train-verifier/README.md)).
-  On the first blind set they answer 16 (was 22) and 10 (was 12) of 96 questions without an answer, and decline 5 (was 11) and
-  6 (was 9) of 144 known ones. The goal of 0 wrong answers is still missed. They also tell questions from tasks and labels in any language; the
-  English word lists for that are gone. With `verify_on_read = false` nothing improves. **The model files are not published
-  yet**: without them the daemon uses the published verifiers as before.
-- **Next:** score the finished v4.2 verifiers once on the [second blind set](docs/plans/persona/v22-blind-2/README.md) (don't read its
-  texts; `main` before #37 gives 316/352 there for sync `verifier-v4`, [baseline](docs/plans/persona/v22-blind-2-results.md)), publish them,
-  and distill a smaller, faster verifier from them.
+  On the [second blind set](docs/plans/persona/v22-blind-2-results.md) the multilingual one answers 15 (was 19) of 96 questions without an
+  answer and declines 11 (was 9) of 144 known ones; the English one 9 (was 8) and 8 (was 13). The goal of 0 wrong answers is still missed.
+  They also tell questions from tasks and labels in any language; the English word lists for that are gone, which costs the published
+  `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not published
+  yet**: without them the daemon uses the published verifiers.
+- **A large recall is for reading:** with the verifier on, Recall returned at most 3 memories even when 200 were asked for,
+  and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
+  order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
+  Smaller calls are unchanged: at most 3 memories for a question.
+- **Next:** publish the v4.2 and v4.3 verifiers. Then fewer answers that memory does not have: v4.3 still answers 7 (English) and 14
+  (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. It should also
+  learn questions in another language than the memory: v4.2 and v4.3 answer 12 and 11 of 20 such, v4.1 17
+  ([limits](docs/plans/v2.2-thinner-verifier.md#limits)). Score each finished candidate on the second blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

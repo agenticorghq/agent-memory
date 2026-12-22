@@ -37,22 +37,23 @@ mod lexical;
 mod persona;
 mod powerloss;
 mod scale;
+mod scale_use;
 
 const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --cache <dir> --provider <openai|anthropic|replay> [--model <id>] [--half <fit|confirm|all>] [--evidence <n>] [--other <n>] [--threads <n>] [--report <file>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--all] [--budget-usd <x>] [--chunk <n>]
        agent-memory-bench run --suite <S1..S11|all> --backend <memory|sqlite|sqlite-normal> --out <report.json> [--md <summary.md>] [--fixtures <dir>] [--server] [--fusion <wL,wV,wG,k>] [--tune <key=value,...>]
        agent-memory-bench lexical [--rows <n>] [--queries <n>] [--backend <memory|sqlite|sqlite-normal>]
        agent-memory-bench persona --out <report.json> [--backend sqlite|memory] [--split fit|confirm|heldout] [--seed <n>] [--sizes <n,n,...>] [--personas <n>] [--iterations <n>] [--mode settled|immediate|reopened] [--vectors auto|on|off] [--server] [--strict]
        agent-memory-bench corpus-embed --model <dir> --in <jsonl> --out <f32> [--field text] [--title-field title] [--query] [--threads <n>]
-       agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|all] [--limit <n>] [--out <report.md>]
+       agent-memory-bench s3-real [--corpora <dir>] [--part codes|lexical|messages|all] [--limit <n>] [--out <report.md>]
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
        agent-memory-bench fleet [--root <dir on the real disk>] [--agents <n>] [--memories <n>] [--max-open <n>] [--requests <n>] [--clients <n>] [--zipf <s,s,s>] [--cold <n>] [--reuse] [--keep]
-       agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--budgets <tokens:k,...>] [--rerank <model dir>] [--out <report.md>]
+       agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--latency-only] [--messages <n>] [--answers <file>] [--budgets <tokens:k,...>] [--rerank <model dir>] [--out <report.md>]
        agent-memory-bench capacity [--dir <dir>] [--secs <n>] [--clients <n>] [--agents <n>] [--pool <n>] [--designs a,b-files,b-syncfs] [--cases one,many]
        agent-memory-bench blocklevel check|record|verify [--dir <dir>] [--secs <n>] [--disk-mib <n>] [--states <n>] [--no-reorder] [--seed <n>]
        agent-memory-bench recall-e2e, remember-e2e, recall-fusion: see e2e/cli.rs
        agent-memory-bench event-dates --cache <dir> --out <file>
-       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--rerank <dir>] [--rerank-best <dir>] [--no-aside-keys]";
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--rerank <dir>] [--rerank-best <dir>] [--verifier <dir>] [--no-aside-keys]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -97,6 +98,7 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
         max_tokens: agent_memory_testkit::longmemeval::agent::MAX_TOKENS,
         rerank: None,
         rerank_best: None,
+        verifier: None,
         aside_keys: true,
     };
     while let Some(a) = it.next() {
@@ -127,6 +129,7 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
             "--max-tokens" => o.max_tokens = num(val()) as u32,
             "--rerank" => o.rerank = Some(val().into()),
             "--rerank-best" => o.rerank_best = Some(val().into()),
+            "--verifier" => o.verifier = Some(val().into()),
             "--no-aside-keys" => o.aside_keys = false,
             _ => fail(USAGE, 2),
         }
@@ -171,6 +174,7 @@ fn main() {
         Some("durability") => return durability::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("powerloss") => return powerloss::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("fleet") => return fleet::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
+        Some("scale-start") => return scale_use::start(it).unwrap_or_else(|e| fail(&e, 1)),
         Some("scale") => return scale::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("capacity") => return capacity::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         // Exit 3: the machine lacks what the test needs (named on standard error), not a failure of the code.
