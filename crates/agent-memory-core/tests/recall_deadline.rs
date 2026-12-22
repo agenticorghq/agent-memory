@@ -360,6 +360,9 @@ fn replay_fences_query_jobs_without_repeating_the_purge() {
     };
 
     forget(false);
+    // An empty bank embeds no query at all; the replays below leave this memory alone.
+    f.remember("The archive opens on Tuesdays");
+    f.settle();
     recall(1);
     forget(true);
     recall(1);
