@@ -75,9 +75,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_fitted_verifier_has_a_read_out() {
-        for (m, bytes) in FITTED {
-            let hidden = (bytes.len() / 4 / 4 - 1) / (2 * STATES);
+    fn every_fitted_verifier_has_a_read_out_of_its_width() {
+        for (m, _) in FITTED {
+            let hidden = if m.model == VERIFIER_TINY_V3.model { 128 } else { 384 };
             let pinned = m.files.iter().find(|f| f.name == WEIGHTS).unwrap();
             let hash = blake3::Hash::from_hex(pinned.blake3).unwrap();
             let read_out = RelationReadOut::of(&hash, hidden).unwrap_or_else(|| panic!("{}", m.model));
