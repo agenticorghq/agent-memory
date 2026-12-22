@@ -66,7 +66,8 @@ jobs:
 
       - name: Core, embed, extract, CLI & server unit/integration tests
         run: |
-          cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile
+          cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile --test abstain_reasons
+          cargo test --locked -p agent-memory-testkit --test feedback_turns --test reflect --test reader_pressure
           cargo test --locked -p agent-memory-embed --lib
           cargo test --locked -p agent-memory-extract
           cargo test --locked -p agent-memory-cli

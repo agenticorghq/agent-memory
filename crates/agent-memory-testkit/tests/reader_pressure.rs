@@ -93,6 +93,18 @@ impl Fixture {
                 ..Default::default()
             },
         );
+        // Recall embeds a query only when the bank has vectors, so one unrelated memory has one.
+        call(
+            &engine,
+            &Caller::agent(AGENT, "device"),
+            "Remember",
+            request_meta(),
+            RememberInput {
+                text: "The kiln cools overnight.".into(),
+                ..Default::default()
+            },
+        );
+        agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
         Self {
             engine,
             embedder,
