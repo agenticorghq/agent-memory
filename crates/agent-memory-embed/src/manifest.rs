@@ -153,6 +153,50 @@ pub const RERANK_BEST: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// `verifier-v4`, trained further to refuse a memory about the right thing that lacks what was
+/// asked, and to tell what a query asks for (`docs/plans/v2.2-answerability-results.md`).
+pub const VERIFIER_V4_2: Manifest = Manifest {
+    model: "verifier-v4.2",
+    repo: "agenticorghq/agent-memory-verifier-v4.2",
+    revision: "v2.2",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1,
+            blake3: "0000000000000000000000000000000000000000000000000000000000000001",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 90_872_540,
+            blake3: "0000000000000000000000000000000000000000000000000000000000000002",
+        },
+        VERIFIER_V4.files[2],
+    ],
+    ..VERIFIER_V4
+};
+
+/// `verifier-v4.1-multilingual` with the training of [`VERIFIER_V4_2`], in English, Spanish and
+/// Portuguese.
+pub const VERIFIER_V4_2_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4.2-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4.2-multilingual",
+    revision: "v2.2",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1,
+            blake3: "0000000000000000000000000000000000000000000000000000000000000003",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 235_994_092,
+            blake3: "0000000000000000000000000000000000000000000000000000000000000004",
+        },
+        VERIFIER_V4_1_MULTILINGUAL.files[2],
+    ],
+    ..VERIFIER_V4_1_MULTILINGUAL
+};
+
 /// v2.1 Calibrated English System-1 5-class decision encoder (22M MiniLM-L6-H384, Apache-2.0):
 /// trained with balanced SQuADv2 same-paragraph hard negatives & multi-slot entity-bank QA
 /// calibration (`87 MB`, `7.78 ms` 1-pair CPU, `8.34e-7` PyTorch parity, `174/176 = 98.86%`

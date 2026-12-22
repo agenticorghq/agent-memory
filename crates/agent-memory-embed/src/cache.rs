@@ -62,6 +62,8 @@ pub fn manifests() -> &'static [&'static Manifest] {
 /// managed in the same content-addressed blake3 cache.
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
+        &manifest::VERIFIER_V4_2_MULTILINGUAL,
+        &manifest::VERIFIER_V4_2,
         &manifest::VERIFIER_V4_1_MULTILINGUAL,
         &manifest::VERIFIER_V4_MULTILINGUAL,
         &manifest::VERIFIER_V4,
@@ -141,13 +143,13 @@ impl ModelCache {
             .all(|f| fs::metadata(d.join(f.name)).is_ok_and(|x| x.is_file() && x.len() == f.size))
     }
 
-    /// Returns the preferred installed System-1 verifier directory, preferring the calibrated
-    /// multilingual 5-class encoder (`verifier-v4.1-multilingual`, then `verifier-v4-multilingual`)
-    /// when installed, then calibrated `verifier-v4`, then `verifier-v3`, then edge `verifier-tiny-v3`.
+    /// The preferred installed verifier: the newest multilingual one, then the newest English one.
     pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
         [
+            &manifest::VERIFIER_V4_2_MULTILINGUAL,
             &manifest::VERIFIER_V4_1_MULTILINGUAL,
             &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V4_2,
             &manifest::VERIFIER_V4,
             &manifest::VERIFIER_V3,
             &manifest::VERIFIER_TINY_V3,
@@ -458,33 +460,26 @@ mod tests {
     }
 
     #[test]
-    fn preferred_verifier_dir_prefers_v4_multilingual_then_v3_then_tiny() {
+    fn the_newest_multilingual_verifier_is_preferred() {
         let root = std::env::temp_dir().join(format!("am-cache-verifier-prio-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let cache = ModelCache::new(&root);
 
         assert!(cache.preferred_verifier_dir().is_none());
 
-        seed_manifest_files(&cache, &manifest::VERIFIER_TINY_V3);
-        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_TINY_V3)));
-
-        seed_manifest_files(&cache, &manifest::VERIFIER_V3);
-        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V3)));
-
-        seed_manifest_files(&cache, &manifest::VERIFIER_V4);
-        assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(&manifest::VERIFIER_V4)));
-
-        seed_manifest_files(&cache, &manifest::VERIFIER_V4_MULTILINGUAL);
-        assert_eq!(
-            cache.preferred_verifier_dir(),
-            Some(cache.dir_for(&manifest::VERIFIER_V4_MULTILINGUAL))
-        );
-
-        seed_manifest_files(&cache, &manifest::VERIFIER_V4_1_MULTILINGUAL);
-        assert_eq!(
-            cache.preferred_verifier_dir(),
-            Some(cache.dir_for(&manifest::VERIFIER_V4_1_MULTILINGUAL))
-        );
+        // Each one installed on top of the others takes over.
+        for m in [
+            &manifest::VERIFIER_TINY_V3,
+            &manifest::VERIFIER_V3,
+            &manifest::VERIFIER_V4,
+            &manifest::VERIFIER_V4_2,
+            &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V4_1_MULTILINGUAL,
+            &manifest::VERIFIER_V4_2_MULTILINGUAL,
+        ] {
+            seed_manifest_files(&cache, m);
+            assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(m)), "{}", m.model);
+        }
 
         let _ = fs::remove_dir_all(&root);
     }
