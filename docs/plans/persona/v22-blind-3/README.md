@@ -30,7 +30,7 @@ they hardly depend on the verifier, and both older sets still have them. **Total
 
 ## Fixed before scoring
 
-- The files are sealed by `../v22-blind-3.sha256` and committed before the first run. Before the seal, the set ran once on the memory
+- The files are sealed by `../v22-blind-3.sha256` and committed before the first run. Before the seal, an earlier version ran once on the memory
   backend without models, only to see that all 352 checks execute; no result was looked at.
 
   ```sh
