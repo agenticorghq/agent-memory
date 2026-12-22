@@ -62,6 +62,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("inspect_http.allowed_origins", Kind::Strs, true),
     ("inspect_http.max_connections", Kind::Int(1, 16_384), true),
     ("inspect_http.static_dir", Kind::Str, true),
+    ("inspect_http.public_url", Kind::Str, true),
     ("mcp_http.listen", Kind::Str, true),
     ("mcp_http.tls", Kind::Bool, true),
     ("mcp_http.tls_cert", Kind::Str, true),

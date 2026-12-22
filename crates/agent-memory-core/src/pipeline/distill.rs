@@ -6,6 +6,8 @@
 //! and commits all validated curator actions (`Add`, `Supersede`, `FlagConflict`, `UpsertProcedure`,
 //! `UpdateRelationship`, `ProposeIdentity`) atomically alongside completing the `Extract` job.
 
+use std::collections::BTreeSet;
+
 use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::pipeline::jobs;
@@ -26,10 +28,13 @@ fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
     target.strip_prefix("e:")?.parse().ok().map(EpisodeRid)
 }
 
-/// What the curator reads, and the messages it holds.
-fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<u32>) {
+/// A turn the curator read: its number and its words.
+type Turn = (u32, BTreeSet<String>);
+
+/// What the curator reads, and the turns it holds.
+fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>) {
     let mut out = String::new();
-    let mut seqs = vec![];
+    let mut turns = vec![];
     for m in messages {
         if m.injected || m.role == "tool" || m.source == crate::model::enums::Trust::External {
             continue;
@@ -52,7 +57,7 @@ fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<u32>) {
         out.push_str(speaker);
         out.push_str("] ");
         out.push_str(text);
-        seqs.push(m.seq);
+        turns.push((m.seq, words(text)));
         if out.chars().count() >= MAX_TRANSCRIPT_CHARS {
             break;
         }
@@ -60,7 +65,24 @@ fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<u32>) {
     if out.chars().count() > MAX_TRANSCRIPT_CHARS {
         out = out.chars().take(MAX_TRANSCRIPT_CHARS).collect();
     }
-    (out, seqs)
+    (out, turns)
+}
+
+fn words(text: &str) -> BTreeSet<String> {
+    crate::text::fts::terms(text).into_iter().collect()
+}
+
+/// The turns a learned memory rests on: those that share the most words with it, if that is at
+/// least half of its words. Citing every turn instead would tie the memory to people it says
+/// nothing about, and forgetting one of them would hide it.
+fn sources(memory: &str, turns: &[Turn]) -> Vec<u32> {
+    let said = words(memory);
+    let shared = |t: &Turn| t.1.intersection(&said).count();
+    let most = turns.iter().map(shared).max().unwrap_or(0);
+    if most == 0 || most * 2 < said.len() {
+        return vec![];
+    }
+    turns.iter().filter(|t| shared(t) == most).map(|t| t.0).collect()
 }
 
 /// Distills up to `max_jobs` queued episode `Extract` jobs for one agent.
@@ -105,13 +127,13 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     msgs.retain(|m| !m.injected);
                     let hidden = privacy.hidden_episode_messages(&*txn, ep_rid, &msgs)?;
                     msgs.retain(|m| !hidden.contains(&m.seq));
-                    let (transcript, seqs) = format_transcript(&msgs);
-                    (!transcript.is_empty()).then_some((transcript, seqs, ep.session))
+                    let (transcript, turns) = format_transcript(&msgs);
+                    (!transcript.is_empty()).then_some((transcript, turns, ep.session, privacy))
                 }
             }
         };
 
-        let Some((transcript, seqs, session)) = read else {
+        let Some((transcript, turns, session, privacy)) = read else {
             let l = lease.clone();
             engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
                 Ok(txn.finish(l.job, &l.token, &JobOutcome::Done)?)
@@ -130,6 +152,12 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
         let finish_now = engine.now();
         let (applied, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
             let mut stats: Option<(u64, u64, u64)> = None;
+            // Somebody was forgotten while the curator read: what it learned may name them.
+            if !privacy.is_current(txn)? {
+                let fail = jobs::failure(&lease, finish_now, "a forget request arrived while the curator read the episode");
+                txn.finish(lease.job, &lease.token, &fail)?;
+                return Ok(stats);
+            }
             match outcome {
                 Ok(ref actions) if !actions.is_empty() => {
                     let sp = txn.savepoint()?;
@@ -139,8 +167,11 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     };
                     let learned =
                         reconcile::apply_observation_actions(txn, &transcript, actions, &ids, finish_now, by).and_then(|report| {
-                            for rid in &report.created {
-                                txn.put_evidence(*rid, ep_rid, &seqs)?;
+                            for m in txn.memories(&report.created)? {
+                                let cited = sources(&m.text, &turns);
+                                if !cited.is_empty() {
+                                    txn.put_evidence(m.rid, ep_rid, &cited)?;
+                                }
                             }
                             Ok(report)
                         });

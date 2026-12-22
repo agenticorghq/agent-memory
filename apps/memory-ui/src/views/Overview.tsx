@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { ViewProps } from '../App';
 import { api, type Overview as Data } from '../api';
 import { ago, count, millis, share, words } from '../format';
@@ -16,9 +16,13 @@ export function Overview({ route, session, version }: ViewProps) {
   const since = route.get('since') || '24h';
   const [scope, setScope] = useState<'all' | 'one'>('all');
   const focus = scope === 'one' ? route.get('agent') || null : null;
+  const banks = useRef<{ version: number; rows: Data['banks'] } | null>(null);
   const [beat, setBeat] = useState(0);
   const { data, error, reload } = useLoad(`${since} ${focus} ${version} ${beat}`, async (s) => {
-    const o = await api.overview(since, focus, s);
+    const kept = banks.current?.version === version ? banks.current.rows : null;
+    const o = await api.overview(since, focus, s, kept !== null);
+    if (kept) o.banks = kept;
+    else banks.current = { version, rows: o.banks };
     // Live: ask again while the page is looked at.
     const again = setTimeout(() => (document.hidden ? undefined : setBeat((b) => b + 1)), 10_000);
     s.addEventListener('abort', () => clearTimeout(again));

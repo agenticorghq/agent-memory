@@ -310,7 +310,7 @@ fn run(
         started,
         input_hash: None,
     };
-    if let Some(agent) = ctx.grant.agent.clone() {
+    if let Some(agent) = ctx.grant.agent.clone().filter(|_| !*passive) {
         engine.stores.touch(&agent, ctx.now);
     }
     // rate limits on agent writes (ingestion §3.5)

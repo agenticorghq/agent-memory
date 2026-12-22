@@ -284,7 +284,14 @@ impl Inspector {
     pub fn list(&self, l: &Listing) -> Result<(Vec<View>, u64, Option<u32>), ApiError> {
         let txn = self.store.read()?;
         let page = txn.query(&self.query(l))?;
-        Ok((self.views(&*txn, page.items)?, page.total, page.next_offset))
+        // While somebody is being forgotten, a total would tell that their name still matches.
+        let total = match Self::fence(&*txn)?.is_empty() {
+            true => Some(page.total),
+            false => None,
+        };
+        let rows = self.views(&*txn, page.items)?;
+        let total = total.unwrap_or(u64::from(l.offset) + rows.len() as u64);
+        Ok((rows, total, page.next_offset))
     }
 
     /// The versions of a belief, oldest first, and the memories that contradict it.

@@ -9,7 +9,7 @@
 //!
 //! | Route | Answers |
 //! | --- | --- |
-//! | `GET overview?since=1h&agent=&cursor=` | banks with counts, metrics, usage, model states |
+//! | `GET overview?since=1h&agent=&cursor=&banks=0` | banks with counts, metrics, usage, model states |
 //! | `GET agents/{id}/memories?kind=&status=&q=&entity=&as_of=&limit=&cursor=` | a page of memories |
 //! | `GET agents/{id}/graph?limit=` | entities and what ties them |
 //! | `GET agents/{id}/entities/{ref}` | one entity's dossier (`about`) |
@@ -41,12 +41,19 @@ pub struct InspectHttpConfig {
     pub http: HttpConfig,
     /// The built page (`apps/memory-ui/dist`); without it the door serves the API alone.
     pub static_dir: Option<PathBuf>,
+    /// The address people open, when it is not the one listened on; `ui login` prints it.
+    pub public_url: Option<String>,
 }
 
 impl InspectHttpConfig {
     pub fn from_file(file: &FileConfig) -> Result<Option<Self>, String> {
         let static_dir = file.path("inspect_http.static_dir");
-        Ok(HttpConfig::from_file(file, TABLE)?.map(|http| Self { http, static_dir }))
+        let public_url = file.str("inspect_http.public_url").map(|u| u.trim_end_matches('/').to_string());
+        Ok(HttpConfig::from_file(file, TABLE)?.map(|http| Self {
+            http,
+            static_dir,
+            public_url,
+        }))
     }
 }
 
@@ -62,7 +69,7 @@ pub fn start(gateway: Arc<Gateway>, cfg: InspectHttpConfig, keys: PathBuf, fallb
     let assets = cfg.static_dir.as_deref().map(assets::Assets::open).transpose()?;
     let tls = cfg.http.tls;
     let bound = http::bind(TABLE, cfg.http, fallback)?;
-    gateway.ui().set_url(bound.base_url());
+    gateway.ui().set_url(cfg.public_url.unwrap_or_else(|| bound.base_url()));
     let door = Inspect {
         gateway,
         keys: McpKeyStore::open(keys),
@@ -70,6 +77,7 @@ pub fn start(gateway: Arc<Gateway>, cfg: InspectHttpConfig, keys: PathBuf, fallb
         tls,
     };
     let cors = Cors {
+        own_page: true,
         methods: "GET, POST, OPTIONS",
         headers: "Authorization, Content-Type",
         expose: "",

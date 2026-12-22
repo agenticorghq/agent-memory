@@ -248,6 +248,7 @@ tls = true                              # tls = false is refused anywhere but 12
 # tls_cert = "/path/to/fullchain.pem"   # without these the server's own pinned certificate is used
 # tls_key = "/path/to/privkey.pem"
 static_dir = "/opt/agent-memory/memory-ui"
+public_url = "https://memory.example.com:8444"   # what `ui login` prints; needed behind a proxy or for 0.0.0.0
 # allowed_origins = ["https://tools.example.com"]   # only for a page served from another address
 
 [dogfood]

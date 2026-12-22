@@ -113,6 +113,7 @@ fn start(name: &str) -> Fx {
             ..HttpConfig::new("127.0.0.1:0".parse().unwrap())
         },
         static_dir: Some(root.join("page")),
+        public_url: None,
     });
     let running = agent_memory_server::start(cfg).unwrap();
     let who = Identified {

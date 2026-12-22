@@ -108,6 +108,8 @@ fn is_loopback_origin(origin: &str) -> bool {
 /// What a door tells browsers of other origins.
 #[derive(Debug, Clone, Copy)]
 pub struct Cors {
+    /// Whether the door serves a page of its own, which then may call it at any address.
+    pub own_page: bool,
     pub methods: &'static str,
     pub headers: &'static str,
     pub expose: &'static str,
@@ -316,9 +318,13 @@ pub fn bind(name: &'static str, cfg: HttpConfig, fallback: &TlsKey) -> Result<Bo
 }
 
 impl Bound {
-    /// `https://host:port` as this server knows itself.
+    /// `https://host:port` as this machine reaches it.
     pub fn base_url(&self) -> String {
-        format!("{}://{}", if self.tls.is_some() { "https" } else { "http" }, self.addr)
+        let mut addr = self.addr;
+        if addr.ip().is_unspecified() {
+            addr.set_ip(std::net::Ipv4Addr::LOCALHOST.into());
+        }
+        format!("{}://{addr}", if self.tls.is_some() { "https" } else { "http" })
     }
 
     pub fn serve(self, cors: Cors, handler: Handler) -> Result<HttpListener, String> {
@@ -397,7 +403,7 @@ impl Shared {
 
     fn respond(&self, req: &Request, source: &str) -> Response {
         let origin = req.header("origin").filter(|o| !o.is_empty());
-        if origin.is_some_and(|o| !self.cfg.admits(o) && !req.same_origin()) {
+        if origin.is_some_and(|o| !self.cfg.admits(o) && !(self.cors.own_page && req.same_origin())) {
             return Response::error(403, "origin_not_allowed", "add the page's origin to allowed_origins");
         }
         let response = if req.method == "OPTIONS" {

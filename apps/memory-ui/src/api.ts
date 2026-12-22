@@ -260,8 +260,9 @@ export const api = {
   loginWithCode: (code: string) => call<Session>('login', post({ code })),
   loginWithKey: (key: string) => call<Session>('login', post({}, { Authorization: `Bearer ${key}` })),
   logout: () => call<void>('logout', post({})),
-  overview: (since: string, agent: string | null, signal?: AbortSignal) =>
-    call<Overview>(withQuery('overview', { since, agent }), { signal }),
+  /** `numbersOnly` leaves the banks out: counting them opens every store. */
+  overview: (since: string, agent: string | null, signal?: AbortSignal, numbersOnly = false) =>
+    call<Overview>(withQuery('overview', { since, agent, banks: numbersOnly ? '0' : null }), { signal }),
   memories: (agent: string, q: Params, signal?: AbortSignal) =>
     call<MemoryPage>(withQuery(`${bank(agent)}/memories`, q), { signal }),
   graph: (agent: string, limit: number, signal?: AbortSignal) =>

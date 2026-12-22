@@ -93,6 +93,7 @@ pub fn start(gateway: Arc<Gateway>, cfg: McpHttpConfig, keys_path: PathBuf, fall
         sessions: McpSessions::default(),
     };
     let cors = Cors {
+        own_page: false,
         methods: METHODS,
         headers: "Authorization, Content-Type, Accept, mcp-session-id, mcp-protocol-version",
         expose: "mcp-session-id, mcp-protocol-version",

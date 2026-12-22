@@ -73,14 +73,16 @@ impl Verifier for ManagedVerifier {
         if let Some(model) = self.model.loaded() {
             return model.verify_within(pairs, max_wait);
         }
+        if let Some(e) = self.model.recent_failure() {
+            return Err(e);
+        }
+        if self.model.busy() {
+            return Ok(None);
+        }
         let model = self.model.clone();
         std::thread::Builder::new()
             .name("am-verify-load".into())
-            .spawn(move || {
-                if let Err(e) = model.acquire().map(drop) {
-                    eprintln!("agent-memoryd: loading the verifier: {e}");
-                }
-            })
+            .spawn(move || drop(model.acquire()))
             .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
         Ok(None)
     }
@@ -139,6 +141,23 @@ mod tests {
         v.verify(&[("a", "b")]).unwrap();
         assert_eq!(v.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().unwrap().len(), 1);
         assert_eq!(v.loads(), 1);
+    }
+
+    #[test]
+    fn a_failed_load_is_reported_and_not_tried_by_every_call() {
+        let tried = Arc::new(AtomicUsize::new(0));
+        let counter = tried.clone();
+        let v = ManagedVerifier::with_loader(Duration::from_secs(60), move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+            Err(EmbedError("truncated weights".into()))
+        })
+        .unwrap();
+        assert_eq!(v.state(), "unloaded");
+        for _ in 0..3 {
+            assert!(v.verify(&[("a", "b")]).unwrap_err().0.contains("truncated"));
+            assert!(v.verify_within(&[("a", "b")], Duration::from_millis(5)).is_err());
+        }
+        assert_eq!((v.state(), tried.load(Ordering::SeqCst)), ("failed", 1));
     }
 
     #[test]

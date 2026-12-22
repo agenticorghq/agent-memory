@@ -325,6 +325,7 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
             Ok(None) => crate::inspect_http::InspectHttpConfig {
                 http: crate::http::HttpConfig::new(addr),
                 static_dir: file.path("inspect_http.static_dir"),
+                public_url: file.str("inspect_http.public_url").map(str::to_string),
             },
             Err(e) => return usage(&e),
         };

@@ -203,6 +203,13 @@ fn a_pin_toggles_and_a_forgotten_person_stays_hidden() {
     };
     assert!(f.agent("Forget", false, input).ok());
     assert!(f.list(Show::All, None).is_empty(), "hidden from the moment of the request");
+    let named = Listing {
+        show: Show::All,
+        text: Some("Marguerite".into()),
+        limit: 50,
+        ..Default::default()
+    };
+    assert_eq!(f.engine.inspect(A).unwrap().list(&named).unwrap().1, 0, "nor does the total tell");
     assert!(f.engine.inspect(A).unwrap().lineage(&m).is_err());
     assert!(f.engine.pin(A, &m, true).is_err());
     let g = f.engine.inspect(A).unwrap().graph(50).unwrap();

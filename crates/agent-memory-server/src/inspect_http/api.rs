@@ -199,6 +199,8 @@ impl Call<'_> {
             }
         };
         let mut banks = Vec::new();
+        // A page that only refreshes the numbers keeps the banks it has: counting opens each store.
+        let rows = if req.param("banks").as_deref() == Some("0") { vec![] } else { rows };
         for row in rows {
             let id = row["agent_id"].as_str().unwrap_or_default();
             if row["state"].as_str().is_some_and(|s| s != "active") {

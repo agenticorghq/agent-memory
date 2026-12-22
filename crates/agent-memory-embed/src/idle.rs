@@ -7,6 +7,9 @@ use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::EmbedError;
 
+/// How long a failed load answers for the calls after it, so that each does not try again.
+const RETRY_AFTER: Duration = Duration::from_secs(60);
+
 type Loader<T> = Box<dyn Fn() -> Result<Arc<T>, EmbedError> + Send + Sync>;
 
 struct State<T: ?Sized> {
@@ -15,6 +18,8 @@ struct State<T: ?Sized> {
     in_flight: usize,
     loads: u64,
     unloads: u64,
+    /// The last load failed, then and with this error.
+    failed: Option<(Instant, EmbedError)>,
 }
 
 pub(crate) struct IdleModel<T: ?Sized> {
@@ -63,6 +68,7 @@ impl<T: ?Sized> IdleModel<T> {
                 last_use: Instant::now(),
                 in_flight: 0,
                 unloads: 0,
+                failed: None,
             }),
             gate: Mutex::new(()),
         })
@@ -80,13 +86,27 @@ impl<T: ?Sized> IdleModel<T> {
         self.state().loaded.is_some()
     }
 
-    /// `ready` or `unloaded`, as `Status` reports it.
+    /// `ready`, `unloaded` or `failed`, as `Status` reports it.
     pub(crate) fn residency(&self) -> &'static str {
-        if self.is_loaded() {
-            "ready"
-        } else {
-            "unloaded"
+        match &*self.state() {
+            State { loaded: Some(_), .. } => "ready",
+            State { failed: Some(_), .. } => "failed",
+            _ => "unloaded",
         }
+    }
+
+    /// The error of a load that failed a short time ago.
+    pub(crate) fn recent_failure(&self) -> Option<EmbedError> {
+        let s = self.state();
+        s.failed
+            .as_ref()
+            .filter(|(at, _)| at.elapsed() < RETRY_AFTER)
+            .map(|(_, e)| EmbedError(e.0.clone()))
+    }
+
+    /// Whether a load or unload is going on.
+    pub(crate) fn busy(&self) -> bool {
+        matches!(self.gate.try_lock(), Err(std::sync::TryLockError::WouldBlock))
     }
 
     pub(crate) fn loads(&self) -> u64 {
@@ -116,8 +136,19 @@ impl<T: ?Sized> IdleModel<T> {
         if let Some(m) = self.loaded() {
             return Ok(m);
         }
-        let model = (self.loader)()?;
+        if let Some(e) = self.recent_failure() {
+            return Err(e);
+        }
+        let model = match (self.loader)() {
+            Ok(model) => model,
+            Err(e) => {
+                eprintln!("agent-memoryd: loading a model: {e}");
+                self.state().failed = Some((Instant::now(), EmbedError(e.0.clone())));
+                return Err(e);
+            }
+        };
         let mut s = self.state();
+        s.failed = None;
         s.loaded = Some(model.clone());
         s.loads += 1;
         s.in_flight += 1;

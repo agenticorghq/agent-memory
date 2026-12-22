@@ -280,7 +280,7 @@ fn priority(a: &Memory, b: &Memory) -> std::cmp::Ordering {
 #[derive(Default)]
 struct Citations {
     evidence: BTreeMap<MemRid, BTreeSet<Evidence>>,
-    episodes: BTreeMap<EpisodeRid, Option<(String, BTreeSet<u32>)>>,
+    episodes: BTreeMap<EpisodeRid, Option<(String, BTreeMap<u32, bool>)>>,
 }
 
 impl Citations {
@@ -302,9 +302,13 @@ impl Citations {
         owner: Option<NodeRid>,
     ) -> Result<Option<(Vec<String>, &'static str)>, StoreError> {
         let mut refs = vec![m.r#ref.clone()];
+        // The agent said it itself. A turn of an unidentified user then loses its citation, not
+        // the memory, which would stand if it had named no source at all.
+        let asserted = !matches!(m.origin, Origin::Extracted | Origin::Capture);
         let Some(evidence) = self.evidence.get(&m.rid) else {
-            return Ok((!matches!(m.origin, Origin::Extracted | Origin::Capture)).then_some((refs, "asserted")));
+            return Ok(asserted.then_some((refs, "asserted")));
         };
+        let mut support = "grounded";
         if evidence.len() > MAX_SOURCE_TURNS {
             return Ok(None);
         }
@@ -316,24 +320,31 @@ impl Citations {
                 }
             };
             let Some((episode, eligible)) = data else { return Ok(None) };
-            if !eligible.contains(&e.seq) {
-                return Ok(None);
+            match eligible.get(&e.seq) {
+                Some(true) => {}
+                Some(false) if asserted => {
+                    support = "asserted";
+                    continue;
+                }
+                _ => return Ok(None),
             }
             refs.push(episode.clone());
         }
         refs.sort_unstable();
         refs.dedup();
-        Ok(Some((refs, "grounded")))
+        Ok(Some((refs, support)))
     }
 }
 
+/// The turns of an episode that may be read now, without those of a person who is not `owner`.
+/// The value tells whether the turn may be cited: a user nobody identified may not.
 fn episode_citations(
     txn: &dyn ReadTxn,
     privacy: &Privacy,
     scope: EpisodeEvidenceScope,
     rid: EpisodeRid,
     owner: Option<NodeRid>,
-) -> Result<Option<(String, BTreeSet<u32>)>, StoreError> {
+) -> Result<Option<(String, BTreeMap<u32, bool>)>, StoreError> {
     let Some((ep, messages)) = trace::eligible_episode(txn, rid, scope)? else {
         return Ok(None);
     };
@@ -347,12 +358,12 @@ fn episode_citations(
         .collect();
     let eligible = messages
         .iter()
-        .filter(|m| {
-            let author = authors.get(&m.seq).copied();
-            let personal = m.role == "user" || author.is_some_and(|n| !non_people.contains(&n));
-            scope.admits_message(m) && !hidden.contains(&m.seq) && (!personal || owner.is_some() && owner == author)
+        .filter(|m| scope.admits_message(m) && !hidden.contains(&m.seq))
+        .filter_map(|m| match authors.get(&m.seq) {
+            Some(n) if non_people.contains(n) => Some((m.seq, m.role != "user")),
+            Some(n) => (owner == Some(*n)).then_some((m.seq, true)),
+            None => Some((m.seq, m.role != "user")),
         })
-        .map(|m| m.seq)
         .collect();
     Ok(Some((ep.r#ref, eligible)))
 }
