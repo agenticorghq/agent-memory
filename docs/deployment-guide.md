@@ -63,6 +63,7 @@ unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~90 MiB with INT
 quant = "int8"               # "bf16" holds the original weights at twice the size
 
 [recall]
+# verifier_quant = "int8"   # default "bf16" (exact weights): about 30 MiB more while loaded, and more accurate
 verify_on_read = false
 verifier_unload_after_minutes = 15  # Load on the first background check, unload after 15m idle; 0 = always loaded
 

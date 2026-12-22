@@ -2,7 +2,7 @@
 
 use crate::granite::short::PackedWeight;
 
-/// `int8` or `bf16`: overrides `[embedding] quant`, for A/B runs of one binary.
+/// `int8` or `bf16`: overrides `[embedding] quant` and `[recall] verifier_quant`, for A/B runs of one binary.
 pub const WEIGHT_QUANT_ENV: &str = "AGENT_MEMORY_WEIGHT_QUANT";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -22,6 +22,10 @@ impl WeightQuant {
             _ => None,
         }
     }
+
+    /// What a verifier uses when nothing is configured. Its answer is a score against fixed floors,
+    /// and rounding the weights moves close calls across them; an embedding only has to rank.
+    pub const VERIFIER: Self = Self::Bf16;
 
     /// The environment's choice, else `self`.
     pub fn or_env(self) -> Self {

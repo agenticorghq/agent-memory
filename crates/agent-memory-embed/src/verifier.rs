@@ -643,7 +643,7 @@ mod tests {
             ),
         ];
         for threads in [1usize, 2, 4] {
-            let v = BertVerifier::load(Path::new(&dir), 160, threads, WeightQuant::from_env()).expect("load verifier");
+            let v = BertVerifier::load(Path::new(&dir), 160, threads, WeightQuant::VERIFIER.or_env()).expect("load verifier");
             let scores = v.verify(&pairs).expect("verify");
             if threads == 1 {
                 for ((l, r), s) in pairs.iter().zip(&scores) {

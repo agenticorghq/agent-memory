@@ -70,7 +70,7 @@ fn main() {
                 });
             }
             if let Some(dir) = &verifier {
-                let v = BertVerifier::load(dir, 160, threads, WeightQuant::default()).expect("verifier");
+                let v = BertVerifier::load(dir, 160, threads, WeightQuant::VERIFIER.or_env()).expect("verifier");
                 let pairs = vec![(SHORT, "Ana moved to search in March, and Bo leads billing now."); 4];
                 report(&format!("busy {busy} threads {threads} verify 4 pairs"), || {
                     v.verify(&pairs).expect("verify");

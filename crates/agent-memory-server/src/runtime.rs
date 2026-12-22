@@ -169,16 +169,20 @@ fn embed_config(file: &crate::config_file::FileConfig, model_dir: Option<PathBuf
     if let Some(n) = file.int("embedding.background_threads") {
         cfg.background_threads = n.max(1) as usize;
     }
-    cfg.quant = weight_quant(file);
+    cfg.quant = weight_quant(file, "embedding.quant", agent_memory_embed::WeightQuant::default());
     cfg
 }
 
-/// `embedding.quant` for both models' weights; `AGENT_MEMORY_WEIGHT_QUANT` wins, for A/B runs.
+/// How a model's weights are held; `AGENT_MEMORY_WEIGHT_QUANT` wins for every model, for A/B runs.
 #[cfg(feature = "embed")]
-fn weight_quant(file: &crate::config_file::FileConfig) -> agent_memory_embed::WeightQuant {
-    file.str("embedding.quant")
+fn weight_quant(
+    file: &crate::config_file::FileConfig,
+    key: &str,
+    default: agent_memory_embed::WeightQuant,
+) -> agent_memory_embed::WeightQuant {
+    file.str(key)
         .and_then(agent_memory_embed::WeightQuant::parse)
-        .unwrap_or_default()
+        .unwrap_or(default)
         .or_env()
 }
 
@@ -420,7 +424,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             DEFAULT_UNLOAD_AFTER
         };
         let idle = unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?.unwrap_or(default);
-        let verifier = ManagedVerifier::open(dir.clone(), 160, threads, weight_quant(&cfg.file), idle)
+        let quant = weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
+        let verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
     }
