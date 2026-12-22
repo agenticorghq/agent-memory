@@ -23,7 +23,9 @@
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
   CPU priority, are still missed.
-- **Next:** fewer answers to questions without one. The blind set has been scored, so the next comparison needs a new one.
+- **Next:** fewer answers to questions without one. Compare finished candidates on the
+  [second blind set](docs/plans/persona/v22-blind-2/README.md), once each; don't read its texts. `main` before #37 gives 316/352 there
+  for sync `verifier-v4`, with 8 of 96 absent questions answered ([baseline](docs/plans/persona/v22-blind-2-results.md)).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
