@@ -75,6 +75,9 @@ pub struct Options {
     pub aside_keys: bool,
     /// The best cross-encoder's directory: with a bench deadline of 10 s it is the one used.
     pub rerank_best: Option<PathBuf>,
+    /// The verifier's directory: recall then checks its answers (`recall.verify_on_read`), as a server
+    /// with a verifier installed does. Without it the option is off.
+    pub verifier: Option<PathBuf>,
 }
 
 /// The seed of the calibration split (E2-3), recorded with the run.
@@ -155,6 +158,12 @@ fn embedder(o: &Options) -> Result<Loaded, String> {
         Some(c),
         serde_json::json!({"cache": "on", "parity": p.to_json(), "parity_min_required": PARITY_MIN}),
     ))
+}
+
+fn load_verifier(dir: &Path) -> Result<Arc<dyn agent_memory_core::ports::Verifier>, String> {
+    let quant = agent_memory_embed::WeightQuant::VERIFIER.or_env();
+    let v = agent_memory_embed::verifier::BertVerifier::load(dir, 160, 1, quant).map_err(|e| e.to_string())?;
+    Ok(Arc::new(v))
 }
 
 /// The calibration's split (evaluation §4.2), stratified by question type: within each type the
@@ -246,52 +255,61 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
     let wall = Instant::now();
     std::thread::scope(|scope| {
         for _ in 0..o.workers.max(1) {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::SeqCst);
-                if i >= questions.len() {
-                    break;
-                }
-                let settings = agent::Settings {
-                    backend: o.backend,
-                    stores: &stores,
-                    reuse: o.reuse,
-                    embedder: emb.clone(),
-                    conditions: &conditions,
-                    grid: &grid,
-                    tags: o.tags,
-                    episodes: o.episodes,
-                    extract_cache: o.extract_cache.as_deref(),
-                    profile: o.profile,
-                    date_events: o.date_events,
-                    supersede_extracted: o.supersede_extracted,
-                    k: o.k,
-                    max_tokens: o.max_tokens,
-                    reranker: reranker.clone(),
-                    reranker_best: reranker_best.clone(),
-                    aside_keys: o.aside_keys,
+            scope.spawn(|| {
+                // One verifier per worker: a verifier answers one call at a time, and a recall that
+                // would have to wait for it goes on without it.
+                let verifier = match o.verifier.as_deref().map(load_verifier).transpose() {
+                    Ok(v) => v,
+                    Err(e) => return eprintln!("longmemeval: {e}"),
                 };
-                let r = agent::run(&questions[i], &settings);
-                if let Ok(r) = &r {
-                    if let Ok(mut f) = log.lock() {
-                        use std::io::Write;
-                        let _ = writeln!(f, "{}", r.record);
+                loop {
+                    let i = next.fetch_add(1, Ordering::SeqCst);
+                    if i >= questions.len() {
+                        break;
                     }
-                }
-                if let Err(e) = &r {
-                    eprintln!("longmemeval: {e}");
-                }
-                if let Ok(mut res) = results.lock() {
-                    res[i] = Some(r);
-                }
-                if let Ok(mut p) = progress.lock() {
-                    p.0 += 1;
-                    if p.0 % 25 == 0 || p.0 == questions.len() {
-                        eprintln!(
-                            "longmemeval: {}/{} questions, {:.0} s",
-                            p.0,
-                            questions.len(),
-                            p.1.elapsed().as_secs_f64()
-                        );
+                    let settings = agent::Settings {
+                        backend: o.backend,
+                        stores: &stores,
+                        reuse: o.reuse,
+                        embedder: emb.clone(),
+                        conditions: &conditions,
+                        grid: &grid,
+                        tags: o.tags,
+                        episodes: o.episodes,
+                        extract_cache: o.extract_cache.as_deref(),
+                        profile: o.profile,
+                        date_events: o.date_events,
+                        supersede_extracted: o.supersede_extracted,
+                        k: o.k,
+                        max_tokens: o.max_tokens,
+                        reranker: reranker.clone(),
+                        reranker_best: reranker_best.clone(),
+                        aside_keys: o.aside_keys,
+                        verifier: verifier.clone(),
+                    };
+                    let r = agent::run(&questions[i], &settings);
+                    if let Ok(r) = &r {
+                        if let Ok(mut f) = log.lock() {
+                            use std::io::Write;
+                            let _ = writeln!(f, "{}", r.record);
+                        }
+                    }
+                    if let Err(e) = &r {
+                        eprintln!("longmemeval: {e}");
+                    }
+                    if let Ok(mut res) = results.lock() {
+                        res[i] = Some(r);
+                    }
+                    if let Ok(mut p) = progress.lock() {
+                        p.0 += 1;
+                        if p.0 % 25 == 0 || p.0 == questions.len() {
+                            eprintln!(
+                                "longmemeval: {}/{} questions, {:.0} s",
+                                p.0,
+                                questions.len(),
+                                p.1.elapsed().as_secs_f64()
+                            );
+                        }
                     }
                 }
             });

@@ -443,7 +443,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `about?` | [entity] ≤ 32 | Explicit seeds: graph expansion, on-match rules, relationship memories |
 | `touched?` | `{entities?, files?, tools?}` | Fires watchpoints; weak seeds |
 | `max_tokens?` | int, default 1,000, max 32,000 (round 46; was 8,000) | Rules and conflicts are never dropped |
-| `k?` | int, default 20, max 200 (round 46; was 100) | |
+| `k?` | int, default 20, max 200 (round 46; was 100) | Above 50 the call fills a reader's context: every candidate comes back in rank order and no answer is picked (round 51) |
 | `kinds?` | [`MemoryKind`] | Filter |
 | `as_of?` | time | Effective time of the assertions. Historical queries disable vectors. |
 | `known_at_revision?` | uint64 | Knowledge snapshot returned by an earlier Recall on this agent. Defaults to the latest. An unavailable revision is an error. |
@@ -483,6 +483,10 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   If either observation fails to fit, Recall returns neither and omits the
   warning. A missing span alone never establishes that either event was absent.
 - `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
+  Up to `k` = 50, Recall picks the memories that answer the question (at most 3 when the
+  verifier runs). A call with `k` above 50 fills a reader's context, so nothing is picked or
+  verified: `answerable` then only says that candidates were found, and the reader judges
+  whether they answer. `about` still narrows it to memories about the named entities.
   An explicit request for advice, a previous discussion or the
   attributes of a favorite item may produce
   `ambiguous` with the warning `conversation_context_only`. In this case

@@ -112,6 +112,9 @@ already held. Rules, external and pinned memories, events and forgotten people a
   Recall answers, so fewer questions that memory cannot answer get an answer: 10 to 16 of 96 on
   a blind set with `verifier-v4.2` and `verifier-v4.2-multilingual`, 26 without `verify_on_read`. It also declines 5 or 6 of 144
   that memory can answer. [Results](plans/v2.2-answerability-results.md).
+- **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
+  Such a call skips the verifier and returns every candidate in rank order. A question that counts, adds up or orders
+  events needs that: below it, Recall returns at most 3 memories.
 
 ```toml
 [recall]

@@ -43,7 +43,7 @@ const TOOLS: &[ToolDef] = &[
         mcp_name: "memory_recall",
         cli_name: "recall",
         description: "Retrieve evidence-backed memories with answer_status, citations, and conflict detection before acting or when stuck.",
-        schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}}}}"#,
+        schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"k":{"type":"integer","description":"Memories to return (default 20). To count, add up or order events, ask for 200 with max_tokens 12000: above 50 every related memory comes back for you to read"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}}}}"#,
     },
     ToolDef {
         mcp_name: "memory_remember",
