@@ -315,7 +315,7 @@ def intents(langs, items, public, asked, rng: random.Random):
         elif kind.startswith("compare"):
             events = by[lang, "noun" if kind == "compare-noun" else "event"]
             for f in values:
-                for _ in range(12):
+                for _ in range(60):
                     a, b = rng.sample(events, 2)
                     rows.append((f.replace("{A}", a).replace("{B}", b), "comparison"))
     for lang, text, yes, no in items:
@@ -336,8 +336,12 @@ def intents(langs, items, public, asked, rng: random.Random):
             s = rng.choice(SENTENCES.split(r["context"]))
             if len(s.split()) > 4 and rng.random() < 0.6:
                 rows.append((s, "browse"))
-    out = []
+    # Every kind equally often. Otherwise a rare one, such as a comparison, is read as the most common.
+    of_kind, out = defaultdict(list), []
     for text, kind in rows:
+        of_kind["question" if kind == "marked" else kind].append((text, kind))
+    most = max(map(len, of_kind.values()))
+    for text, kind in (r for v in of_kind.values() for r in v + rng.choices(v, k=most - len(v))):
         if kind in ("question", "comparison") and rng.random() < 0.5:
             text = text.strip("¿ ?？.")
         elif kind == "browse" and rng.random() < 0.5:
