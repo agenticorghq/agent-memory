@@ -10,7 +10,7 @@ use super::{
     trace::{Operator, ReviewTrace},
 };
 use crate::config::RecallConfig;
-use crate::ports::Verifier;
+use crate::ports::{QueryIntent, Verifier};
 use crate::read::{lexical::LexResult, privacy::Privacy};
 use crate::storage::*;
 
@@ -31,6 +31,16 @@ pub(super) struct Proof {
 
 impl Proof {
     pub(super) fn annotate(&self, _notes: &mut HashMap<MemRid, String>) {}
+}
+
+/// What the query asks for. Without a question mark it costs one short pair to find out.
+pub(super) fn plan<'a>(query: &'a str, verifier: Option<&dyn Verifier>, rc: &RecallConfig, deadline: Option<Instant>) -> Plan<'a> {
+    let verifier =
+        verifier.filter(|v| rc.verify_on_read && v.ready() && v.reads_intent() && verify::has_budget(rc.verifier_budget_ms, deadline));
+    Plan::compile(query, |q| {
+        let scores = verifier?.verify_within(&[(q, QueryIntent::PAIR)], verify::max_wait(deadline));
+        scores.ok()??.first().map(|s| QueryIntent::from_scores(s, false))
+    })
 }
 
 /// Decides which already-authorized candidates answer the query, conflict, are ambiguous, or

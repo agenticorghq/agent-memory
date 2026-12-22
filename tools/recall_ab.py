@@ -38,7 +38,8 @@ class Daemon:
     def __init__(self, spec, args):
         self.name, rest = spec.split("=", 1)
         self.binary, *options = rest.split(",")
-        threads = dict(o.split("=", 1) for o in options).get("threads", "2")
+        options = dict(o.split("=", 1) for o in options)
+        threads, verifier = options.get("threads", "2"), options.get("verifier", args.verifier)
         self.work = tempfile.TemporaryDirectory()
         root = Path(self.work.name)
         for name in ("data", "config", "state", "run"):
@@ -51,7 +52,7 @@ class Daemon:
         config = root / "config.toml"
         config.write_text(
             f"[embedding]\nquery_threads = {threads}\n[recall]\nverify_on_read = {str(args.sync).lower()}\n"
-            f'verifier_model_dir = "{MODELS / args.verifier}"\n'
+            f'verifier_model_dir = "{MODELS / verifier}"\n'
         )
         subprocess.run([self.binary, "init"], env=self.env, capture_output=True, check=True)
         command = [self.binary, "serve", "--listen", "off", "--download", "manual"]
@@ -93,11 +94,12 @@ class Daemon:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("daemons", nargs="+", metavar="name=binary[,threads=N]")
+    parser.add_argument("daemons", nargs="+", metavar="name=binary[,threads=N][,verifier=DIR]")
     parser.add_argument("--sync", action="store_true", help="verify_on_read = true")
     parser.add_argument("--load", type=int, default=0, help="spinning processes beside the daemons")
     parser.add_argument("--nice", type=int, default=0, help="niceness of that load")
     parser.add_argument("--rounds", type=int, default=2, help="times 40 questions")
+    parser.add_argument("--unmarked", action="store_true", help="ask without question marks")
     parser.add_argument("--verifier", default="verifier-v4.1-multilingual")
     args = parser.parse_args()
     daemons, load = [Daemon(spec, args) for spec in args.daemons], []
@@ -110,8 +112,9 @@ def main():
         for turn in range(args.rounds):
             for i, question in enumerate(QUESTIONS):
                 first = (i + turn) % len(daemons)
+                question = question.rstrip("?") + (f" ({turn})" if turn else "") + ("" if args.unmarked else "?")
                 for daemon in daemons[first:] + daemons[:first]:
-                    daemon.ask(question + (f" ({turn})" if turn else ""))
+                    daemon.ask(question)
         for daemon in daemons:
             daemon.report(daemons[0])
     finally:

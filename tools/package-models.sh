@@ -42,6 +42,8 @@ package_model() {
 }
 
 package_model granite-embedding-97m-multilingual-r2 granite-r2 config.json model.safetensors tokenizer.json
+package_model verifier-v4.2-multilingual verifier-v4.2-multilingual config.json model.safetensors tokenizer.json
+package_model verifier-v4.2 verifier-v4.2 config.json model.safetensors tokenizer.json
 package_model verifier-v4.1-multilingual verifier-v4.1-multilingual config.json model.safetensors tokenizer.json
 package_model verifier-v4-multilingual verifier-v4-multilingual config.json model.safetensors tokenizer.json
 package_model verifier-v4 verifier-v4 config.json model.safetensors tokenizer.json
@@ -77,7 +79,7 @@ echo "Done. Checksums in $OUT_DIR/:"
 ls -lh "$OUT_DIR"
 echo "Install into a daemon with:"
 echo "  agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from $OUT_DIR/granite-embedding-97m-multilingual-r2.tar"
-echo "  agent-memoryd model install --name verifier-v4.1-multilingual --from $OUT_DIR/verifier-v4.1-multilingual.tar"
+echo "  agent-memoryd model install --name verifier-v4.2-multilingual --from $OUT_DIR/verifier-v4.2-multilingual.tar"
 echo "  agent-memoryd model install --name verifier-v4 --from $OUT_DIR/verifier-v4.tar"
 echo "  agent-memoryd model install --name verifier-v3 --from $OUT_DIR/verifier-v3.tar"
 echo "  agent-memoryd model install --name curator-0.5b-v3-q8 --from $OUT_DIR/curator-0.5b-v3-q8.tar"
