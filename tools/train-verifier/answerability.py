@@ -103,10 +103,11 @@ def handwritten(items, names, copies: int, rng: random.Random):
                     q = q.rstrip("?")
                 rows.append((q, body, y))
             two = [(rng.choice(yes), rng.choice(no)), (rng.choice(no), rng.choice(yes)), rng.choices(no, k=2)]
-            k = rng.randrange(3)
+            k, q, other = rng.randrange(3), rng.choice(yes), rng.choice(texts)
             if two[k][0] != two[k][1]:
-                rows.append((fill(joined(lang, *two[k])), fill(text), ABSENT if k == 2 else SUPPORTS))
-            q, other = rng.choice(yes), rng.choice(texts)
+                parts = fill(joined(lang, *two[k]))
+                rows.append((parts, fill(text), ABSENT if k == 2 else SUPPORTS))
+                rows += [(parts, fill(other), ABSENT)] * (other != text)
             if other != text:
                 rows.append((fill(q), fill(other), ABSENT))
             if "{N}" in q and "{N}" in text:
@@ -115,8 +116,9 @@ def handwritten(items, names, copies: int, rng: random.Random):
     return rows
 
 
-def siblings(langs, names, copies: int, rng: random.Random):
-    """A question about one thing with a statement about it, and with the same one about another thing."""
+def siblings(langs, names, others, copies: int, rng: random.Random):
+    """A question about one thing with a statement about it, and with the same one about another thing.
+    Some questions have a second part, from `others`."""
     rows = []
     for line in (HERE / "siblings.txt").read_text().splitlines():
         lang, *parts = line.split(" | ")
@@ -133,6 +135,7 @@ def siblings(langs, names, copies: int, rng: random.Random):
 
             for q in rng.sample(questions, 2):
                 s = rng.choice(statements)
+                q = q if rng.random() < 0.75 else joined(lang, q, rng.choice(others[lang]))
                 q = fill(q, x)[: -1 if rng.random() < 0.15 else None]
                 rows += [(q, fill(s, x, v), SUPPORTS), (q, fill(s, y, w), ABSENT)]
     return rows
@@ -140,22 +143,27 @@ def siblings(langs, names, copies: int, rng: random.Random):
 
 def comparisons(langs, names, copies: int, rng: random.Random):
     """Which of two events came first: each event says its part, both together say it all (`compare` in
-    `decision/verify.rs`). With one of the two and another event, the question stays open."""
-    frames, by, rows = intent_phrases(langs), defaultdict(list), []
+    `decision/verify.rs`). With one of the two and another event, the question stays open.
+    Also returns the kinds of these queries, next to those of questions about one of the events."""
+    phrases, by, rows, asked = intent_phrases(langs), defaultdict(list), [], []
     for line in (HERE / "events.txt").read_text().splitlines():
         lang, *event = line.split(" | ")
         if lang in langs:
             by[lang].append(event)
     for lang, events in by.items():
-        for _ in range(copies * len(events)):
-            n, (a, b, c) = rng.choice(names), rng.sample(events, 3)
-            q = rng.choice(frames[lang, "compare-noun"]).replace("{A}", rng.choice(a[1].split("; "))).replace("{B}", rng.choice(b[1].split("; ")))
+        for i in range(copies * len(events)):
+            a, b, c = rng.sample(events, 3)
+            n, (x, y) = rng.choice(names), (rng.choice(e[1].split("; ")) for e in (a, b))
+            fill = lambda s: s.replace("{A}", x).replace("{B}", y).replace("{N}", n)
+            q = fill(rng.choice(phrases[lang, "compare-noun"]))
             today = dt.date(2033, 1, 1) + dt.timedelta(days=rng.randrange(1000))
             days = sorted(rng.sample(range(45), 2), reverse=True)
-            both = lambda *pair: " ".join(dated(e[0], rng, today, d) for e, d in zip(rng.sample(pair, 2), days))
-            rows += [(q, both(a, b), SUPPORTS), (q, both(a, c), ABSENT), (q, dated(a[0], rng, today, days[0]), SUPPORTS)]
-            rows[-3:] = [(q.replace("{N}", n), s.replace("{N}", n), y) for q, s, y in rows[-3:]]
-    return rows
+            both = lambda *pair: " ".join(dated(fill(e[0]), rng, today, d) for e, d in zip(rng.sample(pair, 2), days))
+            rows += [(q, both(a, b), SUPPORTS), (q, both(a, c), ABSENT), (q, dated(fill(a[0]), rng, today, days[0]), SUPPORTS)]
+            if i % 3 == 0:
+                asked.append((q, "comparison"))
+            asked.append((fill(rng.choice(phrases[lang, "about-one"])), "question"))
+    return rows, asked
 
 
 def sentence_at(context: str, start: int):
@@ -290,9 +298,9 @@ def intent_phrases(langs):
     return {k: v for k, v in by.items() if k[0] in langs or len(langs) > 1}
 
 
-def intents(langs, items, public, rng: random.Random):
+def intents(langs, items, public, asked, rng: random.Random):
     """Queries with their kind. People leave out marks and capitals, so half of these do too."""
-    by, rows = intent_phrases(langs), []
+    by, rows = intent_phrases(langs), list(asked)
     for (lang, kind), values in by.items():
         if kind in ("label", "question", "statement", "request"):
             of = lambda v: "browse" if kind not in KINDS else "marked" if v.endswith("?") else kind
@@ -300,6 +308,10 @@ def intents(langs, items, public, rng: random.Random):
         elif kind == "browse":
             topics = by[lang, "topic"]
             rows += [(f.replace("{T}", t), "browse") for f in values for t in rng.sample(topics, min(7, len(topics)))]
+        elif kind == "about-one":
+            for f in values:
+                for event in rng.sample(by[lang, "noun"], 8):
+                    rows.append((f.replace("{A}", event).replace("{N}", rng.choice(NAMES)), "question"))
         elif kind.startswith("compare"):
             events = by[lang, "noun" if kind == "compare-noun" else "event"]
             for f in values:
@@ -311,11 +323,12 @@ def intents(langs, items, public, rng: random.Random):
         short = [n.split()[0] if rng.random() < 0.5 else n for n in names]
         fill = lambda s: s.replace("{N}", short[0]).replace("{M}", short[1])
         # Portuguese asks yes or no with the words of a statement; only the mark tells them apart.
-        rows += [(fill(q), "marked" if lang == "pt" else "question") for q in yes + no]
+        two = [joined(lang, *rng.sample(yes + no, 2)) for _ in range(3)]
+        rows += [(fill(q), "marked" if lang == "pt" else "question") for q in yes + no + two]
         # What someone just said asks for whatever is relevant to it.
         rows += [(fill(text), "browse")] * 3
     for data in public:
-        for r in rng.sample(data, 1200 // len(public)):
+        for r in rng.sample(data, 2000 // len(public)):
             rows.append((r["question"].strip(), "question"))
             answers = [a for a in r["answers"]["text"] if len(a.split()) <= 5 and re.search(r"[^\W\d]{3}", a)]
             if answers:
@@ -338,6 +351,9 @@ def intents(langs, items, public, rng: random.Random):
 
 
 def intent_dev(langs):
+    for lang, _, yes, no in read_items(HERE / "dev.txt"):
+        if lang in langs:
+            yield from ((q.replace("{N}", DEV_NAMES[0]).replace("{M}", DEV_NAMES[1]), INTENT, KINDS.index("question")) for q in yes + no)
     for line in (HERE / "intent-dev.txt").read_text().splitlines():
         kind, queries = line.split(" | ", 1)
         for q in queries.split("; "):
@@ -444,8 +460,8 @@ def main():
 
     items = [i for l in langs for i in read_items(HERE / f"{l}.txt")]
     new = handwritten(items, NAMES, args.copies, rng)
-    alike = siblings(langs, NAMES, args.copies, rng)
-    events = comparisons(langs, NAMES, 4 * args.copies, rng)
+    alike = siblings(langs, NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, args.copies, rng)
+    events, asked = comparisons(langs, NAMES, 4 * args.copies, rng)
     print(f"handwritten {len(items)} statements, {len(new)} pairs, {len(alike)} about things of a kind, {len(events)} of events", flush=True)
     new += alike + events
     sources = [("rajpurkar/squad_v2", None)]
@@ -460,7 +476,7 @@ def main():
         print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
         new += got + near + other
 
-    asked = intents(langs, items, public, rng) + [(q, INTENT, KINDS.index("comparison")) for q, _, _ in events[::3]]
+    asked = intents(langs, items, public, asked, rng)
     print(f"kinds of request: {len(asked)} queries", flush=True)
     new += asked
 

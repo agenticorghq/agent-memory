@@ -1,5 +1,6 @@
 # lang | kind | text. Kinds: event (fills the comparison frames), topic (fills the browse frames),
-# noun (events as names), compare / compare-noun / browse (frames), label, question, statement,
+# noun (events as names), compare / compare-noun / browse (frames), about-one (questions about a single
+# event, which are no comparison), label, question, statement,
 # request (whole queries). A question that would be a statement without its mark has the mark here. xx: single lines from many other languages.
 en | event | the kitchen was painted; Ana started the new job; the server crashed; we signed the lease; the first snow fell; the audit began; Tom sold the car; the release went out; the fence was repaired; the baby was born; the invoice was paid; the trip to Oslo
 es | event | se pintó la cocina; Ana empezó el trabajo nuevo; se cayó el servidor; firmamos el contrato; cayó la primera nevada; empezó la auditoría; Tomás vendió el coche; salió la versión nueva; se arregló la valla; nació el bebé; se pagó la factura; el viaje a Oslo
@@ -85,3 +86,9 @@ pt | compare-noun | Pode colocar {A} e {B} em ordem?; Em que ordem aconteceram {
 fr | compare-noun | Dans quel ordre ont eu lieu {A} et {B} ?; Combien de mois séparent {A} et {B} ?; {A} ou {B}, lequel était en premier ?; Dis-moi si {A} était avant {B}.; Est-ce que {A} était après {B} ?
 de | compare-noun | In welcher Reihenfolge kamen {A} und {B}?; Was war zuerst, {A} oder {B}?; Wie viele Monate liegen zwischen diesen beiden: {A}, {B}?; Welches Ereignis war später: {A} oder {B}?; Wie viel Zeit verging zwischen den Ereignissen {A} und {B}?
 it | compare-noun | In che ordine sono avvenuti {A} e {B}?; Quanti mesi separano {A} e {B}?; {A} o {B}, quale è stato il primo?; Dimmi se {A} è stato prima di {B}.; È successo dopo {A} o dopo {B}?
+en | about-one | When was {A}?; How much did {A} cost?; Who helped with {A}?; How long did {A} take?; Where did {A} take place?; What went wrong with {A}?; Was {N} happy about {A}?; Why did {N} put off {A}?; Which day was {A}?; What did {N} say about {A}?; Is {A} finished?; Did {A} go well?; What did {N} need for {A}?; Who paid for {A}?; What happened right after {A}?; What did {N} do before {A}?; Did {N} write anything down about {A}?; Who told {N} about {A}?
+es | about-one | ¿Cuándo fue {A}?; ¿Cuánto costó {A}?; ¿Quién ayudó con {A}?; ¿Cuánto duró {A}?; ¿Dónde fue {A}?; ¿Qué salió mal en {A}?; ¿Qué dijo {N} sobre {A}?; ¿Por qué {N} aplazó {A}?; ¿Qué día fue {A}?; ¿Qué pasó justo después de {A}?; ¿Qué hizo {N} antes de {A}?; ¿Quién le contó a {N} lo de {A}?
+pt | about-one | Quando foi {A}?; Quanto custou {A}?; Quem ajudou com {A}?; Quanto tempo durou {A}?; Onde foi {A}?; O que deu errado com {A}?; O que {N} disse sobre {A}?; Por que {N} adiou {A}?; Em que dia foi {A}?; O que aconteceu logo depois de {A}?; O que {N} fez antes de {A}?; Quem contou para {N} sobre {A}?
+fr | about-one | Quand a eu lieu {A} ?; Combien a coûté {A} ?; Qui a aidé pour {A} ?; Qu'est-ce que {N} a dit sur {A} ?; Combien de temps a duré {A} ?; Que s'est-il passé juste après {A} ?
+de | about-one | Wann war {A}?; Was hat {A} gekostet?; Wer hat bei {A} geholfen?; Wie lange hat {A} gedauert?; Was hat {N} über {A} gesagt?; Was ist direkt danach passiert: {A}?
+it | about-one | Quando è stato {A}?; Quanto è costato {A}?; Chi ha aiutato con {A}?; Quanto è durato {A}?; Che cosa ha detto {N} su {A}?; Che cosa è successo subito dopo {A}?
