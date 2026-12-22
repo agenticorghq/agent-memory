@@ -8,6 +8,7 @@
 //!   `context_only`, `supersedes`)
 //! - 4-class Memory Verifier (`absent`, `supports`, `contradicts`, `context_only`)
 //! - 3-class standard NLI (`contradiction`, `entailment`, `neutral`)
+//!
 //! Works identically across both 22M `MiniLM-L6-H384` and 4.4M `BERT-Tiny L2-H128` checkpoints.
 
 use std::collections::HashMap;
