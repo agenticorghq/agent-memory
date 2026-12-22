@@ -18,6 +18,7 @@ fn preferred_mr() -> usize {
 /// Reusable pre-packed activations (`[panel_offsets, depth, panel_mr]`) shared across threads
 /// without per-block repacking or strided cache-line misses. Holds f32 activations in `buf`, or
 /// rounded ones in `pairs` with the sum and the scale of each token in `rows`.
+#[derive(Default)]
 pub(crate) struct PackedInput {
     pub(super) buf: Vec<f32>,
     /// `[panel_offsets, ceil(depth / 2), panel_mr]` words of two signed 16-bit activations.
