@@ -6,7 +6,7 @@ replaced, or in conflict (`crates/agent-memory-embed/src/relation.rs`). The veri
 - `slots.txt`: invented statements in English, Spanish and Portuguese, grouped by the question they answer. None
   comes from an evaluation set of this repository. Its header explains the format.
 - `fit.py`: makes the pairs, some of them the way people talk, fits the read-out and prints how well it does on
-  subjects it has not seen. How to run it is at the top. About 7 minutes on 4 cores.
+  subjects it has not seen. How to run it is at the top. About ten minutes on 4 cores.
 
 Each read-out belongs to one weights file. **A verifier without one links and closes nothing by meaning in the
 background**, so a new verifier needs a new fit and a line in `FITTED`.

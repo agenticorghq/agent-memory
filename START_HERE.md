@@ -6,16 +6,20 @@
 [the results](docs/plans/v2.2-results.md) first: they include the goals that were **missed**.
 
 - **New:** INT8 embedder weights and SIMD attention, models that unload when idle (113 MiB idle, from 458),
-  reasons for each abstained Recall and `dogfood report --check-slo`, consolidation by mutual closest
-  match with an opt-in background review (`[curator] rem_interval_minutes`), and the opt-in
+  reasons for each abstained Recall and `dogfood report --check-slo`, consolidation across the whole
+  bank with an opt-in background review (`[curator] rem_interval_minutes`), and the opt-in
   [Memory Explorer](apps/memory-ui/README.md) (`[inspect_http]`).
 - **Accuracy on new text is about 88%, not 98%.** The [v2.2 blind set](docs/plans/persona/v22-blind/README.md) gives
   308/352 for sync `verifier-v4`. The higher numbers below come from sets that were used to choose between versions.
 - **"0 unsupported" in the text below does not mean "no wrong answers".** Questions answered although memory
   had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
 - **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
-  2 s: [results](docs/plans/v2.2-background-learning.md). Still weak: closing the outdated memory (2 of 4) and
-  finding conflicts (3 of 8 on the development half). Both need a model that knows when two facts answer the same question.
+  2 s: [results](docs/plans/v2.2-background-learning.md).
+- **Outdated facts and conflicts:** a linear read-out of the verifier's inner states says whether two memories answer
+  the same question, in place of ten cutoffs ([results](docs/plans/v2.2-outdated-facts.md)). On sealed data it closes 8 of
+  12 corrected facts (3 before) and flags 27 of 32 conflicts (16 before). Text that a user quotes or forwards makes no
+  memory. Still missed: changes told around the fact ("he left the bakery"). **A new verifier needs its own read-out**
+  ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
   CPU priority, are still missed.

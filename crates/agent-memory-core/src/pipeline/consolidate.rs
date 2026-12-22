@@ -107,6 +107,9 @@ pub(super) struct Match {
 /// when `v` cannot tell.
 pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory]) -> Option<Vec<Match>> {
     let near: Vec<&Memory> = near.iter().filter(|n| comparable(m, n)).collect();
+    if near.is_empty() {
+        return Some(vec![]); // an idle model is not loaded for nothing
+    }
     let texts: Vec<(&str, &str)> = near
         .iter()
         .map(|n| by_time(m, n))

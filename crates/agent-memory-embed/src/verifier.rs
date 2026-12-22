@@ -579,7 +579,13 @@ impl Verifier for BertVerifier {
     }
 
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
-        let read_out = || RelationReadOut::of(&hash_file(&self.weights).ok()?, self.model.hidden);
+        let read_out = || {
+            let found = RelationReadOut::of(&hash_file(&self.weights).ok()?, self.model.hidden);
+            if found.is_none() {
+                eprintln!("agent-memoryd: this verifier cannot relate memories, so none are compared by meaning in the background");
+            }
+            found
+        };
         let Some(relation) = self.relation.get_or_init(read_out) else {
             return Ok(None);
         };
