@@ -35,6 +35,9 @@ Install the pinned local CPU models into the server's content-addressed cache (`
 agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
 
 # System-1 5-class decision encoder:
+# - `verifier-v4.2-multilingual` (253 MB tar) and `verifier-v4.2` (92 MB): answer fewer questions that memory
+#   cannot answer, and tell questions from labels and tasks in any language. Same size and speed as v4.1 and v4.
+#   Not published yet. Results: docs/plans/v2.2-answerability-results.md
 # - `verifier-v4.1-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; calibrated from `verifier-v4`, 166/176 blind m19-independent + 100% ES/PT Pool B; native EN/ES/PT/FR/DE + 100 languages)
 # - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
 # - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
@@ -45,7 +48,7 @@ agent-memoryd model install --name verifier-v4.1-multilingual --from ~/.cache/ag
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.1-multilingual` (falling back to `verifier-v4-multilingual`, then `verifier-v4`, then `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.2-multilingual` (falling back to `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -104,8 +107,11 @@ already held. Rules, external and pinned memories, events and forgotten people a
   them in memory.
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
-### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
-- **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).
+### Profile B · Recall That Checks Every Answer
+- **Live `Recall`:** about `40 ms` p50 on AVX2 and `20 ms` with AVX-512. The verifier reads each candidate before
+  Recall answers, so fewer questions that memory cannot answer get an answer: 10 to 16 of 96 on
+  a blind set with `verifier-v4.2` and `verifier-v4.2-multilingual`, 26 without `verify_on_read`. It also declines 5 or 6 of 144
+  that memory can answer. [Results](plans/v2.2-answerability-results.md).
 
 ```toml
 [recall]

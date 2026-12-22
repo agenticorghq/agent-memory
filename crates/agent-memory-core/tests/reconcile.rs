@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use agent_memory_core::model::{enums::Kind, identity::Facet};
 use agent_memory_core::ports::{
-    CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Relation, SeqIds, Verifier, VerifierScores, VirtualClock,
+    CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, QueryIntent, Relation, SeqIds, Verifier, VerifierScores, VirtualClock,
 };
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
@@ -32,6 +32,9 @@ impl Verifier for MockVerifier {
     fn ready(&self) -> bool {
         true
     }
+    fn reads_intent(&self) -> bool {
+        true
+    }
     fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
         let disagree = |(a, b): &(&str, &str)| a.contains("315 euros") && b.contains("240 euros");
         let one = |p| Relation {
@@ -44,6 +47,14 @@ impl Verifier for MockVerifier {
         Ok(pairs
             .iter()
             .map(|(a, b)| {
+                if *b == QueryIntent::PAIR {
+                    let comparison = f32::from(a.contains("between"));
+                    return VerifierScores {
+                        context_only: comparison,
+                        contradict: 1.0 - comparison,
+                        ..Default::default()
+                    };
+                }
                 let (al, bl) = (a.to_ascii_lowercase(), b.to_ascii_lowercase());
                 if (al.contains("240 euros") && bl.contains("315 euros")) || (al.contains("315 euros") && bl.contains("240 euros")) {
                     return VerifierScores {
