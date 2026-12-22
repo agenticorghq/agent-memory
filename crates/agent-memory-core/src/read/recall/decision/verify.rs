@@ -198,15 +198,6 @@ pub(super) fn run(
     }
 }
 
-/// Everything relevant within the scope of the query, for a request that states nothing to verify.
-pub(super) fn browse(scoped: &Scoped<'_>, snippets: &[Snippet]) -> Decision {
-    if scoped.direct.is_empty() {
-        return Decision::Answerable;
-    }
-    let ids = scoped.eligible.iter().map(|m| m.rid).collect();
-    Decision::selected(ids, (0..snippets.len()).collect())
-}
-
 /// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
 /// too few of them with any candidate, so its meaning has to be judged some other way.
 fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Decision> {
@@ -432,18 +423,14 @@ fn neural_verify(
     }
     let mut scores = ask(verifier, &pairs, max_wait)?;
     let intent = match settles.then(|| scores.pop()).flatten() {
-        Some(s) => QueryIntent::from_scores(&s),
+        Some(s) => QueryIntent::from_scores(&s, true),
         None => plan.intent,
     };
     proof.review.scored = scores.len();
-    match intent {
-        Intent::Browse => return Ok(browse(scoped, snippets)),
-        Intent::Label if settles => {
-            if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
-                return Ok(decision);
-            }
+    if settles && intent == Intent::Label {
+        if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
+            return Ok(decision);
         }
-        _ => {}
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.

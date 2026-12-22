@@ -39,7 +39,7 @@ pub(super) fn plan<'a>(query: &'a str, verifier: Option<&dyn Verifier>, rc: &Rec
         verifier.filter(|v| rc.verify_on_read && v.ready() && v.reads_intent() && verify::has_budget(rc.verifier_budget_ms, deadline));
     Plan::compile(query, |q| {
         let scores = verifier?.verify_within(&[(q, QueryIntent::PAIR)], verify::max_wait(deadline));
-        scores.ok()??.first().map(QueryIntent::from_scores)
+        scores.ok()??.first().map(|s| QueryIntent::from_scores(s, false))
     })
 }
 
@@ -85,7 +85,11 @@ pub(super) fn decide(
     };
 
     if !plan.factual() {
-        return Ok(verify::browse(&scoped, snippets));
+        if !scoped.direct.is_empty() {
+            let ids = scoped.eligible.iter().map(|m| m.rid).collect();
+            return Ok(Decision::selected(ids, (0..snippets.len()).collect()));
+        }
+        return Ok(Decision::Answerable);
     }
 
     Ok(verify::run(

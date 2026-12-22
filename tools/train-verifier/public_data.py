@@ -12,8 +12,13 @@ SENTENCES = re.compile(r"(?<=[.!?])\s+")
 
 
 def parquet(repo: str, config: str | None = None, split: str = "train"):
-    """All rows of a dataset. The files stay in `CACHE`."""
-    listing = json.load(urllib.request.urlopen(f"https://huggingface.co/api/datasets/{repo}/parquet"))
+    """All rows of a dataset. The files, and the list of them, stay in `CACHE`."""
+    index = CACHE / f"{repo.replace('/', '--')}.json"
+    if not index.exists():
+        index.parent.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(f"https://huggingface.co/api/datasets/{repo}/parquet") as listing:
+            index.write_bytes(listing.read())
+    listing = json.loads(index.read_text())
     rows = []
     for i, url in enumerate(listing[config or next(iter(listing))][split]):
         path = CACHE / f"{repo.replace('/', '--')}--{config}--{split}-{i}.parquet"

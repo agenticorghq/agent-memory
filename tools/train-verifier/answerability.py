@@ -209,8 +209,9 @@ def intents(langs, items, public, rng: random.Random):
     """Queries with their kind. People leave out marks and capitals, so half of these do too."""
     by, rows = intent_phrases(langs), []
     for (lang, kind), values in by.items():
-        if kind in ("label", "question", "statement"):
-            rows += [(v, "browse" if kind == "statement" else kind) for v in values for _ in range(4)]
+        if kind in ("label", "question", "statement", "request"):
+            of = lambda v: "browse" if kind not in KINDS else "marked" if v.endswith("?") else kind
+            rows += [(v, of(v)) for v in values for _ in range(6)]
         elif kind == "browse":
             topics = by[lang, "topic"]
             rows += [(f.replace("{T}", t), "browse") for f in values for t in rng.sample(topics, min(7, len(topics)))]
@@ -220,11 +221,12 @@ def intents(langs, items, public, rng: random.Random):
                 for _ in range(12):
                     a, b = rng.sample(events, 2)
                     rows.append((f.replace("{A}", a).replace("{B}", b), "comparison"))
-    for _, text, yes, no in items:
+    for lang, text, yes, no in items:
         names = rng.sample(NAMES, 2)
         short = [n.split()[0] if rng.random() < 0.5 else n for n in names]
         fill = lambda s: s.replace("{N}", short[0]).replace("{M}", short[1])
-        rows += [(fill(q), "question") for q in yes + no]
+        # Portuguese asks yes or no with the words of a statement; only the mark tells them apart.
+        rows += [(fill(q), "marked" if lang == "pt" else "question") for q in yes + no]
         # What someone just said asks for whatever is relevant to it.
         rows += [(fill(text), "browse")] * 3
     for data in public:
@@ -246,7 +248,7 @@ def intents(langs, items, public, rng: random.Random):
             text += "?"
         if rng.random() < 0.3:
             text = text.lower()
-        out.append((" ".join(text.split()), INTENT, KINDS.index(kind)))
+        out.append((" ".join(text.split()), INTENT, KINDS.index("question" if kind == "marked" else kind)))
     return out
 
 
@@ -308,9 +310,14 @@ def relations(name, model, tok, rows):
 
 
 def kinds(model, tok, rows):
-    got = predict(model, encode(tok, rows), tok.pad_token_id)[:, :4].argmax(-1).tolist()
+    """As Recall reads it: a query with a question mark is never taken for a request to browse."""
+    p = predict(model, encode(tok, rows), tok.pad_token_id)[:, :4]
+    p[[r[0].rstrip().endswith(("?", "？")) for r in rows], 0] = -1e9
+    got = p.argmax(-1).tolist()
     wrong = [f"{KINDS[r[2]]} read as {KINDS[g]}: {r[0]}" for g, r in zip(got, rows) if g != r[2]]
-    print(f"  {'intent':12} {len(rows) - len(wrong)}/{len(rows)}", *wrong[:12], sep="\n    ", flush=True)
+    per = {k: f"{sum(r[2] == i == g for g, r in zip(got, rows))}/{sum(r[2] == i for r in rows)}" for i, k in enumerate(KINDS)}
+    print(f"  {'':12} {per}")
+    print(f"  {'intent':12} {len(rows) - len(wrong)}/{len(rows)}", *wrong[:25], sep="\n    ", flush=True)
     return {"right": len(rows) - len(wrong), "of": len(rows)}
 
 
@@ -335,8 +342,8 @@ def main():
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--cut", type=int, default=32000, help="cut-answer pairs in all")
-    ap.add_argument("--near", type=int, default=12000, help="near misses and answers in all")
+    ap.add_argument("--cut", type=int, default=24000, help="cut-answer pairs in all")
+    ap.add_argument("--near", type=int, default=8000, help="near misses and answers in all")
     ap.add_argument("--old", type=int, default=12000, help="pairs of the older training data in all")
     ap.add_argument("--pairs", type=int, default=8000, help="pairs of statements without a label in all")
     ap.add_argument("--keep", type=float, default=3.0, help="weight of the starting checkpoint's answers on the older data")
@@ -407,7 +414,7 @@ def main():
     labels = torch.tensor([r[2] for r in rows])
     is_old = torch.arange(len(rows)) >= len(new)
     labels[len(new) + len(old) :] = -100
-    # The word vectors stay as they are: 166 statements say nothing about most of the vocabulary.
+    # The word vectors stay as they are: 435 statements say nothing about most of the vocabulary.
     for p in model.base_model.embeddings.parameters():
         p.requires_grad_(False)
     params = [p for p in model.parameters() if p.requires_grad]

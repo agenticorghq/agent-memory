@@ -355,9 +355,11 @@ impl QueryIntent {
     pub const PAIR: &'static str = "[intent]";
 
     /// The first four classes stand for the intents (`tools/train-verifier/answerability.py`).
-    pub fn from_scores(s: &VerifierScores) -> Self {
+    /// `marked`: the query has a question mark. That is a question in every language, so whatever
+    /// else the model takes it for, it never escapes the check of its answer as a [`Self::Browse`].
+    pub fn from_scores(s: &VerifierScores, marked: bool) -> Self {
         [
-            (s.absent, Self::Browse),
+            (if marked { -1.0 } else { s.absent }, Self::Browse),
             (s.support, Self::Label),
             (s.contradict, Self::Question),
             (s.context_only, Self::Comparison),

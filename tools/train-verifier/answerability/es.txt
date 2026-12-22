@@ -44,3 +44,45 @@ El electricista cambió un interruptor y las luces de {N} ya no parpadean. | ¿E
 {N} sube a la oficina por la escalera porque no soporta los ascensores. | ¿Usa {N} el ascensor?; ¿Por qué sube {N} por la escalera? | ¿En qué piso trabaja {N}?; ¿Desde cuándo teme {N} los ascensores?; ¿Cuánto tarda {N} en subir?
 {N} propuso a los vecinos poner placas solares. | ¿Qué propuso {N} a los vecinos?; ¿Quién quiere placas solares? | ¿Aprobaron los vecinos las placas solares?; ¿Cuánto costarían las placas solares?; ¿Cuántas placas quiere poner {N}?
 Los vecinos votaron a favor de las placas solares de {N}. | ¿Aprobaron los vecinos las placas solares?; ¿Cómo votaron los vecinos? | ¿Cuándo se instalan las placas solares?; ¿Cuántos vecinos votaron en contra?; ¿Cuánto cuestan las placas solares?
+{N} abrió una incidencia por la lentitud del buscador. | ¿Alguien ha avisado de que el buscador va lento?; ¿De qué trata la incidencia de {N}? | ¿Está arreglado el buscador?; ¿Por qué va lento el buscador?; ¿Quién se encarga de la incidencia?
+El buscador se arregló añadiendo un índice. | ¿Cómo se arregló el buscador?; ¿Sigue lento el buscador? | ¿Quién arregló el buscador?; ¿Cuándo se añadió el índice?; ¿Cuánto tarda ahora el buscador?
+{N} quiere reescribir el importador en Go. | ¿Qué quiere hacer {N} con el importador?; ¿En qué lenguaje sería el nuevo importador? | ¿Está terminado el nuevo importador?; ¿En qué lenguaje está escrito hoy el importador?; ¿Por qué quiere reescribirlo {N}?
+El despliegue falló porque el disco estaba lleno. | ¿Por qué falló el despliegue?; ¿Qué le pasaba al disco? | ¿Ya se ha limpiado el disco?; ¿Quién hizo el despliegue?; ¿De qué tamaño es el disco?
+{N} pidió acceso a la base de datos de pruebas. | ¿Qué pidió {N}?; ¿A qué base de datos quiere entrar {N}? | ¿Tiene {N} acceso a la base de datos de pruebas?; ¿Qué le contestaron a {N}?; ¿Para qué necesita el acceso?
+A {N} le denegaron el acceso a la base de datos de pruebas. | ¿Tiene {N} acceso a la base de datos de pruebas?; ¿Qué respuesta recibió {N}? | ¿Por qué le denegaron el acceso?; ¿Quién tomó la decisión?
+Las contraseñas de producción se guardan en la bóveda, nunca en el repositorio. | ¿Dónde van las contraseñas de producción?; ¿Puedo subir una contraseña de producción al repositorio? | ¿Quién tiene acceso a la bóveda?; ¿Cada cuánto se cambian las contraseñas?
+La exportación nocturna empieza a las 2:30. | ¿A qué hora empieza la exportación nocturna?; ¿La exportación arranca antes de las tres? | ¿Cuánto dura la exportación nocturna?; ¿Dónde se guardan los archivos exportados?; ¿Quién la configuró?
+{N} midió el tiempo de arranque de la aplicación. | ¿Qué midió {N}?; ¿Alguien ha medido el arranque de la aplicación? | ¿Cuánto tarda en arrancar la aplicación?; ¿Con qué teléfono lo midió {N}?; ¿Es aceptable el tiempo de arranque?
+{N} prefiere cambios pequeños antes que uno grande. | ¿Debo dividir este cambio antes de enviárselo a {N}?; ¿De qué tamaño le gustan los cambios a {N}? | ¿Cuánto tarda {N} en revisar?; ¿Cuántos revisores quiere {N}?
+{N} envió la factura al cliente el día tres. | ¿Se ha enviado la factura al cliente?; ¿Cuándo envió {N} la factura? | ¿Ha pagado el cliente?; ¿De cuánto era la factura?; ¿Qué cliente era?
+El cliente pagó la factura con dos semanas de retraso. | ¿Pagó el cliente?; ¿Llegó el pago a tiempo? | ¿Cuánto pagó el cliente?; ¿Por qué se retrasó el cliente?
+{N} reservó un vuelo a Viena para el congreso. | ¿Cómo irá {N} al congreso?; ¿En qué ciudad es el congreso? | ¿A qué hora sale el vuelo de {N}?; ¿En qué hotel se aloja {N}?; ¿Va a dar {N} una charla?
+{N} propuso una charla para el congreso de Viena. | ¿Dónde quiere hablar {N}?; ¿Ha propuesto {N} una charla? | ¿Aceptaron la charla de {N}?; ¿De qué trata la charla?; ¿Cuánto dura la charla?
+La hermana de {N} es veterinaria en Burgos. | ¿A qué se dedica la hermana de {N}?; ¿Dónde trabaja la hermana de {N}? | ¿Cómo se llama la hermana de {N}?; ¿Vive {N} en Burgos?; ¿En qué trabaja {N}?
+{N} tiene dos gatos, Miso y Tofu. | ¿Cómo se llaman los gatos de {N}?; ¿Tiene mascotas {N}? | ¿Cuántos años tienen los gatos?; ¿Tiene perro {N}?; ¿De dónde sacó {N} los gatos?
+{N} llevó a Miso al veterinario el lunes. | ¿Adónde fue Miso el lunes?; ¿Quién llevó a Miso al veterinario? | ¿Qué le pasaba a Miso?; ¿Qué dijo el veterinario?; ¿Cuánto cobró el veterinario?
+{N} es alérgico a la penicilina. | ¿Qué medicamento debe evitar {N}?; ¿Puede tomar penicilina {N}? | ¿Qué le pasa a {N} si toma penicilina?; ¿Es {N} alérgico a los frutos secos?; ¿Quién es el médico de {N}?
+{N} se hizo un análisis de sangre el miércoles. | ¿Qué se hizo {N} el miércoles?; ¿Se ha hecho {N} un análisis? | ¿Qué salió en el análisis?; ¿Por qué necesitaba {N} el análisis?; ¿Dónde se lo hizo?
+{N} fue a ver un piso en la calle Mayor. | ¿Qué fue a ver {N}?; ¿En qué calle está el piso que vio {N}? | ¿Alquiló {N} el piso?; ¿Cuánto cuesta el piso?; ¿Le gustó el piso a {N}?
+{N} avisó al casero de que el grifo gotea. | ¿Sabe el casero lo del grifo?; ¿De qué avisó {N} al casero? | ¿Han arreglado el grifo?; ¿Qué dijo el casero?; ¿Qué grifo gotea?
+Un fontanero cambió el grifo el viernes. | ¿Sigue goteando el grifo?; ¿Quién cambió el grifo? | ¿Cuánto cobró el fontanero?; ¿Quién llamó al fontanero?
+La llave de repuesto la tiene el vecino del doce. | ¿Quién tiene la llave de repuesto?; ¿Dónde consigo una llave si me quedo fuera? | ¿Cómo se llama el vecino?; ¿Cuántas llaves de repuesto hay?
+{N} vendió la furgoneta vieja. | ¿Tiene {N} todavía la furgoneta?; ¿Qué vendió {N}? | ¿Cuánto le dieron por la furgoneta?; ¿Quién compró la furgoneta?; ¿Qué coche tiene ahora {N}?
+{N} pidió un préstamo al banco para el tejado. | ¿Qué le pidió {N} al banco?; ¿Para qué necesita dinero {N}? | ¿Le dieron el préstamo a {N}?; ¿Cuánto pidió {N}?; ¿Está terminado el tejado?
+{N} toca el violonchelo en una orquesta de aficionados. | ¿Qué instrumento toca {N}?; ¿Está {N} en una orquesta? | ¿Cuándo ensaya la orquesta?; ¿Desde cuándo toca {N}?; ¿Cómo se llama la orquesta?
+{N} nunca trabaja los viernes por la tarde. | ¿Puedo convocar a {N} el viernes a las cuatro?; ¿Cuándo libra siempre {N}? | ¿Por qué no trabaja {N} los viernes por la tarde?; ¿A qué hora empieza {N} por la mañana?
+La oficina se muda a la tercera planta en abril. | ¿Dónde estará la oficina desde abril?; ¿Se va a mudar la oficina? | ¿En qué planta está ahora la oficina?; ¿Por qué se muda la oficina?
+{N} entrevistó a tres personas para el puesto de diseño. | ¿A cuántas personas entrevistó {N}?; ¿Para qué puesto eran las entrevistas? | ¿Quién consiguió el puesto?; ¿Cuándo empieza la persona elegida?; ¿Cómo se llaman los candidatos?
+{N} dejó el trabajo y se va a fin de mes. | ¿Se queda {N} en la empresa?; ¿Cuándo es el último día de {N}? | ¿Adónde se va {N}?; ¿Quién sustituye a {N}?; ¿Por qué se va {N}?
+{N} comparó los precios de tres proveedores. | ¿Qué comparó {N}?; ¿Cuántos proveedores miró {N}? | ¿Qué proveedor es el más barato?; ¿Con cuál se quedó {N}?
+Elegimos el proveedor alemán porque era el más barato. | ¿Qué proveedor elegimos?; ¿Por qué elegimos al alemán? | ¿Cuánto nos cuesta el proveedor?; ¿Cuándo empieza el contrato?
+{N} olvidó el portátil en el tren. | ¿Qué perdió {N}?; ¿Dónde se dejó {N} el portátil? | ¿Recuperó {N} el portátil?; ¿Qué tren era?; ¿Había datos de clientes en el portátil?
+{N} preguntó si el ferry admite bicicletas. | ¿Qué quería saber {N} del ferry?; ¿Quién preguntó por las bicicletas? | ¿El ferry admite bicicletas?; ¿Cuánto cuesta llevar una bicicleta?; ¿Cuándo toma {N} el ferry?
+En el ferry las bicicletas viajan gratis. | ¿El ferry admite bicicletas?; ¿Cuánto pago por la bicicleta en el ferry? | ¿Cuánto paga un pasajero en el ferry?; ¿Cada cuánto sale el ferry?
+{N} subió el límite de reintentos. | ¿Qué cambió {N}?; ¿Es más alto que antes el límite de reintentos? | ¿Cuál es ahora el límite de reintentos?; ¿Por qué lo subió {N}?
+{N} sospecha que la fuga de memoria viene de la caché. | ¿De dónde cree {N} que viene la fuga de memoria?; ¿Tiene {N} alguna idea sobre la fuga? | ¿Está arreglada la fuga de memoria?; ¿Se ha confirmado que es la caché?
+La usuaria todavía no ha elegido entre el logo azul y el gris. | ¿Qué logo eligió la usuaria?; ¿Está decidido el logo? | ¿Cuándo va a decidir la usuaria?; ¿Quién dibujó los logos?
+{N} prometió enviar las cifras el jueves. | ¿Qué prometió {N}?; ¿Para cuándo deberían estar las cifras? | ¿Envió {N} las cifras?; ¿Qué dicen las cifras?
+El lanzamiento pasó de mayo a septiembre. | ¿Cuándo es el lanzamiento?; ¿Sigue siendo en mayo el lanzamiento? | ¿Por qué se cambió la fecha?; ¿Quién decidió el cambio?
+{N} le prestó a {M} la escalera grande. | ¿Quién tiene la escalera grande?; ¿De quién es la escalera que usa {M}? | ¿Cuándo devolverá {M} la escalera?; ¿Para qué quiere {M} la escalera?
+{N} toma leche de avena porque la de vaca le sienta mal. | ¿Por qué toma {N} leche de avena?; ¿Le pongo leche de vaca en el café a {N}? | ¿Qué marca de leche compra {N}?; ¿Toma azúcar {N}?
