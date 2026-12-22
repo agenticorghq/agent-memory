@@ -59,8 +59,8 @@ const TOOLS: &[ToolDef] = &[
     ToolDef {
         mcp_name: "memory_reflect",
         rpc_name: "Reflect",
-        description: "Record task outcome, distilled lesson, and helped / misled memory refs after completing work.",
-        schema: r#"{"type":"object","properties":{"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"lesson":{"type":"string","description":"Actionable lesson learned"},"helped":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that helped"},"misled":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that misled"}}}"#,
+        description: "Record task outcome, distilled lesson, and which recalled memory refs helped, misled or were irrelevant, after completing work.",
+        schema: r#"{"type":"object","properties":{"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"lesson":{"type":"string","description":"Actionable lesson learned"},"helped":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that helped"},"misled":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that were wrong and misled you"},"irrelevant":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that recall returned but had nothing to do with the task"}}}"#,
     },
     ToolDef {
         mcp_name: "memory_forget",

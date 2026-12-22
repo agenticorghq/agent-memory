@@ -83,6 +83,7 @@ def exercise(cli, root, env, schedule, trial):
             row.update(
                 ok=proc.returncode == 0 and body["ok"],
                 late="vector_late" in degraded,
+                degraded=degraded,
                 off=any(d.startswith("vector_") and d != "vector_late" for d in degraded),
                 elapsed=meta.get("elapsed_ms", 0),
                 tokens=meta.get("tokens", 0),
@@ -124,6 +125,8 @@ def run(args, root):
         sock.bind(("127.0.0.1", 0))
         address = f"127.0.0.1:{sock.getsockname()[1]}"
     command = [args.daemon, "serve", "--listen", address, "--download", "manual", "--model-dir", args.model]
+    if args.config:
+        command += ["--config", args.config]
     server = subprocess.Popen(command, env=home, cwd=root, stdout=subprocess.DEVNULL)
     try:
         for _ in range(300):
@@ -148,9 +151,13 @@ def run(args, root):
         rows = exercise(args.cli, root, env, args.schedule, args.trial)
         status = Path(f"/proc/{server.pid}/status").read_text().splitlines()
         peak = int(next(line.split()[1] for line in status if line.startswith("VmHWM:")))
+        after = int(next(line.split()[1] for line in status if line.startswith("VmRSS:")))
+        report = json.loads(
+            subprocess.check_output([args.daemon, "status", "--format", "json"], env=home, cwd=root, timeout=10)
+        )
         return dict(
             schedule=args.schedule, trial=args.trial, query_sha256=QUERY_HASHES[args.schedule],
-            daemon_peak_kib=peak, rows=rows,
+            daemon_peak_kib=peak, daemon_rss_kib=after, metrics=report["data"].get("metrics"), rows=rows,
         )
     finally:
         server.terminate()
@@ -168,12 +175,15 @@ def main():
         parser.add_argument("--" + name, type=lambda s: Path(s).resolve(strict=True), required=True)
     parser.add_argument("--schedule", choices=QUERY_HASHES, required=True)
     parser.add_argument("--trial", choices=(1, 2, 3), type=int, required=True)
+    parser.add_argument("--size", type=int, default=100000, help="memories in --store")
+    parser.add_argument("--config", type=lambda s: Path(s).resolve(strict=True), help="the daemon's config.toml")
     args = parser.parse_args()
-    marker = args.store / "populated-100000"
+    name = f"n{args.size}"
+    marker = args.store / f"populated-{args.size}"
     if not marker.is_file() or marker.read_text() != "ok" or any(p.is_symlink() for p in args.store.rglob("*")):
-        parser.error("--store must point to a stopped n100000 benchmark fixture without symlinks")
+        parser.error(f"--store must point to a stopped {name} benchmark fixture without symlinks")
     with tempfile.TemporaryDirectory() as work:
-        root = Path(work) / "n100000"
+        root = Path(work) / name
         shutil.copytree(args.store, root)
         result = run(args, root)
     result["daemon_sha256"] = hashlib.sha256(args.daemon.read_bytes()).hexdigest()

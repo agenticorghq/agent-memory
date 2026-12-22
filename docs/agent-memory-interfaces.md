@@ -669,7 +669,8 @@ written through the intake path with origin `remember` (the agent's own words, n
 `active` at once (no staging before P2), with `outcome`, `felt` and `intensity` as its calibrated
 self-report; `from` adds the `DERIVED_FROM` and `EXEMPLIFIES` links and a `reflected` event naming
 the evidence. Without a lesson, a self-report needs `from`: it is attached to those memories as late
-evidence and they are re-appraised. `helped` gives a use event (1.0); `misled` and `irrelevant` add
+evidence and they are re-appraised. With ratings but neither of them, the ratings count and `text`
+says that the outcome was not kept (v2.2; before, the whole call was refused). `helped` gives a use event (1.0); `misled` and `irrelevant` add
 no activation and leave a feedback mark for any question (F1, §8.14); `helped` clears the marks;
 `feedback_applied` counts the memories judged. Prompt mode (no arguments) is built in C5; `core`
 or `facet` answers `unsupported` (P3b's emergent identity).
