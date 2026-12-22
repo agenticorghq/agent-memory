@@ -79,8 +79,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         text.push_str(&format!("{} stores open\n", out.open_stores));
     }
     let verifier_state = match ctx.engine.verifier() {
-        Some(v) if v.ready() => "ready",
-        Some(_) => "loading",
+        Some(v) => v.state(),
         None => "disabled",
     };
     let curator_state = match ctx.engine.curator() {

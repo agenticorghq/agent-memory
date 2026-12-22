@@ -140,7 +140,7 @@ impl ExtractWorker {
                                 }
                             }
                             Ok(_) => {
-                                if engine.curator().is_some_and(|c| c.unload_if_idle()) {
+                                if engine.unload_idle_models() {
                                     let _ = agent_memory_platform::malloc_trim();
                                 }
                                 sleep_idle(&flag);

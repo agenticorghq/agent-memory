@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, IdSource, MemoryCurator, Reranker, Verifier};
+use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, Reranker, Verifier};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -280,6 +280,26 @@ impl Engine {
     pub fn with_curator(mut self, curator: Arc<dyn MemoryCurator>) -> Engine {
         self.curator = Some(curator);
         self
+    }
+
+    /// Frees the verifier and the curator if either sat idle past its limit. True when one did.
+    pub fn unload_idle_models(&self) -> bool {
+        let verifier = self.verifier().is_some_and(|v| v.unload_if_idle());
+        let curator = self.curator().is_some_and(|c| c.unload_if_idle());
+        verifier || curator
+    }
+
+    /// The state of each model. A change means one was loaded or unloaded since the last look.
+    pub fn model_states(&self) -> [&'static str; 3] {
+        [
+            match self.embedder().map(|e| e.state()) {
+                None => "none",
+                Some(EmbedderState::Ready) => "ready",
+                Some(_) => "not_loaded",
+            },
+            self.verifier().map_or("none", |v| v.state()),
+            self.curator().map_or("none", |c| c.state()),
+        ]
     }
 
     /// The background memory curator, if one is configured.

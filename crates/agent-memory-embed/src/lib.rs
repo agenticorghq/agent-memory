@@ -19,7 +19,9 @@ pub mod curator;
 #[cfg(feature = "download")]
 pub mod download;
 pub mod granite;
+mod idle;
 pub mod managed;
+pub mod managed_verifier;
 pub mod manifest;
 pub mod quant;
 pub mod qwen_gguf;

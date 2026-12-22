@@ -13,7 +13,7 @@
 //! Works identically across both 22M `MiniLM-L6-H384` and 4.4M `BERT-Tiny L2-H128` checkpoints.
 
 use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Verifier, VerifierScores};
@@ -495,6 +495,17 @@ pub struct BertVerifier {
 }
 
 impl BertVerifier {
+    /// Checks that `dir` holds a verifier this build can run, without reading the weights.
+    pub fn check_dir(dir: &Path) -> Result<(), EmbedError> {
+        let cfg = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
+        BertConfig::parse(&cfg).map_err(|e| err("config.json", e))?;
+        LabelMap::from_config(&cfg)?;
+        for file in ["model.safetensors", "tokenizer.json"] {
+            std::fs::File::open(dir.join(file)).map_err(|e| err(file, e))?;
+        }
+        Ok(())
+    }
+
     /// Loads `config.json`, `model.safetensors`, and `tokenizer.json` from `dir`.
     pub fn load(dir: &Path, max_len: usize, threads: usize, quant: WeightQuant) -> Result<Self, EmbedError> {
         let cfg_bytes = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
@@ -588,48 +599,6 @@ impl Verifier for BertVerifier {
             return Ok(None);
         };
         self.run_batch(pairs).map(Some)
-    }
-}
-
-/// Hot-swappable managed verifier slot for server startup.
-#[derive(Default)]
-pub struct ManagedVerifier {
-    slot: RwLock<Option<Arc<BertVerifier>>>,
-}
-
-impl ManagedVerifier {
-    pub fn new() -> Arc<Self> {
-        Arc::new(Self::default())
-    }
-
-    pub fn set(&self, v: BertVerifier) {
-        if let Ok(mut s) = self.slot.write() {
-            *s = Some(Arc::new(v));
-        }
-    }
-
-    fn get(&self) -> Option<Arc<BertVerifier>> {
-        self.slot.read().ok().and_then(|s| s.clone())
-    }
-}
-
-impl Verifier for ManagedVerifier {
-    fn ready(&self) -> bool {
-        self.get().is_some()
-    }
-
-    fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
-        match self.get() {
-            Some(v) => v.verify(pairs),
-            None => Err(EmbedError("the semantic verifier is not loaded".into())),
-        }
-    }
-
-    fn verify_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
-        match self.get() {
-            Some(v) => v.verify_within(pairs, max_wait),
-            None => Err(EmbedError("the semantic verifier is not loaded".into())),
-        }
     }
 }
 

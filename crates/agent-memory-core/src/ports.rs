@@ -308,8 +308,20 @@ pub struct VerifierScores {
 /// Replaces rule-based English syntax verifiers while `agent-memory-core` enforces deterministic
 /// privacy, trust, bi-temporal snapshot, entity-scope, and rule invariants.
 pub trait Verifier: Send + Sync {
-    /// Whether the verifier model is loaded and ready to score.
+    /// Whether the verifier can score. An idle-unloaded verifier is ready: it reloads on demand.
     fn ready(&self) -> bool;
+    /// For `Status`: `ready`, `unloaded` or `loading`.
+    fn state(&self) -> &'static str {
+        if self.ready() {
+            "ready"
+        } else {
+            "loading"
+        }
+    }
+    /// Frees the weights after the configured idle time. True when it did.
+    fn unload_if_idle(&self) -> bool {
+        false
+    }
     /// Batch-scores `(left, right)` text pairs; returns one [`VerifierScores`] per pair.
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError>;
     /// Bounded-wait batch scoring for latency-sensitive synchronous `Recall` reads.

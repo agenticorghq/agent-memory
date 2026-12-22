@@ -186,6 +186,20 @@ pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memor
     Ok(Arc::new(e))
 }
 
+/// An idle limit in minutes from `env`, else from the file's `key`. Zero keeps the model in memory.
+#[cfg(feature = "embed")]
+fn unload_after(file: &crate::config_file::FileConfig, env: &str, key: &str) -> Result<Option<std::time::Duration>, String> {
+    let minutes = match std::env::var(env) {
+        Ok(raw) if !raw.trim().is_empty() => Some(
+            raw.trim()
+                .parse::<u64>()
+                .map_err(|_| format!("{env} {raw:?}: expected non-negative integer minutes (0 = always loaded)"))?,
+        ),
+        _ => file.int(key).map(|n| n.max(0) as u64),
+    };
+    Ok(minutes.map(|m| std::time::Duration::from_secs(m.saturating_mul(60))))
+}
+
 fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
     let _ = models_dir;
     let mode = file.str("curator.mode");
@@ -216,21 +230,12 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                         .int("curator.threads")
                         .map(|n| n as usize)
                         .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
-                    let unload_after = match std::env::var(agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV) {
-                        Ok(raw) if !raw.trim().is_empty() => {
-                            let mins: u64 = raw.trim().parse().map_err(|_| {
-                                format!(
-                                    "{} {raw:?}: expected non-negative integer minutes (0 = always loaded)",
-                                    agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV
-                                )
-                            })?;
-                            std::time::Duration::from_secs(mins.saturating_mul(60))
-                        }
-                        _ => match file.int("curator.unload_after_minutes") {
-                            Some(mins) => std::time::Duration::from_secs((mins.max(0) as u64).saturating_mul(60)),
-                            None => agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER,
-                        },
-                    };
+                    let unload_after = unload_after(
+                        file,
+                        agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV,
+                        "curator.unload_after_minutes",
+                    )?
+                    .unwrap_or(agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER);
                     let curator = agent_memory_embed::curator::ManagedCurator::open(dir.clone(), max_tokens, threads, unload_after)
                         .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
@@ -401,7 +406,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         // Bound verifier thread pool to 2 threads (matching rerank_loader.rs::THREADS) so
         // 2-vCPU containers never oversubscribe across Granite + SQLite + Verifier.
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(2));
-        let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads, weight_quant(&cfg.file))
+        use agent_memory_embed::managed_verifier::{ManagedVerifier, DEFAULT_UNLOAD_AFTER, VERIFIER_UNLOAD_MINUTES_ENV};
+        // Reads that verify need the model at once; background work can wait for it to load.
+        let default = if engine.recall_config().verify_on_read {
+            std::time::Duration::ZERO
+        } else {
+            DEFAULT_UNLOAD_AFTER
+        };
+        let idle = unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?.unwrap_or(default);
+        let verifier = ManagedVerifier::open(dir.clone(), 160, threads, weight_quant(&cfg.file), idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
     }

@@ -6,12 +6,13 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use agent_memory_core::ports::{CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator};
 use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actions, SYSTEM_PROMPT};
 use tokenizers::Tokenizer;
 
+use crate::idle::IdleModel;
 use crate::qwen_gguf::{KvCache, QwenGguf};
 
 /// Environment variable pointing at a local quantized Curator GGUF model directory.
@@ -174,16 +175,6 @@ impl MemoryCurator for LocalSlmCurator {
     }
 }
 
-type CuratorLoader = Box<dyn Fn() -> Result<Arc<dyn MemoryCurator>, EmbedError> + Send + Sync>;
-
-struct ManagedState {
-    loaded: Option<Arc<dyn MemoryCurator>>,
-    last_use: Instant,
-    in_flight: usize,
-    loads: u64,
-    unloads: u64,
-}
-
 /// Lifecycle wrapper around [`LocalSlmCurator`] with lazy loading and idle unloading, mirroring
 /// [`crate::managed::ManagedEmbedder`].
 ///
@@ -192,21 +183,7 @@ struct ManagedState {
 ///   and releases weights back to the OS once idle with zero in-flight calls.
 /// - When `unload_after == 0`: eagerly loads weights at startup and keeps them permanently warm.
 pub struct ManagedCurator {
-    unload_after: Duration,
-    loader: CuratorLoader,
-    inner: Mutex<ManagedState>,
-    /// Single-flight guard for loading/unloading; lock order is always `load_gate` -> `inner`.
-    load_gate: Mutex<()>,
-}
-
-struct InFlightGuard<'a>(&'a ManagedCurator);
-
-impl Drop for InFlightGuard<'_> {
-    fn drop(&mut self) {
-        let mut g = self.0.lock_inner();
-        g.in_flight = g.in_flight.saturating_sub(1);
-        g.last_use = Instant::now();
-    }
+    model: IdleModel<dyn MemoryCurator>,
 }
 
 impl ManagedCurator {
@@ -230,93 +207,35 @@ impl ManagedCurator {
     where
         F: Fn() -> Result<Arc<dyn MemoryCurator>, EmbedError> + Send + Sync + 'static,
     {
-        let (loaded, loads) = if unload_after.is_zero() { (Some(loader()?), 1) } else { (None, 0) };
         Ok(Self {
-            unload_after,
-            loader: Box::new(loader),
-            inner: Mutex::new(ManagedState {
-                loaded,
-                last_use: Instant::now(),
-                in_flight: 0,
-                loads,
-                unloads: 0,
-            }),
-            load_gate: Mutex::new(()),
+            model: IdleModel::new(unload_after, loader)?,
         })
-    }
-
-    fn lock_inner(&self) -> std::sync::MutexGuard<'_, ManagedState> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Configured idle timeout (`Duration::ZERO` means stay permanently loaded).
     pub fn unload_after(&self) -> Duration {
-        self.unload_after
+        self.model.unload_after()
     }
 
     /// Whether the curator weights are currently resident in memory.
     pub fn is_loaded(&self) -> bool {
-        self.lock_inner().loaded.is_some()
+        self.model.is_loaded()
     }
 
     /// Number of times the model has been loaded (initial load + reloads after idle unload).
     pub fn loads(&self) -> u64 {
-        self.lock_inner().loads
+        self.model.loads()
     }
 
     /// Number of times the model has been unloaded due to idleness.
     pub fn unloads(&self) -> u64 {
-        self.lock_inner().unloads
+        self.model.unloads()
     }
 
     /// Unloads resident weights when no call is in flight and at least `idle` has elapsed since
     /// the last call completed. Returns `true` if weights were dropped.
     pub fn unload_if_idle_for(&self, idle: Duration) -> bool {
-        if idle.is_zero() {
-            return false;
-        }
-        let Ok(_gate) = self.load_gate.try_lock() else {
-            return false;
-        };
-        let dropped = {
-            let mut g = self.lock_inner();
-            if g.in_flight == 0 && g.loaded.is_some() && g.last_use.elapsed() >= idle {
-                g.unloads += 1;
-                g.loaded.take()
-            } else {
-                None
-            }
-        };
-        let released = dropped.is_some();
-        drop(dropped);
-        released
-    }
-
-    fn acquire(&self) -> Result<(Arc<dyn MemoryCurator>, InFlightGuard<'_>), EmbedError> {
-        {
-            let mut g = self.lock_inner();
-            if let Some(c) = g.loaded.clone() {
-                g.in_flight += 1;
-                g.last_use = Instant::now();
-                return Ok((c, InFlightGuard(self)));
-            }
-        }
-        let _gate = self.load_gate.lock().unwrap_or_else(|e| e.into_inner());
-        {
-            let mut g = self.lock_inner();
-            if let Some(c) = g.loaded.clone() {
-                g.in_flight += 1;
-                g.last_use = Instant::now();
-                return Ok((c, InFlightGuard(self)));
-            }
-        }
-        let fresh = (self.loader)()?;
-        let mut g = self.lock_inner();
-        g.loaded = Some(fresh.clone());
-        g.loads += 1;
-        g.in_flight += 1;
-        g.last_use = Instant::now();
-        Ok((fresh, InFlightGuard(self)))
+        self.model.unload_if_idle_for(idle)
     }
 }
 
@@ -326,20 +245,15 @@ impl MemoryCurator for ManagedCurator {
     }
 
     fn state(&self) -> &'static str {
-        if self.is_loaded() {
-            "ready"
-        } else {
-            "unloaded"
-        }
+        self.model.residency()
     }
 
     fn unload_if_idle(&self) -> bool {
-        self.unload_if_idle_for(self.unload_after)
+        self.model.unload_if_idle()
     }
 
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
-        let (curator, _guard) = self.acquire().map_err(|e| e.to_string())?;
-        curator.reconcile(observation, existing)
+        self.model.acquire().map_err(|e| e.to_string())?.reconcile(observation, existing)
     }
 }
 

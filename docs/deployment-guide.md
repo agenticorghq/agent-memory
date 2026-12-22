@@ -59,20 +59,27 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 
 ```toml
 [embedding]
-unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~195 MiB) to avoid ~1.4s idle reload spikes
+unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~90 MiB with INT8 weights) to avoid idle reload spikes
+quant = "int8"               # "bf16" holds the original weights at twice the size
 
 [recall]
 verify_on_read = false
+verifier_unload_after_minutes = 15  # Load on the first background check, unload after 15m idle; 0 = always loaded
 
 [curator]
 mode = "local"
 threads = 2                  # Keep background Curator from starving live Recall threads
 auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
-unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle (~324 MiB idle RSS); 0 = always warm
+unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle; 0 = always warm
 
 [worker]
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
+
+With the verifier and the curator idle, the daemon holds about **110 MiB** (`granite-r2` stays loaded).
+`verifier_unload_after_minutes` defaults to 15 here and to 0 (always loaded) with `verify_on_read = true`.
+If you set it there anyway, reads during a reload skip verification and report `verifier_late`.
+`AGENT_MEMORY_VERIFIER_UNLOAD_MINUTES` overrides the file.
 
 ### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
 - **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).

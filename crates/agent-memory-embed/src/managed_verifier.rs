@@ -1,0 +1,157 @@
+//! The verifier's life in a server: always in memory when reads need it, or loaded by the first
+//! background job and unloaded when idle (`[recall] verifier_unload_after_minutes`).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_memory_core::ports::{EmbedError, Verifier, VerifierScores};
+
+use crate::idle::IdleModel;
+use crate::quant::WeightQuant;
+use crate::verifier::BertVerifier;
+
+/// Overrides `recall.verifier_unload_after_minutes` (`0` keeps the verifier in memory).
+pub const VERIFIER_UNLOAD_MINUTES_ENV: &str = "AGENT_MEMORY_VERIFIER_UNLOAD_MINUTES";
+
+/// Idle time before the verifier unloads when reads do not use it.
+pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
+
+pub struct ManagedVerifier {
+    model: Arc<IdleModel<dyn Verifier>>,
+}
+
+impl ManagedVerifier {
+    /// Checks the model directory. With `unload_after` zero the model also loads now and stays.
+    pub fn open(dir: PathBuf, max_len: usize, threads: usize, quant: WeightQuant, unload_after: Duration) -> Result<Self, EmbedError> {
+        BertVerifier::check_dir(&dir)?;
+        Self::with_loader(unload_after, move || {
+            Ok(Arc::new(BertVerifier::load(&dir, max_len, threads, quant)?) as Arc<dyn Verifier>)
+        })
+    }
+
+    pub fn with_loader(
+        unload_after: Duration,
+        loader: impl Fn() -> Result<Arc<dyn Verifier>, EmbedError> + Send + Sync + 'static,
+    ) -> Result<Self, EmbedError> {
+        Ok(Self {
+            model: Arc::new(IdleModel::new(unload_after, loader)?),
+        })
+    }
+
+    pub fn is_loaded(&self) -> bool {
+        self.model.is_loaded()
+    }
+
+    /// Times the model was loaded, reloads included.
+    pub fn loads(&self) -> u64 {
+        self.model.loads()
+    }
+}
+
+impl Verifier for ManagedVerifier {
+    /// True while unloaded too: background work reloads the model when it needs it.
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn state(&self) -> &'static str {
+        self.model.residency()
+    }
+
+    fn unload_if_idle(&self) -> bool {
+        self.model.unload_if_idle()
+    }
+
+    fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+        self.model.acquire()?.verify(pairs)
+    }
+
+    /// A read does not wait about a second for a load: it goes on without the verifier
+    /// (`verifier_late`) while the model loads for the next one.
+    fn verify_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        if let Some(model) = self.model.loaded() {
+            return model.verify_within(pairs, max_wait);
+        }
+        let model = self.model.clone();
+        std::thread::Builder::new()
+            .name("am-verify-load".into())
+            .spawn(move || {
+                if let Err(e) = model.acquire().map(drop) {
+                    eprintln!("agent-memoryd: loading the verifier: {e}");
+                }
+            })
+            .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
+        Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Stub;
+
+    impl Verifier for Stub {
+        fn ready(&self) -> bool {
+            true
+        }
+
+        fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+            Ok(vec![VerifierScores::default(); pairs.len()])
+        }
+    }
+
+    fn slow_stub(unload_after: Duration, started: Arc<AtomicUsize>) -> ManagedVerifier {
+        ManagedVerifier::with_loader(unload_after, move || {
+            started.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(30));
+            Ok(Arc::new(Stub) as Arc<dyn Verifier>)
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn loads_once_for_concurrent_callers_unloads_when_idle_and_reloads() {
+        let started = Arc::new(AtomicUsize::new(0));
+        let v = slow_stub(Duration::from_millis(20), started.clone());
+        assert!(v.ready() && !v.is_loaded());
+        assert_eq!((v.state(), started.load(Ordering::SeqCst)), ("unloaded", 0));
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| assert_eq!(v.verify(&[("a", "b")]).unwrap().len(), 1));
+            }
+        });
+        assert_eq!((v.state(), v.loads(), started.load(Ordering::SeqCst)), ("ready", 1, 1));
+        std::thread::sleep(Duration::from_millis(30));
+        assert!(v.unload_if_idle());
+        assert!(!v.unload_if_idle() && !v.is_loaded());
+        v.verify(&[("a", "b")]).unwrap();
+        assert_eq!(v.loads(), 2);
+    }
+
+    #[test]
+    fn a_read_does_not_wait_for_the_load() {
+        let v = slow_stub(Duration::from_secs(60), Arc::default());
+        assert!(v.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().is_none());
+        // The load goes on: `verify` waits for that one instead of starting another.
+        v.verify(&[("a", "b")]).unwrap();
+        assert_eq!(v.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().unwrap().len(), 1);
+        assert_eq!(v.loads(), 1);
+    }
+
+    #[test]
+    fn a_zero_timeout_loads_at_once_and_stays() {
+        let v = slow_stub(Duration::ZERO, Arc::default());
+        assert!(v.is_loaded());
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(!v.unload_if_idle() && v.is_loaded());
+    }
+
+    #[test]
+    fn a_missing_directory_fails_at_startup() {
+        let e = ManagedVerifier::open("/nonexistent".into(), 160, 1, WeightQuant::Int8, DEFAULT_UNLOAD_AFTER).err();
+        assert!(e.unwrap().0.contains("config.json"));
+    }
+}
