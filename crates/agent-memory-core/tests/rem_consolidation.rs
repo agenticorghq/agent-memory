@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use agent_memory_core::model::enums::{Kind, Sensitivity, Trust as CoreTrust};
@@ -74,12 +74,17 @@ impl Embedder for TopicEmbedder {
 struct Curator {
     action: Option<fn(&str) -> CuratorAction>,
     asked: Mutex<Vec<(String, Vec<String>)>>,
+    /// Somebody asks to forget Elena Vance while the curator thinks.
+    forget_meanwhile: OnceLock<Arc<Engine>>,
 }
 
 impl MemoryCurator for Curator {
     fn reconcile(&self, new: &str, existing: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
         let texts = existing.iter().map(|e| e.text.clone()).collect();
         self.asked.lock().unwrap().push((new.into(), texts));
+        if let Some(engine) = self.forget_meanwhile.get() {
+            forget_elena(engine);
+        }
         Ok(self.action.iter().map(|a| a(&existing[0].r#ref)).collect())
     }
 }
@@ -107,7 +112,7 @@ impl Verifier for Eager {
 }
 
 struct Bank {
-    engine: Engine,
+    engine: Arc<Engine>,
     clock: Arc<VirtualClock>,
     ids: Arc<SeqIds>,
     curator: Arc<Curator>,
@@ -124,6 +129,19 @@ fn call<I: Message, O: Message + Default>(engine: &Engine, caller: &Caller, meth
     let r: Reply = engine.handle(caller, method, &b);
     assert!(r.ok(), "{method} failed: {:?}", r.raw().error);
     O::decode(r.raw().data.unwrap_or_default().as_slice()).unwrap()
+}
+
+fn forget_elena(engine: &Engine) {
+    let person = ForgetPerson {
+        person: "Elena Vance".into(),
+        ..Default::default()
+    };
+    let input = ForgetInput {
+        reason: "privacy request".into(),
+        target: Some(forget_input::Target::Person(person)),
+        ..Default::default()
+    };
+    let _: ForgetOutput = call(engine, &Caller::admin("adm"), "Forget", input);
 }
 
 impl Bank {
@@ -146,7 +164,7 @@ impl Bank {
         };
         let _: AgentCreateOutput = call(&engine, &Caller::admin("adm"), "AgentCreate", input);
         Bank {
-            engine,
+            engine: Arc::new(engine),
             clock,
             ids,
             curator,
@@ -461,22 +479,27 @@ fn memories_about_a_forgotten_person_are_not_read_or_merged() {
         b.remember_about("Elena keeps spare keys in the shed.", &["Elena Vance"]);
         b.remember_about("Elena has her spare keys in the shed.", &["Elena Vance"]);
         if forgotten {
-            let person = ForgetPerson {
-                person: "Elena Vance".into(),
-                ..Default::default()
-            };
-            let input = ForgetInput {
-                reason: "privacy request".into(),
-                target: Some(forget_input::Target::Person(person)),
-                ..Default::default()
-            };
-            let _: ForgetOutput = call(&b.engine, &Caller::admin("adm"), "Forget", input);
+            forget_elena(&b.engine);
         }
         b.clock.advance(HOUR).unwrap();
         let r = rem::run_round(&b.engine, &AGENT.to_string(), LONG).unwrap();
         let expected = if forgotten { (0, 0) } else { (1, 1) };
         assert_eq!((r.merged, b.curator.asked.lock().unwrap().len()), expected);
     }
+}
+
+#[test]
+fn a_person_forgotten_during_a_review_is_not_copied_into_a_lesson() {
+    let b = Bank::new(Some(procedure), None);
+    b.unrelated();
+    b.remember_about("Elena reset the router and the office came back.", &["Elena Vance"]);
+    b.remember_about("Elena reset the router again and the office came back.", &["Elena Vance"]);
+    let before = b.rows().len();
+    assert!(b.curator.forget_meanwhile.set(b.engine.clone()).is_ok());
+    b.clock.advance(HOUR).unwrap();
+    let r = rem::run_round(&b.engine, &AGENT.to_string(), LONG).unwrap();
+    assert_eq!(b.curator.asked.lock().unwrap().len(), 1);
+    assert_eq!((r.merged, r.procedures, b.rows().len()), (0, 0, before));
 }
 
 #[test]

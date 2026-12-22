@@ -92,7 +92,7 @@ jobs:
         run: |
           cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile --test abstain_reasons
           cargo test --locked -p agent-memory-testkit --test feedback_turns --test reflect --test reader_pressure
-          cargo test --locked -p agent-memory-core --features testkit --test inspect --test recall_deadline --test distill
+          cargo test --locked -p agent-memory-core --features testkit --test inspect --test recall_deadline --test distill --test rem_consolidation
           cargo test --locked -p agent-memory-proto --lib
           cargo test --locked -p agent-memory-embed --lib
           cargo test --locked -p agent-memory-extract

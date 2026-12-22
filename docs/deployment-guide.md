@@ -234,7 +234,8 @@ Or issue a short-lived (up to 24h) AMP token via `agent-memoryd token issue <age
 `agent-memory status --format json` (and AMP `Status`) exposes structured `metrics` with **zero raw memory text or secrets**:
 - `verbs`: per-verb call counts, p50/p95 latency (ms), and error-code counts (`Recall`, `Context`, `Remember`, `Capture`, `Reconcile`, `AgentDelete`, `AgentExport`, `AgentImport`, etc.).
 - `recall`: hit vs empty count, `answer_status` breakdown (`answerable`, `conflict`, `abstain`, `ambiguous`), `Reflect` `helped` vs `misled` counts, and background conflict/supersession totals.
-- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, process RSS (`rss_bytes`), and loaded model states.
+- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, background review rounds and what they closed, process RSS (`rss_bytes`), and loaded model states.
+- **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
 
 To alert on latency, run this on a schedule over the dogfood log (`[dogfood] log = true`). It exits 1
 when Recall is over a limit:
@@ -242,9 +243,6 @@ when Recall is over a limit:
 agent-memoryd dogfood report --since 1h --check-slo --max-p50-ms 25 --max-p95-ms 75 --max-vector-late-pct 1
 ```
 The same report counts why Recall abstained (`abstain_reasons`).
-
-- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, background review rounds and what they closed, process RSS (`rss_bytes`), and loaded model states.
-- **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
 
 ### Pre-Release Pilot vs Official Release Telemetry (`[dogfood]`)
 ```toml

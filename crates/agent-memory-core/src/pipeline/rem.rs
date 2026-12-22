@@ -27,6 +27,7 @@ use crate::model::enums::{Kind, Stage, Status, Tier};
 use crate::model::memory::PINNED_TAG;
 use crate::model::{short_ref, RefKind};
 use crate::ports::{CuratorAction, ExistingMemoryView, IdSource, MemoryCurator};
+use crate::read::privacy::Privacy;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 
@@ -225,6 +226,10 @@ fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m
             .collect();
         let (ids, closing) = (engine.ids().clone(), touched.clone());
         let (r, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+            // Somebody asked to forget it while the models ran: write no copy of it.
+            if !Privacy::load(txn)?.hidden_memories(txn, &closing)?.is_empty() {
+                return Ok(Review::default());
+            }
             // Somebody pinned it to keep it.
             if txn.memories(&closing)?.iter().any(|m| m.tags.iter().any(|t| t == PINNED_TAG)) {
                 return Ok(Review::default());

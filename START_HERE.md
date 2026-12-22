@@ -1,5 +1,19 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
+## In progress · `v2.2/performance-intelligence-ui` (not merged into `main`)
+
+All of WP-1 to WP-7 from the [v2.2 sprint plan](docs/plans/v2.2-two-day-sprint-handover.md) is on this branch.
+Read [the results](docs/plans/v2.2-results.md) first: they include the goals that were **missed**.
+
+- **New:** INT8 weights and SIMD attention, models that unload when idle (113 MiB idle, from 458),
+  reasons for each abstained Recall and `dogfood report --check-slo`, consolidation by mutual closest
+  match with an opt-in background review (`[curator] rem_interval_minutes`), and the opt-in
+  [Memory Explorer](apps/memory-ui/README.md) (`[inspect_http]`).
+- **"0 unsupported" in the text below does not mean "no wrong answers".** Questions answered although memory
+  had no answer are counted as `injected`; only `verifier-v4` sync on m19 has none.
+- **Next:** decide on the merge into `main`; write new sealed histories, since `m19-independent` has been
+  used to compare versions; make Recall under CPU load and synchronous verification faster.
+
 ## Current Active Branch · `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
 **`v2.1` is live on `main`** (squash-merged from `v2/semantic-memory`, which preserves the full development history alongside M19's preserved snapshot on `m19/semantic-recall-verification` at `1f5c09b`).
