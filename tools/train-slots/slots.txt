@@ -1489,3 +1489,827 @@ La caldera se revisa en otoño. | La caldera se revisa ahora en verano. | - | -
 O projetor da sala não ligava; trocar o cabo resolveu. | - | - | O projetor da sala voltou a não ligar e foi preciso trocar o cabo.
 O projetor da sala aqueceu demais; limpar o filtro resolveu. | - | - | O projetor da sala aqueceu outra vez demais até limparmos o filtro.
 O projetor da sala tem três anos. | - | - | -
+
+# The same statement about another day, place, group, purpose or part. Each one holds in its own case, so
+# they do not answer the same question, however alike they sound.
+
+@ en
+The Sonnblick bakery opens at six on weekdays. | The Sonnblick bakery now opens at five on weekdays. | The door sign says the Sonnblick bakery opens at seven on weekdays. | From Monday to Friday the Sonnblick bakery opens its doors at six.
+On Saturdays the Sonnblick bakery opens at seven. | Saturday opening at the Sonnblick bakery was moved to eight. | The website says the Sonnblick bakery opens at half past six on Saturdays. | The Sonnblick bakery opens at seven on a Saturday.
+On Sundays the Sonnblick bakery opens at nine. | The Sonnblick bakery stays shut on Sundays now. | - | -
+In August the Sonnblick bakery opens at ten. | From this year the Sonnblick bakery opens at eleven in August. | - | August hours at the Sonnblick bakery begin at ten.
+
+@ en
+The production database is backed up every hour. | The production database is backed up every ten minutes now. | The audit says the production database is backed up twice a day. | A backup of the production database is made hourly.
+The staging database is backed up once a week. | We back up the staging database every night now. | The script backs up the staging database once a month. | There is one backup of the staging database a week.
+The reporting database is backed up on the first of the month. | The reporting database is no longer backed up. | - | -
+The production database keeps its backups for 90 days. | Backups of the production database are kept for a year now. | The policy says backups of the production database are kept for 30 days. | -
+The staging database keeps its backups for a week. | Backups of the staging database are deleted after two days now. | - | Backups of the staging database are gone after seven days.
+
+@ en
+For the beginners, Coach Imani starts with ten minutes of stretching. | Coach Imani has the beginners start with a slow run now. | The course plan says the beginners start with a ball game under Coach Imani. | Ten minutes of stretching is how Coach Imani opens the beginners' class.
+For the advanced group, Coach Imani starts with sprints. | Coach Imani now starts the advanced group with rope skipping. | The course plan has the advanced group start with push-ups under Coach Imani. | -
+The seniors begin with breathing exercises under Coach Imani. | Coach Imani begins with balance exercises for the seniors now. | - | Coach Imani opens the seniors' hour with breathing exercises.
+The beginners train in the small hall. | The beginners have been moved to the gym upstairs. | The booking list puts the beginners in the big hall. | -
+The advanced group trains in the big hall. | The advanced group trains outside from now on. | - | You find the advanced group in the big hall.
+
+@ en
+On the ground floor the meeting rooms are named after rivers. | The meeting rooms on the ground floor were renamed after mountains. | The floor plan names the ground floor meeting rooms after cities. | -
+On the third floor the meeting rooms are named after painters. | The meeting rooms on the third floor just have numbers now. | - | Painters gave the third floor meeting rooms their names.
+The ground floor is cleaned on Tuesdays. | The ground floor is cleaned daily now. | The cleaning plan has the ground floor on Fridays. | Tuesday is cleaning day on the ground floor.
+The third floor is cleaned on Thursdays. | The third floor has been switched to Mondays for cleaning. | The cleaning plan has the third floor on Wednesdays. | -
+The basement is cleaned once a month. | - | - | Cleaning in the basement happens monthly.
+
+@ en
+When it rains, Ottilie takes the tram to work. | When it rains, Ottilie gets a lift from her neighbour now. | - | Ottilie goes to work by tram on rainy days.
+In dry weather Ottilie cycles to work. | In dry weather Ottilie walks to work these days. | - | Ottilie rides her bike to work when it is dry.
+Ottilie drives to the lake house. | Ottilie takes the train to the lake house now. | - | To get to the lake house, Ottilie takes the car.
+In winter Ottilie leaves home at seven. | This winter Ottilie leaves home at half past six. | Her calendar has Ottilie leaving home at eight in winter. | -
+In summer Ottilie leaves home at six. | Ottilie now leaves home at half past five in summer. | - | Six o'clock is when Ottilie leaves home in summer.
+
+@ en
+The left pump of the fountain runs at 40 percent. | The left pump of the fountain was turned up to 55 percent. | The control panel shows 60 percent for the left pump of the fountain. | -
+The right pump of the fountain runs at 75 percent. | The right pump of the fountain was turned down to 50 percent. | The control panel shows 90 percent for the right pump of the fountain. | 75 percent is the setting of the right pump of the fountain.
+The left pump of the fountain was made by Kessel. | The left pump of the fountain was swapped for one made by Orvik. | - | -
+The right pump of the fountain was made by Dunmore. | - | The plate on the right pump of the fountain says Halvard. | Dunmore built the right pump of the fountain.
+
+@ en
+For letters to the council, Benedek uses blue paper. | For letters to the council, Benedek uses plain white paper now. | - | Benedek writes to the council on blue paper.
+For letters to his family, Benedek uses yellow paper. | Benedek writes to his family on postcards now. | - | -
+Benedek signs business mail with his full name. | Benedek signs business mail with his initials now. | - | In business mail Benedek puts his full name at the end.
+Benedek signs private mail with Ben. | - | - | Private mail from Benedek ends with Ben.
+Benedek answers business mail in the morning. | Benedek has moved business mail to the afternoon. | - | -
+Benedek answers private mail on Sundays. | Benedek answers private mail every evening now. | - | Sunday is when Benedek replies to private mail.
+
+@ en
+The Birchwood tour for schools lasts one hour. | The Birchwood tour for schools now takes 90 minutes. | The leaflet says the Birchwood tour for schools lasts 45 minutes. | School classes spend one hour on the Birchwood tour.
+The Birchwood tour for adults lasts two hours. | The Birchwood tour for adults was cut to 75 minutes. | The leaflet says the Birchwood tour for adults lasts three hours. | -
+The Birchwood tour for schools starts at the harbour. | The Birchwood tour for schools starts at the museum now. | The leaflet has the Birchwood tour for schools starting at the station. | -
+The Birchwood tour for adults starts at the old mill. | The start of the Birchwood tour for adults was moved to the town gate. | - | Adults meet at the old mill for the Birchwood tour.
+The Birchwood tour in French runs on Fridays. | The Birchwood tour in French runs on Mondays now. | - | -
+The Birchwood tour in Italian runs on Sundays. | - | The poster says the Birchwood tour in Italian runs on Thursdays. | On Sundays there is a Birchwood tour in Italian.
+
+@ en
+The API allows free accounts 100 requests a minute. | Free accounts may now send the API 50 requests a minute. | The pricing page says the API allows free accounts 200 requests a minute. | With a free account you can send 100 requests a minute to the API.
+The API allows paid accounts 2,000 requests a minute. | The limit of the API for paid accounts was raised to 5,000 requests a minute. | The contract says the API allows paid accounts 3,000 requests a minute. | -
+Partners may send the API 10,000 requests a minute. | There is no request limit for partners in the API any more. | - | The API takes 10,000 requests a minute from partners.
+Free accounts get answers by mail within three days. | Free accounts get no support by mail any more. | - | -
+Paid accounts get answers by mail within four hours. | Paid accounts get answers by mail within one hour now. | The help page promises paid accounts an answer by mail within a day. | A mail from a paid account is answered in four hours or less.
+
+@ en
+Wilhelmina reads crime novels on the train. | On the train Wilhelmina does crosswords now. | - | Crime novels are what Wilhelmina reads on the train.
+Wilhelmina reads poems before she goes to sleep. | Wilhelmina reads the news before she goes to sleep now. | - | At bedtime Wilhelmina reads poetry.
+Wilhelmina listens to jazz while cooking. | Wilhelmina listens to podcasts while cooking these days. | - | -
+Wilhelmina listens to choir music while painting. | Wilhelmina wants silence while painting now. | - | When Wilhelmina paints, choir music is playing.
+Wilhelmina wears her glasses for driving. | Wilhelmina had her eyes lasered and drives without glasses. | Her licence says Wilhelmina needs contact lenses for driving. | -
+
+@ en
+The July invoice from Brightwell came to 480 euros. | Brightwell corrected the July invoice to 430 euros. | The bank shows 510 euros for the July invoice from Brightwell. | Brightwell billed us 480 euros for July.
+The August invoice from Brightwell came to 390 euros. | The August invoice from Brightwell was changed to 360 euros. | The ledger has the August invoice from Brightwell at 410 euros. | -
+The deposit for Brightwell was 200 euros. | Brightwell raised the deposit to 300 euros. | The contract puts the deposit for Brightwell at 250 euros. | We paid Brightwell a deposit of 200 euros.
+The July invoice from Brightwell was paid on the 12th. | - | The bank shows the July invoice from Brightwell paid on the 19th. | -
+The August invoice from Brightwell was paid on the 3rd. | - | The ledger says the August invoice from Brightwell was paid on the 8th. | We settled Brightwell's August invoice on the 3rd.
+
+@ en
+In the Oslo office lunch is at half past eleven. | Lunch in the Oslo office was moved to noon. | The intranet says lunch in the Oslo office is at one. | People in the Oslo office have lunch at 11:30.
+In the Seville office lunch is at two. | Lunch in the Seville office starts at half past two now. | The intranet says lunch in the Seville office is at three. | -
+In the Oslo office the coffee is free. | You have to pay for coffee in the Oslo office now. | - | -
+In the Seville office a coffee costs one euro. | Coffee is free in the Seville office since May. | - | You pay one euro for a coffee in the Seville office.
+Visitors to the Oslo office sign in at the front desk. | Visitors to the Oslo office sign in on a tablet now. | - | -
+Visitors to the Seville office are met at the gate. | - | - | At the Seville office somebody meets visitors at the gate.
+
+@ en
+For the spring edition the cover is green. | The cover of the spring edition was changed to white. | The proof shows the spring edition with a yellow cover. | The spring edition has a green cover.
+For the autumn edition the cover is brown. | The autumn edition gets a dark red cover instead. | The proof shows the autumn edition with an orange cover. | -
+The spring edition is printed in Leipzig. | The spring edition is printed in Brno from now on. | The order form says the spring edition is printed in Gdansk. | -
+The autumn edition is printed in Porto. | The autumn edition was given to a printer in Lille. | - | A printer in Porto makes the autumn edition.
+The spring edition has 64 pages. | The spring edition has grown to 80 pages. | The catalogue lists the spring edition with 72 pages. | There are 64 pages in the spring edition.
+The autumn edition has 96 pages. | The autumn edition was cut to 88 pages. | - | -
+
+@ en
+The inner door is opened with a key. | The inner door got a card reader, the key no longer works. | - | You need a key for the inner door.
+The outer door is opened with a code. | The outer door is opened with a phone app now. | The handbook says the outer door is opened with a key. | A code opens the outer door.
+The inner door is locked at eight in the evening. | The inner door is locked at six in the evening now. | The guard says the inner door is locked at nine in the evening. | -
+The outer door is locked at ten in the evening. | The outer door is locked at eleven in the evening now. | - | At ten in the evening the outer door gets locked.
+The garage door is never locked. | The garage door is locked at night since the break-in. | - | -
+
+@ en
+At home Caspian speaks Danish. | At home Caspian speaks English since his partner moved in. | - | Danish is spoken at Caspian's home.
+At work Caspian speaks German. | Caspian's team has switched to English at work. | - | Caspian talks German on the job.
+With his grandmother Caspian speaks Polish. | - | - | Caspian and his grandmother talk in Polish.
+Caspian drinks tea in the morning. | Caspian drinks hot water with lemon in the morning now. | - | -
+Caspian drinks beer at football matches. | Caspian drinks alcohol-free beer at football matches now. | - | A beer is what Caspian has at a football match.
+
+@ en
+The checkout service is deployed on Wednesdays. | The checkout service is deployed on Mondays now. | The runbook says the checkout service is deployed on Fridays. | Wednesday is deployment day for the checkout service.
+The search service is deployed on Tuesdays. | The search service is deployed several times a day now. | The runbook says the search service is deployed on Thursdays. | -
+Alerts of the checkout service go to Solvig. | Alerts of the checkout service go to the night team now. | The configuration sends alerts of the checkout service to Kasimir. | -
+Alerts of the search service go to Dariusz. | Alerts of the search service go to Yevgenia now. | - | Dariusz gets the alerts of the search service.
+The checkout service times out after two seconds. | The timeout of the checkout service was raised to five seconds. | The code has a timeout of ten seconds for the checkout service. | -
+The search service times out after 300 milliseconds. | The search service times out after 500 milliseconds now. | - | After 300 milliseconds the search service gives up.
+
+@ en
+For white bread, Tibor lets the dough rest for two hours. | Tibor lets the dough for white bread rest overnight now. | The recipe says the dough for white bread rests for one hour. | Tibor's dough for white bread rests two hours.
+For rye bread, Tibor lets the dough rest for a whole day. | Tibor gives the rye dough only ten hours now. | The recipe says rye dough rests for two days. | -
+Tibor bakes white bread at 230 degrees. | Tibor bakes white bread at 210 degrees now. | The recipe has white bread at 250 degrees. | -
+Tibor bakes rye bread at 180 degrees. | Tibor turned the oven up to 200 degrees for rye bread. | - | Rye bread goes into Tibor's oven at 180 degrees.
+Tibor sells white bread for three euros. | White bread from Tibor costs 3.50 euros now. | - | -
+Tibor sells rye bread for five euros. | - | The price list has Tibor's rye bread at 5.80 euros. | Five euros is what Tibor asks for a rye bread.
+
+@ en
+The first draft of the speech was written by Josephine. | - | The file says the first draft of the speech was written by Magnus. | Josephine wrote the speech's first draft.
+The final version of the speech was written by Radu. | - | The programme says the final version of the speech was written by Merete. | -
+The first draft of the speech was 20 minutes long. | - | The notes give the first draft of the speech 25 minutes. | -
+The final version of the speech is 12 minutes long. | The final version of the speech was cut to nine minutes. | - | The speech in its final version takes 12 minutes.
+
+@ en
+Guests under twelve pay four euros. | Guests under twelve get in for free now. | The sign says guests under twelve pay five euros. | The ticket for a child under twelve is four euros.
+Guests over 65 pay seven euros. | Guests over 65 pay nine euros now. | The sign says guests over 65 pay eight euros. | -
+All other guests pay twelve euros. | All other guests pay fourteen euros now. | The website says all other guests pay thirteen euros. | -
+On the last Friday of the month every guest pays two euros. | The two-euro Friday has been scrapped. | - | Two euros is the ticket price on the last Friday of the month.
+A group of ten pays 80 euros. | A group of ten pays 95 euros now. | - | -
+
+@ en
+The kitchen light turns on at sunset. | The kitchen light turns on when somebody comes in now. | The app shows the kitchen light turning on at 19:00. | At sunset the light in the kitchen goes on.
+The hallway light turns on when somebody comes in. | The hallway light stays on all night now. | - | -
+The kitchen light is set to warm white. | The kitchen light is set to cold white now. | The app shows the kitchen light set to blue. | -
+The hallway light is set to dim. | The hallway light is set to full brightness now. | - | In the hallway the light is dimmed.
+The porch light runs until midnight. | The porch light runs until two in the morning now. | - | -
+
+@ en
+During exams Philippa sleeps five hours a night. | Philippa sleeps seven hours a night during exams now. | - | In exam weeks Philippa gets five hours of sleep.
+During the holidays Philippa sleeps ten hours a night. | Philippa gets up early in the holidays now and sleeps seven hours. | - | -
+During exams Philippa studies at the library. | Philippa studies at a friend's place during exams now. | - | The library is where Philippa studies in exam weeks.
+On normal weeks Philippa studies in her room. | On normal weeks Philippa studies in a cafe these days. | - | -
+Philippa's maths exam is on 14 June. | Philippa's maths exam was moved to 21 June. | The noticeboard has Philippa's maths exam on 16 June. | -
+Philippa's biology exam is on 18 June. | Philippa's biology exam was moved to 2 July. | - | Philippa sits her biology exam on 18 June.
+
+@ en
+Version 2 of the exporter writes JSON. | Version 2 of the exporter was patched to write XML. | The changelog says version 2 of the exporter writes YAML. | The exporter writes JSON in version 2.
+Version 3 of the exporter writes Avro. | Version 3 of the exporter was switched to Protobuf before the release. | The changelog says version 3 of the exporter writes ORC. | -
+Version 2 of the exporter needs Python 3.8. | - | The readme says version 2 of the exporter needs Python 3.6. | -
+Version 3 of the exporter needs Python 3.11. | Version 3 of the exporter runs only on Python 3.12 now. | - | You need Python 3.11 for version 3 of the exporter.
+On Windows the exporter stores its settings in the registry. | On Windows the exporter stores its settings in a file now. | - | -
+On Linux the exporter stores its settings in a hidden folder. | - | - | The exporter keeps its settings in a hidden folder on Linux.
+
+@ en
+Rowena feeds the big dog twice a day. | Rowena feeds the big dog once a day now. | The feeding plan says the big dog is fed three times a day. | The big dog gets food from Rowena twice a day.
+Rowena feeds the small dog four times a day. | Rowena feeds the small dog twice a day now. | The feeding plan says the small dog is fed five times a day. | -
+The big dog sleeps in the shed. | The big dog sleeps in the house now. | - | -
+The small dog sleeps in Rowena's bed. | The small dog has its own basket now. | - | Rowena's bed is where the small dog sleeps.
+The big dog weighs 41 kilos. | The big dog is down to 37 kilos. | The vet's card has the big dog at 44 kilos. | -
+The small dog weighs 6 kilos. | The small dog weighs 7 kilos now. | - | At 6 kilos the small dog is light.
+
+@ en
+For meetings with clients the team uses Webex. | For meetings with clients the team uses Meet now. | The guide says the team uses Skype for meetings with clients. | Client meetings of the team are on Webex.
+For meetings among themselves the team uses a voice channel. | The team meets in person now when no client is there. | - | -
+The team writes to clients in English. | The team writes to clients in French now. | - | -
+The team writes its own notes in Dutch. | The team writes its own notes in English now. | - | Dutch is the language of the team's own notes.
+Clients in Asia are called before nine. | Clients in Asia are called after four in the afternoon now. | - | -
+Clients in America are called after three. | - | The guide says clients in America are called after five. | The team calls clients in America after three.
+
+@ en
+The northern field is planted with barley. | The northern field is planted with clover this year. | The map shows the northern field planted with oats. | Barley grows on the northern field.
+The southern field is planted with potatoes. | The southern field was turned into a meadow. | The map shows the southern field planted with beets. | -
+The northern field is watered at dawn. | The northern field is watered at night now. | - | -
+The southern field is not watered at all. | The southern field is watered twice a week now. | - | Nobody waters the southern field.
+The northern field belongs to Tancred. | Tancred sold the northern field to Edda. | The land register has the northern field under Volker. | -
+The southern field belongs to the parish. | - | The land register has the southern field under the state. | The parish owns the southern field.
+
+@ en
+Before the operation Leopold took blood thinners. | - | - | Leopold was on blood thinners before the operation.
+Since the operation Leopold takes painkillers. | Leopold has stopped taking the painkillers. | The chart has Leopold on antibiotics since the operation. | -
+On workdays Leopold walks 20 minutes. | On workdays Leopold walks an hour now. | - | Leopold's walk takes 20 minutes on a workday.
+At the weekend Leopold walks two hours. | At the weekend Leopold only walks half an hour now. | - | -
+Leopold's left knee hurts when he climbs stairs. | Leopold's left knee is fine again. | - | -
+Leopold's right knee hurts when it is cold. | - | - | Cold weather makes Leopold's right knee hurt.
+
+@ es
+Entre semana la piscina de Arlanza abre a las siete. | Entre semana la piscina de Arlanza abre ahora a las seis. | El cartel dice que la piscina de Arlanza abre a las ocho entre semana. | De lunes a viernes la piscina de Arlanza abre a las siete.
+Los domingos la piscina de Arlanza abre a las diez. | Los domingos la piscina de Arlanza ya no abre. | La web dice que la piscina de Arlanza abre a las once los domingos. | -
+Para niños la entrada a la piscina de Arlanza cuesta dos euros. | La entrada de niños a la piscina de Arlanza ha subido a tres euros. | - | Un niño paga dos euros en la piscina de Arlanza.
+Para adultos la entrada a la piscina de Arlanza cuesta cinco euros. | La entrada de adultos a la piscina de Arlanza cuesta ahora seis euros. | El folleto dice que la entrada de adultos a la piscina de Arlanza cuesta cuatro euros. | -
+
+@ es
+Con los clientes Eulalia habla catalán. | Con los clientes Eulalia habla ahora inglés. | - | Eulalia atiende a los clientes en catalán.
+Con sus hijos Eulalia habla gallego. | Con sus hijos Eulalia habla ahora castellano. | - | -
+Por la mañana Eulalia toma café solo. | Por la mañana Eulalia toma ahora un zumo. | - | El desayuno de Eulalia es un café solo.
+Por la noche Eulalia toma una infusión. | Por la noche Eulalia ya no toma nada. | - | -
+En invierno Eulalia corre en el gimnasio. | Este invierno Eulalia corre en la calle. | - | -
+En verano Eulalia corre por la playa. | En verano Eulalia corre ahora por el monte. | - | La playa es donde corre Eulalia en verano.
+
+@ es
+La copia de la base de clientes se hace cada noche. | La copia de la base de clientes se hace ahora cada hora. | El manual dice que la copia de la base de clientes se hace cada semana. | Cada noche se copia la base de clientes.
+La copia de la base de pedidos se hace los lunes. | La copia de la base de pedidos se hace ahora a diario. | El manual dice que la copia de la base de pedidos se hace los jueves. | -
+La base de clientes está en Fráncfort. | La base de clientes se ha pasado a Dublín. | El contrato dice que la base de clientes está en París. | -
+La base de pedidos está en Milán. | La base de pedidos se ha llevado a Varsovia. | - | En Milán está la base de pedidos.
+
+@ es
+Para la boda Anselmo lleva el traje gris. | Para la boda Anselmo lleva al final el traje negro. | - | Anselmo irá a la boda con el traje gris.
+Para la oficina Anselmo lleva camisa azul. | Para la oficina Anselmo lleva ahora camiseta. | - | -
+En casa Anselmo cocina con aceite. | En casa Anselmo cocina ahora al vapor. | - | En su casa Anselmo cocina con aceite.
+En el restaurante Anselmo cocina con mantequilla. | En el restaurante Anselmo cocina ahora sin grasa. | - | -
+
+@ es
+El grupo de la mañana ensaya en la sala verde. | El grupo de la mañana ensaya ahora en el sótano. | El horario pone al grupo de la mañana en la sala roja. | La sala verde es la del grupo de la mañana.
+El grupo de la tarde ensaya en la sala azul. | El grupo de la tarde se ha cambiado al teatro. | El horario pone al grupo de la tarde en la sala blanca. | -
+El grupo de la mañana lo dirige Casilda. | Al grupo de la mañana lo dirige ahora Efrén. | - | -
+El grupo de la tarde lo dirige Onofre. | Al grupo de la tarde lo dirige ahora Remedios. | - | Onofre dirige el grupo de la tarde.
+
+@ es
+La factura de marzo de Gráficas Tello fue de 210 euros. | Gráficas Tello corrigió la factura de marzo a 190 euros. | El banco muestra 230 euros por la factura de marzo de Gráficas Tello. | Gráficas Tello cobró 210 euros por marzo.
+La factura de abril de Gráficas Tello fue de 340 euros. | Gráficas Tello corrigió la factura de abril a 320 euros. | El libro pone 360 euros en la factura de abril de Gráficas Tello. | -
+La factura de marzo de Gráficas Tello se pagó el día 5. | - | El banco dice que la factura de marzo de Gráficas Tello se pagó el día 9. | -
+La factura de abril de Gráficas Tello se pagó el día 20. | - | - | El día 20 pagamos la factura de abril de Gráficas Tello.
+
+@ es
+Si llueve, la fiesta de Leocadia es en el garaje. | Si llueve, la fiesta de Leocadia se hace ahora en el salón. | - | Con lluvia, la fiesta de Leocadia se hace en el garaje.
+Si hace sol, la fiesta de Leocadia es en el jardín. | Si hace sol, la fiesta de Leocadia será en el parque. | - | -
+Los mayores se sientan en la mesa larga. | Los mayores se sientan ahora junto a la ventana. | - | -
+Los niños se sientan en la mesa redonda. | Los niños se sientan ahora en el suelo. | - | La mesa redonda es para los niños.
+
+@ pt
+De segunda a sexta a farmácia Lobélia abre às oito. | De segunda a sexta a farmácia Lobélia abre agora às sete. | O aviso diz que a farmácia Lobélia abre às nove de segunda a sexta. | Nos dias úteis a farmácia Lobélia abre às oito.
+Aos sábados a farmácia Lobélia abre às dez. | Aos sábados a farmácia Lobélia passou a abrir às onze. | O site diz que a farmácia Lobélia abre às nove e meia aos sábados. | -
+Em agosto a farmácia Lobélia fecha à uma. | Em agosto a farmácia Lobélia fecha agora às três. | - | -
+No Natal a farmácia Lobélia não abre. | No Natal a farmácia Lobélia abre agora de manhã. | - | A farmácia Lobélia está fechada no Natal.
+
+@ pt
+Com os colegas o Evaristo fala inglês. | Com os colegas o Evaristo fala agora português. | - | O Evaristo fala inglês com os colegas.
+Com a avó o Evaristo fala crioulo. | - | - | É em crioulo que o Evaristo fala com a avó.
+Para o trabalho o Evaristo vai de metro. | Para o trabalho o Evaristo vai agora de bicicleta. | - | O Evaristo apanha o metro para o trabalho.
+Para a casa dos pais o Evaristo vai de comboio. | Para a casa dos pais o Evaristo vai agora de carro. | - | -
+Ao almoço o Evaristo bebe água. | Ao almoço o Evaristo bebe agora sumo. | - | -
+Ao jantar o Evaristo bebe vinho. | Ao jantar o Evaristo deixou o vinho e bebe chá. | - | O Evaristo bebe vinho ao jantar.
+
+@ pt
+A bomba da frente trabalha a 30 por cento. | A bomba da frente foi posta a 45 por cento. | O painel mostra a bomba da frente a 50 por cento. | -
+A bomba de trás trabalha a 80 por cento. | A bomba de trás foi posta a 60 por cento. | O painel mostra a bomba de trás a 95 por cento. | A 80 por cento é que trabalha a bomba de trás.
+A bomba da frente é limpa todas as semanas. | A bomba da frente é agora limpa todos os dias. | - | -
+A bomba de trás é limpa uma vez por ano. | A bomba de trás é agora limpa duas vezes por ano. | - | Uma vez por ano limpa-se a bomba de trás.
+
+@ pt
+A turma dos pequenos tem natação às terças. | A turma dos pequenos tem agora natação às quintas. | O horário põe a natação da turma dos pequenos às segundas. | Terça é dia de natação para a turma dos pequenos.
+A turma dos grandes tem natação às sextas. | A turma dos grandes tem agora natação às quartas. | O horário põe a natação da turma dos grandes aos sábados. | -
+A turma dos pequenos é da professora Hermínia. | A turma dos pequenos passou para o professor Baltasar. | - | -
+A turma dos grandes é do professor Teodoro. | A turma dos grandes passou para a professora Zulmira. | A lista diz que a turma dos grandes é da professora Iolanda. | O professor Teodoro tem a turma dos grandes.
+
+@ pt
+A conta da luz de janeiro foi de 70 euros. | A conta da luz de janeiro foi corrigida para 64 euros. | O extrato mostra 75 euros para a conta da luz de janeiro. | Em janeiro pagámos 70 euros de luz.
+A conta da luz de fevereiro foi de 55 euros. | A conta da luz de fevereiro foi corrigida para 58 euros. | O extrato mostra 61 euros para a conta da luz de fevereiro. | -
+A conta da água de janeiro foi de 22 euros. | - | O recibo diz que a conta da água de janeiro foi de 27 euros. | -
+A conta da água de fevereiro foi de 19 euros. | - | - | Pagámos 19 euros de água em fevereiro.
+
+@ pt
+No servidor de testes o limite é de dez minutos. | No servidor de testes o limite passou a ser de cinco minutos. | A documentação dá ao servidor de testes um limite de quinze minutos. | O limite no servidor de testes são dez minutos.
+No servidor de produção o limite é de 30 segundos. | No servidor de produção o limite subiu para um minuto. | A documentação dá ao servidor de produção um limite de 20 segundos. | -
+O servidor de testes é reiniciado todas as noites. | O servidor de testes já não é reiniciado. | - | -
+O servidor de produção é reiniciado uma vez por mês. | O servidor de produção é agora reiniciado todas as semanas. | - | Uma vez por mês reinicia-se o servidor de produção.
+
+@ en
+For the morning auction, Gerlinde placed the catalogues on the long bench. | Gerlinde moved the catalogues for the morning auction to the counter. | The porter says Gerlinde placed the catalogues for the morning auction by the window. | Gerlinde put the morning auction's catalogues on the long bench.
+Gerlinde placed the catalogues for the night auction under the stairs. | The catalogues for the night auction were moved to the office by Gerlinde. | The porter says Gerlinde placed the catalogues for the night auction in the cloakroom. | -
+Gerlinde asked Rufus to check the catalogues. | Gerlinde has asked Sybil to check the catalogues instead. | - | Rufus was asked by Gerlinde to check the catalogues.
+Rufus keeps the auction hammer in the top drawer. | Rufus keeps the auction hammer in his coat now. | - | The top drawer is where Rufus keeps the auction hammer.
+The morning auction sells furniture. | The morning auction sells paintings now. | The advert says the morning auction sells carpets. | -
+The night auction sells jewellery. | The night auction sells watches from this month. | - | Jewellery is sold at the night auction.
+
+@ en
+Edwina gave the blue tent to the hikers from Trondheim. | Edwina took the blue tent back and gave the hikers from Trondheim the grey one. | The list says Edwina gave the hikers from Trondheim the red tent. | The hikers from Trondheim got the blue tent from Edwina.
+Edwina gave the green tent to the hikers from Malaga. | The hikers from Malaga swapped the green tent for a cabin. | The list says Edwina gave the hikers from Malaga the white tent. | -
+The hikers from Trondheim leave at dawn. | The hikers from Trondheim leave at noon now. | - | At dawn the hikers from Trondheim set off.
+The hikers from Malaga leave after breakfast. | The hikers from Malaga leave the day after now. | The board says the hikers from Malaga leave at six. | -
+Edwina charges hikers fifteen euros a night. | Edwina charges hikers eighteen euros a night now. | The website says Edwina charges hikers twelve euros a night. | -
+
+@ en
+At the Hillside clinic, Dr. Okoro sees patients on the first floor. | At the Hillside clinic, Dr. Okoro sees patients on the ground floor now. | The leaflet has Dr. Okoro on the second floor of the Hillside clinic. | Dr. Okoro's room at the Hillside clinic is on the first floor.
+At the Riverside clinic, Dr. Okoro sees patients in room 9. | At the Riverside clinic, Dr. Okoro has moved to room 14. | The leaflet has Dr. Okoro in room 11 of the Riverside clinic. | -
+Dr. Okoro is at the Hillside clinic on Mondays. | Dr. Okoro is at the Hillside clinic on Thursdays now. | - | On Mondays you find Dr. Okoro at the Hillside clinic.
+Dr. Okoro is at the Riverside clinic on Wednesdays. | Dr. Okoro no longer works at the Riverside clinic. | The website says Dr. Okoro is at the Riverside clinic on Fridays. | -
+The Hillside clinic takes walk-in patients. | The Hillside clinic only takes patients with an appointment now. | - | -
+
+@ en
+Hyacinth booked the small bus for the trip of the chess club. | Hyacinth changed the booking for the chess club trip to a big bus. | The invoice says a van was booked for the trip of the chess club. | The chess club's trip is by small bus, booked by Hyacinth.
+Hyacinth booked the big bus for the trip of the rowing club. | Hyacinth cancelled the bus for the rowing club, they go by train. | The invoice says two small buses were booked for the trip of the rowing club. | -
+The chess club leaves from the town hall. | The chess club leaves from the school now. | - | The town hall is where the chess club's trip starts.
+The rowing club leaves from the boathouse. | - | The letter says the rowing club leaves from the station. | -
+The chess club is back at six in the evening. | The chess club will only be back at nine in the evening. | - | -
+The rowing club is back on Sunday night. | The rowing club stays a day longer and is back on Monday. | - | On Sunday night the rowing club returns.
+
+@ en
+In the English version of the form the date comes first. | In the English version of the form the name comes first now. | The style guide says the address comes first in the English version of the form. | The English form begins with the date.
+In the Arabic version of the form the name comes first. | In the Arabic version of the form the date comes first now. | - | -
+The English version of the form was approved by Lucinda. | - | The file says the English version of the form was approved by Desmond. | Lucinda approved the form's English version.
+The Arabic version of the form was approved by Tariq. | - | - | It was Tariq who approved the Arabic version of the form.
+The English version of the form has two pages. | The English version of the form was squeezed onto one page. | - | -
+The Arabic version of the form has three pages. | The Arabic version of the form has four pages now. | The archive says the Arabic version of the form has five pages. | -
+
+@ en
+Until the bridge opens, Marguerite goes to work by ferry. | - | - | Marguerite takes the ferry to work as long as the bridge is closed.
+Once the bridge opens, Marguerite will go to work by car. | Marguerite will go by bicycle once the bridge opens. | - | -
+The ferry leaves from the east bank at half past seven. | From the east bank the ferry leaves at a quarter past seven now. | The harbour office says the ferry leaves the east bank at eight. | -
+The ferry leaves from the west bank at five. | From the west bank the ferry leaves at six now. | - | Five o'clock is when the ferry leaves the west bank.
+A single ticket for the ferry is two euros. | A single ticket for the ferry is 2.80 euros now. | - | -
+A monthly ticket for the ferry is 45 euros. | A monthly ticket for the ferry is 52 euros now. | The machine shows 48 euros for a monthly ticket for the ferry. | You pay 45 euros a month for the ferry.
+
+@ en
+For the wedding cake Isidora uses almond flour. | For the wedding cake Isidora uses wheat flour after all. | - | The wedding cake Isidora makes has almond flour in it.
+For the birthday cake Isidora uses oat flour. | For the birthday cake Isidora uses rice flour now. | The recipe card says corn flour for Isidora's birthday cake. | -
+The wedding cake has five layers. | The wedding cake was reduced to three layers. | The order says the wedding cake has four layers. | -
+The birthday cake has two layers. | The birthday cake gets a third layer. | - | There are two layers in the birthday cake.
+The wedding cake is picked up on Friday. | The wedding cake is picked up on Saturday morning now. | - | -
+The birthday cake is delivered on Tuesday. | The birthday cake is picked up instead of delivered. | The order says the birthday cake is delivered on Wednesday. | On Tuesday the birthday cake gets delivered.
+
+@ en
+The warehouse in Antwerp stores fruit. | The warehouse in Antwerp stores fish now. | The register says the warehouse in Antwerp stores flowers. | Fruit is kept in the Antwerp warehouse.
+The warehouse in Genoa stores tiles. | The warehouse in Genoa was emptied and stores nothing now. | The register says the warehouse in Genoa stores glass. | -
+The warehouse in Antwerp is run by Marit. | The warehouse in Antwerp is run by Pieter now. | - | -
+The warehouse in Genoa is run by Fabrizio. | The warehouse in Genoa is run by his sister Loredana now. | - | Fabrizio is in charge of the warehouse in Genoa.
+In Antwerp the night shift has six people. | In Antwerp the night shift has four people now. | - | -
+In Genoa the night shift has two people. | In Genoa there is no night shift any more. | The plan shows three people on the night shift in Genoa. | -
+
+@ en
+As a referee, Lazlo wears black. | As a referee, Lazlo wears yellow this season. | - | Lazlo is in black when he referees.
+As a player, Lazlo wears number 14. | As a player, Lazlo wears number 5 now. | The team sheet has Lazlo down as number 8. | -
+Lazlo referees youth matches on Saturdays. | Lazlo referees youth matches on Sundays now. | - | -
+Lazlo plays for the veterans on Wednesdays. | Lazlo has stopped playing for the veterans. | The club page says Lazlo plays for the veterans on Fridays. | Wednesday is when Lazlo plays with the veterans.
+For refereeing Lazlo gets 30 euros a match. | For refereeing Lazlo gets 40 euros a match now. | - | -
+
+@ en
+On the test phones the app starts in two seconds. | On the test phones the app starts in one second now. | The report says the app starts in four seconds on the test phones. | The test phones start the app in two seconds.
+On old tablets the app starts in nine seconds. | On old tablets the app starts in five seconds since the update. | The report says the app starts in twelve seconds on old tablets. | -
+On the test phones the app needs 80 megabytes. | On the test phones the app needs 60 megabytes now. | - | -
+On old tablets the app needs 150 megabytes. | - | - | The app takes up 150 megabytes on old tablets.
+The German text of the app was checked by Ottokar. | - | The credits say the German text of the app was checked by Helga. | -
+The Japanese text of the app was checked by Haruki. | - | - | Haruki went through the app's Japanese text.
+
+@ en
+Clementine keeps the spare fuse of the van in the glove box. | Clementine keeps the spare fuse of the van in the workshop now. | - | In the van's glove box is Clementine's spare fuse.
+Clementine keeps the spare fuse of the boat in a tin. | Clementine used up the spare fuse of the boat. | The checklist says the spare fuse of the boat is under the seat. | -
+Clementine washes the van every month. | Clementine has the van washed at the garage now. | - | -
+Clementine washes the boat once a year. | - | - | The boat gets one wash a year from Clementine.
+The van is insured with Albion. | The van is insured with Corvus now. | The papers say the van is insured with Meridian. | -
+The boat is insured with Nautica. | The boat is no longer insured. | - | Nautica insures the boat.
+
+@ en
+The first round of interviews is done by phone. | The first round of interviews is done by video now. | The handbook says the first round of interviews is done in writing. | Interviews start with a phone round.
+The second round of interviews is done in the office. | The second round of interviews is done online now. | - | -
+The first round of interviews is led by Perpetua. | The first round of interviews is led by Quentin now. | - | Perpetua leads the first round of interviews.
+The second round of interviews is led by the head of the department. | - | The handbook says the second round of interviews is led by the director. | -
+The first round of interviews takes 20 minutes. | The first round of interviews takes 40 minutes now. | - | -
+The second round of interviews takes half a day. | The second round of interviews takes two hours now. | - | Half a day is what the second round of interviews takes.
+
+@ en
+Barnaby waters the ferns every other day. | Barnaby waters the ferns once a week now. | The note says the ferns are watered daily. | The ferns get water from Barnaby every second day.
+Barnaby waters the cacti once a month. | Barnaby waters the cacti every two months now. | The note says the cacti are watered every week. | -
+The ferns stand in the bathroom. | The ferns stand in the bedroom now. | - | -
+The cacti stand on the south window. | The cacti were moved to the balcony. | - | On the south window you find the cacti.
+Barnaby bought the ferns at the market. | - | The receipt says Barnaby bought the ferns online. | -
+Barnaby got the cacti from his aunt. | - | - | The cacti are a gift from Barnaby's aunt.
+
+@ en
+Seraphina's flight to Tallinn leaves at 8:15. | Seraphina's flight to Tallinn was moved to 10:40. | The app shows 9:05 for Seraphina's flight to Tallinn. | At 8:15 Seraphina's plane to Tallinn takes off.
+Seraphina's flight back leaves at 19:30. | Seraphina's flight back was moved to 21:10. | The app shows 18:50 for Seraphina's flight back. | -
+On the way to Tallinn Seraphina sits by the window. | On the way to Tallinn Seraphina has an aisle seat now. | - | -
+On the way back Seraphina sits in row 22. | On the way back Seraphina sits in row 6 now. | - | Row 22 is Seraphina's on the way back.
+In Tallinn Seraphina stays at a hostel. | In Tallinn Seraphina stays with friends now. | The booking says Seraphina stays at a hotel in Tallinn. | -
+
+@ en
+Class 4b has swimming with Mr. Sandberg. | Class 4b has swimming with Ms. Abara now. | The plan has class 4b swimming with Mr. Petit. | Mr. Sandberg teaches class 4b swimming.
+Class 5a has swimming with Ms. Tanaka. | Class 5a has judo instead of swimming now. | The plan has class 5a swimming with Ms. Kato. | -
+Class 4b has 22 pupils. | Class 4b has 24 pupils since the new year. | - | There are 22 pupils in class 4b.
+Class 5a has 27 pupils. | Class 5a has 25 pupils now. | The register shows 29 pupils in class 5a. | -
+Class 4b goes to the farm in June. | Class 4b goes to the farm in September now. | - | -
+Class 5a goes to the coast in May. | - | The letter says class 5a goes to the coast in April. | In May class 5a travels to the coast.
+
+@ en
+The red folder holds the contracts. | The contracts were moved from the red folder, it holds receipts now. | The index says the red folder holds the plans. | Contracts are kept in the red folder.
+The black folder holds the tax papers. | The black folder holds the insurance papers now. | - | -
+The red folder is in the safe. | The red folder is on the shelf in the hall now. | The index has the red folder in the cellar. | -
+The black folder is with the accountant. | The accountant has returned the black folder, it is in the office. | - | The accountant has the black folder.
+Only Ludmila may open the red folder. | Everybody on the board may open the red folder now. | - | -
+
+@ en
+For small orders shipping costs six euros. | For small orders shipping costs eight euros now. | The banner says shipping costs four euros for small orders. | Small orders are shipped for six euros.
+For orders over 100 euros shipping is free. | Shipping for orders over 100 euros costs three euros now. | - | -
+Orders from Switzerland take a week. | Orders from Switzerland take three days now. | The help page says orders from Switzerland take two weeks. | A week is what an order from Switzerland takes.
+Orders from Austria take two days. | Orders from Austria take four days at the moment. | The help page says orders from Austria take one day. | -
+Books can be returned within 14 days. | Books can be returned within 30 days now. | - | -
+Clothes can be returned within 60 days. | Clothes can no longer be returned. | The terms say clothes can be returned within 45 days. | You have 60 days to return clothes.
+
+@ en
+Archibald takes the white pills with food. | Archibald takes the white pills on an empty stomach now. | The leaflet says the white pills are taken before bed. | The white pills go with a meal for Archibald.
+Archibald takes the pink pills before bed. | Archibald takes the pink pills at noon now. | - | -
+Archibald needs two white pills a day. | The doctor cut the white pills to one a day for Archibald. | The chart says three white pills a day for Archibald. | -
+Archibald needs half a pink pill a day. | Archibald needs a whole pink pill a day now. | - | Half a pink pill a day is Archibald's dose.
+The white pills are for his heart. | - | - | Archibald's white pills treat his heart.
+The pink pills are for his sleep. | - | The chart says the pink pills are for his stomach. | -
+
+@ en
+Zelda invited the neighbours to the housewarming. | - | - | The neighbours were invited to the housewarming by Zelda.
+Zelda invited only her family to the christening. | Zelda has invited her colleagues to the christening too. | - | -
+The housewarming starts at seven in the evening. | The housewarming starts at five in the afternoon now. | The invitation says the housewarming starts at eight in the evening. | -
+The christening starts at eleven in the morning. | The christening starts at one in the afternoon now. | The parish letter says the christening starts at ten in the morning. | Eleven in the morning is when the christening begins.
+For the housewarming Zelda ordered pizza. | For the housewarming Zelda is cooking after all. | - | -
+For the christening Zelda ordered a buffet. | Zelda changed the christening buffet to coffee and cake. | - | A buffet is ordered for the christening.
+
+@ en
+Alphonse lent his drill to Coralie. | Coralie has given the drill back to Alphonse. | - | Coralie has Alphonse's drill on loan.
+Alphonse lent his ladder to the caretaker. | Alphonse got his ladder back from the caretaker. | The caretaker says Alphonse lent the ladder to the painters. | -
+Coralie wants the drill for her bookshelf. | - | - | The drill is for Coralie's bookshelf.
+The caretaker asked Coralie to lock the shed. | The caretaker asked Alphonse to lock the shed instead. | - | Coralie was told by the caretaker to lock the shed.
+Coralie keeps the shed key on a hook. | Coralie keeps the shed key in her purse now. | The caretaker says Coralie keeps the shed key under the mat. | -
+
+@ es
+Para la clase de los pequeños, Griselda reservó el aula 3. | Griselda cambió la clase de los pequeños al aula 6. | El tablón pone la clase de los pequeños en el aula 1. | Griselda tiene reservada el aula 3 para los pequeños.
+Para la clase de los mayores, Griselda reservó el aula 8. | Griselda cambió la clase de los mayores al laboratorio. | El tablón pone la clase de los mayores en el aula 9. | -
+La clase de los pequeños dura 40 minutos. | La clase de los pequeños dura ahora media hora. | - | -
+La clase de los mayores dura hora y media. | La clase de los mayores dura ahora dos horas. | - | Hora y media es lo que dura la clase de los mayores.
+Griselda pidió a Fermín que trajera las tizas. | Griselda pidió al final a Nuria que trajera las tizas. | - | -
+
+@ es
+En el almacén de Vigo se guardan muebles. | En el almacén de Vigo se guarda ahora ropa. | El inventario dice que en el almacén de Vigo se guardan juguetes. | Los muebles están en el almacén de Vigo.
+En el almacén de Huelva se guardan conservas. | El almacén de Huelva está ahora vacío. | - | -
+El almacén de Vigo lo lleva Amparo. | El almacén de Vigo lo lleva ahora Ildefonso. | - | Amparo es la encargada del almacén de Vigo.
+El almacén de Huelva lo lleva Gonzalo. | El almacén de Huelva lo lleva ahora su hijo. | El directorio dice que el almacén de Huelva lo lleva Asunción. | -
+
+@ es
+El vuelo de ida de Rosaura sale a las nueve. | El vuelo de ida de Rosaura sale ahora a las once. | La aplicación da las diez para el vuelo de ida de Rosaura. | A las nueve despega Rosaura a la ida.
+El vuelo de vuelta de Rosaura sale a las siete de la tarde. | El vuelo de vuelta de Rosaura sale ahora a las cinco de la tarde. | La aplicación da las ocho de la tarde para el vuelo de vuelta de Rosaura. | -
+A la ida Rosaura lleva una maleta. | A la ida Rosaura solo lleva ahora una mochila. | - | -
+A la vuelta a Rosaura la recoge su hermano. | A la vuelta Rosaura coge ahora un taxi. | - | El hermano de Rosaura la recoge a la vuelta.
+
+@ es
+El perro grande de Hilario come una vez al día. | El perro grande de Hilario come ahora dos veces al día. | La ficha dice que el perro grande de Hilario come tres veces al día. | -
+El perro pequeño de Hilario come cuatro veces al día. | El perro pequeño de Hilario come ahora tres veces al día. | - | Cuatro veces al día come el perro pequeño de Hilario.
+El perro grande duerme en el patio. | El perro grande duerme ahora en la cocina. | - | -
+El perro pequeño duerme en el sofá. | El perro pequeño duerme ahora en su cesta. | - | El sofá es la cama del perro pequeño.
+
+@ pt
+Para o grupo da manhã, a Dalila marcou a sala 2. | A Dalila mudou o grupo da manhã para a sala 5. | O quadro põe o grupo da manhã na sala 4. | A sala 2 está marcada pela Dalila para o grupo da manhã.
+Para o grupo da noite, a Dalila marcou a sala 7. | A Dalila mudou o grupo da noite para o auditório. | O quadro põe o grupo da noite na sala 9. | -
+O grupo da manhã tem doze pessoas. | O grupo da manhã tem agora quinze pessoas. | - | -
+O grupo da noite tem seis pessoas. | O grupo da noite tem agora nove pessoas. | A lista mostra oito pessoas no grupo da noite. | São seis pessoas no grupo da noite.
+A Dalila pediu ao Gaspar que abrisse o portão. | A Dalila pediu afinal à Noémia que abrisse o portão. | - | -
+
+@ pt
+No armazém de Setúbal guardam-se vinhos. | No armazém de Setúbal guarda-se agora azeite. | O inventário diz que no armazém de Setúbal se guardam móveis. | Os vinhos estão no armazém de Setúbal.
+No armazém de Bragança guardam-se livros. | O armazém de Bragança está agora vazio. | - | -
+O armazém de Setúbal é gerido pela Quitéria. | O armazém de Setúbal é agora gerido pelo Leandro. | - | A Quitéria gere o armazém de Setúbal.
+O armazém de Bragança é gerido pelo Abílio. | O armazém de Bragança é agora gerido pela filha dele. | A lista diz que o armazém de Bragança é gerido pela Salomé. | -
+
+@ pt
+O comboio de ida da Felismina parte às sete. | O comboio de ida da Felismina parte agora às nove. | A aplicação dá as oito para o comboio de ida da Felismina. | Às sete parte a Felismina na ida.
+O comboio de volta da Felismina parte às seis da tarde. | O comboio de volta da Felismina parte agora às oito da noite. | A aplicação dá as cinco da tarde para o comboio de volta da Felismina. | -
+Na ida a Felismina leva o cão. | Na ida a Felismina deixa agora o cão com a vizinha. | - | -
+Na volta a Felismina traz os livros. | - | - | Os livros vêm com a Felismina na volta.
+
+@ pt
+Os comprimidos brancos o Horácio toma ao pequeno-almoço. | Os comprimidos brancos o Horácio toma agora ao almoço. | O folheto diz que os comprimidos brancos se tomam à noite. | Ao pequeno-almoço o Horácio toma os comprimidos brancos.
+Os comprimidos azuis o Horácio toma antes de dormir. | Os comprimidos azuis o Horácio toma agora à tarde. | - | -
+O Horácio precisa de dois comprimidos brancos por dia. | O Horácio precisa agora de um comprimido branco por dia. | A ficha dá ao Horácio três comprimidos brancos por dia. | -
+O Horácio precisa de meio comprimido azul por dia. | O Horácio precisa agora de um comprimido azul inteiro por dia. | - | Meio comprimido azul por dia é a dose do Horácio.
+
+# Two people or papers that each say something about the same occasion, and the same two about another one. They
+# disagree only where the occasion is the same.
+
+@ en
+The guard says the side gate was open on Monday night. | - | The camera shows that the side gate stayed shut all Monday night. | According to the guard, nobody had closed the side gate on Monday night.
+The guard says the side gate was shut on Tuesday night. | - | A neighbour saw the side gate standing open on Tuesday night. | -
+The guard says two vans were parked in the yard on Monday night. | - | The camera shows four vans in the yard on Monday night. | -
+The guard counted nine bicycles in the shed on Tuesday morning. | - | The caretaker's list has six bicycles in the shed on Tuesday morning. | Nine bicycles stood in the shed on Tuesday morning, by the guard's count.
+The guard's book says the alarm went off once in March. | - | The alarm company's letter says the alarm went off three times in March. | -
+
+@ en
+Hortensia's diary says it rained on the whole trip to Skye. | - | Hortensia's brother remembers that it was dry on the whole trip to Skye. | It rained all through the Skye trip, Hortensia wrote in her diary.
+Hortensia's diary says the trip to Skye took five days. | - | The hotel bill shows three nights for the trip to Skye, not five days. | -
+Hortensia's diary says the trip to Jersey took a week. | - | Her brother says the trip to Jersey took ten days. | -
+Hortensia's brother says they saw seals on the trip to Skye. | - | Hortensia says they never saw a seal on the trip to Skye. | There were seals to be seen on the Skye trip, Hortensia's brother says.
+The photo album dates the trip to Jersey to 1998. | - | The ferry ticket dates the trip to Jersey to 2001. | -
+
+@ en
+The waiter's slip says table six had two soups at lunch. | - | The kitchen's roll shows five soups for table six at lunch. | On the waiter's slip there are two soups for table six at lunch.
+The waiter's slip says table nine had no dessert at lunch. | - | The kitchen's roll shows three desserts for table nine at lunch. | -
+The waiter's slip says table six paid in cash. | - | The till shows that table six paid by card. | -
+The kitchen's roll says the fish ran out at one o'clock. | - | The waiter says there was fish until three o'clock. | According to the kitchen's roll there was no fish left at one o'clock.
+The cook says the oven broke during dinner on Sunday. | - | The owner says the oven worked all through dinner on Sunday. | -
+
+@ en
+The seller's advert gives the boat a length of eight metres. | - | The harbour office measured the boat at seven metres. | Eight metres is the boat's length in the seller's advert.
+The seller's advert says the boat's engine was replaced in 2019. | - | The mechanic says the boat still has its first engine. | -
+The seller says the boat has never been in an accident. | - | The insurer's file has the boat in a collision in 2017. | -
+The harbour office says the boat's berth is paid until June. | - | The seller says the boat's berth is paid until October. | According to the harbour office, the berth of the boat is paid up to June.
+The seller's advert says the sails are two years old. | - | The sailmaker's label puts the sails at nine years. | -
+
+@ en
+Cosima says she handed in the keys of flat 12 on Friday. | - | The agency says it never got the keys of flat 12 from Cosima. | The keys of flat 12 were handed in on Friday, says Cosima.
+Cosima says she handed in the keys of flat 30 on Monday. | - | The agency's list has the keys of flat 30 coming in on Thursday. | -
+The agency's list says flat 12 had one broken window. | - | Cosima's photos show no broken window in flat 12. | -
+The agency's list says the meter in flat 12 stood at 4,310. | - | Cosima wrote down 4,190 for the meter in flat 12. | 4,310 is the meter reading for flat 12 on the agency's list.
+The agency's list says the meter in flat 30 stood at 2,075. | - | Cosima wrote down 2,240 for the meter in flat 30. | -
+
+@ en
+The programme says the second concert begins with Brahms. | - | The conductor says the second concert begins with Dvořák. | Brahms opens the second concert, according to the programme.
+The programme says the third concert begins with a waltz. | - | The conductor says the third concert begins with a march. | -
+The box office says 310 tickets were sold for the second concert. | - | The hall's report says 270 tickets were sold for the second concert. | -
+The hall's report says the third concert was sold out. | - | The box office says forty seats were left for the third concert. | Not one seat was left for the third concert, says the hall's report.
+A listener says the second concert started late. | - | The conductor says the second concert started on the minute. | -
+
+@ en
+The nurse's sheet says Anselm slept four hours on Saturday night. | - | Anselm's wife says he slept eight hours on Saturday night. | Four hours of sleep on Saturday night is what the nurse noted for Anselm.
+The nurse's sheet says Anselm slept seven hours on Sunday night. | - | Anselm says he did not sleep at all on Sunday night. | -
+The nurse's sheet says Anselm ate his whole breakfast on Sunday. | - | The kitchen says Anselm's breakfast came back untouched on Sunday. | -
+The day doctor put Anselm's weight at 71 kilos. | - | The night doctor put Anselm's weight at 78 kilos. | By the day doctor's scales Anselm weighs 71 kilos.
+Anselm says he fell in the corridor. | - | The nurse says Anselm fell in the bathroom. | -
+
+@ en
+The older map puts the well north of the chapel. | - | The newer map puts the well south of the chapel. | On the older map the well lies to the north of the chapel.
+The older map puts the mill beside the bridge. | - | The newer map puts the mill a mile below the bridge. | -
+The parish book says the chapel was built in 1740. | - | The stone over the door says the chapel was built in 1812. | The chapel dates from 1740, going by the parish book.
+The parish book says the mill burned down in 1866. | - | A letter from 1870 says the mill was still running then. | -
+The guide says the well is forty feet deep. | - | The farmer says the well is no deeper than twenty feet. | -
+
+@ en
+Leocadia says the plumber came on Wednesday and fixed the boiler. | - | The tenant says the plumber never came on Wednesday. | The boiler was repaired by the plumber on Wednesday, says Leocadia.
+The plumber's bill has three hours of work on the boiler. | - | The tenant says the work on the boiler took half an hour. | -
+The plumber's bill has one hour of work on the kitchen tap. | - | Leocadia says the kitchen tap took the plumber the whole morning. | -
+The plumber says the kitchen tap was leaking because of a worn ring. | - | Leocadia's cousin says the kitchen tap was leaking because the pipe had cracked. | A worn ring made the kitchen tap leak, according to the plumber.
+The bill says the new pump for the boiler cost 160 euros. | - | The shop's website lists the new pump for the boiler at 95 euros. | -
+
+@ en
+The referee's report gives the first goal to Yannick. | - | The stadium screen gave the first goal to Bastian. | The first goal was Yannick's, going by the referee's report.
+The referee's report gives the second goal to Ruben. | - | The newspaper gives the second goal to a defender. | -
+The newspaper puts the crowd at the semi-final at 3,000. | - | The club puts the crowd at the semi-final at 4,500. | 3,000 people watched the semi-final, according to the newspaper.
+The newspaper puts the crowd at the final at 9,000. | - | The police put the crowd at the final at 6,000. | -
+The coach says Ruben was injured before the final. | - | The team doctor says Ruben was fit before the final. | -
+
+@ en
+The parcel firm says Ottilie's parcel was delivered on the 3rd. | - | Ottilie says no parcel came on the 3rd. | According to the parcel firm, Ottilie got her parcel on the 3rd.
+The parcel firm says Ottilie's letter was delivered on the 9th. | - | The stamp shows that Ottilie's letter only arrived on the 14th. | -
+The label says the parcel weighs two kilos. | - | The scales at the counter showed five kilos for the parcel. | -
+The driver says he left the parcel with a neighbour. | - | The parcel firm says the parcel was put in the letter box. | A neighbour took the parcel, the driver says.
+The sender says the parcel held six cups. | - | Ottilie says there were only four cups in the parcel. | -
+
+@ en
+Two of the hikers say the hut was locked when they arrived. | - | The hut keeper says the hut was open when the hikers arrived. | When they arrived the hut was locked, two of the hikers say.
+The hut keeper says the stream was dry in August. | - | One hiker filled her bottle at the stream in August, she says. | -
+The hut keeper says the stream froze in January. | - | The ranger says the stream ran freely all January. | -
+The sign says the climb to the hut takes two hours. | - | The hikers' watch shows four hours for the climb to the hut. | Two hours is what the sign gives for the climb to the hut.
+The sign says the walk from the hut to the lake takes one hour. | - | The ranger says the walk from the hut to the lake takes nearly three hours. | -
+
+@ en
+The minutes say Philippa voted for the new roof. | - | Philippa says she voted against the new roof. | Philippa was in favour of the new roof, according to the minutes.
+The minutes say Leopold voted against the new fence. | - | Leopold says he did not vote on the new fence at all. | -
+The minutes say eleven members came to the May meeting. | - | The list at the door has seventeen names for the May meeting. | -
+The minutes say nine members came to the July meeting. | - | The secretary counted fourteen members at the July meeting. | Nine members were at the July meeting, going by the minutes.
+The treasurer says the club ended the year with a profit. | - | The bank statement shows that the club ended the year with a loss. | -
+
+@ en
+My sister says grandfather was born in Riga. | - | Grandfather's passport says he was born in Vilnius. | Riga is where grandfather was born, my sister says.
+My sister says grandmother was born in winter. | - | The church register has grandmother born in June. | -
+My uncle says grandfather worked on the railway. | - | An old letter says grandfather worked in a bank. | -
+My uncle says grandmother spoke no German. | - | My mother says grandmother spoke German well. | Grandmother could not speak German, according to my uncle.
+The back of the photo dates the wedding to 1931. | - | The register dates the wedding to 1934. | -
+
+@ en
+The app says the 7:40 bus was on time this morning. | - | The passengers say the 7:40 bus came twenty minutes late this morning. | This morning's 7:40 bus was punctual, according to the app.
+The app says the 9:10 bus was cancelled this morning. | - | The driver says he drove the 9:10 bus as usual this morning. | -
+The app says the evening bus stops at the hospital. | - | The timetable at the stop leaves the hospital out for the evening bus. | -
+The driver says about sixty people were on the 7:40 bus. | - | The counter in the door shows 35 people on the 7:40 bus. | Some sixty people rode on the 7:40 bus, says the driver.
+The operator says the new buses run on gas. | - | The magazine says the new buses run on batteries. | -
+
+@ en
+The first witness says the car was dark green. | - | The second witness says the car was silver. | A dark green car is what the first witness saw.
+The first witness says a woman was driving the car. | - | The second witness says a man was driving the car. | -
+The first witness says the motorcycle came from the left. | - | The second witness says the motorcycle came from the right. | -
+The first witness says the traffic light was red for the car. | - | The driver says the traffic light was green for the car. | According to the first witness the car had a red light.
+The police report puts the accident at 5:15. | - | The ambulance's log puts the accident at 4:30. | -
+
+@ en
+The lab in Exeter found no lead in the water of the old pump. | - | The lab in Hull found a lot of lead in the water of the old pump. | There is no lead in the old pump's water, according to the Exeter lab.
+The lab in Exeter found lead in the water of the new pump. | - | The lab in Hull found the water of the new pump free of lead. | -
+The lab in Exeter measured the old pump's water at 9 degrees. | - | The lab in Hull measured the old pump's water at 13 degrees. | -
+The council says the new pump gives forty litres a minute. | - | The builder says the new pump gives sixty litres a minute. | Forty litres a minute come out of the new pump, says the council.
+The council says the old pump was closed in autumn. | - | The people in the street say the old pump was never closed. | -
+
+@ en
+Evadne's timesheet shows six hours for the Tuesday shift. | - | The clock at the door shows nine hours for Evadne's Tuesday shift. | Evadne worked six hours on the Tuesday shift, by her timesheet.
+Evadne's timesheet shows four hours for the Saturday shift. | - | Her manager says Evadne did not work the Saturday shift. | -
+The manager says Evadne closed the shop on Tuesday. | - | Evadne says Cuthbert closed the shop on Tuesday. | -
+The manager says 80 euros were missing from the till on Tuesday. | - | Evadne counted the till on Tuesday and says nothing was missing. | On Tuesday the till was 80 euros short, according to the manager.
+The manager says 20 euros were missing from the till on Saturday. | - | The bank says the money from the till on Saturday was 50 euros short. | -
+
+@ en
+The teacher's note says Lorcan passed the spelling test. | - | The school's website shows that Lorcan failed the spelling test. | Lorcan got through the spelling test, says the teacher's note.
+The teacher's note says Lorcan got 14 points in the maths test. | - | The school's website shows 9 points for Lorcan in the maths test. | -
+The teacher's note says Lorcan missed two days in October. | - | The register has Lorcan present every day in October. | -
+The bus driver says Lorcan was on the school bus on Thursday. | - | Lorcan's father says he drove Lorcan to school himself on Thursday. | -
+The register says Lorcan's class has 26 children. | - | The teacher's note says there are 23 children in Lorcan's class. | 26 children are in Lorcan's class, going by the register.
+
+@ es
+El portero dice que la puerta del garaje estaba abierta el lunes. | - | La cámara muestra la puerta del garaje cerrada todo el lunes. | Según el portero, el lunes nadie había cerrado la puerta del garaje.
+El portero dice que la puerta del garaje estaba cerrada el jueves. | - | Una vecina dice que vio abierta la puerta del garaje el jueves. | -
+El portero contó cinco coches en el garaje el lunes. | - | La lista del garaje tiene ocho coches el lunes. | -
+El recibo dice que la reparación de la puerta costó 200 euros. | - | El administrador dice que la reparación de la puerta costó 340 euros. | 200 euros costó arreglar la puerta, según el recibo.
+
+@ es
+El diario de Benigna dice que llovió todo el viaje a Menorca. | - | Su primo dice que no llovió ni un día en el viaje a Menorca. | Según el diario de Benigna, en Menorca llovió durante todo el viaje.
+El diario de Benigna dice que el viaje a Albacete duró tres días. | - | La factura del hostal muestra seis noches para el viaje a Albacete. | -
+Su primo dice que a Menorca fueron en barco. | - | Benigna dice que a Menorca fueron en avión. | -
+El álbum fecha el viaje a Albacete en 1995. | - | El billete de tren fecha el viaje a Albacete en 1999. | En 1995 fue el viaje a Albacete, según el álbum.
+
+@ es
+El acta dice que Edelmiro votó a favor de la obra. | - | Edelmiro dice que votó en contra de la obra. | Según el acta, Edelmiro apoyó la obra.
+El acta dice que a la reunión de mayo fueron doce vecinos. | - | La lista de la entrada tiene veinte nombres para la reunión de mayo. | -
+El acta dice que a la reunión de octubre fueron siete vecinos. | - | La secretaria contó quince vecinos en la reunión de octubre. | Siete vecinos fueron a la reunión de octubre, según el acta.
+El albañil dice que la obra acaba en junio. | - | El arquitecto dice que la obra acaba en septiembre. | -
+
+@ es
+La enfermera apuntó que Casilda durmió cuatro horas el sábado. | - | La hija de Casilda dice que durmió nueve horas el sábado. | El sábado Casilda durmió cuatro horas, según la enfermera.
+La enfermera apuntó que Casilda durmió bien el domingo. | - | Casilda dice que el domingo no pegó ojo. | -
+El médico de día apuntó 61 kilos para Casilda. | - | El médico de noche apuntó 68 kilos para Casilda. | -
+Casilda dice que se cayó en la escalera. | - | La enfermera dice que Casilda se cayó en el baño. | Fue en la escalera donde se cayó, dice Casilda.
+
+@ pt
+O porteiro diz que o portão estava aberto na segunda à noite. | - | A câmara mostra o portão fechado toda a noite de segunda. | Segundo o porteiro, na segunda à noite ninguém tinha fechado o portão.
+O porteiro diz que o portão estava fechado na quinta à noite. | - | Uma vizinha diz que viu o portão aberto na quinta à noite. | -
+O porteiro contou quatro carros no pátio na segunda. | - | A lista do pátio tem sete carros na segunda. | -
+O recibo diz que o arranjo do portão custou 150 euros. | - | O administrador diz que o arranjo do portão custou 280 euros. | 150 euros custou arranjar o portão, segundo o recibo.
+
+@ pt
+O diário da Zulmira diz que choveu durante toda a viagem aos Açores. | - | O irmão diz que não choveu um único dia na viagem aos Açores. | Segundo o diário da Zulmira, nos Açores choveu a viagem inteira.
+O diário da Zulmira diz que a viagem a Tomar durou dois dias. | - | A fatura do hotel mostra cinco noites para a viagem a Tomar. | -
+O irmão diz que foram a Tomar de comboio. | - | A Zulmira diz que foram a Tomar de carro. | De comboio é que foram a Tomar, diz o irmão.
+O álbum data a viagem aos Açores de 1988. | - | O bilhete de avião data a viagem aos Açores de 1992. | -
+
+@ pt
+A primeira testemunha diz que o carro era azul. | - | A segunda testemunha diz que o carro era branco. | Um carro azul foi o que a primeira testemunha viu.
+A primeira testemunha diz que a mota vinha da esquerda. | - | A segunda testemunha diz que a mota vinha da direita. | -
+A polícia põe o acidente às cinco e um quarto. | - | O registo da ambulância põe o acidente às quatro e meia. | Às cinco e um quarto deu-se o acidente, segundo a polícia.
+O condutor diz que o semáforo estava verde para o carro. | - | Um peão diz que o semáforo estava vermelho para o carro. | -
+
+@ pt
+A empresa diz que a encomenda da Deolinda foi entregue no dia 3. | - | A Deolinda diz que no dia 3 não chegou nada. | Segundo a empresa, a Deolinda recebeu a encomenda no dia 3.
+A empresa diz que a carta da Deolinda foi entregue no dia 9. | - | O carimbo mostra que a carta da Deolinda só chegou no dia 15. | -
+A etiqueta diz que a encomenda pesa dois quilos. | - | A balança do balcão mostrou seis quilos para a encomenda. | -
+O motorista diz que deixou a encomenda com um vizinho. | - | A empresa diz que a encomenda ficou na caixa do correio. | Foi um vizinho que ficou com a encomenda, diz o motorista.
+
+@ en
+The baker's order book for the Whitsun fair has Rosalba down for eighty rolls on the first morning. | - | The fair committee's receipt for Rosalba's first morning at the Whitsun fair shows a hundred and twenty rolls. | Eighty rolls for the first morning of the Whitsun fair were ordered by Rosalba, going by the baker's book.
+The baker's order book for the Whitsun fair has Rosalba down for thirty rolls on the second morning. | - | The fair committee's receipt for Rosalba's second morning at the Whitsun fair shows no rolls at all. | -
+The fair committee's receipt puts the rent for Rosalba's stall at the Whitsun fair at 45 euros. | Rosalba's stall at the Whitsun fair costs 55 euros since the committee raised the rent. | Rosalba's own accounts put the rent for the stall at the Whitsun fair at 70 euros. | -
+The fair committee's receipt puts the rent for Rosalba's stall at the harvest fair at 60 euros. | - | Rosalba's own accounts put the rent for the stall at the harvest fair at 35 euros. | For the stall at the harvest fair the committee took 60 euros from Rosalba, according to the receipt.
+A visitor writes that Rosalba's stall at the harvest fair stood beside the fountain all afternoon. | - | The site plan for the harvest fair has Rosalba's stall behind the church, not beside the fountain. | -
+
+@ en
+The radio log of the lifeboat station says the crew under Torvald left the harbour at 2:10 on the night of the storm. | - | The harbour master's own log says the crew under Torvald did not leave until 2:55 on the night of the storm. | At 2:10 on the night of the storm Torvald's crew went out, says the station's radio log.
+The radio log of the lifeboat station says the crew under Torvald rescued three people on the night of the storm. | - | The hospital's list shows five people brought in by Torvald's crew on the night of the storm. | -
+The radio log of the lifeboat station says the crew under Torvald practised with six people on the first Sunday of May. | - | Torvald's notes for the practice on the first Sunday of May list ten people. | -
+The radio log of the lifeboat station says the practice in May ended without any damage. | - | The workshop's report says the practice in May left the lifeboat with a bent rudder. | The May practice did no damage, going by the radio log.
+The harbour master says the lifeboat was refuelled right after the night of the storm. | - | The fuel company's list shows no delivery to the lifeboat after the night of the storm. | -
+
+@ en
+According to the letting agent, the tenant before Winifred painted the back bedroom of the cottage green. | - | According to the neighbour, it was the owner who painted the back bedroom of the cottage green. | The back bedroom of the cottage was painted green by the tenant before Winifred, the letting agent says.
+According to the letting agent, the roof of the cottage was last repaired in the spring of 2020. | The roof of the cottage was repaired again last month, says the letting agent. | The roofer's invoice for the last repair of the cottage is from the autumn of 2014. | -
+According to the letting agent, the garden wall was last repaired in the summer of 2022. | - | The neighbour remembers the last repair of the garden wall as being in 2016. | -
+The survey found damp in the front room of the cottage but not in the kitchen. | - | The builder who opened the walls of the cottage found no damp in the front room. | Of the rooms in the cottage it is the front room that is damp, the survey says.
+The survey puts the floor of the cottage at 84 square metres. | - | The contract gives the cottage a floor of 91 square metres. | -
+
+@ en
+The race office lists Eusebio's time over ten kilometres in Aarhus as 41 minutes and 12 seconds. | - | The watch Eusebio wore over the ten kilometres in Aarhus shows 43 minutes and 50 seconds. | Eusebio needed 41 minutes and 12 seconds for the ten kilometres in Aarhus, says the race office.
+The race office lists Eusebio's time over ten kilometres in Cork as 39 minutes and 30 seconds. | - | The watch Eusebio wore over the ten kilometres in Cork shows 40 minutes and 45 seconds. | -
+The race office has Eusebio finishing eleventh among the men over fifty in Aarhus. | - | The newspaper has Eusebio finishing seventh among the men over fifty in Aarhus. | -
+The race office has 1,400 runners at the start in Aarhus. | - | The sponsor speaks of 2,300 runners at the start in Aarhus. | There were 1,400 starters in Aarhus, by the count of the race office.
+A steward says Eusebio took the wrong turn at the fourth kilometre in Cork. | - | The film of the race shows Eusebio on the right road at the fourth kilometre in Cork. | -
+
+@ en
+The vet's card says Biscuit was given the rabies injection at the visit in February. | - | The kennel's record of the visit in February says Biscuit went home without the rabies injection. | In February the vet gave Biscuit the rabies injection, according to the card.
+The vet's card says Biscuit was given drops for the ears at the visit in August. | - | The kennel's record of the visit in August says Biscuit was given tablets, not drops, for the ears. | -
+The vet's card puts Biscuit's weight at the visit in February at 14 kilos. | - | The kennel's scales had Biscuit at 17 kilos on the day of the visit in February. | -
+The vet's card puts Biscuit's weight at the visit in August at 16 kilos. | - | The kennel's scales had Biscuit at 13 kilos on the day of the visit in August. | Biscuit weighed 16 kilos at the August visit, the vet's card says.
+The breeder's paper says Biscuit was born on the farm in Dorset. | - | The chip under Biscuit's skin is registered to a breeder in Wales. | -
+
+@ en
+The translator's note says the second chapter of the novel was sent back to the publisher without changes. | - | The publisher's file shows forty changes in the second chapter that came back from the translator. | No changes were made to the second chapter before it went back to the publisher, the translator notes.
+The translator's note says the fifth chapter of the novel was cut by two pages. | - | The publisher's file shows the fifth chapter at its full length, with nothing cut. | -
+The translator's note says the title of the novel was chosen by the author. | The author has withdrawn the title of the novel and chosen another one. | The publisher says the title of the novel was chosen by the sales department. | -
+The publisher's file has the novel coming out on 3 October. | The novel was put off until February, says the publisher. | The bookshop's catalogue has the novel coming out on 17 October. | On 3 October the novel appears, going by the publisher's file.
+The publisher's file has the audiobook coming out on 5 November. | - | The bookshop's catalogue has the audiobook coming out in the first week of December. | -
+
+@ en
+The conductor's report on the night train to Narvik says that every berth in the third carriage was taken. | - | A passenger on the same night train to Narvik says that half the berths in the third carriage were empty. | On the night train to Narvik there was not one free berth in the third carriage, the conductor reports.
+The conductor's report on the morning train to Turku says that the heating in the first carriage had failed. | - | The mechanic who rode on the morning train to Turku says that the heating in the first carriage was working. | -
+The conductor's report on the night train to Narvik says that it was held for an hour at the border. | - | The railway's own figures say that the night train to Narvik was held for ten minutes at the border. | -
+The conductor's report on the morning train to Turku says that one suitcase was left behind. | - | The lost property office has three suitcases from the morning train to Turku. | One suitcase stayed behind on the morning train to Turku, says the conductor.
+A passenger says the dining car of the night train to Narvik closed at nine. | - | The menu on the tables says the dining car of the night train to Narvik is open until midnight. | -
+
+@ en
+The gardener's plan shows that the pear trees along the drive were planted by Hildegard in the first year. | - | The nursery's delivery note shows that the pear trees along the drive only came in the third year. | Hildegard planted the pears along the drive in the first year, going by the gardener's plan.
+The gardener's plan shows that the roses along the wall were planted by Hildegard in the second year. | - | Hildegard says she never planted roses along the wall. | -
+The gardener's plan has twelve pear trees along the drive. | Two of the pear trees along the drive were felled, so ten are left. | A walker who counted the pear trees along the drive came to nineteen. | -
+The gardener's plan has the pond drained in October. | - | Hildegard's letter says the pond was full of water all October. | In October the pond was drained, according to the plan of the gardener.
+The gardener's plan has the hedge cut in March. | - | The invoice for cutting the hedge is dated July. | -
+
+@ en
+On the clinic's form the blood pressure of Mr. Obaseki before the walk is given as 135 over 85. | - | On the student's copy the blood pressure of Mr. Obaseki before the walk is given as 155 over 95. | Before the walk Mr. Obaseki's blood pressure was 135 over 85, says the clinic's form.
+On the clinic's form the blood pressure of Mr. Obaseki after the walk is given as 150 over 90. | - | On the student's copy the blood pressure of Mr. Obaseki after the walk is given as 130 over 80. | -
+On the clinic's form Mr. Obaseki walked for twenty minutes without a break. | - | The student noted two breaks during the twenty minutes that Mr. Obaseki walked. | -
+On the clinic's form Mr. Obaseki takes one tablet for his blood pressure. | Mr. Obaseki takes two tablets for his blood pressure since the new form was filled in. | The pharmacy's record has Mr. Obaseki on no medicine for his blood pressure. | -
+On the clinic's form the next visit of Mr. Obaseki is on 6 May. | The next visit of Mr. Obaseki was put back to 20 May. | The appointment card says the next visit of Mr. Obaseki is on 9 May. | 6 May is given for Mr. Obaseki's next visit on the clinic's form.
+
+@ en
+The cashier's sheet for the charity evening shows 2,150 euros in donations from the guests in the main hall. | - | The bank slip for the charity evening shows 1,870 euros in donations from the guests in the main hall. | The guests in the main hall gave 2,150 euros at the charity evening, by the cashier's sheet.
+The cashier's sheet for the charity evening shows 640 euros from the raffle in the foyer. | - | The bank slip for the charity evening shows 900 euros from the raffle in the foyer. | -
+The cashier's sheet for the spring lunch shows 310 euros from the raffle. | - | The helper who ran the raffle at the spring lunch says it brought in 480 euros. | -
+The organisers say that all the money from the charity evening goes to the children's ward. | The organisers decided that the money from the charity evening goes to the hospice after all. | A guest was told that half the money from the charity evening pays for the hall. | -
+The organisers say that the mayor opened the charity evening. | - | The local paper says that the mayor was not at the charity evening. | It was the mayor who opened the charity evening, the organisers say.
+
+@ en
+In the first interview Jocasta said that she left the office before the fire alarm rang. | - | In the second interview Jocasta said that she was still in the office when the fire alarm rang. | When the fire alarm rang Jocasta had already left the office, she said in the first interview.
+In the first interview Jocasta said that she had locked the archive on the evening of the fire. | - | The caretaker found the archive unlocked on the evening of the fire. | -
+In the first interview Jocasta said that she had locked the archive on the evening before the fire. | - | The cleaner says the archive stood open on the evening before the fire. | -
+The fire service says that the fire began in the kitchen on the second floor. | - | The insurer's expert says that the fire began in a cable under the stairs. | The fire broke out in the second floor kitchen, according to the fire service.
+The fire service says that the smoke reached the third floor within four minutes. | - | A colleague on the third floor saw no smoke for at least a quarter of an hour. | -
+
+@ en
+The label on the back of the painting says that it was finished in Leiden in 1911. | - | The museum's catalogue says that the painting was finished in Lille in 1924. | The painting was completed in Leiden in 1911, going by the label on its back.
+The label on the frame says that the frame was made in Vienna. | - | The restorer says that the frame was made in a workshop in Prague. | -
+The museum's catalogue says that the painting was given by the artist's widow. | - | The receipt in the archive shows that the museum bought the painting from a dealer. | -
+The museum's catalogue says that the drawing was given by a collector from Basel. | - | The restorer has a letter in which the artist's son gives the drawing to the museum. | The drawing is a gift of a Basel collector, the catalogue of the museum says.
+The museum's catalogue says that the painting hangs in the west wing. | The painting was moved to the east wing after the repairs. | A guard says that the painting has been in the cellar for years. | -
+
+@ en
+The log on the server says that the backup of the customer files ran through on Saturday without errors. | - | The mail from the storage provider says that the backup of the customer files broke off on Saturday. | On Saturday the customer files were backed up without errors, says the server's log.
+The log on the server says that the backup of the invoices ran through on Sunday without errors. | - | The mail from the storage provider says that nothing arrived from the backup of the invoices on Sunday. | -
+The log on the server puts the size of Saturday's backup at 48 gigabytes. | - | The storage provider puts the size of Saturday's backup at 31 gigabytes. | -
+The runbook says that the backups are kept for ninety days. | The backups are kept for a whole year since the new contract. | The storage provider's settings delete the backups after thirty days. | For ninety days the backups are kept, according to the runbook.
+The runbook says that Ingeborg is on call for the backups. | Ingeborg has handed the backups over to Volkmar. | - | -
+
+@ en
+The older of the two brothers says that their father sold the vineyard to a cousin after the war. | - | The younger of the two brothers says that their father lost the vineyard to the bank after the war. | After the war the vineyard went to a cousin, sold by their father, says the older brother.
+The older of the two brothers says that their mother ran the inn alone during the war. | - | The younger of the two brothers says that an aunt ran the inn during the war. | -
+The older of the two brothers says that the inn had nine rooms before the fire. | - | An old postcard gives the inn fourteen rooms before the fire. | -
+The older of the two brothers says that the inn had five rooms after it was rebuilt. | - | The plans for rebuilding the inn show eight rooms. | Rebuilt, the inn had five rooms, says the older brother.
+The younger of the two brothers says that nobody in the family spoke of the vineyard again. | - | The older of the two brothers says that their father talked about the vineyard every Sunday. | -
+
+@ en
+The seed packet says that the beans on the north bed need sixty days until harvest. | - | Last year's garden book says that the beans on the north bed needed ninety days until harvest. | Sixty days until harvest is what the packet gives for the beans on the north bed.
+The seed packet says that the carrots on the south bed need seventy days until harvest. | - | Last year's garden book says that the carrots on the south bed needed a hundred and ten days until harvest. | -
+The soil test from the shop says that the north bed is too acid for cabbage. | - | The laboratory's test says that the north bed is not acid at all. | -
+The soil test from the shop says that the south bed has enough potash. | - | The laboratory's test says that the south bed is short of potash. | The south bed has potash enough, says the shop's soil test.
+The garden book says that the north bed was covered with straw in winter. | The north bed is covered with leaves instead of straw this winter. | - | -
+
+@ en
+Both the porter and the lift company say that the lift in the north tower was out of order on Tuesday. | - | The people on the ninth floor say that they used the lift in the north tower all Tuesday. | On Tuesday the lift in the north tower did not run, the porter wrote.
+The porter wrote that the lift in the south tower was out of order on Friday. | - | The lift company's data shows forty trips of the lift in the south tower on Friday. | -
+The lift company says that the lift in the north tower may carry eight people. | After the repair the lift in the north tower may only carry six people. | The plate in the lift of the north tower gives a limit of ten people. | -
+The lift company says that the lift in the south tower may carry twelve people. | - | The porter says that the lift in the south tower may carry no more than nine people. | Twelve people may ride in the lift of the south tower, according to the lift company.
+The porter says that the repair of the north lift was paid by the owner. | - | The bill for the repair of the north lift was sent to the tenants. | -
+
+@ es
+El libro de pedidos del panadero apunta para Leocadio ochenta barras la primera mañana de la feria. | - | El recibo de la comisión de la feria muestra ciento veinte barras para Leocadio la primera mañana. | Ochenta barras pidió Leocadio para la primera mañana de la feria, según el libro del panadero.
+El libro de pedidos del panadero apunta para Leocadio treinta barras la segunda mañana de la feria. | - | El recibo de la comisión de la feria no muestra ninguna barra para Leocadio la segunda mañana. | -
+El recibo de la comisión pone el alquiler del puesto de Leocadio en la feria en 45 euros. | El alquiler del puesto de Leocadio en la feria ha subido a 55 euros. | Las cuentas de Leocadio ponen el alquiler del puesto en la feria en 70 euros. | -
+Una visitante escribe que el puesto de Leocadio estuvo toda la tarde junto a la fuente. | - | El plano de la feria tiene el puesto de Leocadio detrás de la iglesia. | Toda la tarde estuvo junto a la fuente el puesto de Leocadio, escribe una visitante.
+
+@ es
+En la primera entrevista Remedios dijo que salió de la oficina antes de que sonara la alarma. | - | En la segunda entrevista Remedios dijo que seguía en la oficina cuando sonó la alarma. | Cuando sonó la alarma Remedios ya había salido de la oficina, dijo en la primera entrevista.
+En la primera entrevista Remedios dijo que cerró el archivo la noche del incendio. | - | El conserje encontró abierto el archivo la noche del incendio. | -
+En la primera entrevista Remedios dijo que cerró el archivo la noche antes del incendio. | - | La limpiadora dice que el archivo estaba abierto la noche antes del incendio. | -
+Los bomberos dicen que el incendio empezó en la cocina de la segunda planta. | - | El perito del seguro dice que el incendio empezó en un cable bajo la escalera. | En la cocina de la segunda planta empezó el fuego, según los bomberos.
+
+@ es
+La ficha del veterinario dice que a Regaliz le pusieron la vacuna de la rabia en la visita de febrero. | - | El registro de la residencia dice que en la visita de febrero Regaliz se fue sin la vacuna de la rabia. | En febrero el veterinario le puso a Regaliz la vacuna de la rabia, según la ficha.
+La ficha del veterinario da a Regaliz 14 kilos en la visita de febrero. | - | La báscula de la residencia dio a Regaliz 17 kilos el día de la visita de febrero. | -
+La ficha del veterinario da a Regaliz 16 kilos en la visita de agosto. | - | La báscula de la residencia dio a Regaliz 13 kilos el día de la visita de agosto. | -
+La ficha del veterinario dice que Regaliz come pienso para perros mayores. | Regaliz come ahora comida casera en vez de pienso para perros mayores. | El dueño dice que Regaliz come pienso para cachorros. | Pienso para perros mayores es lo que come Regaliz, según la ficha.
+
+@ es
+El informe del revisor dice que en el tren nocturno a Hendaya no quedaba ni una litera libre. | - | Una viajera del mismo tren nocturno a Hendaya dice que la mitad de las literas iban vacías. | Todas las literas del tren nocturno a Hendaya estaban ocupadas, informa el revisor.
+El informe del revisor dice que en el tren de la mañana a Lorca no funcionaba la calefacción. | - | El mecánico que iba en el tren de la mañana a Lorca dice que la calefacción funcionaba bien. | -
+El informe del revisor dice que el tren nocturno a Hendaya estuvo una hora parado en la frontera. | - | Los datos de la compañía dicen que el tren nocturno a Hendaya estuvo diez minutos parado en la frontera. | -
+El informe del revisor dice que en el tren de la mañana a Lorca se quedó olvidada una maleta. | - | En objetos perdidos hay tres maletas del tren de la mañana a Lorca. | -
+
+@ pt
+O livro de encomendas do padeiro tem oitenta pães para o Belmiro na primeira manhã da feira. | - | O recibo da comissão da feira mostra cento e vinte pães para o Belmiro na primeira manhã. | Oitenta pães encomendou o Belmiro para a primeira manhã da feira, segundo o livro do padeiro.
+O livro de encomendas do padeiro tem trinta pães para o Belmiro na segunda manhã da feira. | - | O recibo da comissão da feira não mostra nenhum pão para o Belmiro na segunda manhã. | -
+O recibo da comissão põe a renda da banca do Belmiro na feira em 45 euros. | A renda da banca do Belmiro na feira subiu para 55 euros. | As contas do Belmiro põem a renda da banca na feira em 70 euros. | -
+Uma visitante escreve que a banca do Belmiro esteve toda a tarde junto à fonte. | - | A planta da feira tem a banca do Belmiro atrás da igreja. | Toda a tarde a banca do Belmiro esteve junto à fonte, escreve uma visitante.
+
+@ pt
+Na primeira entrevista a Domitília disse que saiu do escritório antes de o alarme tocar. | - | Na segunda entrevista a Domitília disse que ainda estava no escritório quando o alarme tocou. | Quando o alarme tocou a Domitília já tinha saído do escritório, disse na primeira entrevista.
+Na primeira entrevista a Domitília disse que fechou o arquivo na noite do incêndio. | - | O porteiro encontrou o arquivo aberto na noite do incêndio. | -
+Na primeira entrevista a Domitília disse que fechou o arquivo na noite antes do incêndio. | - | A senhora da limpeza diz que o arquivo estava aberto na noite antes do incêndio. | -
+Os bombeiros dizem que o incêndio começou na cozinha do segundo andar. | - | O perito do seguro diz que o incêndio começou num cabo debaixo das escadas. | Foi na cozinha do segundo andar que começou o fogo, segundo os bombeiros.
+
+@ pt
+A ficha do veterinário diz que a Farrusca levou a vacina da raiva na consulta de fevereiro. | - | O registo do canil diz que a Farrusca saiu da consulta de fevereiro sem a vacina da raiva. | Em fevereiro o veterinário deu à Farrusca a vacina da raiva, segundo a ficha.
+A ficha do veterinário dá à Farrusca 14 quilos na consulta de fevereiro. | - | A balança do canil deu à Farrusca 17 quilos no dia da consulta de fevereiro. | -
+A ficha do veterinário dá à Farrusca 16 quilos na consulta de agosto. | - | A balança do canil deu à Farrusca 13 quilos no dia da consulta de agosto. | -
+A ficha do veterinário diz que a Farrusca come ração para cães velhos. | A Farrusca come agora comida caseira em vez de ração para cães velhos. | O dono diz que a Farrusca come ração para cachorros. | É ração para cães velhos que a Farrusca come, segundo a ficha.
+
+@ pt
+O relatório do revisor diz que no comboio da noite para Beja não havia um único lugar livre. | - | Uma passageira do mesmo comboio da noite para Beja diz que metade dos lugares ia vazia. | Todos os lugares do comboio da noite para Beja estavam ocupados, relata o revisor.
+O relatório do revisor diz que no comboio da manhã para Elvas o aquecimento não funcionava. | - | O mecânico que ia no comboio da manhã para Elvas diz que o aquecimento funcionava bem. | -
+O relatório do revisor diz que o comboio da noite para Beja esteve parado uma hora. | - | Os dados da empresa dizem que o comboio da noite para Beja esteve parado dez minutos. | -
+O relatório do revisor diz que ficou uma mala esquecida no comboio da manhã para Elvas. | - | Nos perdidos e achados há três malas do comboio da manhã para Elvas. | -
