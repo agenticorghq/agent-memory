@@ -152,11 +152,28 @@ impl DistillBucket {
     }
 }
 
+/// Background review rounds ([`crate::pipeline::rem`]).
+#[derive(Default, Clone, Copy)]
+struct ReviewBucket {
+    rounds: u64,
+    merged: u64,
+    procedures: u64,
+}
+
+impl ReviewBucket {
+    fn merge_into(self, dst: &mut ReviewBucket) {
+        dst.rounds += self.rounds;
+        dst.merged += self.merged;
+        dst.procedures += self.procedures;
+    }
+}
+
 #[derive(Default)]
 struct AgentSlice {
     verbs: BTreeMap<String, VerbBucket>,
     quality: QualityBucket,
     distill: DistillBucket,
+    review: ReviewBucket,
 }
 
 #[derive(Default)]
@@ -248,6 +265,16 @@ impl Telemetry {
         slice.quality.supersessions += supersessions;
     }
 
+    /// Records one background review round.
+    pub fn record_review(&self, agent: &str, r: &crate::pipeline::rem::Review) {
+        let mut s = self.lock();
+        let slice = s.by_agent.entry(agent.to_string()).or_default();
+        slice.review.rounds += 1;
+        slice.review.merged += r.merged;
+        slice.review.procedures += r.procedures;
+        slice.quality.supersessions += r.merged;
+    }
+
     /// Produces a privacy-safe wire snapshot.
     /// - `agent = Some(a)`: strictly scoped to agent `a` (safe for agent callers and per-agent admin queries).
     /// - `agent = None`: server-wide aggregate across all agents + server ops (admin only).
@@ -261,10 +288,15 @@ impl Telemetry {
         include_rss: bool,
     ) -> RuntimeMetrics {
         let s = self.lock();
-        let (verbs_map, quality, distill) = match agent {
+        let (verbs_map, quality, distill, review) = match agent {
             Some(a) => match s.by_agent.get(a) {
-                Some(slice) => (slice.verbs.clone(), slice.quality.clone(), slice.distill.clone()),
-                None => (BTreeMap::new(), QualityBucket::default(), DistillBucket::default()),
+                Some(slice) => (slice.verbs.clone(), slice.quality.clone(), slice.distill.clone(), slice.review),
+                None => (
+                    BTreeMap::new(),
+                    QualityBucket::default(),
+                    DistillBucket::default(),
+                    ReviewBucket::default(),
+                ),
             },
             None => {
                 let mut verbs: BTreeMap<String, VerbBucket> = BTreeMap::new();
@@ -273,14 +305,16 @@ impl Telemetry {
                 }
                 let mut quality = QualityBucket::default();
                 let mut distill = DistillBucket::default();
+                let mut review = ReviewBucket::default();
                 for slice in s.by_agent.values() {
                     for (k, b) in &slice.verbs {
                         b.merge_into(verbs.entry(k.clone()).or_default());
                     }
                     slice.quality.merge_into(&mut quality);
                     slice.distill.merge_into(&mut distill);
+                    slice.review.merge_into(&mut review);
                 }
-                (verbs, quality, distill)
+                (verbs, quality, distill, review)
             }
         };
         drop(s);
@@ -296,6 +330,10 @@ impl Telemetry {
             verifier_state: verifier_state.to_string(),
             curator_state: curator_state.to_string(),
             process_rss_bytes: if include_rss { process_rss_bytes() } else { 0 },
+            // Absent until a round has run, so a server without reviews answers as before.
+            rem_rounds: (review.rounds > 0).then_some(review.rounds),
+            rem_merged: (review.rounds > 0).then_some(review.merged),
+            rem_procedures: (review.rounds > 0).then_some(review.procedures),
         };
         RuntimeMetrics {
             verbs,

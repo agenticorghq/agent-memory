@@ -13,10 +13,11 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::model::activation::{Activation, Use};
 use crate::model::enums::{Kind, Stage, Status, Trust};
-use crate::ports::{CuratorAction, ExistingMemoryView};
+use crate::ports::{CuratorAction, EmbedError, ExistingMemoryView, Verifier};
 use crate::storage::*;
 use crate::text::fts;
 
+use super::partner::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
 use super::{decay, jobs, StageCtx};
 
 /// Minimum bidirectional contradiction score (both directions >= floor, peak >= peak) to link `Contradicts`.
@@ -33,8 +34,6 @@ const ASYNC_SUPERSEDE_CONTRA_CEIL: f32 = 0.30;
 const ASYNC_SUPPORT_FLOOR: f32 = 0.88;
 /// Minimum System-1 contradiction signal to escalate a neighbor pair to the async System-2 Curator.
 const SYSTEM1_ESCALATE_FLOOR: f32 = 0.45;
-/// Maximum neighbor memories compared per newly consolidated memory.
-const MAX_NEIGHBORS: usize = 6;
 /// Maximum closely-overlapping neighbors forwarded to the background Tier 2 Curator SLM.
 const MAX_CURATOR_NEIGHBORS: usize = 3;
 
@@ -48,8 +47,140 @@ pub struct ConsolidatePlan {
     pub actions: Vec<CuratorAction>,
 }
 
+impl ConsolidatePlan {
+    pub(super) fn is_empty(&self) -> bool {
+        self.contradicts.is_empty() && self.supports.is_empty() && self.supersedes.is_empty() && self.actions.is_empty()
+    }
+
+    /// Plans what `verdict` asks for. Returns whether `older` is to be closed.
+    pub(super) fn record(&mut self, newer: &Memory, older: &Memory, verdict: Verdict) -> bool {
+        match verdict {
+            Verdict::Replaces(p) => self.supersedes.push((newer.rid, older.rid, newer.valid_from, p)),
+            Verdict::Contradicts(p) => self.contradicts.push((newer.rid, older.rid, p)),
+            Verdict::Supports(p) => self.supports.push((newer.rid, older.rid, p)),
+            Verdict::Unclear => {}
+        }
+        matches!(verdict, Verdict::Replaces(_))
+    }
+}
+
+/// What the verifier says about a newer and an older memory.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Verdict {
+    Replaces(f32),
+    Contradicts(f32),
+    Supports(f32),
+    Unclear,
+}
+
+/// The pair in time order, newer first.
+pub(super) fn by_time<'a>(a: &'a Memory, b: &'a Memory) -> (&'a Memory, &'a Memory) {
+    let key = |m: &Memory| (m.valid_from, m.recorded_at, m.rid);
+    if key(a) >= key(b) {
+        (a, b)
+    } else {
+        (b, a)
+    }
+}
+
+/// Whether background work may close `older` in favor of `newer`: trust permits it, `older` is
+/// still open, and neither is an event (what happened stays true).
+pub(super) fn may_replace(newer: &Memory, older: &Memory) -> bool {
+    older.valid_to.is_none()
+        && older.valid_from <= newer.valid_from
+        && (older.valid_from < newer.valid_from || older.recorded_at < newer.recorded_at)
+        && newer.trust.may_supersede(older.trust)
+        && newer.kind() != Kind::Event
+        && older.kind() != Kind::Event
+}
+
+/// Scores each `(newer, older)` pair in both directions. Beside the verdict it returns the higher
+/// of the two contradiction scores.
+///
+/// `Replaces` is strict and asymmetric: the forward and reverse probabilities must show a
+/// directional update rather than a symmetric conflict.
+pub(super) fn judge(v: &dyn Verifier, pairs: &[(&Memory, &Memory)]) -> Result<Vec<(Verdict, f32)>, EmbedError> {
+    let texts: Vec<(&str, &str)> = pairs
+        .iter()
+        .flat_map(|(new, old)| [(new.text.as_str(), old.text.as_str()), (old.text.as_str(), new.text.as_str())])
+        .collect();
+    let scores = v.verify(&texts)?;
+    Ok(pairs
+        .iter()
+        .zip(scores.chunks_exact(2))
+        .map(|((new, old), s)| {
+            let (fwd, rev) = (s[0], s[1]);
+            let min_contra = fwd.contradict.min(rev.contradict);
+            let max_contra = fwd.contradict.max(rev.contradict);
+            let max_sup = fwd.support.max(rev.support);
+            let verdict = if may_replace(new, old)
+                && fwd.supersedes >= ASYNC_SUPERSEDE_FWD_FLOOR
+                && rev.supersedes < ASYNC_SUPERSEDE_REV_CEIL
+                && max_contra < ASYNC_SUPERSEDE_CONTRA_CEIL
+            {
+                Verdict::Replaces(fwd.supersedes)
+            } else if min_contra >= ASYNC_CONTRADICT_BOTH_FLOOR
+                && max_contra >= ASYNC_CONTRADICT_PEAK_FLOOR
+                && fwd.supersedes < ASYNC_SUPERSEDE_REV_CEIL
+                && rev.supersedes < ASYNC_SUPERSEDE_REV_CEIL
+            {
+                Verdict::Contradicts(max_contra)
+            } else if max_sup >= ASYNC_SUPPORT_FLOOR && max_contra < 0.25 {
+                Verdict::Supports(max_sup)
+            } else {
+                Verdict::Unclear
+            };
+            (verdict, max_contra)
+        })
+        .collect())
+}
+
+/// Judges `m` against its mutual closest match, and again after each older version it closes, so
+/// several outdated versions of one fact all close. `None` when `m` has no vector to search with.
+///
+/// Returns the neighbors that System 1 suspects of contradicting `m`, for the Curator.
+fn judge_by_meaning(
+    engine: &Engine,
+    store: &dyn Store,
+    v: &dyn Verifier,
+    m: &Memory,
+    now: Millis,
+    p: &mut ConsolidatePlan,
+) -> Result<Vec<Memory>, ApiError> {
+    let mut suspects = Vec::new();
+    let mut closed = HashSet::new();
+    while closed.len() < MAX_NEIGHBORS {
+        // A short snapshot per step: no model runs while one is open.
+        let partner = {
+            let txn = store.read()?;
+            match Finder::open(engine, store.agent(), txn.as_ref(), now)? {
+                Some(f) => f.partner(m, &closed)?,
+                None => None,
+            }
+        };
+        let Some(n) = partner.map(|p| p.memory) else { break };
+        let (newer, older) = by_time(m, &n);
+        let Ok(judged) = judge(v, &[(newer, older)]) else { break };
+        let Some(&(verdict, contradiction)) = judged.first() else { break };
+        let closes = p.record(newer, older, verdict);
+        let (done, rid) = (!closes || older.rid == m.rid, n.rid);
+        if contradiction >= SYSTEM1_ESCALATE_FLOOR {
+            suspects.push(n);
+        }
+        if done {
+            break;
+        }
+        closed.insert(rid);
+    }
+    Ok(suspects)
+}
+
 /// Computes semantic neighbor comparisons and curator reconciliation **outside** any write
 /// transaction (storage §5 rule 4) for all claimed `Consolidate` jobs in the batch.
+///
+/// A memory with a vector is compared with its mutual closest match ([`super::partner`]). Without
+/// one (no embedder, or not embedded yet) it is compared with a few recent memories that share an
+/// entity or words with it.
 pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<HashMap<JobRid, ConsolidatePlan>, ApiError> {
     let verifier = engine.verifier().filter(|v| v.ready());
     let curator = engine
@@ -71,81 +202,67 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     }
 
     let now = engine.now();
+    struct Work {
+        job: JobRid,
+        m: Memory,
+        neighbors: Vec<Memory>,
+        by_meaning: bool,
+    }
     // Phase 1: short read-only snapshot to collect target memories and their active neighbors.
-    let mut work: Vec<(JobRid, Memory, Vec<Memory>)> = Vec::with_capacity(targets.len());
+    let mut work: Vec<Work> = Vec::with_capacity(targets.len());
     {
         let txn = store.read()?;
         let rids: Vec<MemRid> = targets.iter().map(|(_, r)| *r).collect();
         let mem_map: HashMap<MemRid, Memory> = txn.memories(&rids)?.into_iter().map(|m| (m.rid, m)).collect();
         let filter = MemoryFilter::current(now);
+        let finder = Finder::open(engine, store.agent(), txn.as_ref(), now)?;
 
         for (job, rid) in targets {
             let Some(m) = mem_map.get(&rid) else { continue };
-            if m.stage >= Stage::Consolidated || m.is_rule() || m.status != Status::Active || m.trust == Trust::External {
+            if m.stage >= Stage::Consolidated || !eligible(m) {
                 continue;
             }
-            let neighbors = gather_neighbors(txn.as_ref(), m, &filter)?;
+            let near = match &finder {
+                Some(f) => f.nearest(m, &HashSet::new())?,
+                None => None,
+            };
+            let by_meaning = near.is_some();
+            let neighbors = match near {
+                Some(near) => near.into_iter().map(|(n, _)| n).collect(),
+                None => gather_neighbors(txn.as_ref(), m, &filter)?,
+            };
             if !neighbors.is_empty() || (curator.is_some() && !is_curator_generated(m) && worth_solo_curation(m)) {
-                work.push((job, m.clone(), neighbors));
+                work.push(Work {
+                    job,
+                    m: m.clone(),
+                    neighbors,
+                    by_meaning,
+                });
             }
         }
     }
     // Read snapshot is dropped before any CPU model inference runs.
 
     let mut plans = HashMap::with_capacity(work.len());
-    for (job, m, neighbors) in work {
+    for Work {
+        job,
+        m,
+        neighbors,
+        by_meaning,
+    } in work
+    {
         let mut p = ConsolidatePlan::default();
-        let mut escalated: Vec<&Memory> = Vec::new();
+        let mut escalated: Vec<Memory> = Vec::new();
         if let Some(v) = verifier {
-            // Two dated events on different timestamps form a timeline, never a contradiction.
-            // Likewise, an explicit supersession chain is a temporal update, never a conflict.
-            let comparable: Vec<&Memory> = neighbors
-                .iter()
-                .filter(|n| {
-                    !(m.kind() == Kind::Event && n.kind() == Kind::Event && m.valid_from != n.valid_from)
-                        && m.supersedes != Some(n.rid)
-                        && n.supersedes != Some(m.rid)
-                })
-                .collect();
-            if !comparable.is_empty() {
-                let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(comparable.len() * 2);
-                for n in &comparable {
-                    pairs.push((m.text.as_str(), n.text.as_str()));
-                    pairs.push((n.text.as_str(), m.text.as_str()));
-                }
-                if let Ok(scores) = v.verify(&pairs) {
-                    for (idx, n) in comparable.iter().enumerate() {
-                        let Some(fwd) = scores.get(idx * 2) else { continue };
-                        let Some(rev) = scores.get(idx * 2 + 1) else { continue };
-                        let min_contra = fwd.contradict.min(rev.contradict);
-                        let max_contra = fwd.contradict.max(rev.contradict);
-                        let max_sup = fwd.support.max(rev.support);
-                        if max_contra >= SYSTEM1_ESCALATE_FLOOR {
-                            escalated.push(*n);
-                        }
-                        // Strict asymmetric System-1 bi-temporal invalidation (`supersedes`):
-                        // only closes an open older active memory when `m` is newer, trust permits,
-                        // neither already supersedes the other, and forward/reverse probabilities
-                        // confirm a directional update rather than a symmetric conflict.
-                        let can_supersede = n.valid_to.is_none()
-                            && n.valid_from <= m.valid_from
-                            && (n.valid_from < m.valid_from || n.recorded_at < m.recorded_at)
-                            && m.trust.may_supersede(n.trust)
-                            && !matches!(m.kind(), Kind::Event)
-                            && !matches!(n.kind(), Kind::Event)
-                            && fwd.supersedes >= ASYNC_SUPERSEDE_FWD_FLOOR
-                            && rev.supersedes < ASYNC_SUPERSEDE_REV_CEIL
-                            && max_contra < ASYNC_SUPERSEDE_CONTRA_CEIL;
-                        if can_supersede {
-                            p.supersedes.push((m.rid, n.rid, m.valid_from, fwd.supersedes));
-                        } else if min_contra >= ASYNC_CONTRADICT_BOTH_FLOOR
-                            && max_contra >= ASYNC_CONTRADICT_PEAK_FLOOR
-                            && fwd.supersedes < ASYNC_SUPERSEDE_REV_CEIL
-                            && rev.supersedes < ASYNC_SUPERSEDE_REV_CEIL
-                        {
-                            p.contradicts.push((m.rid, n.rid, max_contra));
-                        } else if max_sup >= ASYNC_SUPPORT_FLOOR && max_contra < 0.25 {
-                            p.supports.push((m.rid, n.rid, max_sup));
+            if by_meaning {
+                escalated = judge_by_meaning(engine, store, v.as_ref(), &m, now, &mut p)?;
+            } else {
+                let pairs: Vec<(&Memory, &Memory)> = neighbors.iter().filter(|n| comparable(&m, n)).map(|n| (&m, n)).collect();
+                if !pairs.is_empty() {
+                    for ((_, n), (verdict, contradiction)) in pairs.iter().zip(judge(v.as_ref(), &pairs).unwrap_or_default()) {
+                        p.record(&m, n, verdict);
+                        if contradiction >= SYSTEM1_ESCALATE_FLOOR {
+                            escalated.push((*n).clone());
                         }
                     }
                 }
@@ -157,7 +274,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 // present, only wake the generative Curator on neighbors System 1 flagged as
                 // potential updates/contradictions (skips ~95% of routine writes in < 10 ms).
                 let close: Vec<&Memory> = if verifier.is_some() {
-                    escalated.into_iter().take(MAX_CURATOR_NEIGHBORS).collect()
+                    escalated.iter().take(MAX_CURATOR_NEIGHBORS).collect()
                 } else {
                     curator_neighbors(&m, &neighbors)
                 };
@@ -194,7 +311,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 }
             }
         }
-        if !p.contradicts.is_empty() || !p.supports.is_empty() || !p.supersedes.is_empty() || !p.actions.is_empty() {
+        if !p.is_empty() {
             plans.insert(job, p);
         }
     }
@@ -319,73 +436,7 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
     let mut conflicts_flagged = 0u64;
     let mut supersessions = 0u64;
     if let Some(p) = plan {
-        let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len());
-        conflicts_flagged += p.contradicts.len() as u64;
-        for &(a, b, weight) in &p.contradicts {
-            links.push(Link {
-                from: a,
-                kind: LinkType::Contradicts,
-                to: b,
-                weight,
-                created_at: ctx.now,
-            });
-            links.push(Link {
-                from: b,
-                kind: LinkType::Contradicts,
-                to: a,
-                weight,
-                created_at: ctx.now,
-            });
-        }
-        for &(a, b, weight) in &p.supports {
-            links.push(Link {
-                from: a,
-                kind: LinkType::Supports,
-                to: b,
-                weight,
-                created_at: ctx.now,
-            });
-        }
-        // Apply high-confidence asymmetric System-1 bi-temporal invalidations cleanly via
-        // `valid_to` closing (never `Status::Retired`), preserving full `as_of` history.
-        let mut sup_changes = Vec::new();
-        for &(newer, older, close_at, weight) in &p.supersedes {
-            if let Some(old_row) = txn.memories(&[older])?.into_iter().next() {
-                if old_row.status == Status::Active
-                    && !old_row.is_rule()
-                    && old_row.valid_to.is_none()
-                    && old_row.valid_from <= close_at
-                    && m.trust.may_supersede(old_row.trust)
-                {
-                    supersessions += 1;
-                    sup_changes.push(MemoryChange {
-                        rid: old_row.rid,
-                        valid_to: Some(Some(close_at)),
-                        ..Default::default()
-                    });
-                    if m.supersedes.is_none() {
-                        sup_changes.push(MemoryChange {
-                            rid: newer,
-                            supersedes: Some(Some(old_row.rid)),
-                            ..Default::default()
-                        });
-                    }
-                    links.push(Link {
-                        from: newer,
-                        kind: LinkType::Supersedes,
-                        to: old_row.rid,
-                        weight,
-                        created_at: ctx.now,
-                    });
-                }
-            }
-        }
-        if !sup_changes.is_empty() {
-            txn.update_memories(&sup_changes)?;
-        }
-        if !links.is_empty() {
-            txn.put_links(&links)?;
-        }
+        (conflicts_flagged, supersessions) = apply_links(txn, p, ctx.now)?;
         if !p.actions.is_empty() {
             let by = crate::write::reconcile::Author {
                 name: "pipeline:consolidate",
@@ -399,4 +450,61 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
     init_activation(txn, &m, ctx.now)?;
     jobs::advance(txn, &m, Stage::Consolidated, ctx.now)?;
     Ok((conflicts_flagged, supersessions))
+}
+
+/// Writes the edges and invalidations of a plan, each checked against the rows as they are now.
+/// Returns `(conflicts_flagged, supersessions)`.
+pub(super) fn apply_links(txn: &mut dyn WriteTxn, p: &ConsolidatePlan, now: Millis) -> Result<(u64, u64), ApiError> {
+    let link = |from, kind, to, weight| Link {
+        from,
+        kind,
+        to,
+        weight,
+        created_at: now,
+    };
+    let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len());
+    let mut conflicts = 0u64;
+    for &(a, b, weight) in &p.contradicts {
+        // One of the two may have been replaced since the plan was made; then they do not disagree.
+        if txn.memories(&[a, b])?.iter().filter(|m| eligible(m) && m.valid_at(now)).count() < 2 {
+            continue;
+        }
+        conflicts += 1;
+        links.push(link(a, LinkType::Contradicts, b, weight));
+        links.push(link(b, LinkType::Contradicts, a, weight));
+    }
+    for &(a, b, weight) in &p.supports {
+        links.push(link(a, LinkType::Supports, b, weight));
+    }
+    // Close `valid_to` (never `Status::Retired`), so `as_of` reads still see the old memory.
+    let mut supersessions = 0u64;
+    for &(newer, older, close_at, weight) in &p.supersedes {
+        let rows = txn.memories(&[newer, older])?;
+        let row = |rid| rows.iter().find(|m| m.rid == rid);
+        let (Some(new), Some(old)) = (row(newer), row(older)) else {
+            continue;
+        };
+        if !eligible(new) || !eligible(old) || !may_replace(new, old) {
+            continue;
+        }
+        let mut changes = vec![MemoryChange {
+            rid: older,
+            valid_to: Some(Some(close_at)),
+            ..Default::default()
+        }];
+        if new.supersedes.is_none() {
+            changes.push(MemoryChange {
+                rid: newer,
+                supersedes: Some(Some(older)),
+                ..Default::default()
+            });
+        }
+        txn.update_memories(&changes)?;
+        links.push(link(newer, LinkType::Supersedes, older, weight));
+        supersessions += 1;
+    }
+    if !links.is_empty() {
+        txn.put_links(&links)?;
+    }
+    Ok((conflicts, supersessions))
 }
