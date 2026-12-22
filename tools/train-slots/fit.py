@@ -20,6 +20,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "train-verifier"))
 from thinned import load  # noqa: E402
 
 KINDS = ["unrelated", "same", "replaces", "conflicts"]
+# Kinds that say the same about a pair in either order.
+EITHER_WAY = {0, 1, 3}
 FOLDS = 5
 # Related statements are rare, so each such pair is said in this many ways, which share its weight.
 WAYS = 3
@@ -60,7 +62,9 @@ def spoken(text, language, dice):
 
 def pairs(subjects):
     """`(later, earlier, kind, subject, weight)` for every two statements about one subject. One in four
-    times the later one comes with a statement that answers a third question, before or after it."""
+    times the later one comes with a statement that answers a third question, before or after it.
+
+    Where the order does not matter (`EITHER_WAY`) each pair is given once."""
     out = []
     dice = random.Random(0)
     for s, (language, questions) in enumerate(subjects):
@@ -82,15 +86,12 @@ def pairs(subjects):
                     add(change, old, 2, i, i)
                 if other:
                     add(other, old, 3, i, i)
-                    add(old, other, 3, i, i)
             if reworded:
                 add(reworded, first, 1, i, i)
-                add(first, reworded, 1, i, i)
-            for j, another in enumerate(questions):
-                if i != j:
-                    for a in filter(None, questions[i]):
-                        for b in filter(None, another):
-                            add(a, b, 0, i, j)
+            for j in range(i):
+                for a in filter(None, questions[i]):
+                    for b in filter(None, questions[j]):
+                        add(a, b, 0, i, j)
     return out
 
 
@@ -139,12 +140,14 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(folder)
     model = load(folder)
     rows = pairs(subjects(pathlib.Path(__file__).with_name("slots.txt")))
+    there = states(tokenizer, model, [r[:2] for r in rows])
+    back = states(tokenizer, model, [(r[1], r[0]) for r in rows])
+    turned = [i for i, r in enumerate(rows) if r[2] in EITHER_WAY]
+    x = torch.cat([torch.cat([there, back], 1), torch.cat([back[turned], there[turned]], 1)])
+    rows += [rows[i] for i in turned]
     y = torch.tensor([r[2] for r in rows])
     subject = torch.tensor([r[3] for r in rows])
     weight = torch.tensor([r[4] for r in rows])
-    x = torch.cat(
-        [states(tokenizer, model, [r[:2] for r in rows]), states(tokenizer, model, [(r[1], r[0]) for r in rows])], 1
-    )
     mean, spread = x.mean(0), x.std(0) + 1e-6
     z = (x - mean) / spread
 
