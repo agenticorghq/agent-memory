@@ -489,7 +489,8 @@ adds no credential and no role.
      `frame-ancestors 'none'`) and renders memory text as text, never as HTML: memories hold
      untrusted content.
   7. Logins, logouts and every pin, feedback and forget from the inspector are rows of the access
-     log (`ui_login`, `ui_logout`, `ui_action`).
+     log (`ui_login`, `ui_logout`, `ui_action`). An admin who lists the banks leaves an `admin_op`
+     row, for the session's whole life; the open page's refresh of the numbers lists none.
 
   Why a cookie and not a short-lived bearer token in the page's memory: the UI displays untrusted
   memory text, so script injection is the main risk, and an `HttpOnly` cookie cannot be read or

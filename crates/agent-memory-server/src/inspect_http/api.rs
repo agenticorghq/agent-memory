@@ -16,7 +16,7 @@ use super::session::Access;
 use super::Inspect;
 use crate::auth::AuditRow;
 use crate::dogfood::report;
-use crate::gateway::{ConnInfo, Payload, Transport};
+use crate::gateway::{ConnInfo, Credential, Payload, Transport};
 use crate::http::{percent_decode, Request, Response};
 
 type Answer = Result<Response, Response>;
@@ -178,6 +178,9 @@ impl Call<'_> {
         let since = req.param("since").unwrap_or_else(|| "1h".into());
         let window = parse_duration_ms(&since).ok_or_else(|| bad("since", "a duration such as 1h, 24h or 7d"))?;
         let gw = &self.door.gateway;
+        // A page that only refreshes the numbers keeps the banks it has: counting opens each store,
+        // and the access log would get a row for every refresh.
+        let numbers_only = req.param("banks").as_deref() == Some("0");
         // The banks this caller may list, and the bank the numbers are about (none: all).
         let (rows, next, focus) = match &self.access.agent {
             Some(own) => {
@@ -188,7 +191,12 @@ impl Call<'_> {
                 }
                 (vec![json!({"agent_id": own, "display_name": name})], Value::Null, own.clone())
             }
+            None if numbers_only => (vec![], Value::Null, req.param("agent").unwrap_or_default()),
             None => {
+                // The gateway logs what an admin token does; this session has outlived its token.
+                if matches!(self.access.cred, Credential::Trusted(_)) {
+                    self.door.audit("admin_op", self.access, None, self.source, "agent list");
+                }
                 let input = match req.param("cursor") {
                     Some(c) => json!({"cursor": c}),
                     None => json!({}),
@@ -199,8 +207,7 @@ impl Call<'_> {
             }
         };
         let mut banks = Vec::new();
-        // A page that only refreshes the numbers keeps the banks it has: counting opens each store.
-        let rows = if req.param("banks").as_deref() == Some("0") { vec![] } else { rows };
+        let rows = if numbers_only { vec![] } else { rows };
         for row in rows {
             let id = row["agent_id"].as_str().unwrap_or_default();
             if row["state"].as_str().is_some_and(|s| s != "active") {

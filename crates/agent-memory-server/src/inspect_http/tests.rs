@@ -47,10 +47,11 @@ impl Page {
         let mut headers = vec![("host".to_string(), "127.0.0.1:8444".to_string())];
         headers.push((header.0.into(), header.1.into()));
         headers.push(("content-type".into(), "application/json".into()));
+        let (path, query) = path.split_once('?').unwrap_or((path, ""));
         let req = Request {
             method: if body.is_some() { "POST" } else { "GET" }.into(),
             path: format!("/api/inspect/{path}"),
-            query: String::new(),
+            query: query.into(),
             headers,
             body: body.map(|b| b.to_string().into_bytes()).unwrap_or_default(),
         };
@@ -130,4 +131,26 @@ fn a_revoked_credential_ends_its_session_and_a_code_dies_in_a_minute() {
     let now = code(&p);
     assert_eq!(p.login(fresh, json!({"code": now})), 200);
     assert_eq!(p.session(), (200, true));
+}
+
+#[test]
+fn listing_the_banks_is_logged_and_refreshing_the_numbers_is_not() {
+    let mut p = Page::new();
+    p.login(("authorization", &format!("Bearer {}", p.token().token)), json!({}));
+    let rows = |p: &Page| {
+        let log = p.door.gateway.auth.registry().auth_log(0, 1000).unwrap();
+        let listed = log.iter().filter(|r| r.event == "admin_op" && r.detail.contains("agent list"));
+        listed.map(|r| r.credential_id.clone().unwrap()).collect::<Vec<_>>()
+    };
+    let overview = |p: &Page, query: &str| assert_eq!(p.send(&format!("overview?{query}"), ("cookie", &p.cookie), None).status, 200);
+    overview(&p, "since=1h");
+    assert_eq!(rows(&p), ["adm_test"]);
+    overview(&p, "since=1h&banks=0");
+    assert_eq!(rows(&p).len(), 1, "a refresh reads no list");
+
+    p.clock.advance(5 * MIN).unwrap();
+    overview(&p, "since=1h&banks=0");
+    assert_eq!(rows(&p).len(), 1);
+    overview(&p, "since=1h");
+    assert_eq!(rows(&p), ["adm_test", "adm_test"], "logged after the admin token expires too");
 }
