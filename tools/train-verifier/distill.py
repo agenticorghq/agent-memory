@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Distill a verifier into a thinner one: the same layers, with fewer attention heads and feed-forward neurons.
+
+    distill.py --teacher <verifier> --out <dir> --width 512 --heads 8 [--lang en] [--epochs 2]
+
+The student starts as a copy of the teacher without the parts that the others can best make up for, and learns to give
+the teacher's answers. (Leaving out whole layers was tried first and lost much more.) No label is used, so a pair of
+texts only has to look like what the verifier is asked: a query with a memory, a query with its kind (`[intent]`), and
+two memories with each other. They come from the sources of `answerability.py` and `train.py` and from the statements of
+`tools/train-slots`, more of each, because the teacher labels as many as we like. Its inner states are learned too: they
+are what the relation read-out reads.
+
+The word vectors stay as they are. `answerability/dev.txt` and `intent-dev.txt` are only used to measure, and no persona
+or benchmark file is read.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from safetensors.torch import load_file, save_file
+from transformers import AutoTokenizer, get_cosine_schedule_with_warmup
+
+import answerability as task
+import train as base
+from public_data import parquet
+from thinned import load
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "train-slots"))
+import fit as slots  # noqa: E402
+
+
+def as_stored(text: str, rng: random.Random) -> str:
+    """Now and then the form that Recall gives to an event or to a message."""
+    r = rng.random()
+    if text.startswith("[") or r > 0.12:
+        return text
+    return task.dated(text, rng) if r < 0.08 else f"[Speaker: {rng.choice(task.NAMES)}] {text}"
+
+
+def asked(rows, rng: random.Random):
+    """More pairs from pairs of a query and a text: the query with another row's text, and with two texts in one, as Recall
+    joins the memories of a chain or of a comparison."""
+    out = []
+    for i, (q, text, _) in enumerate(rows):
+        near = rows[min(len(rows) - 1, max(0, i + rng.choice([-3, -2, -1, 1, 2, 3])))][1]
+        r = rng.random()
+        if r < 0.10:
+            out.append((q, as_stored(near, rng)))
+        elif r < 0.20:
+            two = [as_stored(text, rng), as_stored(near, rng)]
+            rng.shuffle(two)
+            out.append((q, " ".join(two)))
+        out.append((q, as_stored(text, rng)))
+    return out
+
+
+def banks(items, count: int, rng: random.Random):
+    """Questions with all of the memories about one person, as Recall asks them: most are about something else."""
+    by_lang = {}
+    for item in items:
+        by_lang.setdefault(item[0], []).append(item)
+    out = []
+    while len(out) < count:
+        n, m = rng.sample(task.NAMES, 2)
+        fill = lambda s: s.replace("{N}", n).replace("{M}", m)
+        bank = rng.sample(by_lang[rng.choice(list(by_lang))], 8)
+        stored = [as_stored(fill(text), rng) for _, text, _, _ in bank]
+        for _, _, yes, no in rng.sample(bank, 3):
+            q = fill(rng.choice(yes + no))[: -1 if rng.random() < 0.15 else None]
+            out += [(q, text) for text in stored]
+    return out
+
+
+def gather(langs, scale: float, rng: random.Random):
+    """All pairs, in no order. `scale` 1 gives about 330,000 in three languages."""
+    n = lambda k: int(k * scale)
+    multi = langs != ["en"]
+    items = [i for l in langs for i in task.read_items(task.HERE / f"{l}.txt")]
+    parts = {"one person": banks(items, n(110000), rng), "handwritten": asked(task.handwritten(items, task.NAMES, n(12), rng), rng)}
+    others = {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}
+    parts["of a kind"] = asked(task.siblings(langs, task.NAMES, others, n(8), rng), rng)
+    events, kinds = task.comparisons(langs, task.NAMES, n(40), rng)
+    parts["two events"] = [r[:2] for r in events]
+    sources = [("rajpurkar/squad_v2", None)]
+    if multi:
+        sources += [("nunorc/squad_v1_pt", None), ("avacaondata/sqac_fixed", None), ("google-research-datasets/tydiqa", "secondary_task")]
+    public = [parquet(repo, config, "train") for repo, config in sources]
+    share = lambda k: n(k) // len(public)
+    for rows in public:
+        got = task.cut_answers(rows, share(20000), rng) + task.near_misses(rows, share(16000), rng) + task.renamed(rows, share(12000), rng)
+        parts["public questions"] = parts.get("public questions", []) + asked(got, rng)
+        parts["public statements"] = parts.get("public statements", []) + [r[:2] for r in task.statement_pairs(rows, share(16000), rng)]
+    parts["kinds of query"] = [r[:2] for r in task.intents(langs, items, public, kinds, rng)]
+    made = base.generate_synthetic_memory_pairs(rng, n(30000)) + base.generate_entity_bank_qa_calibration(rng, n(24000))
+    if multi:
+        made += base.generate_multilingual_memory_pairs(rng, n(30000))
+    parts["made memories"] = [r[:2] for r in made]
+    nli = rng.sample(parquet("nyu-mll/multi_nli", None, "train"), n(12000))
+    parts["MultiNLI"] = [(r["premise"][:360], r["hypothesis"]) if rng.random() < 0.5 else (r["hypothesis"], r["premise"][:360]) for r in nli]
+    related = [r for r in slots.pairs(slots.subjects(Path(slots.__file__).with_name("slots.txt")))]
+    related = [r[:2] for r in rng.sample(related, min(len(related), n(24000)))]
+    parts["two memories"] = related
+    print({k: len(v) for k, v in parts.items()}, flush=True)
+    rows = list({r for part in parts.values() for r in part if r[0].strip() and r[1].strip() and len(r[0]) + len(r[1]) < 420})
+    rows.sort()
+    rng.shuffle(rows)
+    return rows
+
+
+def drop(gram, weights, size: int, keep: int):
+    """Which `keep` groups of `size` inputs of a linear layer to keep, and the layer's new weights.
+
+    `gram` holds the products of its inputs with each other, summed over examples, and `weights` is `[inputs, outputs]`;
+    the last input is the constant 1 of the bias. One group goes at a time: the one that the others can best make up for,
+    and their weights change to do so (as in Optimal Brain Surgeon)."""
+    n = len(gram) - 1
+    gram = gram + torch.eye(n + 1, dtype=gram.dtype) * 1e-4 * gram.diagonal()[:n].mean()
+    inverse, weights = torch.linalg.inv(gram), weights.double().clone()
+    left, whole, lost = list(range(n // size)), (weights * (gram @ weights)).sum().item(), 0.0
+    while len(left) > keep:
+        at = torch.tensor(left)[:, None] * size + torch.arange(size)
+        if size == 1:
+            cost = weights[at[:, 0]].square().sum(1) / inverse.diagonal()[at[:, 0]]
+        else:
+            w = weights[at]
+            cost = (w * torch.linalg.solve(inverse[at[:, :, None], at[:, None, :]], w)).sum((1, 2))
+        k = int(cost.argmin())
+        lost += cost[k].item()
+        g = at[k]
+        gain = torch.linalg.solve(inverse[g][:, g], inverse[g])  # [size, inputs]
+        weights -= gain.T @ weights[g]
+        inverse -= inverse[:, g] @ gain
+        weights[g], inverse[g], inverse[:, g] = 0, 0, 0
+        left.pop(k)
+    at = (torch.tensor(left)[:, None] * size + torch.arange(size)).flatten()
+    return at, weights[at], weights[n], lost / whole
+
+
+@torch.no_grad()
+def thin(model, tok, rows, width: int | None, heads: int | None):
+    """Keeps `width` neurons of each feed-forward block and `heads` attention heads of each layer, chosen by `drop` over `rows`."""
+    blocks = model.base_model.encoder.layer
+    size = model.config.hidden_size // model.config.num_attention_heads
+    parts = {}
+    for i, b in enumerate(blocks):
+        if heads:
+            parts[b.attention.output.dense] = (f"layer {i} heads", size, heads)
+        if width:
+            parts[b.output.dense] = (f"layer {i} neurons", 1, width)
+    sums = dict.fromkeys(parts, 0.0)
+
+    def add(module, inputs):
+        x = inputs[0][mask] if inputs[0].shape[:2] == mask.shape else inputs[0].flatten(0, 1)
+        x = torch.cat([x.double(), torch.ones(len(x), 1, dtype=torch.double)], 1)
+        sums[module] = sums[module] + x.T @ x
+
+    hooks = [m.register_forward_pre_hook(add) for m in parts]
+    encoded = task.encode(tok, rows)
+    for idx in task.batches(encoded, 64, random.Random(0), shuffle=False):
+        batch = task.pad(encoded, idx, tok.pad_token_id)
+        mask = batch["attention_mask"].bool()
+        model(**batch)
+    for h in hooks:
+        h.remove()
+    for block in blocks:
+        own = block.attention.self
+        for module, before in ((block.attention.output.dense, (own.query, own.key, own.value)), (block.output.dense, (block.intermediate.dense,))):
+            if module not in parts:
+                continue
+            name, group, count = parts[module]
+            at, w, bias, lost = drop(sums[module], torch.cat([module.weight.T, module.bias[None]]), group, count)
+            print(f"  {name}: {module.in_features // group} -> {count}, {lost:.1%} of the output lost", flush=True)
+            module.weight, module.bias = (torch.nn.Parameter(t.float().contiguous()) for t in (w.T, bias))
+            module.in_features = len(at)
+            for linear in before:
+                linear.weight, linear.bias = (torch.nn.Parameter(t[at].clone()) for t in (linear.weight, linear.bias))
+                linear.out_features = len(at)
+        if heads:
+            own.num_attention_heads, own.all_head_size = heads, heads * size
+    if width:
+        model.config.intermediate_size = width
+    if heads:
+        model.config.num_attention_heads, model.config.attention_head_size = heads, size
+
+
+def run(model, batch, states: bool):
+    with torch.autocast("cpu", torch.bfloat16):
+        out = model(**batch, output_hidden_states=states)
+    return out.logits.float(), [h.float() for h in out.hidden_states or ()]
+
+
+def apart(p, q):
+    """How far the student is from the teacher, and how often Recall would treat a memory in another way."""
+    takes = lambda s: (s[:, 1] >= 0.25) & (s[:, 1] >= s[:, 3])
+    return {
+        "off by": round((p - q).abs().max(1).values.mean().item(), 4),
+        "accepts, teacher not": int((takes(p) & ~takes(q)).sum()),
+        "accepts not, teacher does": int((~takes(p) & takes(q)).sum()),
+        "of": len(p),
+    }
+
+
+def save(model, teacher: Path, out: Path, report):
+    out.mkdir(parents=True, exist_ok=True)
+    state = model.state_dict()
+    types = {k: v.dtype for k, v in load_file(str(teacher / "model.safetensors")).items()}
+    save_file({k: v.contiguous().to(types[k]) for k, v in state.items() if k in types}, str(out / "model.safetensors"))
+    config = json.loads((teacher / "config.json").read_text()) | {
+        k: getattr(model.config, k)
+        for k in ("intermediate_size", "num_attention_heads", "attention_head_size")
+        if hasattr(model.config, k)
+    }
+    (out / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+    (out / "tokenizer.json").write_bytes((teacher / "tokenizer.json").read_bytes())
+    (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--teacher", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--width", type=int, help="neurons to keep in each feed-forward block")
+    ap.add_argument("--heads", type=int, help="attention heads to keep in each layer")
+    ap.add_argument("--lang", default="en,es,pt")
+    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--scale", type=float, default=1.0, help="how many pairs, 1 is about 330,000")
+    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--states", type=float, default=1.0, help="weight of the teacher's inner states")
+    ap.add_argument("--seed", type=int, default=7)
+    args = ap.parse_args()
+    rng = random.Random(args.seed)
+    torch.manual_seed(args.seed)
+    torch.set_flush_denormal(True)
+    langs = args.lang.split(",")
+    tok = AutoTokenizer.from_pretrained(args.teacher)
+    # "eager" attention: its backward pass takes half the time of the default one on a CPU.
+    teacher = load(args.teacher, attn_implementation="eager").requires_grad_(False)
+    student = copy.deepcopy(teacher)
+    for module in student.modules():
+        if isinstance(module, torch.nn.Dropout):
+            module.p = 0.0
+
+    dev = [i for i in task.read_items(task.HERE / "dev.txt") if i[0] in langs]
+    checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
+    checks["squad-dev"] = task.cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2))
+    if langs != ["en"]:
+        for l in ("es", "de"):
+            checks[f"xquad-{l}"] = task.cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2))
+    pool = base.generate_disjoint_supersedes_eval(random.Random(1041)) + (
+        base.generate_disjoint_multilingual_eval(random.Random(2041)) if langs != ["en"] else []
+    )
+    held = [(*r, 0) for r in banks(dev, 6000, random.Random(3))]
+
+    def answers(model):
+        return task.predict(model, task.encode(tok, held), tok.pad_token_id).softmax(-1)
+
+    def evaluate(model):
+        out = {k: task.report(k, model, tok, v) for k, v in checks.items()}
+        out["intent"] = task.kinds(model, tok, list(task.intent_dev(langs)))
+        out["two memories"] = task.relations("two memories", model, tok, pool)
+        out["against the teacher"] = apart(answers(model), taught)
+        print("  against the teacher", out["against the teacher"], flush=True)
+        return out
+
+    taught = answers(teacher)
+    print("teacher:")
+    report = {"args": vars(args), "teacher": evaluate(teacher)}
+    rows = gather(langs, args.scale, rng)
+    encoded = task.encode(tok, rows)
+    print(f"{len(rows)} pairs, {sum(len(e['input_ids']) for e in encoded) / len(rows):.0f} tokens each", flush=True)
+
+    if args.width or args.heads:
+        thin(student, tok, rows[:4000], args.width, args.heads)
+        print("before training:")
+        evaluate(student)
+
+    student.requires_grad_(True)
+    student.base_model.embeddings.word_embeddings.weight.requires_grad_(False)
+    params = [p for p in student.parameters() if p.requires_grad]
+    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
+    steps = args.epochs * ((len(rows) + args.batch_size - 1) // args.batch_size)
+    sched = get_cosine_schedule_with_warmup(opt, steps // 20, steps)
+    t0, seen, sums = time.time(), 0, [0.0, 0.0]
+    for epoch in range(args.epochs):
+        student.train()
+        for idx in task.batches(encoded, args.batch_size, rng):
+            batch = task.pad(encoded, idx, tok.pad_token_id)
+            with torch.no_grad():
+                goal, goals = run(teacher, batch, args.states > 0)
+            logits, states = run(student, batch, args.states > 0)
+            loss = answer = F.kl_div(logits.log_softmax(-1), goal.log_softmax(-1), reduction="batchmean", log_target=True)
+            answer = answer.item()
+            # The same at a higher temperature: how the unlikely classes compare.
+            loss = loss + 4 * F.kl_div((logits / 2).log_softmax(-1), (goal / 2).log_softmax(-1), reduction="batchmean", log_target=True)
+            if args.states:
+                mask = batch["attention_mask"][..., None].float()
+                far = [((s - g) ** 2 * mask).sum() / (g**2 * mask).sum() for s, g in zip(states[1:], goals[1:])]
+                far = sum(far) / len(far)
+                loss = loss + args.states * far
+                sums[1] += far.item()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            opt.step()
+            opt.zero_grad()
+            sched.step()
+            seen += 1
+            sums[0] += answer
+            if seen % 250 == 0:
+                print(f"  step {seen}/{steps} answers {sums[0] / 250:.4f} states {sums[1] / 250:.4f} {time.time() - t0:.0f}s", flush=True)
+                sums = [0.0, 0.0]
+        print(f"after epoch {epoch + 1} ({time.time() - t0:.0f}s):")
+        report["student"] = evaluate(student)
+        save(student, Path(args.teacher), Path(args.out), report)
+
+
+if __name__ == "__main__":
+    main()

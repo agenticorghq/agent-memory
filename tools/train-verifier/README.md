@@ -47,3 +47,16 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
 - In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
   them and plain questions had one, every question with two names was read as a comparison.
+
+## A thinner copy: `distill.py`
+
+`distill.py` makes a verifier faster. It keeps all layers, removes attention heads and feed-forward neurons that the
+others can best make up for, and trains what is left to give the answers of the model it started from. It uses no labels.
+
+```sh
+python distill.py --teacher <verifier-v4.2-multilingual> --out <dir> --width 512 --heads 8
+python distill.py --teacher <verifier-v4.2> --lang en --out <dir> --width 512 --heads 8
+```
+
+`transformers` can't load a model with fewer heads by itself; `thinned.py` can. **A thinner copy has its own weights, so it
+needs its own read-out from [`tools/train-slots`](../train-slots/README.md).**
