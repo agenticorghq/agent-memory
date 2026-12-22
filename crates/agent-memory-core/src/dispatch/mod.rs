@@ -117,6 +117,8 @@ pub struct Output {
     /// The estimated tokens of the selection (`meta.tokens`), when the handler measured it;
     /// otherwise the estimate of `text`.
     pub tokens: Option<u32>,
+    /// Why Recall abstained (`recall::abstain`); for the server's log, never on the wire.
+    pub abstain_reason: Option<&'static str>,
 }
 
 impl Output {
@@ -180,6 +182,7 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
             let mut reply = reply::build(Some(spec), meta, None, Some(out.data), rendered);
             render_json(&mut reply, render);
             reply.agent = authorized;
+            reply.abstain_reason = out.abstain_reason;
             reply
         }
         Err(e) => {

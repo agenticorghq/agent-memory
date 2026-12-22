@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use agent_memory_proto::v1::RecallEventSpan;
 
-use super::{MemRid, Memory, Snippet};
+use super::{AbstainReason, MemRid, Memory, Snippet};
 
 /// Signed UTC calendar-day difference between two millisecond timestamps (`last - first`).
 pub(super) fn elapsed_days(first_ms: i64, last_ms: i64) -> i64 {
@@ -15,7 +15,7 @@ pub(super) fn elapsed_days(first_ms: i64, last_ms: i64) -> i64 {
 
 pub(in crate::read::recall) enum Decision {
     Answerable,
-    Abstain,
+    Abstain(AbstainReason),
     Ambiguous,
     Context(Vec<MemRid>),
     Corroborated(MemRid, usize),
@@ -52,9 +52,16 @@ impl Comparison {
 }
 
 impl Decision {
+    pub(in crate::read::recall) fn abstain_reason(&self) -> Option<AbstainReason> {
+        match self {
+            Self::Abstain(reason) => Some(*reason),
+            _ => None,
+        }
+    }
+
     pub(super) fn selected(memories: Vec<MemRid>, snippets: Vec<usize>) -> Self {
         if memories.is_empty() && snippets.is_empty() {
-            Self::Abstain
+            Self::Abstain(AbstainReason::NoCandidates)
         } else {
             Self::Supported {
                 memories,
@@ -105,7 +112,7 @@ impl Decision {
                 snippets.clear();
                 ("answerable", Some(Comparison::Reports(ids.len())))
             }
-            Self::Abstain => {
+            Self::Abstain(_) => {
                 ranked.clear();
                 snippets.clear();
                 ("abstain", None)

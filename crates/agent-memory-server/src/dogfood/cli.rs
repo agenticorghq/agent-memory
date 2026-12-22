@@ -16,6 +16,10 @@ agent-memoryd dogfood report   the scoreboard of the server's dogfood log
   --agent <id>         only this agent
   --examples <n>       re-ask examples to list (default 10)
   --json               the numbers as JSON instead of Markdown
+  --check-slo          exit 1 when Recall is over one of these limits (never with fewer than 20 recalls):
+  --max-p50-ms <n>     median latency
+  --max-p95-ms <n>     95th percentile latency
+  --max-vector-late-pct <n>  recalls answered before their vector was ready, in percent
 agent-memoryd dogfood replay   replay Claude Code transcripts offline and score them
   --transcripts <dir>  required: e.g. ~/.claude/projects/<project> (every *.jsonl under it)
   --out <file>         the replay's dogfood log (default ./dogfood-replay.jsonl; replaced)
@@ -52,6 +56,14 @@ fn num(p: &mut lexopt::Parser) -> Result<u64, String> {
     v.to_string_lossy().parse().map_err(|_| format!("{v:?} is not a number"))
 }
 
+fn limit(p: &mut lexopt::Parser) -> Result<f64, String> {
+    let v = p.value().map_err(|e| e.to_string())?;
+    match v.to_string_lossy().parse::<f64>() {
+        Ok(n) if n.is_finite() && n >= 0.0 => Ok(n),
+        _ => Err(format!("{v:?} is not a limit (a number, 0 or more)")),
+    }
+}
+
 fn path(p: &mut lexopt::Parser) -> Result<PathBuf, String> {
     p.value().map(PathBuf::from).map_err(|e| e.to_string())
 }
@@ -73,6 +85,7 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
     let (mut log, mut root, mut json) = (None, default_data_root(), false);
     let mut days = None;
     let mut since_raw: Option<String> = None;
+    let (mut check_slo, mut slo) = (false, report::Slo::default());
     let mut o = report::Options {
         examples: 10,
         ..Default::default()
@@ -96,6 +109,13 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
                 .map(|v| o.agent = Some(v.to_string_lossy().into_owned()))
                 .map_err(|e| e.to_string()),
             Long("examples") => num(&mut p).map(|v| o.examples = v as usize),
+            Long("check-slo") => {
+                check_slo = true;
+                Ok(())
+            }
+            Long("max-p50-ms") => limit(&mut p).map(|v| slo.max_p50_ms = Some(v)),
+            Long("max-p95-ms") => limit(&mut p).map(|v| slo.max_p95_ms = Some(v)),
+            Long("max-vector-late-pct") => limit(&mut p).map(|v| slo.max_vector_late_pct = Some(v)),
             Long("json") => {
                 json = true;
                 Ok(())
@@ -109,6 +129,10 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
         if let Err(m) = r {
             return usage(&m);
         }
+    }
+    let limits = [slo.max_p50_ms, slo.max_p95_ms, slo.max_vector_late_pct];
+    if check_slo != limits.iter().any(Option::is_some) {
+        return usage("--check-slo goes with at least one of --max-p50-ms, --max-p95-ms and --max-vector-late-pct");
     }
     let file = log.unwrap_or_else(|| root.join(FILE));
     let text = match std::fs::read_to_string(&file) {
@@ -141,7 +165,18 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
     } else {
         print!("{}", board.markdown(o.examples));
     }
-    0
+    if !check_slo {
+        return 0;
+    }
+    if board.recalls() < report::SLO_MIN_RECALLS {
+        eprintln!("slo: {} recalls, too few to check", board.recalls());
+        return 0;
+    }
+    let breaches = board.breaches(&slo);
+    for b in &breaches {
+        eprintln!("slo: {b}");
+    }
+    i32::from(!breaches.is_empty())
 }
 
 fn replay_cmd(mut p: lexopt::Parser) -> i32 {

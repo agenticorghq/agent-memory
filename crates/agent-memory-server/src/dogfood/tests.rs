@@ -321,6 +321,74 @@ fn a_captured_turn_logs_what_the_person_typed() {
 }
 
 #[test]
+fn abstain_reasons_are_logged_and_counted() {
+    let dir = std::env::temp_dir().join(format!("am-dogfood-abstain-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(super::FILE);
+    let gw = gateway(&path);
+    let recall = RecallRequest {
+        meta: Some(RequestMeta {
+            agent: "agt_t".into(),
+            ..Default::default()
+        }),
+        input: Some(RecallInput {
+            query: Some("Where are the spare keys?".into()),
+            ..Default::default()
+        }),
+    };
+    let agent = Credential::Trusted(Caller::agent("agt_t", "dev"));
+    let reply = gw.call(&ConnInfo::in_process(), &agent, "Recall", Payload::Binary(&recall.encode_to_vec()));
+    assert!(reply.ok());
+    let board = score(&std::fs::read_to_string(&path).unwrap(), &Options::default());
+    assert_eq!(board.json()["abstain_reasons"], json!({"no_candidates": 1}));
+    assert!(board.markdown(5).contains("Abstain reasons | no_candidates=1"));
+    // A log from before the reasons were recorded.
+    let old = lines(&[json!({"at": 0, "op": "recall", "agent": "a", "ok": true, "ms": 9.0, "answer_status": "abstain", "refs": []})]);
+    assert_eq!(score(&old, &Options::default()).json()["abstain_reasons"], json!({}));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn check_slo_exits_1_only_over_a_limit() {
+    let dir = std::env::temp_dir().join(format!("am-dogfood-slo-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = |n: usize| {
+        let rows: Vec<Value> = (0..n)
+            .map(|i| json!({"at": i, "op": "recall", "agent": "a", "ok": true, "ms": if i < 18 { 10.0 } else { 90.0 }, "refs": ["m-1"], "degraded": if i == 0 { vec!["vector_late"] } else { vec![] }}))
+            .collect();
+        let path = dir.join(format!("{n}.jsonl"));
+        std::fs::write(&path, lines(&rows)).unwrap();
+        path
+    };
+    let run = |path: &std::path::Path, args: &[&str]| {
+        let mut all = vec!["report", "--json", "--log", path.to_str().unwrap()];
+        all.extend(args);
+        super::cli::run(lexopt::Parser::from_args(all))
+    };
+    // 20 recalls: p50 10 ms, p95 90 ms, 5 % late.
+    let full = log(20);
+    let ok = [
+        "--check-slo",
+        "--max-p50-ms",
+        "10",
+        "--max-p95-ms",
+        "90",
+        "--max-vector-late-pct",
+        "5",
+    ];
+    assert_eq!(run(&full, &ok), 0);
+    for over in [["--max-p50-ms", "9.9"], ["--max-p95-ms", "89"], ["--max-vector-late-pct", "4"]] {
+        assert_eq!(run(&full, &["--check-slo", over[0], over[1]]), 1, "{over:?}");
+    }
+    // Too few recalls to judge.
+    assert_eq!(run(&log(19), &["--check-slo", "--max-p50-ms", "1"]), 0);
+    // A check without a limit, and a limit without the check, are mistakes.
+    assert_eq!(run(&full, &["--check-slo"]), 2);
+    assert_eq!(run(&full, &["--max-p95-ms", "1"]), 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn report_summarizes_v21_pilot_events_and_remains_backward_compatible() {
     let log = lines(&[
         json!({"at": 0, "op": "context", "agent": "a", "ok": true, "ms": 4.2, "pinned_present": true, "brief_present": true, "reminders_present": false}),

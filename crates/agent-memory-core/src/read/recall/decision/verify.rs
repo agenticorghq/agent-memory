@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use super::plan::{Intent, Plan};
 use super::projection::Decision;
 use super::scope::Scoped;
-use super::Proof;
+use super::{AbstainReason, Proof};
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
     feedback,
@@ -122,7 +122,7 @@ pub(super) fn run(
     proof: &mut Proof,
 ) -> Decision {
     if scoped.eligible.is_empty() && snippets.is_empty() {
-        return Decision::Abstain;
+        return Decision::Abstain(AbstainReason::EntityScopedEmpty);
     }
 
     // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
@@ -210,7 +210,7 @@ fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator:
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {
-        return (q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain);
+        return (q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain(AbstainReason::LabelLexicalMiss));
     }
     if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
         let matched: HashSet<MemRid> = mems.iter().copied().collect();
@@ -244,7 +244,7 @@ fn semantic_label(scoped: &Scoped<'_>, v_hits: &[(MemRid, f64)], operator: &mut 
         .collect();
     near.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let Some(&(_, best)) = near.first() else {
-        return Decision::Abstain;
+        return Decision::Abstain(AbstainReason::LabelLexicalMiss);
     };
     *operator = Operator::Observation;
     let picked = near
@@ -265,7 +265,7 @@ fn offline_fallback(plan: Plan<'_>, scoped: &Scoped<'_>, snippets: &[Snippet], l
     }
     *operator = Operator::Observation;
     if scoped.eligible.is_empty() && snippets.is_empty() {
-        return Decision::Abstain;
+        return Decision::Abstain(AbstainReason::EntityScopedEmpty);
     }
     // Surface pre-computed write-time / async-background conflicts in O(1) ONLY when both
     // conflicting memories are in the top query-matched candidates for this query.
@@ -292,7 +292,7 @@ fn offline_fallback(plan: Plan<'_>, scoped: &Scoped<'_>, snippets: &[Snippet], l
         return Decision::selected(ids, snips);
     }
     if lex.hits.is_empty() && scoped.eligible.is_empty() && snippets.is_empty() {
-        return Decision::Abstain;
+        return Decision::Abstain(AbstainReason::NoCandidates);
     }
     Decision::Answerable
 }
@@ -320,7 +320,7 @@ fn neural_verify(
         .collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
-        return Ok(Decision::Abstain);
+        return Ok(Decision::Abstain(AbstainReason::NoCandidates));
     }
 
     // Multi-hop bridge pairs sharing a graph bridge node (direct + bridged concatenated into one
@@ -455,7 +455,7 @@ fn neural_verify(
             return Ok(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
         }
         proof.review.result = ReviewResult::NoWitness;
-        return Ok(Decision::Abstain);
+        return Ok(Decision::Abstain(AbstainReason::VerifierAbstain));
     }
 
     // Corroborated first-person authored snippet + matching memory fact packed atomically.

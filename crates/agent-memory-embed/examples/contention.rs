@@ -32,7 +32,15 @@ fn burn(processes: usize) -> Vec<Child> {
     let nice = std::env::var("LOAD_NICE").unwrap_or_else(|_| "0".into());
     let me = std::env::current_exe().expect("this program");
     (0..processes)
-        .map(|_| Command::new("nice").arg("-n").arg(&nice).arg(&me).arg("burn").spawn().expect("load"))
+        .map(|_| {
+            Command::new("nice")
+                .arg("-n")
+                .arg(&nice)
+                .arg(&me)
+                .arg("burn")
+                .spawn()
+                .expect("load")
+        })
         .collect()
 }
 

@@ -46,6 +46,7 @@ struct RecallRow {
     ms: f64,
     empty: bool,
     degraded: bool,
+    vector_late: bool,
     truncated: bool,
     marked: bool,
     helpful: bool,
@@ -67,6 +68,7 @@ impl RecallRow {
 pub struct Board {
     recalls: Vec<RecallRow>,
     answer_status: BTreeMap<String, usize>,
+    abstain_reasons: BTreeMap<String, usize>,
     degraded_reasons: BTreeMap<String, usize>,
     contexts: usize,
     context_ms: Vec<f64>,
@@ -194,11 +196,15 @@ pub fn score(text: &str, o: &Options) -> Board {
                 if let Some(ans) = v.get("answer_status").and_then(Value::as_str).filter(|s| !s.is_empty()) {
                     *b.answer_status.entry(ans.to_string()).or_default() += 1;
                 }
+                if let Some(why) = v.get("abstain_reason").and_then(Value::as_str) {
+                    *b.abstain_reasons.entry(why.to_string()).or_default() += 1;
+                }
                 b.recalls.push(RecallRow {
                     at: t,
                     ms: v.get("ms").and_then(Value::as_f64).unwrap_or(0.0),
                     empty: rs.is_empty(),
                     degraded: !deg_reasons.is_empty(),
+                    vector_late: deg_reasons.iter().any(|r| r == "vector_late"),
                     truncated: v.get("truncated").and_then(Value::as_bool).unwrap_or(false),
                     marked: v.get("marked").and_then(Value::as_u64).unwrap_or(0) > 0,
                     ..Default::default()
@@ -354,7 +360,43 @@ fn ms(x: Option<f64>) -> String {
     x.map_or("-".into(), |v| format!("{v:.1} ms"))
 }
 
+/// Limits that `report --check-slo` holds Recall to. `None`: not checked.
+#[derive(Default, Clone)]
+pub struct Slo {
+    pub max_p50_ms: Option<f64>,
+    pub max_p95_ms: Option<f64>,
+    pub max_vector_late_pct: Option<f64>,
+}
+
+/// Fewer recalls than this say too little about a percentile to fail a check.
+pub const SLO_MIN_RECALLS: usize = 20;
+
 impl Board {
+    pub fn recalls(&self) -> usize {
+        self.recalls.len()
+    }
+
+    /// One line for each limit the log is over. Too few recalls breach nothing.
+    pub fn breaches(&self, slo: &Slo) -> Vec<String> {
+        let n = self.recalls.len();
+        if n < SLO_MIN_RECALLS {
+            return vec![];
+        }
+        let lat: Vec<f64> = self.recalls.iter().map(|r| r.ms).collect();
+        let late = 100.0 * self.count(|r| r.vector_late) as f64 / n as f64;
+        [
+            ("recall p50", quantile(&lat, 0.5), slo.max_p50_ms, "ms"),
+            ("recall p95", quantile(&lat, 0.95), slo.max_p95_ms, "ms"),
+            ("late vectors", Some(late), slo.max_vector_late_pct, "%"),
+        ]
+        .into_iter()
+        .filter_map(|(name, got, limit, unit)| {
+            let (got, limit) = (got?, limit?);
+            (got > limit).then(|| format!("{name} is {got:.1} {unit}, over the limit of {limit} {unit}"))
+        })
+        .collect()
+    }
+
     fn count(&self, f: impl Fn(&RecallRow) -> bool) -> usize {
         self.recalls.iter().filter(|r| f(r)).count()
     }
@@ -384,6 +426,7 @@ impl Board {
             "degraded_reasons": self.degraded_reasons,
             "truncated_recalls": self.count(|r| r.truncated),
             "answer_status": self.answer_status,
+            "abstain_reasons": self.abstain_reasons,
             "latency_ms": lat_obj(&lat),
             "contexts": self.contexts,
             "context_pinned_present": self.context_pinned_present,
@@ -450,6 +493,10 @@ impl Board {
         if !self.answer_status.is_empty() {
             let parts: Vec<String> = self.answer_status.iter().map(|(k, v)| format!("{k}={v}")).collect();
             row("Recall answer status", parts.join(", "));
+        }
+        if !self.abstain_reasons.is_empty() {
+            let parts: Vec<String> = self.abstain_reasons.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            row("Abstain reasons", parts.join(", "));
         }
         let truncated = self.count(|r| r.truncated);
         if truncated > 0 {
