@@ -354,7 +354,7 @@ macro_rules! read_impl {
             // P1b-B3 end
             // P1b-B11
             fn lexical_episodes(&self, q: &LexQuery, authors: &[NodeRid], limit: u32) -> Result<Vec<EpisodeHit>, StoreError> {
-                crate::episode_search::lexical_episodes(self.reads().0, q, authors, limit, None)
+                crate::episode_search::lexical_episodes(&self.reads(), q, authors, limit, None)
             }
             fn lexical_episode_evidence(
                 &self,
@@ -363,7 +363,7 @@ macro_rules! read_impl {
                 limit: u32,
                 scope: EpisodeEvidenceScope,
             ) -> Result<(Vec<EpisodeHit>, bool), StoreError> {
-                crate::episode_search::lexical_episodes(self.reads().0, q, authors, limit, Some(scope)).map(|hits| (hits, false))
+                crate::episode_search::lexical_episodes(&self.reads(), q, authors, limit, Some(scope)).map(|hits| (hits, false))
             }
             // P1b-B11 end
             // P1b-gaps

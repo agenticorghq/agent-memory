@@ -247,3 +247,82 @@ pub(super) fn episode_search(kind: BackendKind) -> Result<(), String> {
     ensure!(s(r.lexical_episodes(&none, &[], 10))?.is_empty(), "no match, no hit");
     Ok(())
 }
+
+/// Among many messages, most of them holding the query's common words, the ones with its rare words
+/// are found, the common words still order them, and tool results that match better but may not be
+/// evidence do not crowd them out.
+pub(super) fn episode_search_among_many(kind: BackendKind) -> Result<(), String> {
+    use agent_memory_core::model::enums::Trust;
+    let f = fixture(kind, "b11-many")?;
+    let mut texts: Vec<(&str, String)> = (0..11_000)
+        .map(|i| ("user", format!("the notes of meeting {i} are in the shared folder")))
+        .collect();
+    texts[3_000].1 = "a walnut cabinet with a brass handle and a key".into();
+    texts[4_000].1 = "the key is in the walnut cabinet with the brass handle".into();
+    texts.extend((0..900).map(|_| ("tool", "walnut key".to_string())));
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    for (n, said) in texts.chunks(100).enumerate() {
+        let id = f.ids.uuid_v7(5);
+        let messages = said
+            .iter()
+            .enumerate()
+            .map(|(seq, (role, text))| EpisodeMessage {
+                seq: seq as u32,
+                role: (*role).into(),
+                source: Trust::Person,
+                name: None,
+                text: text.clone(),
+                memories: vec![],
+                injected: false,
+            })
+            .collect();
+        s(w.put_episode(&NewEpisode {
+            episode: Episode {
+                rid: EpisodeRid(0),
+                id,
+                r#ref: format!("e-{}", id.tail10()),
+                session: None,
+                trajectory: None,
+                created_by: "dev".into(),
+                min_trust: Trust::Person,
+                bytes: 100,
+                occurred_at: 5_000 + n as i64,
+                recorded_at: 5_000 + n as i64,
+                state: EpisodeState::Stored,
+                extracted_at: None,
+            },
+            messages,
+        }))?;
+    }
+    s(w.commit())?;
+    let r = s(f.store.read())?;
+    let find = |words: &str| -> Result<Vec<(String, f64)>, String> {
+        let q = LexQuery {
+            index: LexIndex::Memories,
+            terms: words.split(' ').map(str::to_string).collect(),
+            shape: LexShape::Ranked,
+            exclude_rules: true,
+        };
+        let scope = EpisodeEvidenceScope {
+            effective_at: 100_000,
+            knowledge_revision: s(r.knowledge_revision())?,
+            include_untrusted: false,
+        };
+        Ok(s(r.lexical_episode_evidence(&q, &[], 10, scope))?
+            .0
+            .into_iter()
+            .map(|h| (h.text, h.score))
+            .collect())
+    };
+    let hits = find("is the walnut key in the shared folder")?;
+    ensure!(
+        hits.len() >= 2 && hits[0].0 == texts[4_000].1 && hits[1].0 == texts[3_000].1,
+        "the two user messages lead, the one with more of the words first: {hits:?}"
+    );
+    let common = find("the meeting notes")?;
+    ensure!(
+        common.len() == 10 && common.iter().all(|h| h.0.contains("notes of meeting")),
+        "a query of common words still finds messages: {common:?}"
+    );
+    Ok(())
+}

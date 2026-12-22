@@ -9,10 +9,14 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::read::{filter_sql, Reads};
 use crate::rows::err;
 
-/// The per-connection vocabulary tables (in `temp`: no schema change; created before a reader
+/// The per-connection vocabulary tables: each term's document count, and its places (in `temp`: no schema change; created before a reader
 /// turns `query_only` on).
 pub const VOCAB_DDL: &str = "CREATE VIRTUAL TABLE IF NOT EXISTS temp.memory_fts_vocab USING fts5vocab(main, memory_fts, row);
-     CREATE VIRTUAL TABLE IF NOT EXISTS temp.detail_fts_vocab USING fts5vocab(main, detail_fts, row);";
+     CREATE VIRTUAL TABLE IF NOT EXISTS temp.detail_fts_vocab USING fts5vocab(main, detail_fts, row);
+     CREATE VIRTUAL TABLE IF NOT EXISTS temp.episode_fts_vocab USING fts5vocab(main, episode_fts, row);
+     CREATE VIRTUAL TABLE IF NOT EXISTS temp.memory_fts_places USING fts5vocab(main, memory_fts, instance);
+     CREATE VIRTUAL TABLE IF NOT EXISTS temp.detail_fts_places USING fts5vocab(main, detail_fts, instance);
+     CREATE VIRTUAL TABLE IF NOT EXISTS temp.episode_fts_places USING fts5vocab(main, episode_fts, instance);";
 
 /// Document counts at least this large are cached ([`Reads::term_docs`]).
 pub const DOCS_CACHE_MIN: u64 = 5_000;
@@ -30,13 +34,16 @@ struct Cached {
     store: String,
 }
 
-/// (store file, details index, stem) -> its cached count.
-type DocsCache = std::collections::HashMap<(String, bool, String), Cached>;
+/// (store file, index table, stem) -> its cached count.
+type DocsCache = std::collections::HashMap<(String, &'static str, String), Cached>;
 
 fn docs_cache() -> &'static std::sync::Mutex<DocsCache> {
     static CACHE: std::sync::OnceLock<std::sync::Mutex<DocsCache>> = std::sync::OnceLock::new();
     CACHE.get_or_init(Default::default)
 }
+
+/// The index of captured messages.
+pub const EPISODES: &str = "episode_fts";
 
 fn table(index: LexIndex) -> &'static str {
     match index {
@@ -62,6 +69,12 @@ fn varint(b: &[u8], pos: &mut usize) -> Option<u64> {
     Some(v)
 }
 
+/// The varints of a record.
+pub fn varints(b: &[u8]) -> impl Iterator<Item = u64> + '_ {
+    let mut pos = 0;
+    std::iter::from_fn(move || varint(b, &mut pos))
+}
+
 /// The `MATCH` expression: each term quoted (a one-token phrase), OR-ed.
 pub fn match_expr(terms: &[String]) -> String {
     terms
@@ -74,19 +87,22 @@ pub fn match_expr(terms: &[String]) -> String {
 impl Reads<'_> {
     /// FTS5's averages record (`<table>_data`, id 1): the row count, then each column's tokens.
     pub fn lexical_stats(&self, index: LexIndex) -> Result<LexStats, StoreError> {
+        self.stats_of(table(index))
+    }
+
+    /// [`Reads::lexical_stats`] of an FTS5 table.
+    pub fn stats_of(&self, table: &'static str) -> Result<LexStats, StoreError> {
         let block: Option<Vec<u8>> = self
             .0
-            .query_row(&format!("SELECT block FROM {}_data WHERE id = 1", table(index)), [], |r| r.get(0))
+            .query_row(&format!("SELECT block FROM {table}_data WHERE id = 1"), [], |r| r.get(0))
             .optional()
             .map_err(|e| err("lexical_stats", e))?;
         let Some(b) = block else { return Ok(LexStats::default()) };
-        let mut pos = 0;
-        let rows = varint(&b, &mut pos).unwrap_or(0);
-        let mut tokens = 0;
-        while let Some(t) = varint(&b, &mut pos) {
-            tokens += t;
-        }
-        Ok(LexStats { rows, tokens })
+        let mut record = varints(&b);
+        Ok(LexStats {
+            rows: record.next().unwrap_or(0),
+            tokens: record.sum(),
+        })
     }
 
     /// Document counts of the stems (`fts5vocab`, which walks the term's whole posting list: about
@@ -96,10 +112,15 @@ impl Reads<'_> {
     /// term's idf then moves by far less than the rounding of its score. Small stores, whose counts
     /// stay exact, never reach the cache; the writer's transaction neither reads nor fills it.
     pub fn term_docs(&self, index: LexIndex, stems: &[String]) -> Result<Vec<u64>, StoreError> {
+        self.docs_of(table(index), stems)
+    }
+
+    /// [`Reads::term_docs`] of an FTS5 table.
+    pub fn docs_of(&self, table: &'static str, stems: &[String]) -> Result<Vec<u64>, StoreError> {
         let path = self.0.path().unwrap_or_default().to_string();
         let mut st = self
             .0
-            .prepare_cached(&format!("SELECT doc FROM temp.{}_vocab WHERE term = ?", table(index)))
+            .prepare_cached(&format!("SELECT doc FROM temp.{table}_vocab WHERE term = ?"))
             .map_err(|e| err("term_docs", e))?;
         // The store's identity and the index's rows, read once and only when the cache is used
         // (`None` on the writer or an in-memory database).
@@ -115,7 +136,7 @@ impl Reads<'_> {
                     )
                     .map_err(|e| err("term_docs", e))?;
                 *ctx = Some(match (id, reader == 1 && !path.is_empty()) {
-                    (Some(id), true) => Some((id, self.lexical_stats(index)?.rows)),
+                    (Some(id), true) => Some((id, self.stats_of(table)?.rows)),
                     _ => None,
                 });
             }
@@ -124,7 +145,7 @@ impl Reads<'_> {
         let now = std::time::Instant::now();
         let mut out = Vec::with_capacity(stems.len());
         for s in stems {
-            let key = (path.clone(), index == LexIndex::Details, s.clone());
+            let key = (path.clone(), table, s.clone());
             let cached = if path.is_empty() {
                 None
             } else {
@@ -168,22 +189,29 @@ impl Reads<'_> {
 
     fn match_rows(&self, q: &LexQuery, n: u32) -> Result<Vec<(MemRid, f64)>, StoreError> {
         let t = table(q.index);
-        let sql = match q.shape {
+        let rows = match q.shape {
             LexShape::Ranked => {
-                let w = q.index.weights().iter().map(|w| format!("{w:.1}")).collect::<Vec<_>>().join(", ");
-                format!("SELECT rowid, -bm25({t}, {w}) AS s FROM {t} WHERE {t} MATCH ?1 ORDER BY s DESC, rowid LIMIT ?2")
+                let names: &[&str] = match q.index {
+                    LexIndex::Memories => &["text", "search_extra"],
+                    LexIndex::Details => &["detail"],
+                };
+                let columns: Vec<(&str, f64)> = names.iter().copied().zip(q.index.weights().iter().copied()).collect();
+                self.best_matches(t, &columns, &q.terms, n as usize)?
             }
-            LexShape::Newest(_) => format!("SELECT rowid, 0.0 FROM {t} WHERE {t} MATCH ?1 ORDER BY rowid DESC LIMIT ?2"),
+            LexShape::Newest(_) => self.newest_matches(t, &q.terms, n)?,
         };
-        let mut st = self.0.prepare_cached(&sql).map_err(|e| err("lexical", e))?;
+        Ok(rows.into_iter().map(|(rid, score)| (MemRid(rid as u64), score)).collect())
+    }
+
+    /// The newest rows of an FTS5 table that hold any of the terms, unscored.
+    pub fn newest_matches(&self, table: &'static str, terms: &[String], limit: u32) -> Result<Vec<(i64, f64)>, StoreError> {
+        let e = |x| err("newest_matches", x);
+        let sql = format!("SELECT rowid, 0.0 FROM {table} WHERE {table} MATCH ?1 ORDER BY rowid DESC LIMIT ?2");
+        let mut st = self.0.prepare_cached(&sql).map_err(e)?;
         let rows = st
-            .query_map(params![match_expr(&q.terms), i64::from(n)], |r| {
-                Ok((MemRid(r.get::<_, i64>(0)? as u64), r.get::<_, f64>(1)?))
-            })
-            .map_err(|e| err("lexical", e))?
-            .collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(|e| err("lexical", e))?;
-        Ok(rows)
+            .query_map(params![match_expr(terms), limit], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(e)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(e)
     }
 
     /// The text columns of the candidates that pass the filter (one primary-key read per chunk,
@@ -223,7 +251,7 @@ impl Reads<'_> {
         Ok(out)
     }
 
-    /// H16: the `MATCH` subquery takes its top rows, then the memory rows are read by primary key
+    /// H16: the search takes its top rows, then the memory rows are read by primary key
     /// and the filter applied exactly; retried at 16× and 64× while fewer than `limit` survive.
     pub fn lexical(&self, f: &MemoryFilter, q: &LexQuery, limit: u32) -> Result<Vec<LexHit>, StoreError> {
         if q.terms.is_empty() {

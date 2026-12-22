@@ -564,6 +564,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     };
     // The episode generator E is kept apart from the fusion (recall §3.1): its snippets get their
     // own share of the budget in the packer.
+    let episodes_started = Instant::now();
     let (mut snippets, speakers) = if inc.episodes.unwrap_or(true) && !query.trim().is_empty() && !ambiguous {
         let (snippets, exhausted, users) = episodes::with_speakers(
             txn,
@@ -579,6 +580,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     } else {
         (vec![], episodes::Speakers::default())
     };
+    tr.episodes_us = trace::us(episodes_started.elapsed());
     let verifying = tracing.then(Instant::now);
     let verify_deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS))));
     let plan = decision::plan(&query, ctx.engine.verifier.as_deref(), &rc, verify_deadline);
