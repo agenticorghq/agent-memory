@@ -253,6 +253,13 @@ def save(model, teacher: Path, out: Path, report):
     (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
+def keep(path: Path, state):
+    """Writes the state of the run beside the old one first, so that there is always a whole one."""
+    part = path.with_suffix(".part")
+    torch.save(state, part)
+    part.replace(path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--teacher", required=True)
@@ -267,6 +274,7 @@ def main():
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--states", type=float, default=1.0, help="weight of the teacher's inner states")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--checkpoint", type=Path, help="where to keep the state of the run; it goes on from there if the file exists")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     torch.manual_seed(args.seed)
@@ -305,7 +313,7 @@ def main():
 
     taught = answers(teacher)
     print("teacher:")
-    report = {"args": vars(args), "teacher": evaluate(teacher)}
+    report = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "teacher": evaluate(teacher)}
     rows = gather(langs, args.scale, rng)
     encoded = task.encode(tok, rows)
     print(f"{len(rows)} pairs, {sum(len(e['input_ids']) for e in encoded) / len(rows):.0f} tokens each", flush=True)
@@ -322,9 +330,26 @@ def main():
     steps = args.epochs * ((len(rows) + args.batch_size - 1) // args.batch_size)
     sched = get_cosine_schedule_with_warmup(opt, steps // 20, steps)
     t0, seen, sums = time.time(), 0, [0.0, 0.0]
-    for epoch in range(args.epochs):
+    settings = {k: v for k, v in report["args"].items() if k not in ("out", "checkpoint", "teacher")}
+    if args.checkpoint and args.checkpoint.exists():
+        saved = torch.load(args.checkpoint, weights_only=False)
+        if (saved["settings"], saved["pairs"]) != (settings, len(rows)):
+            raise SystemExit(f"{args.checkpoint} is from another run: {saved['settings']}, {saved['pairs']} pairs")
+        for part, name in ((student, "student"), (opt, "optimizer"), (sched, "schedule")):
+            part.load_state_dict(saved[name])
+        seen = saved["seen"]
+        rng.setstate(saved["order"])
+        print(f"going on after step {seen}", flush=True)
+    each = steps // args.epochs
+
+    def state_at(order):
+        parts = {"student": student.state_dict(), "optimizer": opt.state_dict(), "schedule": sched.state_dict()}
+        return parts | {"seen": seen, "order": order, "settings": settings, "pairs": len(rows)}
+
+    for epoch in range(seen // each, args.epochs):
         student.train()
-        for idx in task.batches(encoded, args.batch_size, rng):
+        order = rng.getstate()
+        for idx in task.batches(encoded, args.batch_size, rng)[seen - epoch * each :]:
             batch = task.pad(encoded, idx, tok.pad_token_id)
             with torch.no_grad():
                 goal, goals = run(teacher, batch, args.states > 0)
@@ -353,9 +378,13 @@ def main():
             if seen % 250 == 0:
                 print(f"  step {seen}/{steps} answers {sums[0] / 250:.4f} states {sums[1] / 250:.4f} {time.time() - t0:.0f}s", flush=True)
                 sums = [0.0, 0.0]
+            if args.checkpoint and seen % 1000 == 0 and seen % each:
+                keep(args.checkpoint, state_at(order))
         print(f"after epoch {epoch + 1} ({time.time() - t0:.0f}s):")
         report["student"] = evaluate(student)
         save(student, Path(args.teacher), Path(args.out), report)
+        if args.checkpoint:
+            keep(args.checkpoint, state_at(rng.getstate()))
 
 
 if __name__ == "__main__":
