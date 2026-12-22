@@ -1,4 +1,4 @@
-# Read-outs for the curator
+# Read-outs and an adapter for the curator
 
 Fits the linear read-outs with which `curator-0.5b-v3-q8` picks the sentences of a conversation that are worth
 remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does not change.
@@ -12,4 +12,18 @@ Each read-out belongs to one model file: for other weights, write the states aga
 Cross-validated: "keep" finds 92% with 9% false, "leans" finds 41% with 3% false,
 "quoted" finds 86% with 3% false.
 
-Check the result with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here.
+## Does an older memory still hold?
+
+"She has quit coffee" ends "she drinks two coffees every morning". A read-out of the unchanged model finds few of
+these, so eight of its layers get a small adapter (`crates/agent-memory-embed/src/outdated.rs`), used for this question
+alone.
+
+- `around.txt`: 447 invented facts in English, Spanish and Portuguese, each with news that ends it, talk that touches it
+  and leaves it true, and other facts that stay true after that news.
+- `pairs.py`: makes the pairs from it and from `../train-slots/slots.txt`. The same news about somebody else is an
+  example that ends nothing.
+- `outdated.py`: trains the adapter. How to run it is at the top.
+
+It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
+
+Check the results with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here.

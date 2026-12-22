@@ -180,6 +180,7 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut Co
     };
     for (n, odds) in older.into_iter().zip(odds).filter(|(_, odds)| *odds >= SURE) {
         p.contradicts.retain(|c| c.1 != n.rid);
+        p.supports.retain(|c| c.1 != n.rid);
         p.record(m, n, Verdict::Replaces(odds));
     }
 }

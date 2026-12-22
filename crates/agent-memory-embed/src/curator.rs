@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
 use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actions, SYSTEM_PROMPT};
-use candle_core::Tensor;
 use tokenizers::Tokenizer;
 
 use crate::hash_file;
 use crate::idle::IdleModel;
+use crate::outdated::{self, Outdated};
 use crate::qwen_gguf::{KvCache, QwenGguf};
 use crate::readout::{self, ReadOut};
 
@@ -88,6 +88,8 @@ pub struct LocalSlmCurator {
     reader_kv: KvCache,
     /// `None` for weights that no read-out was fitted on.
     readout: Option<ReadOut>,
+    /// `None` for weights that no adapter was trained for.
+    outdated: Option<Outdated>,
 }
 
 impl LocalSlmCurator {
@@ -124,7 +126,9 @@ impl LocalSlmCurator {
         };
         let system_kv = prefix(&sys_prompt)?;
         let reader_kv = prefix(readout::SYSTEM)?;
-        let readout = ReadOut::of(&hash_file(&gguf).map_err(|e| ce("hash", e))?, model.config().hidden_size);
+        let hash = hash_file(&gguf).map_err(|e| ce("hash", e))?;
+        let readout = ReadOut::of(&hash, model.config().hidden_size);
+        let outdated = Outdated::of(&hash, model.config());
 
         let start = |answer: &str| tokenizer.encode(answer, false).map(|t| t.get_ids().to_vec());
         let nothing = start(r#"{"actions":[]}"#).map_err(|e| ce("tokenize", e))?;
@@ -147,6 +151,7 @@ impl LocalSlmCurator {
             gate: Mutex::new(None),
             reader_kv,
             readout,
+            outdated,
         })
     }
 
@@ -247,20 +252,17 @@ impl LocalSlmCurator {
         Ok((1..=sentences.len()).map(|i| [row(i), row(i - 1), row(i + 1)].concat()).collect())
     }
 
-    /// What "outdated" is fitted on: the mean over the words of `said`, read after the older memory, and
-    /// the last of them, both as they are halfway through the model.
-    pub fn outdated_state(&self, said: &str, older: &str) -> Result<Vec<f32>, EmbedError> {
+    /// How likely it is that `older` no longer holds, now that `said` was said. `None` without an adapter.
+    fn odds_outdated(&self, said: &str, older: &str) -> Result<Option<f32>, EmbedError> {
+        let Some(outdated) = &self.outdated else { return Ok(None) };
         let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e));
-        let (older, said) = (ids(readout::noted(older))?, ids(format!(" {said}"))?);
+        let (older, said) = (ids(outdated::noted(older))?, ids(format!(" {said}"))?);
         let tokens = [older.get_ids(), said.get_ids()].concat();
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
-        let mut kv = self.reader_kv.clone();
         self.pool
-            .install(|| self.model.early_states(&tokens, &mut kv, readout::OUTDATED_LAYERS))
-            .and_then(|s| {
-                let said = s.squeeze(0)?.narrow(0, older.len(), said.len())?;
-                Tensor::cat(&[&said.mean(0)?, &said.get(said.dim(0)? - 1)?], 0)?.to_vec1()
-            })
+            .install(|| self.model.adapted_states(&tokens, outdated.adapter()))
+            .and_then(|s| outdated.odds(&s.squeeze(0)?.narrow(0, older.len(), said.len())?))
+            .map(Some)
             .map_err(|e| ce("read", e))
     }
 
@@ -378,10 +380,7 @@ impl MemoryCurator for LocalSlmCurator {
     }
 
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
-        let Some(readout) = &self.readout else { return Ok(None) };
-        let one = |older: &&str| Ok(readout.outdated(&self.outdated_state(said, older)?));
-        let odds: Result<Vec<f32>, EmbedError> = older.iter().map(one).collect();
-        odds.map(Some).map_err(|e| e.to_string())
+        older.iter().map(|o| self.odds_outdated(said, o)).collect::<Result<_, _>>().map_err(|e| e.to_string())
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {

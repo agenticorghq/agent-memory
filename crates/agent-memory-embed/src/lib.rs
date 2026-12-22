@@ -23,6 +23,7 @@ mod idle;
 pub mod managed;
 pub mod managed_verifier;
 pub mod manifest;
+mod outdated;
 pub mod quant;
 pub mod qwen_gguf;
 mod readout;

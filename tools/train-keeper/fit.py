@@ -1,6 +1,5 @@
 """Fits the read-outs of `crates/agent-memory-embed/src/readout.rs`.
 
-    python pairs.py /tmp/states/pairs.tsv
     AGENT_MEMORY_CURATOR_DIR=<curator-0.5b-v3-q8> AGENT_MEMORY_STATES_OUT=/tmp/states \\
       cargo test --release -p agent-memory-embed --test curator_gguf write_the_states -- --ignored
     python fit.py /tmp/states ../../crates/agent-memory-embed/src/readout_curator_0_5b_v3.bin
@@ -55,6 +54,4 @@ fit("leans", [v for _, v in sentences], [m[2] == "<" for m, _ in sentences], shu
 # `<number of the stretch><mark>`. Whole stretches stay together.
 turns = states("turns.tsv")
 fit("quoted", [v for _, v in turns], [m[-1] == '"' for m, _ in turns], GroupKFold(10), [m[:-1] for m, _ in turns])
-pairs = [(m.split(":"), v) for m, v in states("pair_states.tsv")]
-fit("outdated", [v for _, v in pairs], [m[1] == "1" for m, _ in pairs], GroupKFold(10), [m[0] for m, _ in pairs])
 np.array(out, dtype="<f4").tofile(sys.argv[2])

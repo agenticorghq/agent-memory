@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use agent_memory_core::model::enums::Kind;
-use agent_memory_core::ports::{CuratorAction, ExistingMemoryView};
+use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator};
 use agent_memory_embed::curator::{LocalSlmCurator, CURATOR_DIR_ENV};
 use agent_memory_embed::qwen_gguf::quantize_hf_dir_to_gguf;
 use candle_core::quantized::GgmlDType;
@@ -336,17 +336,20 @@ fn write_the_states_of_turns() {
     }
 }
 
-/// The pairs come from `tools/train-keeper/pairs.py`, which writes them to the same folder.
 #[test]
-#[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
-fn write_the_states_of_pairs() {
-    let (curator, mut out) = states_out("pair_states.tsv");
-    let folder = PathBuf::from(std::env::var("AGENT_MEMORY_STATES_OUT").unwrap());
-    for line in std::fs::read_to_string(folder.join("pairs.tsv")).unwrap().lines() {
-        let [label, subject, said, older] = line.split('\t').collect::<Vec<_>>()[..] else {
-            panic!("{line}");
-        };
-        let state = curator.outdated_state(said, older).unwrap();
-        writeln!(out, "{subject}:{label}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn news_ends_only_what_it_is_about() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect(CURATOR_DIR_ENV));
+    let curator = LocalSlmCurator::load(&dir, 192, 4).expect("load");
+    let odds = |said: &str, older: &[&str]| curator.outdated(said, older).expect("read").expect("an adapter for this model");
+    let ends = [
+        ("Nadine sold her flute and has no lessons any more.", "Nadine plays the flute."),
+        ("Osman ha dejado el tabaco.", "Osman fuma."),
+        ("A Vitória reformou-se na sexta.", "A Vitória trabalha no hospital."),
+    ];
+    for (said, older) in ends {
+        assert!(odds(said, &[older])[0] >= 0.9, "{said} should end: {older}");
     }
+    let odds = odds("Nadine sold her flute and has no lessons any more.", &["Nadine lives in Ulm.", "Nadine's son plays the flute."]);
+    assert!(odds.iter().all(|&o| o < 0.5), "{odds:?}");
 }
