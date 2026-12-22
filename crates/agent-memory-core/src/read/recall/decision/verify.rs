@@ -13,7 +13,7 @@ use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
     feedback,
 };
-use crate::ports::{Verifier, VerifierScores};
+use crate::ports::{QueryIntent, Verifier, VerifierScores};
 use crate::read::{
     lexical::LexResult,
     recall::{
@@ -101,6 +101,19 @@ fn content_terms(text: &str) -> HashSet<String> {
         .collect()
 }
 
+/// Whether the call has time left for the verifier.
+pub(super) fn has_budget(budget_ms: u64, deadline: Option<Instant>) -> bool {
+    deadline.is_none_or(|d| d.saturating_duration_since(Instant::now()) >= Duration::from_millis(budget_ms))
+}
+
+/// How long to wait for the verifier while it works for another call.
+pub(super) fn max_wait(deadline: Option<Instant>) -> Duration {
+    deadline
+        .map(|d| d.saturating_duration_since(Instant::now()) / 3)
+        .unwrap_or_else(|| Duration::from_millis(25))
+        .clamp(Duration::from_millis(5), Duration::from_millis(25))
+}
+
 /// Evaluates authorized candidates using the local neural [`Verifier`] when available and within
 /// the remaining call deadline; otherwise runs the clean high-recall offline fallback.
 #[allow(clippy::too_many_arguments)]
@@ -139,9 +152,7 @@ pub(super) fn run(
     // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
     let ready_verifier = match verifier {
         Some(v) if v.ready() => {
-            let has_budget =
-                deadline.is_none_or(|d| d.saturating_duration_since(Instant::now()) >= Duration::from_millis(verifier_budget_ms));
-            if has_budget {
+            if has_budget(verifier_budget_ms, deadline) {
                 Some(v)
             } else {
                 degraded.push("verifier_late".to_string());
@@ -167,17 +178,33 @@ pub(super) fn run(
         return fallback(operator);
     };
 
-    let max_wait = deadline
-        .map(|d| d.saturating_duration_since(Instant::now()) / 3)
-        .unwrap_or_else(|| Duration::from_millis(25))
-        .clamp(Duration::from_millis(5), Duration::from_millis(25));
-    match neural_verify(plan, clock, scoped, snippets, speakers, v, verifier_top, max_wait, operator, proof) {
+    match neural_verify(
+        plan,
+        clock,
+        scoped,
+        snippets,
+        speakers,
+        v,
+        verifier_top,
+        max_wait(deadline),
+        operator,
+        proof,
+    ) {
         Ok(decision) => decision,
         Err(why) => {
             degraded.push(why.to_string());
             fallback(operator)
         }
     }
+}
+
+/// Everything relevant within the scope of the query, for a request that states nothing to verify.
+pub(super) fn browse(scoped: &Scoped<'_>, snippets: &[Snippet]) -> Decision {
+    if scoped.direct.is_empty() {
+        return Decision::Answerable;
+    }
+    let ids = scoped.eligible.iter().map(|m| m.rid).collect();
+    Decision::selected(ids, (0..snippets.len()).collect())
 }
 
 /// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
@@ -297,6 +324,50 @@ fn offline_fallback(plan: Plan<'_>, scoped: &Scoped<'_>, snippets: &[Snippet], l
     Decision::Answerable
 }
 
+fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Vec<VerifierScores>, &'static str> {
+    match verifier.verify_within(pairs, max_wait) {
+        Ok(Some(scores)) => Ok(scores),
+        Ok(None) => Err("verifier_late"),
+        Err(_) => Err("verifier_unavailable"),
+    }
+}
+
+/// The two dated events that together answer a comparison such as "How many days passed between A
+/// and B?", the earlier one first. Each pair of events goes to the verifier as one text.
+fn compare<'m>(
+    query: &str,
+    clock: i64,
+    candidates: &[&'m Memory],
+    verifier: &dyn Verifier,
+    max_wait: Duration,
+) -> Result<Option<(&'m Memory, &'m Memory)>, &'static str> {
+    let events: Vec<&Memory> = candidates.iter().copied().filter(|m| m.kind() == Kind::Event).take(4).collect();
+    let mut both: Vec<(&Memory, &Memory)> = Vec::new();
+    for (i, &a) in events.iter().enumerate() {
+        both.extend(
+            events[i + 1..]
+                .iter()
+                .map(|&b| if a.valid_from <= b.valid_from { (a, b) } else { (b, a) }),
+        );
+    }
+    both.truncate(4);
+    if both.is_empty() {
+        return Ok(None);
+    }
+    let texts: Vec<String> = both
+        .iter()
+        .map(|(a, b)| format!("{} {}", format_memory(a, clock), format_memory(b, clock)))
+        .collect();
+    let pairs: Vec<(&str, &str)> = texts.iter().map(|text| (query, text.as_str())).collect();
+    let scores = ask(verifier, &pairs, max_wait)?;
+    Ok(both
+        .into_iter()
+        .zip(&scores)
+        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only)
+        .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
+        .map(|(pair, _)| pair))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
@@ -341,31 +412,7 @@ fn neural_verify(
         }
     }
 
-    // Temporal comparison pairs: for `Intent::Comparison`, concatenate pairs of candidate dated
-    // events into one cross-attention window so interval/ordering queries naming two milestones
-    // verify both endpoints jointly (e.g. "How many days passed between A and B?").
-    let mut cmp_pairs: Vec<(&Memory, &Memory)> = Vec::new();
-    if plan.intent == Intent::Comparison {
-        let evs: Vec<&Memory> = mem_cands.iter().copied().filter(|m| m.kind() == Kind::Event).take(4).collect();
-        for i in 0..evs.len() {
-            for j in (i + 1)..evs.len() {
-                let (first, last) = if evs[i].valid_from <= evs[j].valid_from {
-                    (evs[i], evs[j])
-                } else {
-                    (evs[j], evs[i])
-                };
-                cmp_pairs.push((first, last));
-                if cmp_pairs.len() >= 4 {
-                    break;
-                }
-            }
-            if cmp_pairs.len() >= 4 {
-                break;
-            }
-        }
-    }
-
-    let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len() + cmp_pairs.len());
+    let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len());
     for m in &mem_cands {
         formatted.push(format_memory(m, clock));
     }
@@ -375,18 +422,33 @@ fn neural_verify(
     for &(a, b) in &hop_pairs {
         formatted.push(format!("{} {}", format_memory(a, clock), format_memory(b, clock)));
     }
-    for &(a, b) in &cmp_pairs {
-        formatted.push(format!("{} {}", format_memory(a, clock), format_memory(b, clock)));
-    }
 
-    let pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
+    let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
     proof.review.considered = pairs.len();
-    let scores = match verifier.verify_within(&pairs, max_wait) {
-        Ok(Some(s)) => s,
-        Ok(None) => return Err("verifier_late"),
-        Err(_) => return Err("verifier_unavailable"),
+    // The batch rarely fills every thread, so what a marked query asks for is read along with it.
+    let settles = plan.open && verifier.reads_intent();
+    if settles {
+        pairs.push((plan.query, QueryIntent::PAIR));
+    }
+    let mut scores = ask(verifier, &pairs, max_wait)?;
+    let intent = match settles.then(|| scores.pop()).flatten() {
+        Some(s) => QueryIntent::from_scores(&s),
+        None => plan.intent,
     };
     proof.review.scored = scores.len();
+    match intent {
+        Intent::Browse => return Ok(browse(scoped, snippets)),
+        Intent::Label if settles => {
+            if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
+                return Ok(decision);
+            }
+        }
+        _ => {}
+    }
+    let best_cmp = match intent {
+        Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, max_wait)?,
+        _ => None,
+    };
 
     let mut supported_mems: Vec<(&Memory, VerifierScores)> = Vec::new();
     let mut context_mems: Vec<(&Memory, f32)> = Vec::new();
@@ -401,7 +463,6 @@ fn neural_verify(
 
     let snip_start = mem_cands.len();
     let hop_start = snip_start + snip_cands.len();
-    let cmp_start = hop_start + hop_pairs.len();
     let mut supported_snips: Vec<(usize, &Snippet, VerifierScores)> = Vec::new();
     for (&(idx, s), &sc) in snip_cands.iter().zip(&scores[snip_start..hop_start]) {
         if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
@@ -412,15 +473,8 @@ fn neural_verify(
 
     let best_hop = hop_pairs
         .iter()
-        .zip(&scores[hop_start..cmp_start])
+        .zip(&scores[hop_start..])
         .filter(|(_, sc)| sc.support >= HOP_SUPPORT_FLOOR && sc.support >= sc.absent && sc.support >= sc.context_only)
-        .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
-        .map(|(&(a, b), &sc)| (a, b, sc));
-
-    let best_cmp = cmp_pairs
-        .iter()
-        .zip(&scores[cmp_start..])
-        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only)
         .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
         .map(|(&(a, b), &sc)| (a, b, sc));
 
@@ -428,7 +482,7 @@ fn neural_verify(
     supported_snips.sort_by(|a, b| b.2.support.total_cmp(&a.2.support));
 
     // Verified temporal comparison / interval pair: two dated events verified jointly.
-    if let Some((first, last, _)) = best_cmp {
+    if let Some((first, last)) = best_cmp {
         *operator = Operator::Time;
         proof.review.result = ReviewResult::Assertion;
         return Ok(Decision::Pair([first.rid, last.rid]));
@@ -487,7 +541,7 @@ fn neural_verify(
     }
 
     // Temporal comparison / interval pair: only for explicit comparison/ordering queries.
-    if plan.intent == Intent::Comparison {
+    if intent == Intent::Comparison {
         let events: Vec<&Memory> = supported_mems
             .iter()
             .map(|(m, _)| *m)

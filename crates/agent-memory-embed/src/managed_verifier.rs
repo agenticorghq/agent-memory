@@ -86,6 +86,11 @@ impl Verifier for ManagedVerifier {
             .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
         Ok(None)
     }
+
+    /// `false` while the model is out of memory: the first recall loads it for the ones that follow.
+    fn reads_intent(&self) -> bool {
+        self.model.loaded().is_some_and(|m| m.reads_intent())
+    }
 }
 
 #[cfg(test)]

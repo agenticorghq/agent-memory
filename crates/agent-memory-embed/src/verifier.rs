@@ -529,6 +529,8 @@ pub struct BertVerifier {
     /// memories are compared again and again by different questions, and a score never changes.
     recent: Mutex<HashMap<u64, VerifierScores>>,
     hasher: RandomState,
+    /// The model was trained to tell what kind of request a query is (`query_intent` in `config.json`).
+    reads_intent: bool,
 }
 
 impl BertVerifier {
@@ -547,10 +549,8 @@ impl BertVerifier {
     pub fn load(dir: &Path, max_len: usize, threads: usize, quant: WeightQuant) -> Result<Self, EmbedError> {
         let cfg_bytes = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         let cfg = BertConfig::parse(&cfg_bytes).map_err(|e| err("config.json", e))?;
-        let is_roberta = serde_json::from_slice::<serde_json::Value>(&cfg_bytes)
-            .ok()
-            .and_then(|v| v["model_type"].as_str().map(str::to_string))
-            .is_some_and(|m| matches!(m.as_str(), "xlm-roberta" | "roberta" | "camembert"));
+        let json: serde_json::Value = serde_json::from_slice(&cfg_bytes).map_err(|e| err("config.json", e))?;
+        let is_roberta = matches!(json["model_type"].as_str(), Some("xlm-roberta" | "roberta" | "camembert"));
         let labels = LabelMap::from_config(&cfg_bytes)?;
         let file = StFile::open(&dir.join("model.safetensors")).map_err(|e| err("weights", e))?;
         let model = FastBert::load(file, &cfg, is_roberta, labels, quant)?;
@@ -576,6 +576,7 @@ impl BertVerifier {
             gate: (Mutex::new(false), Condvar::new()),
             recent: Mutex::default(),
             hasher: RandomState::new(),
+            reads_intent: json["query_intent"] == true,
         })
     }
 
@@ -651,6 +652,10 @@ impl Verifier for BertVerifier {
 
     fn verify_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
         self.score(pairs, Some(max_wait))
+    }
+
+    fn reads_intent(&self) -> bool {
+        self.reads_intent
     }
 }
 

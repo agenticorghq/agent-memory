@@ -52,7 +52,11 @@ fn items<'a>(data: &'a str) -> Vec<Item<'a>> {
 }
 
 fn call(engine: &Engine, caller: &Caller, agent: &str, method: &str, input: Value) -> Value {
-    let meta = if method == "AgentCreate" { json!({}) } else { json!({"agent": agent}) };
+    let meta = if method == "AgentCreate" {
+        json!({})
+    } else {
+        json!({"agent": agent})
+    };
     let out = engine
         .handle_json(caller, method, &json!({"meta": meta, "input": input}).to_string())
         .to_amp_json()
@@ -72,7 +76,13 @@ fn score(verify: bool) {
     println!("verification on read: {verify}");
     for (lang, data) in SETS {
         let agent = format!("agt_{lang}");
-        call(&engine, &admin, &agent, "AgentCreate", json!({"agent_id": agent, "display_name": lang}));
+        call(
+            &engine,
+            &admin,
+            &agent,
+            "AgentCreate",
+            json!({"agent_id": agent, "display_name": lang}),
+        );
         let items = items(data);
         for i in &items {
             clock.advance(3_600_000).unwrap();
@@ -101,7 +111,9 @@ fn score(verify: bool) {
                 }
             }
         }
-        println!("  {lang}: answered without knowing {wrong}/{open}; known but declined {declined}/{answerable}, other memory given {other}");
+        println!(
+            "  {lang}: answered without knowing {wrong}/{open}; known but declined {declined}/{answerable}, other memory given {other}"
+        );
     }
 }
 

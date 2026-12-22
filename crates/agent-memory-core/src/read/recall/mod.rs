@@ -580,7 +580,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         (vec![], episodes::Speakers::default())
     };
     let verifying = tracing.then(Instant::now);
-    let plan = decision::Plan::compile(&query);
+    let verify_deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS))));
+    let plan = decision::plan(&query, ctx.engine.verifier.as_deref(), &rc, verify_deadline);
     // A sole spotted identity can bind a question. Never use session
     // focus, touched resources or a current alias to bind a past snapshot.
     let named = if named.is_empty()
@@ -598,7 +599,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     }
     let mut proof = decision::Proof::default();
     let link_scope = (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref());
-    let verify_deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS))));
     let choice = decision::decide(
         txn,
         plan,
