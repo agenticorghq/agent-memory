@@ -446,7 +446,8 @@ fn neural_verify(
         _ => {}
     }
     let best_cmp = match intent {
-        Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, max_wait)?,
+        // Too late for the pairs: what each event says on its own still counts.
+        Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, max_wait).unwrap_or(None),
         _ => None,
     };
 
