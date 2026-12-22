@@ -59,6 +59,9 @@ python distill.py --teacher <verifier-v4.2-multilingual> --start <dir> --seed 8 
 python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
 ```
 
+`--checkpoint <file>` writes the state of the run every 1,000 steps and after each epoch. The same command goes on from there
+after a restart.
+
 It uses labels for one thing only. Shown a short phrase that names something ("folding bicycle"), v4.2 often misses the
 statement about it, and sometimes finds support in one about something else. For the pairs made from
 `answerability/phrases.txt`, written for this, the label counts and not the answer of v4.2. `phrases-dev.txt` only measures.
