@@ -51,12 +51,17 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 ## A thinner copy: `distill.py`
 
 `distill.py` makes a verifier faster. It keeps all layers, removes attention heads and feed-forward neurons that the
-others can best make up for, and trains what is left to give the answers of the model it started from. It uses no labels.
+others can best make up for, and trains what is left to give the answers of the model it started from.
 
 ```sh
-python distill.py --teacher <verifier-v4.2-multilingual> --out <dir> --width 512 --heads 8
-python distill.py --teacher <verifier-v4.2> --lang en --out <dir> --width 512 --heads 8
+python distill.py --teacher <verifier-v4.2-multilingual> --out <dir>
+python distill.py --teacher <verifier-v4.2-multilingual> --start <dir> --seed 8 --out <second dir>
+python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
 ```
+
+It uses labels for one thing only. Shown a short phrase that names something ("folding bicycle"), v4.2 often misses the
+statement about it, and sometimes finds support in one about something else. For the pairs made from
+`answerability/phrases.txt`, written for this, the label counts and not the answer of v4.2. `phrases-dev.txt` only measures.
 
 `transformers` can't load a model with fewer heads by itself; `thinned.py` can. **A thinner copy has its own weights, so it
 needs its own read-out from [`tools/train-slots`](../train-slots/README.md).**

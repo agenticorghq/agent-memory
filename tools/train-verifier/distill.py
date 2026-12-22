@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Distill a verifier into a thinner one: the same layers, with fewer attention heads and feed-forward neurons.
 
-    distill.py --teacher <verifier> --out <dir> --width 512 --heads 8 [--lang en] [--epochs 2]
+    distill.py --teacher <verifier> --out <dir> [--lang en] [--epochs 2]
 
 The student starts as a copy of the teacher without the parts that the others can best make up for, and learns to give
 the teacher's answers. (Leaving out whole layers was tried first and lost much more.) No label is used, so a pair of
@@ -20,6 +20,7 @@ import argparse
 import copy
 import json
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -80,8 +81,34 @@ def banks(items, count: int, rng: random.Random):
     return out
 
 
+def phrases(langs, items, count: int, rng: random.Random, source: str = "phrases.txt"):
+    """Phrases that only name something, with the answer. v4.2 finds support for some of them in statements about something
+    else, so here its answer is not the one to learn."""
+    by = {}
+    for line in (task.HERE / source).read_text().splitlines():
+        if line and not line.startswith("#"):
+            lang, kind, values = line.split(" | ")
+            by[lang, kind] = values.split("; ")
+    others = task.intent_phrases(langs)
+    words = lambda text: {w[:5] for w in re.findall(r"\w{4,}", text.lower())}
+    out = []
+    while len(out) < count:
+        lang = rng.choice(langs)
+        fill = lambda s: s.replace("{N}", rng.choice(task.NAMES)).replace("{M}", rng.choice(task.NAMES))
+        (a, b), (p, q) = rng.sample(by[lang, "thing"], 2), rng.sample(by[lang, "place"], 2)
+        says = lambda thing, place: as_stored(fill(rng.choice(by[lang, "says"])).replace("{T}", thing).replace("{P}", place), rng)
+        named = f"{a} {p}"
+        out += [(named, says(a, p), task.SUPPORTS), (a, says(a, q), task.SUPPORTS), (named, says(b, p), task.ABSENT), (a, says(b, q), task.ABSENT)]
+        for name in (named, a, rng.choice(others[lang, rng.choice(["label", "topic", "noun"])])):
+            text = as_stored(fill(rng.choice([i for i in items if i[0] == lang])[1]), rng)
+            if not words(name) & words(text):
+                out.append((fill(name), text, task.ABSENT))
+    return [(name.capitalize() if rng.random() < 0.3 else name, text, label) for name, text, label in out]
+
+
 def gather(langs, scale: float, rng: random.Random):
-    """All pairs, in no order. `scale` 1 gives about 330,000 in three languages."""
+    """All pairs, in no order, each with its answer or -1 where the teacher's counts. `scale` 1 gives about 400,000 in three
+    languages."""
     n = lambda k: int(k * scale)
     multi = langs != ["en"]
     items = [i for l in langs for i in task.read_items(task.HERE / f"{l}.txt")]
@@ -96,22 +123,24 @@ def gather(langs, scale: float, rng: random.Random):
     public = [parquet(repo, config, "train") for repo, config in sources]
     share = lambda k: n(k) // len(public)
     for rows in public:
-        got = task.cut_answers(rows, share(20000), rng) + task.near_misses(rows, share(16000), rng) + task.renamed(rows, share(12000), rng)
+        got = task.cut_answers(rows, share(40000), rng) + task.near_misses(rows, share(32000), rng) + task.renamed(rows, share(24000), rng)
         parts["public questions"] = parts.get("public questions", []) + asked(got, rng)
         parts["public statements"] = parts.get("public statements", []) + [r[:2] for r in task.statement_pairs(rows, share(16000), rng)]
     parts["kinds of query"] = [r[:2] for r in task.intents(langs, items, public, kinds, rng)]
-    made = base.generate_synthetic_memory_pairs(rng, n(30000)) + base.generate_entity_bank_qa_calibration(rng, n(24000))
+    made = base.generate_synthetic_memory_pairs(rng, n(15000)) + base.generate_entity_bank_qa_calibration(rng, n(12000))
     if multi:
-        made += base.generate_multilingual_memory_pairs(rng, n(30000))
+        made += base.generate_multilingual_memory_pairs(rng, n(15000))
     parts["made memories"] = [r[:2] for r in made]
     nli = rng.sample(parquet("nyu-mll/multi_nli", None, "train"), n(12000))
     parts["MultiNLI"] = [(r["premise"][:360], r["hypothesis"]) if rng.random() < 0.5 else (r["hypothesis"], r["premise"][:360]) for r in nli]
     related = [r for r in slots.pairs(slots.subjects(Path(slots.__file__).with_name("slots.txt")))]
     related = [r[:2] for r in rng.sample(related, min(len(related), n(24000)))]
     parts["two memories"] = related
+    known = {(name, text): label for name, text, label in phrases(langs, items, n(15000), rng)}
+    parts["phrases"] = list(known)
     print({k: len(v) for k, v in parts.items()}, flush=True)
-    rows = list({r for part in parts.values() for r in part if r[0].strip() and r[1].strip() and len(r[0]) + len(r[1]) < 420})
-    rows.sort()
+    rows = {r for part in parts.values() for r in part if r[0].strip() and r[1].strip() and len(r[0]) + len(r[1]) < 420}
+    rows = sorted((*r, known.get(r, -1)) for r in rows)
     rng.shuffle(rows)
     return rows
 
@@ -228,11 +257,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--teacher", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--width", type=int, help="neurons to keep in each feed-forward block")
-    ap.add_argument("--heads", type=int, help="attention heads to keep in each layer")
+    ap.add_argument("--start", help="a thinner copy to train further, in place of a new one")
+    ap.add_argument("--width", type=int, default=512, help="neurons to keep in each feed-forward block")
+    ap.add_argument("--heads", type=int, default=8, help="attention heads to keep in each layer")
     ap.add_argument("--lang", default="en,es,pt")
     ap.add_argument("--epochs", type=int, default=2)
-    ap.add_argument("--scale", type=float, default=1.0, help="how many pairs, 1 is about 330,000")
+    ap.add_argument("--scale", type=float, default=1.0, help="how many pairs, 1 is about 400,000")
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--states", type=float, default=1.0, help="weight of the teacher's inner states")
@@ -245,7 +275,7 @@ def main():
     tok = AutoTokenizer.from_pretrained(args.teacher)
     # "eager" attention: its backward pass takes half the time of the default one on a CPU.
     teacher = load(args.teacher, attn_implementation="eager").requires_grad_(False)
-    student = copy.deepcopy(teacher)
+    student = load(args.start, attn_implementation="eager") if args.start else copy.deepcopy(teacher)
     for module in student.modules():
         if isinstance(module, torch.nn.Dropout):
             module.p = 0.0
@@ -256,6 +286,7 @@ def main():
     if langs != ["en"]:
         for l in ("es", "de"):
             checks[f"xquad-{l}"] = task.cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2))
+    checks["phrases"] = phrases(langs, dev, 900, random.Random(4), "phrases-dev.txt")
     pool = base.generate_disjoint_supersedes_eval(random.Random(1041)) + (
         base.generate_disjoint_multilingual_eval(random.Random(2041)) if langs != ["en"] else []
     )
@@ -279,7 +310,7 @@ def main():
     encoded = task.encode(tok, rows)
     print(f"{len(rows)} pairs, {sum(len(e['input_ids']) for e in encoded) / len(rows):.0f} tokens each", flush=True)
 
-    if args.width or args.heads:
+    if not args.start:
         thin(student, tok, rows[:4000], args.width, args.heads)
         print("before training:")
         evaluate(student)
@@ -297,13 +328,17 @@ def main():
             batch = task.pad(encoded, idx, tok.pad_token_id)
             with torch.no_grad():
                 goal, goals = run(teacher, batch, args.states > 0)
+            label = torch.tensor([rows[i][2] for i in idx])
+            agreed = (label < 0) | (goal.argmax(-1) == label)
+            sure = torch.full_like(goal, 0.0075).scatter_(1, label.clamp(min=0)[:, None], 0.97).log()
+            goal = torch.where(label[:, None] < 0, goal, sure)
             logits, states = run(student, batch, args.states > 0)
             loss = answer = F.kl_div(logits.log_softmax(-1), goal.log_softmax(-1), reduction="batchmean", log_target=True)
             answer = answer.item()
             # The same at a higher temperature: how the unlikely classes compare.
             loss = loss + 4 * F.kl_div((logits / 2).log_softmax(-1), (goal / 2).log_softmax(-1), reduction="batchmean", log_target=True)
             if args.states:
-                mask = batch["attention_mask"][..., None].float()
+                mask = (batch["attention_mask"] * agreed[:, None])[..., None].float()
                 far = [((s - g) ** 2 * mask).sum() / (g**2 * mask).sum() for s, g in zip(states[1:], goals[1:])]
                 far = sum(far) / len(far)
                 loss = loss + args.states * far
