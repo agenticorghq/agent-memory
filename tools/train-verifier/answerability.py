@@ -66,12 +66,21 @@ def read_items(path: Path):
         yield lang, text, [q.strip() for q in yes.split(";")], [q.strip() for q in no.split(";")]
 
 
-def dated(text: str, rng: random.Random) -> str:
+def dated(text: str, rng: random.Random, today: dt.date | None = None, ago: int | None = None) -> str:
     """The form in which Recall shows an event to the verifier (`decision/verify.rs`)."""
-    ago = rng.choice([0, 1, 2, 3, 5, 9, 16, 40])
-    today = dt.date(2033, 1, 1) + dt.timedelta(days=rng.randrange(1000))
+    ago = rng.choice([0, 1, 2, 3, 5, 9, 16, 40]) if ago is None else ago
+    today = today or dt.date(2033, 1, 1) + dt.timedelta(days=rng.randrange(1000))
     rel = {0: "today", 1: "yesterday"}.get(ago, f"{ago} days ago")
     return f"[Event {rel} ({today - dt.timedelta(days=ago)}) | Today {today}] {text}"
+
+
+# A question with two parts. A memory that answers one of them is worth returning.
+AND = {"en": ", and ", "es": ", y ", "pt": ", e "}
+
+
+def joined(lang: str, a: str, b: str) -> str:
+    b = b.lstrip("¿")
+    return a.rstrip("?") + AND[lang] + (b if b[0] == "{" else b[0].lower() + b[1:])
 
 
 WHEN = re.compile(r"^(when|what (day|date|year)|which day|since when|how long ago|cuándo|¿cuándo|¿desde cuándo|¿qué día|quando|desde quando|em que dia|que dia)", re.I)
@@ -93,6 +102,10 @@ def handwritten(items, names, copies: int, rng: random.Random):
                 if rng.random() < 0.15:
                     q = q.rstrip("?")
                 rows.append((q, body, y))
+            two = [(rng.choice(yes), rng.choice(no)), (rng.choice(no), rng.choice(yes)), rng.choices(no, k=2)]
+            k = rng.randrange(3)
+            if two[k][0] != two[k][1]:
+                rows.append((fill(joined(lang, *two[k])), fill(text), ABSENT if k == 2 else SUPPORTS))
             q, other = rng.choice(yes), rng.choice(texts)
             if other != text:
                 rows.append((fill(q), fill(other), ABSENT))
@@ -122,6 +135,26 @@ def siblings(langs, names, copies: int, rng: random.Random):
                 s = rng.choice(statements)
                 q = fill(q, x)[: -1 if rng.random() < 0.15 else None]
                 rows += [(q, fill(s, x, v), SUPPORTS), (q, fill(s, y, w), ABSENT)]
+    return rows
+
+
+def comparisons(langs, names, copies: int, rng: random.Random):
+    """Which of two events came first: each event says its part, both together say it all (`compare` in
+    `decision/verify.rs`). With one of the two and another event, the question stays open."""
+    frames, by, rows = intent_phrases(langs), defaultdict(list), []
+    for line in (HERE / "events.txt").read_text().splitlines():
+        lang, *event = line.split(" | ")
+        if lang in langs:
+            by[lang].append(event)
+    for lang, events in by.items():
+        for _ in range(copies * len(events)):
+            n, (a, b, c) = rng.choice(names), rng.sample(events, 3)
+            q = rng.choice(frames[lang, "compare-noun"]).replace("{A}", rng.choice(a[1].split("; "))).replace("{B}", rng.choice(b[1].split("; ")))
+            today = dt.date(2033, 1, 1) + dt.timedelta(days=rng.randrange(1000))
+            days = sorted(rng.sample(range(45), 2), reverse=True)
+            both = lambda *pair: " ".join(dated(e[0], rng, today, d) for e, d in zip(rng.sample(pair, 2), days))
+            rows += [(q, both(a, b), SUPPORTS), (q, both(a, c), ABSENT), (q, dated(a[0], rng, today, days[0]), SUPPORTS)]
+            rows[-3:] = [(q.replace("{N}", n), s.replace("{N}", n), y) for q, s, y in rows[-3:]]
     return rows
 
 
@@ -394,7 +427,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--cut", type=int, default=20000, help="cut-answer pairs in all")
+    ap.add_argument("--cut", type=int, default=24000, help="cut-answer pairs in all")
     ap.add_argument("--near", type=int, default=6000, help="near misses and answers in all")
     ap.add_argument("--renamed", type=int, default=8000, help="pairs with another name in all")
     ap.add_argument("--old", type=int, default=12000, help="pairs of the older training data in all")
@@ -412,8 +445,9 @@ def main():
     items = [i for l in langs for i in read_items(HERE / f"{l}.txt")]
     new = handwritten(items, NAMES, args.copies, rng)
     alike = siblings(langs, NAMES, args.copies, rng)
-    print(f"handwritten {len(items)} statements, {len(new)} pairs, and {len(alike)} about things of a kind", flush=True)
-    new += alike
+    events = comparisons(langs, NAMES, 4 * args.copies, rng)
+    print(f"handwritten {len(items)} statements, {len(new)} pairs, {len(alike)} about things of a kind, {len(events)} of events", flush=True)
+    new += alike + events
     sources = [("rajpurkar/squad_v2", None)]
     if multi:
         sources += [("nunorc/squad_v1_pt", None), ("avacaondata/sqac_fixed", None), ("google-research-datasets/tydiqa", "secondary_task")]
@@ -426,7 +460,7 @@ def main():
         print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
         new += got + near + other
 
-    asked = intents(langs, items, public, rng)
+    asked = intents(langs, items, public, rng) + [(q, INTENT, KINDS.index("comparison")) for q, _, _ in events[::3]]
     print(f"kinds of request: {len(asked)} queries", flush=True)
     new += asked
 

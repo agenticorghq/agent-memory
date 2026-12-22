@@ -22,6 +22,7 @@ They take about 30 and 20 minutes on 4 CPU cores; no GPU is needed. Results:
 | --- | --- | --- |
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
+| Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
 | Paragraphs with the answer cut out, with another name in it, and unanswerable questions | SQuAD v2 (English) | CC BY-SA 4.0 |
 | | `nunorc/squad_v1_pt` (Portuguese) | MIT |

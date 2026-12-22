@@ -1,0 +1,41 @@
+# lang | what happened | the ways to name it in "which came first, A or B?". Two of them together answer such a question.
+en | {N} sanded the old floor. | sanding the old floor; {N}'s floor sanding; when {N} sanded the floor
+en | {N} handed in the thesis. | handing in the thesis; the thesis deadline; {N} submitting the thesis
+en | The new boiler was installed. | the boiler installation; installing the new boiler; the day we got the new boiler
+en | {N} moved the archive to the new server. | moving the archive; the archive move; {N}'s archive migration
+en | We interviewed the last candidate. | the last interview; interviewing the last candidate; the final interview round
+en | {N} came back from the clinic. | coming home from the clinic; {N}'s return from the clinic; {N} leaving the clinic
+en | The first beans came up. | the first beans coming up; the bean seedlings; seeing the first beans
+en | {N} sent the offer to the client. | sending the offer; the offer to the client; {N}'s quote going out
+en | The bridge closed for repairs. | the bridge closure; closing the bridge; the start of the bridge repairs
+en | {N} learned to swim. | learning to swim; {N}'s swimming course; when {N} could swim
+en | The team tried the emergency drill. | the emergency drill; trying the drill; the drill with the team
+en | {N} tuned the old piano. | tuning the piano; the piano tuning; {N} getting the piano in tune
+en | We switched off the old billing system. | switching off the old billing system; the end of the old billing system; the billing cutover
+en | {N} planted the hedge. | planting the hedge; the hedge going in; {N}'s hedge planting
+en | The parcel from Ghent arrived. | the parcel from Ghent; the arrival of the parcel; receiving the parcel
+en | {N} fixed the date bug. | fixing the date bug; the date bug fix; {N}'s bug fix
+en | The choir recorded its first song. | the first recording; recording the first song; the choir's recording session
+en | {N} cancelled the gym membership. | cancelling the gym; leaving the gym; {N}'s gym cancellation
+en | The roof beams were delivered. | the delivery of the roof beams; getting the roof beams; the beams being delivered
+en | {N} spoke at the school. | speaking at the school; {N}'s talk at the school; the school talk
+es | {N} lijó el suelo viejo. | lijar el suelo; el lijado del suelo; cuando {N} lijó el suelo
+es | {N} entregó la tesis. | la entrega de la tesis; entregar la tesis; el día en que {N} entregó la tesis
+es | Instalaron la caldera nueva. | la instalación de la caldera; instalar la caldera nueva
+es | {N} volvió de la clínica. | la vuelta de {N} de la clínica; salir de la clínica
+es | {N} mandó la oferta al cliente. | el envío de la oferta; mandar la oferta al cliente
+es | Cerraron el puente por obras. | el cierre del puente; el comienzo de las obras del puente
+es | {N} afinó el piano. | afinar el piano; la afinación del piano
+es | Llegó el paquete de Gante. | la llegada del paquete; recibir el paquete de Gante
+es | {N} plantó el seto. | plantar el seto; la plantación del seto
+es | Apagamos el sistema de facturas antiguo. | apagar el sistema antiguo; el final del sistema de facturas antiguo
+pt | {N} lixou o piso velho. | lixar o piso; o lixamento do piso; quando {N} lixou o piso
+pt | {N} entregou a tese. | a entrega da tese; entregar a tese; o dia em que {N} entregou a tese
+pt | Instalaram o aquecedor novo. | a instalação do aquecedor; instalar o aquecedor novo
+pt | {N} voltou da clínica. | a volta de {N} da clínica; sair da clínica
+pt | {N} mandou a proposta ao cliente. | o envio da proposta; mandar a proposta ao cliente
+pt | Fecharam a ponte para obras. | o fechamento da ponte; o começo das obras da ponte
+pt | {N} afinou o piano. | afinar o piano; a afinação do piano
+pt | Chegou o pacote de Gent. | a chegada do pacote; receber o pacote de Gent
+pt | {N} plantou a cerca viva. | plantar a cerca viva; o plantio da cerca viva
+pt | Desligamos o sistema de faturas antigo. | desligar o sistema antigo; o fim do sistema de faturas antigo
