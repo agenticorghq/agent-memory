@@ -45,8 +45,9 @@
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
   Smaller calls are unchanged: at most 3 memories for a question.
 - **Next:** publish the v4.2 and v4.3 verifiers. Then fewer answers that memory does not have: v4.3 still answers 7 (English) and 14
-  (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. Score each
-  finished candidate on the second blind set once, and don't read its texts.
+  (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. It should also
+  learn questions in another language than the memory: v4.2 and v4.3 answer 12 and 11 of 20 such, v4.1 17
+  ([limits](docs/plans/v2.2-thinner-verifier.md#limits)). Score each finished candidate on the second blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
