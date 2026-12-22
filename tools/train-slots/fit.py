@@ -14,7 +14,10 @@ import sys
 import numpy as np
 import torch
 import torch.nn.functional as F
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import AutoTokenizer
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "train-verifier"))
+from thinned import load  # noqa: E402
 
 KINDS = ["unrelated", "same", "replaces", "conflicts"]
 # Kinds that say the same about a pair in either order.
@@ -135,7 +138,7 @@ def odds(x, w):
 def main():
     folder, target = sys.argv[1:]
     tokenizer = AutoTokenizer.from_pretrained(folder)
-    model = AutoModelForSequenceClassification.from_pretrained(folder).float().eval()
+    model = load(folder)
     rows = pairs(subjects(pathlib.Path(__file__).with_name("slots.txt")))
     there = states(tokenizer, model, [r[:2] for r in rows])
     back = states(tokenizer, model, [(r[1], r[0]) for r in rows])

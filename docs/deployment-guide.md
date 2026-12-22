@@ -35,6 +35,8 @@ Install the pinned local CPU models into the server's content-addressed cache (`
 agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
 
 # System-1 5-class decision encoder:
+# - `verifier-v4.3-multilingual` (229 MB tar) and `verifier-v4.3` (68 MB): thinner copies of v4.2, as accurate and nearly
+#   twice as fast. Not published yet. Results: docs/plans/v2.2-thinner-verifier.md
 # - `verifier-v4.2-multilingual` (253 MB tar) and `verifier-v4.2` (92 MB): answer fewer questions that memory
 #   cannot answer, and tell questions from labels and tasks in any language. Same size and speed as v4.1 and v4.
 #   Not published yet. Results: docs/plans/v2.2-answerability-results.md
@@ -48,7 +50,7 @@ agent-memoryd model install --name verifier-v4.1-multilingual --from ~/.cache/ag
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.2-multilingual` (falling back to `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.3-multilingual` (falling back to `verifier-v4.2-multilingual`, `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.3`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -108,10 +110,10 @@ already held. Rules, external and pinned memories, events and forgotten people a
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
 ### Profile B · Recall That Checks Every Answer
-- **Live `Recall`:** about `40 ms` p50 on AVX2 and `20 ms` with AVX-512. The verifier reads each candidate before
-  Recall answers, so fewer questions that memory cannot answer get an answer: 10 to 16 of 96 on
-  a blind set with `verifier-v4.2` and `verifier-v4.2-multilingual`, 26 without `verify_on_read`. It also declines 5 or 6 of 144
-  that memory can answer. [Results](plans/v2.2-answerability-results.md).
+- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with a v4.3 verifier, `35 ms` with v4.1 or v4.2. The verifier
+  reads each candidate before Recall answers, so fewer questions that memory cannot answer get an answer: 8 of 96 on a blind
+  set with `verifier-v4.3` and 17 with `verifier-v4.3-multilingual`, 27 without `verify_on_read`. It also declines 10 or 11
+  of 144 that memory can answer. [Results](plans/v2.2-thinner-verifier.md).
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. A question that counts, adds up or orders
   events needs that: below it, Recall returns at most 3 memories.
