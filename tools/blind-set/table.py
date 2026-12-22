@@ -64,22 +64,35 @@ def counts(cases):
     return f"{sum(c['passed'] for c in cases)}/{len(cases)} | {sum(absent)}/{len(absent)} | {sum(known)}/{len(known)}"
 
 
-def groups(rows):
+def split(row):
     """Questions without an answer, and facts asked in the language of the memory or in another one (sets with `languages`)."""
-    print("\n| Verifier | Verify on read | Group | Passed | Answered when absent | Declined although known |")
-    print("| --- | --- | --- | ---: | ---: | ---: |")
+    parts = {"ordinary, no answer": {}, "same language": {}, "another language": {}}
+    names = dict(zip(["absence", "own_language", "cross_language"], parts))
+    for key, case in row.items():
+        if case["category"] in names:
+            parts[names[case["category"]]][key] = case
+        if case["category"] == "cross_language":
+            asked, _, memory, _ = case["id"].split("-")
+            parts.setdefault(f"{asked} about {memory}", {})[key] = case
+    return dict([*list(parts.items())[:3], *sorted(list(parts.items())[3:])]) if parts["another language"] else {}
+
+
+def groups(rows):
+    print("\n| Verifier | Verify on read | Group | Passed | Answered when absent | Declined although known | Known and found |")
+    print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
     for (verifier, read), row in rows.items():
-        parts = {"ordinary, no answer": [], "same language": [], "another language": []}
-        for case in row.values():
-            match case["category"]:
-                case "absence": parts["ordinary, no answer"].append(case)
-                case "own_language": parts["same language"].append(case)
-                case "cross_language":
-                    parts["another language"].append(case)
-                    asked, _, memory, _ = case["id"].split("-")
-                    parts.setdefault(f"{asked} about {memory}", []).append(case)
-        for name in [*list(parts)[:3], *sorted(list(parts)[3:])]:
-            print(f"| {verifier} | {read} | {name} | {counts(parts[name])} |")
+        for name, part in split(row).items():
+            known = [c for c in part.values() if c["kind"] == "answerable"]
+            print(f"| {verifier} | {read} | {name} | {counts(list(part.values()))} | {sum(c['passed'] for c in known)}/{len(known)} |")
+
+
+def change(old, new):
+    better = Counter(old[k]["category"] for k in old if new[k]["passed"] and not old[k]["passed"])
+    worse = Counter(old[k]["category"] for k in old if old[k]["passed"] and not new[k]["passed"])
+    b, w = better.total(), worse.total()
+    # Two-sided sign test on the checks that changed.
+    p = min(1.0, 2 * sum(comb(b + w, i) for i in range(min(b, w) + 1)) / 2 ** (b + w))
+    return f"+{b} {dict(better)} / -{w} {dict(worse)}, chance of a gap this large by luck {p:.2f}"
 
 
 def compare(before, after, renamed):
@@ -88,12 +101,9 @@ def compare(before, after, renamed):
         if new is None:
             continue
         assert old.keys() == new.keys(), "not the same set"
-        better = Counter(old[k]["category"] for k in old if new[k]["passed"] and not old[k]["passed"])
-        worse = Counter(old[k]["category"] for k in old if old[k]["passed"] and not new[k]["passed"])
-        b, w = better.total(), worse.total()
-        # Two-sided sign test on the checks that changed.
-        p = min(1.0, 2 * sum(comb(b + w, i) for i in range(min(b, w) + 1)) / 2 ** (b + w))
-        print(f"{verifier}, verify on read {read}: +{b} {dict(better)} / -{w} {dict(worse)}, chance of a gap this large by luck {p:.2f}")
+        print(f"{verifier}, verify on read {read}: {change(old, new)}")
+        for name, part in list(split(old).items())[:3]:
+            print(f"    {name}: {change(part, new)}")
 
 
 if __name__ == "__main__":
@@ -107,7 +117,7 @@ if __name__ == "__main__":
     if len(args) == 1:
         rows = load(args[0])
         table(rows)
-        if any(c["category"] == "cross_language" for row in rows.values() for c in row.values()):
+        if any(map(split, rows.values())):
             groups(rows)
     elif len(args) == 2:
         compare(load(args[0]), load(args[1]), renamed)

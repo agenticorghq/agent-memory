@@ -21,8 +21,8 @@ build() {
 if [ -f "$set/histories.json" ]; then
   parts=all personas=8
   [ -f "$checkout/crates/agent-memory-testkit/src/persona/authored.rs" ] || { echo "$checkout cannot read histories; merge main" >&2; exit 1; }
-  python3 "$tools/layout.py" "$set/histories.json" > "$out/set.json"
-  export AGENT_MEMORY_PERSONA_SET=$out/set.json
+  python3 "$tools/layout.py" "$set/histories.json" > "$out/set.replay"
+  export AGENT_MEMORY_PERSONA_SET=$out/set.replay
   build all
 else
   parts="a b" personas=4
