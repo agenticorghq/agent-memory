@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_memory_core::ports::{EmbedError, Verifier, VerifierScores};
+use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 
 use crate::idle::IdleModel;
 use crate::quant::WeightQuant;
@@ -65,6 +65,10 @@ impl Verifier for ManagedVerifier {
 
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
         self.model.acquire()?.verify(pairs)
+    }
+
+    fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+        self.model.acquire()?.relate(pairs)
     }
 
     /// A read does not wait about a second for a load: it goes on without the verifier

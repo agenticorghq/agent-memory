@@ -7,9 +7,10 @@
 //!
 //! For each memory, with every model running outside a transaction:
 //!
-//! 1. Find its mutual closest match in the whole bank ([`super::partner`]). None: nothing to do.
-//! 2. Ask the verifier. If it says the newer replaces the older, that stands.
-//! 3. If the two are twins (far closer to each other than to anything else), ask the curator.
+//! 1. Ask the verifier which older memory answers the same question, among the closest in meaning in
+//!    the whole bank ([`super::neighbors`]). None: nothing to do.
+//! 2. If it says that the newer one replaces the older, that stands.
+//! 3. If it says that the two say the same, ask the curator.
 //! 4. Close the older memory's validity, or turn a repeated fix into a lesson.
 //!
 //! The curator only *chooses*. Whatever text it writes is dropped: the memory that stays is one the
@@ -17,7 +18,6 @@
 //! or deleted, so `as_of` reads before the review see what they saw. Rules, external memories,
 //! events, pinned memories and everything about a forgotten person are left alone.
 
-use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -31,8 +31,8 @@ use crate::read::privacy::Privacy;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 
-use super::consolidate::{self, by_time, judge, may_replace, view, ConsolidatePlan, Verdict};
-use super::partner::{eligible, Finder, Partner, NEIGHBORS};
+use super::consolidate::{self, by_time, matches, may_replace, verdict, view, ConsolidatePlan, Verdict, SURE};
+use super::neighbors::{eligible, Finder, NEIGHBORS};
 use super::{control, jobs};
 
 /// Memories read per page of the walk.
@@ -62,7 +62,7 @@ pub struct Review {
     pub unfinished: bool,
 }
 
-/// What to do about one memory and its partner.
+/// What to do about one memory and its best match.
 #[derive(Default)]
 struct Decision {
     links: ConsolidatePlan,
@@ -83,9 +83,9 @@ impl Time {
     }
 }
 
-/// Asks the curator what a newer memory means for the older one that is its twin. `None` when the
-/// round ended first.
-fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, time: &mut Time) -> Option<Decision> {
+/// Asks the curator what a newer memory means for the older one that says the same, `sure` or not. `None`
+/// when the round ended first.
+fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, sure: bool, time: &mut Time) -> Option<Decision> {
     let started = Instant::now();
     curator.warm();
     time.until += started.elapsed();
@@ -93,14 +93,16 @@ fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, time: &mut T
     let Ok(choice) = curator.choose(&newer.text, &[view(older)], time.until) else {
         return Some(d);
     };
-    match choice? {
-        // Nothing to add to the bank: the older memory says it already.
-        Choice::Nothing | Choice::Supersede if may_replace(newer, older) => {
-            d.links.record(newer, older, Verdict::Replaces(1.0));
-        }
-        Choice::UpsertProcedure if may_replace(newer, older) => d.lesson = Some((newer.rid, older.rid)),
-        // The curator calls true twins a conflict too often; conflicts are the verifier's to flag.
-        _ => {}
+    let covered = matches!(choice?, Choice::Nothing | Choice::Supersede);
+    if !may_replace(newer, older) {
+        return Some(d);
+    }
+    if choice == Some(Choice::UpsertProcedure) {
+        d.lesson = Some((newer.rid, older.rid));
+    } else if covered || sure {
+        // Nothing to add to the bank: the older memory says it already. The curator calls true twins a
+        // conflict too often to be heard against a sure verifier.
+        d.links.record(newer, older, Verdict::Replaces(1.0));
     }
     Some(d)
 }
@@ -108,35 +110,37 @@ fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, time: &mut T
 /// Decides about `m`; an empty decision when there is nothing to do, `None` when time ran out.
 fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: &mut Time) -> Result<Option<Decision>, ApiError> {
     let (started, now) = (Instant::now(), engine.now());
-    let found: Option<(Memory, Partner)> = {
+    let found: Option<(Memory, Vec<Memory>)> = {
         let txn = store.read()?;
         let Some(m) = txn.memories(&[m])?.into_iter().next() else {
             return Ok(Some(Decision::default()));
         };
         match Finder::open(engine, agent, txn.as_ref(), now)? {
-            // Both members of a pair are visited; the one written later decides.
-            Some(f) if f.reviewable(&m, now)? => f.partner(&m, &HashSet::new())?.filter(|p| p.memory.rid < m.rid).map(|p| (m, p)),
+            Some(f) if f.reviewable(&m, now)? => f.nearest(&m)?.map(|near| (m, near)),
             _ => None,
         }
     };
-    let Some((m, partner)) = found else {
-        return Ok(Some(Decision::default()));
-    };
-    let (newer, older) = by_time(&m, &partner.memory);
-    let verdict = match engine.verifier().filter(|v| v.ready()) {
-        Some(v) => match judge(v.as_ref(), &[(newer, older)]) {
-            Ok(j) => j.first().map_or(Verdict::Unclear, |j| j.verdict),
-            Err(_) => Verdict::Unclear,
-        },
-        None => Verdict::Unclear,
-    };
+    let best = found.and_then(|(m, mut near)| {
+        // Both members of a pair are visited; the one written later decides.
+        near.retain(|n| n.rid < m.rid);
+        let v = engine.verifier().filter(|v| v.ready())?;
+        let best = matches(v.as_ref(), &m, &near)?.into_iter().next()?;
+        Some((m, best))
+    });
     time.step = time.step.max(started.elapsed());
     let mut d = Decision::default();
-    match (verdict, engine.curator().filter(|c| c.ready())) {
-        (Verdict::Replaces(_), _) => {
-            d.links.record(newer, older, verdict);
+    let Some((m, best)) = best else {
+        return Ok(Some(d));
+    };
+    let (newer, older) = by_time(&m, &best.memory);
+    match (verdict(&best.relation, newer, older), engine.curator().filter(|c| c.ready())) {
+        (v @ Verdict::Replaces(_), _) => {
+            d.links.record(newer, older, v);
         }
-        (_, Some(c)) if partner.twin => return Ok(ask(c.as_ref(), newer, older, time)),
+        (Verdict::Supports(_), Some(c)) => {
+            let sure = best.relation.covers() >= SURE;
+            return Ok(ask(c.as_ref(), newer, older, sure, time));
+        }
         // Stage consolidate already wrote what the verifier alone can say.
         _ => {}
     }
@@ -282,11 +286,10 @@ fn in_pipeline(store: &dyn Store, m: MemRid, now: Millis) -> Result<bool, ApiErr
 }
 
 /// Reviews an agent's next memories until `budget` is spent or the bank has been walked. Does
-/// nothing without a verifier or a curator, or while the agent's pipeline is paused.
+/// nothing without a verifier, or while the agent's pipeline is paused.
 pub fn run_round(engine: &Engine, agent: &AgentId, budget: Duration) -> Result<Review, ApiError> {
     let mut total = Review::default();
-    let able = engine.verifier().is_some_and(|v| v.ready()) || engine.curator().is_some_and(|c| c.ready());
-    if !able || engine.pipeline.is_paused(agent) {
+    if !engine.verifier().is_some_and(|v| v.ready()) || engine.pipeline.is_paused(agent) {
         return Ok(total);
     }
     let Some((_, store)) = engine.stores.active(agent)? else {

@@ -17,7 +17,7 @@ pub mod encode;
 pub mod jobs;
 pub mod link;
 mod listen;
-mod partner;
+mod neighbors;
 pub mod rem;
 pub mod replay;
 

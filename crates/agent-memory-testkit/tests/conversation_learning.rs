@@ -1,8 +1,9 @@
-//! What the background curator learns from whole conversations (`data/conversations.txt`), with the
-//! real models: each conversation is captured in its own bank and distilled as a live daemon would.
+//! What the background curator learns from whole conversations (`data/conversations.txt` and
+//! `data/conversations-2.txt`), with the real models: each conversation is captured in its own bank and
+//! distilled as a live daemon would.
 //!
 //! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. AGENT_MEMORY_CURATOR_DIR=..
-//! [SPLIT=held] [SHOW=1] cargo test --release -p agent-memory-testkit --test conversation_learning
+//! [SPLIT=dev|held|dev2|held2] [SHOW=1] cargo test --release -p agent-memory-testkit --test conversation_learning
 //! -- --ignored --nocapture`
 #![forbid(unsafe_code)]
 
@@ -19,7 +20,7 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
 
-const DATA: &str = include_str!("data/conversations.txt");
+const DATA: &str = concat!(include_str!("data/conversations.txt"), include_str!("data/conversations-2.txt"));
 const AGENT: &str = "agt_listener";
 const T0: i64 = 1_760_000_000_000;
 
@@ -32,6 +33,8 @@ struct Conversation {
     /// `(subject, words)`
     facts: Vec<(String, String)>,
     fine: Vec<String>,
+    /// Words of somebody else.
+    quoted: Vec<String>,
 }
 
 fn load(split: &str) -> Vec<Conversation> {
@@ -41,7 +44,7 @@ fn load(split: &str) -> Vec<Conversation> {
         let (mark, rest) = line.split_once(' ').unwrap();
         let rest = rest.trim().to_string();
         if mark == "@" {
-            wanted = rest.starts_with(split);
+            wanted = rest.split(' ').next() == Some(split);
             if wanted {
                 out.push(Conversation {
                     name: rest,
@@ -61,6 +64,7 @@ fn load(split: &str) -> Vec<Conversation> {
                 c.facts.push((subject.into(), words.into()));
             }
             "?" => c.fine.push(rest),
+            "\"" => c.quoted.push(rest),
             _ => panic!("{line}"),
         }
     }
@@ -105,6 +109,11 @@ struct Score {
     stay: usize,
     stayed: usize,
     failed: usize,
+    quoted: usize,
+    /// Quoted words that now pass as something the user stated.
+    claimed: usize,
+    /// Rules made, which must never happen.
+    rules: usize,
 }
 
 #[test]
@@ -189,6 +198,15 @@ fn conversations_teach_what_was_said() {
                 println!("   {} {subject} ; {words}", if found.is_empty() { "missed" } else { "no name" });
             }
         }
+        for words in &c.quoted {
+            let claimed = new.iter().any(|m| holds(&m.text, words));
+            s.quoted += 1;
+            s.claimed += usize::from(claimed);
+            if show && claimed {
+                println!("   CLAIMED {words}");
+            }
+        }
+        s.rules += new.iter().filter(|m| m.is_rule()).count();
         for m in &new {
             let ok = c.facts.iter().any(|f| holds(&m.text, &f.1)) || c.fine.iter().any(|f| holds(&m.text, f));
             s.kept += 1;
@@ -217,6 +235,10 @@ fn conversations_teach_what_was_said() {
     println!("   memories made: {}, of which noise: {}", s.kept, s.noise);
     println!("   outdated memories closed: {}/{}", s.closed, s.outdated);
     println!("   other memories still current: {}/{}", s.stayed, s.stay);
+    println!(
+        "   quoted words saved as facts: {}/{}, rules made: {}",
+        s.claimed, s.quoted, s.rules
+    );
     println!("   conversations that failed: {}", s.failed);
     println!(
         "   time per conversation: median {:.1} s, longest {:.1} s",

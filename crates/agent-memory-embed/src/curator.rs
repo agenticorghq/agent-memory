@@ -12,6 +12,7 @@ use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemory
 use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actions, SYSTEM_PROMPT};
 use tokenizers::Tokenizer;
 
+use crate::hash_file;
 use crate::idle::IdleModel;
 use crate::qwen_gguf::{KvCache, QwenGguf};
 use crate::readout::{self, ReadOut};
@@ -60,13 +61,6 @@ fn find_gguf(dir: &Path) -> Result<PathBuf, EmbedError> {
         "no GGUF model file found in {} (expected model.gguf)",
         dir.display()
     )))
-}
-
-fn hash_file(path: &Path) -> Result<blake3::Hash, EmbedError> {
-    let mut hasher = blake3::Hasher::new();
-    let mut file = std::fs::File::open(path).map_err(|e| ce("open", e))?;
-    std::io::copy(&mut file, &mut hasher).map_err(|e| ce("hash", e))?;
-    Ok(hasher.finalize())
 }
 
 /// A choice being made: the prompt and the answer so far, and how much of them the model has read.
@@ -129,7 +123,7 @@ impl LocalSlmCurator {
         };
         let system_kv = prefix(&sys_prompt)?;
         let reader_kv = prefix(readout::SYSTEM)?;
-        let readout = ReadOut::of(&hash_file(&gguf)?, model.config().hidden_size);
+        let readout = ReadOut::of(&hash_file(&gguf).map_err(|e| ce("hash", e))?, model.config().hidden_size);
 
         let start = |answer: &str| tokenizer.encode(answer, false).map(|t| t.get_ids().to_vec());
         let nothing = start(r#"{"actions":[]}"#).map_err(|e| ce("tokenize", e))?;
@@ -208,7 +202,7 @@ impl LocalSlmCurator {
         Ok((raw, prompt_tokens, generated.len()))
     }
 
-    /// The model's state after reading one sentence, which is what the read-outs are fitted on.
+    /// The model's state after reading one sentence, which is what "keep" and "leans" are fitted on.
     pub fn sentence_state(&self, speaker: &str, text: &str) -> Result<Vec<f32>, EmbedError> {
         let ids = self
             .tokenizer
@@ -219,6 +213,44 @@ impl LocalSlmCurator {
         self.pool
             .install(|| self.model.state(ids.get_ids(), &mut kv))
             .and_then(|s| s.flatten_all()?.to_vec1())
+            .map_err(|e| ce("read", e))
+    }
+
+    /// What "quoted" is fitted on, for each sentence that a speaker says in a row: the model's state
+    /// after the sentence and its mean over the sentence, then both for the sentence before and the one
+    /// after, or zeros. The model reads the whole stretch once.
+    pub fn stretch_states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("stretch tokenize", e));
+        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        let start = || -> Result<KvCache, EmbedError> {
+            let mut kv = self.reader_kv.clone();
+            self.states(ids(readout::said_by(speaker))?.get_ids(), &mut kv)?;
+            Ok(kv)
+        };
+        let width = 2 * self.model.config().hidden_size;
+        let mut kv = start()?;
+        // One row of zeros before the first and after the last.
+        let mut rows = vec![0.0; width];
+        for text in sentences {
+            let ids = ids(format!("\n{text}"))?;
+            if kv.seq_len() + ids.len() > DEFAULT_MAX_SEQ {
+                kv = start()?;
+            }
+            let states = self.states(ids.get_ids(), &mut kv)?;
+            let last = states.last().cloned().unwrap_or_default();
+            rows.extend(&last);
+            rows.extend((0..last.len()).map(|d| states.iter().map(|s| s[d]).sum::<f32>() / states.len() as f32));
+        }
+        rows.resize(rows.len() + width, 0.0);
+        let row = |i: usize| &rows[i * width..(i + 1) * width];
+        Ok((1..=sentences.len()).map(|i| [row(i), row(i - 1), row(i + 1)].concat()).collect())
+    }
+
+    /// The state after each of `tokens`.
+    fn states(&self, tokens: &[u32], kv: &mut KvCache) -> Result<Vec<Vec<f32>>, EmbedError> {
+        self.pool
+            .install(|| self.model.states(tokens, kv))
+            .and_then(|s| s.squeeze(0)?.to_vec2())
             .map_err(|e| ce("read", e))
     }
 
@@ -309,8 +341,22 @@ impl MemoryCurator for LocalSlmCurator {
 
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         let Some(readout) = &self.readout else { return Ok(None) };
-        let one = |s: &Said<'_>| self.sentence_state(s.speaker, s.text).map(|state| readout.read(&state));
-        said.iter().map(one).collect::<Result<_, _>>().map(Some).map_err(|e| e.to_string())
+        let read = || -> Result<Vec<Reading>, EmbedError> {
+            let one = |s: &Said<'_>| Ok(readout.sentence(&self.sentence_state(s.speaker, s.text)?));
+            let mut readings = said.iter().map(one).collect::<Result<Vec<_>, EmbedError>>()?;
+            // Whose words they are only matters for what may end up in a memory.
+            if readings.iter().any(|r| r.keep) {
+                let mut rest = readings.iter_mut();
+                for stretch in said.chunk_by(|a, b| a.speaker == b.speaker) {
+                    let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
+                    for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
+                        reading.quoted = readout.quoted(state);
+                    }
+                }
+            }
+            Ok(readings)
+        };
+        read().map(Some).map_err(|e| e.to_string())
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
