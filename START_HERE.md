@@ -44,10 +44,13 @@
   and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
   Smaller calls are unchanged: at most 3 memories for a question.
+- **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
+  than the memory. The English verifiers answer 31 to 34 of the 80, the multilingual ones 49 to 58. Across English, Spanish and Portuguese the multilingual ones
+  find 23 to 28 of 64 known facts, against 25 to 31 of 32 in the same language. Multilingual v4.2 beats v4.1; English v4.2 does not beat v4.
 - **Next:** publish the v4.2 and v4.3 verifiers. Then fewer answers that memory does not have: v4.3 still answers 7 (English) and 14
   (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. It should also
   learn questions in another language than the memory: v4.2 and v4.3 answer 12 and 11 of 20 such, v4.1 17
-  ([limits](docs/plans/v2.2-thinner-verifier.md#limits)). Score each finished candidate on the second blind set once, and don't read its texts.
+  ([limits](docs/plans/v2.2-thinner-verifier.md#limits)). Score each finished candidate on the third blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

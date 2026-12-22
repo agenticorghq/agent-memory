@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """List the texts of a new blind set that are closest to older sets and to training examples.
 
-    overlap.py histories.json...      (needs torch and transformers, and the embedder in ~/.cache/agent-memory/models/granite-r2)
+    overlap.py histories.json... [--also DIR]...      (needs torch and transformers, and the embedder in ~/.cache/agent-memory/models/granite-r2)
 
 Names are masked. Read the pairs: replace an item that asks for or states the same thing, and leave questions that the
-format itself makes alike ("Where does X live?"). Files on other branches are not read, so merge or check those too.
+format itself makes alike ("Where does X live?"). Files on other branches are not read: name a folder of them with --also,
+which reads its .rs, .py, .txt, .json and .jsonl files.
 """
 
 import json
@@ -21,11 +22,12 @@ ROOT = Path(__file__).parents[2]
 MODEL = Path("~/.cache/agent-memory/models/granite-r2").expanduser()
 CODE = ["docs/plans/persona/**/*.rs", "crates/agent-memory-testkit/src/persona/**/*.rs", "tools/**/*.py"]
 LINES = ["tools/train-*/**/*.txt", "crates/agent-memory-testkit/tests/data/**/*.txt"]
+EXAMPLES = {".rs", ".py", ".txt", ".json", ".jsonl"}
 NAME = re.compile(r"\b[^\W\d_a-z][\w’-]+(?: [^\W\d_a-z][\w’-]+)+")
 COMMON = set("alex reed what which does with that from have were where when".split())
 
 
-def older(new):
+def older(new, folders):
     """{text: file} of everything written before, except the new texts themselves."""
     texts = {}
     for patterns, split in [(CODE, lambda s: re.findall(r'"((?:[^"\\\n]|\\.)*)"', s)), (LINES, lambda s: re.split(r" \| |; |\n", s))]:
@@ -33,6 +35,13 @@ def older(new):
             for text in map(str.strip, split(path.read_text(encoding="utf-8"))):
                 if len(text.split()) >= 4 and text not in new:
                     texts.setdefault(text, str(path.relative_to(ROOT)))
+    quoted = lambda s: [json.loads(m) for m in re.findall(r'"(?:[^"\\\x00-\x1f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"', s)]
+    sets = ROOT.glob("docs/plans/persona/*/histories.json")
+    for path in sorted([*sets, *(p for folder in folders for p in Path(folder).rglob("*") if p.suffix in EXAMPLES)]):
+        source = path.read_text(encoding="utf-8")
+        for text in map(str.strip, re.split(r" \| |; |\t|\n", source) if path.suffix == ".txt" else quoted(source)):
+            if len(text.split()) >= 4 and text not in new:
+                texts.setdefault(text, str(path))
     return texts
 
 
@@ -60,10 +69,15 @@ def embed(texts, tokenizer, model):
 
 
 def main():
-    histories = [h for path in sys.argv[1:] for h in json.loads(Path(path).read_text(encoding="utf-8"))]
+    args, folders = sys.argv[1:], []
+    while "--also" in args:
+        i = args.index("--also")
+        folders.append(args[i + 1])
+        del args[i : i + 2]
+    histories = [h for path in args for h in json.loads(Path(path).read_text(encoding="utf-8"))]
     new = dict(pair for h in histories for pair in strings(h, h["name"]))
-    old = older(new)
-    names = sorted({n for h in histories for n in (h["name"], h["bridge"], h["continuity"]["person_name"])}, key=len, reverse=True)
+    old = older(new, folders)
+    names = sorted({n for h in histories for n in (h["name"], h["bridge"], h.get("continuity", {}).get("person_name")) if n}, key=len, reverse=True)
     for name in names:
         if used := [path for text, path in old.items() if name in text]:
             print(f"NAME USED BEFORE: {name} in {used[0]}")

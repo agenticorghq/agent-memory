@@ -2,6 +2,7 @@
 //! Only the independent join and scorer see the expected results.
 mod archive;
 mod audit;
+mod authored;
 mod cases;
 mod continuity;
 mod replay;
