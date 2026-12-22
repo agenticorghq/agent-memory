@@ -113,6 +113,20 @@ Start the daemon:
 agent-memoryd serve
 ```
 
+### On a machine that also runs heavy CPU work
+
+When builds or other jobs keep every core busy, Recall slows down because it gets less CPU time. Give
+the daemon more weight than the other work. With systemd, in the unit of the service:
+
+```ini
+[Service]
+CPUWeight=1000
+```
+
+In a container, raise its CPU shares. If you do this, `[embedding] query_threads = 1` also helps: in
+our test the loaded p95 was 45 ms, against 60 ms with neither setting. Without the extra weight, keep
+the default of two threads. Numbers are in [v2.2 results](plans/v2.2-results.md).
+
 ---
 
 ## 4. Connect Agents (3-Layer Integration Stack)
