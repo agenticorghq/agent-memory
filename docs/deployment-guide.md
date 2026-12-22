@@ -37,7 +37,7 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 # System-1 5-class decision encoder:
 # - `verifier-v4.2-multilingual` (253 MB tar) and `verifier-v4.2` (92 MB): answer fewer questions that memory
 #   cannot answer, and tell questions from labels and tasks in any language. Same size and speed as v4.1 and v4.
-#   Results: docs/plans/v2.2-answerability-results.md
+#   Not published yet. Results: docs/plans/v2.2-answerability-results.md
 # - `verifier-v4.1-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; calibrated from `verifier-v4`, 166/176 blind m19-independent + 100% ES/PT Pool B; native EN/ES/PT/FR/DE + 100 languages)
 # - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
 # - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
@@ -109,7 +109,9 @@ already held. Rules, external and pinned memories, events and forgotten people a
 
 ### Profile B · Recall That Checks Every Answer
 - **Live `Recall`:** about `40 ms` p50 on AVX2 and `20 ms` with AVX-512. The verifier reads each candidate before
-  Recall answers, so fewer questions that memory cannot answer get an answer: @@B@@
+  Recall answers, so fewer questions that memory cannot answer get an answer: 10 to 16 of 96 on
+  a blind set with `verifier-v4.2` and `verifier-v4.2-multilingual`, 26 without `verify_on_read`. It also declines 5 or 6 of 144
+  that memory can answer. [Results](plans/v2.2-answerability-results.md).
 
 ```toml
 [recall]
