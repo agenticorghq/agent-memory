@@ -97,6 +97,7 @@ pub struct Running {
     engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
     extract_worker: Option<Arc<crate::extract_worker::ExtractWorker>>,
+    review_worker: Option<crate::review_worker::ReviewWorker>,
     #[cfg(feature = "embed")]
     models: Option<Arc<crate::model::ModelService>>,
     #[cfg(feature = "embed")]
@@ -502,6 +503,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         crate::extract_worker::ExtractWorker::start(engine.clone(), p, Some(background.clone()))
     });
+    let review_worker = cfg.file.int("curator.rem_interval_minutes").filter(|m| *m > 0).map(|m| {
+        let interval = std::time::Duration::from_secs(m as u64 * 60);
+        crate::review_worker::ReviewWorker::start(engine.clone(), interval, background.clone())
+    });
     let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
     // The environment's window (read by `tls_rotation`) wins over the file's.
     if std::env::var_os("AGENT_MEMORY_TLS_ROTATE_WINDOW_S").is_none() {
@@ -588,6 +593,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         engine: gateway_engine,
         housekeeper,
         extract_worker,
+        review_worker,
         #[cfg(feature = "embed")]
         models,
         #[cfg(feature = "embed")]
@@ -633,6 +639,9 @@ impl Running {
         self.shared.pool.shutdown();
         self.housekeeper.stop();
         if let Some(w) = &self.extract_worker {
+            w.stop();
+        }
+        if let Some(w) = &self.review_worker {
             w.stop();
         }
         #[cfg(feature = "embed")]

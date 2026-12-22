@@ -81,6 +81,27 @@ With the verifier and the curator idle, the daemon holds about **110 MiB** (`gra
 If you set it there anyway, reads during a reload skip verification and report `verifier_late`.
 `AGENT_MEMORY_VERIFIER_UNLOAD_MINUTES` overrides the file.
 
+#### Background review of older memories (off by default)
+```toml
+[curator]
+rem_interval_minutes = 60    # 0 (default) = off
+```
+Every interval, each agent gets a short round that continues where the last one stopped and gives every
+memory a second look. Two memories are compared only when each is the other's closest match
+in meaning in the whole bank. If they say the same thing, or the newer one updates the older one, the
+older one's `valid_to` is closed: `as_of` reads still return it, and nothing is deleted. A fix that was
+needed twice can become a lesson. The model only chooses; the text that stays is always one the bank
+already held. Rules, external and pinned memories, events and forgotten people are left alone.
+
+- It needs the curator to recognize duplicates. With the verifier alone it only closes outdated facts.
+- A round starts no new review after 2 seconds, but finishes the one it is in. On 4 free vCPUs rounds took
+  3 seconds on average and 6.6 at most; on a busy CPU a round can take over 10. `Recall` does not wait for it.
+- A round reviews about 6 memories, so a large bank takes many rounds to walk the first time. Afterwards
+  only new memories are reviewed.
+- Each round loads the models if they are idle. An interval shorter than `unload_after_minutes` keeps
+  them in memory.
+- `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
+
 ### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
 - **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).
 
@@ -221,6 +242,8 @@ when Recall is over a limit:
 agent-memoryd dogfood report --since 1h --check-slo --max-p50-ms 25 --max-p95-ms 75 --max-vector-late-pct 1
 ```
 The same report counts why Recall abstained (`abstain_reasons`).
+
+- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, background review rounds and what they closed, process RSS (`rss_bytes`), and loaded model states.
 - **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
 
 ### Pre-Release Pilot vs Official Release Telemetry (`[dogfood]`)

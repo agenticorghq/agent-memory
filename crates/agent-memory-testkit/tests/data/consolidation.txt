@@ -1,0 +1,209 @@
+# Labelled memories for `consolidation_quality.rs`. Written before any consolidation code was changed.
+# `@ dev|held <entity>` starts an entity. Lines under it:
+#   ~ old | new            the same fact in other words
+#   > old | new            the new one replaces the old one
+#   ! a | b                both claim to be true now and cannot both be
+#   * a | b | c            the same fix, needed again and again
+#   - text                 another fact about the entity, true next to all the others
+# `dev` may be looked at while designing. `held` is only scored, never read for tuning.
+# To score `held` honestly, run it once per finished design and report the result as it is.
+
+@ dev Lantern gateway
+~ The Lantern gateway needs a VPN connection before you can deploy to it. | You can only deploy to the Lantern gateway while connected to the VPN.
+> The Lantern gateway runs on port 8443. | The Lantern gateway was moved to port 9100 this morning.
+! According to the wiki, the Lantern gateway allows 200 requests per second. | The Lantern gateway config file caps traffic at 350 requests per second.
+* Lantern gateway returned 502 after the deploy; restarting the sidecar fixed it. | Another 502 from the Lantern gateway after a deploy, and restarting the sidecar solved it again. | After today's deploy the Lantern gateway gave 502 errors until the sidecar was restarted.
+- The Lantern gateway is written in Go.
+- Mirela Voss is on call for the Lantern gateway in January.
+- The Lantern gateway terminates TLS with certificates from the internal CA.
+- Logs from the Lantern gateway are kept for 14 days.
+- The Lantern gateway has replicas in Frankfurt and Oslo.
+- Health checks on the Lantern gateway use the /livez path.
+- The Lantern gateway forwards the X-Request-Id header to every backend.
+
+@ dev Tomas Rehberg
+~ Tomas Rehberg is allergic to peanuts. | Peanuts give Tomas Rehberg an allergic reaction.
+> Tomas Rehberg works at the Bremen office. | Tomas Rehberg has transferred to the Lisbon office.
+! Tomas Rehberg's badge record gives his start date as 3 March 2021. | The payroll sheet says Tomas Rehberg started on 17 May 2021.
+- Tomas Rehberg prefers written summaries over calls.
+- Tomas Rehberg has two daughters, Ida and Nele.
+- Tomas Rehberg reviews every database migration.
+- Tomas Rehberg plays the cello on Thursday evenings.
+- Tomas Rehberg speaks German, English and some Portuguese.
+- Tomas Rehberg takes his coffee black.
+- Tomas Rehberg manages the storage team.
+
+@ dev nightly export
+~ The nightly export writes Parquet files to the archive bucket. | Parquet files land in the archive bucket each night from the nightly export.
+> The nightly export starts at 01:30 UTC. | Since the schedule change, the nightly export starts at 03:00 UTC.
+! The runbook says a full nightly export takes 40 minutes. | The dashboard shows a full nightly export takes 95 minutes.
+* The nightly export failed because the scratch disk was full; deleting old temp files let it finish. | Scratch disk was full again and the nightly export failed; clearing the temp files fixed it. | The nightly export stopped on a full scratch disk and only completed once the old temp files were removed.
+- The nightly export skips tables that begin with tmp_.
+- The nightly export is owned by the analytics team.
+- The nightly export uses a read replica, not the primary.
+- The nightly export sends a message to the #data-ops channel when it is done.
+- The nightly export covers 212 tables.
+- The nightly export encrypts files with the archive key.
+- A failed nightly export is retried twice.
+
+@ dev Priyanka Dasgupta
+~ Priyanka Dasgupta wants meeting notes on the same day. | Priyanka Dasgupta likes to get the notes the day the meeting happens.
+> Priyanka Dasgupta's project budget is 60,000 euros. | Priyanka Dasgupta's project budget was raised to 85,000 euros.
+! The signup form lists Priyanka Dasgupta's shoe size as 38. | The order for the ski trip has Priyanka Dasgupta's shoe size as 41.
+- Priyanka Dasgupta leads the pricing project.
+- Priyanka Dasgupta is vegetarian.
+- Priyanka Dasgupta does not take meetings on Friday afternoons.
+- Priyanka Dasgupta studied statistics in Leeds.
+- Priyanka Dasgupta reports to the head of product.
+- Priyanka Dasgupta uses a standing desk.
+- Priyanka Dasgupta's birthday is on 9 November.
+
+@ dev Quillfish cache
+~ Quillfish cache entries expire after ten minutes. | An entry in the Quillfish cache lives for 10 minutes and then expires.
+> The Quillfish cache has 16 GB of memory per node. | Each Quillfish cache node now has 32 GB of memory.
+! The architecture page says the Quillfish cache has five nodes. | The inventory lists three nodes for the Quillfish cache.
+* Quillfish cache hit rate collapsed after a node was replaced; warming the keys by hand brought it back. | The Quillfish cache hit rate dropped again when a node was swapped, and we had to warm the keys manually. | Replacing a node emptied the Quillfish cache; the hit rate only recovered after warming the keys by hand.
+- The Quillfish cache evicts the least recently used key first.
+- The Quillfish cache does not store personal data.
+- The Quillfish cache is behind the search service only.
+- The Quillfish cache speaks the Redis protocol.
+- The Quillfish cache is restarted on the first Monday of the month.
+- Keys in the Quillfish cache are prefixed with the tenant id.
+- The Quillfish cache exposes metrics on port 9121.
+
+@ dev Avó Celeste
+~ A Avó Celeste toma o remédio da tensão todas as manhãs. | Todas as manhãs a Avó Celeste toma o medicamento para a tensão.
+> A Avó Celeste mora em Coimbra. | A Avó Celeste mudou-se para Aveiro e agora mora lá.
+! O cartão de saúde diz que a Avó Celeste nasceu em 1941. | O bilhete de identidade diz que a Avó Celeste nasceu em 1943.
+- A Avó Celeste gosta de telenovelas.
+- A Avó Celeste faz o melhor arroz doce da família.
+- A Avó Celeste tem um gato chamado Farrusco.
+- A Avó Celeste não gosta de falar ao telefone depois do jantar.
+- A Avó Celeste foi professora primária.
+- A Avó Celeste tem consulta de olhos em fevereiro.
+- A Avó Celeste usa óculos para ler.
+
+@ dev Osprey release
+~ The Osprey release has to be signed off by the legal team. | Legal must approve the Osprey release before it goes out.
+> The Osprey release is planned for 12 February. | The Osprey release has slipped to 26 February.
+! The checklist says the Osprey release supports Android 10 and later. | The store listing says the Osprey release supports Android 12 and later.
+- The Osprey release adds offline mode.
+- The Osprey release removes the old settings screen.
+- Beta testers for the Osprey release sign up through a form.
+- The Osprey release notes are written by Hanne Lauridsen.
+- The Osprey release is translated into eleven languages.
+- The Osprey release branch is frozen a week before launch.
+- Crash reports for the Osprey release go to the mobile team.
+
+@ dev Weatherby account
+~ The Weatherby account pays its invoices within 45 days. | Invoices to the Weatherby account are settled inside 45 days.
+> The contact for the Weatherby account is Luc Marchetti. | Ines Falk has taken over from Luc Marchetti as the contact for the Weatherby account.
+! The contract states that the Weatherby account has 120 seats. | The billing system shows the Weatherby account with 150 seats.
+* The Weatherby account could not log in because its SSO certificate had expired; uploading the new certificate fixed it. | Login failed for the Weatherby account, an expired SSO certificate again, solved by uploading a new one. | The Weatherby account was locked out until its expired SSO certificate was replaced with a new upload.
+- The Weatherby account is on the enterprise plan.
+- The Weatherby account asked for an audit log export.
+- The Weatherby account is based in Rotterdam.
+- The Weatherby account renews every October.
+- The Weatherby account gets a quarterly review call.
+- The Weatherby account does not allow data outside the EU.
+- The Weatherby account came to us through a partner.
+
+@ held Kestrel scheduler
+~ Jobs in the Kestrel scheduler are limited to six hours. | The Kestrel scheduler kills any job that runs longer than six hours.
+> The Kestrel scheduler stores its state in MySQL. | The Kestrel scheduler's state has been migrated from MySQL to PostgreSQL.
+! The team page says the Kestrel scheduler runs 40 workers. | The deployment manifest sets the Kestrel scheduler to 64 workers.
+* Kestrel scheduler jobs were stuck in pending because of a stale lock; deleting the lock row released them. | Pending jobs piled up in the Kestrel scheduler until we deleted a stale lock row, same as last time. | A stale lock row blocked the Kestrel scheduler again and removing it unblocked the pending jobs.
+- The Kestrel scheduler uses cron syntax with seconds.
+- The Kestrel scheduler has a web page that shows job history.
+- The Kestrel scheduler only accepts container images from the internal registry.
+- The Kestrel scheduler retries failed jobs three times.
+- The Kestrel scheduler was written by Oskar Lindqvist.
+- The Kestrel scheduler writes audit events to a separate topic.
+- The Kestrel scheduler pauses during the monthly maintenance window.
+
+@ held Joanna Whitlock
+~ Joanna Whitlock cannot eat gluten. | Joanna Whitlock has to avoid gluten in her food.
+> Joanna Whitlock drives a blue Skoda. | Joanna Whitlock sold the Skoda and now drives an electric Renault.
+! Joanna Whitlock's calendar says the wedding is on 14 June. | The printed invitation from Joanna Whitlock says the wedding is on 21 June.
+- Joanna Whitlock runs half marathons.
+- Joanna Whitlock is the godmother of Theo.
+- Joanna Whitlock works as a paediatric nurse.
+- Joanna Whitlock hates surprise parties.
+- Joanna Whitlock collects old maps.
+- Joanna Whitlock is learning Italian.
+- Joanna Whitlock borrowed the tent in August.
+
+@ held Borealis cluster
+~ Only members of the platform group can log in to the Borealis cluster. | Access to the Borealis cluster is restricted to people in the platform group.
+> The Borealis cluster runs Kubernetes 1.29. | The Borealis cluster has been upgraded to Kubernetes 1.31.
+! The cost report says the Borealis cluster costs 4,200 dollars a month. | The finance sheet puts the Borealis cluster at 5,900 dollars a month.
+* Pods on the Borealis cluster could not resolve DNS; restarting CoreDNS fixed it. | DNS lookups failed on the Borealis cluster once more, and a CoreDNS restart cured it. | We restarted CoreDNS on the Borealis cluster because pods had lost DNS again, and lookups worked afterwards.
+- The Borealis cluster is in the Stockholm region.
+- The Borealis cluster has a separate node pool for GPUs.
+- The Borealis cluster takes backups with snapshots every six hours.
+- The Borealis cluster blocks outgoing traffic by default.
+- The Borealis cluster hosts the staging environment.
+- The Borealis cluster names its nodes after stars.
+- The Borealis cluster sends its alerts to the platform pager.
+
+@ held Mateo Arrieta
+~ Mateo Arrieta trabaja desde casa los miércoles. | Los miércoles Mateo Arrieta teletrabaja desde su casa.
+> Mateo Arrieta es el responsable del equipo de soporte. | Mateo Arrieta dejó soporte y ahora es el responsable del equipo de ventas.
+! La ficha dice que Mateo Arrieta tiene 22 días de vacaciones. | El portal de empleados muestra 25 días de vacaciones para Mateo Arrieta.
+- Mateo Arrieta es de Bilbao.
+- Mateo Arrieta prefiere que le escriban por la mañana.
+- Mateo Arrieta tiene un perro llamado Lobo.
+- Mateo Arrieta no bebe alcohol.
+- Mateo Arrieta organiza el torneo de pádel de la empresa.
+- Mateo Arrieta habla euskera.
+- Mateo Arrieta aprueba los descuentos de más del diez por ciento.
+
+@ held Marlow study
+~ Participants in the Marlow study fill in a questionnaire every week. | Every week the people taking part in the Marlow study complete a questionnaire.
+> The Marlow study has 180 participants. | After the second recruiting round the Marlow study has grown to 240 participants.
+! The protocol says the Marlow study lasts 18 months. | The grant letter says the Marlow study lasts 24 months.
+- The Marlow study is about sleep in shift workers.
+- The Marlow study was approved by the ethics board in Utrecht.
+- The Marlow study keeps its raw data on an encrypted drive.
+- The Marlow study pays each participant 50 euros.
+- The Marlow study uses wrist sensors.
+- The Marlow study is led by Dr. Annelies Brandt.
+- The Marlow study will publish its analysis code.
+
+@ held invoice parser
+~ The invoice parser rejects files larger than 20 MB. | Files over 20 MB are refused by the invoice parser.
+> The invoice parser uses Tesseract for OCR. | We replaced Tesseract with a cloud OCR service in the invoice parser.
+! The product sheet claims the invoice parser is 97 percent accurate. | The last evaluation measured the invoice parser at 91 percent accuracy.
+* The invoice parser crashed on a PDF with a password; removing the password and sending it again worked. | A password on the PDF made the invoice parser crash again, and it went through once the password was removed. | The invoice parser failed on yet another password-protected PDF; the fix was to strip the password and resend.
+- The invoice parser reads German, French and English.
+- The invoice parser writes its results to a queue.
+- The invoice parser is called by the accounting portal.
+- The invoice parser flags totals that do not add up.
+- The invoice parser is deployed every second Tuesday.
+- The invoice parser keeps the original file for 90 days.
+- The invoice parser does not read handwriting.
+
+@ held Harborview flat
+~ Pets are not allowed in the Harborview flat. | The Harborview flat has a no-pets rule.
+> The rent for the Harborview flat is 1,450 euros. | From this month the rent for the Harborview flat is 1,520 euros.
+! The listing gives the Harborview flat 74 square metres. | The lease says the Harborview flat measures 68 square metres.
+- The Harborview flat is on the fourth floor.
+- The Harborview flat has a balcony facing south.
+- The landlord of the Harborview flat is Mr. Oduya.
+- The Harborview flat comes with a cellar room.
+- The nearest tram stop to the Harborview flat is Kaistrasse.
+- The Harborview flat has gas heating.
+- The Harborview flat shares a bicycle shed with the neighbours.
+
+@ held Sable firmware
+~ Sable firmware updates must be installed over USB. | You have to use a USB connection to install Sable firmware updates.
+> The current version of the Sable firmware is 4.2. | Version 4.3 of the Sable firmware is out and is now the current one.
+! The datasheet says a device with the Sable firmware sleeps at 12 microamps. | Our lab measured a device with the Sable firmware sleeping at 30 microamps.
+* A device with the Sable firmware would not boot after the update; holding the reset button for ten seconds recovered it. | Another device did not boot after the Sable firmware update, and a ten second press on reset brought it back. | Boot failed after updating the Sable firmware until someone held reset for ten seconds.
+- The Sable firmware is built with Zephyr.
+- The Sable firmware supports two temperature sensors.
+- The Sable firmware signs every image.
+- The Sable firmware logs to flash when the network is down.
+- The Sable firmware is tested on a rack of 30 devices.
+- The Sable firmware uses a watchdog of eight seconds.
+- The Sable firmware team sits in Tampere.

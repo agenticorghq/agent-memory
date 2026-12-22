@@ -125,6 +125,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("curator.threads", Kind::Int(1, 16), true),
     ("curator.auto_curate_writes", Kind::Bool, true),
     ("curator.unload_after_minutes", Kind::Int(0, 1 << 20), true),
+    ("curator.rem_interval_minutes", Kind::Int(0, 1 << 20), true),
     ("worker.extractor", Kind::Word(&["none", "command", "curator", "http"]), true),
     ("worker.prompt_profile", Kind::Word(&["agent", "conversation"]), true),
     ("worker.command", Kind::Strs, true),

@@ -187,7 +187,8 @@ pub struct MemoryChange {
     pub tags: Option<Vec<String>>,
 }
 
-/// The tag of a memory its owner pinned: it stays warm and its detail is never archived.
+/// The tag of a memory its owner pinned: it stays warm, its detail is never archived and no background
+/// review closes it.
 pub const PINNED_TAG: &str = "pinned";
 
 /// A claim edge's ends (storage §3.1): the predicate with its subject and object nodes.

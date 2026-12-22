@@ -16,6 +16,8 @@ pub mod distill;
 pub mod encode;
 pub mod jobs;
 pub mod link;
+mod partner;
+pub mod rem;
 pub mod replay;
 
 use std::collections::HashSet;

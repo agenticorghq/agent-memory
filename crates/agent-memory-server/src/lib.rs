@@ -35,6 +35,7 @@ pub mod pipeline;
 pub mod pool;
 #[cfg(feature = "embed")]
 pub mod rerank_loader;
+pub mod review_worker;
 pub mod runtime;
 pub mod setup;
 pub mod sweep;
