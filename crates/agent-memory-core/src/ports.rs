@@ -359,6 +359,44 @@ pub trait Verifier: Send + Sync {
     fn relate(&self, _pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
         Ok(None)
     }
+    /// Whether the model was trained to tell what a query asks for, from the pair (query,
+    /// [`QueryIntent::PAIR`]).
+    fn reads_intent(&self) -> bool {
+        false
+    }
+}
+
+/// What a Recall query asks for. It decides whether the answer has to be verified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueryIntent {
+    /// Whatever is relevant: a task, a request for instructions, "show me everything about".
+    Browse,
+    /// The name of a thing, such as "spare keys".
+    Label,
+    /// Something that a memory either states or does not.
+    Question,
+    /// The order of two dated events, or the time between them.
+    Comparison,
+}
+
+impl QueryIntent {
+    /// Stands in for the memory in the pair that asks a verifier for the intent of a query.
+    pub const PAIR: &'static str = "[intent]";
+
+    /// The first four classes stand for the intents (`tools/train-verifier/answerability.py`).
+    /// `marked`: the query has a question mark. That is a question in every language, so whatever
+    /// else the model takes it for, it never escapes the check of its answer as a [`Self::Browse`].
+    pub fn from_scores(s: &VerifierScores, marked: bool) -> Self {
+        [
+            (if marked { -1.0 } else { s.absent }, Self::Browse),
+            (s.support, Self::Label),
+            (s.contradict, Self::Question),
+            (s.context_only, Self::Comparison),
+        ]
+        .into_iter()
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(Self::Question, |(_, intent)| intent)
+    }
 }
 
 /// Snapshot view of an active memory supplied to a background [`MemoryCurator`].

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use agent_memory_core::ports::{
-    EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, SeqIds, Verifier, VerifierScores, VirtualClock,
+    EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryIntent, SeqIds, Verifier, VerifierScores, VirtualClock,
 };
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
@@ -32,7 +32,7 @@ impl Embedder for OneVector {
     }
 }
 
-/// Answers nothing.
+/// Answers nothing, and knows two words that open a question.
 struct NoSupport;
 
 impl Verifier for NoSupport {
@@ -40,11 +40,20 @@ impl Verifier for NoSupport {
         true
     }
     fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
-        let absent = VerifierScores {
-            absent: 1.0,
-            ..Default::default()
+        let only = |kind: fn(&mut VerifierScores) -> &mut f32| {
+            let mut scores = VerifierScores::default();
+            *kind(&mut scores) = 1.0;
+            scores
         };
-        Ok(vec![absent; pairs.len()])
+        let score = |&(query, text): &(&str, &str)| match query.split(' ').next() {
+            _ if text != QueryIntent::PAIR => only(|s| &mut s.absent),
+            Some("dónde" | "¿Dónde" | "where" | "Where") => only(|s| &mut s.contradict),
+            _ => only(|s| &mut s.support),
+        };
+        Ok(pairs.iter().map(score).collect())
+    }
+    fn reads_intent(&self) -> bool {
+        true
     }
 }
 
@@ -143,6 +152,18 @@ fn a_label_that_no_memory_has_and_a_question_that_none_answers() {
     let bank = Bank::new(&[("The spare keys are in the blue tin.", &[])]);
     assert_eq!(bank.ask("kingfisher", &[]), abstained("label_lexical_miss"));
     assert_eq!(bank.ask("Where are the spare keys kept?", &[]), abstained("verifier_abstain"));
+}
+
+#[test]
+fn a_question_without_a_mark_is_checked_in_any_language() {
+    let bank = Bank::new(&[("Las llaves de repuesto están en la lata azul.", &[])]);
+    for question in ["dónde se guardan las llaves de repuesto", "where are las llaves de repuesto"] {
+        assert_eq!(bank.ask(question, &[]), abstained("verifier_abstain"), "{question}");
+    }
+    // The same words as a label name something that memory has, with or without a mark.
+    for label in ["llaves de repuesto", "llaves de repuesto?"] {
+        assert_eq!(bank.ask(label, &[]), ("answerable".into(), None), "{label}");
+    }
 }
 
 #[test]

@@ -23,9 +23,15 @@
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
   CPU priority, are still missed.
-- **Next:** fewer answers to questions without one. Compare finished candidates on the
-  [second blind set](docs/plans/persona/v22-blind-2/README.md), once each; don't read its texts. `main` before #37 gives 316/352 there
-  for sync `verifier-v4`, with 8 of 96 absent questions answered ([baseline](docs/plans/persona/v22-blind-2-results.md)).
+- **Fewer answers that memory does not have:** `verifier-v4.2-multilingual` and `verifier-v4.2` learned that a memory about the
+  right thing can still lack what is asked ([results](docs/plans/v2.2-answerability-results.md), [training](tools/train-verifier/README.md)).
+  On the first blind set they answer 16 (was 22) and 10 (was 12) of 96 questions without an answer, and decline 5 (was 11) and
+  6 (was 9) of 144 known ones. The goal of 0 wrong answers is still missed. They also tell questions from tasks and labels in any language; the
+  English word lists for that are gone. With `verify_on_read = false` nothing improves. **The model files are not published
+  yet**: without them the daemon uses the published verifiers as before.
+- **Next:** score the finished v4.2 verifiers once on the [second blind set](docs/plans/persona/v22-blind-2/README.md) (don't read its
+  texts; `main` before #37 gives 316/352 there for sync `verifier-v4`, [baseline](docs/plans/persona/v22-blind-2-results.md)), publish them,
+  and distill a smaller, faster verifier from them.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

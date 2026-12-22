@@ -1,0 +1,49 @@
+# Training the verifiers
+
+- `train.py` trains the five classes (`absent`, `supports`, `contradicts`, `context_only`, `supersedes`)
+  up to `verifier-v4` and `verifier-v4.1-multilingual`.
+- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.2-multilingual`.
+  It teaches one distinction and one extra task:
+  - a memory about the right thing that lacks what is asked for is no answer, and neither is one that says it
+    about another thing of the same kind;
+  - the pair `(query, "[intent]")` asks what kind of request the query is.
+
+```sh
+python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
+python answerability.py --base <verifier-v4> --lang en --out <dir>
+python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
+```
+
+They take about 35 and 20 minutes on 4 CPU cores; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
+one English run alone was no better than `verifier-v4`. The three differ in the version of the examples. Runs that
+differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multilingual` is one run. Results:
+[v2.2 answerability](../../docs/plans/v2.2-answerability-results.md).
+
+## The data of `answerability.py`
+
+| Part | Source | Licence |
+| --- | --- | --- |
+| Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
+| Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
+| Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
+| Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
+| Paragraphs with the answer cut out, with another name in it, and unanswerable questions | SQuAD v2 (English) | CC BY-SA 4.0 |
+| | `nunorc/squad_v1_pt` (Portuguese) | MIT |
+| | SQAC, copy `avacaondata/sqac_fixed` (Spanish) | CC BY-SA 4.0 |
+| | TyDi QA (9 languages) | Apache 2.0 |
+| Older data, so that nothing already learned is lost | `train.py`: SQuAD v2, MultiNLI, templates | mixed, see their cards |
+
+`answerability/dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.
+XQuAD (CC BY-SA 4.0) is only used to measure.
+
+**`train.py` used XNLI for the multilingual verifiers up to v4.1, and XNLI allows non-commercial use only
+(CC BY-NC 4.0).** `answerability.py` adds no more of it, but `verifier-v4.2-multilingual` starts from v4.1.
+
+## Rules for new examples
+
+- Write what teaches the general distinction. Don't copy a case from the persona histories or from
+  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed.
+- `{N}` and `{M}` stand for names.
+- Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
+- In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
+  them and plain questions had one, every question with two names was read as a comparison.

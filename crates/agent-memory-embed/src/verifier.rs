@@ -446,6 +446,8 @@ pub struct BertVerifier {
     /// memories are compared again and again by different questions, and a score never changes.
     recent: Mutex<HashMap<u64, VerifierScores>>,
     hasher: RandomState,
+    /// The model was trained to tell what kind of request a query is (`query_intent` in `config.json`).
+    reads_intent: bool,
     weights: PathBuf,
     /// `None` inside for weights that no read-out was fitted on. Looked up by the first call that needs
     /// it: that hashes the weights, which a read waiting for the model should not wait for.
@@ -468,10 +470,8 @@ impl BertVerifier {
     pub fn load(dir: &Path, max_len: usize, threads: usize, quant: WeightQuant) -> Result<Self, EmbedError> {
         let cfg_bytes = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         let cfg = BertConfig::parse(&cfg_bytes).map_err(|e| err("config.json", e))?;
-        let is_roberta = serde_json::from_slice::<serde_json::Value>(&cfg_bytes)
-            .ok()
-            .and_then(|v| v["model_type"].as_str().map(str::to_string))
-            .is_some_and(|m| matches!(m.as_str(), "xlm-roberta" | "roberta" | "camembert"));
+        let json: serde_json::Value = serde_json::from_slice(&cfg_bytes).map_err(|e| err("config.json", e))?;
+        let is_roberta = matches!(json["model_type"].as_str(), Some("xlm-roberta" | "roberta" | "camembert"));
         let labels = LabelMap::from_config(&cfg_bytes)?;
         let weights = dir.join(WEIGHTS);
         let file = StFile::open(&weights).map_err(|e| err("weights", e))?;
@@ -498,6 +498,7 @@ impl BertVerifier {
             gate: (Mutex::new(false), Condvar::new()),
             recent: Mutex::default(),
             hasher: RandomState::new(),
+            reads_intent: json["query_intent"] == true,
             weights,
             relation: OnceLock::new(),
         })
@@ -602,6 +603,10 @@ impl Verifier for BertVerifier {
             parts.into_par_iter().flat_map_iter(read).collect()
         });
         Ok(Some(relation.read(&states)))
+    }
+
+    fn reads_intent(&self) -> bool {
+        self.reads_intent
     }
 }
 
