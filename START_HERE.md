@@ -35,6 +35,10 @@
   They also tell questions from tasks and labels in any language; the English word lists for that are gone, which costs the published
   `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not published
   yet**: without them the daemon uses the published verifiers.
+- **A large recall is for reading:** with the verifier on, Recall returned at most 3 memories even when 200 were asked for,
+  and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
+  order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
+  Smaller calls are unchanged: at most 3 memories for a question.
 - **Next:** publish the v4.2 verifiers, and distill a smaller, faster one from them. The next training needs short phrases that have nothing to
   do with memory ([why](docs/plans/v2.2-answerability-results.md#what-is-still-weak)). Score each finished candidate on the second blind set once,
   and don't read its texts.

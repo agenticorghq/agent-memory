@@ -583,12 +583,16 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     tr.episodes_us = trace::us(episodes_started.elapsed());
     let verifying = tracing.then(Instant::now);
     let verify_deadline = hard.or(Some(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS))));
-    let plan = decision::plan(&query, ctx.engine.verifier.as_deref(), &rc, verify_deadline);
+    // A call for more memories than the generators' size wants material to read, not one answer.
+    let reading = !historical && k as usize > GENERATOR_SIZE;
+    let checker = ctx.engine.verifier.as_deref().filter(|_| !reading);
+    let plan = decision::plan(&query, checker, &rc, verify_deadline);
     // A sole spotted identity can bind a question. Never use session
     // focus, touched resources or a current alias to bind a past snapshot.
     let named = if named.is_empty()
         && input.about.is_empty()
         && !historical
+        && !reading
         && (plan.question() || ranked.iter().take(24).any(|(m, _)| m.kind() == Kind::Event))
     {
         set.mentioned.as_slice()
@@ -609,6 +613,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &input.about,
         ambiguous,
         historical,
+        reading,
         t,
         &mut proof,
         &ranked,
@@ -617,7 +622,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &speakers,
         &lex,
         link_scope,
-        ctx.engine.verifier.as_deref(),
+        checker,
         &rc,
         verify_deadline,
         &mut degraded,
