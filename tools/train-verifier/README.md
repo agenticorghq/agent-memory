@@ -11,9 +11,12 @@
 ```sh
 python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
 python answerability.py --base <verifier-v4> --lang en --out <dir>
+python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
 ```
 
-They take about 30 and 20 minutes on 4 CPU cores; no GPU is needed. Results:
+They take about 35 and 20 minutes on 4 CPU cores; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
+one English run alone was no better than `verifier-v4`. The three differ in the version of the examples. Runs that
+differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multilingual` is one run. Results:
 [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md).
 
 ## The data of `answerability.py`
@@ -42,3 +45,5 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
   `crates/agent-memory-testkit/tests/data/answerability`, which is sealed.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
+- In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
+  them and plain questions had one, every question with two names was read as a comparison.
